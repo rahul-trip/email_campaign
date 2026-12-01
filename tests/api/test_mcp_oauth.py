@@ -630,3 +630,54 @@ def test_antigravity_cli_signs_in_by_its_metadata_document(
         ),
     )
     flow_with(client, app, ws, document, redirect)
+
+
+# ------------------------------------------------------------------ loopback ports (RFC 8252)
+
+
+def test_claude_code_signs_in_on_whatever_port_it_was_given(
+    client: TestClient, app: FastAPI, ws: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Claude Code's metadata document registers port-less loopback callbacks
+    (``http://localhost/callback``, ``http://127.0.0.1/callback``) and comes back on a random
+    port. RFC 8252 §7.3: a loopback redirect URI matches on any port."""
+    from outbound.providers.client_metadata import ClientMetadata
+
+    document = "https://claude.ai/oauth/claude-code-client-metadata"
+    monkeypatch.setattr(
+        "outbound.api.mcp.oauth.fetch_client_metadata",
+        lambda url: ClientMetadata(
+            client_id=url, client_name="Claude Code",
+            redirect_uris=["http://localhost/callback", "http://127.0.0.1/callback"],
+        ),
+    )  # fmt: skip
+    flow_with(client, app, ws, document, "http://localhost:52938/callback")
+    flow_with(client, app, ws, document, "http://127.0.0.1:61001/callback")
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "http://localhost:52938/other",  # another path
+        "http://evil.example:52938/callback",  # not loopback
+        "https://localhost:52938/callback",  # another scheme
+        "http://localhost:52938/callback?x=1",  # another query
+    ],
+)
+def test_only_the_port_of_a_loopback_callback_may_differ(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, asked: str
+) -> None:
+    from outbound.providers.client_metadata import ClientMetadata
+
+    document = "https://claude.ai/oauth/claude-code-client-metadata"
+    monkeypatch.setattr(
+        "outbound.api.mcp.oauth.fetch_client_metadata",
+        lambda url: ClientMetadata(client_id=url, redirect_uris=["http://localhost/callback"]),
+    )
+    response = client.get(
+        "/authorize",
+        params={"response_type": "code", "client_id": document, "redirect_uri": asked,
+                "code_challenge": pkce()[1], "code_challenge_method": "S256"},
+    )  # fmt: skip
+    assert response.status_code == 400, response.text
+    assert "/connect" not in response.headers.get("location", "")
