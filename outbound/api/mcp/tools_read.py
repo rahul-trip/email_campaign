@@ -194,63 +194,8 @@ DETAIL_NOISE = frozenset(
 )
 LIST_NOISE = DETAIL_NOISE | {"research", "research_answers"}
 
-# What a row of each list keeps in a concise answer: what a person would want on one line, the
-# ids to go deeper, and the link. ``None`` keeps the value whole; a dict keeps those keys of it.
-Spec = dict[str, Any]
-LEAD_ROW: Spec = dict.fromkeys(
-    ("id", "domain", "name", "status", "bucket", "hot", "fit_score", "fit_reason",
-     "country_code", "hold_reason", "failure_kind", "failed_stage", "last_error", "attempts",
-     "max_tries", "credit_wait_step", "source", "has_linkedin", "next_action_at", "updated_at",
-     "summary", "web_url")
-)  # fmt: skip
-REVIEW_ROW: Spec = {
-    "message": dict.fromkeys(
-        ("id", "subject", "generated_body", "final_body", "state", "step", "created_at")
-    ),
-    "company": dict.fromkeys(("id", "name", "domain", "fit_score", "hot", "country_code")),
-    "contact": dict.fromkeys(("id", "full_name", "title")),
-    "flagged": None,
-    "skips": None,
-    "web_url": None,
-}
-LINKEDIN_ROW: Spec = {
-    "item": dict.fromkeys(("id", "company_id", "note", "message", "state", "issues", "sent_at")),
-    **dict.fromkeys(
-        ("person", "title", "profile", "company_name", "domain", "fit_score", "hot",
-         "company_status", "country_code", "web_url")
-    ),
-}  # fmt: skip
-RUN_ROW: Spec = {
-    "params": dict.fromkeys(("mode", "campaign", "discover")),
-    **dict.fromkeys(
-        ("id", "kind", "status", "counts", "credits_milli", "started_at", "finished_at",
-         "created_at", "web_url")
-    ),
-}  # fmt: skip
-CANDIDATE_ROW: Spec = dict.fromkeys(
-    ("id", "name", "domain", "verdict", "reason", "screen_score", "rank_score", "sources",
-     "description")
-)  # fmt: skip
 EVENTS = 30  # a lead's newest events returned with its activity
 MAX_GROUPED = 500  # leads needing a decision read to group them by reason
-
-
-def keep(value: Any, spec: Spec) -> Any:
-    """Only the keys in ``spec``, in a dict or in each dict of a list."""
-    if isinstance(value, list):
-        return [keep(v, spec) for v in value]
-    if not isinstance(value, dict):
-        return value
-    return {
-        k: keep(value[k], inner) if isinstance(inner, dict) else value[k]
-        for k, inner in spec.items()
-        if k in value
-    }
-
-
-def rows(items: list[Any], spec: Spec, response_format: str) -> list[Any]:
-    """A list's rows: slim when concise, whole (minus nothing) when detailed."""
-    return items if response_format == "detailed" else keep(items, spec)
 
 
 ResponseFormat = Annotated[

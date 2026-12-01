@@ -54,13 +54,14 @@ const sent = (page: Page) => page.evaluate(() => (window as unknown as { sent: S
 /** postMessage is asynchronous: wait for the app's message to reach the host. */
 const expectSent = (page: Page, message: Sent) => expect.poll(() => sent(page)).toContainEqual(message);
 
+// A lead row as outbound/api/mcp/present.py::lead_row words it.
 const LEAD = (n: number, extra: object = {}) => ({
-  id: `c${n}`, domain: `company-${n}.com`, name: `Company ${n}`, status: "copy_ready", fit_score: 70 + n, country_code: "GB",
-  summary: { contact_name: `Person ${n}`, contact_title: "CTO" }, web_url: `https://app.example/w/acme/leads/c${n}`, ...extra,
+  n, id: `c${n}`, domain: `company-${n}.com`, name: `Company ${n}`, bucket: "Ready for you", state: "Email ready to approve", fit_score: 70 + n, country: "GB",
+  contact: `Person ${n}, CTO`, email: "Proven", web_url: `https://app.example/w/acme/leads/c${n}`, ...extra,
 });
 
 test("the app shakes hands as the spec says and fits its frame", async ({ page }) => {
-  const app = await open(page, "outbound_get_overview", { status: { buckets: {}, waiting_for_review: 0 }, engine: { running: true } });
+  const app = await open(page, "outbound_get_overview", { leads: {}, emails_to_approve: 0, engine: { running: true } });
   await expect(app.getByText("Engine running")).toBeVisible();
   const log = await sent(page);
   const init = log.find((m) => m.method === "ui/initialize");
@@ -72,18 +73,21 @@ test("the app shakes hands as the spec says and fits its frame", async ({ page }
 test("the overview shows the counts, the engine and the way into the web app", async ({ page }) => {
   const app = await open(page, "outbound_get_overview", {
     workspace: { slug: "acme", name: "Acme Ltd" },
-    status: { waiting_for_review: 7, waiting_hot: 2, buckets: { ready: 9, working: 4, decision: 3, screened_out: 11 } },
-    setup: { items: [{ title: "Connect a mailbox", status: "missing" }, { title: "Sender profile", status: "ok" }] },
-    auto_discovery: { reason: "review_full" },
-    engine: { running: false, stopped_by: "workspace" },
+    leads: { "Ready for you": 9, "The engine is on it": 4, "Needs a decision": 3, "Screened out": 11 },
+    held: { "Address not proven": 2 },
+    emails_to_approve: 7, emails_to_approve_hot: 2,
+    setup_needed: ["Connect a mailbox"],
+    discovery: { paused_because: "Review is full; discovery waits until some emails are approved or rejected." },
+    engine: { running: false, stopped: "Stopped by an admin of this workspace; runs you start by hand still work." },
     web_url: "https://app.example/w/acme/",
   });
   await expect(app.getByRole("heading", { name: "Acme Ltd" })).toBeVisible();
   await expect(app.getByText("emails to approve (2 hot)")).toBeVisible();
-  await expect(app.getByText("Engine stopped", { exact: true })).toBeVisible();
+  await expect(app.getByText("Stopped by an admin of this workspace", { exact: false })).toBeVisible();
+  await expect(app.getByText("needs a decision", { exact: true })).toBeVisible();
+  await expect(app.getByText("2 · Address not proven")).toBeVisible();
   await expect(app.getByText("Connect a mailbox")).toBeVisible();
-  await expect(app.getByText("Sender profile")).toHaveCount(0);
-  await expect(app.getByText("Not searching by itself now: review full.")).toBeVisible();
+  await expect(app.getByText("Not searching by itself now: Review is full", { exact: false })).toBeVisible();
   await app.getByRole("button", { name: "Open in Outbound" }).click();
   await app.getByRole("button", { name: "Show emails to approve" }).click();
   await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/" } });
@@ -92,14 +96,17 @@ test("the overview shows the counts, the engine and the way into the web app", a
 
 test("a list of leads pages through the same tool", async ({ page }) => {
   const first = { items: [LEAD(1), LEAD(2)], total: 3, offset: 0, limit: 2, next_offset: 2 };
-  const second = { items: [LEAD(3, { status: "failed", failure_kind: "no_email", last_error: "no address could be proven" })], total: 3, offset: 2, limit: 2, next_offset: null };
+  const second = { items: [LEAD(3, { state: "Stopped at research", why: "A data provider's usage limit was reached, so this step could not run.", next_step: "Retry it once the provider's limit resets.", tries: "5 of 5" })], total: 3, offset: 2, limit: 2, next_offset: null };
   const app = await open(page, "outbound_search_leads", first, { args: { hot: true, limit: 2 }, pages: { 2: second } });
   await expect(app.getByText("1–2 of 3")).toBeVisible();
   await expect(app.getByText("Company 1")).toBeVisible();
-  await expect(app.getByText("Ready to approve").first()).toBeVisible();
+  await expect(app.getByText("Email ready to approve").first()).toBeVisible();
+  await expect(app.getByText("Person 1, CTO · email proven")).toBeVisible();
   await app.getByRole("button", { name: "Next" }).click();
   await expect(app.getByText("3–3 of 3")).toBeVisible();
-  await expect(app.getByText("no email: no address could be proven")).toBeVisible();
+  await expect(app.getByText("Stopped at research")).toBeVisible();
+  await expect(app.getByText("A data provider's usage limit was reached, so this step could not run.")).toBeVisible();
+  await expect(app.getByText("Retry it once the provider's limit resets. (5 of 5 tries)", { exact: false })).toBeVisible();
   await expect(app.getByRole("button", { name: "Next" })).toHaveCount(0);
   const call = (await sent(page)).find((m) => m.method === "tools/call");
   expect(call?.params).toEqual({ name: "outbound_search_leads", arguments: { hot: true, limit: 2, offset: 2 } });
@@ -116,37 +123,40 @@ test("without the host's tools or links the app shows the data and no dead butto
 
 test("one lead shows its people, their addresses, emails and LinkedIn messages", async ({ page }) => {
   const app = await open(page, "outbound_get_lead", {
-    lead: {
-      company: { id: "c1", name: "Lumen Labs", domain: "lumenlabs.com", status: "held", hold_reason: "catch_all_unverified", fit_score: 88, fit_reason: "Series A fintech hiring sales." },
-      contacts: [{ full_name: "Ada Park", title: "CEO", emails: [{ status: "valid" }] }, { full_name: "Ben Ito", title: "CTO", emails: [{ status: "catch_all_unverified" }] }],
-      messages: [{ subject: "Quick idea for Lumen", state: "generated" }],
-    },
-    linkedin: [{ note: "Hi Ada, saw your raise", state: "drafted" }],
+    id: "c1", name: "Lumen Labs", domain: "lumenlabs.com", state: "Held: Address not proven",
+    why: "The address could not be proven.", next_step: "Use Find email again on the lead page.", fit_score: 88, fit_reason: "Series A fintech hiring sales.",
+    what_they_do: "Payments for small shops.", fit_checks: [{ check: "Raised a Series A", kind: "must-have", result: "met", evidence: "Announced in May" }],
+    people: [{ name: "Ada Park", title: "CEO", email_state: "Proven" }, { name: "Ben Ito", title: "CTO", email_state: "Not proven" }],
+    emails: [{ message_id: "m1", subject: "Quick idea for Lumen", state: "Waiting for approval", preview: "Hi Ada…" }],
+    linkedin: [{ linkedin_id: "l1", note: "Hi Ada, saw your raise", state: "drafted" }],
     web_url: "https://app.example/w/acme/leads/c1",
   });
   await expect(app.getByRole("heading", { name: "Lumen Labs" })).toBeVisible();
   await expect(app.getByText("🔥 Fit 88")).toBeVisible();
-  await expect(app.getByText("Held: catch all unverified")).toBeVisible();
+  await expect(app.getByText("Held: Address not proven")).toBeVisible();
+  await expect(app.getByText("Use Find email again on the lead page.")).toBeVisible();
+  await expect(app.getByText("Raised a Series A")).toBeVisible();
   await expect(app.getByText("Ada Park")).toBeVisible();
-  await expect(app.getByText("valid", { exact: true })).toBeVisible();
+  await expect(app.getByText("Email proven", { exact: true })).toBeVisible();
   await expect(app.getByText("Quick idea for Lumen")).toBeVisible();
   await expect(app.getByText("Hi Ada, saw your raise")).toBeVisible();
 });
 
 test("emails waiting for review show who they are to and open in Review", async ({ page }) => {
-  const item = { message: { id: "m1", subject: "A thought on hiring", generated_body: "Hi Ada,\nLong body line\n".repeat(10) }, company: { name: "Lumen Labs", fit_score: 91 }, contact: { full_name: "Ada Park", title: "CEO" }, flagged: true, web_url: "https://app.example/w/acme/review?message=m1" };
+  const item = { message_id: "m1", company_id: "c1", company: "Lumen Labs", to: "Ada Park, CEO", subject: "A thought on hiring", preview: "Hi Ada, a short preview of the email…", fit_score: 91, check_this: "The checker flagged something; read it before approving.", web_url: "https://app.example/w/acme/review?message=m1" };
   const app = await open(page, "outbound_list_review_queue", { items: [item], total: 1, offset: 0, limit: 25, next_offset: null });
   await expect(app.getByText("A thought on hiring")).toBeVisible();
   await expect(app.getByText("Check", { exact: true })).toBeVisible();
-  await app.getByRole("button", { name: "Show all" }).click();
-  await expect(app.getByRole("button", { name: "Show less" })).toBeVisible();
+  await expect(app.getByText("Hi Ada, a short preview of the email…")).toBeVisible();
+  await app.getByRole("button", { name: "Read it all" }).click();
+  await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Show me the whole email to Ada Park, CEO at Lumen Labs (message_id m1)." } } });
   await app.getByRole("button", { name: "Open in Review" }).click();
   await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/review?message=m1" } });
 });
 
 test("text from the web is shown as text, never run as HTML", async ({ page }) => {
   const evil = '<img src=x onerror="parent.postMessage({jsonrpc:\'2.0\',method:\'pwned\'},\'*\')">';
-  const app = await open(page, "outbound_get_lead", { lead: { company: { id: "c1", name: evil, domain: "x.com", status: "new", fit_reason: evil }, contacts: [], messages: [] }, linkedin: [] });
+  const app = await open(page, "outbound_get_lead", { id: "c1", name: evil, domain: "x.com", state: "New", fit_reason: evil, people: [] });
   await expect(app.getByRole("heading", { name: evil })).toBeVisible();
   await expect(app.locator("img")).toHaveCount(0);
   expect((await sent(page)).some((m) => m.method === "pwned")).toBe(false);
@@ -158,7 +168,7 @@ test("a refusal from the server is shown plainly", async ({ page }) => {
 });
 
 test("LinkedIn messages show who they are for, and Mark sent records it through the host", async ({ page }) => {
-  const row = (id: string, state: string) => ({ item: { id, company_id: "c1", note: "Hi Ada, saw your raise", message: "Longer follow-up message", state }, person: "Ada Park", title: "CEO", company_name: "Lumen Labs", domain: "lumenlabs.com", profile: "https://www.linkedin.com/in/ada", fit_score: 85, web_url: "https://app.example/w/acme/leads/c1" });
+  const row = (id: string, state: string) => ({ linkedin_id: id, company_id: "c1", note: "Hi Ada, saw your raise", message_preview: "Longer follow-up message", state, person: "Ada Park", title: "CEO", company: "Lumen Labs", profile: "https://www.linkedin.com/in/ada", fit_score: 85, web_url: "https://app.example/w/acme/leads/c1" });
   const app = await open(page, "outbound_list_linkedin_messages", { items: [row("l1", "drafted")], total: 1, offset: 0, limit: 25, next_offset: null }, {
     args: { workspace: "acme" },
     replies: { outbound_mark_linkedin_sent: { content: [], structuredContent: { item: { id: "l1", state: "sent" }, email_held: true } } },
@@ -175,7 +185,7 @@ test("LinkedIn messages show who they are for, and Mark sent records it through 
 });
 
 test("a refused Mark sent says why and can be tried again", async ({ page }) => {
-  const item = { item: { id: "l1", company_id: "c1", note: "n", message: "m", state: "drafted" }, person: "Ada", domain: "x.com" };
+  const item = { linkedin_id: "l1", company_id: "c1", note: "n", message_preview: "m", state: "drafted", person: "Ada", company: "x.com" };
   const app = await open(page, "outbound_list_linkedin_messages", { items: [item], total: 1, offset: 0, limit: 25, next_offset: null }, {
     replies: { outbound_mark_linkedin_sent: { isError: true, content: [{ type: "text", text: "This connection is read-only, so it cannot change anything." }] } },
   });
@@ -185,18 +195,21 @@ test("a refused Mark sent says why and can be tried again", async ({ page }) => 
 });
 
 test("runs list and one run show what happened and what it spent", async ({ page }) => {
-  const runsApp = await open(page, "outbound_list_runs", { items: [{ id: "r1", kind: "pipeline", status: "succeeded", params: { mode: "discovery" }, counts: { added: 4, searches: 3 }, credits_milli: 2500, created_at: "2026-12-01T09:00:00Z", web_url: "https://app.example/w/acme/runs/r1" }], total: 1, offset: 0, limit: 25, next_offset: null });
-  await expect(runsApp.getByText("Discovery", { exact: true })).toBeVisible();
-  await expect(runsApp.getByText("2.5 credits")).toBeVisible();
-  await expect(runsApp.getByText("added 4 · searches 3")).toBeVisible();
+  const runsApp = await open(page, "outbound_list_runs", { items: [{ id: "r1", what: "Discovery and pipeline run", campaign: "UK fintech", status: "finished, but every lead stopped", outcome: "10 new leads found; 10 stopped.", ai_credits: 2.5, started_at: "2026-12-01T09:00:00Z", web_url: "https://app.example/w/acme/runs/r1" }], total: 1, offset: 0, limit: 25, next_offset: null });
+  await expect(runsApp.getByText("Discovery and pipeline run", { exact: true })).toBeVisible();
+  await expect(runsApp.getByText("2.5 AI credits")).toBeVisible();
+  await expect(runsApp.getByText("10 new leads found; 10 stopped.")).toBeVisible();
+  await expect(runsApp.getByText("finished, but every lead stopped")).toBeVisible();
   const runApp = await open(page, "outbound_get_run", {
-    run: { id: "r1", kind: "pipeline", status: "failed", params: { mode: "manual" }, credits_milli: 1200, created_at: "2026-12-01T09:00:00Z" },
-    searches: [{ source: "yc_directory", query: "fintech", new_leads: 2 }],
-    leads: [{ name: "Lumen Labs", domain: "lumenlabs.com", status: "failed", outcome: "failed" }], leads_total: 14,
+    run: { id: "r1", what: "Pipeline run", status: "finished", outcome: "3 researched.", ai_credits: 1.2, started_at: "2026-12-01T09:00:00Z" },
+    searches: [{ source: "Y Combinator directory", looked_for: "fintech", found: 5, new_leads: 2 }],
+    leads: [{ company_id: "c1", company: "Lumen Labs", now: "Stopped", outcome: "stopped", steps: [{ at: "2026-12-01T09:01:00Z", what: "Stopped: A website or data provider did not answer in time.", times: 2 }] }], leads_total: 14,
     calls: [{ provider: "hunter", operation: "find", calls: 5, credits_milli: 900 }], calls_total: 1,
   });
   await expect(runApp.getByText("Leads (14)")).toBeVisible();
-  await expect(runApp.getByText("hunter · find")).toBeVisible();
+  await expect(runApp.getByText("Y Combinator directory")).toBeVisible();
+  await expect(runApp.getByText("Stopped: A website or data provider did not answer in time. (2 times)")).toBeVisible();
+  await expect(runApp.locator("main")).not.toContainText("hunter");
   await expect(runApp.getByText("fintech")).toBeVisible();
   await runApp.getByRole("button", { name: "Show all its leads" }).click();
   await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "List every lead the run r1 moved, held or failed." } } });
@@ -204,52 +217,64 @@ test("runs list and one run show what happened and what it spent", async ({ page
 
 test("credits show what is used, what is left and what waits", async ({ page }) => {
   const app = await open(page, "outbound_get_usage", {
+    credits: { used: 1576, left: 524, allowance: 2100, renews: "2026-12-31T00:00:00Z" }, plan: "Starter", waiting_for_credits: { research: 3 },
     usage: { plan_name: "Starter", period_end: "2026-12-31T00:00:00Z", access: "full", credits: { monthly: 2000, granted: 100, allowance: 2100, used_milli: 1575500, remaining_milli: 524500 }, waiting_leads: { research: 3, email: 0 } },
     waiting_targets: [{ id: "t1" }, { id: "t2" }],
     web_url: "https://app.example/w/acme/settings?tab=plan",
   });
-  await expect(app.getByText("1,575.5")).toBeVisible();
-  await expect(app.getByText("524.5")).toBeVisible();
+  await expect(app.getByText("1,576")).toBeVisible();
+  await expect(app.getByText("524", { exact: true })).toBeVisible();
   await expect(app.getByText("allowance (100 granted)")).toBeVisible();
   await expect(app.getByText("3 leads at research")).toBeVisible();
   await expect(app.getByText("2 imported targets")).toBeVisible();
 });
 
 test("each report draws its own card", async ({ page }) => {
-  let app = await open(page, "outbound_get_report", { report: "sources", items: [{ source: "yc_directory", found: 40, leads: 12, qualified: 8, rate: 0.2 }] });
+  let app = await open(page, "outbound_get_report", { report: "sources", items: [{ source: "Y Combinator directory", found: 40, leads: 12, qualified: 8, qualified_share: "20%", days: 90 }] });
   await expect(app.getByRole("heading", { name: "Where good leads come from" })).toBeVisible();
-  await expect(app.getByText("yc directory")).toBeVisible();
+  await expect(app.getByText("Y Combinator directory")).toBeVisible();
   await expect(app.getByText("20%")).toBeVisible();
-  app = await open(page, "outbound_get_report", { report: "funnel", days: 30, named: 120, judged: 100, leads: 18, lead_share: 0.15, verdicts: { accepted: 18, rejected: 70 }, outcomes: { waiting: 5 } });
-  await expect(app.getByText("15% of named companies became leads", { exact: false })).toBeVisible();
-  await expect(app.getByText("rejected")).toBeVisible();
+  app = await open(page, "outbound_get_report", { report: "funnel", days: 30, companies_found: 120, judged_against_the_brief: 100, became_leads: 18, became_leads_share: "15%", screening: { "Added as a lead": 18, "Does not fit the brief": 70 }, where_the_leads_are_now: { "Stopped at research": 5 }, services_with_failures: [{ service: "Web search and page reading", calls: 10, failed: "70%" }] });
+  await expect(app.getByText("15% of the companies found became leads", { exact: false })).toBeVisible();
+  await expect(app.getByText("Does not fit the brief")).toBeVisible();
+  await expect(app.getByText("Web search and page reading")).toBeVisible();
+  app = await open(page, "outbound_get_report", { report: "cost", unit: "AI credits", total: 611.1, per_lead: 5.9, leads: 104, by_service: { "Email finder": 120.5 } });
+  await expect(app.getByText("AI credits used")).toBeVisible();
+  await expect(app.getByText("Email finder")).toBeVisible();
   app = await open(page, "outbound_get_report", { report: "fit", campaign: "UK fintech", min_fit_score: 60, scored: 30, unscored: 2, bands: [{ start: 50, count: 4 }, { start: 90, count: 9 }] });
   await expect(app.getByText("UK fintech · 30 scored, minimum 60")).toBeVisible();
   await expect(app.locator(".chart i")).toHaveCount(2);
   app = await open(page, "outbound_get_report", { report: "daily", review_streak: 3, days: [{ day: "2026-11-30", leads: 4, approved: 2, sent: 1 }] });
   await expect(app.getByText("review streak 3 days", { exact: false })).toBeVisible();
   for (const report of ["funnel", "cost", "quality", "discovery_plan"]) {
-    app = await open(page, "outbound_get_report", { report, days: 30, verdicts: { accepted: 1 }, outcomes: { waiting: 1 }, by_provider: { hunter: 900 }, holds: { country_unknown: 2 }, sources: [{ source: "exa", suited: false, why_not: "no key", share: 0 }] });
+    app = await open(page, "outbound_get_report", { report, days: 30, screening: { "Added as a lead": 1 }, where_the_leads_are_now: { "Waiting to start": 1 }, by_service: { "Email finder": 0.9 }, held: { "Country unknown": 2 }, sources: [{ source: "exa", suited: false, why_not: "no key", share: 0 }] });
     await expect(app.locator("main")).not.toContainText("[object"); // nested parts render as parts, never as text
   }
 });
 
 test("the briefing is calm: tiles, three rows a section, See all, empty sections hidden", async ({ page }) => {
-  const review = (n: number) => ({ message: { id: `m${n}`, subject: `Idea ${n}` }, company: { name: `Company ${n}`, fit_score: 80 + n }, contact: { full_name: `Person ${n}` } });
+  const review = (n: number) => ({ message_id: `m${n}`, subject: `Idea ${n}`, company: `Company ${n}`, fit_score: 80 + n, to: `Person ${n}` });
   const app = await open(page, "outbound_get_briefing", {
     workspace: { name: "Acme Ltd" },
-    counts: { to_approve: 5, to_approve_hot: 2, linkedin_to_send: 0, need_a_decision: 1, buckets: {} },
-    review: [1, 2, 3, 4, 5].map(review), linkedin: [], decisions: [{ id: "c9", name: "Stuck Co", status: "held", hold_reason: "country_unknown", fit_score: 70 }],
-    engine: { running: true }, setup_needed: ["Connect a mailbox"], credits: { remaining_milli: 1500 },
+    counts: { to_approve: 5, to_approve_hot: 2, linkedin_to_send: 0, need_a_decision: 32, leads: {} },
+    review: [1, 2, 3, 4, 5].map(review), linkedin: [],
+    decisions: [{ id: "c9", name: "Stuck Co", state: "Held: Country unknown", fit_score: 70 }],
+    decisions_by_reason: [
+      { state: "Stopped at research", why: "A data provider's usage limit was reached, so this step could not run.", next_step: "Retry it once the provider's limit resets.", count: 31, examples: ["Greptile", "MindFort", "Autosana"] },
+      { state: "Held: Country unknown", why: "The country could not be worked out.", next_step: "Set the country on the lead page.", count: 1, examples: ["Stuck Co"] },
+    ],
+    engine: { running: true }, setup_needed: ["Connect a mailbox"], credits: { used: 298, left: 2, allowance: 300, renews: "2026-12-27T00:00:00Z" },
     links: { home: "https://app.example/w/acme/", review: "https://app.example/w/acme/review", failed_leads: "https://app.example/w/acme/attention" },
   });
   await expect(app.getByText("to approve (2 hot)")).toBeVisible();
-  await expect(app.getByText("credits left")).toBeVisible();
+  await expect(app.getByText("AI credits left")).toBeVisible();
   await expect(app.getByText("Emails to approve (5)")).toBeVisible();
   await expect(app.getByText("Person 3")).toBeVisible();
   await expect(app.getByText("Person 4")).toHaveCount(0);
   await expect(app.getByText("LinkedIn to send (")).toHaveCount(0);
-  await expect(app.getByText("country unknown")).toBeVisible();
+  await expect(app.getByText("31 · Stopped at research")).toBeVisible();
+  await expect(app.getByText("Greptile, MindFort, Autosana and 28 more")).toBeVisible();
+  await expect(app.getByText("Retry it once the provider's limit resets.")).toBeVisible();
   await expect(app.getByText("Connect a mailbox")).toBeVisible();
   await expect(app.locator("main")).not.toContainText("[object");
   await app.getByRole("button", { name: "See all 5" }).click();
@@ -261,4 +286,14 @@ test("the briefing is calm: tiles, three rows a section, See all, empty sections
 test("a list says where its page sits", async ({ page }) => {
   const app = await open(page, "outbound_search_leads", { items: [LEAD(1)], total: 37, offset: 0, limit: 10, next_offset: 10, showing: "1 to 10 of 37" });
   await expect(app.getByText("1 to 10 of 37")).toBeVisible();
+});
+
+test("a stopped lead reads as an outcome, never as an engine error", async ({ page }) => {
+  const stopped = LEAD(1, { state: "Stopped at finding the email address", why: "No valid email found for 2 contact(s).", next_step: "Use Find email again on the lead page, or add a person you know.", tries: "5 of 5" });
+  let app = await open(page, "outbound_search_leads", { items: [stopped], total: 1, offset: 0, limit: 10, next_offset: null });
+  await expect(app.getByText("Stopped at finding the email address")).toBeVisible();
+  for (const raw of ["BudgetExceeded", "StageFailure", "tavily", "[object"]) await expect(app.locator("main")).not.toContainText(raw);
+  app = await open(page, "outbound_get_lead", { ...stopped, people: [], fit_checks: [] });
+  await expect(app.getByText("No valid email found for 2 contact(s).")).toBeVisible();
+  for (const raw of ["BudgetExceeded", "StageFailure", "tavily", "[object"]) await expect(app.locator("main")).not.toContainText(raw);
 });

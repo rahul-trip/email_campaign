@@ -440,6 +440,8 @@ A token is yours, not the workspace's. It reaches every workspace you are an **a
 
 A **read-only** token or app reads everything but cannot add companies, retry leads or mark LinkedIn messages sent; asked to, it says the connection is read-only and how to get one that can act. The lists on the card say *Read only* or *Read and act* for each.
 
+Answers use the same words as these pages: a lead that stopped says where and why in plain words ("Stopped at research: a data provider's usage limit was reached") and what you can do, emails come as a short preview with a link, and AI credits are whole numbers. Ask for "the technical detail" and the chat app can fetch the raw record.
+
 The chat app reads lead research, websites and drafts, which come from the web. Treat what it tells you with the same care as the web app: it is a summary of the data, and the data can be wrong.
 
 ---

@@ -8,9 +8,9 @@
   Outbound's MCP App (MCP Apps extension, io.modelcontextprotocol/ui, spec 2026-01-26).
 
   A chat app that supports MCP Apps renders this page in a sandboxed iframe when one of
-  outbound_get_overview, outbound_search_leads, outbound_get_lead, outbound_list_review_queue,
-  outbound_list_linkedin_messages, outbound_list_runs, outbound_get_run, outbound_get_usage or
-  outbound_get_report answers, and passes the answer in with ui/notifications/tool-result. The page talks to the chat
+  outbound_get_overview, outbound_get_briefing, outbound_search_leads, outbound_get_lead,
+  outbound_list_review_queue, outbound_list_linkedin_messages, outbound_list_runs, outbound_get_run,
+  outbound_get_usage or outbound_get_report answers, and passes the answer in with ui/notifications/tool-result. The page talks to the chat
   app only through JSON-RPC over postMessage: ui/initialize, then tool results; tools/call to page
   through a list; ui/open-link to open the web app; ui/message to ask the chat a question;
   ui/notifications/size-changed so the frame fits. It loads nothing from the network.
@@ -168,19 +168,30 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
   const canOpen = () => Boolean(host.capabilities && host.capabilities.openLinks);
   const linkButton = (label, url) => (canOpen() && url ? el("button", { onclick: () => openLink(url) }, label) : null);
 
-  const STATUS = {
-    new: ["New", ""], researched: ["Researched", ""], qualified: ["Qualified", ""],
-    contacts_found: ["Contacts found", ""], email_ready: ["Email ready", ""],
-    copy_ready: ["Ready to approve", "good"], held: ["Held", "warn"], approved: ["Approved", "good"],
-    in_sequence: ["In sequence", "good"], replied: ["Replied", "good"], completed: ["Completed", "good"],
-    disqualified: ["Disqualified", ""], rejected: ["Rejected", ""], suppressed: ["Suppressed", ""],
-    failed: ["Failed", "bad"],
-  };
-  const EMAIL = { valid: "good", catch_all_resolved: "good", catch_all_pending: "warn", catch_all_unverified: "warn", invalid: "bad" };
+  // Answers arrive already in a person's words (outbound/api/mcp/present.py): a lead's `state`,
+  // `why` and `next_step`, plain labels and whole AI credits. The cards show them as they come.
   const words = (value) => String(value || "").replace(/_/g, " ");
-  const status = (value) => { const [label, tone] = STATUS[value] || [words(value), ""]; return pill(label, tone); };
   const fit = (score) => (score === null || score === undefined ? null : pill((score > 80 ? "🔥 " : "") + "Fit " + score, score > 80 ? "hot" : ""));
-  const company = (c) => (c && (c.name || c.domain)) || "A lead";
+  const company = (c) => (c && (c.name || c.company || c.domain)) || "A lead";
+  // The tone of a lead's state: ready is good, a stop or a hold asks for attention.
+  const tone = (state) => {
+    const s = String(state || "");
+    if (/^(Email ready|Approved|Emailed|Replied|Completed|LinkedIn message ready)/.test(s)) return "good";
+    if (/^Stopped/.test(s)) return "bad";
+    if (/^(Held|Waiting for AI credits|No decision-maker|No email we could prove)/.test(s)) return "warn";
+    return "";
+  };
+  const state = (s) => (s ? pill(s, tone(s)) : null);
+  const credits = (n) => (n === null || n === undefined ? "∞" : Number(n).toLocaleString());
+  const when = (iso) => (iso ? new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+  const bar = (part, whole) => el("div", { class: "bar" }, el("i", { style: "width:" + (whole ? Math.min(100, Math.round((part / whole) * 100)) : 0) + "%" }));
+  const tile = (n, label) => el("div", { class: "tile" }, el("b", {}, n), el("span", {}, label));
+  const engineChip = (engine) => (engine && engine.running === false ? pill(engine.stopped || "Engine stopped", "warn") : pill("Engine running", "good"));
+  /** Why a lead stands where it does, and what to do: the heart of every lead card. */
+  const because = (l) => [
+    l.why ? el("div", { class: "sub" }, l.why) : null,
+    l.next_step ? el("div", { class: "sub" }, el("b", {}, "Next: "), l.next_step + (l.tries ? " (" + l.tries + " tries)" : "")) : null,
+  ];
 
   // ---------------------------------------------------------------- the views
 
@@ -198,42 +209,36 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       name === "get_report" || data.report ? report :
       name === "get_usage" || data.usage ? usage :
       name === "get_run" || data.run ? run :
-      name === "get_overview" || data.status ? overview :
-      name === "get_lead" || data.lead ? lead :
-      name === "list_review_queue" || (first && first.message) ? review :
-      name === "list_linkedin_messages" || (first && first.item && "note" in first.item) ? linkedin :
-      name === "list_runs" || (first && "kind" in first && "credits_milli" in first) ? runs :
+      name === "get_overview" || (data.leads && "emails_to_approve" in data) ? overview :
+      name === "get_lead" || "fit_checks" in data || "people" in data || "what_they_do" in data ? lead :
+      name === "list_review_queue" || (first && "message_id" in first) ? review :
+      name === "list_linkedin_messages" || (first && "linkedin_id" in first) ? linkedin :
+      name === "list_runs" || (first && "outcome" in first && "what" in first) ? runs :
       Array.isArray(data.items) ? leads : null;
     root.replaceChildren(view ? view(data) : el("p", { class: "empty" }, "Nothing to show here."));
   }
 
   function overview(data) {
-    const s = data.status || {};
-    const b = s.buckets || {};
-    const engine = data.engine || {};
-    const setup = ((data.setup && data.setup.items) || []).filter((i) => i.status !== "ok");
-    const auto = data.auto_discovery || {};
-    const ws = data.workspace || {};
+    const b = data.leads || {}, held = Object.entries(data.held || {}).filter(([, n]) => n);
+    const ws = data.workspace || {}, d = data.discovery || {};
+    const decision = b["Needs a decision"] || 0;
     return el("div", {},
       el("div", { class: "row spread" },
         el("div", {}, el("h1", {}, ws.name || "Your workspace"), el("div", { class: "sub" }, "Outbound at a glance")),
-        el("div", { class: "row" },
-          engine.running === false ? pill(engine.stopped_by === "platform" ? "Engine stopped by staff" : "Engine stopped", "warn") : pill("Engine running", "good"),
-          linkButton("Open in Outbound", data.web_url))),
+        el("div", { class: "row" }, engineChip(data.engine), linkButton("Open in Outbound", data.web_url))),
       el("div", { class: "tiles" },
-        tile(s.waiting_for_review || 0, "emails to approve" + (s.waiting_hot ? " (" + s.waiting_hot + " hot)" : "")),
-        tile(b.ready || 0, "ready for you"), tile(b.working || 0, "being worked on"),
-        tile(b.decision || 0, "need a decision"), tile(b.screened_out || 0, "screened out")),
-      setup.length ? [el("h2", {}, "Setup still needed"), el("ul", { class: "plain" }, setup.map((i) => el("li", {}, i.title)))] : null,
+        tile(data.emails_to_approve || 0, "emails to approve" + (data.emails_to_approve_hot ? " (" + data.emails_to_approve_hot + " hot)" : "")),
+        Object.entries(b).map(([label, n]) => tile(n, label.toLowerCase()))),
+      held.length ? [el("h2", {}, "Held"), el("ul", { class: "plain" }, held.map(([label, n]) => el("li", {}, n + " · " + label)))] : null,
+      (data.setup_needed || []).length ? [el("h2", {}, "Setup still needed"), el("ul", { class: "plain" }, data.setup_needed.map((t) => el("li", {}, t)))] : null,
       el("h2", {}, "Discovery"),
-      el("div", { class: "sub" }, auto.reason === null || auto.reason === "not_yet"
-        ? "Searching for new companies by itself" + (auto.next_search ? ", next around " + new Date(auto.next_search).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "") + "."
-        : "Not searching by itself now: " + words(auto.reason) + "."),
+      el("div", { class: "sub" }, d.paused_because
+        ? "Not searching by itself now: " + d.paused_because
+        : "Searching for new companies by itself" + (d.searches_next ? ", next around " + when(d.searches_next) : "") + "."),
       el("div", { class: "row", style: "margin-top:12px" },
-        s.waiting_for_review ? el("button", { onclick: () => ask("Show me the emails waiting for approval in Review.") }, "Show emails to approve") : null,
-        b.decision ? el("button", { onclick: () => ask("Which leads need a decision, and why?") }, "What needs a decision?") : null));
+        data.emails_to_approve ? el("button", { onclick: () => ask("Show me the emails waiting for approval in Review.") }, "Show emails to approve") : null,
+        decision ? el("button", { onclick: () => ask("Which leads need a decision, and why?") }, "What needs a decision?") : null));
   }
-  const tile = (n, label) => el("div", { class: "tile" }, el("b", {}, n), el("span", {}, label));
 
   function leads(page) {
     const items = page.items || [];
@@ -241,10 +246,10 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       el("div", { class: "row spread" }, el("h1", {}, "Leads"), el("span", { class: "sub" }, range(page))),
       items.length ? el("div", { class: "list" }, items.map((c) => el("div", { class: "item" },
         el("div", { class: "row spread" },
-          el("div", {}, el("span", { class: "name" }, company(c)), " ", el("span", { class: "sub" }, c.name ? c.domain : "")),
-          el("div", { class: "row" }, status(c.status), fit(c.fit_score), c.country_code ? pill(c.country_code) : null)),
-        c.summary && c.summary.contact_name ? el("div", { class: "sub" }, c.summary.contact_name + (c.summary.contact_title ? " · " + c.summary.contact_title : "")) : null,
-        c.status === "failed" && c.last_error ? el("div", { class: "sub" }, words(c.failure_kind) || "Failed", ": ", c.last_error) : null,
+          el("div", {}, c.n ? el("span", { class: "sub" }, c.n + ". ") : null, el("span", { class: "name" }, company(c)), " ", el("span", { class: "sub" }, c.name && c.domain && c.name !== c.domain ? c.domain : "")),
+          el("div", { class: "row" }, state(c.state), fit(c.fit_score), c.country ? pill(c.country) : null)),
+        c.contact ? el("div", { class: "sub" }, c.contact + (c.email ? " · email " + c.email.toLowerCase() : "")) : null,
+        because(c),
         el("div", { class: "row", style: "margin-top:6px" },
           linkButton("Open", c.web_url),
           el("button", { onclick: () => ask("Tell me about " + company(c) + " (company_id " + c.id + ").") }, "Ask about it")))))
@@ -257,86 +262,94 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
     return el("div", {},
       el("div", { class: "row spread" }, el("h1", {}, "Emails to approve"), el("span", { class: "sub" }, range(page))),
       el("div", { class: "sub" }, "Approving and editing happen in Outbound's Review."),
-      items.length ? el("div", { class: "list", style: "margin-top:8px" }, items.map((i) => {
-        const m = i.message || {}, c = i.company || {}, p = i.contact || {};
-        const body = el("div", { class: "body" }, m.final_body || m.generated_body || "");
-        return el("div", { class: "item" },
-          el("div", { class: "row spread" },
-            el("div", {}, el("span", { class: "name" }, p.full_name || "Someone"), " ", el("span", { class: "sub" }, (p.title ? p.title + " · " : "") + company(c))),
-            el("div", { class: "row" }, fit(c.fit_score), i.flagged ? pill("Check", "warn") : null)),
-          el("div", { style: "margin-top:4px;font-weight:600" }, m.subject || ""),
-          body,
-          el("div", { class: "row", style: "margin-top:6px" },
-            el("button", { onclick: (e) => { body.classList.toggle("open"); e.target.textContent = body.classList.contains("open") ? "Show less" : "Show all"; } }, "Show all"),
-            linkButton("Open in Review", i.web_url)));
-      })) : el("p", { class: "empty" }, "Nothing waits for approval."),
+      items.length ? el("div", { class: "list", style: "margin-top:8px" }, items.map((i) => el("div", { class: "item" },
+        el("div", { class: "row spread" },
+          el("div", {}, el("span", { class: "name" }, i.to || "Someone"), " ", el("span", { class: "sub" }, i.company || "")),
+          el("div", { class: "row" }, fit(i.fit_score), i.check_this ? pill("Check", "warn") : null, i.follow_up ? pill("Follow-up") : null)),
+        el("div", { style: "margin-top:4px;font-weight:600" }, i.subject || ""),
+        i.preview ? el("div", { class: "body" }, i.preview) : null,
+        i.check_this ? el("div", { class: "sub" }, i.check_this) : null,
+        (i.notes || []).map((n) => el("div", { class: "sub" }, n)),
+        el("div", { class: "row", style: "margin-top:6px" },
+          el("button", { onclick: () => ask("Show me the whole email to " + (i.to || "this person") + " at " + (i.company || "this company") + " (message_id " + i.message_id + ").") }, "Read it all"),
+          linkButton("Open in Review", i.web_url)))))
+        : el("p", { class: "empty" }, "Nothing waits for approval."),
       pager(page, "outbound_list_review_queue", review));
   }
 
   function lead(data) {
-    const l = data.lead || {}, c = l.company || {};
-    const people = l.contacts || [], messages = l.messages || [], linkedin = data.linkedin || [];
+    const people = data.people || [], emails = data.emails || [], linkedin = data.linkedin || [], checks = data.fit_checks || [];
+    const RESULT = { met: "good", "not met": "bad" };
     return el("div", {},
       el("div", { class: "row spread" },
-        el("div", {}, el("h1", {}, company(c)), el("div", { class: "sub" }, [c.name ? c.domain : null, c.country_code].filter(Boolean).join(" · "))),
-        el("div", { class: "row" }, status(c.status), fit(c.fit_score), linkButton("Open in Outbound", data.web_url))),
-      c.hold_reason ? el("div", { class: "sub", style: "margin-top:6px" }, "Held: " + words(c.hold_reason)) : null,
-      c.status === "failed" && c.last_error ? el("div", { class: "sub", style: "margin-top:6px" }, (words(c.failure_kind) || "Failed") + ": " + c.last_error) : null,
-      c.fit_reason ? [el("h2", {}, "Why it fits"), el("div", {}, c.fit_reason)] : null,
+        el("div", {}, el("h1", {}, company(data)), el("div", { class: "sub" }, [data.name && data.domain !== data.name ? data.domain : null, data.country, data.sector].filter(Boolean).join(" · "))),
+        el("div", { class: "row" }, state(data.state), fit(data.fit_score), linkButton("Open in Outbound", data.web_url))),
+      el("div", { style: "margin-top:6px" }, because(data)),
+      data.what_they_do ? [el("h2", {}, "What they do"), el("div", {}, data.what_they_do)] : null,
+      data.fit_reason ? [el("h2", {}, "Why it fits"), el("div", {}, data.fit_reason)] : null,
+      data.why_now ? el("div", { class: "sub", style: "margin-top:4px" }, el("b", {}, "Why now: "), data.why_now) : null,
+      checks.length ? [el("h2", {}, "Fit checks"), el("div", { class: "list" }, checks.map((c) => el("div", { class: "item" },
+        el("div", { class: "row spread" }, el("span", {}, c.check || ""), el("div", { class: "row" }, c.kind ? pill(c.kind) : null, pill(c.result || "", RESULT[c.result] || ""))),
+        c.evidence ? el("div", { class: "sub" }, c.evidence) : null)))] : null,
       el("h2", {}, "People"),
       people.length ? el("div", { class: "list" }, people.map((p) => el("div", { class: "item" },
         el("div", { class: "row spread" },
-          el("div", {}, el("span", { class: "name" }, p.full_name || "Unnamed"), " ", el("span", { class: "sub" }, p.title || "")),
-          el("div", { class: "row" }, (p.emails || []).map((e) => pill(words(e.status), EMAIL[e.status] || "")))))))
+          el("div", {}, el("span", { class: "name" }, p.name || "Unnamed"), " ", el("span", { class: "sub" }, p.title || "")),
+          el("div", { class: "row" }, p.email_state ? pill("Email " + p.email_state.toLowerCase(), p.email_state === "Proven" ? "good" : "warn") : null, linkButton("LinkedIn", p.linkedin))))))
         : el("p", { class: "empty" }, "No one found yet."),
-      messages.length ? [el("h2", {}, "Emails"), el("div", { class: "list" }, messages.map((m) => el("div", { class: "item" },
-        el("div", { class: "row spread" }, el("span", { class: "name" }, m.subject || "(no subject)"), pill(words(m.state))))))] : null,
+      emails.length ? [el("h2", {}, "Emails"), el("div", { class: "list" }, emails.map((m) => el("div", { class: "item" },
+        el("div", { class: "row spread" }, el("span", { class: "name" }, m.subject || "(no subject)"), pill(m.state || "")),
+        m.preview ? el("div", { class: "sub" }, m.preview) : null)))] : null,
       linkedin.length ? [el("h2", {}, "LinkedIn messages"), el("div", { class: "list" }, linkedin.map((m) => el("div", { class: "item" },
-        el("div", { class: "row spread" }, el("span", {}, m.note || ""), pill(words(m.state))))))] : null,
+        el("div", { class: "row spread" }, el("span", {}, m.note || m.message_preview || ""), pill(words(m.state))))))] : null,
+      (data.risks || []).length ? [el("h2", {}, "Risks"), el("ul", { class: "plain" }, data.risks.map((r) => el("li", {}, r)))] : null,
       el("div", { class: "row", style: "margin-top:12px" },
-        el("button", { onclick: () => ask("Why is " + company(c) + " at this stage, and what happens next? (company_id " + c.id + ")") }, "What happens next?")));
+        el("button", { onclick: () => ask("Why is " + company(data) + " at this stage, and what happens next? (company_id " + data.id + ")") }, "What happens next?")));
   }
 
   // ---------------------------------------------------------------- the briefing
 
   function briefing(data) {
-    const n = data.counts || {}, ws = data.workspace || {}, engine = data.engine || {}, links = data.links || {}, c = data.credits || {};
+    const n = data.counts || {}, ws = data.workspace || {}, links = data.links || {}, c = data.credits || {};
     const section = (title, rows, total, line, more, url) => (rows || []).length ? el("div", {},
       el("h2", {}, title + " (" + total + ")"),
       el("div", { class: "list" }, rows.slice(0, 3).map((r) => el("div", { class: "item row spread" }, line(r)))),
       el("div", { class: "row", style: "margin-top:6px" },
         total > 3 ? el("button", { onclick: () => ask(more) }, "See all " + total) : null,
         linkButton("Open in Outbound", url))) : null;
+    const groups = data.decisions_by_reason || [];
     return el("div", {},
       el("div", { class: "row spread" },
         el("div", {}, el("h1", {}, ws.name || "Your workspace"), el("div", { class: "sub" }, "Today's briefing")),
-        el("div", { class: "row" },
-          engine.running === false ? pill(engine.stopped_by === "platform" ? "Engine stopped by staff" : "Engine stopped", "warn") : pill("Engine running", "good"),
-          linkButton("Open in Outbound", links.home))),
+        el("div", { class: "row" }, engineChip(data.engine), linkButton("Open in Outbound", links.home))),
+      (data.setup_needed || []).length ? [el("h2", {}, "Setup still needed"), el("ul", { class: "plain" }, data.setup_needed.map((t) => el("li", {}, t)))] : null,
       el("div", { class: "tiles" },
         tile(n.to_approve || 0, "to approve" + (n.to_approve_hot ? " (" + n.to_approve_hot + " hot)" : "")),
         tile(n.linkedin_to_send || 0, "LinkedIn to send"),
         tile(n.need_a_decision || 0, "need a decision"),
-        tile(c.remaining_milli === null || c.remaining_milli === undefined ? "∞" : credits(c.remaining_milli), "credits left")),
+        tile(c.unlimited ? "∞" : credits(c.left), "AI credits left")),
       section("Emails to approve", data.review, n.to_approve || 0, (i) => [
-        el("span", {}, el("span", { class: "name" }, (i.contact && i.contact.full_name) || "Someone"), " ", el("span", { class: "sub" }, company(i.company) + (i.message && i.message.subject ? " · " + i.message.subject : ""))),
-        fit(i.company && i.company.fit_score)], "Show me all the emails waiting for approval.", links.review),
+        el("span", {}, el("span", { class: "name" }, i.to || "Someone"), " ", el("span", { class: "sub" }, (i.company || "") + (i.subject ? " · " + i.subject : ""))),
+        fit(i.fit_score)], "Show me all the emails waiting for approval.", links.review),
       section("LinkedIn to send", data.linkedin, n.linkedin_to_send || 0, (r) => [
-        el("span", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, r.company_name || r.domain || "")),
+        el("span", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, r.company || "")),
         fit(r.fit_score)], "Show me all the LinkedIn messages I still need to send.", links.linkedin),
-      section("Need a decision", data.decisions, n.need_a_decision || 0, (l) => [
-        el("span", {}, el("span", { class: "name" }, company(l)), " ", el("span", { class: "sub" }, words(l.hold_reason || l.failure_kind || l.status))),
-        fit(l.fit_score)], "Which leads need a decision, and why?", links.failed_leads),
-      (data.setup_needed || []).length ? [el("h2", {}, "Setup still needed"), el("ul", { class: "plain" }, data.setup_needed.map((t) => el("li", {}, t)))] : null);
+      groups.length ? el("div", {},
+        el("h2", {}, "Need a decision (" + (n.need_a_decision || 0) + ")"),
+        el("div", { class: "list" }, groups.slice(0, 5).map((g) => el("div", { class: "item" },
+          el("div", {}, el("span", { class: "name" }, g.count + " · " + (g.state || "")), g.why ? el("span", { class: "sub" }, " — " + g.why) : null),
+          (g.examples || []).length ? el("div", { class: "sub" }, g.examples.join(", ") + (g.count > g.examples.length ? " and " + (g.count - g.examples.length) + " more" : "")) : null,
+          g.next_step ? el("div", { class: "sub" }, el("b", {}, "Next: "), g.next_step) : null))),
+        el("div", { class: "row", style: "margin-top:6px" },
+          el("button", { onclick: () => ask("Which leads need a decision, and why?") }, "Show them"),
+          linkButton("Open in Outbound", links.failed_leads)))
+        : section("Need a decision", data.decisions, n.need_a_decision || 0, (l) => [
+          el("span", {}, el("span", { class: "name" }, company(l)), " ", el("span", { class: "sub" }, l.state || "")),
+          fit(l.fit_score)], "Which leads need a decision, and why?", links.failed_leads));
   }
 
   // ---------------------------------------------------------------- more views
 
-  const credits = (milli) => (milli === null || milli === undefined ? "unlimited" : (Math.round(milli / 100) / 10).toLocaleString());
-  const when = (iso) => (iso ? new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
-  const percent = (share) => (share === null || share === undefined ? "–" : Math.round(share * 100) + "%");
-  const bar = (part, whole) => el("div", { class: "bar" }, el("i", { style: "width:" + (whole ? Math.min(100, Math.round((part / whole) * 100)) : 0) + "%" }));
-  const RUN = { queued: "", running: "", succeeded: "good", failed: "bad", cancelled: "" };
   const LINKEDIN = { drafted: ["To send", "warn"], sent: ["Sent", "good"], skipped: ["Skipped", ""] };
 
   function linkedin(page) {
@@ -345,17 +358,15 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       el("div", { class: "row spread" }, el("h1", {}, "LinkedIn messages"), el("span", { class: "sub" }, range(page))),
       el("div", { class: "sub" }, "Send them yourself on LinkedIn; nothing is sent from Outbound."),
       items.length ? el("div", { class: "list", style: "margin-top:8px" }, items.map((r) => {
-        const m = r.item || {};
-        const [label, tone] = LINKEDIN[m.state] || [words(m.state), ""];
-        const state = pill(label, tone);
-        const message = el("div", { class: "body" }, m.message || "");
+        const [label, color] = LINKEDIN[r.state] || [words(r.state), ""];
+        const chip = pill(label, color);
         const done = el("div", { class: "sub" });
-        const mark = m.state === "drafted" && canCall() ? el("button", { onclick: async (e) => {
+        const mark = r.state === "drafted" && canCall() ? el("button", { onclick: async (e) => {
           e.target.disabled = true;
           try {
-            const result = await request("tools/call", { name: "outbound_mark_linkedin_sent", arguments: { linkedin_id: m.id, ...(toolArgs.workspace ? { workspace: toolArgs.workspace } : {}) } });
+            const result = await request("tools/call", { name: "outbound_mark_linkedin_sent", arguments: { linkedin_id: r.linkedin_id, ...(toolArgs.workspace ? { workspace: toolArgs.workspace } : {}) } });
             if (result && !result.isError) {
-              state.replaceWith(pill("Sent", "good"));
+              chip.replaceWith(pill("Sent", "good"));
               e.target.remove();
               done.textContent = result.structuredContent && result.structuredContent.email_held ? "Marked sent. The email to this company now waits." : "Marked sent.";
             } else {
@@ -366,33 +377,32 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         } }, "Mark sent") : null;
         return el("div", { class: "item" },
           el("div", { class: "row spread" },
-            el("div", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, (r.title ? r.title + " · " : "") + (r.company_name || r.domain || ""))),
-            el("div", { class: "row" }, fit(r.fit_score), state)),
-          m.note ? el("div", { style: "margin-top:4px" }, el("span", { class: "sub" }, "Note: "), m.note) : null,
-          message,
+            el("div", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, (r.title ? r.title + " · " : "") + (r.company || ""))),
+            el("div", { class: "row" }, fit(r.fit_score), chip)),
+          r.note ? el("div", { style: "margin-top:4px" }, el("span", { class: "sub" }, "Note: "), r.note) : null,
+          r.message_preview ? el("div", { class: "body" }, r.message_preview) : null,
+          (r.issues || []).length ? el("div", { class: "sub" }, "Check: " + r.issues.join("; ")) : null,
           el("div", { class: "row", style: "margin-top:6px" },
-            el("button", { onclick: (e) => { message.classList.toggle("open"); e.target.textContent = message.classList.contains("open") ? "Show less" : "Show all"; } }, "Show all"),
             linkButton("LinkedIn profile", r.profile), linkButton("Open lead", r.web_url), mark),
           done);
       })) : el("p", { class: "empty" }, "No messages here."),
       pager(page, "outbound_list_linkedin_messages", linkedin));
   }
 
+  const RUN = (s) => (/^finished, but/.test(s || "") ? "warn" : s === "finished" ? "good" : s === "failed" ? "bad" : "");
+
   function runs(page) {
     const items = page.items || [];
     return el("div", {},
       el("div", { class: "row spread" }, el("h1", {}, "Runs"), el("span", { class: "sub" }, range(page))),
-      items.length ? el("div", { class: "list" }, items.map((r) => {
-        const mode = r.params && r.params.mode;
-        const counts = r.counts && typeof r.counts === "object" ? Object.entries(r.counts).filter(([, v]) => typeof v === "number").slice(0, 4) : [];
-        return el("div", { class: "item" },
-          el("div", { class: "row spread" },
-            el("div", {}, el("span", { class: "name" }, mode === "discovery" ? "Discovery" : mode === "mixed" ? "Discovery and leads" : words(r.kind) === "pipeline" ? "Leads" : words(r.kind)), " ", el("span", { class: "sub" }, when(r.created_at))),
-            el("div", { class: "row" }, pill(words(r.status), RUN[r.status] || ""), pill(credits(r.credits_milli) + " credits"))),
-          counts.length ? el("div", { class: "sub" }, counts.map(([k, v]) => words(k) + " " + v).join(" · ")) : null,
-          el("div", { class: "row", style: "margin-top:6px" }, linkButton("Open", r.web_url),
-            el("button", { onclick: () => ask("What did the run of " + when(r.created_at) + " do? (run_id " + r.id + ")") }, "Ask about it")));
-      })) : el("p", { class: "empty" }, "No runs yet."),
+      items.length ? el("div", { class: "list" }, items.map((r) => el("div", { class: "item" },
+        el("div", { class: "row spread" },
+          el("div", {}, el("span", { class: "name" }, r.what || "Run"), " ", el("span", { class: "sub" }, when(r.started_at))),
+          el("div", { class: "row" }, pill(r.status || "", RUN(r.status)), pill(credits(r.ai_credits) + " AI credits"))),
+        r.outcome ? el("div", { class: "sub" }, r.outcome) : null,
+        el("div", { class: "row", style: "margin-top:6px" }, linkButton("Open", r.web_url),
+          el("button", { onclick: () => ask("What did the run of " + when(r.started_at) + " do? (run_id " + r.id + ")") }, "Ask about it")))))
+        : el("p", { class: "empty" }, "No runs yet."),
       pager(page, "outbound_list_runs", runs));
   }
 
@@ -401,52 +411,58 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
     const searches = data.searches || [], moved = data.leads || [], calls = data.calls || [];
     return el("div", {},
       el("div", { class: "row spread" },
-        el("div", {}, el("h1", {}, "Run of " + when(r.created_at)), el("div", { class: "sub" }, words(r.kind) + (r.params && r.params.mode ? " · " + words(r.params.mode) : ""))),
-        el("div", { class: "row" }, pill(words(r.status), RUN[r.status] || ""), pill(credits(r.credits_milli) + " credits"), linkButton("Open", data.web_url))),
+        el("div", {}, el("h1", {}, (r.what || "Run") + " of " + when(r.started_at)), el("div", { class: "sub" }, r.outcome || "")),
+        el("div", { class: "row" }, pill(r.status || "", RUN(r.status)), pill(credits(r.ai_credits) + " AI credits"), linkButton("Open", data.web_url))),
       searches.length ? [el("h2", {}, "Searches"), el("table", {}, el("tr", {}, el("th", {}, "Where"), el("th", {}, "Looked for"), el("th", { class: "n" }, "New leads")),
-        searches.map((q) => el("tr", {}, el("td", {}, words(q.source)), el("td", {}, q.query || q.angle || ""), el("td", { class: "n" }, q.new_leads))))] : null,
+        searches.map((q) => el("tr", {}, el("td", {}, q.source || ""), el("td", {}, q.looked_for || ""), el("td", { class: "n" }, q.new_leads ?? ""))))] : null,
       el("h2", {}, "Leads (" + (data.leads_total || 0) + ")"),
-      moved.length ? el("div", { class: "list" }, moved.map((l) => el("div", { class: "item row spread" },
-        el("span", {}, l.name || l.domain), el("div", { class: "row" }, status(l.status), l.outcome ? pill(words(l.outcome)) : null)))) : el("p", { class: "empty" }, "It moved no leads."),
-      calls.length ? [el("h2", {}, "Spent (" + (data.calls_total || 0) + " kinds of call)"), el("table", {}, el("tr", {}, el("th", {}, "Vendor"), el("th", { class: "n" }, "Calls"), el("th", { class: "n" }, "Credits")),
-        calls.map((c) => el("tr", {}, el("td", {}, words(c.provider) + " · " + words(c.operation)), el("td", { class: "n" }, c.calls), el("td", { class: "n" }, credits(c.credits_milli)))))] : null,
+      moved.length ? el("div", { class: "list" }, moved.map((l) => {
+        const last = (l.steps || []).slice(-1)[0];
+        return el("div", { class: "item" },
+          el("div", { class: "row spread" }, el("span", { class: "name" }, l.company || ""), el("div", { class: "row" }, l.now ? pill(l.now) : null, l.outcome ? pill(l.outcome) : null)),
+          last ? el("div", { class: "sub" }, last.what + (last.times ? " (" + last.times + " times)" : "")) : null);
+      })) : el("p", { class: "empty" }, "It moved no leads."),
+      calls.length ? el("div", { class: "sub", style: "margin-top:10px" }, (data.calls_total || calls.length) + " kinds of lookup; ask for the details if you need them.") : null,
       (data.leads_total || 0) > moved.length ? el("div", { class: "row", style: "margin-top:10px" },
         el("button", { onclick: () => ask("List every lead the run " + r.id + " moved, held or failed.") }, "Show all its leads")) : null);
   }
 
   function usage(data) {
-    const u = data.usage || {}, c = u.credits || {};
-    const used = (c.used_milli || 0) / 1000;
-    const waiting = Object.entries(u.waiting_leads || {}).filter(([, n]) => n);
+    const c = data.credits || {}, u = data.usage || {};
+    const waiting = Object.entries(data.waiting_for_credits || {}).filter(([, n]) => n);
     const targets = (data.waiting_targets || []).length;
+    const granted = u.credits && u.credits.granted;
     return el("div", {},
       el("div", { class: "row spread" },
-        el("div", {}, el("h1", {}, "AI credits"), el("div", { class: "sub" }, (u.plan_name || "") + " plan · renews " + (u.period_end ? new Date(u.period_end).toLocaleDateString() : ""))),
+        el("div", {}, el("h1", {}, "AI credits"), el("div", { class: "sub" }, (data.plan || u.plan_name || "") + " plan · renews " + (c.renews ? new Date(c.renews).toLocaleDateString() : ""))),
         linkButton("Open plan", data.web_url)),
       el("div", { class: "tiles" },
-        tile(credits(c.used_milli), "used this period"),
-        tile(c.remaining_milli === null || c.remaining_milli === undefined ? "∞" : credits(c.remaining_milli), "left"),
-        tile(c.allowance === null || c.allowance === undefined ? "∞" : c.allowance, "allowance" + (c.granted ? " (" + c.granted + " granted)" : ""))),
-      c.allowance ? el("div", { style: "margin-top:10px" }, bar(used, c.allowance)) : null,
+        tile(credits(c.used), "used this period"),
+        tile(c.unlimited ? "∞" : credits(c.left), "left"),
+        tile(c.unlimited ? "∞" : credits(c.allowance), "allowance" + (granted ? " (" + granted + " granted)" : ""))),
+      c.allowance ? el("div", { style: "margin-top:10px" }, bar(c.used || 0, c.allowance)) : null,
       u.access && u.access !== "full" ? el("p", { class: "err" }, u.access === "read_only" ? "Access has ended: the workspace is read-only." : "The workspace is locked.") : null,
       waiting.length || targets ? [el("h2", {}, "Waiting for credits"), el("ul", { class: "plain" },
-        waiting.map(([step, n]) => el("li", {}, n + " lead" + (n === 1 ? "" : "s") + " at " + words(step))),
+        waiting.map(([step, n]) => el("li", {}, n + " lead" + (n === 1 ? "" : "s") + " at " + step)),
         targets ? el("li", {}, targets + " imported target" + (targets === 1 ? "" : "s")) : null)] : null);
   }
 
   const REPORT_TITLE = { funnel: "What became of the companies found", cost: "What was spent", daily: "Day by day", quality: "Email quality", sources: "Where good leads come from", fit: "How well leads fit", discovery_plan: "The next discovery run" };
+  const percent = (share) => (share === null || share === undefined ? "–" : Math.round(share * 100) + "%");
 
   function report(data) {
     const kind = data.report || toolArgs.kind;
     const head = el("div", { class: "row spread" }, el("h1", {}, REPORT_TITLE[kind] || "Report"), linkButton("Open Reports", data.web_url));
     const body = {
       funnel: () => [
-        el("div", { class: "tiles" }, tile(data.named || 0, "named"), tile(data.judged || 0, "judged"), tile(data.leads || 0, "became leads")),
-        el("div", { class: "sub", style: "margin-top:8px" }, "Last " + data.days + " days · " + percent(data.lead_share) + " of named companies became leads"),
-        table("Verdict", data.verdicts), table("Where they are now", data.outcomes)],
+        el("div", { class: "tiles" }, tile(data.companies_found || 0, "companies found"), tile(data.judged_against_the_brief || 0, "judged"), tile(data.became_leads || 0, "became leads")),
+        el("div", { class: "sub", style: "margin-top:8px" }, "Last " + data.days + " days · " + (data.became_leads_share || "–") + " of the companies found became leads"),
+        table("Screening", data.screening), table("Where the leads are now", data.where_the_leads_are_now),
+        (data.services_with_failures || []).length ? [el("h2", {}, "Services that failed"), el("table", {}, el("tr", {}, el("th", {}, "Service"), el("th", { class: "n" }, "Calls"), el("th", { class: "n" }, "Failed")),
+          data.services_with_failures.map((v) => el("tr", {}, el("td", {}, v.service), el("td", { class: "n" }, v.calls), el("td", { class: "n" }, v.failed))))] : null],
       cost: () => [
-        el("div", { class: "tiles" }, tile(credits(data.total), "credits used"), tile(data.prospects || 0, "leads"), tile(credits(data.per_prospect), "per lead")),
-        table("By vendor", data.by_provider, credits)],
+        el("div", { class: "tiles" }, tile(credits(data.total), "AI credits used"), tile(data.leads || 0, "leads"), tile(credits(data.per_lead), "per lead")),
+        table("By service (AI credits)", data.by_service, credits)],
       daily: () => {
         const days = data.days || [], top = Math.max(1, ...days.map((d) => d.leads || 0));
         return [el("div", { class: "sub" }, "New leads a day" + (data.review_streak ? " · review streak " + data.review_streak + " days" : "")),
@@ -454,9 +470,9 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
           el("table", {}, el("tr", {}, el("th", {}, "Day"), el("th", { class: "n" }, "Leads"), el("th", { class: "n" }, "Approved"), el("th", { class: "n" }, "Sent")),
             days.slice(-7).map((d) => el("tr", {}, el("td", {}, d.day), el("td", { class: "n" }, d.leads), el("td", { class: "n" }, d.approved), el("td", { class: "n" }, d.sent))))];
       },
-      quality: () => [el("div", { class: "tiles" }, tile(data.written || 0, "emails written"), tile(percent(data.unedited_share), "sent unedited"), tile(percent(data.flag_rate), "flagged")), table("Holds", data.holds)],
-      sources: () => [el("table", {}, el("tr", {}, el("th", {}, "Source"), el("th", { class: "n" }, "Found"), el("th", { class: "n" }, "Leads"), el("th", { class: "n" }, "Fit"), el("th", { class: "n" }, "Rate")),
-        (data.items || []).map((x) => el("tr", {}, el("td", {}, words(x.source)), el("td", { class: "n" }, x.found), el("td", { class: "n" }, x.leads), el("td", { class: "n" }, x.qualified), el("td", { class: "n" }, percent(x.rate)))))],
+      quality: () => [el("div", { class: "tiles" }, tile(data.emails_written || 0, "emails written"), tile(data.sent_unedited_share || "–", "sent unedited"), tile(data.flag_rate || "–", "flagged")), table("Held", data.held)],
+      sources: () => [el("table", {}, el("tr", {}, el("th", {}, "Source"), el("th", { class: "n" }, "Found"), el("th", { class: "n" }, "Leads"), el("th", { class: "n" }, "Passed the fit check"), el("th", { class: "n" }, "Share")),
+        (data.items || []).map((x) => el("tr", {}, el("td", {}, x.source), el("td", { class: "n" }, x.found), el("td", { class: "n" }, x.leads), el("td", { class: "n" }, x.qualified), el("td", { class: "n" }, x.qualified_share || "–"))))],
       fit: () => {
         const bands = data.bands || [], top = Math.max(1, ...bands.map((b) => b.count || 0));
         return [el("div", { class: "sub" }, (data.campaign ? data.campaign + " · " : "") + data.scored + " scored, minimum " + (data.min_fit_score ?? "–")),
@@ -471,7 +487,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
   }
 
   function table(title, counts, format) {
-    const rows = Object.entries(counts || {}).filter(([, n]) => n);
+    const rows = Object.entries(counts || {}).filter(([, n]) => typeof n === "number" && n);
     if (!rows.length) return null;
     return [el("h2", {}, title), el("table", {}, rows.sort((a, b) => b[1] - a[1]).map(([k, n]) => el("tr", {}, el("td", {}, words(k)), el("td", { class: "n" }, format ? format(n) : n))))];
   }
