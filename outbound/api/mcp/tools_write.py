@@ -1,17 +1,20 @@
-"""The MCP server's three actions: add target companies, retry a failed lead, and mark a
-LinkedIn message sent.
+"""The MCP server's actions: add target companies, retry a failed lead, mark a LinkedIn
+message sent, and edit what the engine writes from (the sender profile and campaigns).
 
 They were chosen because none of them can put an email in front of anyone: approving and
-sending stay in the web app. Each calls the same service as its web route, so the same checks
-apply (state machines, credits, read-only access after an access date). Each answer carries a
-link to the page where the result shows.
+sending stay in the web app. Editing the profile or a campaign changes only drafts written from
+then on, never one already in Review. Each calls the same route function or service as its web
+route, so the same checks apply (validation, state machines, credits, read-only access after an
+access date). Each answer carries a link to the page where the result shows. The edits take
+``check_only`` to show the changes, field by field, before anything is saved.
 """
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
@@ -19,7 +22,10 @@ from outbound.api.mcp.access import Access, dump, tool
 from outbound.api.mcp.tools_read import CompanyId, WorkspaceArg
 from outbound.api.routers import leads as lead_routes
 from outbound.api.routers import linkedin as linkedin_routes
+from outbound.api.routers import settings as settings_routes
 from outbound.api.routers.targets import intake_out
+from outbound.api.schemas import CampaignIn, CampaignPatch, SenderProfileIn
+from outbound.domain.brief import Brief
 from outbound.domain.enums import ImportSource
 from outbound.domain.permissions import Permission
 from outbound.domain.permissions import Permission as P
@@ -28,6 +34,9 @@ PERMISSIONS: dict[str, Permission | None] = {
     "add_targets": P.LEADS_WRITE,
     "retry_lead": P.LEADS_WRITE,
     "mark_linkedin_sent": P.LEADS_WRITE,
+    "update_sender_profile": P.PROFILE_WRITE,
+    "update_campaign": P.CAMPAIGNS_WRITE,
+    "create_campaign": P.CAMPAIGNS_WRITE,
 }
 
 MAX_TARGETS = 20  # per call; a longer list goes through Targets → Upload in the web app
@@ -38,6 +47,10 @@ SPENDS = ToolAnnotations(
 )
 RECORDS = ToolAnnotations(
     read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False
+)
+# Saving the same change twice leaves the same result.
+EDITS = ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False
 )
 
 
@@ -65,6 +78,200 @@ class NewTarget(BaseModel):
     priority: Annotated[
         int | None, Field(ge=1, le=9, description="1 is worked first; default 5.")
     ] = None
+
+
+REPLACES = " The whole new list: it replaces the old one (read it first to add to it)."
+
+
+class ProfileChanges(BaseModel):
+    """The sender profile fields to change; leave out the ones that stay. The engine writes
+    every email from this profile."""
+
+    company_name: Annotated[
+        str | None, Field(max_length=200, description="Your company's name, as emails say it.")
+    ] = None
+    domain: Annotated[str | None, Field(max_length=200, description="Your website.")] = None
+    industry: Annotated[
+        str | None, Field(max_length=200, description="What field you work in.")
+    ] = None
+    mission: Annotated[
+        str | None,
+        Field(max_length=1000, description="What you do and for whom, in a sentence or two; "
+              "the writer uses it to say why you are writing."),
+    ] = None  # fmt: skip
+    geographic_focus: Annotated[
+        str | None, Field(max_length=500, description="Where you work or sell.")
+    ] = None
+    signature_name: Annotated[
+        str | None, Field(max_length=200, description="The name emails are signed with.")
+    ] = None
+    signature_title: Annotated[
+        str | None, Field(max_length=200, description="The job under the signature.")
+    ] = None
+    legal_name: Annotated[
+        str | None,
+        Field(max_length=300, description="The legal name shown in the footer the law needs."),
+    ] = None
+    postal_address: Annotated[
+        str | None,
+        Field(max_length=500, description="The postal address shown in the email footer."),
+    ] = None
+    registration_details: Annotated[
+        str | None,
+        Field(max_length=500, description="Company number and the like, for the footer."),
+    ] = None
+    contact_info: Annotated[
+        str | None, Field(max_length=500, description="How people reach you, for the footer.")
+    ] = None
+    narrative: Annotated[
+        str | None,
+        Field(max_length=8000, description="The longer story of your company: what the writer "
+              "draws on for substance. Only true statements."),
+    ] = None  # fmt: skip
+    value_propositions: Annotated[
+        list[Annotated[str, Field(max_length=500)]] | None,
+        Field(max_length=30, description="What you offer a customer, one per item; the writer "
+              "picks the one that suits each lead." + REPLACES),
+    ] = None  # fmt: skip
+    technologies: Annotated[
+        list[Annotated[str, Field(max_length=500)]] | None,
+        Field(max_length=30, description="Technologies you work with." + REPLACES),
+    ] = None
+    target_verticals: Annotated[
+        list[Annotated[str, Field(max_length=500)]] | None,
+        Field(max_length=30, description="The industries you sell to." + REPLACES),
+    ] = None
+    case_studies: Annotated[
+        list[Annotated[str, Field(max_length=500)]] | None,
+        Field(max_length=30, description="Results for customers that emails may cite; only "
+              "true ones." + REPLACES),
+    ] = None  # fmt: skip
+    greeting: Annotated[
+        Literal["Hi", "Hello", "Dear"] | None, Field(description="How emails open.")
+    ] = None
+    outreach_goal: Annotated[
+        str | None,
+        Field(max_length=500, description="What an email asks for, e.g. a 15-minute call."),
+    ] = None
+    style_examples: Annotated[
+        list[Annotated[str, Field(max_length=8000)]] | None,
+        Field(max_length=6, description="Up to six emails you wrote, for voice and substance "
+              "(never copied as a template)." + REPLACES),
+    ] = None  # fmt: skip
+
+
+class MustHave(BaseModel):
+    text: Annotated[str, Field(min_length=1, max_length=300, description="The fact.")]
+    weight: Annotated[int, Field(ge=1, le=3, description="How much it counts, 1 to 3.")] = 1
+
+
+class BriefChanges(BaseModel):
+    """The ideal-customer brief fields to change; leave out the ones that stay. Discovery
+    searches by it, screens what it finds against it, and each lead's fit score is judged
+    against it."""
+
+    summary: Annotated[
+        str | None,
+        Field(max_length=1000, description="Who you look for, in a sentence or two: what a "
+              "company is judged against."),
+    ] = None  # fmt: skip
+    company_type: Annotated[
+        Literal["startup", "sme", "enterprise", "public_sector", "any"] | None,
+        Field(description="The kind of company."),
+    ] = None
+    keywords: Annotated[
+        list[Annotated[str, Field(max_length=200)]] | None,
+        Field(max_length=30, description="Words directories are searched by." + REPLACES),
+    ] = None
+    segments: Annotated[
+        list[Annotated[str, Field(max_length=200)]] | None,
+        Field(max_length=30, description="Market segments." + REPLACES),
+    ] = None
+    regions: Annotated[
+        list[Annotated[str, Field(max_length=200)]] | None,
+        Field(max_length=30, description="Countries or regions, e.g. UK." + REPLACES),
+    ] = None
+    size_range: Annotated[
+        str | None, Field(max_length=200, description="Headcount, e.g. 10-200.")
+    ] = None
+    founded_after: Annotated[
+        int | None, Field(ge=1900, le=2100, description="Only companies founded after.")
+    ] = None
+    funding_stages: Annotated[
+        list[Annotated[str, Field(max_length=200)]] | None,
+        Field(max_length=30, description="E.g. Seed, Series A." + REPLACES),
+    ] = None
+    industry_codes: Annotated[
+        list[Annotated[str, Field(max_length=10)]] | None,
+        Field(max_length=30, description="UK SIC codes, for the Companies House search."
+              + REPLACES),
+    ] = None  # fmt: skip
+    must_haves: Annotated[
+        list[MustHave] | None,
+        Field(max_length=30, description="Facts a good customer must have; they make up most "
+              "of the fit score." + REPLACES),
+    ] = None  # fmt: skip
+    disqualifiers: Annotated[
+        list[Annotated[str, Field(max_length=300)]] | None,
+        Field(max_length=30, description="Rule-outs: a company that meets one scores 0."
+              + REPLACES),
+    ] = None  # fmt: skip
+    buying_signals: Annotated[
+        list[Annotated[str, Field(max_length=300)]] | None,
+        Field(max_length=30, description="Signs a company may buy now; they add to the score."
+              + REPLACES),
+    ] = None  # fmt: skip
+    source_hints: Annotated[
+        list[Annotated[str, Field(max_length=300)]] | None,
+        Field(max_length=30, description="Kinds of page that list such companies." + REPLACES),
+    ] = None
+    seed_companies: Annotated[
+        list[Annotated[str, Field(max_length=300)]] | None,
+        Field(max_length=30, description="Examples of an ideal customer, for lookalike "
+              "searches." + REPLACES),
+    ] = None  # fmt: skip
+
+
+CampaignName = Annotated[str | None, Field(max_length=200, description="The campaign's name.")]
+TargetTitles = Annotated[
+    list[Annotated[str, Field(min_length=1, max_length=200)]] | None,
+    Field(max_length=30, description="Job titles to write to, e.g. Head of Operations; people "
+          "are searched by them." + REPLACES),
+]  # fmt: skip
+IcpDescription = Annotated[
+    str | None, Field(max_length=4000, description="Who the campaign is for, in your words.")
+]
+MinFit = Annotated[
+    int | None,
+    Field(ge=0, le=100, description="The lowest fit score a lead may have to be written to."),
+]
+Questions = Annotated[
+    list[Annotated[str, Field(max_length=300)]] | None,
+    Field(max_length=3, description="Up to three questions research answers about each lead."
+          + REPLACES),
+]  # fmt: skip
+Cadence = Annotated[
+    list[Annotated[int, Field(ge=0, le=365)]] | None,
+    Field(max_length=6, description="Days after the first email that each email goes, e.g. "
+          "[0, 3, 8]." + REPLACES),
+]  # fmt: skip
+CheckOnly = Annotated[
+    bool,
+    Field(description="Only show what would change, field by field; nothing is saved."),
+]
+
+
+def _changes(before: dict[str, Any], after: dict[str, Any], prefix: str = "") -> list[Any]:
+    """The fields whose value differs, with the value before and after."""
+    return [
+        {"field": prefix + key, "before": before.get(key), "after": value}
+        for key, value in after.items()
+        if before.get(key) != value
+    ]
+
+
+def _given(model: BaseModel | None) -> dict[str, Any]:
+    return model.model_dump(exclude_none=True) if model else {}
 
 
 def register(server: MCPServer, access: Access) -> None:
@@ -137,3 +344,159 @@ def register(server: MCPServer, access: Access) -> None:
         with access.open("mark_linkedin_sent", workspace) as opened:
             result = dump(linkedin_routes.mark_sent(linkedin_id, opened.svc))
             return {**result, "web_url": opened.link("/linkedin?state=sent")}
+
+    @tool(server, EDITS)
+    def update_sender_profile(
+        changes: Annotated[
+            ProfileChanges,
+            Field(description="Only the fields to change; the others stay as they are."),
+        ],
+        workspace: WorkspaceArg = None,
+        check_only: CheckOnly = False,
+    ) -> dict[str, Any]:
+        """Change the sender profile, as Settings → Profile does: your company, what you
+        offer, the signature, the footer details and the voice every email is written in.
+        Only the fields given change. Say what you will change and get the person's yes first;
+        use check_only to show the changes. A change affects emails written from now on, never
+        one already in Review. Saving also records that the person reviewed the profile, so
+        only save statements they confirm are true. outbound_get_sender_profile reads it."""
+        with access.open("update_sender_profile", workspace) as opened:
+            given = _given(changes)
+            if not given:
+                raise ToolError("Say what to change: give at least one field in `changes`.")
+            before = settings_routes.sender_profile(opened.svc)
+            found = _changes(before, given)
+            url = opened.link("/settings?tab=profile")
+            if check_only or not found:
+                return {"changes": found, "saved": False, "web_url": url}
+            saved = settings_routes.update_sender_profile(SenderProfileIn(**given), opened.svc)
+            return {"changes": found, "saved": True, "profile": saved, "web_url": url}
+
+    def _campaign(opened: Any, campaign_id: str | None) -> dict[str, Any]:
+        found = dump(settings_routes.campaigns(opened.svc))
+        if campaign_id and campaign_id.strip():
+            match = [c for c in found if c["id"] == campaign_id.strip()]
+            if not match:
+                raise ToolError(
+                    "No campaign with that id in this workspace; outbound_list_campaigns "
+                    "names them."
+                )
+            return match[0]  # type: ignore[no-any-return]
+        active = [c for c in found if c["status"] == "active"]
+        if not active:
+            raise ToolError(
+                "No campaign is active. Say which campaign in campaign_id "
+                "(outbound_list_campaigns names them)."
+            )
+        return active[0]  # type: ignore[no-any-return]
+
+    @tool(server, EDITS)
+    def update_campaign(
+        workspace: WorkspaceArg = None,
+        campaign_id: Annotated[
+            str | None,
+            Field(
+                max_length=64,
+                description="The campaign to change; default the active one. "
+                "outbound_list_campaigns names them.",
+            ),
+        ] = None,
+        name: CampaignName = None,
+        target_titles: TargetTitles = None,
+        icp_description: IcpDescription = None,
+        min_fit_score: MinFit = None,
+        research_questions: Questions = None,
+        cadence_days: Cadence = None,
+        brief: Annotated[
+            BriefChanges | None,
+            Field(description="Changes to the ideal-customer brief; only the fields given change."),
+        ] = None,
+        check_only: CheckOnly = False,
+    ) -> dict[str, Any]:
+        """Change a campaign, as the Campaigns page does: its name, the job titles to write
+        to, who it is for, the lowest fit score, research questions, the follow-up days, and
+        its ideal-customer brief (summary, must-haves, rule-outs, buying signals, keywords...).
+        Only the fields given change. Say what you will change and get the person's yes first;
+        use check_only to show the changes. A change affects leads judged and emails written
+        from now on, never an email already in Review; companies found but not yet added are
+        judged again against a changed brief. The answer lists what is still weak in the brief
+        (`brief_gaps`) and wanted titles that are not jobs (`title_warnings`). Making a
+        campaign the active one, pausing it or redrafting its brief with AI is done in the web
+        app."""
+        with access.open("update_campaign", workspace) as opened:
+            current = _campaign(opened, campaign_id)
+            fields: dict[str, Any] = {
+                "name": name, "target_titles": target_titles,
+                "icp_description": icp_description, "min_fit_score": min_fit_score,
+                "research_questions": research_questions, "cadence_days": cadence_days,
+            }  # fmt: skip
+            given = {k: v for k, v in fields.items() if v is not None}
+            found = _changes(current, given)
+            brief_given = _given(brief)
+            if not given and not brief_given:
+                raise ToolError("Say what to change: give at least one field or `brief`.")
+            if brief_given:
+                old = Brief.from_json(current.get("icp_brief")).to_json()
+                new = Brief.from_json({**old, **brief_given}).to_json()
+                found += _changes(old, {k: new[k] for k in brief_given}, "brief.")
+                given["icp_brief"] = new
+            url = opened.link("/campaigns")
+            answer: dict[str, Any] = {"campaign_id": current["id"], "name": current["name"]}
+            if check_only or not found:
+                return {**answer, "changes": found, "saved": False, "web_url": url}
+            saved = dump(
+                settings_routes.update_campaign(current["id"], CampaignPatch(**given), opened.svc)
+            )
+            return {**answer, "changes": found, "saved": True, "campaign": saved, "web_url": url}
+
+    @tool(server, RECORDS)
+    def create_campaign(
+        name: Annotated[str, Field(min_length=1, max_length=200, description="Its name.")],
+        target_titles: Annotated[
+            list[Annotated[str, Field(min_length=1, max_length=200)]],
+            Field(
+                min_length=1,
+                max_length=30,
+                description="Job titles to write to, e.g. "
+                "Head of Operations; people are searched by them.",
+            ),
+        ],
+        workspace: WorkspaceArg = None,
+        icp_description: IcpDescription = None,
+        min_fit_score: MinFit = None,
+        research_questions: Questions = None,
+        brief: Annotated[
+            BriefChanges | None, Field(description="Its ideal-customer brief, if known.")
+        ] = None,
+        check_only: CheckOnly = False,
+    ) -> dict[str, Any]:
+        """Make a new campaign, as the Campaigns page does. When another campaign is active,
+        the new one starts paused and nothing changes until the person switches to it in the
+        web app; a workspace's first campaign is its active one. Say what you will create and
+        get the person's yes first; check_only shows it without saving."""
+        with access.open("create_campaign", workspace) as opened:
+            existing = dump(settings_routes.campaigns(opened.svc))
+            if any(c["name"].strip().lower() == name.strip().lower() for c in existing):
+                raise ToolError(f"A campaign named “{name.strip()}” already exists.")
+            active = next((c["name"] for c in existing if c["status"] == "active"), None)
+            body = CampaignIn(
+                name=name.strip(), target_titles=target_titles,
+                icp_description=icp_description,
+                min_fit_score=60 if min_fit_score is None else min_fit_score,
+                research_questions=research_questions or [],
+            )  # fmt: skip
+            brief_json = Brief.from_json(_given(brief)).to_json() if brief else None
+            starts = (
+                f"paused: “{active}” stays the active campaign until you switch in the web app"
+                if active
+                else "active: it is the workspace's first campaign"
+            )
+            url = opened.link("/campaigns")
+            if check_only:
+                planned = {**body.model_dump(), "icp_brief": brief_json}
+                return {"campaign": planned, "starts": starts, "saved": False, "web_url": url}
+            made = settings_routes.create_campaign(body, opened.svc)
+            if brief_json is not None:
+                patch = CampaignPatch(icp_brief=brief_json)
+                made = settings_routes.update_campaign(made.id, patch, opened.svc)
+            return {"campaign": dump(made), "starts": starts, "saved": True, "web_url": url}

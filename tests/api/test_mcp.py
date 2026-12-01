@@ -229,14 +229,17 @@ def test_a_suspended_workspace_is_refused(client: TestClient, app: FastAPI, ws: 
 # ------------------------------------------------------------------ the tools
 
 
-def test_every_tool_declares_what_it_needs_and_only_three_change_anything(app: FastAPI) -> None:
+def test_every_tool_declares_what_it_needs_and_only_six_change_anything(app: FastAPI) -> None:
     tools = asyncio.run(app.state.mcp.list_tools())
     assert all(t.name.startswith(PREFIX) and t.title for t in tools)
     for t in tools:
         t.name = t.name.removeprefix(PREFIX)
     assert {t.name for t in tools} == set(tools_read.PERMISSIONS) | set(tools_write.PERMISSIONS)
     # The fixed list of actions: adding one is a decision (ADR 0038), not a side effect.
-    assert set(tools_write.PERMISSIONS) == {"add_targets", "retry_lead", "mark_linkedin_sent"}
+    assert set(tools_write.PERMISSIONS) == {
+        "add_targets", "retry_lead", "mark_linkedin_sent",
+        "update_sender_profile", "update_campaign", "create_campaign",
+    }  # fmt: skip
     for tool in tools:
         assert tool.description, tool.name
         assert tool.annotations is not None, tool.name

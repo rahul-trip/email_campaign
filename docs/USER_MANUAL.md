@@ -412,13 +412,15 @@ Automatic sending cannot be switched on in this version.
 
 ### 5.12 Connect your chat app (MCP)
 
-Workspace admins can ask Claude, ChatGPT, Cursor or another chat app about their workspace without opening Outbound: "which hot leads are waiting in Review?", "why did Northwind fail?", "how many AI credits are left?". The chat app connects to Outbound's MCP server and can read everything an admin sees here. It can also do three things, and asks you first:
+Workspace admins can ask Claude, ChatGPT, Cursor or another chat app about their workspace without opening Outbound: "which hot leads are waiting in Review?", "why did Northwind fail?", "how many AI credits are left?". The chat app connects to Outbound's MCP server and can read everything an admin sees here. It can also do these things, and asks you first:
 
 - **add companies** as leads, up to 20 at a time ("add acme.com and brightpath.io"); it can check a list first without saving anything;
 - **retry a failed lead** now, instead of waiting for its automatic retry;
-- **mark a LinkedIn message sent**, after you sent it yourself.
+- **mark a LinkedIn message sent**, after you sent it yourself;
+- **edit your sender profile** ("update our pitch", "sign emails as Ada, Head of Growth"): it shows each change, before and after, and saves only when you say yes. Saving counts as reviewing the profile, as it does here, so check the statements are true;
+- **edit a campaign and its brief** ("write to CTOs too", "rule out banks", "raise the minimum fit to 70"), with the same preview first; and **create a campaign**, which starts paused while another one is active.
 
-Adding and retrying use AI credits, as they do here. Everything else (approving, editing, rejecting or sending an email, changing a campaign, settings, mailboxes or the team, deleting a lead) is done only in the web app: ask for one and the chat app says so and gives you the link to the right page. It never sees a password, token or secret. When something is not allowed (you are not an admin there, your workspace's access has ended, the lead is not failed, there are no AI credits left), the chat app tells you why in plain words.
+Profile and campaign changes apply to leads judged and emails written from then on, never to an email already in Review. Adding and retrying use AI credits, as they do here. Everything else (approving, editing, rejecting or sending an email, switching which campaign is active or pausing it, settings, mailboxes or the team, deleting a lead) is done only in the web app: ask for one and the chat app says so and gives you the link to the right page. It never sees a password, token or secret. When something is not allowed (you are not an admin there, your workspace's access has ended, the lead is not failed, there are no AI credits left), the chat app tells you why in plain words.
 
 **The quickest way:** go to **Settings → Integrations** (or **Connect a chat app** in your account menu, or the suggestion on Today). The *Chat apps (MCP)* card has a tab for each app (**Claude**, **ChatGPT**, **Gemini**, **Claude Code**, **Gemini CLI** (and Antigravity CLI), **Cursor**, **VS Code**, **Other**) with the exact steps and the address to copy. Cursor and VS Code have an **Add to …** button that adds Outbound in one click. Claude, ChatGPT, Claude Code, Cursor and VS Code then sign you in: an Outbound page opens where you approve the app. Press **I've added it: check the connection** while you do it; the card turns to *Connected* as soon as the app reaches Outbound. Anyone can read the same steps at `/help/chat-apps` (for example to send to a colleague).
 

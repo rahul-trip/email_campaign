@@ -160,24 +160,27 @@ Each tool calls the web app's route function for the same thing and returns its 
 | `get_guide` | The guide (topics `start`, `concepts`, `fields`, `tools`, `recipes`, `pages`) | `guide.TOPICS` |
 | `web_app_only` | For a request no tool does (approve, edit or send an email, settings, team, deleting a lead…): `done: false`, why it is web-only, and `web_url` to the page (a lead's or draft's own page when its id is given). Changes nothing | `tools_read.WEB_ONLY` |
 
-**Actions** (`tools_write.py`, permission `LEADS_WRITE`, not read-only, never destructive; each answer carries `web_url`):
+**Actions** (`tools_write.py`, not read-only, never destructive; each answer carries `web_url`):
 
 | Tool | Does | Calls |
 |---|---|---|
 | `add_targets` | Adds 1–20 companies (website, or name and country; optional person, title, LinkedIn, notes, priority) to a campaign, default the active one. `check_only` checks the rows and saves and searches nothing. Each row's result: added, already a lead, needs a website confirmed, or refused | `IntakeService.run` (`source=ui`, actor `user:<id>`), `targets.intake_out` |
 | `retry_lead` | Sends a **failed** lead back to the step that failed, now | `leads.retry` |
 | `mark_linkedin_sent` | Records that the person sent a LinkedIn message; holds the lead's email if it is not yet in the mailbox (`email_held`) | `linkedin.mark_sent` |
+| `update_sender_profile` | Changes the sender-profile fields given in `changes` (`ProfileChanges`; lists are replaced whole). `check_only` answers `changes` (`field`, `before`, `after`) and saves nothing; a save also records the review, as the web app's does. Permission `PROFILE_WRITE` | `settings.sender_profile`, `settings.update_sender_profile` |
+| `update_campaign` | Changes the fields given of a campaign (default the active one): name, titles, description, minimum fit, research questions, follow-up days, and the brief fields given in `brief` (`BriefChanges`, merged into the brief and cleaned by `domain.brief.Brief`). Same `check_only` and `changes`; answers `brief_gaps` and `title_warnings`. Permission `CAMPAIGNS_WRITE` | `settings.campaigns`, `settings.update_campaign` |
+| `create_campaign` | Makes a campaign with optional brief; paused while another is active (the repository's rule), active when it is the first. `check_only` shows it. Permission `CAMPAIGNS_WRITE` | `settings.create_campaign`, `settings.update_campaign` |
 
-`add_targets` and `retry_lead` spend AI credits; their descriptions and the server's instructions say so and tell the model to ask first. An action in a workspace past its access date is refused with the web app's *read-only* message; reading goes on.
+`add_targets` and `retry_lead` spend AI credits; their descriptions and the server's instructions say so and tell the model to ask first. The edits are idempotent and spend nothing; they change what drafts are written from later, never a draft in Review. Making a campaign active, pausing it and redrafting a brief with AI stay web-only (`switch_campaign`, `redraft_brief`). An action in a workspace past its access date is refused with the web app's *read-only* message; reading goes on.
 
 ### When something is not allowed
 
-Every refusal is a tool error with a sentence written for the person, which the chat app relays: not an admin (or no such workspace), several workspaces and none named, admin of none, a closed workspace, a workspace past its access date (actions only), something that does not exist, a state that does not allow it (*the lead is new, not failed*, *this message was already marked sent*), no AI credits left (with the renewal date), and bad input (the SDK's validation message, e.g. more than 20 targets). A request for something no tool does is answered by `web_app_only` rather than by an error; the server's instructions tell the model to call it and never to claim it did something no tool did.
+Every refusal is a tool error with a sentence written for the person, which the chat app relays: not an admin (or no such workspace), several workspaces and none named, admin of none, a closed workspace, a workspace past its access date (actions only), something that does not exist, a state that does not allow it (*the lead is new, not failed*, *this message was already marked sent*), no AI credits left (with the renewal date), and bad input (the SDK's validation message, e.g. more than 20 targets; a value the web app's form would refuse is named with the reason, `access.py::_explain`). A request for something no tool does is answered by `web_app_only` rather than by an error; the server's instructions tell the model to call it and never to claim it did something no tool did.
 
 ## Invariants
 
 - A token names a person, never a workspace; a workspace is opened only where that person is an admin **at the time of the call**.
-- Every registered tool has an entry in `tools_read.PERMISSIONS` (a read permission or `None`, marked read-only) or `tools_write.PERMISSIONS`, and the actions are exactly `add_targets`, `retry_lead` and `mark_linkedin_sent` (`tests/api/test_mcp.py::test_every_tool_declares_what_it_needs_and_only_three_change_anything`). Adding an action is a decision for ADR 0038, not a side effect.
+- Every registered tool has an entry in `tools_read.PERMISSIONS` (a read permission or `None`, marked read-only) or `tools_write.PERMISSIONS`, and the actions are exactly `add_targets`, `retry_lead`, `mark_linkedin_sent`, `update_sender_profile`, `update_campaign` and `create_campaign` (`tests/api/test_mcp.py::test_every_tool_declares_what_it_needs_and_only_six_change_anything`). Adding an action is a decision for ADR 0038, not a side effect.
 - No tool returns a token, mailbox credential, webhook secret, vendor key or join code.
 - Only a token's hash is stored; the token is shown once.
 

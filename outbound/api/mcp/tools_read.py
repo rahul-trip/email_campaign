@@ -101,8 +101,22 @@ WEB_ONLY: dict[str, tuple[str, str, str]] = {
     ),
     "start_discovery": ("Runs", "/runs", "Discovery is started and stopped in Runs."),
     "upload_targets": ("Targets", "/targets", "A file of targets is uploaded there."),
-    "change_campaign": ("Campaigns", "/campaigns", "Campaigns and their brief are edited there."),
-    "edit_sender_profile": ("Settings → Profile", "/settings?tab=profile", "It is edited there."),
+    "switch_campaign": (
+        "Campaigns",
+        "/campaigns",
+        "Making a campaign the active one, or pausing it, changes what the engine works on, so "
+        "it is done there. Editing a campaign is outbound_update_campaign.",
+    ),
+    "redraft_brief": (
+        "Campaigns",
+        "/campaigns",
+        "Redrafting a brief with AI is done there. Editing it is outbound_update_campaign.",
+    ),
+    "upload_sender_profile": (
+        "Settings → Profile",
+        "/settings?tab=profile",
+        "A profile file is uploaded there. Editing fields is outbound_update_sender_profile.",
+    ),
     "change_settings": ("Settings → Limits", "/settings?tab=limits", "It is changed there."),
     "connect_mailbox": (
         "Settings → Mailboxes",
@@ -910,7 +924,7 @@ def register(server: MCPServer, access: Access) -> None:
     ) -> dict[str, Any]:
         """Call this when the person asks for something no other tool does: approve, edit,
         reject or send an email; edit or skip a LinkedIn message; edit or delete a lead; start
-        a run; change a campaign, the settings, mailboxes, the team or the plan. It does
+        a run; switch or pause a campaign, the settings, mailboxes, the team or the plan. It does
         nothing itself. It answers why this cannot be done from a chat and the link to the
         page in the web app where it is done: tell the person both, in your own words."""
         with access.open("web_app_only", workspace) as opened:
