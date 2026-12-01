@@ -200,7 +200,7 @@ test("an admin makes a token for a chat app, sees it once, and revokes it", asyn
   await expect(row).toContainText("Read and act");
   const reader = unique("reader");
   await page.getByLabel("Name").fill(reader);
-  await page.getByText("Read only", { exact: true }).click();
+  await page.getByRole("checkbox", { name: "Read only" }).check();
   await page.getByRole("button", { name: "Make a token" }).click();
   await expect(page.getByRole("row", { name: new RegExp(reader) })).toContainText("Read only");
   await row.getByRole("button", { name: "Revoke" }).click();
@@ -295,7 +295,9 @@ test("the setup guide gives each chat app its steps and the live check sees a co
   const made = await page.request.post("/api/integrations/mcp/tokens", { data: { name }, headers: { "X-Requested-With": "outbound", "X-Workspace-Id": await workspaceId(page) } });
   expect(made.status()).toBe(201);
   const { token, item } = await made.json();
-  const used = await page.request.post("/mcp", { data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }, headers: { Authorization: `Bearer ${token}`, Accept: "application/json, text/event-stream" } });
+  // A chat app on the 2026-07-28 protocol: no session, the version and method in headers.
+  const meta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": { name: "e2e", version: "1" }, "io.modelcontextprotocol/clientCapabilities": {} };
+  const used = await page.request.post("/mcp", { data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: meta } }, headers: { Authorization: `Bearer ${token}`, Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/list" } });
   expect(used.status()).toBe(200);
   await expect(page.getByText(`Connected: ${name}`)).toBeVisible({ timeout: 15_000 });
   await page.request.delete(`/api/integrations/mcp/tokens/${item.id}`, { headers: { "X-Requested-With": "outbound", "X-Workspace-Id": await workspaceId(page) } });

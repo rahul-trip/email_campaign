@@ -321,7 +321,7 @@ def register(server: MCPServer, access: Access) -> None:
                     {**row, "web_url": opened.link(f"/leads?q={quote(row['website'])}")}
                     if row.get("result") == "Already a lead" and row.get("website")
                     else row
-                    for row in present.intake_rows(out["rows"], check_only)
+                    for row in present.intake_rows(out["rows"], check_only, rows)
                 ],
                 "web_url": opened.link("/leads"),
             }

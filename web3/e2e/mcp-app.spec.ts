@@ -79,8 +79,10 @@ test("the overview shows the counts, the engine and the way into the web app", a
     setup_needed: ["Connect a mailbox"],
     discovery: { paused_because: "Review is full; discovery waits until some emails are approved or rejected." },
     engine: { running: false, stopped: "Stopped by an admin of this workspace; runs you start by hand still work." },
+    blockers: ["No mailbox is connected: approved emails wait and nothing reaches anyone until one is (Settings → Mailboxes)."],
     web_url: "https://app.example/w/acme/",
   });
+  await expect(app.getByRole("alert")).toContainText("No mailbox is connected");
   await expect(app.getByRole("heading", { name: "Acme Ltd" })).toBeVisible();
   await expect(app.getByText("emails to approve (2 hot)")).toBeVisible();
   await expect(app.getByText("Stopped by an admin of this workspace", { exact: false })).toBeVisible();
@@ -296,4 +298,39 @@ test("a stopped lead reads as an outcome, never as an engine error", async ({ pa
   app = await open(page, "outbound_get_lead", { ...stopped, people: [], fit_checks: [] });
   await expect(app.getByText("No valid email found for 2 contact(s).")).toBeVisible();
   for (const raw of ["BudgetExceeded", "StageFailure", "tavily", "[object"]) await expect(app.locator("main")).not.toContainText(raw);
+});
+
+test("suggested follow-up questions are chips that ask the chat", async ({ page }) => {
+  const app = await open(page, "outbound_get_briefing", {
+    workspace: { name: "Acme Ltd" }, counts: { to_approve: 2, linkedin_to_send: 0, need_a_decision: 0 }, review: [], linkedin: [], decisions: [],
+    blockers: ["No mailbox is connected: approved emails wait and nothing reaches anyone until one is (Settings → Mailboxes)."],
+    engine: { running: true }, credits: { left: 0, allowance: 300 }, links: {},
+    follow_ups: ["Show me the hot emails waiting for approval", "Why did Greptile stop?"],
+  });
+  const chips = app.getByRole("group", { name: "Suggested questions" }).getByRole("button");
+  await expect(chips).toHaveCount(2);
+  await expect(app.getByRole("alert")).toContainText("approved emails wait");
+  await app.getByRole("button", { name: "Why did Greptile stop?" }).click();
+  await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Why did Greptile stop?" } } });
+});
+
+test("a card with no follow-ups shows no suggestion row", async ({ page }) => {
+  const app = await open(page, "outbound_search_leads", { items: [LEAD(1)], total: 1, offset: 0, limit: 10, next_offset: null });
+  await expect(app.getByText("Company 1")).toBeVisible();
+  await expect(app.getByRole("group", { name: "Suggested questions" })).toHaveCount(0);
+});
+
+test("LinkedIn rows warn of an email waiting and count the others at the company", async ({ page }) => {
+  const app = await open(page, "outbound_list_linkedin_messages", {
+    items: [{ linkedin_id: "l1", company_id: "c1", note: "Hi Ada", state: "drafted", person: "Ada Park", company: "Lumen Labs", email_waiting: true, others_here: 2 }],
+    total: 1, offset: 0, limit: 10, next_offset: null, follow_ups: ["Which of these also have an email waiting?"],
+  });
+  await expect(app.getByText("Email waiting", { exact: true })).toBeVisible();
+  await expect(app.getByText("+2 more here")).toBeVisible();
+  await expect(app.getByRole("button", { name: "Which of these also have an email waiting?" })).toBeVisible();
+});
+
+test("a lead a retry cannot fix says so", async ({ page }) => {
+  const app = await open(page, "outbound_search_leads", { items: [LEAD(1, { state: "No decision-maker found", why: "No decision-maker could be found.", next_step: "Add a person you know on the lead page.", retry_helps: false })], total: 1, offset: 0, limit: 10, next_offset: null });
+  await expect(app.getByText("A retry alone won't help")).toBeVisible();
 });

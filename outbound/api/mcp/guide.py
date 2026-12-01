@@ -154,7 +154,9 @@ Answers are concise unless you pass `response_format="detailed"`. Concise answer
 way the web app does: plain states, reasons and next steps, whole AI credits, percentages and
 short previews. Detailed answers carry the raw record (engine codes, `last_error`, `_milli`
 thousandths of a credit) for when the person asks for exact detail. Times are UTC (ISO 8601).
-`web_url` opens the same thing in the web app.
+`web_url` opens the same thing in the web app. Every answer may carry `follow_ups` (two or three
+questions the person is likely to ask next: offer them as suggestions) and the briefing and
+overview `blockers` (what stops anything reaching anyone, such as no mailbox: say it first).
 
 ## A lead (`outbound_search_leads` items, `outbound_get_briefing` → `decisions`)
 - `n`: its place in the list (say "the second one" with it). `id`: the company_id. `name`,
@@ -164,6 +166,9 @@ thousandths of a credit) for when the person asks for exact detail. Times are UT
   "No email we could prove", "Held: Address not proven", "Waiting for AI credits", "LinkedIn
   message ready"). `why`: one plain sentence. `next_step`: what happens next or what the person
   can do. `tries` ("3 of 5") on a stopped lead; `next_try_at` when it will try again by itself.
+  `retry_helps`: false when a retry alone cannot fix it (nobody found, addresses unproven, the
+  people found work elsewhere); `next_step` then says what will help. With no AI credits left,
+  `next_step` says a retry would only wait.
 - `hot` (fit above 80), `fit_score` (0–100) and `fit_reason` (one sentence).
 - `contact` ("name, title"), `email` (Proven, Being checked, Not proven, Not checked, Invalid),
   `linkedin_ready`.
@@ -192,13 +197,15 @@ thousandths of a credit) for when the person asks for exact detail. Times are UT
 ## Emails waiting in Review (`outbound_list_review_queue`, briefing → `review`)
 - `message_id`, `company`, `to` ("name, title"), `subject`, `preview` (the start of the text;
   `outbound_get_draft` has it whole), `fit_score`, `hot`, `follow_up`, `written_at`.
-- `check_this`: the checker flagged something to read before approving. `notes`: anything else
-  a person should know.
+- `check_this`: why the checker flagged it ("Flagged: too long: 180 words"). `notes`: anything
+  else a person should know. Filters: `hot`, `flagged`, `follow_ups`, `company`.
 
 ## LinkedIn messages (`outbound_list_linkedin_messages`, briefing → `linkedin`)
 - `linkedin_id` (for outbound_mark_linkedin_sent), `person`, `title`, `company`, `profile`,
   `note` (the connection note, at most 200 characters, ready to paste), `message_preview` (the
-  follow-up), `state` (drafted, sent, skipped), `sent_at`, `issues`.
+  follow-up), `state` (drafted, sent, skipped), `sent_at`, `issues`. `email_waiting`: the same
+  person also has an email waiting in Review (send one or the other). With
+  `one_per_company=true`, only the best person at each company, and `others_here` counts the rest.
 
 ## Runs (`outbound_list_runs`, `outbound_get_run`)
 - `what` (Discovery and pipeline run, Pipeline run), `campaign`, `status` (finished; finished,
@@ -210,12 +217,16 @@ thousandths of a credit) for when the person asks for exact detail. Times are UT
   service).
 - Candidates (`outbound_list_run_candidates`): `name`, `domain`, `decision` (Added as a lead;
   Fits, kept for the next run; Fits, no website found yet; Already a lead; Does not fit the
-  brief; Not judged yet), `why`, `score`, `found_in`, `about`, `lead_id`.
+  brief; Not judged yet), `why`, `score`, `found_in`, `about`, `lead_id`. `decision` filters
+  (kept, rejected, not_judged); `note` counts each decision and the commonest reasons for not
+  fitting. The screening `score` is a quick first read; the lead's fit score comes later from
+  full research, so the two can differ.
 
 ## Reports (`outbound_get_report`, `report` names the kind)
 - funnel: `companies_found`, `judged_against_the_brief`, `became_leads` (and its share),
   `screening` (by decision), `where_the_leads_are_now` (plain states), `services_with_failures`.
-- cost: `unit` (AI credits), `total`, `per_lead`, `leads`, `by_service` (web search, company
+- cost: `period` (the last 30 days by default; usage counts this month only, so the totals
+  differ), `unit` (AI credits), `total`, `per_lead`, `leads`, `by_service` (web search, company
   search, email finder, email checker, AI research and writing), `calls_by_service`.
 - sources: `columns` explains each column; items with `source`, `found`, `leads`, `qualified`
   (passed the fit check), `qualified_share`, `days`.
@@ -224,8 +235,10 @@ thousandths of a credit) for when the person asks for exact detail. Times are UT
 - daily, fit and discovery_plan are as the Reports page has them (`_milli` = thousandths).
 
 ## Credits (`outbound_get_usage`, briefing → `credits`)
-- `credits`: `used`, `left`, `allowance` (whole AI credits; `unlimited` when there is no cap)
-  and `renews`. `plan`. `waiting_for_credits`: leads waiting, by step. `waiting_targets`:
+- `credits`: `used`, `left`, `allowance`, `over_allowance` (whole AI credits; `unlimited` when
+  there is no cap), `period`, `renews`, `on_renewal`. `plan`. `plan_limits`: what the plan
+  allows (seats, mailboxes, active campaigns), not how many there are. Approving emails and
+  sending LinkedIn messages cost no credits; research, finding addresses and writing do. `waiting_for_credits`: leads waiting, by step. `waiting_targets`:
   imported rows waiting to become leads. `usage` is the raw record (thousandths).
 
 ## Briefing (`outbound_get_briefing`)
@@ -299,11 +312,13 @@ RECIPES = """\
    or why a lead stopped. Approving is in the web app (`links.review`).
 
 ## "Why did <company> fail / stop?"
-1. `outbound_get_lead_activity` with `company=<name or website>`: read `journey.headline` and
-   `journey.next_step` first, then the steps; `timeline` holds its newest events; `email_search`
-   shows each vendor tried.
-3. Explain the failure kind or hold reason in plain words (topic `concepts`).
-4. If it is `failed` with kind `error`, offer `outbound_retry_lead` (ask first; it spends credits).
+1. `outbound_get_lead_activity` with `company=<name or website>`: say `state` and `why`, then
+   `next_step`; `steps` tell the story; `recent` holds its newest events (repeats folded).
+2. If `retry_helps` is true, offer a retry (outbound_retry_lead; ask first; it spends credits,
+   and with no credits left it would only wait). If false, say what will help instead (add a
+   person, Find email again), as `next_step` does.
+3. Only if the person asks for the technical detail, call it again with
+   `response_format="detailed"` (raw events and every finder and checker call).
 
 ## "Show me the best leads this week"
 `outbound_search_leads` with `hot=true` (or `min_fit=80`), `sort=fit`, then `outbound_get_lead` for the top few.
