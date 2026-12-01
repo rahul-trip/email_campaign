@@ -77,6 +77,13 @@ PERMISSIONS: dict[str, Permission | None] = {
 
 # What a chat app cannot do, where in the web app it is done, and why it is not here. The
 # reason is said to the person, so it is written for them.
+# Requests an older tool list offered, and the tool that does them now.
+RENAMED = {
+    "change_campaign": "outbound_update_campaign",
+    "edit_sender_profile": "outbound_update_sender_profile",
+    "create_campaign": "outbound_create_campaign",
+}
+
 WEB_ONLY: dict[str, tuple[str, str, str]] = {
     "approve_email": ("Review", "/review", "A person approves every email in Review."),
     "edit_email": ("Review", "/review", "Emails are edited in Review, where you see the lead."),
@@ -1023,8 +1030,14 @@ def register(server: MCPServer, access: Access) -> None:
     @tool(server, READ_ONLY)
     def web_app_only(
         action: Annotated[
-            Literal[tuple(WEB_ONLY)],  # type: ignore[valid-type]
-            Field(description="What the person asked for; `other` if none fits."),
+            str,
+            # Listed as choices, but any word is taken: an app that kept an older list after an
+            # update gets a sentence that says so, not a validation error.
+            Field(
+                max_length=64,
+                description="What the person asked for; `other` if none fits.",
+                json_schema_extra={"enum": list(WEB_ONLY)},
+            ),
         ],
         workspace: WorkspaceArg = None,
         company_id: Annotated[
@@ -1040,6 +1053,21 @@ def register(server: MCPServer, access: Access) -> None:
         nothing itself. It answers why this cannot be done from a chat and the link to the
         page in the web app where it is done: tell the person both, in your own words."""
         with access.open("web_app_only", workspace) as opened:
+            if action not in WEB_ONLY:
+                moved = RENAMED.get(action)
+                return {
+                    "done": False,
+                    "message": (
+                        f"Outbound was updated: this is now done with {moved}. If that tool is "
+                        "not listed, reconnect the Outbound connector to load the new tools."
+                        if moved
+                        else "Outbound was updated and no longer knows that request. Reconnect "
+                        "the Outbound connector to load its current list, or call this again "
+                        "with `other`."
+                    ),
+                    "where": "the web app",
+                    "web_url": opened.link("/"),
+                }
             where, path, why = WEB_ONLY[action]
             if company_id and path == "/leads":
                 path = f"/leads/{quote(company_id)}"

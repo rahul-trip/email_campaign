@@ -54,10 +54,40 @@ def token_for(app: FastAPI, email: str, workspace_id: str, **body: Any) -> str:
     return str(response.json()["token"])
 
 
+PROTOCOL = "2025-11-25"
+
+
+def session(client: TestClient, token: str) -> str | None:
+    """The session a chat app opens before calling tools (``initialize``), reused like an app
+    reuses it; None when the server refuses (the caller's next request shows why)."""
+    sessions: dict[str, str] = client.__dict__.setdefault("mcp_sessions", {})
+    if token not in sessions:
+        headers = {"Accept": "application/json, text/event-stream",
+                   "Authorization": f"Bearer {token}"}  # fmt: skip
+        params = {"protocolVersion": PROTOCOL, "capabilities": {},
+                  "clientInfo": {"name": "test", "version": "1"}}  # fmt: skip
+        opened = client.post(
+            "/mcp", json={"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": params},
+            headers=headers,
+        )  # fmt: skip
+        found = opened.headers.get("mcp-session-id")
+        if opened.status_code != 200 or not found:
+            return None
+        client.post(
+            "/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+            headers={**headers, "Mcp-Session-Id": found, "MCP-Protocol-Version": PROTOCOL},
+        )  # fmt: skip
+        sessions[token] = found
+    return sessions[token]
+
+
 def rpc(client: TestClient, token: str | None, method: str, params: dict[str, Any]) -> Any:
     headers = {"Accept": "application/json, text/event-stream"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
+        opened = session(client, token)
+        if opened:
+            headers.update({"Mcp-Session-Id": opened, "MCP-Protocol-Version": PROTOCOL})
     return client.post(
         "/mcp", json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
         headers=headers,
@@ -450,7 +480,8 @@ def test_what_only_the_web_app_does_is_explained_with_a_link(
     assert lead["web_url"].endswith("/leads/c1")
     for action in tools_read.WEB_ONLY:
         assert call(client, token, "web_app_only", action=action)["web_url"]
-    assert refusal(client, token, "web_app_only", action="drop_database")
+    unknown = call(client, token, "web_app_only", action="drop_database")  # an older list's word
+    assert unknown["done"] is False and "Reconnect" in unknown["message"]
 
 
 # ------------------------------------------------------------------ read-only tokens

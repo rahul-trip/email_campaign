@@ -238,7 +238,7 @@ function ChatApps() {
                 Make a token
               </Button>
               <div className="basis-full">
-                <Checkbox label="Read only" hint="The app can read everything but cannot add companies, retry leads or mark LinkedIn messages sent." checked={readOnly} onChange={setReadOnly} />
+                <Checkbox label="Read only" hint="The app can read everything but change nothing: no adding companies, retrying leads, marking LinkedIn messages sent or editing the profile and campaigns." checked={readOnly} onChange={setReadOnly} />
               </div>
             </form>
             <Problem error={create.error} />

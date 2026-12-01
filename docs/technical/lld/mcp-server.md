@@ -16,7 +16,7 @@ Workspace admins ask about their workspaces from the chat app they already use (
 
 ## Responsibilities
 
-- Serve MCP over Streamable HTTP at `/mcp`, stateless, answering in JSON.
+- Serve MCP over Streamable HTTP at `/mcp`, answering in JSON, with sessions for 2025-11-25 apps so they refetch the tools after a deploy.
 - Accept a bearer token, and find the person behind it.
 - Open only a workspace that person is an **admin** of, and refuse everything else.
 - Answer each tool with what the web app shows for the same question.
@@ -42,7 +42,7 @@ Workspace admins ask about their workspaces from the chat app they already use (
 
 `outbound/api/mcp/server.py::build` makes an `MCPServer` (official MCP Python SDK, 2.x) with a token verifier and the read tools. `server.py::mount` asks the SDK for its Starlette app and adds a route to the FastAPI app for each of its paths (`/mcp` and the metadata path), each handing the request to the SDK's app, so the SDK's own bearer-token middleware runs. The routes are added before the page route, which would otherwise claim `/mcp`. `server.py::lifespan` runs the SDK's session manager while the app serves; without it a call fails, so a test client must be used as a context manager (`with TestClient(app)`).
 
-Stateless mode means each HTTP request is a complete exchange: no `Mcp-Session-Id`, nothing kept between calls, so a restart, a second API process or a proxy that spreads requests loses nothing.
+**Sessions, and how an app learns of an update.** The transport keeps sessions (`stateless_http=False`): an app on the 2025-11-25 protocol calls `initialize`, gets an `Mcp-Session-Id` and sends it with each call. The session keeps nothing of ours: every call still verifies the token and opens the workspace afresh (a demoted admin or a revoked token is refused on the next call). It is tied to the token's owner, closes after 30 idle minutes, and the SDK caps how many are open. A deploy restarts the API, which forgets every session; the app's next call answers 404 and the protocol makes it initialize again, which fetches the current tools, prompts and resources. Apps on the 2026-07-28 protocol need no session: `tools/list` says `ttlMs` 0 (do not cache), and their `subscriptions/listen` stream (served by the SDK's default handler) drops on a restart, after which they listen again and refetch. An app that ignores both and calls a tool that is gone gets "it was renamed or removed in an update; reconnect" (`server.py::OutboundServer.call_tool`); an old `web_app_only` request is answered in words, naming the tool that does it now (`tools_read.py::RENAMED`). Sessions live in memory, so the API must stay one process (it is); a second would need sticky routing. Tests open a session as an app does (`tests/api/test_mcp.py::session`); `tests/api/test_mcp_presentation.py` checks the 404 and the reconnect messages.
 
 The SDK's DNS-rebinding guard is off: it compares the `Host` header with a fixed list, which would refuse the production host, and with bearer tokens and no cookie there is nothing for a rebinding page to use.
 

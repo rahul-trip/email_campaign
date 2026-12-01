@@ -333,3 +333,37 @@ def test_a_days_linkedin_list_has_one_person_per_company(
     assert daily["total"] == 2
     assert sorted(r.get("others_here", 0) for r in daily["items"]) == [0, 1]
     assert call(client, token, "list_review_queue", hot=True, flagged=True)["total"] == 0
+
+
+# ------------------------------------------------------------------ after an update
+
+
+def test_a_session_the_server_no_longer_knows_makes_the_app_start_again(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    """After a deploy the API forgets its sessions; the old id answers 404, which the protocol
+    says makes the app initialize again, and so fetch the current tool list."""
+    token = token_for(app, ADMIN, ws)
+    headers = {
+        "Accept": "application/json, text/event-stream",
+        "Authorization": f"Bearer {token}",
+        "Mcp-Session-Id": "a-session-from-before-the-deploy",
+        "MCP-Protocol-Version": "2025-11-25",
+    }
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    assert client.post("/mcp", json=body, headers=headers).status_code == 404
+    assert call(client, token, "list_workspaces")["items"]  # a fresh session works
+
+
+def test_an_app_with_an_old_tool_list_is_told_to_reconnect(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    from tests.api.test_mcp import refusal
+
+    token = token_for(app, ADMIN, ws)
+    gone = refusal(client, token, "outbound_tool_from_last_month")
+    assert "renamed or removed in an update" in gone and "Reconnect" in gone
+    moved = call(client, token, "web_app_only", action="change_campaign")
+    assert "outbound_update_campaign" in moved["message"] and moved["done"] is False
+    unknown = call(client, token, "web_app_only", action="paint_the_logo")
+    assert "Reconnect" in unknown["message"]
