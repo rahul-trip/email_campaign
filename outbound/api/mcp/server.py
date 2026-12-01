@@ -20,9 +20,10 @@ from starlette.routing import Route
 
 from outbound.api.mcp import tools_read, tools_write
 from outbound.api.mcp.access import Access, TokenCheck
-from outbound.api.mcp.oauth import SCOPE, Provider
+from outbound.api.mcp.oauth import Provider
+from outbound.db.crypto import Keyring
 from outbound.logging import get_logger
-from outbound.services.oauth import OAuthService
+from outbound.services.oauth import READ_SCOPE, SCOPE, OAuthService
 
 log = get_logger(__name__)
 
@@ -63,11 +64,16 @@ def build(app: FastAPI, base_url: str) -> MCPServer:
     access = Access(app, {**tools_read.PERMISSIONS, **tools_write.PERMISSIONS}, base)
     signing_in: dict[str, object]
     if oauth_possible(base):
-        app.state.oauth = OAuthService(app.state.container.identity, app.state.identity)
+        settings = app.state.container.settings
+        keyring = Keyring.from_setting(settings.secrets_keys.get_secret_value())
+        app.state.oauth = OAuthService(app.state.container.identity, app.state.identity, keyring)
         signing_in = {"auth_server_provider": Provider(app.state.oauth, app.state.identity, base)}
         oauth = {
             "client_registration_options": ClientRegistrationOptions(
-                enabled=True, valid_scopes=[SCOPE], default_scopes=[SCOPE]
+                # An app registered without scopes may still ask for either at /authorize.
+                enabled=True,
+                valid_scopes=[SCOPE, READ_SCOPE],
+                default_scopes=[SCOPE, READ_SCOPE],
             ),
             "revocation_options": RevocationOptions(enabled=True),
         }

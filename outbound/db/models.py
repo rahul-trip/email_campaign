@@ -841,9 +841,9 @@ class OAuthClientRow(Identified, Base):
     name: Mapped[str] = mapped_column(String(200))
     redirect_uris: Mapped[list[str]] = mapped_column(Json)
     details: Mapped[dict[str, Any]] = mapped_column(Json)
-    # The SDK compares a confidential client's secret as given, so it is kept as it is. It is
-    # not a person's credential: anyone may register a client, and a code still needs PKCE.
-    secret: Mapped[str | None] = mapped_column(String(100))
+    # A confidential client's secret, sealed with SECRETS_KEYS ("sealed:<version>:<nonce>:<text>",
+    # bound to this client id); opened only to hand to the SDK, which compares it (0035).
+    secret: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
 

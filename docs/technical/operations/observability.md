@@ -134,6 +134,7 @@ The login throttle (5 failures in 60 s from one address) answers 429 and logs no
 | `oauth_sign_in_approved`, `oauth_sign_in_refused` | INFO | `client_id` | A person answered on the consent page |
 | `oauth_tokens_issued` | INFO | `client_id`, `user_id` | A code was exchanged for tokens |
 | `oauth_code_replayed` | WARNING | `client_id` | A spent code was presented again |
+| `oauth_client_secret_unreadable` | WARNING | `client_id` | An app's sealed secret could not be opened (a key removed from `SECRETS_KEYS`, or a value copied from another app); the app is treated as unknown |
 | `oauth_tokens_revoked`, `oauth_app_disconnected` | INFO | `client_id` | An app's tokens were revoked (by the app, or by **Disconnect** in Settings) |
 
 `oauth_code_replayed` and repeated `oauth_sign_ins_throttled` lines are worth a look: the first may be a stolen code, the second someone hammering `/authorize`.
