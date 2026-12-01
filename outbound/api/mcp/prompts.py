@@ -2,7 +2,8 @@
 
 Claude shows them as slash commands or in the attach menu, other apps in their own way. Each is
 a short, plain request that names the tools to use, so a person who has just connected has
-something to tap instead of a blank chat box. They read; none of them changes anything.
+something to tap instead of a blank chat box. They read; the one that edits (``update_my_pitch``)
+shows the changes and waits for the person's yes before saving.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ PROMPTS = (
     "hot_leads",
     "linkedin_to_send",
     "weekly_report",
+    "update_my_pitch",
 )
 
 
@@ -114,4 +116,23 @@ def register(server: MCPServer) -> None:
             "sources, and outbound_get_usage. Cover: companies found and leads added, emails "
             "written and approved, how many were sent unedited, the sources that worked best, "
             "AI credits used and left. Keep it short, with the numbers."
+        )
+
+    @server.prompt(
+        title="Update my pitch",
+        description="Refresh what emails say about you: your offer, proof and signature.",
+    )
+    def update_my_pitch(
+        change: Annotated[
+            str, Field(description="What to change, in your words; empty to review it all.")
+        ] = "",
+        workspace: WorkspaceArg = None,
+    ) -> str:
+        wanted = f" I want this changed: {change.strip()}" if change and change.strip() else ""
+        return (
+            f"Help me update the sender profile Outbound writes my emails from{_in(workspace)}."
+            f"{wanted} Read outbound_get_sender_profile and outbound_list_campaigns first, then "
+            "suggest concrete edits (what we offer, case studies, the outreach goal, the "
+            "signature) and point out anything vague or missing. Show the changes with "
+            "outbound_update_sender_profile check_only=true, and save only after I say yes."
         )

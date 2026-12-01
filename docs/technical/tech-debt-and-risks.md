@@ -277,6 +277,23 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 
 ## Closed entries
 
+### R-58 · P2 · Data: what the chat tests showed the engine records wrongly — open
+
+Four Haiku-driven chat tests of the MCP server against the live workspace (2026-12-01) found these. Each is in the engine or the data, not in how an answer is worded, so the answers cannot fix them:
+
+- **A provider's plan limit fails leads.** 31 leads stopped at research because the web-search provider's own plan limit was reached (`BudgetExceeded` from a vendor). That is not the lead's fault and not worth five tries each; it should be a wait, like waiting for AI credits, released when the limit resets.
+- **Tries above the maximum.** `attempts` reached 9 and 10 against a maximum of 5 (also on a lead now `copy_ready`): the counter is not reset when a lead moves on. Answers clamp it ("5 of 5"); the counter is still wrong.
+- **Candidate and lead disagree.** A candidate screened `accepted` at 55–60 then became a lead disqualified at "score 59, the campaign needs 60"; the screen and the fit check use different scores.
+- **People matched on a common word.** On one lead 17 of 20 people found worked at other companies with the same word in their name ("Maritime ..."); some contacts have the company's name as their job title (answers leave such a title out).
+- **Counts that disagree.** A discovery run counted `searches: 0` while making 44 search calls, and "10 new leads" with 9 listed; `list_mailboxes` is empty while usage counts one mailbox.
+- **Brief contradictions** (customer data, not code): regions include countries the must-haves rule out.
+
+### R-57 · P1 · MCP answers showed the engine's raw errors and internals — closed 2026-12-01
+
+- **Was:** concise MCP answers passed the route records through: `last_error` ("BudgetExceeded: tavily: vendor plan or pay-as-you-go limit reached", "StageFailure: ..."), `failure_kind` and `failed_stage` codes, tries above the maximum, retry times already past, "(system)" and "new to failed" in a lead's activity, the same failure five times over, vendor names in reports, credits in thousandths, whole email bodies in every list row, a run whose every lead stopped labelled "succeeded", and a checked-only add that said "waiting for credits" with an id for a row it did not save. A chat app repeated them to the person, against the web app's "outcomes first" wording (ADR 0036).
+- **Fixed by:** `outbound/api/mcp/present.py`, used by every concise answer: plain states, reasons and next steps for leads (`lead_row`, `outcome`, `plain_reason`), previews in lists, reasons grouped in the briefing (`by_reason`), folded activity (`activity`), plain runs, candidates, reports, credits, discovery and notifications. Detailed answers are unchanged.
+- **Evidence:** `tests/api/test_mcp_presentation.py` (a lead stopped six times by a provider limit shows none of the raw words in search, briefing, lead or activity); the four test reports are summarised in PROGRESS-6.
+
 ### R-56 · P3 · The first section on a page was the first whose data arrived, so a filter could leave the only section closed — closed 2026-11-19
 
 - **Was:** `SectionGroup` opened "the first section" by the order sections mounted. On Needs a decision the held, failed and confirm sections appear as their own queries answer, so with a held lead the confirm section could be the second to arrive. Choosing the *Websites to confirm* tab hid the others but left it closed, and its fields were hidden. The browser test "a company added by name waits for its website" passed or failed with the machine's speed and the leads other tests had left, and it failed the deploy checks twice.

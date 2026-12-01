@@ -1,0 +1,214 @@
+"""Concise MCP answers tell a person what the web app would, never the engine's raw errors.
+
+A stopped lead reads "Stopped at research: a data provider's usage limit was reached", with
+what to do; it never shows an exception name, a vendor, "(system)", more tries than allowed or
+a retry time already gone. Detailed answers keep every raw field (``test_mcp.py`` checks they
+equal the web routes).
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from outbound.api.deps import Services
+from outbound.api.mcp import present
+from outbound.domain.enums import CompanySource, CompanyStatus, FailureKind
+from tests.api.conftest import ADMIN
+from tests.api.test_mcp import call, token_for
+
+LIMIT = "BudgetExceeded: tavily: vendor plan or pay-as-you-go limit reached"
+# What must never reach a person in a concise answer.
+LEAKS = ("BudgetExceeded", "tavily", "StageFailure", "(system)", "new to failed", "6 of 5")
+
+
+@pytest.fixture
+def app(make_app: Callable[..., tuple[FastAPI, Services]]) -> FastAPI:
+    return make_app()[0]
+
+
+@pytest.fixture
+def client(app: FastAPI) -> Iterator[TestClient]:
+    with TestClient(app) as client:
+        yield client
+
+
+def stopped_lead(app: FastAPI, ws: str, domain: str, error: str, tries: int = 6) -> str:
+    """A lead that failed at research ``tries`` times, its retry time long gone."""
+    with app.state.container.uow(ws) as uow:
+        company = uow.companies.create(domain=domain, source=CompanySource.DISCOVERY)
+        version = company.row_version
+        for n in range(tries):
+            if n:
+                version = uow.companies.transition(
+                    company.id, CompanyStatus.NEW, expected_version=version,
+                    reason="retry after research failed",
+                ).row_version  # fmt: skip
+            version = uow.companies.transition(
+                company.id, CompanyStatus.FAILED, expected_version=version,
+                failed_stage="research", last_error=error, failure_kind=FailureKind.ERROR,
+                next_action_at=datetime.now(UTC) - timedelta(days=3),
+            ).row_version  # fmt: skip
+        uow.commit()
+        return str(company.id)
+
+
+def leaks(answer: Any) -> list[str]:
+    text = json.dumps(answer)
+    return [word for word in LEAKS if word in text]
+
+
+def test_a_stopped_lead_reads_as_the_app_says_it_in_every_concise_answer(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    stopped_lead(app, ws, "greptile.com", LIMIT)
+    token = token_for(app, ADMIN, ws)
+    [row] = call(client, token, "search_leads", bucket="decision")["items"]
+    assert row["state"] == "Stopped at research", row
+    assert row["why"] == "A data provider's usage limit was reached, so this step could not run."
+    assert "limit resets" in row["next_step"] and row["tries"] == "5 of 5"
+    assert not {"last_error", "failure_kind", "failed_stage", "next_action_at", "attempts"} & set(
+        row
+    )
+    briefing = call(client, token, "get_briefing")
+    [group] = briefing["decisions_by_reason"]
+    assert group["count"] == 1 and group["state"] == "Stopped at research"
+    activity = call(client, token, "get_lead_activity", company="greptile.com")
+    assert activity["state"] == "Stopped at research"
+    stops = [line for line in activity["recent"] if line["what"].startswith("Stopped")]
+    assert stops and stops[-1].get("times", 1) >= 2  # five identical failures, folded
+    assert all(line["by"] == "the engine" for line in activity["recent"])
+    lead = call(client, token, "get_lead", company="greptile.com")
+    for answer in (row, briefing, activity, lead):
+        assert leaks(answer) == [], leaks(answer)
+
+
+def test_the_raw_record_is_still_there_when_asked_for_in_detail(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    stopped_lead(app, ws, "greptile.com", LIMIT)
+    token = token_for(app, ADMIN, ws)
+    [row] = call(client, token, "search_leads", response_format="detailed")["items"]
+    assert row["last_error"] == LIMIT and row["attempts"] == 6
+    activity = call(
+        client, token, "get_lead_activity", company="greptile.com", response_format="detailed"
+    )
+    assert "timeline" in activity and "email_search" in activity
+
+
+# ------------------------------------------------------------------ the wording itself
+
+NOW = datetime(2026, 12, 1, 12, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("raw", "plain"),
+    [
+        (LIMIT, "A data provider's usage limit was reached, so this step could not run."),
+        (
+            "StageFailure: no valid email found for 2 contact(s)",
+            "No valid email found for 2 contact(s).",
+        ),
+        ("TimeoutError: read timed out", "A website or data provider did not answer in time."),
+        ("ValueError: describe the ideal customer first", "Describe the ideal customer first."),
+        (None, None),
+    ],
+)
+def test_failure_messages_lose_their_exception_and_vendor_names(
+    raw: str | None, plain: str | None
+) -> None:
+    assert present.plain_reason(raw) == plain
+
+
+def lead(**fields: Any) -> dict[str, Any]:
+    return {"id": "1", "domain": "a.com", "name": "A", "attempts": 0, "max_tries": 5, **fields}
+
+
+def test_what_a_lead_shows_for_each_way_it_can_stand() -> None:
+    no_person = lead(status="failed", failure_kind="no_person", bucket="screened_out")
+    assert present.outcome(no_person, NOW)["state"] == "No decision-maker found"
+    assert "outcome" in present.outcome(no_person, NOW)["next_step"]
+    retrying = lead(
+        status="failed", failure_kind="error", bucket="working", attempts=2,
+        failed_stage="email", next_action_at=(NOW + timedelta(hours=1)).isoformat(),
+    )  # fmt: skip
+    said = present.outcome(retrying, NOW)
+    assert said["state"] == "Trying again (try 2 of 5)" and "next_try_at" in said
+    linkedin = lead(status="failed", failure_kind="no_email", bucket="ready", has_linkedin=True)
+    assert present.outcome(linkedin, NOW)["state"] == "LinkedIn message ready"
+    held = lead(status="held", hold_reason="catch_all_unverified", bucket="decision")
+    assert present.outcome(held, NOW)["state"] == "Held: Address not proven"
+    waiting = lead(status="qualified", credit_wait_step="contacts", bucket="working")
+    assert present.outcome(waiting, NOW)["state"] == "Waiting for AI credits"
+    assert present.outcome(lead(status="copy_ready"), NOW) == {"state": "Email ready to approve"}
+
+
+def test_a_job_title_that_is_only_the_company_name_is_left_out() -> None:
+    row = present.lead_row(
+        lead(status="copy_ready", summary={"contact_name": "Ian", "contact_title": "Zep AI"},
+             name="Zep AI"),
+        NOW,
+    )  # fmt: skip
+    assert row["contact"] == "Ian"
+
+
+def test_review_rows_carry_a_preview_and_only_notes_that_matter() -> None:
+    body = "word " * 200
+    row = present.review_row(
+        {
+            "message": {"id": "m", "subject": "Hi", "generated_body": body, "step": 1},
+            "company": {"id": "c", "name": "A", "domain": "a.com"},
+            "contact": {"full_name": "Ian", "title": "CTO"},
+            "flagged": False,
+            "skips": [{"kind": "policy", "text": "country rules are switched off"}],
+        }
+    )
+    assert len(row["preview"]) <= present.PREVIEW + 1 and row["preview"].endswith("…")
+    assert "notes" not in row and "check_this" not in row and row["to"] == "Ian, CTO"
+
+
+def test_candidates_reports_and_credits_use_plain_words() -> None:
+    candidate = present.candidate_row(
+        {"id": "x", "name": "ForceAI", "verdict": "over_limit", "sources": ["yc_directory"],
+         "reason": "fits; the run had found enough", "description": "# ForceAI\n## About\n**AI**"}
+    )  # fmt: skip
+    assert candidate["decision"].startswith("Fits; kept for the next run")
+    assert candidate["found_in"] == ["Y Combinator directory"] and "#" not in candidate["about"]
+    assert "why" not in candidate
+    funnel = present.report(
+        "funnel",
+        {"days": 7, "named": 10, "judged": 9, "leads": 5, "lead_share": 0.5,
+         "verdicts": {"accepted": 5, "rejected": 4}, "outcomes": {"failed:research": 3},
+         "vendors": [{"provider": "tavily", "calls": 10, "errors": 7, "error_rate": 0.7}]},
+    )  # fmt: skip
+    assert funnel["where_the_leads_are_now"] == {"Stopped at research": 3}
+    assert funnel["services_with_failures"][0]["service"] == "Web search and page reading"
+    cost = present.report("cost", {"total": 611052, "by_provider": {"hunter": 1000}})
+    assert cost["unit"] == "AI credits" and cost["total"] == 611.1
+    assert cost["by_service"] == {"Email finder": 1.0}
+    assert present.credits({"used_milli": 307185, "remaining_milli": 0, "allowance": 300}) == {
+        "used": 307, "left": 0, "allowance": 300, "unlimited": None,
+    }  # fmt: skip
+
+
+def test_discovery_that_cannot_run_does_not_promise_a_time() -> None:
+    paused = present.discovery({"reason": "no_credits", "next_search": NOW.isoformat()})
+    assert "searches_next" not in paused and "AI credits" in paused["paused_because"]
+    due = present.discovery({"reason": None, "next_search": NOW.isoformat()})
+    assert due["searches_next"] == NOW.isoformat()
+
+
+def test_a_run_whose_every_lead_stopped_does_not_read_as_a_success() -> None:
+    row = present.run_row(
+        {"id": "r", "status": "succeeded", "params": {"mode": "discovery"},
+         "counts": {"research": {"failed": 10}, "discovery": {"new leads": 10}},
+         "credits_milli": 0}
+    )  # fmt: skip
+    assert row["status"] == "finished, but every lead stopped"
+    assert row["outcome"] == "10 new leads found; 10 stopped."

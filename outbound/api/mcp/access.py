@@ -23,6 +23,7 @@ from mcp.server.auth.provider import AccessToken
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
+from pydantic import ValidationError
 
 from outbound.api.deps import Services, ServicesSource, access_ended
 from outbound.api.errors import ApiError
@@ -52,6 +53,9 @@ TITLES: dict[str, str] = {
     "add_targets": "Add companies as leads",
     "retry_lead": "Retry a failed lead",
     "mark_linkedin_sent": "Mark a LinkedIn message sent",
+    "update_sender_profile": "Edit the sender profile",
+    "update_campaign": "Edit a campaign and its brief",
+    "create_campaign": "Create a campaign",
     "list_workspaces": "List my workspaces",
     "get_overview": "Workspace overview",
     "get_briefing": "Today's briefing",
@@ -292,6 +296,10 @@ def _explain(error: Exception, tool: str) -> str:
     refusals = (LeadError, ReviewError, IllegalTransition, SettingsError, InvalidInput)
     if isinstance(error, refusals):
         return str(error)
+    if isinstance(error, ValidationError):  # a value the web app's form would refuse too
+        first = error.errors()[0]
+        where = ".".join(str(p) for p in first.get("loc", ()))
+        return f"{where or 'A value'}: {first.get('msg', 'not allowed')}."
     if isinstance(error, NoCredits):
         return f"{error.reason.capitalize()}. Credits renew on {error.renews:%d %b %Y}."
     log.exception("mcp_tool_error", tool=tool, error_type=type(error).__name__)
