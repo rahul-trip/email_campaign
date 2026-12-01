@@ -4,7 +4,7 @@
  * by the workspace router, and each one leaves with a full page load.
  */
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Building2, Eye, EyeOff } from "lucide-react";
+import { Building2, Check, Eye, EyeOff, ShieldCheck, X } from "lucide-react";
 import { LogoMark } from "../ui/Logo";
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiProblem, client, ok } from "../api/client";
@@ -449,55 +449,126 @@ function ConnectApp({ request }: { request: string }) {
       </Frame>
     );
   const { client_name, redirect_host, workspaces, read_only_requested, verified_host } = signIn.data;
+  const readOnlyChosen = readOnly || read_only_requested;
+  const canAct = !readOnlyChosen;
   return (
-    <Frame title={`Connect ${client_name}?`} subtitle={`Signed in as ${me.data.user.email}.`}>
-      <div className="space-y-4 text-body" data-testid="connect-app">
+    <Frame title={`Connect ${client_name}?`} subtitle={`Signed in as ${me.data.user.email}`}>
+      <div className="space-y-5 text-body" data-testid="connect-app">
+        {/* Who is asking */}
+        <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-heading font-bold text-primary" aria-hidden>
+            {client_name.slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <div className="font-semibold text-ink">{client_name}</div>
+            <div className="flex flex-wrap items-center gap-x-2 text-small text-muted">
+              {verified_host ? (
+                <span className="inline-flex items-center gap-1">
+                  <ShieldCheck className="size-3.5 text-good" aria-hidden /> Published by <strong className="font-medium text-ink">{verified_host}</strong>
+                </span>
+              ) : null}
+              <span>
+                Returns to <strong className="font-medium text-ink">{redirect_host}</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+
         {workspaces.length === 0 ? (
           <Callout tone="attention">You are not an admin of any workspace. Chat apps connect only for workspace admins; ask an admin of your workspace to make you one.</Callout>
         ) : (
           <>
-            <p>
-              <strong className="font-semibold">{client_name}</strong> will be able to read everything in {workspaces.length === 1 ? "this workspace" : "these workspaces"}, add companies, retry failed leads and mark LinkedIn messages sent. It cannot approve or send an email, change settings, or see a password or secret.
-            </p>
-            <ul className="divide-y divide-line rounded-lg border border-line">
-              {workspaces.map((w) => (
-                <li key={w.slug} className="flex items-center gap-2 px-3 py-2 text-small">
-                  <Building2 className="size-4 text-muted" aria-hidden />
-                  <span className="font-medium">{w.name}</span>
-                  {w.slug !== w.name && <span className="text-muted">{w.slug}</span>}
-                </li>
-              ))}
-            </ul>
-            <Checkbox
-              label="Read only"
-              hint={read_only_requested ? `${client_name} asked only to read, so that is all it gets.` : "It can read everything but cannot add companies, retry leads or mark LinkedIn messages sent."}
-              checked={readOnly || read_only_requested}
-              disabled={read_only_requested}
-              onChange={setReadOnly}
-            />
-            {verified_host && (
-              <p className="text-small text-muted">
-                {client_name} is published by <strong className="font-medium text-ink">{verified_host}</strong>, checked from its own address.
-              </p>
-            )}
-            <p className="text-small text-muted">
-              You will be sent back to <strong className="font-medium text-ink">{redirect_host}</strong>. Disconnect it any time in Settings → Integrations; changing your password disconnects every app.
-            </p>
+            {/* What it may do */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <div className="mb-1.5 text-label font-semibold uppercase tracking-wide text-muted">It can</div>
+                <ul className="space-y-1.5 text-small">
+                  <Can yes>Read everything</Can>
+                  <Can yes={canAct} muted={!canAct}>Add companies</Can>
+                  <Can yes={canAct} muted={!canAct}>Retry failed leads</Can>
+                  <Can yes={canAct} muted={!canAct}>Mark LinkedIn messages sent</Can>
+                </ul>
+              </div>
+              <div>
+                <div className="mb-1.5 text-label font-semibold uppercase tracking-wide text-muted">It can never</div>
+                <ul className="space-y-1.5 text-small">
+                  <Can>Approve or send an email</Can>
+                  <Can>Change settings</Can>
+                  <Can>See a password or secret</Can>
+                </ul>
+              </div>
+            </div>
+
+            {/* Where */}
+            <div>
+              <div className="mb-1.5 text-label font-semibold uppercase tracking-wide text-muted">{workspaces.length === 1 ? "Workspace" : `Workspaces (${workspaces.length})`}</div>
+              <ul className="divide-y divide-line rounded-lg border border-line">
+                {workspaces.map((w) => (
+                  <li key={w.slug} className="flex items-center gap-2 px-3 py-2 text-small">
+                    <Building2 className="size-4 text-muted" aria-hidden />
+                    <span className="font-medium">{w.name}</span>
+                    {w.slug !== w.name && <span className="text-muted">{w.slug}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Access */}
+            <fieldset>
+              <legend className="mb-1.5 text-label font-semibold uppercase tracking-wide text-muted">Access</legend>
+              {read_only_requested ? (
+                <p className="rounded-lg border border-line px-3 py-2 text-small">
+                  <strong className="font-medium">Read only.</strong> {client_name} asked only to read, so that is all it gets.
+                </p>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Access">
+                  <AccessChoice checked={!readOnly} onChange={() => setReadOnly(false)} title="Read and act" hint="Reads, and acts when you ask" />
+                  <AccessChoice checked={readOnly} onChange={() => setReadOnly(true)} title="Read only" hint="Reads everything, changes nothing" />
+                </div>
+              )}
+            </fieldset>
           </>
         )}
+
         <Problem error={answer.error} />
         <div className="flex gap-2">
           {workspaces.length > 0 && (
-            <Button className="h-9 flex-1" busy={answer.isPending && answer.variables === true} disabled={answer.isPending} onClick={() => answer.mutate(true)}>
+            <Button className="h-10 flex-1" busy={answer.isPending && answer.variables === true} disabled={answer.isPending} onClick={() => answer.mutate(true)}>
               Approve
             </Button>
           )}
-          <Button variant="secondary" className="h-9 flex-1" busy={answer.isPending && answer.variables === false} disabled={answer.isPending} onClick={() => answer.mutate(false)}>
+          <Button variant="secondary" className="h-10 flex-1" busy={answer.isPending && answer.variables === false} disabled={answer.isPending} onClick={() => answer.mutate(false)}>
             {workspaces.length > 0 ? "Refuse" : "Go back"}
           </Button>
         </div>
+        {workspaces.length > 0 && (
+          <p className="text-center text-label text-muted">Disconnect it any time in Settings → Integrations. Changing your password disconnects every app.</p>
+        )}
       </div>
     </Frame>
+  );
+}
+
+/** One line of what a connected app can or cannot do. */
+function Can({ yes, muted, children }: { yes?: boolean; muted?: boolean; children: ReactNode }) {
+  return (
+    <li className={`flex items-start gap-2 ${muted ? "text-muted line-through" : ""}`}>
+      {yes ? <Check className="mt-0.5 size-4 shrink-0 text-good" aria-label="Yes" /> : <X className="mt-0.5 size-4 shrink-0 text-muted" aria-label="No" />}
+      <span>{children}</span>
+    </li>
+  );
+}
+
+/** One of the two access choices on the approval page. */
+function AccessChoice({ checked, onChange, title, hint }: { checked: boolean; onChange: () => void; title: string; hint: string }) {
+  return (
+    <label className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 ${checked ? "border-primary bg-primary-soft" : "border-line hover:bg-surface-2"}`}>
+      <input type="radio" name="access" className="mt-1 accent-[var(--primary)]" checked={checked} onChange={onChange} />
+      <span>
+        <span className="block font-medium text-ink">{title}</span>
+        <span className="block text-small text-muted">{hint}</span>
+      </span>
+    </label>
   );
 }
 
