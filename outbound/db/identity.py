@@ -374,7 +374,7 @@ class ApiTokenRepository:
 
     def create(
         self, user_id: str, kind: ApiTokenKind, token_hash: str, *, name: str, last4: str,
-        expires_at: datetime | None = None, client_id: str | None = None,
+        expires_at: datetime | None = None, client_id: str | None = None, read_only: bool = False,
     ) -> ApiToken:  # fmt: skip
         row = ApiTokenRow(
             user_id=user_id,
@@ -384,6 +384,7 @@ class ApiTokenRepository:
             last4=last4,
             expires_at=expires_at,
             client_id=client_id,
+            read_only=read_only,
         )
         self._session.add(row)
         self._session.flush()
@@ -538,10 +539,16 @@ class OAuthGrantRepository:
         ).one_or_none()
         return None if row is None else snapshot(row, OAuthGrant)
 
-    def decide(self, grant_id: str, *, user_id: str, code_hash: str | None, now: datetime) -> bool:
-        """Record the person's answer once: approved (with the code's hash) or refused (no
-        code, and the grant is spent). False if it was already answered or has expired."""
-        values: dict[str, Any] = {"user_id": user_id, "code_hash": code_hash}
+    def decide(
+        self, grant_id: str, *, user_id: str, code_hash: str | None, now: datetime,
+        read_only: bool = False,
+    ) -> bool:  # fmt: skip
+        """Record the person's answer once: approved (with the code's hash, and whether only
+        to read) or refused (no code, and the grant is spent). False if it was already answered
+        or has expired."""
+        values: dict[str, Any] = {
+            "user_id": user_id, "code_hash": code_hash, "read_only": read_only
+        }  # fmt: skip
         if code_hash is None:
             values["used_at"] = now
         result = self._session.execute(
@@ -564,6 +571,21 @@ class OAuthGrantRepository:
             .values(used_at=now)
         )
         return int(getattr(result, "rowcount", 0) or 0) == 1
+
+    def waiting(self, now: datetime, client_id: str | None = None) -> int:
+        """Sign-ins not yet answered or expired: of one client, or of all."""
+        query = (
+            select(func.count())
+            .select_from(OAuthGrantRow)
+            .where(
+                OAuthGrantRow.user_id.is_(None),
+                OAuthGrantRow.used_at.is_(None),
+                OAuthGrantRow.expires_at > now,
+            )
+        )
+        if client_id is not None:
+            query = query.where(OAuthGrantRow.client_id == client_id)
+        return int(self._session.scalar(query) or 0)
 
     def forget_before(self, at: datetime) -> int:
         """Delete sign-ins that expired before ``at``: nothing is left to do with them."""

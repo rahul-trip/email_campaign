@@ -6,7 +6,7 @@ import { useState } from "react";
 import { client, ok } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
 import { ago } from "../lib/format";
-import { Button, Callout, Card, Confirm, Field, Input, Problem, QueryState, Select } from "../ui/compat";
+import { Button, Callout, Card, Checkbox, Confirm, Field, Input, Problem, QueryState, Select } from "../ui/compat";
 
 export function Integrations() {
   const { workspace } = useCurrent();
@@ -83,15 +83,17 @@ function ChatApps() {
   const mcp = useQuery({ queryKey: ["mcp"], queryFn: () => ok(client.GET("/api/integrations/mcp")) });
   const [name, setName] = useState("");
   const [days, setDays] = useState("90");
+  const [readOnly, setReadOnly] = useState(false);
   const [made, setMade] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(null);
   const [disconnecting, setDisconnecting] = useState<{ id: string; name: string } | null>(null);
   const create = useMutation({
     mutationFn: () =>
-      ok(client.POST("/api/integrations/mcp/tokens", { body: { name: name.trim(), expires_in_days: days ? Number(days) : null } })),
+      ok(client.POST("/api/integrations/mcp/tokens", { body: { name: name.trim(), expires_in_days: days ? Number(days) : null, read_only: readOnly } })),
     onSuccess: (answer) => {
       setMade(answer.token);
       setName("");
+      setReadOnly(false);
       void mcp.refetch();
     },
   });
@@ -142,6 +144,7 @@ function ChatApps() {
                   {data.apps.map((app) => (
                     <li key={app.client_id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-small">
                       <span className="min-w-0 flex-1 font-medium">{app.name}</span>
+                      <span className="text-muted">{app.read_only ? "Read only" : "Read and act"}</span>
                       <span className="text-muted">Connected {ago(app.connected_at)}</span>
                       <span className="text-muted">{app.last_used_at ? `Last used ${ago(app.last_used_at)}` : "Not used yet"}</span>
                       <Button variant="secondary" size="sm" onClick={() => setDisconnecting({ id: app.client_id, name: app.name })}>
@@ -190,6 +193,9 @@ function ChatApps() {
               <Button type="submit" busy={create.isPending} disabled={!name.trim()}>
                 Make a token
               </Button>
+              <div className="basis-full">
+                <Checkbox label="Read only" hint="The app can read everything but cannot add companies, retry leads or mark LinkedIn messages sent." checked={readOnly} onChange={setReadOnly} />
+              </div>
             </form>
             <Problem error={create.error} />
             {data.tokens.length > 0 && (
@@ -199,6 +205,7 @@ function ChatApps() {
                     <tr>
                       <th className="px-3 py-1.5 font-medium">Name</th>
                       <th className="px-3 py-1.5 font-medium">Ends in</th>
+                      <th className="px-3 py-1.5 font-medium">Can</th>
                       <th className="px-3 py-1.5 font-medium">Made</th>
                       <th className="px-3 py-1.5 font-medium">Last used</th>
                       <th className="px-3 py-1.5 font-medium">Expires</th>
@@ -210,6 +217,7 @@ function ChatApps() {
                       <tr key={token.id}>
                         <td className="px-3 py-1.5">{token.name}</td>
                         <td className="px-3 py-1.5 font-mono">…{token.last4}</td>
+                        <td className="px-3 py-1.5 text-muted">{token.read_only ? "Read only" : "Read and act"}</td>
                         <td className="px-3 py-1.5 text-muted">{ago(token.created_at)}</td>
                         <td className="px-3 py-1.5 text-muted">{token.last_used_at ? ago(token.last_used_at) : "Never"}</td>
                         <td className="px-3 py-1.5 text-muted">{token.expires_at ? new Date(token.expires_at).toLocaleDateString() : "Never"}</td>

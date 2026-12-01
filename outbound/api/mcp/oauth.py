@@ -20,6 +20,7 @@ from mcp.server.auth.provider import (
     AccessToken,
     AuthorizationCode,
     AuthorizationParams,
+    AuthorizeError,
     RefreshToken,
     RegistrationError,
     TokenError,
@@ -27,7 +28,7 @@ from mcp.server.auth.provider import (
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 from pydantic import AnyUrl
 
-from outbound.api.mcp.access import CALLER
+from outbound.api.mcp.access import CALLER, READ_ONLY
 from outbound.logging import get_logger
 from outbound.services.identity import IdentityService
 from outbound.services.oauth import OAuthRefused, OAuthService, Tokens
@@ -45,6 +46,7 @@ class Code(AuthorizationCode):
 class Refresh(RefreshToken):
     token_id: str
     user_id: str
+    read_only: bool
 
 
 class Provider:
@@ -98,7 +100,10 @@ class Provider:
             scopes=params.scopes or [],
             resource=params.resource,
         )
-        request_id = await anyio.to_thread.run_sync(open_sign_in)
+        try:
+            request_id = await anyio.to_thread.run_sync(open_sign_in)
+        except OAuthRefused as refused:
+            raise AuthorizeError("temporarily_unavailable", refused.description) from None
         return f"{self._base}{CONSENT_PATH}?request={quote(request_id)}"
 
     async def load_authorization_code(
@@ -153,6 +158,7 @@ class Provider:
             subject=user_id,
             token_id=made.id,
             user_id=user_id,
+            read_only=made.read_only,
         )
 
     async def exchange_refresh_token(
@@ -164,8 +170,9 @@ class Provider:
                 raise OAuthRefused("invalid_client", "the app is no longer registered")
             granted = " ".join(scopes or refresh_token.scopes)
             return self._oauth.refresh(
-                found, refresh_token.token_id, refresh_token.user_id, granted
-            )
+                found, refresh_token.token_id, refresh_token.user_id, granted,
+                read_only=refresh_token.read_only,
+            )  # fmt: skip
 
         return _token(await _run(rotate))
 
@@ -182,7 +189,7 @@ class Provider:
             scopes=[SCOPE],
             expires_at=int(made.expires_at.timestamp()) if made.expires_at else None,
             subject=user.user.id,
-            claims={CALLER: user},
+            claims={CALLER: user, READ_ONLY: made.read_only},
         )
 
     async def revoke_token(self, token: AccessToken | Refresh) -> None:

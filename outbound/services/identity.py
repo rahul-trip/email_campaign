@@ -269,9 +269,11 @@ class IdentityService:
     # ------------------------------------------------------------------ MCP tokens
 
     def create_api_token(
-        self, current: CurrentUser, name: str, *, expires_in_days: int | None = None
-    ) -> tuple[str, ApiToken]:
-        """A personal token for a chat app (Claude Code, Cursor), shown to the person once."""
+        self, current: CurrentUser, name: str, *, expires_in_days: int | None = None,
+        read_only: bool = False,
+    ) -> tuple[str, ApiToken]:  # fmt: skip
+        """A personal token for a chat app (Claude Code, Cursor), shown to the person once.
+        A read-only token may read everything its person may, and do nothing."""
         label = name.strip()
         if not label or len(label) > 100:
             raise IdentityError(422, "bad_name", "Give the token a name of up to 100 characters.")
@@ -291,11 +293,11 @@ class IdentityService:
                 )
             made = ids.api_tokens.create(
                 current.user.id, ApiTokenKind.PERSONAL, hash_token(token),
-                name=label, last4=token[-4:], expires_at=expires_at,
+                name=label, last4=token[-4:], expires_at=expires_at, read_only=read_only,
             )  # fmt: skip
             ids.audit.record(
                 "api_token_created", actor_user_id=current.user.id, target_type="api_token",
-                target_id=made.id,
+                target_id=made.id, data={"read_only": read_only},
             )  # fmt: skip
             ids.commit()
         log.info("api_token_created", token_id=made.id)

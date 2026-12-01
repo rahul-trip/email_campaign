@@ -41,6 +41,7 @@ from outbound.services.settings import SettingsError
 log = get_logger(__name__)
 
 CALLER = "outbound_caller"  # where the verified person rides on the SDK's access token
+READ_ONLY = "outbound_read_only"  # whether that token may only read
 
 
 class TokenCheck:
@@ -50,16 +51,17 @@ class TokenCheck:
         self._identity = identity
 
     async def verify_token(self, token: str) -> AccessToken | None:
-        user = await anyio.to_thread.run_sync(self._identity.authenticate_token, token)
-        if user is None:
+        found = await anyio.to_thread.run_sync(self._identity.bearer, token)
+        if found is None:
             log.info("mcp_token_refused")
             return None
+        user, made = found
         return AccessToken(
             token=token,
             client_id=user.session_id,
             scopes=[],
             subject=user.user.id,
-            claims={CALLER: user},
+            claims={CALLER: user, READ_ONLY: made.read_only},
         )
 
 
@@ -98,6 +100,11 @@ class Access:
             raise ToolError("Not signed in. Connect the Outbound MCP server again.")
         bind(user_id=user.user.id)
         return user
+
+    def read_only(self) -> bool:
+        """Whether the token of this call may only read."""
+        token = get_access_token()
+        return bool((token.claims or {}).get(READ_ONLY)) if token else True
 
     def admin_workspaces(self, user: CurrentUser) -> list[Workspace]:
         """The workspaces this person is an admin of, open or suspended."""
@@ -153,6 +160,12 @@ class Access:
                     "Do it in the web app instead."
                 )
             reading = permission in READ
+            if not reading and self.read_only():
+                raise ToolError(
+                    "This connection is read-only, so it cannot change anything. To let it act, "
+                    "make a token that can act in Settings → Integrations, or disconnect this "
+                    "app and approve it again without *Read only*."
+                )
             if not reading:
                 refusal = access_ended(self._container, place.id)
                 if refusal:

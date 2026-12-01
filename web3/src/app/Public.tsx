@@ -418,6 +418,7 @@ function OAuthReturn({ params }: { params: URLSearchParams }) {
  */
 function ConnectApp({ request }: { request: string }) {
   const me = useMe();
+  const [readOnly, setReadOnly] = useState(false);
   const here = `/connect?request=${encodeURIComponent(request)}`;
   const signIn = useQuery({
     queryKey: ["oauth-sign-in", request],
@@ -426,7 +427,7 @@ function ConnectApp({ request }: { request: string }) {
     queryFn: () => ok(client.GET("/api/oauth/sign-ins/{request_id}", { params: { path: { request_id: request } } })),
   });
   const answer = useMutation({
-    mutationFn: (approve: boolean) => ok(client.POST("/api/oauth/sign-ins/{request_id}", { params: { path: { request_id: request } }, body: { approve } })),
+    mutationFn: (approve: boolean) => ok(client.POST("/api/oauth/sign-ins/{request_id}", { params: { path: { request_id: request } }, body: { approve, read_only: readOnly } })),
     onSuccess: ({ redirect_url }) => go(redirect_url),
   });
   useEffect(() => {
@@ -465,6 +466,7 @@ function ConnectApp({ request }: { request: string }) {
                 </li>
               ))}
             </ul>
+            <Checkbox label="Read only" hint="It can read everything but cannot add companies, retry leads or mark LinkedIn messages sent." checked={readOnly} onChange={setReadOnly} />
             <p className="text-small text-muted">
               You will be sent back to <strong className="font-medium text-ink">{redirect_host}</strong>. Disconnect it any time in Settings → Integrations; changing your password disconnects every app.
             </p>

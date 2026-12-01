@@ -428,3 +428,32 @@ def test_what_only_the_web_app_does_is_explained_with_a_link(
     for action in tools_read.WEB_ONLY:
         assert call(client, token, "web_app_only", action=action)["web_url"]
     assert refusal(client, token, "web_app_only", action="drop_database")
+
+
+# ------------------------------------------------------------------ read-only tokens
+
+
+def test_a_read_only_token_reads_but_every_action_is_refused_plainly(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws, read_only=True)
+    company_id = seed_company(app.state.container.uow, ws, "a.com", CompanyStatus.FAILED,
+                              failed_stage="research")  # fmt: skip
+    assert call(client, token, "search_leads")["total"] == 1
+    assert call(client, token, "web_app_only", action="approve_email")["web_url"]
+    for tool, arguments in (
+        ("add_targets", {"targets": [{"website": "new.com"}]}),
+        ("retry_lead", {"company_id": company_id}),
+        ("mark_linkedin_sent", {"linkedin_id": "nope"}),
+    ):
+        refused = refusal(client, token, tool, **arguments)
+        assert "read-only" in refused and "Settings" in refused, refused
+    assert call(client, token, "search_leads")["items"][0]["status"] == "failed"
+    [item] = sign_in(app, ADMIN, ws).get("/api/integrations/mcp").json()["tokens"]
+    assert item["read_only"] is True
+
+
+def test_a_token_can_act_unless_made_read_only(client: TestClient, app: FastAPI, ws: str) -> None:
+    token = token_for(app, ADMIN, ws)
+    added = call(client, token, "add_targets", targets=[{"website": "lumenlabs.com"}])
+    assert added["rows"][0]["domain"] == "lumenlabs.com"

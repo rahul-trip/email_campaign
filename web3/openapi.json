@@ -5409,13 +5409,18 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
           }
         },
         "required": [
           "client_id",
           "name",
           "connected_at",
-          "last_used_at"
+          "last_used_at",
+          "read_only"
         ],
         "title": "McpAppOut",
         "type": "object"
@@ -5480,6 +5485,11 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "read_only": {
+            "default": false,
+            "title": "Read Only",
+            "type": "boolean"
           }
         },
         "required": [
@@ -5547,6 +5557,10 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
           }
         },
         "required": [
@@ -5555,7 +5569,8 @@
           "last4",
           "created_at",
           "expires_at",
-          "last_used_at"
+          "last_used_at",
+          "read_only"
         ],
         "title": "McpTokenOut",
         "type": "object"
@@ -8614,6 +8629,11 @@
         "properties": {
           "approve": {
             "title": "Approve",
+            "type": "boolean"
+          },
+          "read_only": {
+            "default": false,
+            "title": "Read Only",
             "type": "boolean"
           }
         },

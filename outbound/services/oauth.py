@@ -37,6 +37,10 @@ ACCESS_LIFETIME = timedelta(hours=1)
 REFRESH_LIFETIME = timedelta(days=30)
 SIGN_IN_LIFETIME = timedelta(minutes=10)  # from /authorize to the code's exchange
 CLIENTS_PER_HOUR = 60  # registration is open to anyone; this keeps the table small
+# /authorize is open to anyone holding a client id, so sign-ins waiting for an answer are capped
+# per app and in all. A person signs in once a minute at most; these leave plenty of room.
+WAITING_PER_CLIENT = 20
+WAITING_IN_ALL = 500
 MAX_REDIRECTS = 10
 # Schemes a browser must never be sent to with a code. Others (https, a loopback http, or an
 # app's own scheme such as cursor://) are allowed; the consent page names the address.
@@ -75,6 +79,7 @@ class ConnectedApp:
     name: str
     connected_at: datetime
     last_used_at: datetime | None
+    read_only: bool
 
 
 def redirect_refusal(uri: str) -> str | None:
@@ -142,6 +147,16 @@ class OAuthService:
         now = utcnow()
         with self._identity() as ids:
             ids.oauth_grants.forget_before(now - timedelta(days=1))
+            if (
+                ids.oauth_grants.waiting(now, client_id) >= WAITING_PER_CLIENT
+                or ids.oauth_grants.waiting(now) >= WAITING_IN_ALL
+            ):
+                ids.commit()  # keep the clean-up
+                log.warning("oauth_sign_ins_throttled", client_id=client_id)
+                raise OAuthRefused(
+                    "temporarily_unavailable",
+                    "too many sign-ins are waiting; try again in a few minutes",
+                )
             ids.oauth_grants.open(
                 client_id, hash_token(request_id), redirect_uri=redirect_uri,
                 redirect_uri_explicit=redirect_uri_explicit, code_challenge=code_challenge,
@@ -161,8 +176,9 @@ class OAuthService:
             workspaces=self._admin_workspaces(current),
         )
 
-    def approve(self, current: CurrentUser, request_id: str) -> str:
-        """The person said yes: a single-use code, and the address to send the browser to."""
+    def approve(self, current: CurrentUser, request_id: str, *, read_only: bool = False) -> str:
+        """The person said yes, to everything or to reading only: a single-use code, and the
+        address to send the browser to."""
         grant, client = self._pending(request_id)
         if not self._admin_workspaces(current):
             raise IdentityError(
@@ -174,12 +190,13 @@ class OAuthService:
         code = secrets.token_urlsafe(32)
         with self._identity() as ids:
             if not ids.oauth_grants.decide(
-                grant.id, user_id=current.user.id, code_hash=hash_token(code), now=utcnow()
-            ):
+                grant.id, user_id=current.user.id, code_hash=hash_token(code), now=utcnow(),
+                read_only=read_only,
+            ):  # fmt: skip
                 raise _gone()
             ids.audit.record(
                 "mcp_app_authorized", actor_user_id=current.user.id, target_type="oauth_client",
-                target_id=client.id, data={"name": client.name},
+                target_id=client.id, data={"name": client.name, "read_only": read_only},
             )  # fmt: skip
             ids.commit()
         log.info("oauth_sign_in_approved", client_id=client.id)
@@ -234,7 +251,7 @@ class OAuthService:
             user = ids.users.get(grant.user_id)
             if user.status is not UserStatus.ACTIVE:
                 raise OAuthRefused("invalid_grant", "the account is not active")
-            tokens = self._mint(ids, user, client, grant.scopes)
+            tokens = self._mint(ids, user, client, grant.scopes, read_only=grant.read_only)
             ids.commit()
         log.info("oauth_tokens_issued", client_id=client.id, user_id=user.id)
         return tokens
@@ -256,13 +273,16 @@ class OAuthService:
             return None
         return made, user.id
 
-    def refresh(self, client: OAuthClient, token_id: str, user_id: str, scopes: str) -> Tokens:
-        """A new pair for a refresh token, which is spent: of two racing uses, one fails."""
+    def refresh(
+        self, client: OAuthClient, token_id: str, user_id: str, scopes: str, *, read_only: bool
+    ) -> Tokens:
+        """A new pair for a refresh token, which is spent: of two racing uses, one fails. The
+        new pair can do what the old one could (reading only stays reading only)."""
         with self._identity() as ids:
             if not ids.api_tokens.revoke_if_live(token_id):
                 raise OAuthRefused("invalid_grant", "the refresh token was already used")
             user = ids.users.get(user_id)
-            tokens = self._mint(ids, user, client, scopes)
+            tokens = self._mint(ids, user, client, scopes, read_only=read_only)
             ids.commit()
         return tokens
 
@@ -277,7 +297,9 @@ class OAuthService:
             ids.commit()
         log.info("oauth_tokens_revoked", client_id=made.client_id)
 
-    def _mint(self, ids: Any, user: User, client: OAuthClient, scopes: str) -> Tokens:
+    def _mint(
+        self, ids: Any, user: User, client: OAuthClient, scopes: str, *, read_only: bool
+    ) -> Tokens:
         now = utcnow()
         access = TOKEN_PREFIX + secrets.token_urlsafe(32)
         refresh = TOKEN_PREFIX + secrets.token_urlsafe(32)
@@ -287,7 +309,7 @@ class OAuthService:
         ):
             ids.api_tokens.create(
                 user.id, kind, hash_token(token), name=client.name[:100], last4=token[-4:],
-                expires_at=now + lifetime, client_id=client.id,
+                expires_at=now + lifetime, client_id=client.id, read_only=read_only,
             )  # fmt: skip
         return Tokens(access, refresh, int(ACCESS_LIFETIME.total_seconds()), scopes)
 
@@ -313,7 +335,9 @@ class OAuthService:
             )
             since = min(token.created_at, seen.connected_at) if seen else token.created_at
             name = names.get(token.client_id, token.name)
-            found[token.client_id] = ConnectedApp(token.client_id, name, since, used)
+            found[token.client_id] = ConnectedApp(
+                token.client_id, name, since, used, token.read_only
+            )
         return sorted(found.values(), key=lambda app: app.connected_at, reverse=True)
 
     def disconnect(self, current: CurrentUser, client_id: str) -> None:

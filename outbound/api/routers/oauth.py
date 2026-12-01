@@ -51,7 +51,11 @@ def sign_in(request_id: str, user: User, oauth: OAuth) -> SignInOut:
 def answer(request_id: str, body: SignInAnswerIn, user: User, oauth: OAuth) -> SignInDoneOut:
     """Approve (a code for the app) or refuse (``access_denied``); either way, where to go."""
     try:
-        url = oauth.approve(user, request_id) if body.approve else oauth.refuse(user, request_id)
+        url = (
+            oauth.approve(user, request_id, read_only=body.read_only)
+            if body.approve
+            else oauth.refuse(user, request_id)
+        )
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
     return SignInDoneOut(redirect_url=url)

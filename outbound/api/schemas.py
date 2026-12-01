@@ -966,6 +966,7 @@ class WebhookSecretOut(Out):
 class McpTokenIn(In):
     name: str = Field(min_length=1, max_length=100)
     expires_in_days: int | None = Field(default=None, ge=1, le=365)  # none: until revoked
+    read_only: bool = False  # reads only: the MCP server refuses its actions
 
 
 class McpTokenOut(Out):
@@ -975,6 +976,7 @@ class McpTokenOut(Out):
     created_at: datetime
     expires_at: datetime | None
     last_used_at: datetime | None
+    read_only: bool
 
 
 class McpAppOut(Out):
@@ -982,6 +984,7 @@ class McpAppOut(Out):
     name: str  # as the chat app registered itself
     connected_at: datetime
     last_used_at: datetime | None
+    read_only: bool
 
 
 class McpOut(Out):
@@ -1007,6 +1010,7 @@ class SignInOut(Out):
 
 class SignInAnswerIn(In):
     approve: bool
+    read_only: bool = False  # approve reading only: the app's actions are refused
 
 
 class SignInDoneOut(Out):

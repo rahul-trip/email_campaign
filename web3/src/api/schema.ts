@@ -5119,6 +5119,8 @@ export interface components {
             last_used_at: string | null;
             /** Name */
             name: string;
+            /** Read Only */
+            read_only: boolean;
         };
         /** McpOut */
         McpOut: {
@@ -5139,6 +5141,11 @@ export interface components {
             expires_in_days?: number | null;
             /** Name */
             name: string;
+            /**
+             * Read Only
+             * @default false
+             */
+            read_only?: boolean;
         };
         /** McpTokenMadeOut */
         McpTokenMadeOut: {
@@ -5163,6 +5170,8 @@ export interface components {
             last_used_at: string | null;
             /** Name */
             name: string;
+            /** Read Only */
+            read_only: boolean;
         };
         /** Me */
         Me: {
@@ -6128,6 +6137,11 @@ export interface components {
         SignInAnswerIn: {
             /** Approve */
             approve: boolean;
+            /**
+             * Read Only
+             * @default false
+             */
+            read_only?: boolean;
         };
         /** SignInDoneOut */
         SignInDoneOut: {

@@ -74,7 +74,7 @@ def create_mcp_token(body: McpTokenIn, ctx: Admin, ids: Ids) -> McpTokenMadeOut:
     """A new personal token, shown this once."""
     try:
         token, made = ids.create_api_token(
-            ctx.user, body.name, expires_in_days=body.expires_in_days
+            ctx.user, body.name, expires_in_days=body.expires_in_days, read_only=body.read_only
         )
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
