@@ -10,9 +10,11 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI
+from mcp.server.apps import Apps
 from mcp.server.auth.handlers.metadata import MetadataHandler
 from mcp.server.auth.routes import build_metadata, cors_middleware
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, RevocationOptions
@@ -23,7 +25,7 @@ from pydantic import AnyHttpUrl
 from starlette.routing import Route
 
 from outbound.api.mcp import guide, tools_read, tools_write
-from outbound.api.mcp.access import Access, TokenCheck
+from outbound.api.mcp.access import APP_URI, Access, TokenCheck
 from outbound.api.mcp.oauth import Provider
 from outbound.db.crypto import Keyring
 from outbound.logging import get_logger
@@ -32,6 +34,7 @@ from outbound.services.oauth import READ_SCOPE, SCOPE, OAuthService
 log = get_logger(__name__)
 
 PATH = "/mcp"
+APP_HTML = (Path(__file__).parent / "app.html").read_text(encoding="utf-8")
 METADATA_PATH = "/.well-known/oauth-authorization-server"
 
 INSTRUCTIONS = """\
@@ -93,8 +96,18 @@ def build(app: FastAPI, base_url: str) -> MCPServer:
         log.warning("mcp_oauth_off", reason="APP_BASE_URL is not https")
         app.state.oauth = None
         signing_in, oauth = {"token_verifier": TokenCheck(app.state.identity)}, {}
+    apps = Apps()  # MCP Apps: the page some tools' answers are shown in, in chat apps that can
+    apps.add_html_resource(
+        APP_URI,
+        APP_HTML,
+        name="outbound-app",
+        title="Outbound",
+        description="Shows Outbound's overview, leads, a lead and the Review queue as a card.",
+        prefers_border=True,
+    )
     server = MCPServer(
         "outbound",
+        extensions=[apps],
         title="Outbound",
         instructions=INSTRUCTIONS,
         version=app.version,

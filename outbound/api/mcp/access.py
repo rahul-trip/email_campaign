@@ -80,18 +80,24 @@ TITLES: dict[str, str] = {
 }
 
 
+APP_URI = "ui://outbound/app.html"  # the MCP App page that shows some tools' answers
+
+
 def tool(
-    server: MCPServer, annotations: ToolAnnotations
+    server: MCPServer, annotations: ToolAnnotations, *, app: bool = False
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Register a tool under its public name (``outbound_`` + the function's name) with its
-    title, in the tool and in its annotations, as chat apps show either."""
+    title, in the tool and in its annotations, as chat apps show either. With ``app``, a chat
+    app that supports MCP Apps shows the answer in Outbound's page (``APP_URI``); others use the
+    same answer as data."""
 
     def register(function: Callable[..., Any]) -> Callable[..., Any]:
         title = TITLES[function.__name__]
         marked = annotations.model_copy(update={"title": title})
-        return server.tool(name=PREFIX + function.__name__, title=title, annotations=marked)(
-            function
-        )
+        meta = {"ui": {"resourceUri": APP_URI, "visibility": ["model", "app"]}} if app else None
+        return server.tool(
+            name=PREFIX + function.__name__, title=title, annotations=marked, meta=meta
+        )(function)
 
     return register
 
