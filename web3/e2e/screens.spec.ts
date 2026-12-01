@@ -230,6 +230,9 @@ test("a chat app asks to connect; the admin approves it and later disconnects it
   await expect(page.getByRole("heading", { name: `Connect ${name}?` })).toBeVisible();
   await expect(page.getByText("chat.example", { exact: true })).toBeVisible();
   await expect(page.getByTestId("connect-app").getByRole("listitem").filter({ hasText: "default" })).toBeVisible();
+  await expect(page.getByTestId("connect-app").getByText("Approve or send an email")).toBeVisible();
+  await page.getByRole("radio", { name: /Read only/ }).check();
+  await expect(page.getByTestId("connect-app").locator("li", { hasText: "Add companies" })).toHaveClass(/line-through/);
   await page.getByRole("button", { name: "Approve" }).click();
   await page.waitForURL(/^https:\/\/chat\.example\/callback\?/);
   const back = new URL(page.url());
@@ -243,6 +246,7 @@ test("a chat app asks to connect; the admin approves it and later disconnects it
   await page.goto("/w/default/settings?tab=integrations");
   const app = page.getByRole("listitem").filter({ hasText: name });
   await expect(app).toBeVisible();
+  await expect(app).toContainText("Read only");
   await app.getByRole("button", { name: "Disconnect" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
