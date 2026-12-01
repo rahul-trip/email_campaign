@@ -9,6 +9,7 @@ code.
 from __future__ import annotations
 
 from typing import Annotated, Any, Literal
+from urllib.parse import quote
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
@@ -52,6 +53,55 @@ PERMISSIONS: dict[str, Permission | None] = {
     "list_mailboxes": P.SETTINGS_READ,
     "get_team": P.TEAM_READ,
     "list_notifications": P.LEADS_READ,
+    "web_app_only": P.LEADS_READ,
+}
+
+# What a chat app cannot do, where in the web app it is done, and why it is not here. The
+# reason is said to the person, so it is written for them.
+WEB_ONLY: dict[str, tuple[str, str, str]] = {
+    "approve_email": ("Review", "/review", "A person approves every email in Review."),
+    "edit_email": ("Review", "/review", "Emails are edited in Review, where you see the lead."),
+    "reject_email": ("Review", "/review", "Emails are rejected in Review."),
+    "send_email": (
+        "Review",
+        "/review",
+        "Outbound never sends from a chat: an approved email goes to your mailbox, and is sent "
+        "from there.",
+    ),
+    "edit_linkedin_message": ("LinkedIn ready", "/linkedin", "LinkedIn messages are edited there."),
+    "skip_linkedin_message": ("LinkedIn ready", "/linkedin", "Messages are skipped there."),
+    "edit_lead": ("the lead's page", "/leads", "A lead's details are changed on its page."),
+    "delete_lead": ("the lead's page", "/leads", "Deleting a lead or a person cannot be undone."),
+    "find_email_again": ("the lead's page", "/leads", "It is done for one person at a time."),
+    "find_more_people": ("the lead's page", "/leads", "It is done on the lead's page."),
+    "start_run": ("Runs", "/runs", "Runs are started and stopped in Runs."),
+    "start_discovery": ("Runs", "/runs", "Discovery is started and stopped in Runs."),
+    "upload_targets": ("Targets", "/targets", "A file of targets is uploaded there."),
+    "change_campaign": ("Campaigns", "/campaigns", "Campaigns and their brief are edited there."),
+    "edit_sender_profile": ("Settings → Profile", "/settings?tab=profile", "It is edited there."),
+    "change_settings": ("Settings → Limits", "/settings?tab=limits", "It is changed there."),
+    "connect_mailbox": (
+        "Settings → Mailboxes",
+        "/settings?tab=mailboxes",
+        "Connecting a mailbox needs you to sign in to it.",
+    ),
+    "manage_team": (
+        "Settings → Team",
+        "/settings?tab=team",
+        "People are invited, removed and given roles there.",
+    ),
+    "change_plan": ("Settings → Plan", "/settings?tab=plan", "Plans and credits are there."),
+    "manage_integrations": (
+        "Settings → Integrations",
+        "/settings?tab=integrations",
+        "Tokens, webhooks and secrets are never handled in a chat.",
+    ),
+    "suppress_address": (
+        "Compliance",
+        "/compliance",
+        "Opt-outs and suppressions are managed there.",
+    ),
+    "other": ("the web app", "/", "No tool does this."),
 }
 
 READ_ONLY = ToolAnnotations(
@@ -367,4 +417,37 @@ def register(server: MCPServer, access: Access) -> None:
                     for n in mine[:limit]
                 ],
                 "unread": sum(1 for n in mine if n.read_at is None),
+            }
+
+    @server.tool(annotations=READ_ONLY)
+    def web_app_only(
+        action: Annotated[
+            Literal[tuple(WEB_ONLY)],  # type: ignore[valid-type]
+            Field(description="What the person asked for; `other` if none fits."),
+        ],
+        workspace: WorkspaceArg = None,
+        company_id: Annotated[
+            str | None, Field(max_length=64, description="The lead it is about, if one.")
+        ] = None,
+        message_id: Annotated[
+            str | None, Field(max_length=64, description="The email it is about, if one.")
+        ] = None,
+    ) -> dict[str, Any]:
+        """Call this when the person asks for something no other tool does: approve, edit,
+        reject or send an email; edit or skip a LinkedIn message; edit or delete a lead; start
+        a run; change a campaign, the settings, mailboxes, the team or the plan. It does
+        nothing itself. It answers why this cannot be done from a chat and the link to the
+        page in the web app where it is done: tell the person both, in your own words."""
+        with access.open("web_app_only", workspace) as opened:
+            where, path, why = WEB_ONLY[action]
+            if company_id and path == "/leads":
+                path = f"/leads/{quote(company_id)}"
+            elif message_id and path == "/review":
+                path = f"/review?message={quote(message_id)}"
+            return {
+                "done": False,
+                "message": f"This cannot be done from a chat app. {why} Open {where} in the "
+                "Outbound web app.",
+                "where": where,
+                "web_url": opened.link(path),
             }

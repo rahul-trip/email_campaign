@@ -12,7 +12,9 @@ from __future__ import annotations
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 import anyio.to_thread
 from fastapi import FastAPI
@@ -61,12 +63,28 @@ class TokenCheck:
         )
 
 
+@dataclass(frozen=True)
+class Opened:
+    """A workspace opened for one tool call: its services, and links to its web pages."""
+
+    svc: Services
+    workspace: Workspace
+    base_url: str
+
+    def link(self, path: str = "/") -> str:
+        """The web app's page at ``path`` inside this workspace (``/review``, ``/leads/<id>``)."""
+        return f"{self.base_url}/w/{quote(self.workspace.slug)}{path}"
+
+
 class Access:
     """Opens a workspace for one tool call, or refuses with a reason the model can relay."""
 
-    def __init__(self, app: FastAPI, permissions: dict[str, Permission | None]) -> None:
+    def __init__(
+        self, app: FastAPI, permissions: dict[str, Permission | None], base_url: str
+    ) -> None:
         self._app = app
         self._permissions = permissions
+        self._base_url = base_url.rstrip("/")
 
     @property
     def identity(self) -> IdentityService:
@@ -113,6 +131,12 @@ class Access:
     @contextmanager
     def call(self, tool: str, workspace: str | None) -> Iterator[Services]:
         """The services of the workspace a tool acts in, checked; logs the call's outcome."""
+        with self.open(tool, workspace) as opened:
+            yield opened.svc
+
+    @contextmanager
+    def open(self, tool: str, workspace: str | None) -> Iterator[Opened]:
+        """As ``call``, with the workspace itself and links to its pages."""
         permission = self._permissions[tool]
         if permission is None:  # an account tool: it names no workspace
             raise RuntimeError(f"{tool} acts on the account, not a workspace")
@@ -124,14 +148,18 @@ class Access:
             workspace_id = place.id
             bind(workspace_id=place.id)
             if not can(Principal(user.user.id, role=MembershipRole.ADMIN), permission):
-                raise ToolError("Your role does not allow this.")
+                raise ToolError(
+                    "Workspace admins cannot do this through a chat app. "
+                    "Do it in the web app instead."
+                )
             reading = permission in READ
             if not reading:
                 refusal = access_ended(self._container, place.id)
                 if refusal:
                     raise ToolError(refusal)
             source: ServicesSource = self._app.state.services_source
-            yield source.for_tenant(place.id, actor=f"user:{user.user.id}", read_only=reading)
+            svc = source.for_tenant(place.id, actor=f"user:{user.user.id}", read_only=reading)
+            yield Opened(svc, place, self._base_url)
         except ToolError:
             outcome = "refused"
             raise
