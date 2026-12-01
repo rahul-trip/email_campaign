@@ -130,6 +130,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/customers/{workspace_id}/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Engine
+         * @description Start or stop a customer's automatic work. A stop here can only be lifted here.
+         */
+        post: operations["set_engine_api_admin_customers__workspace_id__engine_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers/{workspace_id}/grants": {
         parameters: {
             query?: never;
@@ -1838,6 +1858,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Engine
+         * @description Whether the engine does the workspace's work by itself, or who stopped it.
+         */
+        get: operations["engine_api_engine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Engine
+         * @description Start the automatic work again; refused while Outbound's staff hold it stopped.
+         */
+        post: operations["start_engine_api_engine_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Engine
+         * @description Stop the automatic work: no lead work, retries or discovery until started again. Runs a
+         *     person starts still run, and the mailbox upkeep goes on.
+         */
+        post: operations["stop_engine_api_engine_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -3535,7 +3616,7 @@ export interface components {
             /** Per Day */
             per_day: number;
             /** Reason */
-            reason: ("off" | "no_campaign" | "no_credits" | "run_in_progress" | "review_full" | "backlog" | "not_yet") | null;
+            reason: ("off" | "engine_stopped" | "no_campaign" | "no_credits" | "run_in_progress" | "review_full" | "backlog" | "not_yet") | null;
             /** Review Limit */
             review_limit: number;
             /** Waiting For Review */
@@ -4089,6 +4170,7 @@ export interface components {
             credits_milli: number;
             /** Deletion Due At */
             deletion_due_at?: string | null;
+            engine_stop?: components["schemas"]["EngineStop"] | null;
             /** Features */
             features: string[];
             /** Id */
@@ -4468,6 +4550,33 @@ export interface components {
             /** Verified By */
             verified_by: string | null;
         };
+        /** EngineIn */
+        EngineIn: {
+            /**
+             * Note
+             * @default
+             */
+            note?: string;
+            /** Running */
+            running: boolean;
+        };
+        /**
+         * EngineOut
+         * @description Whether the workspace's engine (its automatic work) runs, and who stopped it.
+         */
+        EngineOut: {
+            /** Running */
+            running: boolean;
+            /** Stopped At */
+            stopped_at: string | null;
+            stopped_by: components["schemas"]["EngineStop"] | null;
+        };
+        /**
+         * EngineStop
+         * @description Who stopped a workspace's engine (its automatic work); none means it runs.
+         * @enum {string}
+         */
+        EngineStop: "workspace" | "platform";
         /** ExtendAccessIn */
         ExtendAccessIn: {
             /** Days */
@@ -6159,6 +6268,8 @@ export interface components {
             read_only_requested: boolean;
             /** Redirect Host */
             redirect_host: string;
+            /** Verified Host */
+            verified_host: string | null;
             /** Workspaces */
             workspaces: components["schemas"]["SignInWorkspaceOut"][];
         };
@@ -6939,6 +7050,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_engine_api_admin_customers__workspace_id__engine_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EngineIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -10316,6 +10462,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    engine_api_engine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineOut"];
+                };
+            };
+        };
+    };
+    start_engine_api_engine_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineOut"];
+                };
+            };
+        };
+    };
+    stop_engine_api_engine_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineOut"];
                 };
             };
         };

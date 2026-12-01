@@ -52,10 +52,23 @@ The SDK's DNS-rebinding guard is off: it compares the `Host` header with a fixed
 
 A token is revoked by its owner, and for every token of a person by a password change or reset (`IdentityService.change_password`, `reset`), a disabled account (`AdminService.set_user_status`) and staff signing them out everywhere (`AdminService.sign_out_everywhere`). A disabled person's token is refused even before that, by the status check.
 
+### Tool design
+
+Following current practice for tools that language models call (Anthropic's guidance on writing tools for agents, the MCP spec's tool fields):
+
+- **Names and titles.** Every public name starts with `outbound_` (`access.py::PREFIX`, registered by `access.py::tool`), so the tools stay distinct beside other servers' in a chat app; internally (permissions, logs) the short name is used. Each tool has a human title (`access.py::TITLES`), in the tool and in its annotations.
+- **Annotations.** Read tools: read-only, idempotent, closed world. Actions: not read-only, never destructive; adding and retrying reach the web.
+- **Concise by default.** `response_format` (`concise`, `detailed`) on `search_leads`, `get_lead`, `list_review_queue` and `get_draft`: concise leaves out lint reports, version numbers and, in lists, each lead's raw research record (`tools_read.shape`, `DETAIL_NOISE`, `LIST_NOISE`).
+- **Bounded answers.** A page whose JSON would pass `MAX_ANSWER` (60,000 characters, about 15k tokens) is halved until it fits and says `truncated: true` with a `note` naming the next offset.
+- **Declared shapes.** Every list returns the `Page` model (`items`, `total`, `offset`, `limit`, `next_offset`, `truncated`, `note`), so its `outputSchema` describes it.
+- **Icons.** The server lists the web app's icons.
+- Progressive tool discovery is left to the chat app (hosts defer tool definitions themselves); the server keeps its tool list small and its descriptions specific.
+
 ### Signing in by OAuth
 
 Claude.ai and ChatGPT add a server by its address and sign in; they cannot take a pasted token. `server.py::build` gives the SDK an authorization-server provider (`oauth.py::Provider`) when `APP_BASE_URL` is https or loopback (`server.py::oauth_possible`), and a plain token verifier otherwise. The SDK serves the endpoints and checks the protocol: PKCE with S256 only, the exact registered redirect address at `/authorize` and again at `/token`, code expiry, a confidential client's secret. The provider only stores and looks things up, through `services/oauth.py::OAuthService`:
 
+0. **Client ID Metadata Document** (the MCP spec's preferred way since 2026-07-28). An app may skip registering: its `client_id` is the https URL of a JSON document describing it. `Provider.get_client` sees an https client id and `OAuthService.client_from_document` reads the document through `providers/client_metadata.py::fetch_client_metadata`: https only, a path, no fragment or credentials; the host must resolve to public addresses (`netguard`) and the request goes to the checked address with the original name for TLS; no redirect; at most 10 KB in 5 seconds; `client_id` must equal the URL; no secret, public clients only, authorization code flow; redirects as for registration. The app is kept in `oauth_clients` (id = the URL, `fetched_at`) and read again after a day; a document that cannot be read or used makes the app unknown. New apps count against the 60-an-hour cap. The consent page names the site that publishes the document (`verified_host`). The metadata says `client_id_metadata_document_supported: true` (`server.py` serves its own copy of the metadata route).
 1. **Register.** A chat app posts its metadata to `/register`; `OAuthService.register` keeps it in `oauth_clients`. Redirect addresses must be https, a loopback http (desktop apps), or an app's own scheme (`cursor://…`); `javascript:`, `data:`, `file:`, fragments and other http are refused. At most 60 registrations an hour, since registration is open to anyone.
 2. **Authorize.** `/authorize` checks the client and redirect, then `OAuthService.open` stores a sign-in in `oauth_grants` (the PKCE challenge, state, redirect; only the hash of its random id) and the browser goes to `{APP_BASE_URL}/connect?request=<id>`. It lasts ten minutes.
 3. **Consent.** The web3 page (`Public.tsx::ConnectApp`) sends a person who is not signed in to the sign-in page and back. It shows the app's name, the host it will send them back to, and the workspaces it will reach (their admin ones), from `GET /api/oauth/sign-ins/{id}`. **Approve** (`POST`, cookie and CSRF header) mints a single-use code, stores its hash and returns the app's redirect with `code` and `state`; **Refuse** returns `error=access_denied`. Either answer is given once (`OAuthGrantRepository.decide` is a conditional update). A person who is an admin of no workspace cannot approve (`403 not_an_admin`). Approval writes the audit row `mcp_app_authorized`.
@@ -90,24 +103,33 @@ A failure becomes a message the model can relay (`access.py::_explain`): the sam
 
 ### The tools
 
-Each tool calls the web app's route function for the same thing and returns its response model as JSON, so the two cannot disagree; a test compares several of them with the REST answers. Every read tool is marked read-only and idempotent.
+Each tool calls the web app's route function for the same thing and returns its response model as JSON, so the two cannot disagree; a test compares several of them with the REST answers. Every read tool is marked read-only and idempotent. The full generated reference, with every argument, is [mcp-reference.md](../api/mcp-reference.md) (`scripts/mcp_docs.py`; `tests/api/test_mcp_docs.py` fails while it is stale).
+
+**Everything the web app reads.** `tests/api/test_mcp.py::ROUTE_TOOLS` maps every read route a workspace's web app calls to the tool that answers the same question; a new read route fails `test_every_read_route_of_the_web_app_has_a_tool` until it has one, or a reason in `NO_TOOL` (today the sender-profile template and the mailbox connection options).
+
+**Paging.** Every list answers `{items, total, offset, limit, next_offset}` (`tools_read._paged`); `next_offset` is null on the last page, so a model reads a whole list by following it. Lists the routes return whole (Review, notifications, runs, a run's leads, calls and candidates, suppressions) are paged in the tool; `search_leads` and `list_linkedin_messages` page in the database. `limit` is 1–100.
+
+**The guide.** `get_guide(topic)` and the resources `outbound://guide/<topic>` (`outbound/api/mcp/guide.py`) give the model what the data means (statuses, buckets, hold reasons, failure kinds, fit score, credits), which tool answers which question, each web app page's tools, and recipes for common requests. The server's instructions point to it. `test_the_guide_names_only_tools_that_exist_and_every_tool` keeps it true to the tool list.
 
 | Tool | What it returns | Route functions |
 |---|---|---|
 | `list_workspaces` | Workspaces the person is an admin of | `IdentityService.workspaces_of` |
 | `get_overview` | Counts by stage and bucket, Review, setup, automatic discovery | `runs.status`, `setup.setup`, `runs.auto_discovery` |
-| `search_leads` | Filtered, sorted, paged leads with summaries | `leads.companies` |
-| `get_lead` | One lead: company, research, fit, people, emails, messages, notes, LinkedIn | `leads.company`, `linkedin.company_drafts` |
+| `search_leads` | Leads filtered by words, status, hold reason, campaign, bucket, hot, fit, source, country, waiting for credits; sorted; paged; with summaries | `leads.companies` |
+| `get_lead` | One lead: company, research, fit, people, emails, messages, notes, LinkedIn, shared-directory badge | `leads.company`, `linkedin.company_drafts`, `leads.directory_badge` |
 | `get_lead_activity` | Journey, timeline, email search calls | `leads.journey`, `timeline`, `waterfall` |
 | `list_review_queue`, `get_draft` | Emails waiting in Review; one with its history | `review.queue`, `review.show` |
 | `list_linkedin_messages` | LinkedIn messages in a state | `linkedin.drafts` |
-| `list_runs`, `get_run`, `list_run_candidates` | Runs; one run's leads, searches and calls (100 each); its candidates | `runs.*` |
+| `list_runs`, `get_run`, `list_run_leads`, `list_run_calls`, `list_run_candidates` | Runs; one run with its searches and the first ten leads and calls; all its leads, calls and candidates, paged | `runs.*` |
 | `get_report` | funnel, cost, daily, quality, sources, fit or discovery plan | `runs.*` reports |
 | `get_usage` | AI credits and waiting work | `usage.usage`, `targets.waiting` |
 | `list_campaigns`, `get_sender_profile`, `get_workspace_settings` | Campaigns and briefs, sender, settings and country policies | `settings.*` |
 | `list_mailboxes` | Mailboxes and health, never a secret | `mailboxes.all_mailboxes` |
 | `get_team` | People, invitations, requests; **not** the join code | `team.team_view` |
-| `list_notifications` | The person's notifications in that workspace | `IdentityService.notifications` |
+| `list_notifications` | The person's notifications in that workspace, paged, with the unread count | `IdentityService.notifications` |
+| `list_suppressions` | The do-not-contact list (Compliance), newest first, by kind; fingerprints only | `settings.suppressions` |
+| `get_integrations` | Webhook address and whether it has a secret; the caller's personal tokens and connected apps (never a token) | `integrations.webhook_info`, `IdentityService.api_tokens`, `OAuthService.apps` |
+| `get_guide` | The guide (topics `start`, `concepts`, `tools`, `recipes`, `pages`) | `guide.TOPICS` |
 | `web_app_only` | For a request no tool does (approve, edit or send an email, settings, team, deleting a lead…): `done: false`, why it is web-only, and `web_url` to the page (a lead's or draft's own page when its id is given). Changes nothing | `tools_read.WEB_ONLY` |
 
 **Actions** (`tools_write.py`, permission `LEADS_WRITE`, not read-only, never destructive; each answer carries `web_url`):
@@ -161,7 +183,6 @@ See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead 
 - The SDK's `/revoke` form requires a `client_secret` field even from a public client (it may be empty).
 - Connecting from Claude.ai and ChatGPT is checked only against the deployed https address (PROGRESS-6).
 - Failed token attempts are not throttled per address (a token is 256 random bits).
-- `get_run` returns at most 100 of a run's leads and calls, with their totals.
 - Targets added from a chat are recorded as added in the web app (`import_batches.source = 'ui'`); the actor (`user:<id>`) names the person.
 
 ## Planned
@@ -170,4 +191,4 @@ See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead 
 
 ## How to refresh this page
 
-Read `outbound/api/mcp/` and `tests/api/test_mcp.py`; list the tools with `uv run python -c "…"` or by calling `tools/list`; update the tool table and the invariants.
+Read `outbound/api/mcp/` and the tests; run `uv run python -m scripts.mcp_docs` to regenerate the reference; update the tool table, the guide (`guide.py`) and `ROUTE_TOOLS` when a tool or a read route changes.

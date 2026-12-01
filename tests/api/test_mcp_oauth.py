@@ -502,3 +502,61 @@ def test_an_app_that_asks_only_to_read_gets_only_that(
 def test_a_full_sign_in_reports_the_full_scope(client: TestClient, app: FastAPI, ws: str) -> None:
     _, tokens = connect(client, app, ws)
     assert tokens["scope"] == "outbound"
+
+
+# ------------------------------------------------------------------ Client ID Metadata Documents
+
+CLIENT_URL = "https://chat.example/oauth/client.json"
+
+
+def test_the_metadata_says_metadata_documents_are_supported(client: TestClient) -> None:
+    meta = client.get("/.well-known/oauth-authorization-server").json()
+    assert meta["client_id_metadata_document_supported"] is True
+    assert meta["registration_endpoint"].endswith("/register")  # still on for older apps
+
+
+def test_an_app_known_by_its_metadata_document_signs_in_without_registering(
+    client: TestClient, app: FastAPI, ws: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from outbound.providers.client_metadata import ClientMetadata
+
+    fetched: list[str] = []
+
+    def fetch(url: str) -> ClientMetadata:
+        fetched.append(url)
+        return ClientMetadata(client_id=url, client_name="Chat Desktop", redirect_uris=[REDIRECT])
+
+    monkeypatch.setattr("outbound.api.mcp.oauth.fetch_client_metadata", fetch)
+    verifier, challenge = pkce()
+    request_id = authorize(client, CLIENT_URL, challenge)
+    page = sign_in(app, ADMIN, ws).get(f"/api/oauth/sign-ins/{request_id}").json()
+    assert page["client_name"] == "Chat Desktop" and page["verified_host"] == "chat.example"
+    code = approve(app, ws, request_id)["code"][0]
+    tokens = exchange(client, CLIENT_URL, code, verifier).json()
+    assert call(client, tokens["access_token"], "list_workspaces")["items"]
+    assert fetched == [CLIENT_URL]  # read once, then trusted for a day
+    [connected] = sign_in(app, ADMIN, ws).get("/api/integrations/mcp").json()["apps"]
+    assert connected["client_id"] == CLIENT_URL
+
+
+def test_an_unreadable_metadata_document_means_an_unknown_app(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from outbound.providers.errors import ProviderError
+
+    def fetch(url: str) -> Any:
+        raise ProviderError("client_metadata", "the document's client_id is not its own address")
+
+    monkeypatch.setattr("outbound.api.mcp.oauth.fetch_client_metadata", fetch)
+    response = client.get(
+        "/authorize",
+        params={"response_type": "code", "client_id": CLIENT_URL, "redirect_uri": REDIRECT,
+                "code_challenge": pkce()[1], "code_challenge_method": "S256"},
+    )  # fmt: skip
+    assert response.status_code == 400
+    assert "chat.example" not in response.headers.get("location", "")
+
+
+def test_a_registered_app_never_sees_another_apps_document(client: TestClient) -> None:
+    registered = register(client)
+    assert not registered["client_id"].startswith("https://")

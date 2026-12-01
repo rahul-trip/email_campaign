@@ -17,10 +17,12 @@ from fastapi.testclient import TestClient
 
 from outbound.api.deps import Services
 from outbound.api.mcp import tools_read, tools_write
+from outbound.api.mcp.access import PREFIX
 from outbound.db.types import utcnow
 from outbound.domain.enums import (
     CompanyStatus,
     ContactSource,
+    HoldReason,
     MembershipRole,
     PlatformRole,
     UserStatus,
@@ -62,9 +64,14 @@ def rpc(client: TestClient, token: str | None, method: str, params: dict[str, An
     )  # fmt: skip
 
 
+def public(tool: str) -> str:
+    """A tool's public name, as a chat app calls it."""
+    return tool if tool.startswith(PREFIX) else PREFIX + tool
+
+
 def call(client: TestClient, token: str, tool: str, **arguments: Any) -> dict[str, Any]:
     """A tool's structured answer; fails the test if the tool reported an error."""
-    response = rpc(client, token, "tools/call", {"name": tool, "arguments": arguments})
+    response = rpc(client, token, "tools/call", {"name": public(tool), "arguments": arguments})
     assert response.status_code == 200, response.text
     result = response.json()["result"]
     assert not result["isError"], result["content"][0]["text"]
@@ -73,7 +80,7 @@ def call(client: TestClient, token: str, tool: str, **arguments: Any) -> dict[st
 
 def refusal(client: TestClient, token: str, tool: str, **arguments: Any) -> str:
     """The message a tool refused with."""
-    response = rpc(client, token, "tools/call", {"name": tool, "arguments": arguments})
+    response = rpc(client, token, "tools/call", {"name": public(tool), "arguments": arguments})
     assert response.status_code == 200, response.text
     result = response.json()["result"]
     assert result["isError"], result
@@ -224,6 +231,9 @@ def test_a_suspended_workspace_is_refused(client: TestClient, app: FastAPI, ws: 
 
 def test_every_tool_declares_what_it_needs_and_only_three_change_anything(app: FastAPI) -> None:
     tools = asyncio.run(app.state.mcp.list_tools())
+    assert all(t.name.startswith(PREFIX) and t.title for t in tools)
+    for t in tools:
+        t.name = t.name.removeprefix(PREFIX)
     assert {t.name for t in tools} == set(tools_read.PERMISSIONS) | set(tools_write.PERMISSIONS)
     # The fixed list of actions: adding one is a decision (ADR 0038), not a side effect.
     assert set(tools_write.PERMISSIONS) == {"add_targets", "retry_lead", "mark_linkedin_sent"}
@@ -245,10 +255,11 @@ def test_the_tools_answer_as_the_web_app_does(client: TestClient, app: FastAPI, 
     api = sign_in(app, ADMIN, ws)
     added = api.post("/api/targets", json={"website": "lumenlabs.com", "country": "UK"})
     assert added.status_code == 200, added.text
-    leads = call(client, token, "search_leads")
-    assert leads == api.get("/api/companies?include=summary&limit=25").json()
+    leads = call(client, token, "search_leads", response_format="detailed")
+    web = api.get("/api/companies?include=summary&limit=25").json()
+    assert (leads["items"], leads["total"]) == (web["items"], web["total"])
     [lead] = leads["items"]
-    detail = call(client, token, "get_lead", company_id=lead["id"])
+    detail = call(client, token, "get_lead", company_id=lead["id"], response_format="detailed")
     assert detail["lead"] == api.get(f"/api/companies/{lead['id']}").json()
     assert call(client, token, "get_overview")["status"] == api.get("/api/status").json()
     assert call(client, token, "get_usage")["usage"] == api.get("/api/usage").json()
@@ -262,8 +273,9 @@ def test_every_read_tool_answers_on_a_new_workspace(
 ) -> None:
     token = token_for(app, ADMIN, ws)
     for tool in tools_read.PERMISSIONS:
-        if tool in {"get_lead", "get_lead_activity", "get_draft", "get_run",
-                    "list_run_candidates", "get_report", "web_app_only"}:  # fmt: skip
+        if tool in {"get_lead", "get_lead_activity", "get_draft", "get_run", "list_run_leads",
+                    "list_run_calls", "list_run_candidates", "get_report",
+                    "web_app_only"}:  # fmt: skip
             continue
         call(client, token, tool)
     for kind in ("funnel", "cost", "daily", "quality", "sources", "fit", "discovery_plan"):
@@ -457,3 +469,184 @@ def test_a_token_can_act_unless_made_read_only(client: TestClient, app: FastAPI,
     token = token_for(app, ADMIN, ws)
     added = call(client, token, "add_targets", targets=[{"website": "lumenlabs.com"}])
     assert added["rows"][0]["domain"] == "lumenlabs.com"
+
+
+# ------------------------------------------------------------------ everything the web app reads
+
+# Every read route a workspace admin's web app calls, and the MCP tool that answers the same
+# question. A new read route fails this test until it has a tool, or a reason it needs none.
+ROUTE_TOOLS: dict[str, str] = {
+    "/api/companies": "search_leads",
+    "/api/companies/{company_id}": "get_lead",
+    "/api/companies/{company_id}/linkedin": "get_lead",
+    "/api/companies/{company_id}/directory": "get_lead",
+    "/api/companies/{company_id}/journey": "get_lead_activity",
+    "/api/companies/{company_id}/timeline": "get_lead_activity",
+    "/api/companies/{company_id}/waterfall": "get_lead_activity",
+    "/api/review": "list_review_queue",
+    "/api/review/{message_id}": "get_draft",
+    "/api/linkedin": "list_linkedin_messages",
+    "/api/status": "get_overview",
+    "/api/setup": "get_overview",
+    "/api/runs/auto-discovery": "get_overview",
+    "/api/engine": "get_overview",
+    "/api/runs": "list_runs",
+    "/api/runs/{run_id}": "get_run",
+    "/api/runs/{run_id}/searches": "get_run",
+    "/api/runs/{run_id}/leads": "list_run_leads",
+    "/api/runs/{run_id}/calls": "list_run_calls",
+    "/api/runs/{run_id}/candidates": "list_run_candidates",
+    "/api/runs/plan": "get_report",
+    "/api/reports/quality": "get_report",
+    "/api/reports/sources": "get_report",
+    "/api/reports/funnel": "get_report",
+    "/api/reports/cost": "get_report",
+    "/api/reports/daily": "get_report",
+    "/api/reports/fit": "get_report",
+    "/api/usage": "get_usage",
+    "/api/targets/waiting": "get_usage",
+    "/api/settings/campaigns": "list_campaigns",
+    "/api/settings/sender-profile": "get_sender_profile",
+    "/api/settings/workspace": "get_workspace_settings",
+    "/api/settings/policies": "get_workspace_settings",
+    "/api/settings/suppressions": "list_suppressions",
+    "/api/mailboxes": "list_mailboxes",
+    "/api/team": "get_team",
+    "/api/integrations/webhook": "get_integrations",
+    "/api/integrations/mcp": "get_integrations",
+}
+NO_TOOL = {
+    "/api/settings/sender-profile/template": "an empty form to fill in, not workspace data",
+    "/api/mailboxes/options": "the choices for connecting a mailbox, which happens in the web app",
+}
+
+
+def test_every_read_route_of_the_web_app_has_a_tool(app: FastAPI) -> None:
+    from tests.api.test_permissions import api_routes
+
+    reads = {
+        path for method, path, permission in api_routes(app)
+        if method == "GET" and permission is not None and not path.startswith("/api/admin")
+    }  # fmt: skip
+    assert reads == set(ROUTE_TOOLS) | set(NO_TOOL)
+    tools = set(tools_read.PERMISSIONS)
+    assert set(ROUTE_TOOLS.values()) <= tools
+
+
+def test_lists_page_to_the_end_with_next_offset(client: TestClient, app: FastAPI, ws: str) -> None:
+    token = token_for(app, ADMIN, ws)
+    for domain in ("a.com", "b.com", "c.com", "d.com", "e.com"):
+        seed_company(app.state.container.uow, ws, domain)
+    seen: list[str] = []
+    offset: int | None = 0
+    while offset is not None:
+        page = call(client, token, "search_leads", limit=2, offset=offset)
+        assert page["total"] == 5 and page["limit"] == 2 and page["offset"] == offset
+        seen += [lead["domain"] for lead in page["items"]]
+        offset = page["next_offset"]
+    assert sorted(seen) == ["a.com", "b.com", "c.com", "d.com", "e.com"]
+    for tool in ("list_review_queue", "list_linkedin_messages", "list_runs",
+                 "list_notifications", "list_suppressions"):  # fmt: skip
+        empty = call(client, token, tool)
+        assert {"items", "total", "offset", "limit", "next_offset"} <= set(empty), tool
+        assert empty["next_offset"] is None, tool
+
+
+def test_held_leads_can_be_found_by_reason(client: TestClient, app: FastAPI, ws: str) -> None:
+    token = token_for(app, ADMIN, ws)
+    seed_company(app.state.container.uow, ws, "held.com", CompanyStatus.RESEARCHED,
+                 CompanyStatus.HELD, hold=HoldReason.COUNTRY_UNKNOWN)  # fmt: skip
+    seed_company(app.state.container.uow, ws, "other.com")
+    found = call(client, token, "search_leads", hold_reason="country_unknown")
+    assert [lead["domain"] for lead in found["items"]] == ["held.com"]
+
+
+def test_integrations_list_tokens_without_ever_showing_one(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws, read_only=True)
+    answer = call(client, token, "get_integrations")
+    assert answer["webhook"]["configured"] is False
+    [listed] = answer["personal_tokens"]
+    assert listed["read_only"] is True and listed["ends_in"] == token[-4:]
+    assert token not in str(answer)
+
+
+def test_a_runs_leads_and_calls_report_a_missing_run_plainly(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    for tool in ("list_run_leads", "list_run_calls"):
+        assert "does not exist" in refusal(client, token, tool, run_id="nope")
+
+
+# ------------------------------------------------------------------ the guide
+
+
+def test_the_guide_names_only_tools_that_exist_and_every_tool(app: FastAPI) -> None:
+    import re
+
+    from outbound.api.mcp import guide
+
+    tools = {t.name for t in asyncio.run(app.state.mcp.list_tools())}
+    assert all(name.startswith(PREFIX) for name in tools)
+    named = set()
+    for text in guide.TOPICS.values():
+        named |= {n for n in re.findall(r"`([a-z_]+)`", text) if n in tools or "_" in n}
+    fields = {"web_url"}  # answer fields the guide mentions, not tools
+    tool_like = {
+        n for n in named - fields if re.match(r"^outbound_(get|list|search|add|retry|mark|web)_", n)
+    }
+    assert tool_like <= tools, tool_like - tools
+    assert tools <= set(re.findall(r"`([a-z_]+)`", guide.TOOLS)), tools - set(
+        re.findall(r"`([a-z_]+)`", guide.TOOLS)
+    )
+
+
+def test_the_guide_is_a_tool_and_a_resource(client: TestClient, app: FastAPI, ws: str) -> None:
+    token = token_for(app, ADMIN, ws)
+    start = call(client, token, "get_guide")
+    assert start["topic"] == "start" and "next_offset" in start["text"]
+    assert set(start["topics"]) == {"start", "concepts", "tools", "recipes", "pages"}
+    listed = rpc(client, token, "resources/list", {}).json()["result"]["resources"]
+    assert {r["uri"] for r in listed} >= {"outbound://guide/start", "outbound://guide/recipes"}
+    read = rpc(client, token, "resources/read", {"uri": "outbound://guide/concepts"}).json()
+    assert "Fit score" in read["result"]["contents"][0]["text"]
+
+
+# ------------------------------------------------------------------ answers sized for a model
+
+
+def test_answers_are_concise_unless_asked_for_detail(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    company_id = seed_company(app.state.container.uow, ws, "a.com")
+    concise = call(client, token, "search_leads")["items"][0]
+    assert "research" not in concise and "row_version" not in concise
+    assert concise["domain"] == "a.com" and "bucket" in concise
+    detailed = call(client, token, "search_leads", response_format="detailed")["items"][0]
+    assert "research" in detailed and "row_version" in detailed
+    lead = call(client, token, "get_lead", company_id=company_id)["lead"]["company"]
+    assert "research" in lead and "row_version" not in lead  # one lead keeps its research
+
+
+def test_a_page_too_large_to_answer_whole_is_shortened_with_a_way_on(
+    client: TestClient, app: FastAPI, ws: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("outbound.api.mcp.tools_read.MAX_ANSWER", 600)
+    token = token_for(app, ADMIN, ws)
+    for n in range(6):
+        seed_company(app.state.container.uow, ws, f"company-{n}.com")
+    page = call(client, token, "search_leads", limit=6)
+    assert page["truncated"] is True and 1 <= len(page["items"]) < 6
+    assert page["next_offset"] == len(page["items"]) and "offset=" in page["note"]
+
+
+def test_lists_declare_their_shape_and_every_tool_has_a_title(app: FastAPI) -> None:
+    tools = {t.name.removeprefix(PREFIX): t for t in asyncio.run(app.state.mcp.list_tools())}
+    for name in ("search_leads", "list_review_queue", "list_runs", "list_suppressions"):
+        schema = tools[name].output_schema or {}
+        assert {"items", "total", "next_offset"} <= set(schema.get("properties", {})), name
+    for found in tools.values():
+        assert found.title and found.annotations and found.annotations.title == found.title

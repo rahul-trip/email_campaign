@@ -5,7 +5,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from outbound.api.deps import Services, require, services
+from outbound.api.deps import Services, Tenant, require, services
+from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     AutoDiscoveryOut,
     CandidateOut,
@@ -14,6 +15,7 @@ from outbound.api.schemas import (
     DayOut,
     DiscoveryPlanOut,
     DiscoverySearchOut,
+    EngineOut,
     FitBandOut,
     FitOut,
     FunnelOut,
@@ -32,6 +34,7 @@ from outbound.db.types import utcnow
 from outbound.domain.discovery import YIELD_DAYS
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import Permission as P
+from outbound.services.engine import EngineError, EngineState
 from outbound.services.reports import review_streak
 from outbound.services.runs import RunRequest
 
@@ -54,6 +57,40 @@ def start_run(body: RunIn, svc: Annotated[Services, Depends(services)]) -> RunOu
         skip_directory=body.skip_directory,
     )
     return RunOut.model_validate(svc.runs.queue(request))
+
+
+def _engine(state: EngineState) -> EngineOut:
+    return EngineOut(
+        running=state.running, stopped_by=state.stopped_by, stopped_at=state.stopped_at
+    )
+
+
+@router.get("/engine", response_model=EngineOut, dependencies=[Depends(require(P.RUNS_READ))])
+def engine(svc: Annotated[Services, Depends(services)]) -> EngineOut:
+    """Whether the engine does the workspace's work by itself, or who stopped it."""
+    return _engine(svc.engine.state())
+
+
+@router.post("/engine/stop", response_model=EngineOut)
+def stop_engine(
+    ctx: Annotated[Tenant, Depends(require(P.SETTINGS_WRITE))],
+    svc: Annotated[Services, Depends(services)],
+) -> EngineOut:
+    """Stop the automatic work: no lead work, retries or discovery until started again. Runs a
+    person starts still run, and the mailbox upkeep goes on."""
+    return _engine(svc.engine.stop(ctx.user.user.id))
+
+
+@router.post("/engine/start", response_model=EngineOut)
+def start_engine(
+    ctx: Annotated[Tenant, Depends(require(P.SETTINGS_WRITE))],
+    svc: Annotated[Services, Depends(services)],
+) -> EngineOut:
+    """Start the automatic work again; refused while Outbound's staff hold it stopped."""
+    try:
+        return _engine(svc.engine.start(ctx.user.user.id))
+    except EngineError as error:
+        raise ApiError(error.status, error.code, error.detail) from None
 
 
 @router.get(

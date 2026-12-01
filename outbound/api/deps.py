@@ -31,6 +31,7 @@ from outbound.providers.registry import build_oauth_apps
 from outbound.services.autodiscovery import AutoDiscovery
 from outbound.services.candidates import CandidateService
 from outbound.services.directory import LeadDirectory
+from outbound.services.engine import EngineService
 from outbound.services.identity import CurrentUser, IdentityService
 from outbound.services.intake import IntakeService
 from outbound.services.leads import LeadService
@@ -77,6 +78,7 @@ class Services:
     usage: UsageService
     directory: LeadDirectory
     discovery: AutoDiscovery
+    engine: EngineService
 
 
 def build_services(
@@ -117,6 +119,7 @@ def build_services(
         usage=UsageService(uow, container.identity, workspace_id, quota, resume),
         directory=LeadDirectory(uow, workspace_id),
         discovery=AutoDiscovery(uow, workspace_id, RunService(uow, workspace_id)),
+        engine=EngineService(uow, workspace_id),
         mailboxes=MailboxService(
             uow, container.identity, workspace_id,
             apps=build_oauth_apps(container.settings), base_url=container.settings.app_base_url,

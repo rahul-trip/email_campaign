@@ -45,6 +45,7 @@ def sign_in(request_id: str, user: User, oauth: OAuth) -> SignInOut:
         redirect_host=found.redirect_host,
         workspaces=[SignInWorkspaceOut(slug=w.slug, name=w.name) for w in found.workspaces],
         read_only_requested=found.read_only_requested,
+        verified_host=found.verified_host,
     )
 
 

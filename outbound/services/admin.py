@@ -35,7 +35,7 @@ from outbound.domain.entitlements import (
     compute_quota,
     period_bounds,
 )
-from outbound.domain.enums import PlatformRole, UserStatus, WorkspaceStatus
+from outbound.domain.enums import EngineStop, PlatformRole, UserStatus, WorkspaceStatus
 from outbound.domain.errors import InvalidInput
 from outbound.domain.platform_settings import PlatformSettings
 from outbound.logging import get_logger
@@ -344,6 +344,25 @@ class AdminService:
             )  # fmt: skip
             p.commit()
         return until
+
+    def set_engine(self, workspace_id: str, *, running: bool, by: str, note: str = "") -> None:
+        """Start or stop any workspace's automatic work. A stop made here can only be lifted
+        here; a start here also lifts a stop the workspace's admins made."""
+        with self._platform() as p:
+            before = p.workspaces.get(workspace_id)
+            if before is None:
+                raise NotFound(f"workspace {workspace_id}")
+            p.workspaces.set_engine(
+                workspace_id, None if running else EngineStop.PLATFORM, by=None if running else by
+            )
+            p.audit.record(
+                "engine_started" if running else "engine_stopped", actor_user_id=by,
+                workspace_id=workspace_id, target_type="workspace", target_id=workspace_id,
+                note=note or None,
+                data={"was": before.engine_stop.value if before.engine_stop else "running"},
+            )  # fmt: skip
+            p.commit()
+        log.info("engine_started" if running else "engine_stopped", by="platform")
 
     def set_status(
         self, workspace_id: str, status: WorkspaceStatus, *, by: str, note: str = ""

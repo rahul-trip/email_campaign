@@ -45,6 +45,7 @@ from outbound.api.schemas import (
     DirectoryHistoryOut,
     DirectoryOverviewOut,
     DirectoryResolveIn,
+    EngineIn,
     ExtendAccessIn,
     GrantedOut,
     GrantIn,
@@ -142,6 +143,7 @@ def _row(row: CustomerRow) -> CustomerRowOut:
         access_until=quota.access_until,
         period_start=quota.period_start,
         period_end=quota.period_end,
+        engine_stop=row.workspace.engine_stop,
         credits=AdminCreditsOut(
             plan_monthly=row.plan.monthly_credits,
             monthly=quota.credits.monthly,
@@ -342,6 +344,15 @@ def change_status(
     workspace_id: str, body: StatusChangeIn, staff: Writer, service: Admin
 ) -> CustomerDetailOut:
     service.set_status(workspace_id, WorkspaceStatus(body.status), by=staff.user.id, note=body.note)
+    return _detail(service.customer(workspace_id))
+
+
+@router.post("/customers/{workspace_id}/engine", response_model=CustomerDetailOut)
+def set_engine(
+    workspace_id: str, body: EngineIn, staff: Writer, service: Admin
+) -> CustomerDetailOut:
+    """Start or stop a customer's automatic work. A stop here can only be lifted here."""
+    service.set_engine(workspace_id, running=body.running, by=staff.user.id, note=body.note)
     return _detail(service.customer(workspace_id))
 
 

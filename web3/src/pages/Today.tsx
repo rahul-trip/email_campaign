@@ -20,6 +20,7 @@ import { CopyNoteButton } from "../components/LinkedInDraft";
 import { LeadIcon } from "../ui/lead";
 import { isViewing } from "../app/session";
 import { Button, buttonClass, Card, Chip, Empty, Skeleton } from "../ui/core";
+import { EngineStopped } from "../ui/EngineNotice";
 import { useToast } from "../ui/overlay";
 import { Section, SectionGroup } from "../ui/sections";
 import { CountUp, Delta, FitRing, Ring, Sparkline } from "../ui/viz";
@@ -63,6 +64,7 @@ export function TodayPage() {
 
   return (
     <div className="space-y-6">
+      <EngineStopped where="on Discovery runs" />
       {setup.data && !setup.data.done && setup.data.next && (
         <Card className="flex flex-wrap items-center gap-4 border-primary-line bg-primary-soft p-4">
           <Sparkles className="size-5 text-primary" aria-hidden />

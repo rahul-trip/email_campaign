@@ -11,6 +11,7 @@ from outbound.domain.enums import (
     CandidateVerdict,
     CompanyStatus,
     ConsentBasis,
+    EngineStop,
     FailureKind,
     HoldReason,
     PolicyRule,
@@ -684,10 +685,24 @@ class RunOut(Out):
     created_at: datetime
 
 
+class EngineOut(Out):
+    """Whether the workspace's engine (its automatic work) runs, and who stopped it."""
+
+    running: bool
+    stopped_by: EngineStop | None  # workspace: an admin; platform: Outbound's staff
+    stopped_at: datetime | None
+
+
+class EngineIn(In):
+    running: bool
+    note: str = Field(default="", max_length=500)
+
+
 class AutoDiscoveryOut(Out):
     reason: (
         Literal[
             "off",
+            "engine_stopped",
             "no_campaign",
             "no_credits",
             "run_in_progress",
@@ -1007,6 +1022,7 @@ class SignInOut(Out):
     redirect_host: str  # where the browser goes back to
     workspaces: list[SignInWorkspaceOut]  # what the app will reach: the person's admin ones
     read_only_requested: bool  # the app asked only to read; approving gives only that
+    verified_host: str | None  # the site publishing the app's metadata document, if it has one
 
 
 class SignInAnswerIn(In):
@@ -1144,6 +1160,7 @@ class CustomerRowOut(Out):
     access_until: datetime | None
     period_start: datetime
     period_end: datetime
+    engine_stop: EngineStop | None = None  # who stopped its automatic work; null: it runs
     credits: AdminCreditsOut
     credits_milli: int  # AI credits used this calendar month, in thousandths
     cost_micro_usd: int  # what those calls cost the platform (staff only)

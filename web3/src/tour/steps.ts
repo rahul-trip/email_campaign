@@ -59,7 +59,7 @@ export const SECTIONS: Section[] = [
     id: "runs",
     title: "Discovery",
     place: "/runs",
-    steps: [{ target: "start-run", icon: "🚀", title: "Start the engine", body: "Discovery already runs about four times a day. Start one now to watch what it finds." }],
+    steps: [{ target: "start-run", icon: "🚀", title: "Start a run", body: "Discovery already runs about four times a day. Start one now to watch what it finds. Admins can stop the engine here too; runs you start still run." }],
   },
   {
     id: "campaigns",

@@ -241,3 +241,19 @@ test("a chat app asks to connect; the admin approves it and later disconnects it
   await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
 });
+
+test("an admin stops the engine, everyone is told, and a run can still be started", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/w/default/runs");
+  await page.getByTestId("engine-stop").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Stop the engine" }).click();
+  await expect(page.getByText("The engine is stopped", { exact: true })).toBeVisible();
+  await expect(page.getByText("Automatic discovery waits: the engine is stopped.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start a run now" })).toBeEnabled();
+  await page.goto("/w/default/");
+  await expect(page.getByText("The engine is stopped", { exact: true })).toBeVisible();
+  await page.goto("/w/default/runs");
+  await page.getByTestId("engine-start").click();
+  await expect(page.getByText("The engine is stopped", { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("engine-stop")).toBeVisible();
+});

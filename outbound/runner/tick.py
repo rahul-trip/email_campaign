@@ -20,6 +20,11 @@ from outbound.runner.runner import Runner, RunReport
 
 log = get_logger(__name__)
 
+# The jobs a workspace whose engine is stopped still gets: looking after its mailboxes, so sent
+# mail is recorded and opt-outs and bounces are honoured. Not the catch-all poll (a paid vendor
+# call), credit resume or automatic approval: those move leads, which a stopped engine must not.
+UPKEEP = frozenset({"sent_sync", "inbox_sync", "mailbox_health"})
+
 
 class Job(Protocol):
     """Periodic work that is not a stage: it acts on many leads or on the mailbox."""
@@ -64,13 +69,19 @@ class Tick:
             report.pipeline = self._runner.run_pipeline(limit=limit)
         return report
 
-    def _run_jobs(self) -> dict[str, dict[str, int]]:
+    def upkeep(self) -> TickReport:
+        """Only the mailbox jobs (``UPKEEP``): what a workspace whose engine is stopped gets."""
+        jobs = tuple(job for job in self._jobs if job.name in UPKEEP)
+        return TickReport(jobs=self._run_jobs(jobs) if jobs else {})
+
+    def _run_jobs(self, jobs: Sequence[Job] | None = None) -> dict[str, dict[str, int]]:
+        jobs = self._jobs if jobs is None else tuple(jobs)
         with self._uow(self._workspace_id) as uow:
-            run_id = uow.runs.start(RunKind.SYNC, {"jobs": [job.name for job in self._jobs]})
+            run_id = uow.runs.start(RunKind.SYNC, {"jobs": [job.name for job in jobs]})
             uow.commit()
         results: dict[str, dict[str, int]] = {}
         status = RunStatus.SUCCEEDED
-        for job in self._jobs:
+        for job in jobs:
             try:
                 with call_scope(run_id=run_id):
                     results[job.name] = job.run()

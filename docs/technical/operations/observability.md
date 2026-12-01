@@ -119,6 +119,13 @@ The login throttle (5 failures in 60 s from one address) answers 429 and logs no
 | `customer_deleted`, `customer_delete_failed`, `account_deleted` | INFO / ERROR | `workspace_id`, `rows`, `user_id` | A workspace or account was removed |
 | `notices_sent`, `notice_failed`, `staff_alert_failed`, `email_failed`, `email_not_sent` | INFO / WARNING | `subject`, `reason` | A notice or transactional email went out or did not |
 
+**The engine switch**
+
+| Event | Level | Fields | Means |
+|---|---|---|---|
+| `engine_stopped`, `engine_started` | INFO | `by` (`workspace`, `platform`) | A workspace's automatic work was stopped or started (an `events` row, or an audit row for staff) |
+| `tick_upkeep_only` | INFO | `workspace_id` | The engine is stopped, so the tick looked after the mailboxes only |
+
 **MCP server and chat-app sign-in** ([LLD](../lld/mcp-server.md))
 
 | Event | Level | Fields | Means |
@@ -134,6 +141,7 @@ The login throttle (5 failures in 60 s from one address) answers 429 and logs no
 | `oauth_sign_in_approved`, `oauth_sign_in_refused` | INFO | `client_id` | A person answered on the consent page |
 | `oauth_tokens_issued` | INFO | `client_id`, `user_id` | A code was exchanged for tokens |
 | `oauth_code_replayed` | WARNING | `client_id` | A spent code was presented again |
+| `oauth_client_document_read`, `oauth_client_document_refused` | INFO / WARNING | `client_id` / `reason` | A chat app's Client ID Metadata Document was read, or could not be used |
 | `oauth_client_secret_unreadable` | WARNING | `client_id` | An app's sealed secret could not be opened (a key removed from `SECRETS_KEYS`, or a value copied from another app); the app is treated as unknown |
 | `oauth_tokens_revoked`, `oauth_app_disconnected` | INFO | `client_id` | An app's tokens were revoked (by the app, or by **Disconnect** in Settings) |
 

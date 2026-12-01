@@ -46,6 +46,7 @@ _SEARCHING = (RunMode.DISCOVERY.value, RunMode.MIXED.value)
 
 # Why nothing is queued now. ``not_yet`` is only the wait between two searches.
 OFF = "off"
+ENGINE_STOPPED = "engine_stopped"  # the workspace's engine is stopped: no automatic search
 NO_CAMPAIGN = "no_campaign"
 NO_CREDITS = "no_credits"
 RUN_IN_PROGRESS = "run_in_progress"
@@ -119,6 +120,8 @@ class AutoDiscovery:
             reason: str | None = None
             if workspace is None or not settings.get(SETTING, True):
                 reason = OFF
+            elif workspace.engine_stop is not None:
+                reason = ENGINE_STOPPED
             elif campaign is None:
                 reason = NO_CAMPAIGN
             elif not quota.engine or not quota.has_credits():

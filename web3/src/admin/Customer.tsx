@@ -57,7 +57,7 @@ export function CustomerPage() {
 
 // ------------------------------------------------------------------ header and actions
 
-type Action = "grant" | "extend" | "plan" | "status" | "delete" | null;
+type Action = "grant" | "extend" | "plan" | "status" | "engine" | "delete" | null;
 
 function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
   const me = useMe();
@@ -82,6 +82,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
           <span className="flex flex-wrap items-center gap-2">
             <Pill tone="muted">{row.plan_name}</Pill>
             <AccessPill row={row} />
+            {row.engine_stop && <Pill tone="attention">{row.engine_stop === "platform" ? "Automatic work stopped by staff" : "Automatic work stopped by the customer"}</Pill>}
             <span>
               {row.members} member{row.members === 1 ? "" : "s"} · {row.mailboxes} mailbox{row.mailboxes === 1 ? "" : "es"} · {credits(row.credits_milli)} used this month ({usd(row.cost_micro_usd)} platform cost)
             </span>
@@ -106,7 +107,8 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
                 { label: "Change plan", onSelect: () => setAction("plan") },
                 ...(row.status === "active"
                   ? [
-                      { label: "Pause the engine", onSelect: () => { setStatus("paused"); setAction("status"); } },
+                      { label: row.engine_stop ? "Start automatic work" : "Stop automatic work", onSelect: () => setAction("engine") },
+                      { label: "Pause all runs", onSelect: () => { setStatus("paused"); setAction("status"); } },
                       { label: "Suspend the customer", tone: "danger" as const, onSelect: () => { setStatus("suspended"); setAction("status"); } },
                     ]
                   : row.status === "paused" || row.status === "suspended"
@@ -128,6 +130,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
       )}
       {d.requests.length > 0 && row.open_request && <RequestBanner d={d} onChange={onChange} />}
       {action === "grant" && <GrantDialog d={d} onClose={close} onDone={done} />}
+      {action === "engine" && <EngineDialog d={d} onClose={close} onDone={done} />}
       {action === "extend" && <ExtendDialog d={d} onClose={close} onDone={done} />}
       {action === "plan" && <PlanDialog d={d} onClose={close} onDone={done} />}
       {action === "status" && <StatusDialog d={d} to={status} onClose={close} onDone={done} />}
@@ -387,6 +390,39 @@ function PlanDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; on
   );
 }
 
+function EngineDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; onDone: () => void }) {
+  const [note, setNote] = useState("");
+  const starting = Boolean(d.row.engine_stop);
+  const change = useMutation({
+    mutationFn: () => ok(client.POST("/api/admin/customers/{workspace_id}/engine", { params: { path: { workspace_id: d.row.id } }, body: { running: starting, note } })),
+    onSuccess: onDone,
+  });
+  return (
+    <Dialog
+      title={`${starting ? "Start" : "Stop"} automatic work · ${d.row.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button busy={change.isPending} onClick={() => change.mutate()}>
+            Confirm
+          </Button>
+        </>
+      }
+    >
+      <p className="text-body">
+        {starting
+          ? "The engine does their work by itself again: research, writing, retries and discovery."
+          : "Nothing moves by itself: no research, writing, retries or discovery. Runs they start still run, and their mailboxes are still looked after. Their admins cannot start it again; only staff can."}
+      </p>
+      <Note value={note} onChange={setNote} />
+      <Problem error={change.error} />
+    </Dialog>
+  );
+}
+
 function StatusDialog({ d, to, onClose, onDone }: { d: Detail; to: "active" | "paused" | "suspended"; onClose: () => void; onDone: () => void }) {
   const [note, setNote] = useState("");
   const change = useMutation({
@@ -394,13 +430,13 @@ function StatusDialog({ d, to, onClose, onDone }: { d: Detail; to: "active" | "p
     onSuccess: onDone,
   });
   const effect = {
-    paused: "Nothing runs for them (no research, no drafts). They can still sign in and read everything.",
+    paused: "Nothing runs for them, not even a run they start (no research, no drafts). They can still sign in and read everything. To stop only the automatic work, use Stop automatic work.",
     suspended: "Nobody in it can use the workspace, and everyone is signed out now. Nothing is deleted.",
     active: "The engine runs again and people can work normally.",
   }[to];
   return (
     <Dialog
-      title={`${to === "active" ? "Make active" : to === "paused" ? "Pause the engine" : "Suspend"} · ${d.row.name}`}
+      title={`${to === "active" ? "Make active" : to === "paused" ? "Pause all runs" : "Suspend"} · ${d.row.name}`}
       tone={to === "suspended" ? "danger" : undefined}
       onClose={onClose}
       footer={
