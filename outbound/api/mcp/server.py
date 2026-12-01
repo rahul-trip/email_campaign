@@ -51,7 +51,8 @@ every field, maps questions and web app pages to tools, and gives recipes.
 
 Every list answers {items, total, showing, offset, limit, next_offset}: ten slim rows by default.
 Say where you are ("10 of 37") and offer the next page (offset = next_offset) rather than reading
-everything. Fields ending credits_milli are AI credits in thousandths. Lead with the answer, keep
+everything. Answers say things as the web app does (plain states, reasons and next steps): pass
+them on, never invent a cause. Lead with the answer, keep
 lists short, and link with web_url rather than pasting long text.
 
 Three tools change something: outbound_add_targets, outbound_retry_lead and

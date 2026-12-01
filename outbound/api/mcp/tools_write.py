@@ -10,11 +10,13 @@ link to the page where the result shows.
 from __future__ import annotations
 
 from typing import Annotated, Any
+from urllib.parse import quote
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
+from outbound.api.mcp import present
 from outbound.api.mcp.access import Access, dump, tool
 from outbound.api.mcp.tools_read import CompanyId, WorkspaceArg
 from outbound.api.routers import leads as lead_routes
@@ -105,7 +107,17 @@ def register(server: MCPServer, access: Access) -> None:
             report = opened.svc.intake.run(
                 rows, source=ImportSource.UI, campaign_id=campaign_id, validate_only=check_only
             )
-            return {**dump(intake_out(report)), "web_url": opened.link("/leads")}
+            out = dump(intake_out(report))
+            return {
+                "checked_only": check_only or None,
+                "rows": [
+                    {**row, "web_url": opened.link(f"/leads?q={quote(row['website'])}")}
+                    if row.get("result") == "Already a lead" and row.get("website")
+                    else row
+                    for row in present.intake_rows(out["rows"], check_only)
+                ],
+                "web_url": opened.link("/leads"),
+            }
 
     @tool(server, SPENDS)
     def retry_lead(company_id: CompanyId, workspace: WorkspaceArg = None) -> dict[str, Any]:

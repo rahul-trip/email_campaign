@@ -163,7 +163,7 @@ def test_an_admin_made_a_member_loses_the_workspace_at_the_next_call(
 ) -> None:
     peer = add_user(app, PEER, ws)
     token = token_for(app, PEER, ws)
-    assert call(client, token, "get_overview")["status"]
+    assert call(client, token, "get_overview")["leads"] is not None
     demoted = sign_in(app, ADMIN, ws).patch(f"/api/team/members/{peer}", json={"role": "member"})
     assert demoted.status_code == 200, demoted.text
     assert call(client, token, "list_workspaces") == {"items": []}
@@ -262,10 +262,13 @@ def test_the_tools_answer_as_the_web_app_does(client: TestClient, app: FastAPI, 
     [lead] = leads["items"]
     detail = call(client, token, "get_lead", company_id=lead["id"], response_format="detailed")
     assert detail["lead"] == api.get(f"/api/companies/{lead['id']}").json()
-    assert call(client, token, "get_overview")["status"] == api.get("/api/status").json()
+    overview = call(client, token, "get_overview", response_format="detailed")
+    assert overview["status"] == api.get("/api/status").json()
     assert call(client, token, "get_usage")["usage"] == api.get("/api/usage").json()
     assert call(client, token, "list_mailboxes")["items"] == api.get("/api/mailboxes").json()
-    activity = call(client, token, "get_lead_activity", company_id=lead["id"])
+    activity = call(
+        client, token, "get_lead_activity", company_id=lead["id"], response_format="detailed"
+    )
     assert activity["timeline"] == api.get(f"/api/companies/{lead['id']}/timeline").json()
 
 
@@ -346,16 +349,19 @@ def test_add_targets_adds_leads_and_check_only_saves_nothing(
     token = token_for(app, ADMIN, ws)
     rows = [{"website": "lumenlabs.com", "country": "UK"}, {"website": "brightpath.io"}]
     checked = call(client, token, "add_targets", targets=rows, check_only=True)
-    assert checked["validate_only"] and checked["batch_id"] is None
+    assert checked["checked_only"] is True
+    assert all(r["result"].startswith("Would") for r in checked["rows"]), checked
+    assert not any("row_id" in r or "lead_id" in r for r in checked["rows"])
     assert call(client, token, "search_leads")["total"] == 0
     added = call(client, token, "add_targets", targets=rows)
-    assert [r["domain"] for r in added["rows"]] == ["lumenlabs.com", "brightpath.io"]
+    assert [r["website"] for r in added["rows"]] == ["lumenlabs.com", "brightpath.io"]
     [place] = call(client, token, "list_workspaces")["items"]
     assert added["web_url"].endswith(f"/w/{place['slug']}/leads"), added["web_url"]
     leads = call(client, token, "search_leads")
     assert {lead["domain"] for lead in leads["items"]} == {"lumenlabs.com", "brightpath.io"}
     again = call(client, token, "add_targets", targets=rows[:1])
-    assert again["rows"][0]["status"] != "created"  # already a lead, said plainly
+    [row] = again["rows"]
+    assert row["result"] == "Already a lead" and "/leads?q=lumenlabs.com" in row["web_url"], row
 
 
 def test_add_targets_takes_at_most_twenty(client: TestClient, app: FastAPI, ws: str) -> None:
@@ -461,7 +467,7 @@ def test_a_read_only_token_reads_but_every_action_is_refused_plainly(
     ):
         refused = refusal(client, token, tool, **arguments)
         assert "read-only" in refused and "Settings" in refused, refused
-    assert call(client, token, "search_leads")["items"][0]["status"] == "failed"
+    assert call(client, token, "search_leads")["items"][0]["state"].startswith("Stopped")
     [item] = sign_in(app, ADMIN, ws).get("/api/integrations/mcp").json()["tokens"]
     assert item["read_only"] is True
 
@@ -469,7 +475,7 @@ def test_a_read_only_token_reads_but_every_action_is_refused_plainly(
 def test_a_token_can_act_unless_made_read_only(client: TestClient, app: FastAPI, ws: str) -> None:
     token = token_for(app, ADMIN, ws)
     added = call(client, token, "add_targets", targets=[{"website": "lumenlabs.com"}])
-    assert added["rows"][0]["domain"] == "lumenlabs.com"
+    assert added["rows"][0]["website"] == "lumenlabs.com"
 
 
 # ------------------------------------------------------------------ everything the web app reads
@@ -628,8 +634,10 @@ def test_answers_are_concise_unless_asked_for_detail(
     assert concise["domain"] == "a.com" and "bucket" in concise
     detailed = call(client, token, "search_leads", response_format="detailed")["items"][0]
     assert "research" in detailed and "row_version" in detailed
-    lead = call(client, token, "get_lead", company_id=company_id)["lead"]["company"]
-    assert "research" in lead and "row_version" not in lead  # one lead keeps its research
+    lead = call(client, token, "get_lead", company_id=company_id)
+    assert lead["domain"] == "a.com" and "row_version" not in lead and "research" not in lead
+    whole = call(client, token, "get_lead", company_id=company_id, response_format="detailed")
+    assert "research" in whole["lead"]["company"]
 
 
 def test_a_page_too_large_to_answer_whole_is_shortened_with_a_way_on(
@@ -780,7 +788,7 @@ def test_lists_answer_ten_slim_rows_and_say_where_they_are(
     assert len(page["items"]) == 10 and page["showing"] == "1 to 10 of 12"
     assert page["next_offset"] == 10
     row = page["items"][0]
-    assert {"id", "domain", "status", "bucket", "web_url"} <= set(row)
+    assert {"n", "id", "domain", "state", "bucket", "web_url"} <= set(row)
     assert not {"research", "policy_decision", "manual_fields", "row_version"} & set(row)
     rest = call(client, token, "search_leads", offset=10)
     assert rest["showing"] == "11 to 12 of 12" and rest["next_offset"] is None
@@ -795,9 +803,9 @@ def test_a_lead_is_found_by_name_or_website_or_the_choices_are_listed(
     seed_company(app.state.container.uow, ws, "lumenlabs.com")
     seed_company(app.state.container.uow, ws, "lumen-energy.com")
     found = call(client, token, "get_lead", company="https://www.lumenlabs.com/")
-    assert found["lead"]["company"]["domain"] == "lumenlabs.com"
+    assert found["domain"] == "lumenlabs.com"
     activity = call(client, token, "get_lead_activity", company="lumenlabs.com")
-    assert activity["journey"]["headline"] and "timeline_total" in activity
+    assert activity["state"] and activity["steps"] and "recent_total" in activity
     several = refusal(client, token, "get_lead", company="lumen")
     assert "Several leads match" in several and "lumen-energy.com" in several
     assert "No lead matches" in refusal(client, token, "get_lead", company="nowhere.example")
