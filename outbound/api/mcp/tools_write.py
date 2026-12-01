@@ -15,7 +15,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from outbound.api.mcp.access import Access, dump
+from outbound.api.mcp.access import Access, dump, tool
 from outbound.api.mcp.tools_read import Id, WorkspaceArg
 from outbound.api.routers import leads as lead_routes
 from outbound.api.routers import linkedin as linkedin_routes
@@ -68,7 +68,7 @@ class NewTarget(BaseModel):
 
 
 def register(server: MCPServer, access: Access) -> None:
-    @server.tool(annotations=SPENDS)
+    @tool(server, SPENDS)
     def add_targets(
         targets: Annotated[list[NewTarget], Field(min_length=1, max_length=MAX_TARGETS)],
         workspace: WorkspaceArg = None,
@@ -77,7 +77,7 @@ def register(server: MCPServer, access: Access) -> None:
             Field(
                 max_length=64,
                 description="The campaign to add them to; default the active "
-                "one. list_campaigns names them.",
+                "one. outbound_list_campaigns names them.",
             ),
         ] = None,
         check_only: Annotated[
@@ -99,21 +99,22 @@ def register(server: MCPServer, access: Access) -> None:
             )
             return {**dump(intake_out(report)), "web_url": opened.link("/leads")}
 
-    @server.tool(annotations=SPENDS)
+    @tool(server, SPENDS)
     def retry_lead(company_id: Id, workspace: WorkspaceArg = None) -> dict[str, Any]:
         """Send a failed lead back to the step that failed, now, instead of waiting for its
-        automatic retry. Only a lead whose status is failed can be retried (search_leads with
-        bucket=decision lists them). The retry spends AI credits again."""
+        automatic retry. Only a lead whose status is failed can be retried
+        (outbound_search_leads with bucket=decision lists them). The retry spends AI credits
+        again."""
         with access.open("retry_lead", workspace) as opened:
             lead = dump(lead_routes.retry(company_id, opened.svc))
             return {"lead": lead, "web_url": opened.link(f"/leads/{company_id}")}
 
-    @server.tool(annotations=RECORDS)
+    @tool(server, RECORDS)
     def mark_linkedin_sent(linkedin_id: Id, workspace: WorkspaceArg = None) -> dict[str, Any]:
         """Record that the person sent this LinkedIn message themselves (nothing is sent from
         Outbound). The lead's email, if one is not yet in the mailbox, then waits so the
         company is not contacted twice; `email_held` says whether that happened. The id comes
-        from list_linkedin_messages."""
+        from outbound_list_linkedin_messages."""
         with access.open("mark_linkedin_sent", workspace) as opened:
             result = dump(linkedin_routes.mark_sent(linkedin_id, opened.svc))
             return {**result, "web_url": opened.link("/linkedin?state=sent")}

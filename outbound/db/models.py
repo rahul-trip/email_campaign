@@ -824,7 +824,7 @@ class ApiTokenRow(Identified, Base):
     name: Mapped[str] = mapped_column(String(100))
     token_hash: Mapped[str] = mapped_column(String(64))  # sha256 of the token; never the token
     last4: Mapped[str] = mapped_column(String(4))
-    client_id: Mapped[str | None] = mapped_column(String(64))  # the chat app, for OAuth tokens
+    client_id: Mapped[str | None] = mapped_column(String(255))  # the chat app, for OAuth tokens
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     expires_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
@@ -838,6 +838,8 @@ class OAuthClientRow(Identified, Base):
 
     __tablename__ = "oauth_clients"
 
+    # A UUID for a registered app, or the https URL of its metadata document (0036).
+    id: Mapped[str] = mapped_column(String(255), primary_key=True, sort_order=-30)
     name: Mapped[str] = mapped_column(String(200))
     redirect_uris: Mapped[list[str]] = mapped_column(Json)
     details: Mapped[dict[str, Any]] = mapped_column(Json)
@@ -845,6 +847,8 @@ class OAuthClientRow(Identified, Base):
     # bound to this client id); opened only to hand to the SDK, which compares it (0035).
     secret: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    # When its metadata document was last read; null for an app that registered itself.
+    fetched_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
 class OAuthGrantRow(Identified, Base):
@@ -854,7 +858,7 @@ class OAuthGrantRow(Identified, Base):
     __table_args__ = (UniqueConstraint("request_hash"), UniqueConstraint("code_hash"))
 
     client_id: Mapped[str] = mapped_column(
-        ForeignKey("oauth_clients.id", ondelete="CASCADE"), index=True
+        String(255), ForeignKey("oauth_clients.id", ondelete="CASCADE"), index=True
     )
     request_hash: Mapped[str] = mapped_column(String(64))
     code_hash: Mapped[str | None] = mapped_column(String(64))

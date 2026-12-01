@@ -8671,6 +8671,17 @@
             "title": "Redirect Host",
             "type": "string"
           },
+          "verified_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified Host"
+          },
           "workspaces": {
             "items": {
               "$ref": "#/components/schemas/SignInWorkspaceOut"
@@ -8683,7 +8694,8 @@
           "client_name",
           "redirect_host",
           "workspaces",
-          "read_only_requested"
+          "read_only_requested",
+          "verified_host"
         ],
         "title": "SignInOut",
         "type": "object"

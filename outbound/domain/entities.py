@@ -388,6 +388,7 @@ class OAuthClient:
     details: dict[str, Any]  # the metadata it registered, as the SDK echoes it back
     secret: str | None  # None for a public client (PKCE only)
     created_at: datetime
+    fetched_at: datetime | None  # a metadata-document client: when its document was read
 
 
 @dataclass(frozen=True)

@@ -33,6 +33,8 @@ from outbound.domain.enums import ApiTokenKind, MembershipRole, UserStatus
 from outbound.domain.errors import ConfigurationError
 from outbound.domain.passwords import hash_token
 from outbound.logging import get_logger
+from outbound.providers.client_metadata import Fetch
+from outbound.providers.errors import ProviderError
 from outbound.services.identity import TOKEN_PREFIX, CurrentUser, IdentityError, IdentityService
 
 log = get_logger(__name__)
@@ -55,6 +57,7 @@ LOOPBACK = {"localhost", "127.0.0.1", "[::1]", "::1"}
 SCOPE = "outbound"
 READ_SCOPE = "outbound:read"
 SEALED = "sealed"  # how a stored client secret that is encrypted begins
+DOCUMENT_FRESH = timedelta(hours=24)  # how long an app's metadata document is trusted unread
 
 
 class OAuthRefused(Exception):
@@ -81,6 +84,7 @@ class SignIn:
     redirect_host: str
     workspaces: list[Workspace]  # where the app will reach: the person's admin workspaces
     read_only_requested: bool  # the app asked only to read (scope outbound:read)
+    verified_host: str | None  # the site that publishes the app's metadata document, if any
 
 
 @dataclass(frozen=True)
@@ -170,6 +174,51 @@ class OAuthService:
             log.warning("oauth_client_secret_unreadable", client_id=client_id)
             return None
 
+    def client_from_document(self, url: str, fetch: Fetch) -> OAuthClient | None:
+        """An app known by its Client ID Metadata Document (its client id is the document's
+        https URL): read again when older than a day, None when it cannot be read or used."""
+        now = utcnow()
+        with self._identity() as ids:
+            known = ids.oauth_clients.get(url)
+            if known and known.fetched_at and now - known.fetched_at < DOCUMENT_FRESH:
+                return known
+            if (
+                known is None
+                and ids.oauth_clients.registered_since(now - timedelta(hours=1)) >= CLIENTS_PER_HOUR
+            ):
+                log.warning("oauth_registration_throttled")
+                return None
+        try:
+            document = fetch(url)
+        except ProviderError as error:
+            log.warning("oauth_client_document_refused", reason=str(error))
+            return None
+        for uri in document.redirect_uris:
+            if redirect_refusal(uri):
+                log.warning("oauth_client_document_refused", reason="redirect not allowed")
+                return None
+        host = urlsplit(url).hostname or "a chat app"
+        details = {
+            "client_id": url,
+            "client_name": document.client_name,
+            "client_uri": document.client_uri,
+            "logo_uri": document.logo_uri,
+            "redirect_uris": document.redirect_uris,
+            "token_endpoint_auth_method": "none",
+            "grant_types": document.grant_types,
+            "response_types": document.response_types,
+            "scope": document.scope or f"{SCOPE} {READ_SCOPE}",
+        }
+        name = " ".join((document.client_name or host).split())[:200]
+        with self._identity() as ids:
+            saved = ids.oauth_clients.save_document(
+                url, name=name, redirect_uris=document.redirect_uris, details=details,
+                fetched_at=now,
+            )  # fmt: skip
+            ids.commit()
+        log.info("oauth_client_document_read", client_id=url)
+        return saved
+
     def _seal(self, client_id: str, secret: str) -> str:
         sealed = self._keyring.seal(secret, _aad(client_id))
         nonce = base64.b64encode(sealed.nonce).decode()
@@ -223,6 +272,7 @@ class OAuthService:
             redirect_host=_host(grant.redirect_uri),
             workspaces=self._admin_workspaces(current),
             read_only_requested=_asks_to_read_only(grant.scopes),
+            verified_host=urlsplit(client.id).hostname if client.fetched_at else None,
         )
 
     def approve(self, current: CurrentUser, request_id: str, *, read_only: bool = False) -> str:

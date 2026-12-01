@@ -487,6 +487,20 @@ class OAuthClientRepository:
         row = self._session.get(OAuthClientRow, client_id)
         return None if row is None else snapshot(row, OAuthClient)
 
+    def save_document(
+        self, client_id: str, *, name: str, redirect_uris: list[str], details: dict[str, Any],
+        fetched_at: datetime,
+    ) -> OAuthClient:  # fmt: skip
+        """Keep, or refresh, an app known by its metadata document's URL."""
+        row = self._session.get(OAuthClientRow, client_id)
+        if row is None:
+            row = OAuthClientRow(id=client_id, secret=None)
+            self._session.add(row)
+        row.name, row.redirect_uris, row.details = name, redirect_uris, details
+        row.fetched_at = fetched_at
+        self._session.flush()
+        return snapshot(row, OAuthClient)
+
     def set_secret(self, client_id: str, secret: str) -> None:
         self._session.execute(
             update(OAuthClientRow).where(OAuthClientRow.id == client_id).values(secret=secret)

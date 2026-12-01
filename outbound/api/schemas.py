@@ -1007,6 +1007,7 @@ class SignInOut(Out):
     redirect_host: str  # where the browser goes back to
     workspaces: list[SignInWorkspaceOut]  # what the app will reach: the person's admin ones
     read_only_requested: bool  # the app asked only to read; approving gives only that
+    verified_host: str | None  # the site publishing the app's metadata document, if it has one
 
 
 class SignInAnswerIn(In):

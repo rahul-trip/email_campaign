@@ -446,7 +446,7 @@ function ConnectApp({ request }: { request: string }) {
         <Problem error={signIn.error} />
       </Frame>
     );
-  const { client_name, redirect_host, workspaces, read_only_requested } = signIn.data;
+  const { client_name, redirect_host, workspaces, read_only_requested, verified_host } = signIn.data;
   return (
     <Frame title={`Connect ${client_name}?`} subtitle={`Signed in as ${me.data.user.email}.`}>
       <div className="space-y-4 text-body" data-testid="connect-app">
@@ -473,6 +473,11 @@ function ConnectApp({ request }: { request: string }) {
               disabled={read_only_requested}
               onChange={setReadOnly}
             />
+            {verified_host && (
+              <p className="text-small text-muted">
+                {client_name} is published by <strong className="font-medium text-ink">{verified_host}</strong>, checked from its own address.
+              </p>
+            )}
             <p className="text-small text-muted">
               You will be sent back to <strong className="font-medium text-ink">{redirect_host}</strong>. Disconnect it any time in Settings → Integrations; changing your password disconnects every app.
             </p>

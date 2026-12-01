@@ -6159,6 +6159,8 @@ export interface components {
             read_only_requested: boolean;
             /** Redirect Host */
             redirect_host: string;
+            /** Verified Host */
+            verified_host: string | null;
             /** Workspaces */
             workspaces: components["schemas"]["SignInWorkspaceOut"][];
         };

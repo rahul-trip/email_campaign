@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from outbound.api.deps import Services
 from outbound.api.mcp import tools_read, tools_write
+from outbound.api.mcp.access import PREFIX
 from outbound.db.types import utcnow
 from outbound.domain.enums import (
     CompanyStatus,
@@ -63,9 +64,14 @@ def rpc(client: TestClient, token: str | None, method: str, params: dict[str, An
     )  # fmt: skip
 
 
+def public(tool: str) -> str:
+    """A tool's public name, as a chat app calls it."""
+    return tool if tool.startswith(PREFIX) else PREFIX + tool
+
+
 def call(client: TestClient, token: str, tool: str, **arguments: Any) -> dict[str, Any]:
     """A tool's structured answer; fails the test if the tool reported an error."""
-    response = rpc(client, token, "tools/call", {"name": tool, "arguments": arguments})
+    response = rpc(client, token, "tools/call", {"name": public(tool), "arguments": arguments})
     assert response.status_code == 200, response.text
     result = response.json()["result"]
     assert not result["isError"], result["content"][0]["text"]
@@ -74,7 +80,7 @@ def call(client: TestClient, token: str, tool: str, **arguments: Any) -> dict[st
 
 def refusal(client: TestClient, token: str, tool: str, **arguments: Any) -> str:
     """The message a tool refused with."""
-    response = rpc(client, token, "tools/call", {"name": tool, "arguments": arguments})
+    response = rpc(client, token, "tools/call", {"name": public(tool), "arguments": arguments})
     assert response.status_code == 200, response.text
     result = response.json()["result"]
     assert result["isError"], result
@@ -225,6 +231,9 @@ def test_a_suspended_workspace_is_refused(client: TestClient, app: FastAPI, ws: 
 
 def test_every_tool_declares_what_it_needs_and_only_three_change_anything(app: FastAPI) -> None:
     tools = asyncio.run(app.state.mcp.list_tools())
+    assert all(t.name.startswith(PREFIX) and t.title for t in tools)
+    for t in tools:
+        t.name = t.name.removeprefix(PREFIX)
     assert {t.name for t in tools} == set(tools_read.PERMISSIONS) | set(tools_write.PERMISSIONS)
     # The fixed list of actions: adding one is a decision (ADR 0038), not a side effect.
     assert set(tools_write.PERMISSIONS) == {"add_targets", "retry_lead", "mark_linkedin_sent"}
@@ -246,11 +255,11 @@ def test_the_tools_answer_as_the_web_app_does(client: TestClient, app: FastAPI, 
     api = sign_in(app, ADMIN, ws)
     added = api.post("/api/targets", json={"website": "lumenlabs.com", "country": "UK"})
     assert added.status_code == 200, added.text
-    leads = call(client, token, "search_leads")
+    leads = call(client, token, "search_leads", response_format="detailed")
     web = api.get("/api/companies?include=summary&limit=25").json()
     assert (leads["items"], leads["total"]) == (web["items"], web["total"])
     [lead] = leads["items"]
-    detail = call(client, token, "get_lead", company_id=lead["id"])
+    detail = call(client, token, "get_lead", company_id=lead["id"], response_format="detailed")
     assert detail["lead"] == api.get(f"/api/companies/{lead['id']}").json()
     assert call(client, token, "get_overview")["status"] == api.get("/api/status").json()
     assert call(client, token, "get_usage")["usage"] == api.get("/api/usage").json()
@@ -579,12 +588,13 @@ def test_the_guide_names_only_tools_that_exist_and_every_tool(app: FastAPI) -> N
     from outbound.api.mcp import guide
 
     tools = {t.name for t in asyncio.run(app.state.mcp.list_tools())}
+    assert all(name.startswith(PREFIX) for name in tools)
     named = set()
     for text in guide.TOPICS.values():
         named |= {n for n in re.findall(r"`([a-z_]+)`", text) if n in tools or "_" in n}
     fields = {"web_url"}  # answer fields the guide mentions, not tools
     tool_like = {
-        n for n in named - fields if re.match(r"^(get|list|search|add|retry|mark|web)_", n)
+        n for n in named - fields if re.match(r"^outbound_(get|list|search|add|retry|mark|web)_", n)
     }
     assert tool_like <= tools, tool_like - tools
     assert tools <= set(re.findall(r"`([a-z_]+)`", guide.TOOLS)), tools - set(
@@ -601,3 +611,41 @@ def test_the_guide_is_a_tool_and_a_resource(client: TestClient, app: FastAPI, ws
     assert {r["uri"] for r in listed} >= {"outbound://guide/start", "outbound://guide/recipes"}
     read = rpc(client, token, "resources/read", {"uri": "outbound://guide/concepts"}).json()
     assert "Fit score" in read["result"]["contents"][0]["text"]
+
+
+# ------------------------------------------------------------------ answers sized for a model
+
+
+def test_answers_are_concise_unless_asked_for_detail(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    company_id = seed_company(app.state.container.uow, ws, "a.com")
+    concise = call(client, token, "search_leads")["items"][0]
+    assert "research" not in concise and "row_version" not in concise
+    assert concise["domain"] == "a.com" and "bucket" in concise
+    detailed = call(client, token, "search_leads", response_format="detailed")["items"][0]
+    assert "research" in detailed and "row_version" in detailed
+    lead = call(client, token, "get_lead", company_id=company_id)["lead"]["company"]
+    assert "research" in lead and "row_version" not in lead  # one lead keeps its research
+
+
+def test_a_page_too_large_to_answer_whole_is_shortened_with_a_way_on(
+    client: TestClient, app: FastAPI, ws: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("outbound.api.mcp.tools_read.MAX_ANSWER", 600)
+    token = token_for(app, ADMIN, ws)
+    for n in range(6):
+        seed_company(app.state.container.uow, ws, f"company-{n}.com")
+    page = call(client, token, "search_leads", limit=6)
+    assert page["truncated"] is True and 1 <= len(page["items"]) < 6
+    assert page["next_offset"] == len(page["items"]) and "offset=" in page["note"]
+
+
+def test_lists_declare_their_shape_and_every_tool_has_a_title(app: FastAPI) -> None:
+    tools = {t.name.removeprefix(PREFIX): t for t in asyncio.run(app.state.mcp.list_tools())}
+    for name in ("search_leads", "list_review_queue", "list_runs", "list_suppressions"):
+        schema = tools[name].output_schema or {}
+        assert {"items", "total", "next_offset"} <= set(schema.get("properties", {})), name
+    for found in tools.values():
+        assert found.title and found.annotations and found.annotations.title == found.title

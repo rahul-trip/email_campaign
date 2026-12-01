@@ -10,7 +10,7 @@ meter and the state machines all apply as usual.
 from __future__ import annotations
 
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -20,7 +20,9 @@ import anyio.to_thread
 from fastapi import FastAPI
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.provider import AccessToken
+from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 from outbound.api.deps import Services, ServicesSource, access_ended
 from outbound.api.errors import ApiError
@@ -43,6 +45,55 @@ log = get_logger(__name__)
 
 CALLER = "outbound_caller"  # where the verified person rides on the SDK's access token
 READ_ONLY = "outbound_read_only"  # whether that token may only read
+PREFIX = "outbound_"  # every tool's public name starts with it, apart from other servers' tools
+
+# What each tool is called in a chat app's interface.
+TITLES: dict[str, str] = {
+    "add_targets": "Add companies as leads",
+    "retry_lead": "Retry a failed lead",
+    "mark_linkedin_sent": "Mark a LinkedIn message sent",
+    "list_workspaces": "List my workspaces",
+    "get_overview": "Workspace overview",
+    "search_leads": "Search leads",
+    "get_lead": "Get a lead",
+    "get_lead_activity": "Get a lead's activity",
+    "list_review_queue": "List emails waiting for review",
+    "get_draft": "Get an email draft",
+    "list_linkedin_messages": "List LinkedIn messages",
+    "list_runs": "List runs",
+    "get_run": "Get a run",
+    "list_run_leads": "List a run's leads",
+    "list_run_calls": "List a run's vendor calls",
+    "list_run_candidates": "List a discovery run's candidates",
+    "get_report": "Get a report",
+    "get_usage": "Get AI credits and plan",
+    "list_campaigns": "List campaigns",
+    "get_sender_profile": "Get the sender profile",
+    "get_workspace_settings": "Get workspace settings",
+    "list_mailboxes": "List mailboxes",
+    "get_team": "Get the team",
+    "list_notifications": "List notifications",
+    "list_suppressions": "List the do-not-contact list",
+    "get_integrations": "Get integrations",
+    "get_guide": "Read the Outbound guide",
+    "web_app_only": "Find where to do it in the web app",
+}
+
+
+def tool(
+    server: MCPServer, annotations: ToolAnnotations
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Register a tool under its public name (``outbound_`` + the function's name) with its
+    title, in the tool and in its annotations, as chat apps show either."""
+
+    def register(function: Callable[..., Any]) -> Callable[..., Any]:
+        title = TITLES[function.__name__]
+        marked = annotations.model_copy(update={"title": title})
+        return server.tool(name=PREFIX + function.__name__, title=title, annotations=marked)(
+            function
+        )
+
+    return register
 
 
 class TokenCheck:

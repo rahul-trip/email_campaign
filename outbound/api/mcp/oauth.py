@@ -30,6 +30,7 @@ from pydantic import AnyUrl
 
 from outbound.api.mcp.access import CALLER, READ_ONLY
 from outbound.logging import get_logger
+from outbound.providers.client_metadata import Fetch, fetch_client_metadata
 from outbound.services.identity import IdentityService
 from outbound.services.oauth import READ_SCOPE, SCOPE, OAuthRefused, OAuthService, Tokens
 
@@ -51,15 +52,28 @@ class Refresh(RefreshToken):
 class Provider:
     """``OAuthAuthorizationServerProvider[Code, Refresh, AccessToken]`` for the SDK."""
 
-    def __init__(self, oauth: OAuthService, identity: IdentityService, base_url: str) -> None:
+    def __init__(
+        self,
+        oauth: OAuthService,
+        identity: IdentityService,
+        base_url: str,
+        fetch: Fetch | None = None,
+    ) -> None:
         self._oauth = oauth
         self._identity = identity
         self._base = base_url.rstrip("/")
+        self._fetch = fetch
 
     # ------------------------------------------------------------------ clients
 
     async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
-        client = await anyio.to_thread.run_sync(self._oauth.client, client_id)
+        if client_id.startswith("https://"):  # a Client ID Metadata Document
+            fetch = self._fetch or fetch_client_metadata
+            client = await anyio.to_thread.run_sync(
+                self._oauth.client_from_document, client_id, fetch
+            )
+        else:
+            client = await anyio.to_thread.run_sync(self._oauth.client, client_id)
         if client is None:
             return None
         return OAuthClientInformationFull.model_validate(
