@@ -67,7 +67,7 @@ Following current practice for tools that language models call (Anthropic's guid
 ### Starters and setup
 
 - **Starters (MCP prompts, `outbound/api/mcp/prompts.py`):** `daily_briefing`, `whats_waiting`, `why_did_this_lead_stop` (argument `company`), `hot_leads`, `linkedin_to_send`, `weekly_report` (argument `days`); each takes an optional `workspace`. Each returns one plain request naming the tools to use; none changes anything. A test checks every tool a starter names exists.
-- **Setup in the web app:** the *Chat apps (MCP)* card leads with `web3/src/ui/ConnectGuide.tsx`: a tab per app with its steps, the address to copy, install links for Cursor (`cursor://anysphere.cursor-deeplink/mcp/install?name=outbound&config=<base64 {url}>`) and VS Code (`vscode:mcp/install?<{name,type:"http",url}>`), and the Claude Code command. **I've added it: check the connection** polls `GET /api/integrations/mcp` every 3 seconds for up to ten minutes and turns to *Connected* when a new connected app appears or a token or app is used.
+- **Setup in the web app:** the *Chat apps (MCP)* card leads with `web3/src/ui/ConnectGuide.tsx`: a tab per app (Claude, ChatGPT, Gemini, Claude Code, Gemini CLI with Antigravity CLI, Cursor, VS Code, Other), checked against each vendor's documentation on 2026-12-01, with its steps, the address to copy, install links for Cursor (`cursor://anysphere.cursor-deeplink/mcp/install?name=outbound&config=<base64 {url}>`) and VS Code (`vscode:mcp/install?<{name,type:"http",url}>`), and the Claude Code command. **I've added it: check the connection** polls `GET /api/integrations/mcp` every 3 seconds for up to ten minutes and turns to *Connected* when a new connected app appears or a token or app is used.
 - **Finding it:** a one-time suggestion on Today for admins with no connected app or token (`web3/src/ui/ChatAppsNudge.tsx`, dismissed per browser), **Connect a chat app** in the account menu (members get the help page), and a public help page at `/help/chat-apps` (`Public.tsx::ChatAppsHelp`).
 
 ### MCP Apps: answers as a card
@@ -200,6 +200,7 @@ See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead 
 
 - The SDK's `/revoke` form requires a `client_secret` field even from a public client (it may be empty).
 - Connecting from Claude.ai and ChatGPT is checked only against the deployed https address (PROGRESS-6).
+- Gemini Enterprise is not supported: its custom MCP connection needs an OAuth client the admin creates by hand (client ID and secret, redirect `https://vertexaisearch.cloud.google.com/oauth-redirect`); Outbound only registers clients automatically (dynamic registration or CIMD).
 - Failed token attempts are not throttled per address (a token is 256 random bits).
 - Targets added from a chat are recorded as added in the web app (`import_batches.source = 'ui'`); the actor (`user:<id>`) names the person.
 

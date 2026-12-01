@@ -516,7 +516,7 @@ function ChatAppsHelp() {
       </a>
       <h1 className="text-title font-semibold text-ink">Use Outbound from your chat app</h1>
       <p className="mt-2 text-muted">
-        Connect Claude, ChatGPT, Claude Code, Cursor or VS Code to Outbound once, then ask about your leads, drafts, runs and credits without opening Outbound. Workspace admins can connect; a member can ask an admin.
+        Connect Claude, ChatGPT, Gemini, Claude Code, Gemini CLI, Cursor or VS Code to Outbound once, then ask about your leads, drafts, runs and credits without opening Outbound. Workspace admins can connect; a member can ask an admin.
       </p>
       <h2 className="mt-8 text-heading font-semibold text-ink">What it can do</h2>
       <ul className="mt-2 list-disc space-y-1 pl-5">

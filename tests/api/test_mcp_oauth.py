@@ -560,3 +560,73 @@ def test_an_unreadable_metadata_document_means_an_unknown_app(
 def test_a_registered_app_never_sees_another_apps_document(client: TestClient) -> None:
     registered = register(client)
     assert not registered["client_id"].startswith("https://")
+
+
+# ------------------------------------------------------------------ the Gemini clients
+
+
+def flow_with(client: TestClient, app: FastAPI, ws: str, client_id: str, redirect: str) -> Any:
+    """A whole sign-in for an app whose callback is ``redirect``: the code reaches the app,
+    and its token reads the workspace."""
+    verifier, challenge = pkce()
+    params = {
+        "response_type": "code",
+        "client_id": client_id,
+        "redirect_uri": redirect,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "state": "g",
+    }
+    started = client.get("/authorize", params=params)
+    assert started.status_code == 302, started.text
+    request_id = parse_qs(urlsplit(started.headers["location"]).query)["request"][0]
+    answered = sign_in(app, ADMIN, ws).post(
+        f"/api/oauth/sign-ins/{request_id}", json={"approve": True}
+    )
+    back = urlsplit(answered.json()["redirect_url"])
+    assert f"{back.scheme}://{back.netloc}{back.path}" == redirect
+    code = parse_qs(back.query)["code"][0]
+    tokens = client.post("/token", data={"grant_type": "authorization_code", "code": code,
+                         "redirect_uri": redirect, "client_id": client_id,
+                         "code_verifier": verifier})  # fmt: skip
+    assert tokens.status_code == 200, tokens.text
+    assert call(client, tokens.json()["access_token"], "list_workspaces")["items"]
+    return tokens.json()
+
+
+def test_gemini_cli_signs_in_with_its_localhost_callback(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    """Gemini CLI registers itself (dynamic registration) with a callback on a random local
+    port and signs in from the browser on the same computer."""
+    redirect = "http://localhost:51234/oauth/callback"
+    registered = register(client, client_name="Gemini CLI MCP Client", redirect_uris=[redirect])
+    flow_with(client, app, ws, registered["client_id"], redirect)
+
+
+def test_the_gemini_app_signs_in_by_dynamic_registration(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    """The Gemini app's custom apps register themselves when the server supports it (no
+    Advanced features needed)."""
+    redirect = "https://gemini.google.com/mcp/oauth/callback"
+    registered = register(client, client_name="Gemini", redirect_uris=[redirect])
+    flow_with(client, app, ws, registered["client_id"], redirect)
+
+
+def test_antigravity_cli_signs_in_by_its_metadata_document(
+    client: TestClient, app: FastAPI, ws: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Antigravity CLI identifies itself by a Client ID Metadata Document and comes back to
+    https://antigravity.google/oauth-callback."""
+    from outbound.providers.client_metadata import ClientMetadata
+
+    document = "https://antigravity.google/oauth/client-metadata.json"
+    redirect = "https://antigravity.google/oauth-callback"
+    monkeypatch.setattr(
+        "outbound.api.mcp.oauth.fetch_client_metadata",
+        lambda url: ClientMetadata(
+            client_id=url, client_name="Antigravity", redirect_uris=[redirect]
+        ),
+    )
+    flow_with(client, app, ws, document, redirect)

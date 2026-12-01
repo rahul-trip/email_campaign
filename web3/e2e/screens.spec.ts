@@ -277,6 +277,13 @@ test("the setup guide gives each chat app its steps and the live check sees a co
   expect(JSON.parse(atob(cursor.searchParams.get("config")!)).url).toMatch(/\/mcp$/);
   await guide.getByRole("radio", { name: "Claude Code" }).click();
   await expect(guide.getByText(/claude mcp add --transport http outbound .*\/mcp/)).toBeVisible();
+  await guide.getByRole("radio", { name: "Gemini", exact: true }).click();
+  await expect(guide.getByText("Add a custom app")).toBeVisible();
+  await expect(guide.getByText(/18 or over in the US/)).toBeVisible();
+  await guide.getByRole("radio", { name: "Gemini CLI" }).click();
+  await expect(guide.getByText(/gemini mcp add --transport http outbound .*\/mcp/)).toBeVisible();
+  await expect(guide.getByText("/mcp auth outbound")).toBeVisible();
+  expect(JSON.parse((await guide.locator("pre").first().textContent())!).mcpServers.outbound.serverUrl).toMatch(/\/mcp$/);
 
   await page.getByTestId("mcp-watch").click();
   await expect(page.getByText("Waiting for your chat app…")).toBeVisible();
