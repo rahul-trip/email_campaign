@@ -375,6 +375,7 @@ class ApiToken:
     expires_at: datetime | None
     last_used_at: datetime | None
     revoked_at: datetime | None
+    read_only: bool  # may only read: the MCP server refuses its actions (0034)
 
 
 @dataclass(frozen=True)
@@ -406,6 +407,7 @@ class OAuthGrant:
     created_at: datetime
     expires_at: datetime
     used_at: datetime | None
+    read_only: bool  # the person approved reading only; its tokens inherit it (0034)
 
 
 @dataclass(frozen=True)

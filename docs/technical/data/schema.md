@@ -271,8 +271,9 @@ CREATE TABLE api_tokens (              -- bearer tokens for the MCP server at /m
   created_at    TIMESTAMP NOT NULL,
   expires_at    TIMESTAMP,             -- null: until revoked
   last_used_at  TIMESTAMP,             -- written at most every five minutes
-  revoked_at    TIMESTAMP              -- set by the person, a password change or reset, a
+  revoked_at    TIMESTAMP,             -- set by the person, a password change or reset, a
                                        -- disabled account, or staff signing them out everywhere
+  read_only     BOOLEAN NOT NULL DEFAULT false  -- may only read; the MCP server refuses its actions (0034)
 );
 CREATE INDEX ix_api_tokens_user_id ON api_tokens (user_id);
 -- No workspace_id: a token names a person, and each MCP call reads their memberships to find
@@ -302,8 +303,10 @@ CREATE TABLE oauth_grants (            -- one OAuth sign-in, /authorize to the c
   scopes                 TEXT NOT NULL,         -- space-separated; only 'outbound' exists
   resource               TEXT,                  -- RFC 8707 resource indicator, as sent
   created_at             TIMESTAMP NOT NULL,
-  expires_at             TIMESTAMP NOT NULL,    -- ten minutes after /authorize; deleted a day after that
-  used_at                TIMESTAMP              -- the code was exchanged, or the person refused
+  expires_at             TIMESTAMP NOT NULL,    -- ten minutes after /authorize; deleted a day after that.
+                                                -- At most 20 waiting per client and 500 in all
+  used_at                TIMESTAMP,             -- the code was exchanged, or the person refused
+  read_only              BOOLEAN NOT NULL DEFAULT false  -- approved for reading only; the tokens inherit it (0034)
 );
 CREATE INDEX ix_oauth_grants_client_id ON oauth_grants (client_id);
 

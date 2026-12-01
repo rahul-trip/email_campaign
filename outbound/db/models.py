@@ -829,6 +829,8 @@ class ApiTokenRow(Identified, Base):
     expires_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     revoked_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    # May only read: the MCP server refuses its actions (0034).
+    read_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class OAuthClientRow(Identified, Base):
@@ -866,6 +868,7 @@ class OAuthGrantRow(Identified, Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
     used_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    read_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class AuditRow(Identified, Base):

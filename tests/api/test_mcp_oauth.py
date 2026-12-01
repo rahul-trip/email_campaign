@@ -347,3 +347,69 @@ def test_without_https_only_personal_tokens_work(
 
     assert oauth_possible("https://app.example") and oauth_possible("http://127.0.0.1:8000")
     assert not oauth_possible("http://app.example")
+
+
+# ------------------------------------------------------------------ read only, and the cap
+
+
+def test_an_app_approved_for_reading_only_cannot_act_even_after_a_refresh(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    registered = register(client)
+    verifier, challenge = pkce()
+    request_id = authorize(client, registered["client_id"], challenge)
+    api = sign_in(app, ADMIN, ws)
+    answered = api.post(
+        f"/api/oauth/sign-ins/{request_id}", json={"approve": True, "read_only": True}
+    ).json()
+    code = parse_qs(urlsplit(answered["redirect_url"]).query)["code"][0]
+    tokens = exchange(client, registered["client_id"], code, verifier).json()
+    assert call(client, tokens["access_token"], "list_workspaces")["items"]
+    targets = [{"website": "x.com"}]
+    assert "read-only" in refusal(client, tokens["access_token"], "add_targets", targets=targets)
+    renewed = client.post(
+        "/token",
+        data={"grant_type": "refresh_token", "client_id": registered["client_id"],
+              "refresh_token": tokens["refresh_token"]},
+    ).json()  # fmt: skip
+    assert "read-only" in refusal(client, renewed["access_token"], "add_targets", targets=targets)
+    [connected] = api.get("/api/integrations/mcp").json()["apps"]
+    assert connected["read_only"] is True
+
+
+def test_open_sign_ins_are_capped_per_app_and_in_all(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("outbound.services.oauth.WAITING_PER_CLIENT", 2)
+    monkeypatch.setattr("outbound.services.oauth.WAITING_IN_ALL", 3)
+    first, second = register(client), register(client)
+    authorize(client, first["client_id"], pkce()[1])
+    authorize(client, first["client_id"], pkce()[1])
+
+    def refused(client_id: str) -> dict[str, list[str]]:
+        params = {
+            "response_type": "code",
+            "client_id": client_id,
+            "redirect_uri": REDIRECT,
+            "code_challenge": pkce()[1],
+            "code_challenge_method": "S256",
+            "state": "s",
+        }
+        response = client.get("/authorize", params=params)  # fmt: skip
+        assert response.status_code == 302, response.text
+        location = urlsplit(response.headers["location"])
+        assert location.path != "/connect"
+        return parse_qs(location.query)
+
+    assert refused(first["client_id"])["error"] == ["temporarily_unavailable"]
+    authorize(client, second["client_id"], pkce()[1])  # another app still gets in
+    assert refused(second["client_id"])["error"] == ["temporarily_unavailable"]  # 3 in all
+
+
+def test_answered_sign_ins_no_longer_count_against_the_cap(
+    client: TestClient, app: FastAPI, ws: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("outbound.services.oauth.WAITING_PER_CLIENT", 1)
+    registered = register(client)
+    approve(app, ws, authorize(client, registered["client_id"], pkce()[1]))
+    assert authorize(client, registered["client_id"], pkce()[1])

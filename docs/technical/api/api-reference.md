@@ -91,7 +91,7 @@ See [mailboxes and OAuth](../lld/mailboxes-and-oauth.md).
 | `GET /api/integrations/webhook` | login | `INTEGRATIONS_MANAGE` | This workspace's intake webhook URL and whether a secret is set |
 | `POST /api/integrations/webhook/rotate` | login + CSRF | `INTEGRATIONS_MANAGE` | Issues a new webhook secret, invalidating the old one |
 | `GET /api/integrations/mcp` | login | `INTEGRATIONS_MANAGE` | The MCP server's address, whether it is on, whether OAuth sign-in is on (`oauth`), the signed-in person's live personal tokens (never the token itself) and the chat apps signed in as them (`apps`: `client_id`, `name`, `connected_at`, `last_used_at`) |
-| `POST /api/integrations/mcp/tokens` | login + CSRF | `INTEGRATIONS_MANAGE` | Makes a personal token (`name`, `expires_in_days` 1–365 or none), returned this once; at most 20 live per person |
+| `POST /api/integrations/mcp/tokens` | login + CSRF | `INTEGRATIONS_MANAGE` | Makes a personal token (`name`, `expires_in_days` 1–365 or none, `read_only`), returned this once; at most 20 live per person. Tokens and apps in `McpOut` carry `read_only` |
 | `DELETE /api/integrations/mcp/tokens/{token_id}` | login + CSRF | `INTEGRATIONS_MANAGE` | Revokes one of the person's own tokens; someone else's is `404` |
 | `DELETE /api/integrations/mcp/apps/{client_id}` | login + CSRF | `INTEGRATIONS_MANAGE` | Disconnects a chat app: every token it holds for the person; `404` if it holds none |
 
@@ -99,14 +99,14 @@ See [mailboxes and OAuth](../lld/mailboxes-and-oauth.md).
 
 `POST /mcp` speaks the Model Context Protocol (Streamable HTTP, stateless, JSON answers) with `Authorization: Bearer outbound_…`. It is not under `/api`: no cookie, no CSRF header, no `X-Workspace-Id`. A missing or bad token gets `401` with a `WWW-Authenticate` header naming `/.well-known/oauth-protected-resource/mcp`. Tools take an optional `workspace` (slug or id) and act only in a workspace where the token's person is an admin; the tool list and what each returns are in [the MCP server LLD](../lld/mcp-server.md). Three tools change something (`add_targets`, `retry_lead`, `mark_linkedin_sent`, permission `LEADS_WRITE`); a refusal is a tool result with `isError: true` and a sentence for the person.
 
-**OAuth 2.1** (when `APP_BASE_URL` is https or loopback), served by the MCP SDK: `GET /.well-known/oauth-authorization-server` (metadata), `POST /register` (dynamic client registration, RFC 7591), `GET /authorize` (code with PKCE S256; redirects to `/connect?request=…`), `POST /token` (`authorization_code` or `refresh_token`; access token 3600 s, refresh token 30 days, replaced on use), `POST /revoke` (RFC 7009; the SDK's form needs `client_secret`, empty for a public client). Errors are the OAuth ones (`invalid_grant`, `invalid_client`, `invalid_redirect_uri`, `invalid_client_metadata`).
+**OAuth 2.1** (when `APP_BASE_URL` is https or loopback), served by the MCP SDK: `GET /.well-known/oauth-authorization-server` (metadata), `POST /register` (dynamic client registration, RFC 7591), `GET /authorize` (code with PKCE S256; redirects to `/connect?request=…`, or back with `temporarily_unavailable` while 20 sign-ins of that app or 500 in all wait), `POST /token` (`authorization_code` or `refresh_token`; access token 3600 s, refresh token 30 days, replaced on use), `POST /revoke` (RFC 7009; the SDK's form needs `client_secret`, empty for a public client). Errors are the OAuth ones (`invalid_grant`, `invalid_client`, `invalid_redirect_uri`, `invalid_client_metadata`).
 
 The consent page's API acts on the signed-in person's own account (no workspace, no permission; listed as open in `tests/api/test_permissions.py`):
 
 | Method and path | Auth | Body | Answer | Errors |
 |---|---|---|---|---|
 | `GET /api/oauth/sign-ins/{request_id}` | login | — | `SignInOut {client_name, redirect_host, workspaces: [{slug, name}]}` (the person's admin workspaces) | 410 `sign_in_expired` (unknown, expired or answered); 404 `oauth_off` |
-| `POST /api/oauth/sign-ins/{request_id}` | login + CSRF | `SignInAnswerIn {approve}` | `SignInDoneOut {redirect_url}`: the app's address with `code` and `state`, or `error=access_denied` | 403 `not_an_admin`; 410 `sign_in_expired`; 404 `oauth_off` |
+| `POST /api/oauth/sign-ins/{request_id}` | login + CSRF | `SignInAnswerIn {approve, read_only}` | `SignInDoneOut {redirect_url}`: the app's address with `code` and `state`, or `error=access_denied` | 403 `not_an_admin`; 410 `sign_in_expired`; 404 `oauth_off` |
 
 ## Platform admin
 

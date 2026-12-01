@@ -63,7 +63,11 @@ Claude.ai and ChatGPT add a server by its address and sign in; they cannot take 
 5. **Use.** `Provider.load_access_token` answers for every bearer at `/mcp`, OAuth access tokens and personal tokens alike, through `IdentityService.bearer`; a refresh token is never accepted there.
 6. **Revoke.** `/revoke`, or **Disconnect** in Settings (`DELETE /api/integrations/mcp/apps/{client_id}`), revokes every token that app holds for the person. A password change, a disabled account and staff signing someone out everywhere revoke OAuth tokens with the rest.
 
-Expired sign-ins are deleted a day after they expire, when the next one opens.
+Expired sign-ins are deleted a day after they expire, when the next one opens. Because `/authorize` is open to anyone holding a client id, it refuses (`temporarily_unavailable`, sent back to the app's redirect) while 20 sign-ins of that app, or 500 in all, are waiting for an answer (`OAuthService.open`); an answered or expired sign-in no longer counts.
+
+### Read-only tokens
+
+A token may be **read only** (`api_tokens.read_only`, migration 0034): a checkbox when a person makes a personal token, and on the consent page when they approve a chat app (`oauth_grants.read_only`; the access and refresh tokens inherit it, and so does every refresh). The flag rides on the SDK's access token beside the person (`claims["outbound_read_only"]`), and `Access.open` refuses every action for it before opening the workspace: "This connection is read-only…", with how to get a token that can act. Read tools, `web_app_only` included, work as usual. Settings lists each token and app as *Read only* or *Read and act*. There is one OAuth scope, `outbound`; read-only is the person's choice on the consent page, not something the app asks for.
 
 ### From a person to a workspace
 
@@ -73,7 +77,7 @@ Every workspace tool opens its workspace through `access.py::Access.call(tool, w
 2. Their admin workspaces are read again (`IdentityService.workspaces_of`, keeping `role is ADMIN`). A superadmin's other workspaces come back with no role and are dropped.
 3. `workspace` (slug or id) picks one; left out, it is the only one, or the tool asks which. Not an admin there and no such workspace get the same refusal.
 4. A suspended workspace is refused.
-5. The tool's permission (`tools_read.PERMISSIONS` or `tools_write.PERMISSIONS`) is checked with `can(Principal(user, role=ADMIN), …)`; for a write, a workspace past its access date is refused (`deps.py::access_ended`).
+5. The tool's permission (`tools_read.PERMISSIONS` or `tools_write.PERMISSIONS`) is checked with `can(Principal(user, role=ADMIN), …)`; for a write, a read-only token is refused, and so is a workspace past its access date (`deps.py::access_ended`).
 6. The services are built by the app's `ServicesSource.for_tenant(workspace, actor="user:<id>", read_only=…)`, exactly as for a web request: row-level security, the meter and the state machines apply unchanged.
 7. `Access.open` gives the tool the same services plus the workspace and `Opened.link(path)`, the web app's address for a page in that workspace (`{APP_BASE_URL}/w/{slug}{path}`).
 8. `mcp_tool_called` is logged with the tool, workspace, outcome (`ok`, `refused`, `failed`) and duration; never the arguments.
@@ -133,6 +137,8 @@ Every refusal is a tool error with a sentence written for the person, which the 
 | Admin of none | Tool error saying the server is for workspace admins |
 | Suspended workspace | Tool error: "This workspace is closed." |
 | Something the web app would refuse (not found, illegal transition, no credits) | Tool error with the web app's words |
+| An action with a read-only token | Tool error: "This connection is read-only…", with how to get a token that can act |
+| Too many sign-ins waiting at `/authorize` | Redirect to the app with `error=temporarily_unavailable` |
 
 ## Configuration
 
@@ -150,7 +156,6 @@ See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead 
 
 - A confidential client's secret is stored as given (the SDK compares it as a string); it is not a person's credential, and a code still needs PKCE.
 - The SDK's `/revoke` form requires a `client_secret` field even from a public client (it may be empty).
-- `/authorize` is open to anyone holding a registered client id, so sign-ins (`oauth_grants` rows) are not capped per client; they expire in ten minutes and are deleted a day later. Add a cap if the table grows.
 - Connecting from Claude.ai and ChatGPT is checked only against the deployed https address (PROGRESS-6).
 - Failed token attempts are not throttled per address (a token is 256 random bits).
 - `get_run` returns at most 100 of a run's leads and calls, with their totals.
@@ -158,7 +163,7 @@ See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead 
 
 ## Planned
 
-- Scopes (for example read-only tokens) if admins ask for them; today one scope, `outbound`, and the person's memberships decide everything.
+- A read-only OAuth scope an app could ask for, if a chat app needs to (today the person chooses on the consent page).
 
 ## How to refresh this page
 

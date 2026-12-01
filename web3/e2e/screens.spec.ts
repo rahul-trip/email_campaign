@@ -191,6 +191,12 @@ test("an admin makes a token for a chat app, sees it once, and revokes it", asyn
   await expect(page.getByText("Your token. Copy it now")).toHaveCount(0);
   const row = page.getByRole("row", { name: new RegExp(name) });
   await expect(row).toBeVisible();
+  await expect(row).toContainText("Read and act");
+  const reader = unique("reader");
+  await page.getByLabel("Name").fill(reader);
+  await page.getByText("Read only", { exact: true }).click();
+  await page.getByRole("button", { name: "Make a token" }).click();
+  await expect(page.getByRole("row", { name: new RegExp(reader) })).toContainText("Read only");
   await row.getByRole("button", { name: "Revoke" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
   await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
