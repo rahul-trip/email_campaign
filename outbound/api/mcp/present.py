@@ -153,8 +153,13 @@ def tries(row: dict[str, Any]) -> str | None:
     return f"{min(row.get('attempts') or 0, allowed)} of {allowed}"
 
 
-def outcome(row: dict[str, Any], now: datetime) -> dict[str, Any]:
-    """Where a lead stands, why, and what happens next, in the web app's words."""
+NO_CREDITS = " A retry now would only wait: no AI credits are left until they renew."
+
+
+def outcome(row: dict[str, Any], now: datetime, credits_left: int | None = None) -> dict[str, Any]:
+    """Where a lead stands, why, and what happens next, in the web app's words.
+    ``credits_left`` (whole credits, None: unlimited or unknown) tells whether a retry could
+    run now."""
     status = row.get("status") or ""
     bucket = row.get("bucket") or ""
     step = STEPS.get(row.get("failed_stage") or "", "a step")
@@ -177,27 +182,36 @@ def outcome(row: dict[str, Any], now: datetime) -> dict[str, Any]:
         return {
             "state": "LinkedIn message ready",
             "why": "No email could be sent, but a LinkedIn message is written for someone here.",
-            "next_step": "Send it from LinkedIn (outbound_list_linkedin_messages), then say so.",
+            "next_step": "Send the LinkedIn message yourself, then mark it sent.",
         }
+    raw = row.get("last_error") or ""
+    retry_helps = True
     if kind == "no_person":
         why = "No decision-maker could be found or confirmed at this company."
-        fix = "Add a person you know on the lead page, or use Find more people there."
-        state = "No decision-maker found"
+        fix = (
+            "A retry alone will not help: add a person you know on the lead page, or use "
+            "Find more people there."
+        )
+        state, retry_helps = "No decision-maker found", False
     elif kind == "no_email":
         why = "People were found, but none of their addresses could be proven."
         fix = "Use Find email again on the lead page, or add a person you know."
-        state = "No email we could prove"
+        state, retry_helps = "No email we could prove", False
+    elif "add a person" in raw.lower() or "works at another company" in raw.lower():
+        why = plain_reason(raw) or "The people found could not be confirmed to work here."
+        fix = "A retry alone will not help: add a person you know on the lead page."
+        state, retry_helps = f"Stopped at {step}", False
     else:
-        raw = row.get("last_error") or ""
         why = plain_reason(raw) or f"The step {step} broke."
         state = f"Stopped at {step}"
         fix = (
-            "Nothing is wrong with the lead. Retry it once the provider's limit resets "
-            "(outbound_retry_lead, after asking the person)."
+            "Nothing is wrong with the lead. It can be retried once the provider's limit "
+            "resets (no reset date is known), after asking the person."
             if _vendor_limit(raw)
-            else "Retry it (outbound_retry_lead, after asking the person) or open it in the "
-            "web app."
+            else "It can be retried, after asking the person, or opened in the web app."
         )
+        if credits_left == 0:
+            fix += NO_CREDITS
     if bucket == "screened_out":
         return {"state": state, "why": why, "next_step": "Nothing to do; this is an outcome."}
     if bucket == "working" and retry_at:
@@ -207,10 +221,13 @@ def outcome(row: dict[str, Any], now: datetime) -> dict[str, Any]:
             "next_step": "It tries again by itself.",
             "next_try_at": retry_at,
         }
-    return {"state": state, "why": why, "next_step": fix, "tries": tries(row)}
+    return {
+        "state": state, "why": why, "next_step": fix, "retry_helps": retry_helps,
+        "tries": tries(row),
+    }  # fmt: skip
 
 
-def lead_row(row: dict[str, Any], now: datetime) -> dict[str, Any]:
+def lead_row(row: dict[str, Any], now: datetime, credits_left: int | None = None) -> dict[str, Any]:
     """A lead on one line, for lists and the briefing."""
     summary = row.get("summary") or {}
     contact = summary.get("contact_name")
@@ -222,7 +239,7 @@ def lead_row(row: dict[str, Any], now: datetime) -> dict[str, Any]:
         "name": row.get("name") or row.get("domain"),
         "domain": row.get("domain"),
         "bucket": BUCKETS.get(row.get("bucket") or "", row.get("bucket")),
-        **outcome(row, now),
+        **outcome(row, now, credits_left),
         "hot": row.get("hot") or None,
         "fit_score": row.get("fit_score"),
         "fit_reason": row.get("fit_reason"),
@@ -262,6 +279,13 @@ def preview(text: str | None, size: int = PREVIEW) -> str | None:
 _QUIET_SKIPS = ("switched off", "you confirmed it")
 
 
+def flag_reason(message: dict[str, Any]) -> str:
+    """Why the copy checker flagged a draft, in its own words."""
+    issues = [i.get("message") for i in (message.get("lint_report") or {}).get("issues") or []]
+    said = "; ".join(i for i in issues if i)
+    return f"Flagged: {said}" if said else "The checker flagged something; read it first."
+
+
 def review_row(row: dict[str, Any]) -> dict[str, Any]:
     """An email waiting in Review, on one line: who, the subject and a preview."""
     message = row.get("message") or {}
@@ -286,9 +310,7 @@ def review_row(row: dict[str, Any]) -> dict[str, Any]:
         "follow_up": (message.get("step") or 0) > 1 or None,
         "fit_score": company.get("fit_score"),
         "hot": company.get("hot") or None,
-        "check_this": "The checker flagged something; read it before approving."
-        if row.get("flagged")
-        else None,
+        "check_this": flag_reason(message) if row.get("flagged") else None,
         "notes": notes or None,
         "written_at": message.get("created_at"),
         "web_url": row.get("web_url"),
@@ -372,12 +394,20 @@ def credits(raw: dict[str, Any]) -> dict[str, Any]:
     """AI credits as whole numbers a person reads: used, left, allowance."""
     used = round((raw.get("used_milli") or 0) / 1000)
     left = raw.get("remaining_milli")
+    allowance = raw.get("allowance")
+    over = used - allowance if allowance is not None and used > allowance else 0
     return {
         "used": used,
         "left": None if left is None else max(0, left // 1000),
-        "allowance": raw.get("allowance"),
-        "unlimited": raw.get("allowance") is None or None,
+        "allowance": allowance,
+        "over_allowance": over or None,
+        "unlimited": allowance is None or None,
     }
+
+
+def credits_left(raw: dict[str, Any]) -> int | None:
+    left = raw.get("remaining_milli")
+    return None if left is None else max(0, left // 1000)
 
 
 ACTORS = {"system": "the engine", "worker": "the engine", "operator": "you"}
@@ -455,10 +485,13 @@ def lead_detail(
                 c.get("kind") or "", c.get("kind")
             ),
             "result": MET.get(c.get("verdict") or "", c.get("verdict")),
-            "evidence": preview(c.get("evidence"), 200),
+            "evidence": preview(c.get("evidence"), 140)
+            if c.get("verdict") in ("met", "not_met")
+            else None,
         }
         for c in qualification.get("criteria") or []
     ]
+    checks = [{k: v for k, v in c.items() if v is not None} for c in checks]
     people = []
     for person in lead.get("contacts") or []:
         if person.get("status") == "not_here":
@@ -499,7 +532,7 @@ def lead_detail(
         for m in lead.get("messages") or []
     ]
     notes = [
-        {"at": n.get("created_at"), "note": preview(n.get("body"), 300)}
+        {"at": n.get("created_at"), "note": preview(plain_note(n.get("body")), 300)}
         for n in lead.get("notes") or []
     ]
     found = {
@@ -582,6 +615,30 @@ def _fold(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return folded
 
 
+QUIET_FACTS = frozenset({"Input", "Country policy", "Policy version"})
+_CHANNELS = re.compile(r"\s+(?:via|from|through) the (?:command line|CLI|API)\b")
+
+
+def plain_origin(text: str | None) -> str | None:
+    """How a lead came in, without the channel the engine was driven through."""
+    return (
+        _CHANNELS.sub("", text).replace("the engine's search for companies", "discovery")
+        if text
+        else None
+    )
+
+
+def plain_note(text: str | None) -> str | None:
+    """A note with source and vendor codes named as a person would."""
+    if not text:
+        return text
+    return re.sub(
+        r"\(([a-z_]+)\)",
+        lambda m: f"({SOURCES.get(m.group(1)) or PROVIDERS.get(m.group(1)) or m.group(1)})",
+        text,
+    )
+
+
 def _plain_summary(text: str | None) -> str | None:
     if not text:
         return None
@@ -613,10 +670,15 @@ def activity(
                     "state": stage.get("state"),
                     "at": stage.get("reached_at"),
                     "summary": _plain_summary(stage.get("summary")),
-                    "facts": {f["label"]: f["value"] for f in stage.get("facts") or []} or None,
-                    "lookups": {
+                    "facts": {
+                        f["label"]: f["value"]
+                        for f in stage.get("facts") or []
+                        if "switched off" not in f["value"] and f["label"] not in QUIET_FACTS
+                    }
+                    or None,
+                    "searches": {
                         "made": len(lookups),
-                        "found": sum(c.get("outcome") in ("hit", "cache_hit") for c in lookups),
+                        "answered": sum(c.get("outcome") in ("hit", "cache_hit") for c in lookups),
                     }
                     if lookups
                     else None,
@@ -633,7 +695,7 @@ def activity(
         "company": lead.get("name") or lead.get("domain"),
         "company_id": lead.get("id"),
         **outcome(lead, now),
-        "came_in": origin.get("how"),
+        "came_in": plain_origin(origin.get("how")),
         "came_in_at": origin.get("at"),
         "steps": reached,
         "not_reached": pending or None,
@@ -799,13 +861,18 @@ def _pct(share: float | None) -> str | None:
 def report(kind: str, raw: dict[str, Any]) -> dict[str, Any]:
     """A report in a person's words: plain labels, whole AI credits, percentages."""
     if kind == "funnel":
+        merged: dict[str, list[int]] = {}
+        for v in raw.get("vendors") or []:
+            if v.get("errors"):
+                tally = merged.setdefault(provider(v["provider"]), [0, 0])
+                tally[0] += v["calls"]
+                tally[1] += v["errors"]
         vendors = [
-            {"service": provider(v["provider"]), "calls": v["calls"],
-             "failed": _pct(v["error_rate"])}
-            for v in raw.get("vendors") or [] if v.get("errors")
-        ]  # fmt: skip
+            {"service": name, "calls": calls, "failed": _pct(errors / calls if calls else 0)}
+            for name, (calls, errors) in merged.items()
+        ]
         return {
-            "days": raw.get("days"),
+            "period": f"the last {raw.get('days')} days",
             "companies_found": raw.get("named"),
             "judged_against_the_brief": raw.get("judged"),
             "became_leads": raw.get("leads"),
@@ -820,6 +887,7 @@ def report(kind: str, raw: dict[str, Any]) -> dict[str, Any]:
             return None if milli is None else round(milli / 1000, 1)
 
         return {
+            "period": f"the last {raw.get('days') or 30} days (usage counts this month only)",
             "unit": "AI credits",
             "total": credits_of(raw.get("total")),
             "per_lead": credits_of(raw.get("per_prospect")),
@@ -857,6 +925,18 @@ def report(kind: str, raw: dict[str, Any]) -> dict[str, Any]:
             "held": {HOLDS.get(k, (k,))[0]: v for k, v in (raw.get("holds") or {}).items() if v},
             "addresses_on_catch_all_servers": _pct(raw.get("catch_all_share")),
         }
+    if kind == "discovery_plan":
+        found = dict(raw)
+        for key in ("items", "sources"):
+            if isinstance(found.get(key), list):
+                found[key] = [
+                    {**i, "source": SOURCES.get(str(i.get("source")), i.get("source"))}
+                    if isinstance(i, dict)
+                    else i
+                    for i in found[key]
+                ]
+        found["share_means"] = "how much of each day's searching a source gets, relative"
+        return found
     return raw
 
 
@@ -919,11 +999,13 @@ def ago(at: datetime, now: datetime) -> str:
     return _plural(seconds // 86400, "day") + " ago"
 
 
-def by_reason(leads: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+def by_reason(
+    leads: list[dict[str, Any]], now: datetime, credits_left: int | None = None
+) -> list[dict[str, Any]]:
     """Leads grouped by where they stopped and why, biggest group first, with what to do."""
     groups: dict[tuple[str, str], dict[str, Any]] = {}
     for lead in leads:
-        said = outcome(lead, now)
+        said = outcome(lead, now, credits_left)
         key = (said.get("state") or "", said.get("why") or "")
         group = groups.setdefault(
             key,
@@ -955,19 +1037,251 @@ _WOULD = {
 }
 
 
-def intake_rows(rows: list[dict[str, Any]], check_only: bool) -> list[dict[str, Any]]:
+_SITE = re.compile(r"^(?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/.*)?$", re.I)
+
+
+def _row_reason(reason: str | None, sent: dict[str, Any]) -> str | None:
+    if not reason:
+        return None
+    low = reason.lower()
+    if "validate-only" in low or "validate_only" in low:
+        return "its website would be looked up when it is added"
+    if "already a target" in low:
+        return "it was added before and is waiting to become a lead"
+    if "nothing to go on" in low or "no company, website" in low:
+        site = (sent.get("website") or "").strip()
+        if site and not _SITE.match(site):
+            return f"“{site}” is not a website; give a domain such as acme.com"
+        return "give a website, or a company name and country"
+    return clause(reason)
+
+
+def intake_rows(
+    rows: list[dict[str, Any]], check_only: bool, sent: list[dict[str, Any]] | None = None
+) -> list[dict[str, Any]]:
+    """Each company given, in the order given (row 1 is the first), with what happened or
+    would happen, a repeat within the same list said as one."""
     words = _WOULD if check_only else _ADDED
+    sent = sent or [{} for _ in rows]
+    seen: dict[str, int] = {}
     shown = []
-    for row in rows:
+    for n, (row, given) in enumerate(zip(rows, sent, strict=False), start=1):
         status = row.get("status") or ""
         reason = row.get("reason")
         if status == "pending" and reason and "credit" in reason:
             reason = None  # said by the result itself
+        site = (row.get("domain") or given.get("website") or "").lower()
+        repeat = seen.get(site) if site else None
+        if site and repeat is None:
+            seen[site] = n
         found = {
-            "row": row.get("row_number"),
-            "website": row.get("domain"),
-            "result": words.get(status, status),
-            "why": clause(reason) if reason else None,
+            "row": n,
+            "company": given.get("company"),
+            "website": row.get("domain") or given.get("website"),
+            "person": ", ".join(p for p in (given.get("person"), given.get("title")) if p) or None,
+            "result": f"Same as row {repeat}" if repeat else words.get(status, status),
+            "why": None if repeat else _row_reason(reason, given),
         }
         shown.append({k: v for k, v in found.items() if v is not None})
     return shown
+
+
+# ------------------------------------------------------------------ blockers, drafts, candidates
+
+
+def blockers(setup: dict[str, Any]) -> list[str] | None:
+    """What stops work reaching anyone, said first (setup's own list says what to do)."""
+    said = []
+    for item in setup.get("items") or []:
+        if item.get("key") == "mailbox" and item.get("status") == "missing":
+            said.append(
+                "No mailbox is connected: approved emails wait and nothing reaches anyone "
+                "until one is (Settings → Mailboxes)."
+            )
+    return said or None
+
+
+PROVENANCE = {
+    "operator_given": "typed by a person",
+    "publicly_published": "published on the web",
+    "api_database": "from an email finder",
+    "pattern_inferred": "guessed from the company's format, then checked",
+    "referral": "from a referral",
+}
+
+
+def _plain_record(value: Any) -> Any:
+    """A draft's record with vendors, actors and raw codes said plainly."""
+    if isinstance(value, list):
+        return [_plain_record(v) for v in value]
+    if not isinstance(value, dict):
+        return value
+    out: dict[str, Any] = {}
+    for key, item in value.items():
+        if key in (
+            "row_version",
+            "lint_report",
+            "snippets",
+            "manual_fields",
+            "research",
+            "research_answers",
+            "policy_decision",
+            "edit_distance",
+        ):
+            continue  # fmt: skip
+        if key in ("found_by", "verified_by") and isinstance(item, str):
+            out[key] = provider(item)
+        elif key == "provenance" and isinstance(item, str):
+            out[key] = PROVENANCE.get(item, item)
+        elif key == "actor" and isinstance(item, str):
+            out[key] = actor(item)
+        elif key == "status" and isinstance(item, str) and item in EMAIL_STATES:
+            out[key] = EMAIL_STATES[item]
+        else:
+            out[key] = _plain_record(item)
+    return out
+
+
+def draft(found: dict[str, Any]) -> dict[str, Any]:
+    """One draft in Review: the email whole, who it is to, why it was flagged, its history."""
+    item = found.get("item") or {}
+    message = item.get("message") or {}
+    plain = _plain_record(found)
+    notes = [
+        s.get("text")
+        for s in item.get("skips") or []
+        if s.get("text") and not any(q in s["text"] for q in _QUIET_SKIPS)
+    ]
+    plain["item"] = {k: v for k, v in plain["item"].items() if k != "skips"}
+    if notes:
+        plain["item"]["notes"] = notes
+    if item.get("flagged"):
+        plain["item"]["check_this"] = flag_reason(message)
+    plain["notes"] = [plain_note(n) for n in found.get("notes") or []]
+    return plain  # type: ignore[no-any-return]
+
+
+REJECTING = ("rejected",)
+
+
+def candidate_summary(rows: list[dict[str, Any]]) -> str | None:
+    """How many of each decision, and the commonest reasons for rejecting."""
+    if not rows:
+        return None
+    counts: dict[str, int] = {}
+    reasons: dict[str, int] = {}
+    for row in rows:
+        label = VERDICTS.get(row.get("verdict") or "", row.get("verdict") or "")
+        counts[label] = counts.get(label, 0) + 1
+        if row.get("verdict") in REJECTING and row.get("reason"):
+            reason = str(row["reason"]).strip().rstrip(".")
+            reasons[reason] = reasons.get(reason, 0) + 1
+    said = "; ".join(f"{n} {label.lower()}" for label, n in counts.items())
+    top = sorted(reasons.items(), key=lambda r: -r[1])[:3]
+    if top:
+        said += ". Commonest reasons for not fitting: " + "; ".join(
+            f"{reason} ({n})" for reason, n in top
+        )
+    return said + "."
+
+
+# ------------------------------------------------------------------ follow-up questions
+
+
+def _first(items: Any, *keys: str) -> str | None:
+    for item in items or []:
+        if isinstance(item, dict):
+            for key in keys:
+                if item.get(key):
+                    return str(item[key])
+    return None
+
+
+def _more(answer: dict[str, Any]) -> list[str]:
+    nxt = answer.get("next_offset")
+    return [f"Show the next {answer.get('limit') or 10}"] if nxt else []
+
+
+def follow_ups(tool: str, answer: dict[str, Any], asked: dict[str, Any]) -> list[str]:
+    """Two or three things the person is likely to ask next, in their words, built from what
+    this answer shows. Chat apps offer them as suggestions; a card shows them as buttons."""
+    items = answer.get("items") or []
+    said: list[str] = []
+    if tool == "get_briefing":
+        counts = answer.get("counts") or {}
+        if counts.get("to_approve"):
+            said.append("Show me the hot emails waiting for approval")
+        group = (answer.get("decisions_by_reason") or [{}])[0]
+        if group.get("examples"):
+            said.append(f"Why did {group['examples'][0]} stop?")
+        if counts.get("linkedin_to_send"):
+            said.append("Which LinkedIn messages should I send today, one per company?")
+        if (answer.get("credits") or {}).get("left") == 0:
+            said.append("What is waiting for AI credits?")
+    elif tool == "get_overview":
+        said += ["What needs me today?", "Show the leads that need a decision",
+                 "How many AI credits are left?"]  # fmt: skip
+    elif tool == "search_leads":
+        name = _first(items, "name", "domain")
+        if name:
+            stopped = any("Stopped" in str(i.get("state", "")) for i in items[:1])
+            said.append(f"Why did {name} stop?" if stopped else f"Tell me more about {name}")
+        said += _more(answer)
+        if asked.get("bucket") != "decision":
+            said.append("Which leads need a decision, grouped by reason?")
+    elif tool == "get_lead":
+        name = answer.get("name") or answer.get("domain") or "this lead"
+        person = _first(answer.get("people"), "name")
+        if answer.get("emails"):
+            said.append(f"Show me the email to {person}" if person else "Show me its email")
+        if answer.get("linkedin"):
+            said.append("Show the LinkedIn note for this lead")
+        said.append(f"What happened to {name}, step by step?")
+    elif tool == "get_lead_activity":
+        name = answer.get("company") or "this lead"
+        if answer.get("retry_helps") and "Stopped" in str(answer.get("state", "")):
+            said.append(f"Retry {name}")
+        elif answer.get("retry_helps") is False:
+            said.append(f"How do I add a person I know at {name}?")
+        said.append(f"Tell me about {name}")
+    elif tool == "list_review_queue":
+        who = _first(items, "company")
+        if who:
+            said.append(f"Show the email to {who} in full")
+        if not asked.get("flagged"):
+            said.append("Only the flagged ones, and why")
+        said += _more(answer)
+    elif tool == "get_draft":
+        said += ["Show the lead behind this email", "What else is waiting in Review?"]
+    elif tool == "list_linkedin_messages":
+        if not asked.get("one_per_company"):
+            said.append("Only one person per company")
+        if any(i.get("email_waiting") for i in items):
+            said.append("Which of these also have an email waiting?")
+        said += _more(answer)
+    elif tool == "list_runs":
+        said += ["What did the latest run find?", "Which sources bring the best leads?"]
+    elif tool == "get_run":
+        said += ["Why were companies rejected in this run?", "Which leads did it move?"]
+    elif tool == "list_run_candidates":
+        if asked.get("decision") != "rejected":
+            said.append("Show only the rejected ones")
+        said += _more(answer)
+    elif tool == "get_usage":
+        said += ["What used the most credits?", "What is waiting for AI credits?"]
+    elif tool == "get_report":
+        kind = answer.get("report")
+        said += {
+            "funnel": ["Which sources bring the best leads?", "What did it cost?"],
+            "cost": ["How many AI credits are left?", "What did the latest run find?"],
+            "sources": ["What will the next discovery run search?", "Show the funnel"],
+        }.get(str(kind), ["What needs me today?"])
+    elif tool in ("update_sender_profile", "update_campaign", "create_campaign"):
+        if answer.get("saved") is False:
+            said.append("Yes, save these changes")
+        said.append("Show the campaign and its brief")
+    elif tool == "add_targets" and answer.get("checked_only"):
+        said.append("Yes, add them")
+    elif tool == "list_notifications":
+        said.append("What needs me today?")
+    return said[:3]

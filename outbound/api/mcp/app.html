@@ -67,6 +67,10 @@ td, th { text-align: left; padding: 5px 8px; border-top: 1px solid var(--line); 
 th { color: var(--muted); font-weight: 500; border-top: 0; }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 ul.plain { margin: 4px 0 0; padding-left: 18px; }
+.follow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.follow button.chip { border-radius: 999px; padding: 3px 12px; color: var(--accent); }
+.blockers { border: 1px solid var(--warn); border-radius: var(--radius); padding: 8px 12px; margin-top: 10px; color: var(--warn); }
+.blockers div + div { margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -191,6 +195,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
   const because = (l) => [
     l.why ? el("div", { class: "sub" }, l.why) : null,
     l.next_step ? el("div", { class: "sub" }, el("b", {}, "Next: "), l.next_step + (l.tries ? " (" + l.tries + " tries)" : "")) : null,
+    l.retry_helps === false ? el("div", { class: "sub" }, pill("A retry alone won't help")) : null,
   ];
 
   // ---------------------------------------------------------------- the views
@@ -215,8 +220,21 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       name === "list_linkedin_messages" || (first && "linkedin_id" in first) ? linkedin :
       name === "list_runs" || (first && "outcome" in first && "what" in first) ? runs :
       Array.isArray(data.items) ? leads : null;
-    root.replaceChildren(view ? view(data) : el("p", { class: "empty" }, "Nothing to show here."));
+    root.replaceChildren(view ? view(data) : el("p", { class: "empty" }, "Nothing to show here."), followUps(data));
   }
+
+  /** What the person may ask next (``follow_ups``): chips that send the question to the chat. */
+  function followUps(data) {
+    const ideas = (Array.isArray(data.follow_ups) ? data.follow_ups : []).filter((q) => typeof q === "string" && q.trim());
+    if (!ideas.length) return "";
+    return el("div", { class: "follow", role: "group", "aria-label": "Suggested questions" },
+      ideas.map((q) => el("button", { class: "chip", type: "button", onclick: () => ask(q) }, q)));
+  }
+
+  /** What stops work reaching anyone, said before anything else. */
+  const blockers = (list) => (Array.isArray(list) && list.length
+    ? el("div", { class: "blockers", role: "alert" }, list.map((t) => el("div", {}, "⚠ " + t)))
+    : null);
 
   function overview(data) {
     const b = data.leads || {}, held = Object.entries(data.held || {}).filter(([, n]) => n);
@@ -226,6 +244,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       el("div", { class: "row spread" },
         el("div", {}, el("h1", {}, ws.name || "Your workspace"), el("div", { class: "sub" }, "Outbound at a glance")),
         el("div", { class: "row" }, engineChip(data.engine), linkButton("Open in Outbound", data.web_url))),
+      blockers(data.blockers),
       el("div", { class: "tiles" },
         tile(data.emails_to_approve || 0, "emails to approve" + (data.emails_to_approve_hot ? " (" + data.emails_to_approve_hot + " hot)" : "")),
         Object.entries(b).map(([label, n]) => tile(n, label.toLowerCase()))),
@@ -322,6 +341,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       el("div", { class: "row spread" },
         el("div", {}, el("h1", {}, ws.name || "Your workspace"), el("div", { class: "sub" }, "Today's briefing")),
         el("div", { class: "row" }, engineChip(data.engine), linkButton("Open in Outbound", links.home))),
+      blockers(data.blockers),
       (data.setup_needed || []).length ? [el("h2", {}, "Setup still needed"), el("ul", { class: "plain" }, data.setup_needed.map((t) => el("li", {}, t)))] : null,
       el("div", { class: "tiles" },
         tile(n.to_approve || 0, "to approve" + (n.to_approve_hot ? " (" + n.to_approve_hot + " hot)" : "")),
@@ -378,7 +398,9 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         return el("div", { class: "item" },
           el("div", { class: "row spread" },
             el("div", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, (r.title ? r.title + " · " : "") + (r.company || ""))),
-            el("div", { class: "row" }, fit(r.fit_score), chip)),
+            el("div", { class: "row" }, fit(r.fit_score),
+              r.email_waiting ? pill("Email waiting", "warn") : null,
+              r.others_here ? pill("+" + r.others_here + " more here") : null, chip)),
           r.note ? el("div", { style: "margin-top:4px" }, el("span", { class: "sub" }, "Note: "), r.note) : null,
           r.message_preview ? el("div", { class: "body" }, r.message_preview) : null,
           (r.issues || []).length ? el("div", { class: "sub" }, "Check: " + r.issues.join("; ")) : null,

@@ -203,8 +203,8 @@ def test_with_several_workspaces_the_tool_asks_which(
     asked = refusal(client, token, "get_overview")
     assert "Say which workspace" in asked and "acme" in asked and "other" in asked
     # By slug or by id, either works.
-    assert call(client, token, "get_usage", workspace="acme")["usage"]
-    assert call(client, token, "get_usage", workspace=ws)["usage"]
+    assert call(client, token, "get_usage", workspace="acme")["credits"]
+    assert call(client, token, "get_usage", workspace=ws)["credits"]
 
 
 def test_a_superadmin_who_belongs_to_no_workspace_reads_nothing(
@@ -267,7 +267,8 @@ def test_the_tools_answer_as_the_web_app_does(client: TestClient, app: FastAPI, 
     assert detail["lead"] == api.get(f"/api/companies/{lead['id']}").json()
     overview = call(client, token, "get_overview", response_format="detailed")
     assert overview["status"] == api.get("/api/status").json()
-    assert call(client, token, "get_usage")["usage"] == api.get("/api/usage").json()
+    usage = call(client, token, "get_usage", response_format="detailed")["usage"]
+    assert usage == api.get("/api/usage").json()
     assert call(client, token, "list_mailboxes")["items"] == api.get("/api/mailboxes").json()
     activity = call(
         client, token, "get_lead_activity", company_id=lead["id"], response_format="detailed"

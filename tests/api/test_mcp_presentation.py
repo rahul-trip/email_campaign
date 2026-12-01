@@ -193,7 +193,7 @@ def test_candidates_reports_and_credits_use_plain_words() -> None:
     assert cost["unit"] == "AI credits" and cost["total"] == 611.1
     assert cost["by_service"] == {"Email finder": 1.0}
     assert present.credits({"used_milli": 307185, "remaining_milli": 0, "allowance": 300}) == {
-        "used": 307, "left": 0, "allowance": 300, "unlimited": None,
+        "used": 307, "left": 0, "allowance": 300, "over_allowance": 7, "unlimited": None,
     }  # fmt: skip
 
 
@@ -212,3 +212,124 @@ def test_a_run_whose_every_lead_stopped_does_not_read_as_a_success() -> None:
     )  # fmt: skip
     assert row["status"] == "finished, but every lead stopped"
     assert row["outcome"] == "10 new leads found; 10 stopped."
+
+
+# ------------------------------------------------------------------ from the long chat tests
+
+
+def test_every_answer_suggests_what_to_ask_next(client: TestClient, app: FastAPI, ws: str) -> None:
+    stopped_lead(app, ws, "greptile.com", LIMIT)
+    token = token_for(app, ADMIN, ws)
+    leads = call(client, token, "search_leads")
+    assert leads["follow_ups"] and leads["follow_ups"][0] == "Why did greptile.com stop?"
+    briefing = call(client, token, "get_briefing")
+    assert "Why did greptile.com stop?" in briefing["follow_ups"]
+    assert call(client, token, "get_overview")["follow_ups"]
+
+
+def test_a_search_that_matches_nothing_says_what_to_do(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    found = call(client, token, "search_leads", query="lumen labz")
+    assert found["total"] == 0 and "Check the spelling" in found["note"]
+
+
+def test_adding_says_each_row_plainly_in_the_order_given(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    rows = [
+        {"website": "lumenlabs.com", "person": "Ana Diaz", "title": "CTO"},
+        {"website": "http//bad"},
+        {"website": "lumenlabs.com"},
+        {"company": "Acme", "country": "US"},
+    ]
+    checked = call(client, token, "add_targets", targets=rows, check_only=True)["rows"]
+    assert [r["row"] for r in checked] == [1, 2, 3, 4]
+    assert checked[0]["person"] == "Ana Diaz, CTO"
+    assert "not a website" in checked[1]["why"], checked[1]
+    assert checked[2]["result"] == "Same as row 1"
+    assert "validate" not in json.dumps(checked)
+
+
+def test_retrying_is_offered_only_when_it_can_help() -> None:
+    no_person = lead(
+        status="failed", failure_kind="error", bucket="decision", failed_stage="contacts",
+        last_error="StageFailure: everyone a search found works at another company: add a "
+        "person you know on the lead page",
+    )  # fmt: skip
+    said = present.outcome(no_person, NOW)
+    assert said["retry_helps"] is False and "add a person" in said["next_step"]
+    broke = lead(status="failed", failure_kind="error", bucket="decision", last_error=LIMIT)
+    assert present.outcome(broke, NOW, credits_left=0)["next_step"].endswith(
+        present.NO_CREDITS.strip()
+    )
+    assert "outbound_" not in json.dumps(present.outcome(broke, NOW))
+
+
+def test_a_missing_mailbox_is_said_first() -> None:
+    setup = {"items": [{"key": "mailbox", "status": "missing", "title": "A mailbox connected"}]}
+    [said] = present.blockers(setup) or []
+    assert "No mailbox is connected" in said
+    assert present.blockers({"items": [{"key": "mailbox", "status": "ok"}]}) is None
+
+
+def test_a_draft_names_services_and_people_plainly() -> None:
+    found = {
+        "item": {
+            "message": {"id": "m", "lint_report": {"flagged": True, "issues": [
+                {"rule": "length", "message": "Too long: 180 words"}]}},
+            "company": {"name": "A", "research": {"summary": "x"}},
+            "contact": {"emails": [{"found_by": "hunter", "verified_by": "myemailverifier",
+                                    "provenance": "api_database", "status": "valid"}]},
+            "flagged": True,
+            "skips": [{"kind": "policy", "text": "country rules are switched off"}],
+        },
+        "notes": ["Found by discovery (yc_directory)"],
+        "history": [{"what": "written", "actor": "system"}],
+    }  # fmt: skip
+    plain = present.draft(found)
+    text = json.dumps(plain)
+    assert not {"hunter", "myemailverifier", "yc_directory", "api_database", "research"} & {
+        w
+        for w in ("hunter", "myemailverifier", "yc_directory", "api_database", "research")
+        if w in text
+    }
+    assert plain["item"]["check_this"] == "Flagged: Too long: 180 words"
+    assert plain["history"][0]["actor"] == "the engine" and "notes" not in plain["item"]
+
+
+def test_candidates_say_why_most_were_rejected() -> None:
+    rows = [
+        {"verdict": "rejected", "reason": "Not US-based"},
+        {"verdict": "rejected", "reason": "Not US-based."},
+        {"verdict": "accepted", "reason": ""},
+    ]
+    said = present.candidate_summary(rows) or ""
+    assert "2 does not fit the brief" in said and "Not US-based (2)" in said
+
+
+def test_a_days_linkedin_list_has_one_person_per_company(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    from outbound.domain.enums import ContactSource
+
+    with app.state.container.uow(ws) as uow:
+        for domain, people in (("a.com", ("Pat", "Sam")), ("b.com", ("Lee",))):
+            company = uow.companies.create(domain=domain, source=CompanySource.MANUAL)
+            for rank, name in enumerate(people, start=1):
+                contact = uow.contacts.add(
+                    company.id, rank=rank, source=ContactSource.OPERATOR, full_name=name
+                )
+                uow.linkedin.create(
+                    company_id=company.id, contact_id=contact.id, note="Hi", message="Hello",
+                    issues=[],
+                )  # fmt: skip
+        uow.commit()
+    token = token_for(app, ADMIN, ws)
+    assert call(client, token, "list_linkedin_messages")["total"] == 3
+    daily = call(client, token, "list_linkedin_messages", one_per_company=True)
+    assert daily["total"] == 2
+    assert sorted(r.get("others_here", 0) for r in daily["items"]) == [0, 1]
+    assert call(client, token, "list_review_queue", hot=True, flagged=True)["total"] == 0

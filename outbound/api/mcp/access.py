@@ -9,6 +9,7 @@ meter and the state machines all apply as usual.
 
 from __future__ import annotations
 
+import functools
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -27,6 +28,7 @@ from pydantic import ValidationError
 
 from outbound.api.deps import Services, ServicesSource, access_ended
 from outbound.api.errors import ApiError
+from outbound.api.mcp import present
 from outbound.bootstrap import Container
 from outbound.db.errors import ConcurrencyConflict, NotFound
 from outbound.domain.entities import Workspace
@@ -100,11 +102,25 @@ def tool(
         title = TITLES[function.__name__]
         marked = annotations.model_copy(update={"title": title})
         meta = {"ui": {"resourceUri": APP_URI, "visibility": ["model", "app"]}} if app else None
-        return server.tool(
-            name=PREFIX + function.__name__, title=title, annotations=marked, meta=meta
-        )(function)
+        name = function.__name__
+
+        @functools.wraps(function)
+        def answered(*args: Any, **kwargs: Any) -> Any:
+            return suggest(name, function(*args, **kwargs), kwargs)
+
+        return server.tool(name=PREFIX + name, title=title, annotations=marked, meta=meta)(answered)
 
     return register
+
+
+def suggest(name: str, answer: Any, asked: dict[str, Any]) -> Any:
+    """``answer`` with ``follow_ups``: what the person may ask next (``present.follow_ups``)."""
+    if isinstance(answer, dict):
+        ideas = present.follow_ups(name, answer, asked)
+        return {**answer, "follow_ups": ideas} if ideas else answer
+    if hasattr(answer, "follow_ups") and hasattr(answer, "model_dump"):
+        answer.follow_ups = present.follow_ups(name, answer.model_dump(), asked) or None
+    return answer
 
 
 class TokenCheck:

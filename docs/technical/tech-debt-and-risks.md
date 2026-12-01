@@ -286,7 +286,10 @@ Four Haiku-driven chat tests of the MCP server against the live workspace (2026-
 - **Candidate and lead disagree.** A candidate screened `accepted` at 55–60 then became a lead disqualified at "score 59, the campaign needs 60"; the screen and the fit check use different scores.
 - **People matched on a common word.** On one lead 17 of 20 people found worked at other companies with the same word in their name ("Maritime ..."); some contacts have the company's name as their job title (answers leave such a title out).
 - **Counts that disagree.** A discovery run counted `searches: 0` while making 44 search calls, and "10 new leads" with 9 listed; `list_mailboxes` is empty while usage counts one mailbox.
-- **Brief contradictions** (customer data, not code): regions include countries the must-haves rule out.
+- **Brief contradictions** (customer data, not code): regions include countries the must-haves rule out, and a title is both a target and a rule-out; nothing warns.
+- **Two screening scores.** The discovery screen's score and the lead's fit score from research differ (65 vs 46); answers now say the first is a quick read, but the threshold applies to both.
+- **A run's searches are empty** for some runs that made dozens of search calls.
+- **A retry of a lead stopped by a provider limit, with no AI credits, only waits**; the provider limit has no known reset date to show.
 
 ### R-57 · P1 · MCP answers showed the engine's raw errors and internals — closed 2026-12-01
 
