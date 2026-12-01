@@ -210,6 +210,8 @@ Chat apps (Claude, ChatGPT, Cursor, Claude Code) read a workspace admin's worksp
 
 **More cards (branch `phase-6/mcp-more-cards`, no migration):** LinkedIn messages (with *Mark sent* through the host), runs, one run, AI credits and each kind of report now also render in the card; reports say which they are (`report`), and these answers carry `web_url`. Fixed in the card: nested parts were flattened one level only. Tests: `web3/e2e/mcp-app.spec.ts` (13).
 
+**Easier setup (branch `phase-6/mcp-easier-setup`, no migration):** a tab per chat app with steps and install links (Cursor, VS Code), a live connection check, six starters as MCP prompts (`outbound/api/mcp/prompts.py`), a one-time suggestion on Today, an account-menu link and a public page `/help/chat-apps`. Tests: starters in `tests/api/test_mcp.py`; three browser tests in `web3/e2e/screens.spec.ts`. The ChatGPT and Claude menu names in the steps need checking against the live apps.
+
 **Open (live checks):** after a deploy, connect Claude Code with a personal token to the https address and ask for leads, a draft and credits; then add the server as a custom connector in Claude.ai and in ChatGPT, approve it on `/connect`, ask the same questions, and disconnect it in Settings.
 
 ## After the alpha

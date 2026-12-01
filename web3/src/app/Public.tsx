@@ -9,6 +9,7 @@ import { LogoMark } from "../ui/Logo";
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiProblem, client, ok } from "../api/client";
 import { Button, Callout, Checkbox, Field, Input, Problem } from "../ui/core";
+import { ConnectGuide, FIRST_QUESTIONS, type ChatApp } from "../ui/ConnectGuide";
 import { go, homeFor, inWorkspace, rememberWorkspace, useMe, type Me } from "./session";
 
 const MIN_PASSWORD = 15;
@@ -27,6 +28,7 @@ export function PublicApp() {
   if (pathname === "/reset-password") return <ResetPassword token={params.get("token") ?? ""} />;
   if (pathname === "/oauth/callback") return <OAuthReturn params={params} />;
   if (pathname === "/connect") return <ConnectApp request={params.get("request") ?? ""} />;
+  if (pathname === "/help/chat-apps") return <ChatAppsHelp />;
   const invite = pathname.match(/^\/invite\/([^/]+)\/?$/);
   if (invite) return <Invitation token={decodeURIComponent(invite[1]!)} />;
   return <Home path={pathname === "/" ? null : pathname + search} />;
@@ -496,6 +498,51 @@ function ConnectApp({ request }: { request: string }) {
         </div>
       </div>
     </Frame>
+  );
+}
+
+// ------------------------------------------------------------------ help: chat apps
+
+/** A public page anyone can be sent to: what connecting a chat app does, and how, per app. */
+function ChatAppsHelp() {
+  const [app, setApp] = useState<ChatApp>("claude");
+  const url = `${window.location.origin}/mcp`;
+  const local = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  return (
+    <main className="mx-auto max-w-3xl px-5 py-10 text-body">
+      <a href="/" className="mb-8 flex items-center gap-2.5">
+        <LogoMark size={32} />
+        <span className="text-heading font-bold tracking-tight text-ink">Outbound</span>
+      </a>
+      <h1 className="text-title font-semibold text-ink">Use Outbound from your chat app</h1>
+      <p className="mt-2 text-muted">
+        Connect Claude, ChatGPT, Claude Code, Cursor or VS Code to Outbound once, then ask about your leads, drafts, runs and credits without opening Outbound. Workspace admins can connect; a member can ask an admin.
+      </p>
+      <h2 className="mt-8 text-heading font-semibold text-ink">What it can do</h2>
+      <ul className="mt-2 list-disc space-y-1 pl-5">
+        <li>Read everything you see in Outbound, in the workspaces you are an admin of, and show it as cards in Claude and ChatGPT.</li>
+        <li>Add companies, retry a failed lead and mark a LinkedIn message sent, when you ask and say yes.</li>
+        <li>Not approve, edit or send an email, change settings, or see a password or secret. Those stay in Outbound.</li>
+      </ul>
+      <h2 className="mt-8 text-heading font-semibold text-ink">Connect it</h2>
+      <div className="mt-3">
+        <ConnectGuide url={url} oauth={window.location.protocol === "https:" || local} app={app} onApp={setApp} tokenHint="make one in Outbound under Settings → Integrations" />
+      </div>
+      <h2 className="mt-8 text-heading font-semibold text-ink">Things to ask</h2>
+      <ul className="mt-2 list-disc space-y-1 pl-5">
+        {FIRST_QUESTIONS.map((q) => (
+          <li key={q}>“{q}”</li>
+        ))}
+      </ul>
+      <p className="mt-2 text-muted">Claude and others also offer ready-made starters: Daily briefing, What's waiting for me?, Why did this lead stop?, My hottest leads, LinkedIn messages to send and Weekly report.</p>
+      <h2 className="mt-8 text-heading font-semibold text-ink">Stay in control</h2>
+      <p className="mt-2">
+        See and disconnect connected apps in Outbound under <strong>Settings → Integrations</strong>. Approve an app for <em>Read only</em> if it should never change anything. Changing your password disconnects every app.
+      </p>
+      <p className="mt-8">
+        <a href="/" className="font-semibold text-primary hover:underline">Open Outbound</a>
+      </p>
+    </main>
   );
 }
 

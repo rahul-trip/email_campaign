@@ -1,6 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 import { addTarget, expect, signIn, test, unique } from "./helpers";
 
+/** The "default" workspace's id, for API calls the page makes with X-Workspace-Id. */
+async function workspaceId(page: import("@playwright/test").Page): Promise<string> {
+  const me = await (await page.request.get("/api/auth/me")).json();
+  return me.workspaces.find((w: { slug: string }) => w.slug === "default").id;
+}
+
 test("add leads: check only saves nothing; upload is previewed before import", async ({ page }) => {
   await signIn(page);
   await page.goto("/targets");
@@ -256,4 +262,58 @@ test("an admin stops the engine, everyone is told, and a run can still be starte
   await page.getByTestId("engine-start").click();
   await expect(page.getByText("The engine is stopped", { exact: true })).toHaveCount(0);
   await expect(page.getByTestId("engine-stop")).toBeVisible();
+});
+
+test("the setup guide gives each chat app its steps and the live check sees a connection", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/w/default/settings?tab=integrations");
+  const guide = page.getByTestId("connect-guide");
+  await expect(guide.getByText("Add custom connector")).toBeVisible();
+  await guide.getByRole("radio", { name: "VS Code" }).click();
+  const vscode = await guide.getByRole("link", { name: "Add to VS Code" }).getAttribute("href");
+  expect(JSON.parse(decodeURIComponent(vscode!.replace("vscode:mcp/install?", "")))).toMatchObject({ name: "outbound", type: "http" });
+  await guide.getByRole("radio", { name: "Cursor" }).click();
+  const cursor = new URL((await guide.getByRole("link", { name: "Add to Cursor" }).getAttribute("href"))!);
+  expect(JSON.parse(atob(cursor.searchParams.get("config")!)).url).toMatch(/\/mcp$/);
+  await guide.getByRole("radio", { name: "Claude Code" }).click();
+  await expect(guide.getByText(/claude mcp add --transport http outbound .*\/mcp/)).toBeVisible();
+
+  await page.getByTestId("mcp-watch").click();
+  await expect(page.getByText("Waiting for your chat app…")).toBeVisible();
+  const name = unique("Live check");
+  const made = await page.request.post("/api/integrations/mcp/tokens", { data: { name }, headers: { "X-Requested-With": "outbound", "X-Workspace-Id": await workspaceId(page) } });
+  expect(made.status()).toBe(201);
+  const { token, item } = await made.json();
+  const used = await page.request.post("/mcp", { data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }, headers: { Authorization: `Bearer ${token}`, Accept: "application/json, text/event-stream" } });
+  expect(used.status()).toBe(200);
+  await expect(page.getByText(`Connected: ${name}`)).toBeVisible({ timeout: 15_000 });
+  await page.request.delete(`/api/integrations/mcp/tokens/${item.id}`, { headers: { "X-Requested-With": "outbound", "X-Workspace-Id": await workspaceId(page) } });
+});
+
+test("admins are invited to connect a chat app once, from Today and the account menu", async ({ page }) => {
+  await signIn(page);
+  const headers = { "X-Requested-With": "outbound", "X-Workspace-Id": await workspaceId(page) };
+  const card = await (await page.request.get("/api/integrations/mcp", { headers })).json();
+  for (const t of card.tokens) await page.request.delete(`/api/integrations/mcp/tokens/${t.id}`, { headers });
+  for (const a of card.apps) await page.request.delete(`/api/integrations/mcp/apps/${encodeURIComponent(a.client_id)}`, { headers });
+  await page.goto("/w/default/");
+  const nudge = page.getByTestId("chat-apps-nudge");
+  await expect(nudge).toBeVisible();
+  await nudge.getByRole("link", { name: "Connect a chat app" }).click();
+  await expect(page).toHaveURL(/settings\?tab=integrations/);
+  await page.goto("/w/default/");
+  await page.getByTestId("chat-apps-nudge").getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByTestId("chat-apps-nudge")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("chat-apps-nudge")).toHaveCount(0);
+  await page.getByRole("button", { name: "Your account" }).click();
+  await page.getByRole("menuitem", { name: "Connect a chat app" }).click();
+  await expect(page).toHaveURL(/settings\?tab=integrations/);
+});
+
+test("anyone can read how to use Outbound from a chat app", async ({ page }) => {
+  await page.goto("/help/chat-apps");
+  await expect(page.getByRole("heading", { name: "Use Outbound from your chat app" })).toBeVisible();
+  await expect(page.getByTestId("connect-guide")).toBeVisible();
+  await expect(page.getByText("“What's waiting for me?”")).toBeVisible();
 });

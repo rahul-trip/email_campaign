@@ -106,6 +106,16 @@ def render() -> str:
                 f"| `{name}` | {_type(schema, defs)} | {'yes' if needed else ''} | "
                 f"{'' if needed else shown} | {about} |"
             )
+    parts.append("\n## Starters (MCP prompts)\n")
+    parts.append("Ready-made requests chat apps offer (Claude: slash commands). They only read.\n")
+    parts.append("| Prompt | Title | Arguments | Description |\n|---|---|---|---|")
+    for found in asyncio.run(app.state.mcp.list_prompts()):
+        names = ", ".join(
+            f"`{a.name}`" + (" (required)" if a.required else "") for a in found.arguments or []
+        )
+        parts.append(
+            f"| `{found.name}` | {found.title or ''} | {names} | {_cell(found.description or '')} |"
+        )
     parts.append("\n## The guide (`get_guide`, resources `outbound://guide/<topic>`)\n")
     for topic, text in guide.TOPICS.items():
         parts.append(f"<!-- topic: {topic} -->\n")
