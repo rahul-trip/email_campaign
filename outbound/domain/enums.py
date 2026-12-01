@@ -354,6 +354,13 @@ class AuthTokenPurpose(StrEnum):
     REMOVE_DATA = "remove_data"  # confirms a request to be removed from the lead directory
 
 
+class EngineStop(StrEnum):
+    """Who stopped a workspace's engine (its automatic work); none means it runs."""
+
+    WORKSPACE = "workspace"  # a workspace admin; any workspace admin may start it again
+    PLATFORM = "platform"  # the platform's staff; only they may start it again
+
+
 class ApiTokenKind(StrEnum):
     """A bearer token for the MCP server: one a person made in Settings, or one a chat app got
     by OAuth (an access token and the refresh token that renews it)."""

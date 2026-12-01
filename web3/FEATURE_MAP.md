@@ -71,6 +71,7 @@ Admin console  /admin — Overview · Customers · Users · Plans · Settings ·
 | Upload a list | `targets/upload` | Add leads → Upload (drag-drop, column mapping preview) |
 | Intake webhook info / rotate secret | `integrations/webhook*` | Add leads → Webhook · Settings → Integrations |
 | Chat apps (MCP): server address, personal tokens (make, list, revoke), connected apps (disconnect) | `integrations/mcp*` | Settings → Integrations, *Chat apps (MCP)* card (admins only) |
+| Start and stop the engine (automatic work) | `engine`, `engine/stop`, `engine/start` | Discovery runs header (admins); notice on Today and Discovery runs; admin console customer *More* menu (`admin/customers/{id}/engine`) |
 | Approve a chat app signing in (OAuth consent) | `oauth/sign-ins/{request_id}` | `/connect?request=…` (`src/app/Public.tsx::ConnectApp`, outside a workspace) |
 | Runs list, start run, cancel | `runs` GET/POST, `runs/{id}/cancel` | Discovery runs (live-run card with steps; *While it runs* shows `runs/auto-discovery` `waiting_for_review`) |
 | Auto-discovery state (paused at 50 drafts) | `runs/auto-discovery` | Discovery runs header · Today engine strip |

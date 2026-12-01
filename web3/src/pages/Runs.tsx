@@ -4,7 +4,9 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { client, ok } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
-import { Button, Callout, Card, Empty, PageHeader, Problem, QueryState, Stat, Table, Td, Th, buttonClass, StartNow } from "../ui/compat";
+import { Button, Callout, Card, Confirm, Empty, PageHeader, Problem, QueryState, Stat, Table, Td, Th, buttonClass, StartNow } from "../ui/compat";
+import { useIsAdmin } from "../app/session";
+import { EngineStopped, useEngine } from "../ui/EngineNotice";
 import { Chip, Segmented, Toggle } from "../ui/core";
 import { Drawer, useToast } from "../ui/overlay";
 import { cx } from "../lib/cx";
@@ -54,11 +56,15 @@ export function RunsPage() {
         title="Discovery runs"
         subtitle="A run moves every company that is due as far as it can go, step by step, and records what it spent."
         actions={
-          <Button data-tour="start-run" onClick={() => setDrawer(true)}>
-            <Play className="size-4 fill-current" aria-hidden /> Start a run now
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <EngineSwitch />
+            <Button data-tour="start-run" onClick={() => setDrawer(true)}>
+              <Play className="size-4 fill-current" aria-hidden /> Start a run now
+            </Button>
+          </div>
         }
       />
+      <EngineStopped />
       {drawer && (
         <StartRunDrawer
           canSkip={canSkip}
@@ -327,6 +333,46 @@ function RunSummary({ run }: { run: Run }) {
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
+
+/** Admins start and stop the engine: the workspace's automatic work. Runs started here still run. */
+function EngineSwitch() {
+  const admin = useIsAdmin();
+  const engine = useEngine();
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const flip = useMutation({
+    mutationFn: (to: "start" | "stop") => ok(to === "stop" ? client.POST("/api/engine/stop") : client.POST("/api/engine/start")),
+    onSuccess: () => {
+      setAsking(false);
+      void queryClient.invalidateQueries({ queryKey: ["engine"] });
+      void queryClient.invalidateQueries({ queryKey: ["auto-discovery"] });
+    },
+  });
+  const e = engine.data;
+  if (!admin || !e) return null;
+  if (!e.running)
+    return (
+      <span className="inline-flex flex-col items-end">
+        <Button variant="secondary" data-testid="engine-start" disabled={e.stopped_by === "platform"} busy={flip.isPending} onClick={() => flip.mutate("start")} title={e.stopped_by === "platform" ? "Outbound's staff stopped it; contact support" : undefined}>
+          <Play className="size-4" aria-hidden /> Start the engine
+        </Button>
+        <Problem error={flip.error} className="mt-1" />
+      </span>
+    );
+  return (
+    <>
+      <Button variant="secondary" data-testid="engine-stop" onClick={() => setAsking(true)}>
+        <Square className="size-4" aria-hidden /> Stop the engine
+      </Button>
+      {asking && (
+        <Confirm title="Stop the engine?" confirmLabel="Stop the engine" busy={flip.isPending} error={flip.error} onClose={() => setAsking(false)} onConfirm={() => flip.mutate("stop")}>
+          Nothing moves by itself until you start it again: no research, writing, retries or discovery. A run you start here still runs, and approved emails reach your mailbox on the next run. Opt-outs and bounces are still handled.
+        </Confirm>
+      )}
+    </>
+  );
+}
+
 /** Whether the worker searches for new companies by itself, when it next will, or why it is not. */
 function AutoDiscoveryLine() {
   const state = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 30000 });
@@ -335,6 +381,7 @@ function AutoDiscoveryLine() {
   const every = `about every ${Math.round(24 / d.per_day)} hours`;
   const why: Record<string, string> = {
     off: "Automatic discovery is switched off (Settings, Limits).",
+    engine_stopped: "Automatic discovery waits: the engine is stopped.",
     no_campaign: "Automatic discovery waits for an active campaign that says who it is after.",
     no_credits: "Automatic discovery is paused: no discovery credits are left.",
     run_in_progress: "A run is in progress; the next search waits for it.",

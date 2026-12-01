@@ -489,6 +489,7 @@ ROUTE_TOOLS: dict[str, str] = {
     "/api/status": "get_overview",
     "/api/setup": "get_overview",
     "/api/runs/auto-discovery": "get_overview",
+    "/api/engine": "get_overview",
     "/api/runs": "list_runs",
     "/api/runs/{run_id}": "get_run",
     "/api/runs/{run_id}/searches": "get_run",

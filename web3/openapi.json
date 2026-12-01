@@ -474,6 +474,7 @@
               {
                 "enum": [
                   "off",
+                  "engine_stopped",
                   "no_campaign",
                   "no_credits",
                   "run_in_progress",
@@ -2314,6 +2315,16 @@
             ],
             "title": "Deletion Due At"
           },
+          "engine_stop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineStop"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "features": {
             "items": {
               "type": "string"
@@ -3443,6 +3454,73 @@
         ],
         "title": "EmailOut",
         "type": "object"
+      },
+      "EngineIn": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "running"
+        ],
+        "title": "EngineIn",
+        "type": "object"
+      },
+      "EngineOut": {
+        "description": "Whether the workspace's engine (its automatic work) runs, and who stopped it.",
+        "properties": {
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "stopped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped At"
+          },
+          "stopped_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineStop"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "running",
+          "stopped_by",
+          "stopped_at"
+        ],
+        "title": "EngineOut",
+        "type": "object"
+      },
+      "EngineStop": {
+        "description": "Who stopped a workspace's engine (its automatic work); none means it runs.",
+        "enum": [
+          "workspace",
+          "platform"
+        ],
+        "title": "EngineStop",
+        "type": "string"
       },
       "ExtendAccessIn": {
         "additionalProperties": false,
@@ -10869,6 +10947,59 @@
         ]
       }
     },
+    "/api/admin/customers/{workspace_id}/engine": {
+      "post": {
+        "description": "Start or stop a customer's automatic work. A stop here can only be lifted here.",
+        "operationId": "set_engine_api_admin_customers__workspace_id__engine_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Engine",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/customers/{workspace_id}/grants": {
       "post": {
         "operationId": "grant_credits_api_admin_customers__workspace_id__grants_post",
@@ -15734,6 +15865,72 @@
         "summary": "Suppress Contact",
         "tags": [
           "privacy"
+        ]
+      }
+    },
+    "/api/engine": {
+      "get": {
+        "description": "Whether the engine does the workspace's work by itself, or who stopped it.",
+        "operationId": "engine_api_engine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Engine",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/engine/start": {
+      "post": {
+        "description": "Start the automatic work again; refused while Outbound's staff hold it stopped.",
+        "operationId": "start_engine_api_engine_start_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Start Engine",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/engine/stop": {
+      "post": {
+        "description": "Stop the automatic work: no lead work, retries or discovery until started again. Runs a\nperson starts still run, and the mailbox upkeep goes on.",
+        "operationId": "stop_engine_api_engine_stop_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stop Engine",
+        "tags": [
+          "runs"
         ]
       }
     },

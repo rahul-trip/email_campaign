@@ -92,6 +92,11 @@ WEB_ONLY: dict[str, tuple[str, str, str]] = {
     "find_email_again": ("the lead's page", "/leads", "It is done for one person at a time."),
     "find_more_people": ("the lead's page", "/leads", "It is done on the lead's page."),
     "start_run": ("Runs", "/runs", "Runs are started and stopped in Runs."),
+    "start_or_stop_engine": (
+        "Discovery runs",
+        "/runs",
+        "The engine's Start and Stop button is on the Discovery runs page (admins only).",
+    ),
     "start_discovery": ("Runs", "/runs", "Discovery is started and stopped in Runs."),
     "upload_targets": ("Targets", "/targets", "A file of targets is uploaded there."),
     "change_campaign": ("Campaigns", "/campaigns", "Campaigns and their brief are edited there."),
@@ -268,6 +273,7 @@ def register(server: MCPServer, access: Access) -> None:
                 "status": dump(run_routes.status(svc)),
                 "setup": dump(setup_routes.setup(svc)),
                 "auto_discovery": dump(run_routes.auto_discovery(svc)),
+                "engine": dump(run_routes.engine(svc)),
             }
 
     @tool(server, READ_ONLY)

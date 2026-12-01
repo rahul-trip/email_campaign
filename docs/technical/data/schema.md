@@ -121,7 +121,11 @@ CREATE TABLE workspaces (
                                   -- breaker {hard_per_100: 3, hard_per_24h: 2}, catch_all_resolver,
                                   -- reply_webhook_url, few_shot_examples (5), timezone
   created_at      TIMESTAMP NOT NULL,
-  updated_at      TIMESTAMP NOT NULL
+  updated_at      TIMESTAMP NOT NULL,
+  engine_stop     TEXT CHECK (engine_stop IN ('workspace','platform')),  -- who stopped its automatic
+                                  -- work; null: it runs. Runs started by hand still run (0037)
+  engine_stopped_at TIMESTAMP,
+  engine_stopped_by TEXT          -- the user who stopped it
 );
 
 CREATE TABLE campaigns (
@@ -279,8 +283,9 @@ CREATE INDEX ix_api_tokens_user_id ON api_tokens (user_id);
 -- No workspace_id: a token names a person, and each MCP call reads their memberships to find
 -- the workspaces they are an admin of (outbound/api/mcp/access.py).
 
-CREATE TABLE oauth_clients (           -- chat apps registered by OAuth dynamic registration (0033); platform table, no RLS
-  id             TEXT PRIMARY KEY,      -- the OAuth client_id (a UUID the SDK makes)
+CREATE TABLE oauth_clients (           -- chat apps that sign in by OAuth (0033); platform table, no RLS
+  id             TEXT PRIMARY KEY,      -- the OAuth client_id: a UUID for a registered app, or the https URL of
+                                        -- its Client ID Metadata Document (up to 255 characters, 0036)
   name           TEXT NOT NULL,         -- as the app named itself, up to 200 characters; shown on the consent page
   redirect_uris  JSON NOT NULL,         -- 1 to 10: https, a loopback http, or an app's own scheme (cursor://);
                                         -- javascript:, data:, file: and non-loopback http are refused
@@ -289,7 +294,8 @@ CREATE TABLE oauth_clients (           -- chat apps registered by OAuth dynamic 
                                         -- the client id: 'sealed:<version>:<nonce>:<ciphertext>' (0035);
                                         -- null for a public client. One stored in the clear before 0035 is
                                         -- sealed the next time the app is looked up
-  created_at     TIMESTAMP NOT NULL     -- at most 60 registrations an hour (services/oauth.py::CLIENTS_PER_HOUR)
+  created_at     TIMESTAMP NOT NULL,    -- at most 60 new apps an hour (services/oauth.py::CLIENTS_PER_HOUR)
+  fetched_at     TIMESTAMP              -- a metadata-document app: when its document was read (re-read after a day)
 );
 
 CREATE TABLE oauth_grants (            -- one OAuth sign-in, /authorize to the code's single exchange (0033); no RLS

@@ -202,6 +202,10 @@ Chat apps (Claude, ChatGPT, Cursor, Claude Code) read a workspace admin's worksp
 
 **Docs for chat models and full read parity (branch `phase-6/mcp-docs-and-parity`, no migration):** `get_guide` and resources `outbound://guide/<topic>` (`outbound/api/mcp/guide.py`: concepts, tool map, web app page map, recipes); shorter server instructions that point to it; every list answers `{items, total, offset, limit, next_offset}`; new tools `list_run_leads`, `list_run_calls`, `list_suppressions`, `get_integrations`; `search_leads` takes `hold_reason` and `campaign_id`; `get_lead` adds the shared-directory badge. `ROUTE_TOOLS` in `tests/api/test_mcp.py` maps every web app read route to a tool. Generated reference `docs/technical/api/mcp-reference.md` (`scripts/mcp_docs.py`, staleness test).
 
+**Current practice for tools and sign-in (same branch, migration 0036):** tool names start with `outbound_`, each has a title, `response_format` concise/detailed, answers past about 15k tokens are shortened with a way on, every list declares its `Page` shape, server icons; Client ID Metadata Documents for chat apps (`providers/client_metadata.py`, SSRF-guarded), advertised in the metadata, dynamic registration kept. Not built: MCP Apps (interactive UI in the chat), which needs a real host to verify; proposed next.
+
+**Engine start/stop (same branch, migration 0037, decision 45):** workspace admins stop and start their engine on Discovery runs; stopped, only runs started by hand and the mailbox upkeep run (`Tick.upkeep`, `UPKEEP`); staff stop or start any workspace from the admin console, and only staff lift their own stop; Today and Discovery runs say when it is stopped. Tests: `tests/db/test_engine_stop.py`, `tests/api/test_engine_routes.py`, a browser test.
+
 **Open (live checks):** after a deploy, connect Claude Code with a personal token to the https address and ask for leads, a draft and credits; then add the server as a custom connector in Claude.ai and in ChatGPT, approve it on `/connect`, ask the same questions, and disconnect it in Settings.
 
 ## After the alpha

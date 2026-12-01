@@ -372,7 +372,7 @@ page in the web app where it is done: tell the person both, in your own words.
 
 | Argument | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `action` | `approve_email` \| `edit_email` \| `reject_email` \| `send_email` \| `edit_linkedin_message` \| `skip_linkedin_message` \| `edit_lead` \| `delete_lead` \| `find_email_again` \| `find_more_people` \| `start_run` \| `start_discovery` \| `upload_targets` \| `change_campaign` \| `edit_sender_profile` \| `change_settings` \| `connect_mailbox` \| `manage_team` \| `change_plan` \| `manage_integrations` \| `suppress_address` \| `other` | yes |  | What the person asked for; `other` if none fits. |
+| `action` | `approve_email` \| `edit_email` \| `reject_email` \| `send_email` \| `edit_linkedin_message` \| `skip_linkedin_message` \| `edit_lead` \| `delete_lead` \| `find_email_again` \| `find_more_people` \| `start_run` \| `start_or_stop_engine` \| `start_discovery` \| `upload_targets` \| `change_campaign` \| `edit_sender_profile` \| `change_settings` \| `connect_mailbox` \| `manage_team` \| `change_plan` \| `manage_integrations` \| `suppress_address` \| `other` | yes |  | What the person asked for; `other` if none fits. |
 | `workspace` | string or null |  |  | The workspace's slug or id. Leave it out if you are an admin of only one workspace; outbound_list_workspaces names them. |
 | `company_id` | string or null |  |  | The lead it is about, if one. |
 | `message_id` | string or null |  |  | The email it is about, if one. |
@@ -524,6 +524,14 @@ holds 50 emails); pipeline work researches leads and writes. A run's candidates 
 discovery found, with its verdict: `accepted` (became a lead), `rejected` (does not fit),
 `already_lead`, `over_limit` (fits, next run), `unresolved` (fits, no website yet),
 `unscreened` (checked next run).
+
+#### The engine
+Each workspace's engine does its work by itself: research, writing, retries and discovery.
+`outbound_get_overview` → `engine` says whether it runs. When `running` is false it was stopped
+by a workspace admin (`stopped_by: workspace`) or by Outbound's staff (`platform`): nothing moves
+by itself, but a run a person starts in the web app still runs, and mailbox upkeep (opt-outs,
+bounces, the Sent sync) goes on. Starting or stopping it is done in the web app
+(`outbound_web_app_only` with `start_or_stop_engine`). If leads are not moving, check this first.
 
 #### AI credits
 Each workspace has a monthly allowance by plan (Free, Starter, Pro) plus grants. Research,

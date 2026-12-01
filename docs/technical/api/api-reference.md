@@ -95,11 +95,20 @@ See [mailboxes and OAuth](../lld/mailboxes-and-oauth.md).
 | `DELETE /api/integrations/mcp/tokens/{token_id}` | login + CSRF | `INTEGRATIONS_MANAGE` | Revokes one of the person's own tokens; someone else's is `404` |
 | `DELETE /api/integrations/mcp/apps/{client_id}` | login + CSRF | `INTEGRATIONS_MANAGE` | Disconnects a chat app: every token it holds for the person; `404` if it holds none |
 
+## Engine
+
+| Method and path | Auth | Permission | Answer |
+|---|---|---|---|
+| `GET /api/engine` | login | `RUNS_READ` | `EngineOut {running, stopped_by (workspace, platform or null), stopped_at}` |
+| `POST /api/engine/stop` | login + CSRF | `SETTINGS_WRITE` (admins) | `EngineOut`; stopping a stopped engine changes nothing |
+| `POST /api/engine/start` | login + CSRF | `SETTINGS_WRITE` (admins) | `EngineOut`; 409 `engine_stopped_by_platform` while the staff hold it |
+| `POST /api/admin/customers/{workspace_id}/engine` | login + CSRF | `ADMIN_WRITE` | `EngineIn {running, note}` → `CustomerDetailOut` (`row.engine_stop`); audited |
+
 ## MCP server
 
 `POST /mcp` speaks the Model Context Protocol (Streamable HTTP, stateless, JSON answers) with `Authorization: Bearer outbound_…`. It is not under `/api`: no cookie, no CSRF header, no `X-Workspace-Id`. A missing or bad token gets `401` with a `WWW-Authenticate` header naming `/.well-known/oauth-protected-resource/mcp`. Tools take an optional `workspace` (slug or id) and act only in a workspace where the token's person is an admin; every tool and argument is in the generated [MCP reference](mcp-reference.md), and the design in [the MCP server LLD](../lld/mcp-server.md). Three tools change something (`add_targets`, `retry_lead`, `mark_linkedin_sent`, permission `LEADS_WRITE`); a refusal is a tool result with `isError: true` and a sentence for the person.
 
-**OAuth 2.1** (when `APP_BASE_URL` is https or loopback), served by the MCP SDK: `GET /.well-known/oauth-authorization-server` (metadata), `POST /register` (dynamic client registration, RFC 7591; scopes `outbound` and `outbound:read`), `GET /authorize` (code with PKCE S256; redirects to `/connect?request=…`, or back with `temporarily_unavailable` while 20 sign-ins of that app or 500 in all wait), `POST /token` (`authorization_code` or `refresh_token`; access token 3600 s, refresh token 30 days, replaced on use), `POST /revoke` (RFC 7009; the SDK's form needs `client_secret`, empty for a public client). Errors are the OAuth ones (`invalid_grant`, `invalid_client`, `invalid_redirect_uri`, `invalid_client_metadata`).
+**OAuth 2.1** (when `APP_BASE_URL` is https or loopback), served by the MCP SDK; a `client_id` may also be the https URL of a Client ID Metadata Document (no registration): `GET /.well-known/oauth-authorization-server` (metadata), `POST /register` (dynamic client registration, RFC 7591; scopes `outbound` and `outbound:read`), `GET /authorize` (code with PKCE S256; redirects to `/connect?request=…`, or back with `temporarily_unavailable` while 20 sign-ins of that app or 500 in all wait), `POST /token` (`authorization_code` or `refresh_token`; access token 3600 s, refresh token 30 days, replaced on use), `POST /revoke` (RFC 7009; the SDK's form needs `client_secret`, empty for a public client). Errors are the OAuth ones (`invalid_grant`, `invalid_client`, `invalid_redirect_uri`, `invalid_client_metadata`).
 
 The consent page's API acts on the signed-in person's own account (no workspace, no permission; listed as open in `tests/api/test_permissions.py`):
 

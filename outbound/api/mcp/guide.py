@@ -117,6 +117,14 @@ discovery found, with its verdict: `accepted` (became a lead), `rejected` (does 
 `already_lead`, `over_limit` (fits, next run), `unresolved` (fits, no website yet),
 `unscreened` (checked next run).
 
+## The engine
+Each workspace's engine does its work by itself: research, writing, retries and discovery.
+`outbound_get_overview` → `engine` says whether it runs. When `running` is false it was stopped
+by a workspace admin (`stopped_by: workspace`) or by Outbound's staff (`platform`): nothing moves
+by itself, but a run a person starts in the web app still runs, and mailbox upkeep (opt-outs,
+bounces, the Sent sync) goes on. Starting or stopping it is done in the web app
+(`outbound_web_app_only` with `start_or_stop_engine`). If leads are not moving, check this first.
+
 ## AI credits
 Each workspace has a monthly allowance by plan (Free, Starter, Pro) plus grants. Research,
 writing and finding email addresses use credits. When they run out, leads wait (`outbound_get_usage`

@@ -46,6 +46,7 @@ from outbound.domain.enums import (
     DirectoryTarget,
     EmailStatus,
     EmploymentStatus,
+    EngineStop,
     EntityType,
     FailureKind,
     FlagStatus,
@@ -120,6 +121,11 @@ class WorkspaceRow(Identified, Base):
     settings: Mapped[dict[str, Any]] = mapped_column(Json)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
+    # The engine (its automatic work) is stopped, and by whom; null: it runs (0037). Runs a
+    # person starts still run, and so does the mailbox upkeep.
+    engine_stop: Mapped[EngineStop | None] = mapped_column(enum_type(EngineStop, "engine_stop"))
+    engine_stopped_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    engine_stopped_by: Mapped[str | None] = mapped_column(String(36))  # a user id
 
 
 class CampaignRow(Mutable, Base):

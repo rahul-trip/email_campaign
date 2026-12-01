@@ -236,9 +236,19 @@ class Worker:
             )
             self._continue(workspace_id, report)
 
+    def _stopped(self, workspace_id: str) -> bool:
+        """Whether the workspace's engine is stopped: no automatic work, upkeep only."""
+        with self._container.uow(workspace_id) as uow:
+            workspace = uow.own_workspace.get()
+        return workspace is not None and workspace.engine_stop is not None
+
     def _tick(self, workspace_id: str) -> bool:
         try:
             pipeline = self._assemble(workspace_id)
+            if self._stopped(workspace_id):
+                pipeline.tick.upkeep()
+                log.info("tick_upkeep_only", workspace_id=workspace_id, reason="engine stopped")
+                return True
             self._queue_discovery(workspace_id, pipeline)
             report = pipeline.tick.run(limit=self._tick_limit, skip_idle=True)
             self._notify(workspace_id, lambda n: n.after_tick(workspace_id, report))
@@ -254,6 +264,9 @@ class Worker:
     def _pipeline_if_due(self, workspace_id: str) -> bool:
         """The light check: one cheap query, and a pipeline run only if a lead is due."""
         with self._container.uow(workspace_id) as uow:
+            workspace = uow.own_workspace.get()
+            if workspace is not None and workspace.engine_stop is not None:
+                return False  # stopped: only runs a person starts move leads
             due = uow.companies.any_due(list(STAGE_INPUT_STATUS.values()), self._now())
         if not due:
             return False

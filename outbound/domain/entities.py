@@ -22,6 +22,7 @@ from outbound.domain.enums import (
     ContactSource,
     ContactStatus,
     EmailStatus,
+    EngineStop,
     EntityType,
     FailureKind,
     HoldReason,
@@ -226,6 +227,9 @@ class Workspace:
     deletion_due_at: datetime | None = None
     created_at: datetime | None = None
     join_code: str | None = None  # what a person types to ask to join; shared by the team
+    engine_stop: EngineStop | None = None  # who stopped its automatic work; None: it runs
+    engine_stopped_at: datetime | None = None
+    engine_stopped_by: str | None = None  # the user who stopped it
 
 
 @dataclass(frozen=True)

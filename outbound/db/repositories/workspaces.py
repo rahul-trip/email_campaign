@@ -22,6 +22,7 @@ from outbound.domain.entities import Campaign, Workspace
 from outbound.domain.enums import (
     CampaignStatus,
     CredentialPurpose,
+    EngineStop,
     MailboxGateway,
     MailboxStatus,
     WorkspaceStatus,
@@ -133,6 +134,15 @@ class WorkspaceRepository:
         row = self._session.get(WorkspaceRow, workspace_id)
         return snapshot(row, Workspace) if row else None
 
+    def set_engine(
+        self, workspace_id: str, stop: EngineStop | None, *, by: str | None
+    ) -> Workspace:
+        """Stop or start any workspace's automatic work (the platform's staff)."""
+        row = self._session.get(WorkspaceRow, workspace_id)
+        if row is None:
+            raise LookupError(workspace_id)
+        return _set_engine(self._session, row, stop, by)
+
     def set_sender_profile(self, workspace_id: str, profile: dict[str, Any]) -> Workspace:
         row = self._session.get(WorkspaceRow, workspace_id)
         if row is None:
@@ -162,6 +172,16 @@ class WorkspaceRepository:
         return list(self._session.scalars(stmt))
 
 
+def _set_engine(
+    session: Session, row: WorkspaceRow, stop: EngineStop | None, by: str | None
+) -> Workspace:
+    row.engine_stop = stop
+    row.engine_stopped_at = utcnow() if stop else None
+    row.engine_stopped_by = by if stop else None
+    session.flush()
+    return snapshot(row, Workspace)
+
+
 class OwnWorkspaceRepository:
     """The one workspace a tenant unit of work belongs to: its own row, nothing else."""
 
@@ -184,6 +204,10 @@ class OwnWorkspaceRepository:
         row.settings = settings
         self._session.flush()
         return snapshot(row, Workspace)
+
+    def set_engine(self, stop: EngineStop | None, *, by: str | None) -> Workspace:
+        """Stop (``stop`` says by whom) or start this workspace's automatic work."""
+        return _set_engine(self._session, self._required(), stop, by)
 
     def _own(self) -> WorkspaceRow | None:
         stmt = select(WorkspaceRow).where(WorkspaceRow.id == self._workspace_id)
