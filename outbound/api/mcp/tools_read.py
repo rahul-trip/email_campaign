@@ -409,7 +409,7 @@ def register(server: MCPServer, access: Access) -> None:
             found = dump(review_routes.show(message_id, svc))
             return shape(found, _noise(response_format, listing=False))  # type: ignore[no-any-return]
 
-    @tool(server, READ_ONLY)
+    @tool(server, READ_ONLY, app=True)
     def list_linkedin_messages(
         workspace: WorkspaceArg = None,
         state: LinkedInState = LinkedInState.DRAFTED,
@@ -427,28 +427,36 @@ def register(server: MCPServer, access: Access) -> None:
     ) -> Page:
         """LinkedIn connection notes and follow-up messages in one state (drafted, sent or
         skipped), with the person, their profile link and their company."""
-        with access.call("list_linkedin_messages", workspace) as svc:
+        with access.open("list_linkedin_messages", workspace) as opened:
+            svc = opened.svc
             page = linkedin_routes.drafts(
                 svc, state=state, hot=hot, q=query, min_fit=min_fit, no_email=no_email,
                 country=country.upper() if country else None, sort=sort, direction=direction,
                 limit=limit, offset=offset,
             )  # fmt: skip
-            return _paged(dump(page.items), page.total, limit, offset)
+            rows = dump(page.items)
+            for row in rows:  # the lead each message is about, in the web app
+                row["web_url"] = opened.link(f"/leads/{quote(row['item']['company_id'])}")
+            return _paged(rows, page.total, limit, offset)
 
-    @tool(server, READ_ONLY)
+    @tool(server, READ_ONLY, app=True)
     def list_runs(workspace: WorkspaceArg = None, limit: Limit = 25, offset: Offset = 0) -> Page:
         """Recent runs, newest first: discovery runs that look for new companies and pipeline
         runs that research leads and write emails, with their status, counts and cost."""
-        with access.call("list_runs", workspace) as svc:
-            return _page(dump(run_routes.recent_runs(svc)), limit, offset)
+        with access.open("list_runs", workspace) as opened:
+            rows = dump(run_routes.recent_runs(opened.svc))
+            for row in rows:
+                row["web_url"] = opened.link(f"/runs/{quote(row['id'])}")
+            return _page(rows, limit, offset)
 
-    @tool(server, READ_ONLY)
+    @tool(server, READ_ONLY, app=True)
     def get_run(run_id: Id, workspace: WorkspaceArg = None) -> dict[str, Any]:
         """One run in detail: the run, the searches it made, and the first few of the leads it
         moved and of its vendor calls with their totals. outbound_list_run_leads and
         outbound_list_run_calls page through all of them; outbound_list_run_candidates lists
         what a discovery run found."""
-        with access.call("get_run", workspace) as svc:
+        with access.open("get_run", workspace) as opened:
+            svc = opened.svc
             leads = dump(run_routes.run_leads(run_id, svc))
             calls = dump(run_routes.run_calls(run_id, svc))
             return {
@@ -458,6 +466,7 @@ def register(server: MCPServer, access: Access) -> None:
                 "leads_total": len(leads),
                 "calls": calls[:RUN_PREVIEW],
                 "calls_total": len(calls),
+                "web_url": opened.link(f"/runs/{quote(run_id)}"),
             }
 
     @tool(server, READ_ONLY)
@@ -488,7 +497,7 @@ def register(server: MCPServer, access: Access) -> None:
         with access.call("list_run_candidates", workspace) as svc:
             return _page(dump(run_routes.run_candidates(run_id, svc)), limit, offset)
 
-    @tool(server, READ_ONLY)
+    @tool(server, READ_ONLY, app=True)
     def get_report(
         kind: Annotated[
             Literal["funnel", "cost", "daily", "quality", "sources", "fit", "discovery_plan"],
@@ -511,29 +520,35 @@ def register(server: MCPServer, access: Access) -> None:
         ] = None,
     ) -> dict[str, Any]:
         """One of the reports from the Reports page."""
-        with access.call("get_report", workspace) as svc:
+        with access.open("get_report", workspace) as opened:
+            svc = opened.svc
+            found: dict[str, Any]
             if kind == "funnel":
-                return dump(run_routes.funnel(svc, days=days or 30))  # type: ignore[no-any-return]
-            if kind == "cost":
-                return dump(run_routes.cost(svc, days=days or 30))  # type: ignore[no-any-return]
-            if kind == "daily":
-                return dump(run_routes.daily(svc, days=min(days or 14, 90)))  # type: ignore[no-any-return]
-            if kind == "quality":
-                return dump(run_routes.quality(svc))  # type: ignore[no-any-return]
-            if kind == "sources":
-                return {"items": dump(run_routes.sources(svc))}
-            if kind == "fit":
-                return dump(run_routes.fit(svc))  # type: ignore[no-any-return]
-            return dump(run_routes.discovery_plan(svc))  # type: ignore[no-any-return]
+                found = dump(run_routes.funnel(svc, days=days or 30))
+            elif kind == "cost":
+                found = dump(run_routes.cost(svc, days=days or 30))
+            elif kind == "daily":
+                found = dump(run_routes.daily(svc, days=min(days or 14, 90)))
+            elif kind == "quality":
+                found = dump(run_routes.quality(svc))
+            elif kind == "sources":
+                found = {"items": dump(run_routes.sources(svc))}
+            elif kind == "fit":
+                found = dump(run_routes.fit(svc))
+            else:
+                found = dump(run_routes.discovery_plan(svc))
+            # Which report this is (the card draws each its own way), and where it lives.
+            return {**found, "report": kind, "web_url": opened.link("/reports")}
 
-    @tool(server, READ_ONLY)
+    @tool(server, READ_ONLY, app=True)
     def get_usage(workspace: WorkspaceArg = None) -> dict[str, Any]:
         """AI credits: the plan, this period's allowance, used and left, grants, when credits
         renew, and the work waiting for credits (leads and imported targets)."""
-        with access.call("get_usage", workspace) as svc:
+        with access.open("get_usage", workspace) as opened:
             return {
-                "usage": dump(usage_routes.usage(svc)),
-                "waiting_targets": dump(target_routes.waiting(svc)),
+                "usage": dump(usage_routes.usage(opened.svc)),
+                "waiting_targets": dump(target_routes.waiting(opened.svc)),
+                "web_url": opened.link("/settings?tab=plan"),
             }
 
     @tool(server, READ_ONLY)

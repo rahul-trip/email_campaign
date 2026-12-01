@@ -52,9 +52,9 @@ theirs; nothing here reaches another customer.
 - **Refusals** come back as an error with a sentence for the person (not an admin there, access
   ended, the lead is not failed, no credits left). Relay it plainly; do not retry blindly.
 
-- **Cards:** in chat apps that show MCP Apps, the answers of `outbound_get_overview`,
-  `outbound_search_leads`, `outbound_get_lead` and `outbound_list_review_queue` also appear as a
-  card the person can page through and open in the web app. Still answer in words: say what
+- **Cards:** in chat apps that show MCP Apps, the answers of the overview, leads, a lead, Review,
+  LinkedIn messages, runs, a run, AI credits and reports also appear as a card the person can
+  page through and open in the web app (and, for a LinkedIn message, mark sent). Still answer in words: say what
   matters in the data, and do not repeat every row the card already shows.
 
 Other topics: `concepts` (statuses, buckets, scores), `tools` (which tool for which question),

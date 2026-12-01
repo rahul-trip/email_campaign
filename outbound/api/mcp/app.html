@@ -8,8 +8,9 @@
   Outbound's MCP App (MCP Apps extension, io.modelcontextprotocol/ui, spec 2026-01-26).
 
   A chat app that supports MCP Apps renders this page in a sandboxed iframe when one of
-  outbound_get_overview, outbound_search_leads, outbound_get_lead or outbound_list_review_queue
-  answers, and passes the answer in with ui/notifications/tool-result. The page talks to the chat
+  outbound_get_overview, outbound_search_leads, outbound_get_lead, outbound_list_review_queue,
+  outbound_list_linkedin_messages, outbound_list_runs, outbound_get_run, outbound_get_usage or
+  outbound_get_report answers, and passes the answer in with ui/notifications/tool-result. The page talks to the chat
   app only through JSON-RPC over postMessage: ui/initialize, then tool results; tools/call to page
   through a list; ui/open-link to open the web app; ui/message to ask the chat a question;
   ui/notifications/size-changed so the frame fits. It loads nothing from the network.
@@ -57,6 +58,14 @@ button:hover { border-color: var(--muted); }
 button:disabled { opacity: .5; cursor: default; }
 .empty { color: var(--muted); padding: 12px; }
 .err { color: var(--bad); margin-top: 8px; }
+.bar { height: 8px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.chart { display: flex; align-items: flex-end; gap: 3px; height: 70px; margin-top: 6px; }
+.chart i { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 2px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td, th { text-align: left; padding: 5px 8px; border-top: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 500; border-top: 0; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 ul.plain { margin: 4px 0 0; padding-left: 18px; }
 </style>
 </head>
@@ -140,7 +149,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       if (key === "onclick") node.addEventListener("click", value);
       else node.setAttribute(key, value === true ? "" : String(value));
     }
-    for (const child of children.flat()) {
+    for (const child of children.flat(Infinity)) {
       if (child === null || child === undefined || child === false) continue;
       node.append(child instanceof Node ? child : document.createTextNode(String(child)));
     }
@@ -183,10 +192,16 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       return;
     }
     const name = (toolName || "").replace(/^outbound_/, "");
+    const first = Array.isArray(data.items) ? data.items[0] : null;
     const view =
+      name === "get_report" || data.report ? report :
+      name === "get_usage" || data.usage ? usage :
+      name === "get_run" || data.run ? run :
       name === "get_overview" || data.status ? overview :
       name === "get_lead" || data.lead ? lead :
-      name === "list_review_queue" || (Array.isArray(data.items) && data.items[0] && data.items[0].message) ? review :
+      name === "list_review_queue" || (first && first.message) ? review :
+      name === "list_linkedin_messages" || (first && first.item && "note" in first.item) ? linkedin :
+      name === "list_runs" || (first && "kind" in first && "credits_milli" in first) ? runs :
       Array.isArray(data.items) ? leads : null;
     root.replaceChildren(view ? view(data) : el("p", { class: "empty" }, "Nothing to show here."));
   }
@@ -279,6 +294,152 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         el("div", { class: "row spread" }, el("span", {}, m.note || ""), pill(words(m.state))))))] : null,
       el("div", { class: "row", style: "margin-top:12px" },
         el("button", { onclick: () => ask("Why is " + company(c) + " at this stage, and what happens next? (company_id " + c.id + ")") }, "What happens next?")));
+  }
+
+  // ---------------------------------------------------------------- more views
+
+  const credits = (milli) => (milli === null || milli === undefined ? "unlimited" : (Math.round(milli / 100) / 10).toLocaleString());
+  const when = (iso) => (iso ? new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+  const percent = (share) => (share === null || share === undefined ? "–" : Math.round(share * 100) + "%");
+  const bar = (part, whole) => el("div", { class: "bar" }, el("i", { style: "width:" + (whole ? Math.min(100, Math.round((part / whole) * 100)) : 0) + "%" }));
+  const RUN = { queued: "", running: "", succeeded: "good", failed: "bad", cancelled: "" };
+  const LINKEDIN = { drafted: ["To send", "warn"], sent: ["Sent", "good"], skipped: ["Skipped", ""] };
+
+  function linkedin(page) {
+    const items = page.items || [];
+    return el("div", {},
+      el("div", { class: "row spread" }, el("h1", {}, "LinkedIn messages"), el("span", { class: "sub" }, range(page))),
+      el("div", { class: "sub" }, "Send them yourself on LinkedIn; nothing is sent from Outbound."),
+      items.length ? el("div", { class: "list", style: "margin-top:8px" }, items.map((r) => {
+        const m = r.item || {};
+        const [label, tone] = LINKEDIN[m.state] || [words(m.state), ""];
+        const state = pill(label, tone);
+        const message = el("div", { class: "body" }, m.message || "");
+        const done = el("div", { class: "sub" });
+        const mark = m.state === "drafted" && canCall() ? el("button", { onclick: async (e) => {
+          e.target.disabled = true;
+          try {
+            const result = await request("tools/call", { name: "outbound_mark_linkedin_sent", arguments: { linkedin_id: m.id, ...(toolArgs.workspace ? { workspace: toolArgs.workspace } : {}) } });
+            if (result && !result.isError) {
+              state.replaceWith(pill("Sent", "good"));
+              e.target.remove();
+              done.textContent = result.structuredContent && result.structuredContent.email_held ? "Marked sent. The email to this company now waits." : "Marked sent.";
+            } else {
+              e.target.disabled = false;
+              done.textContent = ((result && result.content) || []).map((c) => c.text || "").join(" ") || "Could not mark it sent.";
+            }
+          } catch (error) { e.target.disabled = false; done.textContent = error.message; }
+        } }, "Mark sent") : null;
+        return el("div", { class: "item" },
+          el("div", { class: "row spread" },
+            el("div", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, (r.title ? r.title + " · " : "") + (r.company_name || r.domain || ""))),
+            el("div", { class: "row" }, fit(r.fit_score), state)),
+          m.note ? el("div", { style: "margin-top:4px" }, el("span", { class: "sub" }, "Note: "), m.note) : null,
+          message,
+          el("div", { class: "row", style: "margin-top:6px" },
+            el("button", { onclick: (e) => { message.classList.toggle("open"); e.target.textContent = message.classList.contains("open") ? "Show less" : "Show all"; } }, "Show all"),
+            linkButton("LinkedIn profile", r.profile), linkButton("Open lead", r.web_url), mark),
+          done);
+      })) : el("p", { class: "empty" }, "No messages here."),
+      pager(page, "outbound_list_linkedin_messages", linkedin));
+  }
+
+  function runs(page) {
+    const items = page.items || [];
+    return el("div", {},
+      el("div", { class: "row spread" }, el("h1", {}, "Runs"), el("span", { class: "sub" }, range(page))),
+      items.length ? el("div", { class: "list" }, items.map((r) => {
+        const mode = r.params && r.params.mode;
+        const counts = r.counts && typeof r.counts === "object" ? Object.entries(r.counts).filter(([, v]) => typeof v === "number").slice(0, 4) : [];
+        return el("div", { class: "item" },
+          el("div", { class: "row spread" },
+            el("div", {}, el("span", { class: "name" }, mode === "discovery" ? "Discovery" : mode === "mixed" ? "Discovery and leads" : words(r.kind) === "pipeline" ? "Leads" : words(r.kind)), " ", el("span", { class: "sub" }, when(r.created_at))),
+            el("div", { class: "row" }, pill(words(r.status), RUN[r.status] || ""), pill(credits(r.credits_milli) + " credits"))),
+          counts.length ? el("div", { class: "sub" }, counts.map(([k, v]) => words(k) + " " + v).join(" · ")) : null,
+          el("div", { class: "row", style: "margin-top:6px" }, linkButton("Open", r.web_url),
+            el("button", { onclick: () => ask("What did the run of " + when(r.created_at) + " do? (run_id " + r.id + ")") }, "Ask about it")));
+      })) : el("p", { class: "empty" }, "No runs yet."),
+      pager(page, "outbound_list_runs", runs));
+  }
+
+  function run(data) {
+    const r = data.run || {};
+    const searches = data.searches || [], moved = data.leads || [], calls = data.calls || [];
+    return el("div", {},
+      el("div", { class: "row spread" },
+        el("div", {}, el("h1", {}, "Run of " + when(r.created_at)), el("div", { class: "sub" }, words(r.kind) + (r.params && r.params.mode ? " · " + words(r.params.mode) : ""))),
+        el("div", { class: "row" }, pill(words(r.status), RUN[r.status] || ""), pill(credits(r.credits_milli) + " credits"), linkButton("Open", data.web_url))),
+      searches.length ? [el("h2", {}, "Searches"), el("table", {}, el("tr", {}, el("th", {}, "Where"), el("th", {}, "Looked for"), el("th", { class: "n" }, "New leads")),
+        searches.map((q) => el("tr", {}, el("td", {}, words(q.source)), el("td", {}, q.query || q.angle || ""), el("td", { class: "n" }, q.new_leads))))] : null,
+      el("h2", {}, "Leads (" + (data.leads_total || 0) + ")"),
+      moved.length ? el("div", { class: "list" }, moved.map((l) => el("div", { class: "item row spread" },
+        el("span", {}, l.name || l.domain), el("div", { class: "row" }, status(l.status), l.outcome ? pill(words(l.outcome)) : null)))) : el("p", { class: "empty" }, "It moved no leads."),
+      calls.length ? [el("h2", {}, "Spent (" + (data.calls_total || 0) + " kinds of call)"), el("table", {}, el("tr", {}, el("th", {}, "Vendor"), el("th", { class: "n" }, "Calls"), el("th", { class: "n" }, "Credits")),
+        calls.map((c) => el("tr", {}, el("td", {}, words(c.provider) + " · " + words(c.operation)), el("td", { class: "n" }, c.calls), el("td", { class: "n" }, credits(c.credits_milli)))))] : null,
+      (data.leads_total || 0) > moved.length ? el("div", { class: "row", style: "margin-top:10px" },
+        el("button", { onclick: () => ask("List every lead the run " + r.id + " moved, held or failed.") }, "Show all its leads")) : null);
+  }
+
+  function usage(data) {
+    const u = data.usage || {}, c = u.credits || {};
+    const used = (c.used_milli || 0) / 1000;
+    const waiting = Object.entries(u.waiting_leads || {}).filter(([, n]) => n);
+    const targets = (data.waiting_targets || []).length;
+    return el("div", {},
+      el("div", { class: "row spread" },
+        el("div", {}, el("h1", {}, "AI credits"), el("div", { class: "sub" }, (u.plan_name || "") + " plan · renews " + (u.period_end ? new Date(u.period_end).toLocaleDateString() : ""))),
+        linkButton("Open plan", data.web_url)),
+      el("div", { class: "tiles" },
+        tile(credits(c.used_milli), "used this period"),
+        tile(c.remaining_milli === null || c.remaining_milli === undefined ? "∞" : credits(c.remaining_milli), "left"),
+        tile(c.allowance === null || c.allowance === undefined ? "∞" : c.allowance, "allowance" + (c.granted ? " (" + c.granted + " granted)" : ""))),
+      c.allowance ? el("div", { style: "margin-top:10px" }, bar(used, c.allowance)) : null,
+      u.access && u.access !== "full" ? el("p", { class: "err" }, u.access === "read_only" ? "Access has ended: the workspace is read-only." : "The workspace is locked.") : null,
+      waiting.length || targets ? [el("h2", {}, "Waiting for credits"), el("ul", { class: "plain" },
+        waiting.map(([step, n]) => el("li", {}, n + " lead" + (n === 1 ? "" : "s") + " at " + words(step))),
+        targets ? el("li", {}, targets + " imported target" + (targets === 1 ? "" : "s")) : null)] : null);
+  }
+
+  const REPORT_TITLE = { funnel: "What became of the companies found", cost: "What was spent", daily: "Day by day", quality: "Email quality", sources: "Where good leads come from", fit: "How well leads fit", discovery_plan: "The next discovery run" };
+
+  function report(data) {
+    const kind = data.report || toolArgs.kind;
+    const head = el("div", { class: "row spread" }, el("h1", {}, REPORT_TITLE[kind] || "Report"), linkButton("Open Reports", data.web_url));
+    const body = {
+      funnel: () => [
+        el("div", { class: "tiles" }, tile(data.named || 0, "named"), tile(data.judged || 0, "judged"), tile(data.leads || 0, "became leads")),
+        el("div", { class: "sub", style: "margin-top:8px" }, "Last " + data.days + " days · " + percent(data.lead_share) + " of named companies became leads"),
+        table("Verdict", data.verdicts), table("Where they are now", data.outcomes)],
+      cost: () => [
+        el("div", { class: "tiles" }, tile(credits(data.total), "credits used"), tile(data.prospects || 0, "leads"), tile(credits(data.per_prospect), "per lead")),
+        table("By vendor", data.by_provider, credits)],
+      daily: () => {
+        const days = data.days || [], top = Math.max(1, ...days.map((d) => d.leads || 0));
+        return [el("div", { class: "sub" }, "New leads a day" + (data.review_streak ? " · review streak " + data.review_streak + " days" : "")),
+          el("div", { class: "chart" }, days.map((d) => el("i", { title: d.day + ": " + d.leads, style: "height:" + Math.round(((d.leads || 0) / top) * 100) + "%" }))),
+          el("table", {}, el("tr", {}, el("th", {}, "Day"), el("th", { class: "n" }, "Leads"), el("th", { class: "n" }, "Approved"), el("th", { class: "n" }, "Sent")),
+            days.slice(-7).map((d) => el("tr", {}, el("td", {}, d.day), el("td", { class: "n" }, d.leads), el("td", { class: "n" }, d.approved), el("td", { class: "n" }, d.sent))))];
+      },
+      quality: () => [el("div", { class: "tiles" }, tile(data.written || 0, "emails written"), tile(percent(data.unedited_share), "sent unedited"), tile(percent(data.flag_rate), "flagged")), table("Holds", data.holds)],
+      sources: () => [el("table", {}, el("tr", {}, el("th", {}, "Source"), el("th", { class: "n" }, "Found"), el("th", { class: "n" }, "Leads"), el("th", { class: "n" }, "Fit"), el("th", { class: "n" }, "Rate")),
+        (data.items || []).map((x) => el("tr", {}, el("td", {}, words(x.source)), el("td", { class: "n" }, x.found), el("td", { class: "n" }, x.leads), el("td", { class: "n" }, x.qualified), el("td", { class: "n" }, percent(x.rate)))))],
+      fit: () => {
+        const bands = data.bands || [], top = Math.max(1, ...bands.map((b) => b.count || 0));
+        return [el("div", { class: "sub" }, (data.campaign ? data.campaign + " · " : "") + data.scored + " scored, minimum " + (data.min_fit_score ?? "–")),
+          el("div", { class: "chart" }, bands.map((b) => el("i", { title: b.start + "–" + (b.start + 9) + ": " + b.count, style: "height:" + Math.round(((b.count || 0) / top) * 100) + "%" }))),
+          el("div", { class: "row spread sub" }, el("span", {}, "0"), el("span", {}, "100"))];
+      },
+      discovery_plan: () => [el("div", { class: "sub" }, data.campaign ? "For " + data.campaign : "No active campaign"),
+        el("table", {}, el("tr", {}, el("th", {}, "Source"), el("th", {}, "Asked?"), el("th", { class: "n" }, "Share")),
+          (data.sources || []).map((x) => el("tr", {}, el("td", {}, words(x.source)), el("td", {}, x.suited ? "yes" : x.why_not || "no"), el("td", { class: "n" }, percent(x.share)))))],
+    }[kind];
+    return el("div", {}, head, body ? body() : el("p", { class: "empty" }, "Nothing to show here."));
+  }
+
+  function table(title, counts, format) {
+    const rows = Object.entries(counts || {}).filter(([, n]) => n);
+    if (!rows.length) return null;
+    return [el("h2", {}, title), el("table", {}, rows.sort((a, b) => b[1] - a[1]).map(([k, n]) => el("tr", {}, el("td", {}, words(k)), el("td", { class: "n" }, format ? format(n) : n))))];
   }
 
   function range(page) {
