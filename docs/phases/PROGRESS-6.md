@@ -200,6 +200,8 @@ Chat apps (Claude, ChatGPT, Cursor, Claude Code) read a workspace admin's worksp
 
 **Sealed secrets and a read scope (branch `phase-6/mcp-secret-and-read-scope`, migration 0035):** a chat app's client secret is sealed with `SECRETS_KEYS`, bound to its client id, and opened only for the SDK's comparison (`OAuthService.client`); a secret stored in the clear before is sealed on next use. Scopes `outbound` and `outbound:read`: an app asking only to read gets a read-only sign-in (the consent box ticked and locked), the token's `scope` says which, and a refresh cannot widen it. More actions were left out on purpose: they would reverse decision 44.
 
+**Docs for chat models and full read parity (branch `phase-6/mcp-docs-and-parity`, no migration):** `get_guide` and resources `outbound://guide/<topic>` (`outbound/api/mcp/guide.py`: concepts, tool map, web app page map, recipes); shorter server instructions that point to it; every list answers `{items, total, offset, limit, next_offset}`; new tools `list_run_leads`, `list_run_calls`, `list_suppressions`, `get_integrations`; `search_leads` takes `hold_reason` and `campaign_id`; `get_lead` adds the shared-directory badge. `ROUTE_TOOLS` in `tests/api/test_mcp.py` maps every web app read route to a tool. Generated reference `docs/technical/api/mcp-reference.md` (`scripts/mcp_docs.py`, staleness test).
+
 **Open (live checks):** after a deploy, connect Claude Code with a personal token to the https address and ask for leads, a draft and credits; then add the server as a custom connector in Claude.ai and in ChatGPT, approve it on `/connect`, ask the same questions, and disconnect it in Settings.
 
 ## After the alpha

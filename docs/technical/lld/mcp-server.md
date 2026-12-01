@@ -90,24 +90,33 @@ A failure becomes a message the model can relay (`access.py::_explain`): the sam
 
 ### The tools
 
-Each tool calls the web app's route function for the same thing and returns its response model as JSON, so the two cannot disagree; a test compares several of them with the REST answers. Every read tool is marked read-only and idempotent.
+Each tool calls the web app's route function for the same thing and returns its response model as JSON, so the two cannot disagree; a test compares several of them with the REST answers. Every read tool is marked read-only and idempotent. The full generated reference, with every argument, is [mcp-reference.md](../api/mcp-reference.md) (`scripts/mcp_docs.py`; `tests/api/test_mcp_docs.py` fails while it is stale).
+
+**Everything the web app reads.** `tests/api/test_mcp.py::ROUTE_TOOLS` maps every read route a workspace's web app calls to the tool that answers the same question; a new read route fails `test_every_read_route_of_the_web_app_has_a_tool` until it has one, or a reason in `NO_TOOL` (today the sender-profile template and the mailbox connection options).
+
+**Paging.** Every list answers `{items, total, offset, limit, next_offset}` (`tools_read._paged`); `next_offset` is null on the last page, so a model reads a whole list by following it. Lists the routes return whole (Review, notifications, runs, a run's leads, calls and candidates, suppressions) are paged in the tool; `search_leads` and `list_linkedin_messages` page in the database. `limit` is 1–100.
+
+**The guide.** `get_guide(topic)` and the resources `outbound://guide/<topic>` (`outbound/api/mcp/guide.py`) give the model what the data means (statuses, buckets, hold reasons, failure kinds, fit score, credits), which tool answers which question, each web app page's tools, and recipes for common requests. The server's instructions point to it. `test_the_guide_names_only_tools_that_exist_and_every_tool` keeps it true to the tool list.
 
 | Tool | What it returns | Route functions |
 |---|---|---|
 | `list_workspaces` | Workspaces the person is an admin of | `IdentityService.workspaces_of` |
 | `get_overview` | Counts by stage and bucket, Review, setup, automatic discovery | `runs.status`, `setup.setup`, `runs.auto_discovery` |
-| `search_leads` | Filtered, sorted, paged leads with summaries | `leads.companies` |
-| `get_lead` | One lead: company, research, fit, people, emails, messages, notes, LinkedIn | `leads.company`, `linkedin.company_drafts` |
+| `search_leads` | Leads filtered by words, status, hold reason, campaign, bucket, hot, fit, source, country, waiting for credits; sorted; paged; with summaries | `leads.companies` |
+| `get_lead` | One lead: company, research, fit, people, emails, messages, notes, LinkedIn, shared-directory badge | `leads.company`, `linkedin.company_drafts`, `leads.directory_badge` |
 | `get_lead_activity` | Journey, timeline, email search calls | `leads.journey`, `timeline`, `waterfall` |
 | `list_review_queue`, `get_draft` | Emails waiting in Review; one with its history | `review.queue`, `review.show` |
 | `list_linkedin_messages` | LinkedIn messages in a state | `linkedin.drafts` |
-| `list_runs`, `get_run`, `list_run_candidates` | Runs; one run's leads, searches and calls (100 each); its candidates | `runs.*` |
+| `list_runs`, `get_run`, `list_run_leads`, `list_run_calls`, `list_run_candidates` | Runs; one run with its searches and the first ten leads and calls; all its leads, calls and candidates, paged | `runs.*` |
 | `get_report` | funnel, cost, daily, quality, sources, fit or discovery plan | `runs.*` reports |
 | `get_usage` | AI credits and waiting work | `usage.usage`, `targets.waiting` |
 | `list_campaigns`, `get_sender_profile`, `get_workspace_settings` | Campaigns and briefs, sender, settings and country policies | `settings.*` |
 | `list_mailboxes` | Mailboxes and health, never a secret | `mailboxes.all_mailboxes` |
 | `get_team` | People, invitations, requests; **not** the join code | `team.team_view` |
-| `list_notifications` | The person's notifications in that workspace | `IdentityService.notifications` |
+| `list_notifications` | The person's notifications in that workspace, paged, with the unread count | `IdentityService.notifications` |
+| `list_suppressions` | The do-not-contact list (Compliance), newest first, by kind; fingerprints only | `settings.suppressions` |
+| `get_integrations` | Webhook address and whether it has a secret; the caller's personal tokens and connected apps (never a token) | `integrations.webhook_info`, `IdentityService.api_tokens`, `OAuthService.apps` |
+| `get_guide` | The guide (topics `start`, `concepts`, `tools`, `recipes`, `pages`) | `guide.TOPICS` |
 | `web_app_only` | For a request no tool does (approve, edit or send an email, settings, team, deleting a lead…): `done: false`, why it is web-only, and `web_url` to the page (a lead's or draft's own page when its id is given). Changes nothing | `tools_read.WEB_ONLY` |
 
 **Actions** (`tools_write.py`, permission `LEADS_WRITE`, not read-only, never destructive; each answer carries `web_url`):
@@ -161,7 +170,6 @@ See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead 
 - The SDK's `/revoke` form requires a `client_secret` field even from a public client (it may be empty).
 - Connecting from Claude.ai and ChatGPT is checked only against the deployed https address (PROGRESS-6).
 - Failed token attempts are not throttled per address (a token is 256 random bits).
-- `get_run` returns at most 100 of a run's leads and calls, with their totals.
 - Targets added from a chat are recorded as added in the web app (`import_batches.source = 'ui'`); the actor (`user:<id>`) names the person.
 
 ## Planned
@@ -170,4 +178,4 @@ See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead 
 
 ## How to refresh this page
 
-Read `outbound/api/mcp/` and `tests/api/test_mcp.py`; list the tools with `uv run python -c "…"` or by calling `tools/list`; update the tool table and the invariants.
+Read `outbound/api/mcp/` and the tests; run `uv run python -m scripts.mcp_docs` to regenerate the reference; update the tool table, the guide (`guide.py`) and `ROUTE_TOOLS` when a tool or a read route changes.

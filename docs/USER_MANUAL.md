@@ -421,7 +421,7 @@ Adding and retrying use AI credits, as they do here. Everything else (approving,
 1. Go to **Settings → Integrations**. The *Chat apps (MCP)* card shows the server address.
 2. Give a token a name (which app or computer it is for), choose how long it lasts (30 days, 90 days, a year, or until you revoke it), tick **Read only** if the app should only read, and press **Make a token**.
 3. Copy the token now: it is shown once. The card also shows the line to paste into Claude Code and the JSON for Cursor, VS Code and other apps that take a configuration file.
-4. Ask your chat app a question. With more than one workspace, it asks which, or name it ("in acme…").
+4. Ask your chat app a question. With more than one workspace, it asks which, or name it ("in acme…"). Anything you can see or list on a page here, it can read and page through: leads with every filter, Review, LinkedIn ready, Failed leads, runs and what they found, reports, credits, campaigns, settings, mailboxes, the team, notifications, the do-not-contact list and Integrations. The server also gives the app a short guide to what statuses, scores and credits mean, so it can answer "why did this lead stop?" in plain words.
 
 A token is yours, not the workspace's. It reaches every workspace you are an **admin** of, and stops reaching one as soon as you stop being its admin. Members cannot make tokens, and a token never opens a workspace where you are only a member. Revoke a token on the same card; the app is refused from its next question. Changing or resetting your password revokes all your tokens, and so does a platform admin signing you out everywhere or disabling your account.
 

@@ -82,6 +82,7 @@ One page per module, all from the same [template](_templates/lld.md).
 | [data/data-lifecycle.md](data/data-lifecycle.md) | E | How a record is created, changed, kept and erased |
 | [data/migrations.md](data/migrations.md) | R | How the schema changes, and the log of every migration |
 | [api/api-reference.md](api/api-reference.md) | R | Every endpoint |
+| [api/mcp-reference.md](api/mcp-reference.md) | R | The MCP server: instructions, every tool and argument, the guide (generated) |
 | [api/api-conventions.md](api/api-conventions.md) | R | Auth, CSRF, errors, concurrency, versioning |
 | [api/webhook-integration.md](api/webhook-integration.md) | H | Sending targets in from another system |
 | [integrations/README.md](integrations/README.md) | R | Every vendor and platform, with cost, cache and retry behaviour |

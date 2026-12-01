@@ -34,6 +34,7 @@ from outbound.domain.state_machines import IllegalTransition
 from outbound.logging import bind, get_logger
 from outbound.services.identity import CurrentUser, IdentityService
 from outbound.services.leads import LeadError
+from outbound.services.oauth import OAuthService
 from outbound.services.resume import NoCredits
 from outbound.services.review import ReviewError
 from outbound.services.settings import SettingsError
@@ -92,6 +93,12 @@ class Access:
     def identity(self) -> IdentityService:
         service: IdentityService = self._app.state.identity
         return service
+
+    @property
+    def oauth(self) -> OAuthService | None:
+        """OAuth sign-in, when it is on (an https address)."""
+        found: OAuthService | None = getattr(self._app.state, "oauth", None)
+        return found
 
     def caller(self) -> CurrentUser:
         token = get_access_token()
