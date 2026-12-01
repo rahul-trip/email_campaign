@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from outbound.db.errors import NotFound
 from outbound.db.models import (
+    ApiTokenRow,
     AuditRow,
     AuthTokenRow,
     JoinRequestRow,
@@ -29,6 +30,7 @@ from outbound.db.repositories.base import snapshot
 from outbound.db.session import bind_workspace
 from outbound.db.types import utcnow
 from outbound.domain.entities import (
+    ApiToken,
     AuthToken,
     JoinRequest,
     LoginSession,
@@ -37,6 +39,7 @@ from outbound.domain.entities import (
     User,
 )
 from outbound.domain.enums import (
+    ApiTokenKind,
     AuthTokenPurpose,
     JoinRequestStatus,
     MembershipRole,
@@ -359,6 +362,82 @@ class SessionRepository:
             self._session.flush()
 
 
+class ApiTokenRepository:
+    """Bearer tokens for the MCP server (``api_tokens``). Every query names the person."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def create(
+        self, user_id: str, kind: ApiTokenKind, token_hash: str, *, name: str, last4: str,
+        expires_at: datetime | None = None, client_id: str | None = None,
+    ) -> ApiToken:  # fmt: skip
+        row = ApiTokenRow(
+            user_id=user_id,
+            kind=kind,
+            name=name.strip()[:100],
+            token_hash=token_hash,
+            last4=last4,
+            expires_at=expires_at,
+            client_id=client_id,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return snapshot(row, ApiToken)
+
+    def with_user(self, token_hash: str) -> tuple[ApiToken, User] | None:
+        """The token and its person in one round trip (this runs on every MCP call)."""
+        found = self._session.execute(
+            select(ApiTokenRow, UserRow)
+            .join(UserRow, UserRow.id == ApiTokenRow.user_id)
+            .where(ApiTokenRow.token_hash == token_hash)
+        ).one_or_none()
+        if found is None:
+            return None
+        return snapshot(found[0], ApiToken), snapshot(found[1], User)
+
+    def live(self, user_id: str, kind: ApiTokenKind, now: datetime) -> list[ApiToken]:
+        """This person's tokens of one kind that still work, newest first."""
+        rows = self._session.scalars(
+            select(ApiTokenRow)
+            .where(
+                ApiTokenRow.user_id == user_id,
+                ApiTokenRow.kind == kind,
+                ApiTokenRow.revoked_at.is_(None),
+                (ApiTokenRow.expires_at.is_(None)) | (ApiTokenRow.expires_at > now),
+            )
+            .order_by(ApiTokenRow.created_at.desc())
+        )
+        return [snapshot(row, ApiToken) for row in rows]
+
+    def used(self, token_id: str, at: datetime) -> None:
+        self._session.execute(
+            update(ApiTokenRow).where(ApiTokenRow.id == token_id).values(last_used_at=at)
+        )
+
+    def revoke(self, user_id: str, token_id: str) -> ApiToken:
+        """Revoke one of this person's tokens. Someone else's is reported as not found."""
+        row = self._session.scalars(
+            select(ApiTokenRow).where(ApiTokenRow.id == token_id, ApiTokenRow.user_id == user_id)
+        ).one_or_none()
+        if row is None:
+            raise NotFound(f"token {token_id}")
+        if row.revoked_at is None:
+            row.revoked_at = utcnow()
+            self._session.flush()
+        return snapshot(row, ApiToken)
+
+    def revoke_for_user(self, user_id: str) -> int:
+        """Revoke every token this person has: after a password change, or a sign-out from
+        everywhere."""
+        result = self._session.execute(
+            update(ApiTokenRow)
+            .where(ApiTokenRow.user_id == user_id, ApiTokenRow.revoked_at.is_(None))
+            .values(revoked_at=utcnow())
+        )
+        return int(getattr(result, "rowcount", 0) or 0)
+
+
 class AuditRepository:
     """Append-only: the roles can insert and read it, never change it."""
 
@@ -621,6 +700,7 @@ class IdentityUnitOfWork:
         self.memberships = MembershipRepository(self.session)
         self.tokens = AuthTokenRepository(self.session)
         self.sessions = SessionRepository(self.session)
+        self.api_tokens = ApiTokenRepository(self.session)
         self.audit = AuditRepository(self.session)
         self.join_requests = JoinRequestRepository(self.session)
         self.notifications = NotificationRepository(self.session)

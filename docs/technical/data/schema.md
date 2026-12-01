@@ -257,6 +257,26 @@ CREATE TABLE sessions (                -- a signed-in browser; platform table, n
   data          JSON                  -- OAuth state while connecting a mailbox (Phase 6c)
 );
 
+CREATE TABLE api_tokens (              -- bearer tokens for the MCP server at /mcp (0032); platform table, no RLS
+  id            TEXT PRIMARY KEY,
+  user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind          TEXT NOT NULL CHECK (kind IN ('personal','oauth_access','oauth_refresh')),
+                  -- personal: made in Settings → Integrations; the oauth kinds are for chat apps
+                  -- connecting by OAuth (not issued yet)
+  name          TEXT NOT NULL,         -- what the person called it, up to 100 characters
+  token_hash    TEXT NOT NULL UNIQUE,  -- sha256 of the token; the token is shown once and never stored
+  last4         TEXT NOT NULL,         -- its last four characters, to tell tokens apart
+  client_id     TEXT,                  -- the chat app, for an OAuth token
+  created_at    TIMESTAMP NOT NULL,
+  expires_at    TIMESTAMP,             -- null: until revoked
+  last_used_at  TIMESTAMP,             -- written at most every five minutes
+  revoked_at    TIMESTAMP              -- set by the person, a password change or reset, a
+                                       -- disabled account, or staff signing them out everywhere
+);
+CREATE INDEX ix_api_tokens_user_id ON api_tokens (user_id);
+-- No workspace_id: a token names a person, and each MCP call reads their memberships to find
+-- the workspaces they are an admin of (outbound/api/mcp/access.py).
+
 CREATE TABLE notifications (           -- what a person should see in the app's bell, until read (0017); platform table, no RLS
   id            TEXT PRIMARY KEY,
   user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -677,7 +697,8 @@ ALTER TABLE companies ADD COLUMN skip_directory BOOLEAN NOT NULL DEFAULT false;
 All the SaaS tables planned above have since landed, each with its migration: identity
 (`users`, `memberships`, `auth_tokens`, `sessions`, `audit_log`, migration 0010, §5c below),
 mailboxes and credentials (0011), plans and usage (0012), platform vendor keys (0013), the
-lead directory (0014), plus two small additions (0015, 0016). The table is 35 rows now, not 17;
+lead directory (0014), plus two small additions (0015, 0016), and the MCP server's
+`api_tokens` (0032). The table is 40 rows now, not 17;
 the `outbound/db/models.py` module docstring still says "17 tables", which is stale.
 
 ## 5b. Row-level security and roles (migration 0009, Postgres only)

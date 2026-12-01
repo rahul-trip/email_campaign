@@ -26,7 +26,7 @@ router = APIRouter(prefix="/api/team", tags=["team"])
 Ids = Annotated[IdentityService, Depends(identity)]
 
 
-def _team(ids: IdentityService, workspace_id: str) -> TeamOut:
+def team_view(ids: IdentityService, workspace_id: str) -> TeamOut:
     team = ids.team(workspace_id)
     return TeamOut(
         members=[
@@ -61,7 +61,7 @@ def _team(ids: IdentityService, workspace_id: str) -> TeamOut:
 
 @router.get("", response_model=TeamOut)
 def team(ctx: Annotated[Tenant, Depends(require(P.TEAM_READ))], ids: Ids) -> TeamOut:
-    return _team(ids, ctx.workspace_id)
+    return team_view(ids, ctx.workspace_id)
 
 
 @router.post("/invitations", response_model=TeamOut, status_code=201)
@@ -72,7 +72,7 @@ def invite(
         ids.invite(ctx.workspace_id, body.email, MembershipRole(body.role), by=ctx.user.user.id)
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
-    return _team(ids, ctx.workspace_id)
+    return team_view(ids, ctx.workspace_id)
 
 
 @router.post("/invitations/{invitation_id}/resend", response_model=TeamOut)
@@ -83,7 +83,7 @@ def resend(
         ids.resend(ctx.workspace_id, invitation_id, by=ctx.user.user.id)
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
-    return _team(ids, ctx.workspace_id)
+    return team_view(ids, ctx.workspace_id)
 
 
 @router.delete("/invitations/{invitation_id}", response_model=TeamOut)
@@ -91,7 +91,7 @@ def revoke(
     invitation_id: str, ctx: Annotated[Tenant, Depends(require(P.TEAM_MANAGE))], ids: Ids
 ) -> TeamOut:
     ids.revoke_invite(ctx.workspace_id, invitation_id, by=ctx.user.user.id)
-    return _team(ids, ctx.workspace_id)
+    return team_view(ids, ctx.workspace_id)
 
 
 @router.patch("/members/{user_id}", response_model=TeamOut)
@@ -102,7 +102,7 @@ def set_role(
         ids.set_role(ctx.workspace_id, user_id, MembershipRole(body.role), by=ctx.user.user.id)
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
-    return _team(ids, ctx.workspace_id)
+    return team_view(ids, ctx.workspace_id)
 
 
 @router.delete("/members/{user_id}", response_model=TeamOut)
@@ -113,7 +113,7 @@ def remove(
         ids.remove(ctx.workspace_id, user_id, by=ctx.user.user.id)
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
-    return _team(ids, ctx.workspace_id)
+    return team_view(ids, ctx.workspace_id)
 
 
 @router.post("/join-requests/{request_id}/approve", response_model=TeamOut)
@@ -130,7 +130,7 @@ def approve(
         )  # fmt: skip
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
-    return _team(ids, ctx.workspace_id)
+    return team_view(ids, ctx.workspace_id)
 
 
 @router.post("/join-requests/{request_id}/reject", response_model=TeamOut)
@@ -141,7 +141,7 @@ def reject(
         ids.decide_join(ctx.workspace_id, request_id, approve=False, by=ctx.user.user.id)
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
-    return _team(ids, ctx.workspace_id)
+    return team_view(ids, ctx.workspace_id)
 
 
 @router.post("/join-code", response_model=JoinCodeOut)

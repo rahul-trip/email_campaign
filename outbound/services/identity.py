@@ -8,6 +8,7 @@ a row the server can revoke; the browser holds only a random token in an HTTP-on
 
 from __future__ import annotations
 
+import secrets
 import threading
 import time
 from collections import defaultdict, deque
@@ -22,6 +23,7 @@ from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.entities import (
+    ApiToken,
     AuthToken,
     JoinRequest,
     Membership,
@@ -30,6 +32,7 @@ from outbound.domain.entities import (
     Workspace,
 )
 from outbound.domain.enums import (
+    ApiTokenKind,
     AuthTokenPurpose,
     JoinRequestStatus,
     MembershipRole,
@@ -62,6 +65,10 @@ SEEN_EVERY = timedelta(minutes=5)  # how often last_seen_at is written
 JOIN_CODE_TRIES = 10  # wrong join codes one person may try in JOIN_CODE_WINDOW
 JOIN_CODE_WINDOW = timedelta(hours=1)
 MAX_WORKSPACE_ID = 64  # ids are 36 characters; a longer header names nothing
+# Marks an MCP token, so secret scanners and people can tell one. A prefix, not a secret.
+TOKEN_PREFIX = "outbound_"  # noqa: S105
+MAX_TOKENS = 20  # live personal tokens one person may hold
+MAX_TOKEN_DAYS = 365
 
 
 class IdentityError(Exception):
@@ -259,6 +266,77 @@ class IdentityService:
             ids.commit()
         return count
 
+    # ------------------------------------------------------------------ MCP tokens
+
+    def create_api_token(
+        self, current: CurrentUser, name: str, *, expires_in_days: int | None = None
+    ) -> tuple[str, ApiToken]:
+        """A personal token for a chat app (Claude Code, Cursor), shown to the person once."""
+        label = name.strip()
+        if not label or len(label) > 100:
+            raise IdentityError(422, "bad_name", "Give the token a name of up to 100 characters.")
+        if expires_in_days is not None and not 1 <= expires_in_days <= MAX_TOKEN_DAYS:
+            raise IdentityError(
+                422,
+                "bad_expiry",
+                f"A token may last from 1 to {MAX_TOKEN_DAYS} days, or never end.",
+            )
+        now = utcnow()
+        expires_at = now + timedelta(days=expires_in_days) if expires_in_days else None
+        token = TOKEN_PREFIX + secrets.token_urlsafe(32)
+        with self._identity() as ids:
+            if len(ids.api_tokens.live(current.user.id, ApiTokenKind.PERSONAL, now)) >= MAX_TOKENS:
+                raise IdentityError(
+                    409, "too_many_tokens", f"You have {MAX_TOKENS} tokens. Revoke one first."
+                )
+            made = ids.api_tokens.create(
+                current.user.id, ApiTokenKind.PERSONAL, hash_token(token),
+                name=label, last4=token[-4:], expires_at=expires_at,
+            )  # fmt: skip
+            ids.audit.record(
+                "api_token_created", actor_user_id=current.user.id, target_type="api_token",
+                target_id=made.id,
+            )  # fmt: skip
+            ids.commit()
+        log.info("api_token_created", token_id=made.id)
+        return token, made
+
+    def api_tokens(self, current: CurrentUser) -> list[ApiToken]:
+        with self._identity() as ids:
+            return ids.api_tokens.live(current.user.id, ApiTokenKind.PERSONAL, utcnow())
+
+    def revoke_api_token(self, current: CurrentUser, token_id: str) -> None:
+        with self._identity() as ids:
+            ids.api_tokens.revoke(current.user.id, token_id)
+            ids.audit.record(
+                "api_token_revoked", actor_user_id=current.user.id, target_type="api_token",
+                target_id=token_id,
+            )  # fmt: skip
+            ids.commit()
+
+    def authenticate_token(self, token: str | None) -> CurrentUser | None:
+        """The person behind an MCP bearer token, with their memberships read now; None if the
+        token is unknown, revoked or expired, or the account is disabled."""
+        if not token or not token.startswith(TOKEN_PREFIX) or len(token) > 200:
+            return None
+        now = utcnow()
+        with self._identity() as ids:
+            found = ids.api_tokens.with_user(hash_token(token))
+            if found is None:
+                return None
+            made, user = found
+            if made.kind is ApiTokenKind.OAUTH_REFRESH:  # renews a token; never a bearer itself
+                return None
+            if made.revoked_at is not None or (made.expires_at and made.expires_at <= now):
+                return None
+            if user.status is not UserStatus.ACTIVE:
+                return None
+            if made.last_used_at is None or now - made.last_used_at > SEEN_EVERY:
+                ids.api_tokens.used(made.id, now)
+                ids.commit()
+            memberships = tuple(ids.memberships.for_user(user.id))
+        return CurrentUser(user, f"token:{made.id}", memberships)
+
     def _open_session(
         self, user: User, *, ip: str | None = None, user_agent: str | None = None
     ) -> SignedIn:
@@ -283,6 +361,7 @@ class IdentityService:
                 raise IdentityError(400, "bad_credentials", "Your current password is not right.")
             ids.users.set_password(current.user.id, hash_password(new))
             ids.sessions.revoke_for_user(current.user.id, keep=current.session_id)
+            ids.api_tokens.revoke_for_user(current.user.id)  # chat apps must connect again
             ids.audit.record("password_changed", actor_user_id=current.user.id)
             ids.commit()
         self._send(current.user.email, "Your password was changed", _CHANGED)
@@ -342,6 +421,7 @@ class IdentityService:
             ids.users.set_password(user.id, hash_password(new))
             ids.tokens.use(found.id)
             ids.sessions.revoke_for_user(user.id)
+            ids.api_tokens.revoke_for_user(user.id)
             ids.audit.record("password_reset", actor_user_id=user.id)
             ids.commit()
         return self._open_session(user)

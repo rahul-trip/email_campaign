@@ -72,6 +72,7 @@ One page per module, all from the same [template](_templates/lld.md).
 | [lld/mailboxes-and-oauth.md](lld/mailboxes-and-oauth.md) | `outbound/providers/oauth.py`, `adapters/ms_graph.py`, `gmail_api.py`, `netguard.py` |
 | [lld/lead-directory.md](lld/lead-directory.md) | `outbound/domain/directory.py`, `outbound/services/directory.py` |
 | [lld/inbox-and-opt-outs.md](lld/inbox-and-opt-outs.md) | `outbound/domain/inbox.py`, `outbound/services/inbox.py` |
+| [lld/mcp-server.md](lld/mcp-server.md) | `outbound/api/mcp/`, `api_tokens` (migration 0032) |
 
 ### Data, API and integrations
 

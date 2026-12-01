@@ -175,3 +175,22 @@ test("an admin turns the intake webhook on and sees the secret once", async ({ p
   await expect(page.getByText("whsec_")).toHaveCount(0);
   await expect(page.getByText("A secret is set.")).toBeVisible();
 });
+
+test("an admin makes a token for a chat app, sees it once, and revokes it", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/w/default/settings?tab=integrations");
+  await expect(page.getByText("Chat apps (MCP)")).toBeVisible();
+  await expect(page.getByText(/\/mcp$/).first()).toBeVisible();
+  const name = unique("laptop");
+  await page.getByLabel("Name").fill(name);
+  await page.getByRole("button", { name: "Make a token" }).click();
+  await expect(page.getByText("Your token. Copy it now: it is not shown again.")).toBeVisible();
+  await expect(page.getByLabel("Claude Code command", { exact: true })).toContainText("claude mcp add --transport http outbound");
+  await page.reload();
+  await expect(page.getByText("Your token. Copy it now")).toHaveCount(0);
+  const row = page.getByRole("row", { name: new RegExp(name) });
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "Revoke" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
+  await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
+});

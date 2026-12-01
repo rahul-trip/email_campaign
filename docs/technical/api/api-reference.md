@@ -90,6 +90,13 @@ See [mailboxes and OAuth](../lld/mailboxes-and-oauth.md).
 |---|---|---|---|
 | `GET /api/integrations/webhook` | login | `INTEGRATIONS_MANAGE` | This workspace's intake webhook URL and whether a secret is set |
 | `POST /api/integrations/webhook/rotate` | login + CSRF | `INTEGRATIONS_MANAGE` | Issues a new webhook secret, invalidating the old one |
+| `GET /api/integrations/mcp` | login | `INTEGRATIONS_MANAGE` | The MCP server's address, whether it is on, and the signed-in person's live personal tokens (never the token itself) |
+| `POST /api/integrations/mcp/tokens` | login + CSRF | `INTEGRATIONS_MANAGE` | Makes a personal token (`name`, `expires_in_days` 1–365 or none), returned this once; at most 20 live per person |
+| `DELETE /api/integrations/mcp/tokens/{token_id}` | login + CSRF | `INTEGRATIONS_MANAGE` | Revokes one of the person's own tokens; someone else's is `404` |
+
+## MCP server
+
+`POST /mcp` speaks the Model Context Protocol (Streamable HTTP, stateless, JSON answers) with `Authorization: Bearer outbound_…`. It is not under `/api`: no cookie, no CSRF header, no `X-Workspace-Id`. A missing or bad token gets `401` with a `WWW-Authenticate` header naming `/.well-known/oauth-protected-resource/mcp`. Tools take an optional `workspace` (slug or id) and act only in a workspace where the token's person is an admin; the tool list and what each returns are in [the MCP server LLD](../lld/mcp-server.md).
 
 ## Platform admin
 

@@ -632,6 +632,7 @@ class AdminService:
             ids.users.set_status(user_id, status)
             if status is UserStatus.DISABLED:
                 ids.sessions.revoke_for_user(user_id)
+                ids.api_tokens.revoke_for_user(user_id)
             ids.audit.record(
                 "user_enabled" if status is UserStatus.ACTIVE else "user_disabled",
                 actor_user_id=by, target_type="user", target_id=user_id,
@@ -641,6 +642,7 @@ class AdminService:
     def sign_out_everywhere(self, user_id: str, *, by: str) -> int:
         with self._identity() as ids:
             count = ids.sessions.revoke_for_user(user_id)
+            ids.api_tokens.revoke_for_user(user_id)  # chat apps too
             ids.audit.record(
                 "sessions_revoked_by_admin", actor_user_id=by, target_type="user",
                 target_id=user_id, data={"n": count},

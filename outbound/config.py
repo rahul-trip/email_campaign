@@ -123,6 +123,8 @@ class Settings(BaseSettings):
     terms_version: str = "2026-10"  # the Terms a person accepts when they set a password
     # The built web app `outbound serve` hands out: web3, or web2 (the old one, unused).
     web_app: Literal["web2", "web3"] = "web3"
+    # The MCP server at /mcp: chat apps read the workspaces a person is an admin of.
+    mcp_enabled: bool = True
     email_from: str = "Outbound <no-reply@localhost>"
     smtp_host: str = ""  # blank: messages go to the log (development)
     smtp_port: int = 587

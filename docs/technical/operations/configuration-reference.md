@@ -126,7 +126,8 @@ Accounts, sessions and permissions replaced the single operator password in Phas
 | Variable | Type | Default | Secret | Where | Purpose |
 |---|---|---|---|---|---|
 | `SECRETS_KEYS` | JSON | — | yes | D | Also used here indirectly: see Mailboxes and OAuth above |
-| `APP_BASE_URL` | str | `http://127.0.0.1:8000` | | C/D (the real host) | The host invitation, reset and OAuth-redirect links start with |
+| `APP_BASE_URL` | str | `http://127.0.0.1:8000` | | C/D (the real host) | The host invitation, reset and OAuth-redirect links start with; also the MCP server's address (`{APP_BASE_URL}/mcp`) and the issuer in its OAuth metadata |
+| `MCP_ENABLED` | bool | true | | D (`false` to turn it off) | Serves the MCP server at `/mcp`, so workspace admins can read their workspaces from a chat app ([ADR 0038](../adr/0038-mcp-server-for-workspace-admins.md)) |
 | `SUPERADMIN_ENABLED` | bool | true | | D (`false` to disable) | Alpha-only: lets a platform superadmin read any workspace, read-only |
 | `TERMS_VERSION` | str | `2026-10` | | D if changed | The Terms version a person accepts when they set a password |
 | `WEB_APP` | `web3` \| `web2` | `web3` | | D if changed | Which built web app `outbound serve` hands out: `web3/dist` (the app; the Docker image builds it) or `web2/dist` (the old app, kept in the repo but no longer used or built). |

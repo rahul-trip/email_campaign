@@ -188,6 +188,14 @@ One worker process, sized for about 15 workspaces. In order of the commits: `scr
 
 **Open (live checks):** after the deploy run `scripts/lead_timings.py` against the live database and compare (time per lead, time to the first draft); confirm the worker's database clients plus the api's stay under the pooler's limit (`pg_stat_activity`; lower `DATABASE_POOL_SIZE` to 3 on a small plan); watch vendor 429s (`provider_retry` lines) at 4 leads in flight and lower `WORKER_LEAD_CONCURRENCY` if they appear ([R-55](../technical/tech-debt-and-risks.md)).
 
+## MCP server for workspace admins (2026-12-01, branch `phase-6/mcp-server`, migration 0032, [ADR 0038](../technical/adr/0038-mcp-server-for-workspace-admins.md), decision 44)
+
+Chat apps (Claude, ChatGPT, Cursor, Claude Code) read a workspace admin's workspaces through an MCP server at `/mcp` in the API process (official SDK `mcp` 2.x, Streamable HTTP, stateless, JSON). A bearer token names a person; each call opens only a workspace they are an **admin** of. Nineteen read tools call the web app's own route functions (`outbound/api/mcp/tools_read.py`). Personal tokens are made, listed and revoked in Settings → Integrations (*Chat apps (MCP)* card; `api_tokens`, hash only, optional expiry); a password change or reset, a disabled account and staff signing someone out everywhere revoke them. `MCP_ENABLED` turns it off. Tests: `tests/api/test_mcp.py` (24: token refusals, admins only, cross-workspace, demotion, superadmin, suspended, every tool read-only, tools equal the REST answers). [LLD](../technical/lld/mcp-server.md).
+
+**Next (separate branches):** `phase-6/mcp-actions` (add targets, retry a lead, mark a LinkedIn message sent); `phase-6/mcp-oauth` (OAuth 2.1 with PKCE, client registration and a consent page in web3, for Claude.ai and ChatGPT connectors).
+
+**Open (live checks):** after a deploy, connect Claude Code with a personal token to the https address and ask for leads, a draft and credits; connecting from Claude.ai and ChatGPT waits for the OAuth branch.
+
 ## After the alpha
 
 6e billing, 6f launch readiness, and the rest of Phase 4 and Phase 5.

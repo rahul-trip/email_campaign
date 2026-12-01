@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any
 
 from outbound.domain.enums import (
+    ApiTokenKind,
     AuthTokenPurpose,
     CallOutcome,
     CampaignStatus,
@@ -358,6 +359,22 @@ class LoginSession:
     revoked_at: datetime | None
     ip: str | None
     user_agent: str | None
+
+
+@dataclass(frozen=True)
+class ApiToken:
+    """A bearer token for the MCP server. Only its hash is stored, so it is never in here."""
+
+    id: str
+    user_id: str
+    kind: ApiTokenKind
+    name: str
+    last4: str
+    client_id: str | None
+    created_at: datetime
+    expires_at: datetime | None
+    last_used_at: datetime | None
+    revoked_at: datetime | None
 
 
 @dataclass(frozen=True)
