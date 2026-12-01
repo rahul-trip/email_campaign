@@ -655,7 +655,10 @@ def test_lists_declare_their_shape_and_every_tool_has_a_title(app: FastAPI) -> N
 
 # ------------------------------------------------------------------ MCP Apps (a card in the chat)
 
-APP_TOOLS = {"get_overview", "search_leads", "get_lead", "list_review_queue"}
+APP_TOOLS = {
+    "get_overview", "search_leads", "get_lead", "list_review_queue", "list_linkedin_messages",
+    "list_runs", "get_run", "get_usage", "get_report",
+}  # fmt: skip
 
 
 def test_four_tools_point_at_the_app_page_and_the_rest_do_not(
@@ -717,3 +720,13 @@ def test_answers_shown_as_cards_carry_their_web_links(
     assert call(client, token, "get_lead", company_id=company_id)["web_url"].endswith(
         f"/leads/{company_id}"
     )
+
+
+def test_reports_say_which_they_are_and_card_answers_link_home(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    for kind in ("funnel", "cost", "daily", "quality", "sources", "fit", "discovery_plan"):
+        answer = call(client, token, "get_report", kind=kind)
+        assert answer["report"] == kind and answer["web_url"].endswith("/reports"), kind
+    assert call(client, token, "get_usage")["web_url"].endswith("/settings?tab=plan")
