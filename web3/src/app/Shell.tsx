@@ -5,7 +5,7 @@
  */
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { AlertTriangle, Check, ChevronDown, Compass, Eye, KeyRound, LogOut, Menu as MenuIcon, Monitor, Moon, Plus, Search, Shield, Sun, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Compass, Eye, KeyRound, LogOut, Menu as MenuIcon, MessageSquare, Monitor, Moon, Plus, Search, Shield, Sun, X } from "lucide-react";
 import { LogoMark } from "../ui/Logo";
 import { useEffect, useState, type ReactNode } from "react";
 import { client, ok } from "../api/client";
@@ -314,7 +314,8 @@ function WorkspaceSwitcher() {
 export const THEME_NEXT: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
 
 function UserMenu() {
-  const { me } = useCurrent();
+  const { me, workspace } = useCurrent();
+  const admin = workspace.role === "admin" && !isViewing(workspace);
   const signOut = useMutation({ mutationFn: () => client.POST("/api/auth/logout"), onSuccess: () => go("/sign-in") });
   const others = useMutation({ mutationFn: () => ok(client.POST("/api/auth/logout-others")) });
   const navigate = useNavigate();
@@ -344,6 +345,10 @@ function UserMenu() {
         items={[
           ...(me.user.platform_role ? [{ label: line(<Shield className="size-4" />, "Admin console"), onSelect: () => window.location.assign("/admin") }] : []),
           { label: line(<Compass className="size-4" />, "Take the guided tour"), onSelect: () => window.dispatchEvent(new Event("outbound:tour")) },
+          // Only admins can connect a chat app; everyone can read how it works.
+          admin
+            ? { label: line(<MessageSquare className="size-4" />, "Connect a chat app"), onSelect: () => void navigate({ to: "/settings", search: { tab: "integrations" } }) }
+            : { label: line(<MessageSquare className="size-4" />, "Use Outbound from a chat app"), onSelect: () => window.open("/help/chat-apps", "_blank", "noopener") },
           { label: line(<ThemeIcon className="size-4" />, `Theme: ${{ system: "system", light: "light", dark: "dark" }[theme]}`), hint: "change", onSelect: () => setTheme(THEME_NEXT[theme]) },
           { label: line(<KeyRound className="size-4" />, "Account and password"), onSelect: () => void navigate({ to: "/settings", search: { tab: "account" } }) },
           { label: line(<LogOut className="size-4" />, "Sign out everywhere else"), onSelect: () => others.mutate() },

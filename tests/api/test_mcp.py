@@ -730,3 +730,38 @@ def test_reports_say_which_they_are_and_card_answers_link_home(
         answer = call(client, token, "get_report", kind=kind)
         assert answer["report"] == kind and answer["web_url"].endswith("/reports"), kind
     assert call(client, token, "get_usage")["web_url"].endswith("/settings?tab=plan")
+
+
+# ------------------------------------------------------------------ starters (MCP prompts)
+
+
+def test_the_starters_are_listed_and_name_only_real_tools(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    import re
+
+    from outbound.api.mcp import prompts
+
+    token = token_for(app, ADMIN, ws)
+    listed = rpc(client, token, "prompts/list", {}).json()["result"]["prompts"]
+    assert {p["name"] for p in listed} == set(prompts.PROMPTS)
+    assert all(p.get("title") and p.get("description") for p in listed)
+    tools = {t.name for t in asyncio.run(app.state.mcp.list_tools())}
+    for found in listed:
+        arguments = {
+            a["name"]: "Lumen Labs" for a in found.get("arguments", []) if a.get("required")
+        }
+        got = rpc(client, token, "prompts/get", {"name": found["name"], "arguments": arguments})
+        text = got.json()["result"]["messages"][0]["content"]["text"]
+        named = set(re.findall(r"outbound_[a-z_]+", text))
+        assert named and named <= tools, (found["name"], named - tools)
+
+
+def test_a_starter_names_the_workspace_and_the_company_it_is_given(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    got = rpc(client, token, "prompts/get", {"name": "why_did_this_lead_stop",
+              "arguments": {"company": "Lumen Labs", "workspace": "acme"}}).json()  # fmt: skip
+    text = got["result"]["messages"][0]["content"]["text"]
+    assert "Lumen Labs" in text and "`acme`" in text

@@ -420,10 +420,15 @@ Workspace admins can ask Claude, ChatGPT, Cursor or another chat app about their
 
 Adding and retrying use AI credits, as they do here. Everything else (approving, editing, rejecting or sending an email, changing a campaign, settings, mailboxes or the team, deleting a lead) is done only in the web app: ask for one and the chat app says so and gives you the link to the right page. It never sees a password, token or secret. When something is not allowed (you are not an admin there, your workspace's access has ended, the lead is not failed, there are no AI credits left), the chat app tells you why in plain words.
 
-1. Go to **Settings → Integrations**. The *Chat apps (MCP)* card shows the server address.
-2. Give a token a name (which app or computer it is for), choose how long it lasts (30 days, 90 days, a year, or until you revoke it), tick **Read only** if the app should only read, and press **Make a token**.
-3. Copy the token now: it is shown once. The card also shows the line to paste into Claude Code and the JSON for Cursor, VS Code and other apps that take a configuration file.
-4. Ask your chat app a question. With more than one workspace, it asks which, or name it ("in acme…"). Anything you can see or list on a page here, it can read and page through: leads with every filter, Review, LinkedIn ready, Failed leads, runs and what they found, reports, credits, campaigns, settings, mailboxes, the team, notifications, the do-not-contact list and Integrations. In chat apps that show cards (MCP Apps, in Claude and ChatGPT), the overview, lists of leads, one lead, the emails waiting for approval, LinkedIn messages, runs, AI credits and reports also appear as a card: page through it, open things in Outbound, tap *Ask about it*, or **Mark sent** on a LinkedIn message you sent. Approving still happens here. The server also gives the app a short guide to what statuses, scores and credits mean, so it can answer "why did this lead stop?" in plain words.
+**The quickest way:** go to **Settings → Integrations** (or **Connect a chat app** in your account menu, or the suggestion on Today). The *Chat apps (MCP)* card has a tab for each app (**Claude**, **ChatGPT**, **Claude Code**, **Cursor**, **VS Code**, **Other**) with the exact steps and the address to copy. Cursor and VS Code have an **Add to …** button that adds Outbound in one click. Claude, ChatGPT, Claude Code, Cursor and VS Code then sign you in: an Outbound page opens where you approve the app. Press **I've added it: check the connection** while you do it; the card turns to *Connected* as soon as the app reaches Outbound. Anyone can read the same steps at `/help/chat-apps` (for example to send to a colleague).
+
+Once connected, Claude and other apps offer ready-made **starters**: *Daily briefing*, *What's waiting for me?*, *Why did this lead stop?*, *My hottest leads*, *LinkedIn messages to send* and *Weekly report*.
+
+**With a personal token** (scripts, or an app that cannot sign in):
+
+1. On the same card, under *Personal tokens*, give a token a name, choose how long it lasts (30 days, 90 days, a year, or until you revoke it), tick **Read only** if the app should only read, and press **Make a token**.
+2. Copy the token now: it is shown once. The card also shows the line to paste into Claude Code and the JSON for apps that take a configuration file.
+3. Ask your chat app a question. With more than one workspace, it asks which, or name it ("in acme…").
 
 A token is yours, not the workspace's. It reaches every workspace you are an **admin** of, and stops reaching one as soon as you stop being its admin. Members cannot make tokens, and a token never opens a workspace where you are only a member. Revoke a token on the same card; the app is refused from its next question. Changing or resetting your password revokes all your tokens, and so does a platform admin signing you out everywhere or disabling your account.
 

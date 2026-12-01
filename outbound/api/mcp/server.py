@@ -24,7 +24,7 @@ from mcp.types import Icon
 from pydantic import AnyHttpUrl
 from starlette.routing import Route
 
-from outbound.api.mcp import guide, tools_read, tools_write
+from outbound.api.mcp import guide, prompts, tools_read, tools_write
 from outbound.api.mcp.access import APP_URI, Access, TokenCheck
 from outbound.api.mcp.oauth import Provider
 from outbound.db.crypto import Keyring
@@ -138,6 +138,7 @@ def build(app: FastAPI, base_url: str) -> MCPServer:
         app.state.oauth_metadata = metadata
     tools_read.register(server, access)
     tools_write.register(server, access)
+    prompts.register(server)
     for topic, text in guide.TOPICS.items():  # the guide also as resources, for apps that read them
         server.resource(
             f"outbound://guide/{topic}",

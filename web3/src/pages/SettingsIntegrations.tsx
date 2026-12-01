@@ -2,10 +2,11 @@
  * to push leads in. */
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { client, ok } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
 import { ago } from "../lib/format";
+import { ConnectGuide, FIRST_QUESTIONS, type ChatApp } from "../ui/ConnectGuide";
 import { Button, Callout, Card, Checkbox, Confirm, Field, Input, Problem, QueryState, Select } from "../ui/compat";
 
 export function Integrations() {
@@ -78,9 +79,34 @@ const LIFETIMES: [string, string][] = [
   ["", "Until I revoke it"],
 ];
 
+const WAIT_MS = 10 * 60_000; // stop waiting for a chat app after ten minutes
+
 /** The MCP server: an address and personal tokens, so a chat app can read this workspace. */
 function ChatApps() {
-  const mcp = useQuery({ queryKey: ["mcp"], queryFn: () => ok(client.GET("/api/integrations/mcp")) });
+  const [watch, setWatch] = useState<{ since: number; apps: string[] } | null>(null);
+  const [connected, setConnected] = useState<string | null>(null);
+  const [notSeen, setNotSeen] = useState(false);
+  const [app, setApp] = useState<ChatApp>("claude");
+  // While waiting for a chat app to connect, look every few seconds.
+  const mcp = useQuery({ queryKey: ["mcp"], queryFn: () => ok(client.GET("/api/integrations/mcp")), refetchInterval: watch ? 3000 : false });
+  useEffect(() => {
+    if (!watch || !mcp.data) return;
+    const since = watch.since - 60_000; // the server's clock may differ a little from this one
+    const used = (at?: string | null) => Boolean(at && Date.parse(at) > since);
+    const fresh = mcp.data.apps.find((a) => !watch.apps.includes(a.client_id) || used(a.last_used_at)) ?? mcp.data.tokens.find((t) => used(t.last_used_at));
+    if (fresh) {
+      setConnected(fresh.name);
+      setWatch(null);
+    } else if (Date.now() - watch.since > WAIT_MS) {
+      setNotSeen(true);
+      setWatch(null);
+    }
+  }, [mcp.data, watch]);
+  const startWatching = () => {
+    setConnected(null);
+    setNotSeen(false);
+    setWatch({ since: Date.now(), apps: (mcp.data?.apps ?? []).map((a) => a.client_id) });
+  };
   const [name, setName] = useState("");
   const [days, setDays] = useState("90");
   const [readOnly, setReadOnly] = useState(false);
@@ -130,12 +156,30 @@ function ChatApps() {
                 </Button>
               </div>
             </div>
-            {data.oauth ? (
-              <p className="text-small text-muted">
-                <strong className="font-medium text-ink">Claude.ai, ChatGPT and other apps that sign in:</strong> add a custom connector with the address above. The app opens Outbound, you sign in and approve it, and it appears under <em>Connected apps</em> below. No token needed.
-              </p>
+            <div data-tour="integrations-connect">
+              <div className="mb-2 text-small font-medium">Connect your chat app</div>
+              <ConnectGuide url={data.url} oauth={data.oauth} app={app} onApp={setApp} tokenHint="make one under Personal tokens below" />
+            </div>
+            {connected ? (
+              <Callout tone="good" title={`Connected: ${connected}`}>
+                Ask it something, for example: {FIRST_QUESTIONS.map((q, i) => <span key={q}>{i ? " · " : ""}<em>“{q}”</em></span>)}. Claude and others also list ready-made starters such as <em>Daily briefing</em>.
+              </Callout>
+            ) : watch ? (
+              <Callout tone="info" title="Waiting for your chat app…">
+                <span className="flex flex-wrap items-center gap-3">
+                  Finish the steps above; this changes to <em>Connected</em> as soon as the app reaches Outbound.
+                  <Button variant="secondary" size="sm" onClick={() => setWatch(null)}>Stop waiting</Button>
+                </span>
+              </Callout>
             ) : (
-              <p className="text-small text-muted">Signing in from Claude.ai or ChatGPT needs the server on an https address; use a token below.</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button variant="secondary" onClick={startWatching} data-testid="mcp-watch">I've added it: check the connection</Button>
+                {notSeen && (
+                  <span className="text-small text-muted">
+                    Not seen yet. Check that the address is exactly the one above, that you pressed <em>Approve</em> on Outbound's page, and that you are an admin of this workspace. Then ask the app a question and check again.
+                  </span>
+                )}
+              </div>
             )}
             {data.apps.length > 0 && (
               <div>

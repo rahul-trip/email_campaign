@@ -437,6 +437,19 @@ from outbound_list_linkedin_messages.
 | `linkedin_id` | string | yes |  |  |
 | `workspace` | string or null |  |  | The workspace's slug or id. Leave it out if you are an admin of only one workspace; outbound_list_workspaces names them. |
 
+## Starters (MCP prompts)
+
+Ready-made requests chat apps offer (Claude: slash commands). They only read.
+
+| Prompt | Title | Arguments | Description |
+|---|---|---|---|
+| `daily_briefing` | Daily briefing | `workspace` | How Outbound is doing today and what needs you, in a few lines. |
+| `whats_waiting` | What's waiting for me? | `workspace` | Emails to approve, LinkedIn messages to send and leads that need you. |
+| `why_did_this_lead_stop` | Why did this lead stop? | `company` (required), `workspace` | What happened to one company, step by step, and what to do about it. |
+| `hot_leads` | My hottest leads | `workspace` | The leads that fit best right now, and why each fits. |
+| `linkedin_to_send` | LinkedIn messages to send | `workspace` | The LinkedIn notes ready to paste, best leads first. |
+| `weekly_report` | Weekly report | `days`, `workspace` | What Outbound found, wrote and spent over a period, with what worked. |
+
 ## The guide (`get_guide`, resources `outbound://guide/<topic>`)
 
 <!-- topic: start -->

@@ -64,6 +64,12 @@ Following current practice for tools that language models call (Anthropic's guid
 - **Icons.** The server lists the web app's icons.
 - Progressive tool discovery is left to the chat app (hosts defer tool definitions themselves); the server keeps its tool list small and its descriptions specific.
 
+### Starters and setup
+
+- **Starters (MCP prompts, `outbound/api/mcp/prompts.py`):** `daily_briefing`, `whats_waiting`, `why_did_this_lead_stop` (argument `company`), `hot_leads`, `linkedin_to_send`, `weekly_report` (argument `days`); each takes an optional `workspace`. Each returns one plain request naming the tools to use; none changes anything. A test checks every tool a starter names exists.
+- **Setup in the web app:** the *Chat apps (MCP)* card leads with `web3/src/ui/ConnectGuide.tsx`: a tab per app with its steps, the address to copy, install links for Cursor (`cursor://anysphere.cursor-deeplink/mcp/install?name=outbound&config=<base64 {url}>`) and VS Code (`vscode:mcp/install?<{name,type:"http",url}>`), and the Claude Code command. **I've added it: check the connection** polls `GET /api/integrations/mcp` every 3 seconds for up to ten minutes and turns to *Connected* when a new connected app appears or a token or app is used.
+- **Finding it:** a one-time suggestion on Today for admins with no connected app or token (`web3/src/ui/ChatAppsNudge.tsx`, dismissed per browser), **Connect a chat app** in the account menu (members get the help page), and a public help page at `/help/chat-apps` (`Public.tsx::ChatAppsHelp`).
+
 ### MCP Apps: answers as a card
 
 `outbound_get_overview`, `outbound_search_leads`, `outbound_get_lead`, `outbound_list_review_queue`, `outbound_list_linkedin_messages`, `outbound_list_runs`, `outbound_get_run`, `outbound_get_usage` and `outbound_get_report` carry `_meta.ui.resourceUri = ui://outbound/app.html` (`access.py::tool(app=True)`, `APP_URI`). The page is `outbound/api/mcp/app.html`, registered through the SDK's Apps extension (`server.py`, `Apps().add_html_resource`, served as `text/html;profile=mcp-app` with `prefersBorder`). A chat app that supports MCP Apps (spec 2026-01-26) renders it in a sandboxed iframe; one that does not uses the same answer as data, so nothing depends on the card.
