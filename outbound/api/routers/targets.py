@@ -26,7 +26,7 @@ router = APIRouter(prefix="/api", tags=["targets"])
 MAX_UPLOAD_BYTES = 2_000_000
 
 
-def _out(report: IntakeReport) -> IntakeOut:
+def intake_out(report: IntakeReport) -> IntakeOut:
     return IntakeOut(
         batch_id=report.batch_id,
         validate_only=report.validate_only,
@@ -43,7 +43,7 @@ def add_target(body: TargetIn, svc: Annotated[Services, Depends(services)]) -> I
         campaign_id=body.campaign_id,
         validate_only=body.validate_only,
     )
-    return _out(report)
+    return intake_out(report)
 
 
 @router.post(
@@ -65,7 +65,7 @@ async def upload_targets(
     report = await run_in_threadpool(
         _import, svc, data, suffix, campaign_id, file.filename, preview
     )
-    return _out(report)
+    return intake_out(report)
 
 
 def _import(

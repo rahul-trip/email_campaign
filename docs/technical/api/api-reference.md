@@ -96,7 +96,7 @@ See [mailboxes and OAuth](../lld/mailboxes-and-oauth.md).
 
 ## MCP server
 
-`POST /mcp` speaks the Model Context Protocol (Streamable HTTP, stateless, JSON answers) with `Authorization: Bearer outbound_…`. It is not under `/api`: no cookie, no CSRF header, no `X-Workspace-Id`. A missing or bad token gets `401` with a `WWW-Authenticate` header naming `/.well-known/oauth-protected-resource/mcp`. Tools take an optional `workspace` (slug or id) and act only in a workspace where the token's person is an admin; the tool list and what each returns are in [the MCP server LLD](../lld/mcp-server.md).
+`POST /mcp` speaks the Model Context Protocol (Streamable HTTP, stateless, JSON answers) with `Authorization: Bearer outbound_…`. It is not under `/api`: no cookie, no CSRF header, no `X-Workspace-Id`. A missing or bad token gets `401` with a `WWW-Authenticate` header naming `/.well-known/oauth-protected-resource/mcp`. Tools take an optional `workspace` (slug or id) and act only in a workspace where the token's person is an admin; the tool list and what each returns are in [the MCP server LLD](../lld/mcp-server.md). Three tools change something (`add_targets`, `retry_lead`, `mark_linkedin_sent`, permission `LEADS_WRITE`); a refusal is a tool result with `isError: true` and a sentence for the person.
 
 ## Platform admin
 

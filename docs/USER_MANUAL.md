@@ -410,7 +410,13 @@ Automatic sending cannot be switched on in this version.
 
 ### 5.12 Connect your chat app (MCP)
 
-Workspace admins can ask Claude, ChatGPT, Cursor or another chat app about their workspace without opening Outbound: "which hot leads are waiting in Review?", "why did Northwind fail?", "how many AI credits are left?". The chat app connects to Outbound's MCP server and can read everything an admin sees here. It **cannot approve or send an email**, change settings, or see a password, token or secret.
+Workspace admins can ask Claude, ChatGPT, Cursor or another chat app about their workspace without opening Outbound: "which hot leads are waiting in Review?", "why did Northwind fail?", "how many AI credits are left?". The chat app connects to Outbound's MCP server and can read everything an admin sees here. It can also do three things, and asks you first:
+
+- **add companies** as leads, up to 20 at a time ("add acme.com and brightpath.io"); it can check a list first without saving anything;
+- **retry a failed lead** now, instead of waiting for its automatic retry;
+- **mark a LinkedIn message sent**, after you sent it yourself.
+
+Adding and retrying use AI credits, as they do here. Everything else (approving, editing, rejecting or sending an email, changing a campaign, settings, mailboxes or the team, deleting a lead) is done only in the web app: ask for one and the chat app says so and gives you the link to the right page. It never sees a password, token or secret. When something is not allowed (you are not an admin there, your workspace's access has ended, the lead is not failed, there are no AI credits left), the chat app tells you why in plain words.
 
 1. Go to **Settings → Integrations**. The *Chat apps (MCP)* card shows the server address.
 2. Give a token a name (which app or computer it is for), choose how long it lasts (30 days, 90 days, a year, or until you revoke it) and press **Make a token**.

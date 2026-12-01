@@ -192,7 +192,9 @@ One worker process, sized for about 15 workspaces. In order of the commits: `scr
 
 Chat apps (Claude, ChatGPT, Cursor, Claude Code) read a workspace admin's workspaces through an MCP server at `/mcp` in the API process (official SDK `mcp` 2.x, Streamable HTTP, stateless, JSON). A bearer token names a person; each call opens only a workspace they are an **admin** of. Nineteen read tools call the web app's own route functions (`outbound/api/mcp/tools_read.py`). Personal tokens are made, listed and revoked in Settings → Integrations (*Chat apps (MCP)* card; `api_tokens`, hash only, optional expiry); a password change or reset, a disabled account and staff signing someone out everywhere revoke them. `MCP_ENABLED` turns it off. Tests: `tests/api/test_mcp.py` (24: token refusals, admins only, cross-workspace, demotion, superadmin, suspended, every tool read-only, tools equal the REST answers). [LLD](../technical/lld/mcp-server.md).
 
-**Next (separate branches):** `phase-6/mcp-actions` (add targets, retry a lead, mark a LinkedIn message sent); `phase-6/mcp-oauth` (OAuth 2.1 with PKCE, client registration and a consent page in web3, for Claude.ai and ChatGPT connectors).
+**Actions (branch `phase-6/mcp-actions`):** `add_targets` (1–20, `check_only`), `retry_lead`, `mark_linkedin_sent` (`outbound/api/mcp/tools_write.py`), each with a link to its page; `web_app_only` answers anything else with why and a link; refusals are plain sentences. Tests: 7 more in `tests/api/test_mcp.py` (the actions are exactly three, access ended, member refused).
+
+**Next (separate branch):** `phase-6/mcp-oauth` (OAuth 2.1 with PKCE, client registration and a consent page in web3, for Claude.ai and ChatGPT connectors).
 
 **Open (live checks):** after a deploy, connect Claude Code with a personal token to the https address and ask for leads, a draft and credits; connecting from Claude.ai and ChatGPT waits for the OAuth branch.
 

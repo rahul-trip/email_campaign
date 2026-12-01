@@ -16,12 +16,20 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from outbound.api.deps import Services
-from outbound.api.mcp import tools_read
+from outbound.api.mcp import tools_read, tools_write
 from outbound.db.types import utcnow
-from outbound.domain.enums import MembershipRole, PlatformRole, UserStatus, WorkspaceStatus
+from outbound.domain.enums import (
+    CompanyStatus,
+    ContactSource,
+    MembershipRole,
+    PlatformRole,
+    UserStatus,
+    WorkspaceStatus,
+)
 from outbound.domain.permissions import READ
 from outbound.services.identity import CurrentUser
 from tests.api.conftest import ADMIN, PASSWORD, add_user, sign_in
+from tests.api.test_endpoints import seed_company
 
 PEER = "peer@customer.example"  # a second admin of ``ws``
 
@@ -214,15 +222,22 @@ def test_a_suspended_workspace_is_refused(client: TestClient, app: FastAPI, ws: 
 # ------------------------------------------------------------------ the tools
 
 
-def test_every_tool_declares_what_it_needs_and_only_reads(app: FastAPI) -> None:
+def test_every_tool_declares_what_it_needs_and_only_three_change_anything(app: FastAPI) -> None:
     tools = asyncio.run(app.state.mcp.list_tools())
-    names = {t.name for t in tools}
-    assert names == set(tools_read.PERMISSIONS)
+    assert {t.name for t in tools} == set(tools_read.PERMISSIONS) | set(tools_write.PERMISSIONS)
+    # The fixed list of actions: adding one is a decision (ADR 0038), not a side effect.
+    assert set(tools_write.PERMISSIONS) == {"add_targets", "retry_lead", "mark_linkedin_sent"}
     for tool in tools:
-        permission = tools_read.PERMISSIONS[tool.name]
-        assert permission is None or permission in READ, tool.name
-        assert tool.annotations is not None and tool.annotations.read_only_hint, tool.name
         assert tool.description, tool.name
+        assert tool.annotations is not None, tool.name
+        if tool.name in tools_read.PERMISSIONS:
+            permission = tools_read.PERMISSIONS[tool.name]
+            assert permission is None or permission in READ, tool.name
+            assert tool.annotations.read_only_hint, tool.name
+        else:
+            assert tools_write.PERMISSIONS[tool.name] not in READ, tool.name
+            assert tool.annotations.read_only_hint is False, tool.name
+            assert tool.annotations.destructive_hint is False, tool.name
 
 
 def test_the_tools_answer_as_the_web_app_does(client: TestClient, app: FastAPI, ws: str) -> None:
@@ -248,7 +263,7 @@ def test_every_read_tool_answers_on_a_new_workspace(
     token = token_for(app, ADMIN, ws)
     for tool in tools_read.PERMISSIONS:
         if tool in {"get_lead", "get_lead_activity", "get_draft", "get_run",
-                    "list_run_candidates", "get_report"}:  # fmt: skip
+                    "list_run_candidates", "get_report", "web_app_only"}:  # fmt: skip
             continue
         call(client, token, tool)
     for kind in ("funnel", "cost", "daily", "quality", "sources", "fit", "discovery_plan"):
@@ -307,3 +322,109 @@ def test_a_token_needs_a_name_and_a_sensible_lifetime(app: FastAPI, ws: str) -> 
     assert api.post("/api/integrations/mcp/tokens", json={"name": ""}).status_code == 422
     too_long = {"name": "x", "expires_in_days": 400}
     assert api.post("/api/integrations/mcp/tokens", json=too_long).status_code == 422
+
+
+# ------------------------------------------------------------------ actions
+
+
+def test_add_targets_adds_leads_and_check_only_saves_nothing(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    rows = [{"website": "lumenlabs.com", "country": "UK"}, {"website": "brightpath.io"}]
+    checked = call(client, token, "add_targets", targets=rows, check_only=True)
+    assert checked["validate_only"] and checked["batch_id"] is None
+    assert call(client, token, "search_leads")["total"] == 0
+    added = call(client, token, "add_targets", targets=rows)
+    assert [r["domain"] for r in added["rows"]] == ["lumenlabs.com", "brightpath.io"]
+    [place] = call(client, token, "list_workspaces")["items"]
+    assert added["web_url"].endswith(f"/w/{place['slug']}/leads"), added["web_url"]
+    leads = call(client, token, "search_leads")
+    assert {lead["domain"] for lead in leads["items"]} == {"lumenlabs.com", "brightpath.io"}
+    again = call(client, token, "add_targets", targets=rows[:1])
+    assert again["rows"][0]["status"] != "created"  # already a lead, said plainly
+
+
+def test_add_targets_takes_at_most_twenty(client: TestClient, app: FastAPI, ws: str) -> None:
+    token = token_for(app, ADMIN, ws)
+    many = [{"website": f"c{n}.com"} for n in range(21)]
+    assert refusal(client, token, "add_targets", targets=many)
+    assert call(client, token, "search_leads")["total"] == 0
+
+
+def test_retry_lead_retries_a_failed_lead_and_explains_any_other(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    factory = app.state.container.uow
+    failed = seed_company(factory, ws, "a.com", CompanyStatus.FAILED, failed_stage="research")
+    fresh = seed_company(factory, ws, "b.com")
+    retried = call(client, token, "retry_lead", company_id=failed)
+    assert retried["lead"]["status"] == "new"
+    assert retried["web_url"].endswith(f"/leads/{failed}")
+    assert "not failed" in refusal(client, token, "retry_lead", company_id=fresh)
+    assert "does not exist" in refusal(client, token, "retry_lead", company_id="nope")
+
+
+def test_mark_linkedin_sent_records_it_once(client: TestClient, app: FastAPI, ws: str) -> None:
+    token = token_for(app, ADMIN, ws)
+    company_id = seed_company(app.state.container.uow, ws, "a.com")
+    with app.state.container.uow(ws) as uow:
+        contact = uow.contacts.add(
+            company_id, rank=1, source=ContactSource.OPERATOR, full_name="Pat Doe"
+        )
+        message = uow.linkedin.create(
+            company_id=company_id, contact_id=contact.id, note="Hi", message="Hello", issues=[]
+        )
+        uow.commit()
+    sent = call(client, token, "mark_linkedin_sent", linkedin_id=message.id)
+    assert sent["item"]["state"] == "sent"
+    assert "already marked sent" in refusal(
+        client, token, "mark_linkedin_sent", linkedin_id=message.id
+    )
+
+
+def test_actions_stop_when_access_has_ended_but_reading_goes_on(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    with app.state.container.platform() as platform:
+        platform.plans.set_plan(
+            ws, "free", started_at=utcnow() - timedelta(days=40),
+            access_until=utcnow() - timedelta(days=2),
+        )  # fmt: skip
+        platform.commit()
+    refused = refusal(client, token, "add_targets", targets=[{"website": "late.com"}])
+    assert "read-only" in refused and "ended" in refused, refused
+    call(client, token, "search_leads")
+
+
+def test_actions_are_for_admins_of_that_workspace_only(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    peer = add_user(app, PEER, ws)
+    token = token_for(app, PEER, ws)
+    with app.state.container.identity() as ids:
+        ids.memberships.set_role(ws, peer, MembershipRole.MEMBER)
+        ids.commit()
+    refused = refusal(client, token, "add_targets", targets=[{"website": "x.com"}])
+    assert "admin" in refused
+    assert call(client, token, "list_workspaces")["items"] == []
+
+
+def test_what_only_the_web_app_does_is_explained_with_a_link(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    [place] = call(client, token, "list_workspaces")["items"]
+    answer = call(client, token, "web_app_only", action="approve_email", message_id="m1")
+    assert answer["done"] is False
+    assert "cannot be done from a chat" in answer["message"] and "Review" in answer["message"]
+    assert answer["web_url"].endswith(f"/w/{place['slug']}/review?message=m1")
+    sending = call(client, token, "web_app_only", action="send_email")
+    assert "never sends" in sending["message"]
+    lead = call(client, token, "web_app_only", action="delete_lead", company_id="c1")
+    assert lead["web_url"].endswith("/leads/c1")
+    for action in tools_read.WEB_ONLY:
+        assert call(client, token, "web_app_only", action=action)["web_url"]
+    assert refusal(client, token, "web_app_only", action="drop_database")

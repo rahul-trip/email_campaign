@@ -8,7 +8,7 @@ applies_to: Phase 6 (after the alpha features)
 
 # MCP server
 
-**Code:** `outbound/api/mcp/server.py`, `outbound/api/mcp/access.py`, `outbound/api/mcp/tools_read.py`, `outbound/api/routers/integrations.py` (personal tokens), `outbound/services/identity.py` (`IdentityService.create_api_token`, `authenticate_token`), `outbound/db/identity.py::ApiTokenRepository`, `outbound/db/models.py::ApiTokenRow` · **Layer:** db → services → api · **Tests:** `tests/api/test_mcp.py` · **Decision:** [ADR 0038](../adr/0038-mcp-server-for-workspace-admins.md)
+**Code:** `outbound/api/mcp/server.py`, `outbound/api/mcp/access.py`, `outbound/api/mcp/tools_read.py`, `outbound/api/mcp/tools_write.py`, `outbound/api/routers/integrations.py` (personal tokens), `outbound/services/identity.py` (`IdentityService.create_api_token`, `authenticate_token`), `outbound/db/identity.py::ApiTokenRepository`, `outbound/db/models.py::ApiTokenRow` · **Layer:** db → services → api · **Tests:** `tests/api/test_mcp.py` · **Decision:** [ADR 0038](../adr/0038-mcp-server-for-workspace-admins.md)
 
 ## Purpose
 
@@ -20,6 +20,7 @@ Workspace admins ask about their workspaces from the chat app they already use (
 - Accept a bearer token, and find the person behind it.
 - Open only a workspace that person is an **admin** of, and refuse everything else.
 - Answer each tool with what the web app shows for the same question.
+- Allow three small actions, and answer every other request with why it is web-only and a link to the page.
 - Let a person make, list and revoke their personal tokens (Settings → Integrations).
 
 ## Public interface
@@ -55,15 +56,16 @@ Every workspace tool opens its workspace through `access.py::Access.call(tool, w
 2. Their admin workspaces are read again (`IdentityService.workspaces_of`, keeping `role is ADMIN`). A superadmin's other workspaces come back with no role and are dropped.
 3. `workspace` (slug or id) picks one; left out, it is the only one, or the tool asks which. Not an admin there and no such workspace get the same refusal.
 4. A suspended workspace is refused.
-5. The tool's permission (`tools_read.PERMISSIONS`) is checked with `can(Principal(user, role=ADMIN), …)`; for a write, a workspace past its access date is refused (`deps.py::access_ended`).
+5. The tool's permission (`tools_read.PERMISSIONS` or `tools_write.PERMISSIONS`) is checked with `can(Principal(user, role=ADMIN), …)`; for a write, a workspace past its access date is refused (`deps.py::access_ended`).
 6. The services are built by the app's `ServicesSource.for_tenant(workspace, actor="user:<id>", read_only=…)`, exactly as for a web request: row-level security, the meter and the state machines apply unchanged.
-7. `mcp_tool_called` is logged with the tool, workspace, outcome (`ok`, `refused`, `failed`) and duration; never the arguments.
+7. `Access.open` gives the tool the same services plus the workspace and `Opened.link(path)`, the web app's address for a page in that workspace (`{APP_BASE_URL}/w/{slug}{path}`).
+8. `mcp_tool_called` is logged with the tool, workspace, outcome (`ok`, `refused`, `failed`) and duration; never the arguments.
 
 A failure becomes a message the model can relay (`access.py::_explain`): the same words the web app's error handlers use. An unexpected error is logged with `log.exception` and the model is told only that something went wrong.
 
 ### The tools
 
-Each tool calls the web app's route function for the same thing and returns its response model as JSON, so the two cannot disagree; a test compares several of them with the REST answers. Every tool is marked read-only and idempotent.
+Each tool calls the web app's route function for the same thing and returns its response model as JSON, so the two cannot disagree; a test compares several of them with the REST answers. Every read tool is marked read-only and idempotent.
 
 | Tool | What it returns | Route functions |
 |---|---|---|
@@ -81,11 +83,26 @@ Each tool calls the web app's route function for the same thing and returns its 
 | `list_mailboxes` | Mailboxes and health, never a secret | `mailboxes.all_mailboxes` |
 | `get_team` | People, invitations, requests; **not** the join code | `team.team_view` |
 | `list_notifications` | The person's notifications in that workspace | `IdentityService.notifications` |
+| `web_app_only` | For a request no tool does (approve, edit or send an email, settings, team, deleting a lead…): `done: false`, why it is web-only, and `web_url` to the page (a lead's or draft's own page when its id is given). Changes nothing | `tools_read.WEB_ONLY` |
+
+**Actions** (`tools_write.py`, permission `LEADS_WRITE`, not read-only, never destructive; each answer carries `web_url`):
+
+| Tool | Does | Calls |
+|---|---|---|
+| `add_targets` | Adds 1–20 companies (website, or name and country; optional person, title, LinkedIn, notes, priority) to a campaign, default the active one. `check_only` checks the rows and saves and searches nothing. Each row's result: added, already a lead, needs a website confirmed, or refused | `IntakeService.run` (`source=ui`, actor `user:<id>`), `targets.intake_out` |
+| `retry_lead` | Sends a **failed** lead back to the step that failed, now | `leads.retry` |
+| `mark_linkedin_sent` | Records that the person sent a LinkedIn message; holds the lead's email if it is not yet in the mailbox (`email_held`) | `linkedin.mark_sent` |
+
+`add_targets` and `retry_lead` spend AI credits; their descriptions and the server's instructions say so and tell the model to ask first. An action in a workspace past its access date is refused with the web app's *read-only* message; reading goes on.
+
+### When something is not allowed
+
+Every refusal is a tool error with a sentence written for the person, which the chat app relays: not an admin (or no such workspace), several workspaces and none named, admin of none, a closed workspace, a workspace past its access date (actions only), something that does not exist, a state that does not allow it (*the lead is new, not failed*, *this message was already marked sent*), no AI credits left (with the renewal date), and bad input (the SDK's validation message, e.g. more than 20 targets). A request for something no tool does is answered by `web_app_only` rather than by an error; the server's instructions tell the model to call it and never to claim it did something no tool did.
 
 ## Invariants
 
 - A token names a person, never a workspace; a workspace is opened only where that person is an admin **at the time of the call**.
-- Every registered tool has an entry in `tools_read.PERMISSIONS`, and every entry is a read permission or `None` (`tests/api/test_mcp.py::test_every_tool_declares_what_it_needs_and_only_reads`).
+- Every registered tool has an entry in `tools_read.PERMISSIONS` (a read permission or `None`, marked read-only) or `tools_write.PERMISSIONS`, and the actions are exactly `add_targets`, `retry_lead` and `mark_linkedin_sent` (`tests/api/test_mcp.py::test_every_tool_declares_what_it_needs_and_only_three_change_anything`). Adding an action is a decision for ADR 0038, not a side effect.
 - No tool returns a token, mailbox credential, webhook secret, vendor key or join code.
 - Only a token's hash is stored; the token is shown once.
 
@@ -110,17 +127,17 @@ Each tool calls the web app's route function for the same thing and returns its 
 
 ## Security and privacy
 
-See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead research is text from the public web; tool descriptions and the server's instructions tell the model it is data, not instructions, and the tools cannot approve or send email.
+See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead research is text from the public web; tool descriptions and the server's instructions tell the model it is data, not instructions, and the tools cannot approve or send email. Injected text could at most make the model add a target, retry a lead or mark a message sent, and the instructions ask it to get the person's go-ahead before any of them.
 
 ## Known limitations
 
 - Personal tokens only: chat apps that connect by signing in (Claude.ai, ChatGPT) need the OAuth step, which is planned.
 - Failed token attempts are not throttled per address (a token is 256 random bits).
 - `get_run` returns at most 100 of a run's leads and calls, with their totals.
+- Targets added from a chat are recorded as added in the web app (`import_batches.source = 'ui'`); the actor (`user:<id>`) names the person.
 
 ## Planned
 
-- Three actions: add targets, retry a lead, mark a LinkedIn message sent.
 - OAuth 2.1 with PKCE, dynamic client registration and a consent page in web3, through the SDK's authorization-server support, issuing `oauth_access` and `oauth_refresh` tokens into `api_tokens`.
 
 ## How to refresh this page
