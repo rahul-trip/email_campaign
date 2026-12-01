@@ -35,6 +35,7 @@ EXPECTED_TABLES = {
     "discovery_candidates",
     "linkedin_messages",
     "api_tokens",
+    "oauth_clients", "oauth_grants",
 }  # fmt: skip
 
 
@@ -49,9 +50,10 @@ def table_names(url: str) -> set[str]:
 def test_the_models_describe_exactly_the_tables_of_the_spec() -> None:
     assert set(Base.metadata.tables) == EXPECTED_TABLES
     assert (
-        len(EXPECTED_TABLES) == 40
+        len(EXPECTED_TABLES) == 42
     )  # schema v1's 17, 6b's five identity tables, 6c's one, 6d's six, 6g's six, 6h's two,
-    # discovery's one (0019), LinkedIn messages' one (0026), MCP tokens' one (0032)
+    # discovery's one (0019), LinkedIn messages' one (0026), MCP tokens' one (0032), OAuth's
+    # two (0033)
 
 
 def test_upgrade_builds_every_table_and_records_the_head_revision(fresh_url: str) -> None:

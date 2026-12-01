@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { addTarget, expect, signIn, test, unique } from "./helpers";
 
 test("add leads: check only saves nothing; upload is previewed before import", async ({ page }) => {
@@ -193,4 +194,44 @@ test("an admin makes a token for a chat app, sees it once, and revokes it", asyn
   await row.getByRole("button", { name: "Revoke" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
   await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
+});
+
+test("a chat app asks to connect; the admin approves it and later disconnects it", async ({ page }) => {
+  await signIn(page);
+  const name = unique("Chat");
+  const redirect = "https://chat.example/callback";
+  const registered = await page.request.post("/register", {
+    data: { client_name: name, redirect_uris: [redirect], token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] },
+  });
+  expect(registered.status()).toBe(201);
+  const { client_id } = await registered.json();
+  const verifier = randomBytes(32).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const query = new URLSearchParams({ response_type: "code", client_id, redirect_uri: redirect, code_challenge: challenge, code_challenge_method: "S256", state: "e2e" });
+  const authorized = await page.request.get(`/authorize?${query}`, { maxRedirects: 0 });
+  expect(authorized.status()).toBe(302);
+  const consent = new URL(authorized.headers()["location"]!);
+  expect(consent.pathname).toBe("/connect");
+
+  await page.route("https://chat.example/**", (route) => route.fulfill({ contentType: "text/html", body: "<p>Back in the chat app</p>" }));
+  await page.goto(consent.pathname + consent.search);
+  await expect(page.getByRole("heading", { name: `Connect ${name}?` })).toBeVisible();
+  await expect(page.getByText("chat.example", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("connect-app").getByRole("listitem").filter({ hasText: "default" })).toBeVisible();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await page.waitForURL(/^https:\/\/chat\.example\/callback\?/);
+  const back = new URL(page.url());
+  expect(back.searchParams.get("state")).toBe("e2e");
+
+  const tokens = await page.request.post("/token", {
+    form: { grant_type: "authorization_code", code: back.searchParams.get("code")!, redirect_uri: redirect, client_id, code_verifier: verifier },
+  });
+  expect(tokens.status()).toBe(200);
+
+  await page.goto("/w/default/settings?tab=integrations");
+  const app = page.getByRole("listitem").filter({ hasText: name });
+  await expect(app).toBeVisible();
+  await app.getByRole("button", { name: "Disconnect" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
 });

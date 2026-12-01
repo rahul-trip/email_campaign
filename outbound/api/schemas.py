@@ -977,10 +977,40 @@ class McpTokenOut(Out):
     last_used_at: datetime | None
 
 
+class McpAppOut(Out):
+    client_id: str
+    name: str  # as the chat app registered itself
+    connected_at: datetime
+    last_used_at: datetime | None
+
+
 class McpOut(Out):
     enabled: bool
     url: str  # what a chat app connects to
+    oauth: bool  # whether chat apps can connect by signing in (needs an https address)
     tokens: list[McpTokenOut]  # the signed-in person's own
+    apps: list[McpAppOut]  # chat apps signed in as this person
+
+
+class SignInWorkspaceOut(Out):
+    slug: str
+    name: str
+
+
+class SignInOut(Out):
+    """What the consent page shows before a chat app gets in."""
+
+    client_name: str
+    redirect_host: str  # where the browser goes back to
+    workspaces: list[SignInWorkspaceOut]  # what the app will reach: the person's admin ones
+
+
+class SignInAnswerIn(In):
+    approve: bool
+
+
+class SignInDoneOut(Out):
+    redirect_url: str  # the chat app's address, with the code (or access_denied)
 
 
 class McpTokenMadeOut(Out):

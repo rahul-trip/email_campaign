@@ -105,7 +105,7 @@ One table, `auth_tokens`, serves three `AuthTokenPurpose`s with the same shape: 
 
 ### Bearer tokens for the MCP server
 
-A third kind of credential, besides the cookie session and the single-use links: `api_tokens` (migration 0032) holds tokens a chat app sends as `Authorization: Bearer outbound_…` to `/mcp`. Like a session, a token belongs to a person and only its hash is stored; unlike a session, it reaches **only** `/mcp`, and only the workspaces where its person is an admin, read again on every call. A password change or reset, a disabled account and staff signing someone out everywhere revoke a person's tokens along with their sessions. The details are in [the MCP server LLD](mcp-server.md).
+A third kind of credential, besides the cookie session and the single-use links: `api_tokens` (migration 0032) holds tokens a chat app sends as `Authorization: Bearer outbound_…` to `/mcp`. Like a session, a token belongs to a person and only its hash is stored; unlike a session, it reaches **only** `/mcp`, and only the workspaces where its person is an admin, read again on every call. Tokens are personal (made in Settings → Integrations) or issued by OAuth to a chat app a signed-in admin approved on the consent page (`/connect`; `oauth_clients`, `oauth_grants`, migration 0033). A password change or reset, a disabled account and staff signing someone out everywhere revoke a person's tokens of every kind along with their sessions. The details are in [the MCP server LLD](mcp-server.md).
 
 ### Deleting an account
 

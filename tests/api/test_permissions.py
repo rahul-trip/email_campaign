@@ -49,6 +49,9 @@ OPEN = {
     # The provider's return page knows no workspace: the route finds it in the session's pending
     # sign-in and checks mailboxes.own there itself.
     "/api/mailboxes/oauth/finish",
+    # The consent page of a chat app's OAuth sign-in: the person's own account, before any
+    # workspace. The service refuses a person who is an admin of none.
+    "/api/oauth/sign-ins/{request_id}",
 }
 
 

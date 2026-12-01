@@ -378,6 +378,37 @@ class ApiToken:
 
 
 @dataclass(frozen=True)
+class OAuthClient:
+    """A chat app that registered itself to sign people in by OAuth (dynamic registration)."""
+
+    id: str  # the OAuth client_id
+    name: str
+    redirect_uris: list[str]
+    details: dict[str, Any]  # the metadata it registered, as the SDK echoes it back
+    secret: str | None  # None for a public client (PKCE only)
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class OAuthGrant:
+    """One OAuth sign-in: opened at /authorize, approved or refused on the consent page, and
+    its code exchanged once for tokens. Only hashes of the request id and the code are kept."""
+
+    id: str
+    client_id: str
+    user_id: str | None  # who approved it; None until then
+    redirect_uri: str
+    redirect_uri_explicit: bool
+    code_challenge: str
+    state: str | None
+    scopes: str
+    resource: str | None
+    created_at: datetime
+    expires_at: datetime
+    used_at: datetime | None
+
+
+@dataclass(frozen=True)
 class DiscoveryCandidate:
     """A company discovery found for a campaign, and what it decided about it."""
 

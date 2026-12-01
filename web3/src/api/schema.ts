@@ -1897,6 +1897,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/mcp/apps/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect Mcp App
+         * @description Sign a chat app out: every token it holds for you stops working.
+         */
+        delete: operations["disconnect_mcp_app_api_integrations_mcp_apps__client_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/integrations/mcp/tokens": {
         parameters: {
             query?: never;
@@ -2349,6 +2369,30 @@ export interface paths {
          * @description Make a workspace; the caller becomes its admin.
          */
         post: operations["create_workspace_api_me_workspaces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/oauth/sign-ins/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign In
+         * @description Which app asks, where it sends you back, and the workspaces it will reach.
+         */
+        get: operations["sign_in_api_oauth_sign_ins__request_id__get"];
+        put?: never;
+        /**
+         * Answer
+         * @description Approve (a code for the app) or refuse (``access_denied``); either way, where to go.
+         */
+        post: operations["answer_api_oauth_sign_ins__request_id__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5062,10 +5106,28 @@ export interface components {
              */
             status: "active" | "paused" | "error" | "needs_reconnect";
         };
+        /** McpAppOut */
+        McpAppOut: {
+            /** Client Id */
+            client_id: string;
+            /**
+             * Connected At
+             * Format: date-time
+             */
+            connected_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Name */
+            name: string;
+        };
         /** McpOut */
         McpOut: {
+            /** Apps */
+            apps: components["schemas"]["McpAppOut"][];
             /** Enabled */
             enabled: boolean;
+            /** Oauth */
+            oauth: boolean;
             /** Tokens */
             tokens: components["schemas"]["McpTokenOut"][];
             /** Url */
@@ -6061,6 +6123,35 @@ export interface components {
             /** Items */
             items: components["schemas"]["SetupItemOut"][];
             next: components["schemas"]["SetupItemOut"] | null;
+        };
+        /** SignInAnswerIn */
+        SignInAnswerIn: {
+            /** Approve */
+            approve: boolean;
+        };
+        /** SignInDoneOut */
+        SignInDoneOut: {
+            /** Redirect Url */
+            redirect_url: string;
+        };
+        /**
+         * SignInOut
+         * @description What the consent page shows before a chat app gets in.
+         */
+        SignInOut: {
+            /** Client Name */
+            client_name: string;
+            /** Redirect Host */
+            redirect_host: string;
+            /** Workspaces */
+            workspaces: components["schemas"]["SignInWorkspaceOut"][];
+        };
+        /** SignInWorkspaceOut */
+        SignInWorkspaceOut: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
         };
         /** SkipCheckIn */
         SkipCheckIn: {
@@ -10288,6 +10379,37 @@ export interface operations {
             };
         };
     };
+    disconnect_mcp_app_api_integrations_mcp_apps__client_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_mcp_token_api_integrations_mcp_tokens_post: {
         parameters: {
             query?: never;
@@ -11064,6 +11186,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyWorkspace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_in_api_oauth_sign_ins__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_api_oauth_sign_ins__request_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInDoneOut"];
                 };
             };
             /** @description Validation Error */

@@ -1,0 +1,349 @@
+"""OAuth sign-in for the MCP server, as Claude.ai or ChatGPT does it: register, authorize, the
+consent page, the code exchange with PKCE, refresh, revoke, and connected apps in Settings.
+
+Everything goes through the real routes (the SDK's OAuth endpoints and the web app's consent
+API), so the SDK's protocol checks are exercised along with our storage and rules.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import secrets
+from collections.abc import Callable, Iterator
+from datetime import timedelta
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from outbound.api.deps import Services
+from outbound.db.types import utcnow
+from outbound.domain.enums import MembershipRole
+from tests.api.conftest import ADMIN, PASSWORD, add_user, sign_in
+from tests.api.test_mcp import call, refusal, rpc
+
+REDIRECT = "https://chat.example/api/mcp/auth_callback"
+
+
+@pytest.fixture
+def app(make_app: Callable[..., tuple[FastAPI, Services]]) -> FastAPI:
+    return make_app()[0]
+
+
+@pytest.fixture
+def client(app: FastAPI) -> Iterator[TestClient]:
+    with TestClient(app, follow_redirects=False) as client:
+        yield client
+
+
+def pkce() -> tuple[str, str]:
+    verifier = secrets.token_urlsafe(48)
+    digest = hashlib.sha256(verifier.encode()).digest()
+    return verifier, base64.urlsafe_b64encode(digest).decode().rstrip("=")
+
+
+def register(client: TestClient, **metadata: Any) -> dict[str, Any]:
+    body = {
+        "client_name": "Chat",
+        "redirect_uris": [REDIRECT],
+        "token_endpoint_auth_method": "none",
+        "grant_types": ["authorization_code", "refresh_token"],
+        "response_types": ["code"],
+        **metadata,
+    }
+    response = client.post("/register", json=body)
+    assert response.status_code == 201, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def authorize(client: TestClient, client_id: str, challenge: str, **extra: str) -> str:
+    """The consent page's request id, from the redirect /authorize answers with."""
+    params = {
+        "response_type": "code", "client_id": client_id, "redirect_uri": REDIRECT,
+        "code_challenge": challenge, "code_challenge_method": "S256", "state": "s-1", **extra,
+    }  # fmt: skip
+    response = client.get("/authorize", params=params)
+    assert response.status_code == 302, response.text
+    location = urlsplit(response.headers["location"])
+    assert location.path == "/connect"
+    return parse_qs(location.query)["request"][0]
+
+
+def approve(app: FastAPI, ws: str, request_id: str, email: str = ADMIN) -> dict[str, list[str]]:
+    api = sign_in(app, email, ws)
+    answered = api.post(f"/api/oauth/sign-ins/{request_id}", json={"approve": True})
+    assert answered.status_code == 200, answered.text
+    url = urlsplit(answered.json()["redirect_url"])
+    assert f"{url.scheme}://{url.netloc}{url.path}" == REDIRECT
+    return parse_qs(url.query)
+
+
+def exchange(client: TestClient, client_id: str, code: str, verifier: str, **extra: str) -> Any:
+    return client.post(
+        "/token",
+        data={
+            "grant_type": "authorization_code", "code": code, "redirect_uri": REDIRECT,
+            "client_id": client_id, "code_verifier": verifier, **extra,
+        },
+    )  # fmt: skip
+
+
+def connect(client: TestClient, app: FastAPI, ws: str) -> tuple[str, dict[str, Any]]:
+    """A chat app connected all the way: its client id and the token answer."""
+    registered = register(client)
+    verifier, challenge = pkce()
+    request_id = authorize(client, registered["client_id"], challenge)
+    query = approve(app, ws, request_id)
+    response = exchange(client, registered["client_id"], query["code"][0], verifier)
+    assert response.status_code == 200, response.text
+    return registered["client_id"], response.json()
+
+
+# ------------------------------------------------------------------ the whole flow
+
+
+def test_the_metadata_names_every_endpoint(client: TestClient) -> None:
+    meta = client.get("/.well-known/oauth-authorization-server").json()
+    for key, path in (("authorization_endpoint", "/authorize"), ("token_endpoint", "/token"),
+                      ("registration_endpoint", "/register"),
+                      ("revocation_endpoint", "/revoke")):  # fmt: skip
+        assert meta[key].endswith(path), meta
+    assert meta["code_challenge_methods_supported"] == ["S256"]
+    resource = client.get("/.well-known/oauth-protected-resource/mcp").json()
+    assert resource["resource"].endswith("/mcp") and resource["authorization_servers"]
+
+
+def test_a_chat_app_signs_in_and_reads_the_admins_workspace(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    registered = register(client)
+    verifier, challenge = pkce()
+    request_id = authorize(client, registered["client_id"], challenge)
+    page = sign_in(app, ADMIN, ws).get(f"/api/oauth/sign-ins/{request_id}").json()
+    assert page["client_name"] == "Chat" and page["redirect_host"] == "chat.example"
+    assert [w["slug"] for w in page["workspaces"]]
+    query = approve(app, ws, request_id)
+    assert query["state"] == ["s-1"]
+    tokens = exchange(client, registered["client_id"], query["code"][0], verifier).json()
+    assert tokens["token_type"].lower() == "bearer" and tokens["expires_in"] == 3600
+    assert call(client, tokens["access_token"], "list_workspaces")["items"]
+    assert rpc(client, tokens["refresh_token"], "tools/list", {}).status_code == 401
+
+
+def test_a_code_works_once_and_only_with_its_verifier(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    registered = register(client)
+    verifier, challenge = pkce()
+    code = approve(app, ws, authorize(client, registered["client_id"], challenge))["code"][0]
+    wrong = exchange(client, registered["client_id"], code, pkce()[0])
+    assert wrong.status_code == 400 and wrong.json()["error"] == "invalid_grant"
+    assert exchange(client, registered["client_id"], code, verifier).status_code == 200
+    replay = exchange(client, registered["client_id"], code, verifier)
+    assert replay.status_code == 400 and replay.json()["error"] == "invalid_grant"
+
+
+def test_a_code_is_for_the_app_and_address_it_was_made_for(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    registered, other = register(client), register(client)
+    verifier, challenge = pkce()
+    code = approve(app, ws, authorize(client, registered["client_id"], challenge))["code"][0]
+    assert exchange(client, other["client_id"], code, verifier).status_code == 400
+    elsewhere = exchange(
+        client, registered["client_id"], code, verifier, redirect_uri="https://chat.example/x"
+    )
+    assert elsewhere.status_code == 400
+
+
+def test_an_unregistered_redirect_is_refused_without_redirecting(
+    client: TestClient, app: FastAPI
+) -> None:
+    registered = register(client)
+    response = client.get(
+        "/authorize",
+        params={"response_type": "code", "client_id": registered["client_id"],
+                "redirect_uri": "https://evil.example/cb", "code_challenge": pkce()[1],
+                "code_challenge_method": "S256"},
+    )  # fmt: skip
+    assert response.status_code == 400
+    assert "evil.example" not in response.headers.get("location", "")
+
+
+def test_refusing_sends_the_browser_back_with_access_denied(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    registered = register(client)
+    request_id = authorize(client, registered["client_id"], pkce()[1])
+    api = sign_in(app, ADMIN, ws)
+    answered = api.post(f"/api/oauth/sign-ins/{request_id}", json={"approve": False}).json()
+    query = parse_qs(urlsplit(answered["redirect_url"]).query)
+    assert query == {"error": ["access_denied"], "state": ["s-1"]}
+    again = api.post(f"/api/oauth/sign-ins/{request_id}", json={"approve": True})
+    assert again.status_code == 410 and again.json()["code"] == "sign_in_expired"
+
+
+def test_only_a_workspace_admin_can_approve(client: TestClient, app: FastAPI, ws: str) -> None:
+    add_user(app, "member@customer.example", ws, MembershipRole.MEMBER)
+    registered = register(client)
+    request_id = authorize(client, registered["client_id"], pkce()[1])
+    member = sign_in(app, "member@customer.example", ws)
+    assert member.get(f"/api/oauth/sign-ins/{request_id}").json()["workspaces"] == []
+    refused = member.post(f"/api/oauth/sign-ins/{request_id}", json={"approve": True})
+    assert refused.status_code == 403 and "admin" in refused.json()["detail"]
+
+
+def test_the_consent_page_needs_a_signed_in_person(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    registered = register(client)
+    request_id = authorize(client, registered["client_id"], pkce()[1])
+    response = client.get(f"/api/oauth/sign-ins/{request_id}")
+    assert response.status_code == 401
+
+
+def test_a_sign_in_expires_after_ten_minutes(
+    client: TestClient, app: FastAPI, ws: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registered = register(client)
+    request_id = authorize(client, registered["client_id"], pkce()[1])
+    later = utcnow() + timedelta(minutes=11)
+    monkeypatch.setattr("outbound.services.oauth.utcnow", lambda: later)
+    response = sign_in(app, ADMIN, ws).get(f"/api/oauth/sign-ins/{request_id}")
+    assert response.status_code == 410
+
+
+# ------------------------------------------------------------------ tokens
+
+
+def test_a_refresh_token_is_replaced_each_time_it_is_used(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    client_id, tokens = connect(client, app, ws)
+    form = {"grant_type": "refresh_token", "client_id": client_id}
+    renewed = client.post("/token", data={**form, "refresh_token": tokens["refresh_token"]})
+    assert renewed.status_code == 200, renewed.text
+    fresh = renewed.json()
+    assert fresh["refresh_token"] != tokens["refresh_token"]
+    assert call(client, fresh["access_token"], "list_workspaces")["items"]
+    reused = client.post("/token", data={**form, "refresh_token": tokens["refresh_token"]})
+    assert reused.status_code == 400 and reused.json()["error"] == "invalid_grant"
+
+
+def test_revoking_signs_the_app_out(client: TestClient, app: FastAPI, ws: str) -> None:
+    client_id, tokens = connect(client, app, ws)
+    # The SDK's revocation form asks for client_secret even from a public client (empty).
+    revoked = client.post(
+        "/revoke",
+        data={"token": tokens["access_token"], "client_id": client_id, "client_secret": ""},
+    )
+    assert revoked.status_code == 200, revoked.text
+    assert rpc(client, tokens["access_token"], "tools/list", {}).status_code == 401
+    form = {"grant_type": "refresh_token", "client_id": client_id}
+    refreshed = client.post("/token", data={**form, "refresh_token": tokens["refresh_token"]})
+    assert refreshed.status_code == 400
+
+
+def test_an_access_token_lasts_an_hour(
+    client: TestClient, app: FastAPI, ws: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, tokens = connect(client, app, ws)
+    later = utcnow() + timedelta(minutes=61)
+    monkeypatch.setattr("outbound.services.identity.utcnow", lambda: later)
+    assert rpc(client, tokens["access_token"], "tools/list", {}).status_code == 401
+
+
+def test_changing_the_password_signs_every_app_out(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    _, tokens = connect(client, app, ws)
+    changed = sign_in(app, ADMIN, ws).post(
+        "/api/auth/password/change",
+        json={"current_password": PASSWORD, "new_password": "violet harbour copper sparrow"},
+    )
+    assert changed.status_code == 204
+    assert rpc(client, tokens["access_token"], "tools/list", {}).status_code == 401
+
+
+def test_an_oauth_token_reaches_only_admin_workspaces(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    _, tokens = connect(client, app, ws)
+    demoted = add_user(app, "peer@customer.example", ws)
+    assert demoted  # a second admin, so the first may be made a member
+    api = sign_in(app, "peer@customer.example", ws)
+    me = next(p for p in api.get("/api/team").json()["members"] if p["email"] == ADMIN)
+    assert api.patch(f"/api/team/members/{me['user_id']}", json={"role": "member"}).is_success
+    assert "not an admin" in refusal(client, tokens["access_token"], "get_overview")
+
+
+def test_a_confidential_app_must_send_its_secret(client: TestClient, app: FastAPI, ws: str) -> None:
+    registered = register(client, token_endpoint_auth_method="client_secret_post")
+    assert registered["client_secret"]
+    verifier, challenge = pkce()
+    code = approve(app, ws, authorize(client, registered["client_id"], challenge))["code"][0]
+    assert exchange(client, registered["client_id"], code, verifier).status_code == 401
+    done = exchange(
+        client, registered["client_id"], code, verifier, client_secret=registered["client_secret"]
+    )
+    assert done.status_code == 200, done.text
+
+
+# ------------------------------------------------------------------ registering
+
+
+@pytest.mark.parametrize(
+    "uri", ["javascript:alert(1)", "http://chat.example/cb", "data:text/html,x", "https://x/#f"]
+)
+def test_a_dangerous_redirect_cannot_be_registered(client: TestClient, uri: str) -> None:
+    response = client.post(
+        "/register",
+        json={"client_name": "Bad", "redirect_uris": [uri], "token_endpoint_auth_method": "none"},
+    )
+    assert response.status_code == 400, response.text
+
+
+@pytest.mark.parametrize(
+    "uri", ["http://127.0.0.1:33418/callback", "http://localhost/cb", "cursor://anysphere/cb"]
+)
+def test_desktop_apps_may_use_loopback_or_their_own_scheme(client: TestClient, uri: str) -> None:
+    assert register(client, redirect_uris=[uri])["client_id"]
+
+
+def test_registrations_are_capped_per_hour(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("outbound.services.oauth.CLIENTS_PER_HOUR", 2)
+    register(client)
+    register(client)
+    assert client.post("/register", json={"redirect_uris": [REDIRECT]}).status_code == 400
+
+
+# ------------------------------------------------------------------ Settings
+
+
+def test_settings_lists_connected_apps_and_disconnects_one(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    client_id, tokens = connect(client, app, ws)
+    api = sign_in(app, ADMIN, ws)
+    card = api.get("/api/integrations/mcp").json()
+    assert card["oauth"] is True
+    [connected] = card["apps"]
+    assert connected["client_id"] == client_id and connected["name"] == "Chat"
+    after = api.delete(f"/api/integrations/mcp/apps/{client_id}")
+    assert after.status_code == 200 and after.json()["apps"] == []
+    assert rpc(client, tokens["access_token"], "tools/list", {}).status_code == 401
+    assert api.delete(f"/api/integrations/mcp/apps/{client_id}").status_code == 404
+
+
+def test_without_https_only_personal_tokens_work(
+    make_app: Callable[..., tuple[FastAPI, Services]], ws: str
+) -> None:
+    from outbound.api.mcp.server import oauth_possible
+
+    assert oauth_possible("https://app.example") and oauth_possible("http://127.0.0.1:8000")
+    assert not oauth_possible("http://app.example")

@@ -194,9 +194,9 @@ Chat apps (Claude, ChatGPT, Cursor, Claude Code) read a workspace admin's worksp
 
 **Actions (branch `phase-6/mcp-actions`):** `add_targets` (1–20, `check_only`), `retry_lead`, `mark_linkedin_sent` (`outbound/api/mcp/tools_write.py`), each with a link to its page; `web_app_only` answers anything else with why and a link; refusals are plain sentences. Tests: 7 more in `tests/api/test_mcp.py` (the actions are exactly three, access ended, member refused).
 
-**Next (separate branch):** `phase-6/mcp-oauth` (OAuth 2.1 with PKCE, client registration and a consent page in web3, for Claude.ai and ChatGPT connectors).
+**OAuth (branch `phase-6/mcp-oauth`, migration 0033):** Claude.ai and ChatGPT connect by signing in. The SDK serves `/register`, `/authorize`, `/token`, `/revoke` and the metadata over `outbound/api/mcp/oauth.py::Provider` and `outbound/services/oauth.py::OAuthService` (`oauth_clients`, `oauth_grants`; tokens in `api_tokens`); consent page `/connect` in web3 (`Public.tsx::ConnectApp`, `GET/POST /api/oauth/sign-ins/{id}`); *Connected apps* with **Disconnect** on the Settings card. On only with an https (or loopback) `APP_BASE_URL`. Tests: `tests/api/test_mcp_oauth.py` (25: the whole flow, PKCE, single-use code, wrong app or address, refused redirect, refuse, admins only, expiry, refresh rotation, revoke, password change, confidential client, registration rules and cap, connected apps) and a browser test of the consent page.
 
-**Open (live checks):** after a deploy, connect Claude Code with a personal token to the https address and ask for leads, a draft and credits; connecting from Claude.ai and ChatGPT waits for the OAuth branch.
+**Open (live checks):** after a deploy, connect Claude Code with a personal token to the https address and ask for leads, a draft and credits; then add the server as a custom connector in Claude.ai and in ChatGPT, approve it on `/connect`, ask the same questions, and disconnect it in Settings.
 
 ## After the alpha
 

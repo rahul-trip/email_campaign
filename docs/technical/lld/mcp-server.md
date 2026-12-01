@@ -8,7 +8,7 @@ applies_to: Phase 6 (after the alpha features)
 
 # MCP server
 
-**Code:** `outbound/api/mcp/server.py`, `outbound/api/mcp/access.py`, `outbound/api/mcp/tools_read.py`, `outbound/api/mcp/tools_write.py`, `outbound/api/routers/integrations.py` (personal tokens), `outbound/services/identity.py` (`IdentityService.create_api_token`, `authenticate_token`), `outbound/db/identity.py::ApiTokenRepository`, `outbound/db/models.py::ApiTokenRow` · **Layer:** db → services → api · **Tests:** `tests/api/test_mcp.py` · **Decision:** [ADR 0038](../adr/0038-mcp-server-for-workspace-admins.md)
+**Code:** `outbound/api/mcp/server.py`, `outbound/api/mcp/access.py`, `outbound/api/mcp/tools_read.py`, `outbound/api/mcp/tools_write.py`, `outbound/api/mcp/oauth.py` (OAuth provider), `outbound/services/oauth.py` (`OAuthService`), `outbound/api/routers/oauth.py` (consent API), `web3/src/app/Public.tsx::ConnectApp` (consent page), `outbound/api/routers/integrations.py` (personal tokens, connected apps), `outbound/services/identity.py` (`IdentityService.create_api_token`, `authenticate_token`), `outbound/db/identity.py::ApiTokenRepository`, `OAuthClientRepository`, `OAuthGrantRepository`, `outbound/db/models.py::ApiTokenRow`, `OAuthClientRow`, `OAuthGrantRow` · **Layer:** db → services → api · **Tests:** `tests/api/test_mcp.py`, `tests/api/test_mcp_oauth.py`, `web3/e2e/screens.spec.ts` · **Decision:** [ADR 0038](../adr/0038-mcp-server-for-workspace-admins.md)
 
 ## Purpose
 
@@ -22,6 +22,7 @@ Workspace admins ask about their workspaces from the chat app they already use (
 - Answer each tool with what the web app shows for the same question.
 - Allow three small actions, and answer every other request with why it is web-only and a link to the page.
 - Let a person make, list and revoke their personal tokens (Settings → Integrations).
+- Sign chat apps in by OAuth 2.1, after a signed-in admin approves them, and let the person disconnect them.
 
 ## Public interface
 
@@ -29,7 +30,10 @@ Workspace admins ask about their workspaces from the chat app they already use (
 |---|---|
 | `POST /mcp` | MCP JSON-RPC: `tools/list`, `tools/call` (and the SDK's other methods) |
 | `GET /.well-known/oauth-protected-resource/mcp` | Protected-resource metadata, named in the `401`'s `WWW-Authenticate` |
-| `GET/POST/DELETE /api/integrations/mcp…` | Personal tokens ([API reference](../api/api-reference.md#integrations)) |
+| `GET /.well-known/oauth-authorization-server` | OAuth metadata: the endpoints below, PKCE `S256`, scope `outbound` |
+| `POST /register`, `GET /authorize`, `POST /token`, `POST /revoke` | OAuth 2.1, served by the SDK over `oauth.py::Provider` (only when `APP_BASE_URL` is https or loopback) |
+| `/connect?request=…` (web3) and `GET/POST /api/oauth/sign-ins/{request_id}` | The consent page and its API |
+| `GET/POST/DELETE /api/integrations/mcp…` | Personal tokens and connected apps ([API reference](../api/api-reference.md#integrations)) |
 | `MCP_ENABLED` | Turns the server off ([configuration](../operations/configuration-reference.md)) |
 
 ## How it works
@@ -47,6 +51,19 @@ The SDK's DNS-rebinding guard is off: it compares the `Host` header with a fixed
 `access.py::TokenCheck.verify_token` (the SDK's verifier) calls `IdentityService.authenticate_token` in a worker thread. A token is accepted when it starts with `outbound_`, its SHA-256 hash is in `api_tokens`, it is not revoked or expired, it is not a refresh token, and its person is active. The person and their memberships, read in the same transaction, ride on the SDK's access token (`claims["outbound_caller"]`); the SDK makes it available to the tool through `get_access_token()`. `last_used_at` is written at most every five minutes.
 
 A token is revoked by its owner, and for every token of a person by a password change or reset (`IdentityService.change_password`, `reset`), a disabled account (`AdminService.set_user_status`) and staff signing them out everywhere (`AdminService.sign_out_everywhere`). A disabled person's token is refused even before that, by the status check.
+
+### Signing in by OAuth
+
+Claude.ai and ChatGPT add a server by its address and sign in; they cannot take a pasted token. `server.py::build` gives the SDK an authorization-server provider (`oauth.py::Provider`) when `APP_BASE_URL` is https or loopback (`server.py::oauth_possible`), and a plain token verifier otherwise. The SDK serves the endpoints and checks the protocol: PKCE with S256 only, the exact registered redirect address at `/authorize` and again at `/token`, code expiry, a confidential client's secret. The provider only stores and looks things up, through `services/oauth.py::OAuthService`:
+
+1. **Register.** A chat app posts its metadata to `/register`; `OAuthService.register` keeps it in `oauth_clients`. Redirect addresses must be https, a loopback http (desktop apps), or an app's own scheme (`cursor://…`); `javascript:`, `data:`, `file:`, fragments and other http are refused. At most 60 registrations an hour, since registration is open to anyone.
+2. **Authorize.** `/authorize` checks the client and redirect, then `OAuthService.open` stores a sign-in in `oauth_grants` (the PKCE challenge, state, redirect; only the hash of its random id) and the browser goes to `{APP_BASE_URL}/connect?request=<id>`. It lasts ten minutes.
+3. **Consent.** The web3 page (`Public.tsx::ConnectApp`) sends a person who is not signed in to the sign-in page and back. It shows the app's name, the host it will send them back to, and the workspaces it will reach (their admin ones), from `GET /api/oauth/sign-ins/{id}`. **Approve** (`POST`, cookie and CSRF header) mints a single-use code, stores its hash and returns the app's redirect with `code` and `state`; **Refuse** returns `error=access_denied`. Either answer is given once (`OAuthGrantRepository.decide` is a conditional update). A person who is an admin of no workspace cannot approve (`403 not_an_admin`). Approval writes the audit row `mcp_app_authorized`.
+4. **Token.** `/token` with the code and the PKCE verifier: `OAuthGrantRepository.use` spends the code once (a replay is `invalid_grant`), and `api_tokens` gets an `oauth_access` token (an hour) and an `oauth_refresh` token (30 days) with the app's `client_id`. A refresh spends the old refresh token (`ApiTokenRepository.revoke_if_live`; of two racing uses one fails) and issues a new pair.
+5. **Use.** `Provider.load_access_token` answers for every bearer at `/mcp`, OAuth access tokens and personal tokens alike, through `IdentityService.bearer`; a refresh token is never accepted there.
+6. **Revoke.** `/revoke`, or **Disconnect** in Settings (`DELETE /api/integrations/mcp/apps/{client_id}`), revokes every token that app holds for the person. A password change, a disabled account and staff signing someone out everywhere revoke OAuth tokens with the rest.
+
+Expired sign-ins are deleted a day after they expire, when the next one opens.
 
 ### From a person to a workspace
 
@@ -119,11 +136,11 @@ Every refusal is a tool error with a sentence written for the person, which the 
 
 ## Configuration
 
-`MCP_ENABLED` (default on) and `APP_BASE_URL`, which gives the address shown in Settings and the issuer in the metadata. The proxy must pass `/mcp` and `/.well-known/*` ([deployment](../operations/deployment.md#15-the-proxy)).
+`MCP_ENABLED` (default on) and `APP_BASE_URL`, which gives the address shown in Settings, the issuer in the OAuth metadata and the consent page's address. OAuth is on only when it is https (or loopback). The proxy must pass `/mcp`, `/.well-known/*`, `/register`, `/authorize`, `/token`, `/revoke` and `/connect` ([deployment](../operations/deployment.md#15-the-proxy)).
 
 ## Observability
 
-`mcp_tool_called` (tool, workspace_id, outcome, duration_ms, user_id), `mcp_token_refused`, `api_token_created`, and the request log's `http_request` for `/mcp`. Audit rows: `api_token_created`, `api_token_revoked`.
+`mcp_tool_called` (tool, workspace_id, outcome, duration_ms, user_id), `mcp_token_refused`, `api_token_created`, `oauth_client_registered`, `oauth_registration_throttled`, `oauth_sign_in_approved`, `oauth_sign_in_refused`, `oauth_tokens_issued`, `oauth_code_replayed`, `oauth_tokens_revoked`, `oauth_app_disconnected`, `mcp_oauth_off`, and the request log's `http_request`. Audit rows: `api_token_created`, `api_token_revoked`, `mcp_app_authorized`, `mcp_app_disconnected`.
 
 ## Security and privacy
 
@@ -131,14 +148,17 @@ See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead 
 
 ## Known limitations
 
-- Personal tokens only: chat apps that connect by signing in (Claude.ai, ChatGPT) need the OAuth step, which is planned.
+- A confidential client's secret is stored as given (the SDK compares it as a string); it is not a person's credential, and a code still needs PKCE.
+- The SDK's `/revoke` form requires a `client_secret` field even from a public client (it may be empty).
+- `/authorize` is open to anyone holding a registered client id, so sign-ins (`oauth_grants` rows) are not capped per client; they expire in ten minutes and are deleted a day later. Add a cap if the table grows.
+- Connecting from Claude.ai and ChatGPT is checked only against the deployed https address (PROGRESS-6).
 - Failed token attempts are not throttled per address (a token is 256 random bits).
 - `get_run` returns at most 100 of a run's leads and calls, with their totals.
 - Targets added from a chat are recorded as added in the web app (`import_batches.source = 'ui'`); the actor (`user:<id>`) names the person.
 
 ## Planned
 
-- OAuth 2.1 with PKCE, dynamic client registration and a consent page in web3, through the SDK's authorization-server support, issuing `oauth_access` and `oauth_refresh` tokens into `api_tokens`.
+- Scopes (for example read-only tokens) if admins ask for them; today one scope, `outbound`, and the person's memberships decide everything.
 
 ## How to refresh this page
 

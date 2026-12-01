@@ -261,8 +261,9 @@ CREATE TABLE api_tokens (              -- bearer tokens for the MCP server at /m
   id            TEXT PRIMARY KEY,
   user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind          TEXT NOT NULL CHECK (kind IN ('personal','oauth_access','oauth_refresh')),
-                  -- personal: made in Settings → Integrations; the oauth kinds are for chat apps
-                  -- connecting by OAuth (not issued yet)
+                  -- personal: made in Settings → Integrations; oauth_access (an hour) and
+                  -- oauth_refresh (30 days, replaced on each use) are issued to a chat app that
+                  -- signed in by OAuth (0033); a refresh token is never accepted at /mcp
   name          TEXT NOT NULL,         -- what the person called it, up to 100 characters
   token_hash    TEXT NOT NULL UNIQUE,  -- sha256 of the token; the token is shown once and never stored
   last4         TEXT NOT NULL,         -- its last four characters, to tell tokens apart
@@ -276,6 +277,35 @@ CREATE TABLE api_tokens (              -- bearer tokens for the MCP server at /m
 CREATE INDEX ix_api_tokens_user_id ON api_tokens (user_id);
 -- No workspace_id: a token names a person, and each MCP call reads their memberships to find
 -- the workspaces they are an admin of (outbound/api/mcp/access.py).
+
+CREATE TABLE oauth_clients (           -- chat apps registered by OAuth dynamic registration (0033); platform table, no RLS
+  id             TEXT PRIMARY KEY,      -- the OAuth client_id (a UUID the SDK makes)
+  name           TEXT NOT NULL,         -- as the app named itself, up to 200 characters; shown on the consent page
+  redirect_uris  JSON NOT NULL,         -- 1 to 10: https, a loopback http, or an app's own scheme (cursor://);
+                                        -- javascript:, data:, file: and non-loopback http are refused
+  details        JSON NOT NULL,         -- the registered metadata, echoed back by the SDK (no secret)
+  secret         TEXT,                  -- a confidential client's secret, as the SDK compares it; null for a
+                                        -- public client. Not a person's credential: anyone may register
+  created_at     TIMESTAMP NOT NULL     -- at most 60 registrations an hour (services/oauth.py::CLIENTS_PER_HOUR)
+);
+
+CREATE TABLE oauth_grants (            -- one OAuth sign-in, /authorize to the code's single exchange (0033); no RLS
+  id                     TEXT PRIMARY KEY,
+  client_id              TEXT NOT NULL REFERENCES oauth_clients(id) ON DELETE CASCADE,
+  request_hash           TEXT NOT NULL UNIQUE,  -- sha256 of the id in the consent page's link (/connect?request=…)
+  code_hash              TEXT UNIQUE,           -- sha256 of the code, once the person approved
+  user_id                TEXT REFERENCES users(id) ON DELETE CASCADE,  -- who answered; null until then
+  redirect_uri           TEXT NOT NULL,
+  redirect_uri_explicit  BOOLEAN NOT NULL,      -- whether /authorize named it (the token request must repeat it)
+  code_challenge         TEXT NOT NULL,         -- PKCE S256 challenge; the SDK checks the verifier
+  state                  TEXT,                  -- returned to the app as it sent it
+  scopes                 TEXT NOT NULL,         -- space-separated; only 'outbound' exists
+  resource               TEXT,                  -- RFC 8707 resource indicator, as sent
+  created_at             TIMESTAMP NOT NULL,
+  expires_at             TIMESTAMP NOT NULL,    -- ten minutes after /authorize; deleted a day after that
+  used_at                TIMESTAMP              -- the code was exchanged, or the person refused
+);
+CREATE INDEX ix_oauth_grants_client_id ON oauth_grants (client_id);
 
 CREATE TABLE notifications (           -- what a person should see in the app's bell, until read (0017); platform table, no RLS
   id            TEXT PRIMARY KEY,
@@ -698,7 +728,7 @@ All the SaaS tables planned above have since landed, each with its migration: id
 (`users`, `memberships`, `auth_tokens`, `sessions`, `audit_log`, migration 0010, §5c below),
 mailboxes and credentials (0011), plans and usage (0012), platform vendor keys (0013), the
 lead directory (0014), plus two small additions (0015, 0016), and the MCP server's
-`api_tokens` (0032). The table is 40 rows now, not 17;
+`api_tokens` (0032), and OAuth's `oauth_clients` and `oauth_grants` (0033). The table is 42 rows now, not 17;
 the `outbound/db/models.py` module docstring still says "17 tables", which is stale.
 
 ## 5b. Row-level security and roles (migration 0009, Postgres only)
