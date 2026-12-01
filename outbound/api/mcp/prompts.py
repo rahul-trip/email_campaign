@@ -40,9 +40,8 @@ def register(server: MCPServer) -> None:
     )
     def daily_briefing(workspace: WorkspaceArg = None) -> str:
         return (
-            f"Give me my Outbound daily briefing{_in(workspace)}. Use outbound_get_overview, then "
-            "outbound_list_review_queue (best first, 5) and outbound_list_linkedin_messages "
-            "(to send, 5). Tell me in a few lines: how many emails wait for approval and the "
+            f"Give me my Outbound daily briefing{_in(workspace)}. Use outbound_get_briefing. "
+            "Tell me in a few lines: how many emails wait for approval and the "
             "best ones, LinkedIn messages to send, leads that need a decision and why, whether "
             "the engine is running, and anything setup still needs. End with the one thing I "
             "should do first."
@@ -54,10 +53,10 @@ def register(server: MCPServer) -> None:
     )
     def whats_waiting(workspace: WorkspaceArg = None) -> str:
         return (
-            f"What is waiting for me in Outbound{_in(workspace)}? List the emails waiting for "
-            "approval (outbound_list_review_queue), the LinkedIn messages to send "
-            "(outbound_list_linkedin_messages), and the leads that need a decision "
-            "(outbound_search_leads with bucket=decision), each with who it is and why. "
+            f"What is waiting for me in Outbound{_in(workspace)}? Start with "
+            "outbound_get_briefing: emails waiting for approval, LinkedIn messages to send and "
+            "leads that need a decision, each with who it is and why; offer the full lists "
+            "(outbound_list_review_queue, outbound_list_linkedin_messages) if there are more. "
             "Approving happens in the web app; give me the links."
         )
 
@@ -70,8 +69,8 @@ def register(server: MCPServer) -> None:
         workspace: WorkspaceArg = None,
     ) -> str:
         return (
-            f"Why did {company.strip()} stop in Outbound{_in(workspace)}? Find it with "
-            "outbound_search_leads, then read outbound_get_lead_activity and explain what "
+            f"Why did {company.strip()} stop in Outbound{_in(workspace)}? Read "
+            "outbound_get_lead_activity with company set to it, and explain what "
             "happened step by step in plain words (the hold reason or failure kind, which "
             "vendors were tried for the email). Then say what I can do: retry it "
             "(outbound_retry_lead, ask me first), or what to change in the web app."

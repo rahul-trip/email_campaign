@@ -194,6 +194,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
     const name = (toolName || "").replace(/^outbound_/, "");
     const first = Array.isArray(data.items) ? data.items[0] : null;
     const view =
+      name === "get_briefing" || (data.counts && data.review) ? briefing :
       name === "get_report" || data.report ? report :
       name === "get_usage" || data.usage ? usage :
       name === "get_run" || data.run ? run :
@@ -294,6 +295,39 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         el("div", { class: "row spread" }, el("span", {}, m.note || ""), pill(words(m.state))))))] : null,
       el("div", { class: "row", style: "margin-top:12px" },
         el("button", { onclick: () => ask("Why is " + company(c) + " at this stage, and what happens next? (company_id " + c.id + ")") }, "What happens next?")));
+  }
+
+  // ---------------------------------------------------------------- the briefing
+
+  function briefing(data) {
+    const n = data.counts || {}, ws = data.workspace || {}, engine = data.engine || {}, links = data.links || {}, c = data.credits || {};
+    const section = (title, rows, total, line, more, url) => (rows || []).length ? el("div", {},
+      el("h2", {}, title + " (" + total + ")"),
+      el("div", { class: "list" }, rows.slice(0, 3).map((r) => el("div", { class: "item row spread" }, line(r)))),
+      el("div", { class: "row", style: "margin-top:6px" },
+        total > 3 ? el("button", { onclick: () => ask(more) }, "See all " + total) : null,
+        linkButton("Open in Outbound", url))) : null;
+    return el("div", {},
+      el("div", { class: "row spread" },
+        el("div", {}, el("h1", {}, ws.name || "Your workspace"), el("div", { class: "sub" }, "Today's briefing")),
+        el("div", { class: "row" },
+          engine.running === false ? pill(engine.stopped_by === "platform" ? "Engine stopped by staff" : "Engine stopped", "warn") : pill("Engine running", "good"),
+          linkButton("Open in Outbound", links.home))),
+      el("div", { class: "tiles" },
+        tile(n.to_approve || 0, "to approve" + (n.to_approve_hot ? " (" + n.to_approve_hot + " hot)" : "")),
+        tile(n.linkedin_to_send || 0, "LinkedIn to send"),
+        tile(n.need_a_decision || 0, "need a decision"),
+        tile(c.remaining_milli === null || c.remaining_milli === undefined ? "∞" : credits(c.remaining_milli), "credits left")),
+      section("Emails to approve", data.review, n.to_approve || 0, (i) => [
+        el("span", {}, el("span", { class: "name" }, (i.contact && i.contact.full_name) || "Someone"), " ", el("span", { class: "sub" }, company(i.company) + (i.message && i.message.subject ? " · " + i.message.subject : ""))),
+        fit(i.company && i.company.fit_score)], "Show me all the emails waiting for approval.", links.review),
+      section("LinkedIn to send", data.linkedin, n.linkedin_to_send || 0, (r) => [
+        el("span", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, r.company_name || r.domain || "")),
+        fit(r.fit_score)], "Show me all the LinkedIn messages I still need to send.", links.linkedin),
+      section("Need a decision", data.decisions, n.need_a_decision || 0, (l) => [
+        el("span", {}, el("span", { class: "name" }, company(l)), " ", el("span", { class: "sub" }, words(l.hold_reason || l.failure_kind || l.status))),
+        fit(l.fit_score)], "Which leads need a decision, and why?", links.failed_leads),
+      (data.setup_needed || []).length ? [el("h2", {}, "Setup still needed"), el("ul", { class: "plain" }, data.setup_needed.map((t) => el("li", {}, t)))] : null);
   }
 
   // ---------------------------------------------------------------- more views
@@ -443,6 +477,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
   }
 
   function range(page) {
+    if (page.showing) return page.showing;
     const total = page.total || 0, first = (page.offset || 0) + 1, last = (page.offset || 0) + (page.items || []).length;
     return total ? first + "–" + last + " of " + total : "";
   }

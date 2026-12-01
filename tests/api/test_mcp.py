@@ -608,7 +608,7 @@ def test_the_guide_is_a_tool_and_a_resource(client: TestClient, app: FastAPI, ws
     token = token_for(app, ADMIN, ws)
     start = call(client, token, "get_guide")
     assert start["topic"] == "start" and "next_offset" in start["text"]
-    assert set(start["topics"]) == {"start", "concepts", "tools", "recipes", "pages"}
+    assert set(start["topics"]) == {"start", "concepts", "fields", "tools", "recipes", "pages"}
     listed = rpc(client, token, "resources/list", {}).json()["result"]["resources"]
     assert {r["uri"] for r in listed} >= {"outbound://guide/start", "outbound://guide/recipes"}
     read = rpc(client, token, "resources/read", {"uri": "outbound://guide/concepts"}).json()
@@ -656,8 +656,8 @@ def test_lists_declare_their_shape_and_every_tool_has_a_title(app: FastAPI) -> N
 # ------------------------------------------------------------------ MCP Apps (a card in the chat)
 
 APP_TOOLS = {
-    "get_overview", "search_leads", "get_lead", "list_review_queue", "list_linkedin_messages",
-    "list_runs", "get_run", "get_usage", "get_report",
+    "get_overview", "get_briefing", "search_leads", "get_lead", "list_review_queue",
+    "list_linkedin_messages", "list_runs", "get_run", "get_usage", "get_report",
 }  # fmt: skip
 
 
@@ -765,3 +765,53 @@ def test_a_starter_names_the_workspace_and_the_company_it_is_given(
               "arguments": {"company": "Lumen Labs", "workspace": "acme"}}).json()  # fmt: skip
     text = got["result"]["messages"][0]["content"]["text"]
     assert "Lumen Labs" in text and "`acme`" in text
+
+
+# ------------------------------------------------------------------ easy to read and navigate
+
+
+def test_lists_answer_ten_slim_rows_and_say_where_they_are(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    for n in range(12):
+        seed_company(app.state.container.uow, ws, f"c{n:02d}.com")
+    page = call(client, token, "search_leads")
+    assert len(page["items"]) == 10 and page["showing"] == "1 to 10 of 12"
+    assert page["next_offset"] == 10
+    row = page["items"][0]
+    assert {"id", "domain", "status", "bucket", "web_url"} <= set(row)
+    assert not {"research", "policy_decision", "manual_fields", "row_version"} & set(row)
+    rest = call(client, token, "search_leads", offset=10)
+    assert rest["showing"] == "11 to 12 of 12" and rest["next_offset"] is None
+    whole = call(client, token, "search_leads", response_format="detailed", limit=1)
+    assert "row_version" in whole["items"][0]
+
+
+def test_a_lead_is_found_by_name_or_website_or_the_choices_are_listed(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    seed_company(app.state.container.uow, ws, "lumenlabs.com")
+    seed_company(app.state.container.uow, ws, "lumen-energy.com")
+    found = call(client, token, "get_lead", company="https://www.lumenlabs.com/")
+    assert found["lead"]["company"]["domain"] == "lumenlabs.com"
+    activity = call(client, token, "get_lead_activity", company="lumenlabs.com")
+    assert activity["journey"]["headline"] and "timeline_total" in activity
+    several = refusal(client, token, "get_lead", company="lumen")
+    assert "Several leads match" in several and "lumen-energy.com" in several
+    assert "No lead matches" in refusal(client, token, "get_lead", company="nowhere.example")
+    assert "Say which lead" in refusal(client, token, "get_lead")
+
+
+def test_the_briefing_answers_what_needs_me_in_one_call(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    seed_company(app.state.container.uow, ws, "a.com", CompanyStatus.RESEARCHED,
+                 CompanyStatus.HELD, hold=HoldReason.NEEDS_OPERATOR)  # fmt: skip
+    briefing = call(client, token, "get_briefing")
+    assert briefing["counts"]["need_a_decision"] == 1
+    assert briefing["decisions"][0]["domain"] == "a.com" and briefing["decisions"][0]["web_url"]
+    assert {"review", "linkedin", "engine", "credits", "links", "setup_needed"} <= set(briefing)
+    assert briefing["links"]["review"].endswith("/review")
