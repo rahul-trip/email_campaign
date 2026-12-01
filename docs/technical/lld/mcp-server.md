@@ -64,6 +64,17 @@ Following current practice for tools that language models call (Anthropic's guid
 - **Icons.** The server lists the web app's icons.
 - Progressive tool discovery is left to the chat app (hosts defer tool definitions themselves); the server keeps its tool list small and its descriptions specific.
 
+### MCP Apps: answers as a card
+
+`outbound_get_overview`, `outbound_search_leads`, `outbound_get_lead` and `outbound_list_review_queue` carry `_meta.ui.resourceUri = ui://outbound/app.html` (`access.py::tool(app=True)`, `APP_URI`). The page is `outbound/api/mcp/app.html`, registered through the SDK's Apps extension (`server.py`, `Apps().add_html_resource`, served as `text/html;profile=mcp-app` with `prefersBorder`). A chat app that supports MCP Apps (spec 2026-01-26) renders it in a sandboxed iframe; one that does not uses the same answer as data, so nothing depends on the card.
+
+- **Protocol (postMessage JSON-RPC):** `ui/initialize` (protocol `2026-01-26`, `appInfo`, `appCapabilities.availableDisplayModes: ["inline"]`) → `ui/notifications/initialized`; it renders `ui/notifications/tool-result` (`structuredContent`), picks the view from `hostContext.toolInfo.tool.name` (or the answer's shape), applies `hostContext.styles.variables` and `theme`, answers `ping` and `ui/resource-teardown`, and reports its size with `ui/notifications/size-changed`.
+- **Actions:** *Next* / *Previous* call the same tool again through the host (`tools/call` with the original arguments and a new `offset`; only when `hostCapabilities.serverTools`); *Open in Outbound* / *Open in Review* use `ui/open-link` with the answer's `web_url` (only with `openLinks`); *Ask about it* / *Show emails to approve* send a question to the chat (`ui/message`). Nothing approves or sends from the card.
+- **Links:** the four tools add `web_url` (the overview, each lead row, the lead, each draft).
+- **Safety:** everything is set with `textContent`, never as HTML (the data holds web text); the page loads nothing from the network, so the host's default CSP applies; it only reads messages from its parent window.
+- **Discovery:** the server lists the extension `io.modelcontextprotocol/ui` in `server/discover` (protocol 2026-07-28); older protocols have no place for server extensions, and there a host finds the page through each tool's `_meta.ui`.
+- **Tests:** `tests/api/test_mcp.py` (which tools point at the page, the resource, the capability, the links) and `web3/e2e/mcp-app.spec.ts`, where a stand-in host loads the real page in a sandboxed iframe and checks the handshake, every view, paging through `tools/call`, links, messages, sizing, refusals, and that web text is never run as HTML.
+
 ### Signing in by OAuth
 
 Claude.ai and ChatGPT add a server by its address and sign in; they cannot take a pasted token. `server.py::build` gives the SDK an authorization-server provider (`oauth.py::Provider`) when `APP_BASE_URL` is https or loopback (`server.py::oauth_possible`), and a plain token verifier otherwise. The SDK serves the endpoints and checks the protocol: PKCE with S256 only, the exact registered redirect address at `/authorize` and again at `/token`, code expiry, a confidential client's secret. The provider only stores and looks things up, through `services/oauth.py::OAuthService`:

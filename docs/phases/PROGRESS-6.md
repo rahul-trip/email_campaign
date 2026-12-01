@@ -206,6 +206,8 @@ Chat apps (Claude, ChatGPT, Cursor, Claude Code) read a workspace admin's worksp
 
 **Engine start/stop (same branch, migration 0037, decision 45):** workspace admins stop and start their engine on Discovery runs; stopped, only runs started by hand and the mailbox upkeep run (`Tick.upkeep`, `UPKEEP`); staff stop or start any workspace from the admin console, and only staff lift their own stop; Today and Discovery runs say when it is stopped. Tests: `tests/db/test_engine_stop.py`, `tests/api/test_engine_routes.py`, a browser test.
 
+**MCP Apps (branch `phase-6/mcp-apps`, no migration):** `outbound/api/mcp/app.html` (`ui://outbound/app.html`) shows the answers of the overview, lead search, one lead and the Review queue as a card in chat apps that support MCP Apps (spec 2026-01-26): handshake, theming, sizing, paging through `tools/call`, links (`ui/open-link`, new `web_url` fields), questions back to the chat (`ui/message`); text only, no network. Advertised in `server/discover`. Tests: server-side in `tests/api/test_mcp.py`; `web3/e2e/mcp-app.spec.ts` drives the real page from a stand-in host. **Open:** check the card in Claude and ChatGPT after the deploy.
+
 **Open (live checks):** after a deploy, connect Claude Code with a personal token to the https address and ask for leads, a draft and credits; then add the server as a custom connector in Claude.ai and in ChatGPT, approve it on `/connect`, ask the same questions, and disconnect it in Settings.
 
 ## After the alpha

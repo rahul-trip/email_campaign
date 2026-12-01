@@ -257,6 +257,7 @@ def test_the_tools_answer_as_the_web_app_does(client: TestClient, app: FastAPI, 
     assert added.status_code == 200, added.text
     leads = call(client, token, "search_leads", response_format="detailed")
     web = api.get("/api/companies?include=summary&limit=25").json()
+    assert all(row.pop("web_url").endswith(f"/leads/{row['id']}") for row in leads["items"])
     assert (leads["items"], leads["total"]) == (web["items"], web["total"])
     [lead] = leads["items"]
     detail = call(client, token, "get_lead", company_id=lead["id"], response_format="detailed")
@@ -650,3 +651,69 @@ def test_lists_declare_their_shape_and_every_tool_has_a_title(app: FastAPI) -> N
         assert {"items", "total", "next_offset"} <= set(schema.get("properties", {})), name
     for found in tools.values():
         assert found.title and found.annotations and found.annotations.title == found.title
+
+
+# ------------------------------------------------------------------ MCP Apps (a card in the chat)
+
+APP_TOOLS = {"get_overview", "search_leads", "get_lead", "list_review_queue"}
+
+
+def test_four_tools_point_at_the_app_page_and_the_rest_do_not(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    tools = rpc(client, token, "tools/list", {}).json()["result"]["tools"]
+    bound = {
+        t["name"].removeprefix(PREFIX): (t.get("_meta") or {}).get("ui", {}).get("resourceUri")
+        for t in tools
+    }
+    assert {name for name, uri in bound.items() if uri} == APP_TOOLS
+    assert {bound[name] for name in APP_TOOLS} == {"ui://outbound/app.html"}
+
+
+def test_the_app_page_is_served_as_an_mcp_app(client: TestClient, app: FastAPI, ws: str) -> None:
+    token = token_for(app, ADMIN, ws)
+    read = rpc(client, token, "resources/read", {"uri": "ui://outbound/app.html"}).json()
+    [page] = read["result"]["contents"]
+    assert page["mimeType"] == "text/html;profile=mcp-app"
+    assert page["text"].startswith("<!doctype html>") and "ui/initialize" in page["text"]
+    assert page["_meta"]["ui"]["prefersBorder"] is True
+    assert "http" not in page["text"].split("<script>")[0].split("<style>")[1]  # nothing fetched
+
+
+def test_the_server_says_it_offers_mcp_apps(client: TestClient, app: FastAPI, ws: str) -> None:
+    """Advertised in server/discover (protocol 2026-07-28). Older protocols have no place for
+    server extensions; there a chat app finds the page through each tool's _meta.ui."""
+    token = token_for(app, ADMIN, ws)
+    envelope = {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+            "extensions": {
+                "io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}
+            }
+        },
+    }
+    headers = {
+        "Accept": "application/json, text/event-stream",
+        "Authorization": f"Bearer {token}",
+        "MCP-Protocol-Version": "2026-07-28",
+        "Mcp-Method": "server/discover",
+    }
+    body = {"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": envelope}}
+    found = client.post("/mcp", json=body, headers=headers)
+    assert found.status_code == 200, found.text
+    assert "io.modelcontextprotocol/ui" in found.json()["result"]["capabilities"]["extensions"]
+
+
+def test_answers_shown_as_cards_carry_their_web_links(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    company_id = seed_company(app.state.container.uow, ws, "a.com")
+    [place] = call(client, token, "list_workspaces")["items"]
+    overview = call(client, token, "get_overview")
+    assert overview["workspace"]["slug"] == place["slug"]
+    assert overview["web_url"].endswith(f"/w/{place['slug']}/")
+    assert call(client, token, "get_lead", company_id=company_id)["web_url"].endswith(
+        f"/leads/{company_id}"
+    )

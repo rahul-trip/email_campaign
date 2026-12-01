@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outbound</title>
+<!--
+  Outbound's MCP App (MCP Apps extension, io.modelcontextprotocol/ui, spec 2026-01-26).
+
+  A chat app that supports MCP Apps renders this page in a sandboxed iframe when one of
+  outbound_get_overview, outbound_search_leads, outbound_get_lead or outbound_list_review_queue
+  answers, and passes the answer in with ui/notifications/tool-result. The page talks to the chat
+  app only through JSON-RPC over postMessage: ui/initialize, then tool results; tools/call to page
+  through a list; ui/open-link to open the web app; ui/message to ask the chat a question;
+  ui/notifications/size-changed so the frame fits. It loads nothing from the network.
+
+  Everything shown comes from the tool's structuredContent, which holds text from the public web
+  (research, emails): it is only ever set as text (textContent), never as HTML.
+-->
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: var(--color-background-primary, light-dark(#ffffff, #1b1a19));
+  --bg2: var(--color-background-secondary, light-dark(#f5f4f2, #242321));
+  --text: var(--color-text-primary, light-dark(#1c1b1a, #f2efe9));
+  --muted: var(--color-text-secondary, light-dark(#6b6862, #a8a39a));
+  --line: var(--color-border-primary, light-dark(#e3e0da, #3a3835));
+  --good: var(--color-text-success, light-dark(#1f7a4d, #6fd3a0));
+  --warn: var(--color-text-warning, light-dark(#9a5b00, #f0b45a));
+  --bad: var(--color-text-danger, light-dark(#b42318, #ff8a80));
+  --accent: var(--color-text-info, light-dark(#c2410c, #fb923c));
+  --radius: var(--border-radius-md, 10px);
+  --font: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); }
+main { padding: 14px 16px 16px; }
+h1 { font-size: 16px; margin: 0 0 2px; font-weight: 600; }
+h2 { font-size: 12px; margin: 16px 0 6px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.sub { color: var(--muted); font-size: 12.5px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.spread { justify-content: space-between; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
+.tile { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
+.tile b { display: block; font-size: 20px; font-weight: 600; }
+.tile span { color: var(--muted); font-size: 12px; }
+.pill { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; font-size: 12px; line-height: 20px; color: var(--muted); white-space: nowrap; }
+.pill.good { color: var(--good); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); } .pill.hot { color: var(--accent); }
+.list { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.item { padding: 9px 12px; border-top: 1px solid var(--line); }
+.item:first-child { border-top: 0; }
+.item .name { font-weight: 600; }
+.body { white-space: pre-wrap; margin-top: 6px; color: var(--text); max-height: 7.5em; overflow: hidden; }
+.body.open { max-height: none; }
+button, a.btn { font: inherit; font-size: 12.5px; color: var(--text); background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 3px 10px; cursor: pointer; text-decoration: none; }
+button:hover { border-color: var(--muted); }
+button:disabled { opacity: .5; cursor: default; }
+.empty { color: var(--muted); padding: 12px; }
+.err { color: var(--bad); margin-top: 8px; }
+ul.plain { margin: 4px 0 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<main id="root"><p class="empty">Loading…</p></main>
+<script>
+(() => {
+  "use strict";
+  const PROTOCOL = "2026-01-26";
+  const root = document.getElementById("root");
+  let nextId = 1;
+  const pending = new Map();
+  let host = { capabilities: {}, context: {} };
+  let toolName = null;   // the tool that made this view, from hostContext.toolInfo
+  let toolArgs = {};     // its arguments, from ui/notifications/tool-input
+
+  // ---------------------------------------------------------------- the bridge (JSON-RPC)
+
+  function post(message) { window.parent.postMessage({ jsonrpc: "2.0", ...message }, "*"); }
+  function request(method, params) {
+    const id = nextId++;
+    post({ id, method, params });
+    return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+  }
+  function notify(method, params) { post({ method, params }); }
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;  // only the chat app speaks to us
+    const data = event.data;
+    if (!data || data.jsonrpc !== "2.0") return;
+    if (data.id !== undefined && pending.has(data.id) && !data.method) {
+      const { resolve, reject } = pending.get(data.id);
+      pending.delete(data.id);
+      if (data.error) reject(new Error(data.error.message || "refused"));
+      else resolve(data.result);
+      return;
+    }
+    switch (data.method) {
+      case "ui/notifications/tool-input":
+        toolArgs = (data.params && data.params.arguments) || {};
+        break;
+      case "ui/notifications/tool-result":
+        show(data.params || {});
+        break;
+      case "ui/notifications/tool-cancelled":
+        root.replaceChildren(el("p", { class: "empty" }, "The request was cancelled."));
+        break;
+      case "ui/notifications/host-context-changed":
+        host.context = { ...host.context, ...(data.params || {}) };
+        theme();
+        break;
+      case "ui/resource-teardown":
+        if (data.id !== undefined) post({ id: data.id, result: {} });
+        break;
+      case "ping":
+        if (data.id !== undefined) post({ id: data.id, result: {} });
+        break;
+    }
+  });
+
+  function theme() {
+    const ctx = host.context || {};
+    const vars = (ctx.styles && ctx.styles.variables) || {};
+    for (const [key, value] of Object.entries(vars)) {
+      if (key.startsWith("--") && typeof value === "string") document.documentElement.style.setProperty(key, value);
+    }
+    if (ctx.theme === "light" || ctx.theme === "dark") document.documentElement.style.colorScheme = ctx.theme;
+  }
+
+  new ResizeObserver(() => {
+    const box = document.documentElement.getBoundingClientRect();
+    notify("ui/notifications/size-changed", { width: Math.ceil(box.width), height: Math.ceil(box.height) });
+  }).observe(document.documentElement);
+
+  // ---------------------------------------------------------------- building the page (text only)
+
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs || {})) {
+      if (value === undefined || value === null || value === false) continue;
+      if (key === "onclick") node.addEventListener("click", value);
+      else node.setAttribute(key, value === true ? "" : String(value));
+    }
+    for (const child of children.flat()) {
+      if (child === null || child === undefined || child === false) continue;
+      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    }
+    return node;
+  }
+  const pill = (text, tone) => el("span", { class: "pill" + (tone ? " " + tone : "") }, text);
+
+  function openLink(url) {
+    if (typeof url !== "string" || !/^https?:\/\//.test(url)) return;
+    request("ui/open-link", { url }).catch(() => {});
+  }
+  function ask(text) {
+    request("ui/message", { role: "user", content: { type: "text", text } }).catch(() => {});
+  }
+  const canCall = () => Boolean(host.capabilities && host.capabilities.serverTools);
+  const canOpen = () => Boolean(host.capabilities && host.capabilities.openLinks);
+  const linkButton = (label, url) => (canOpen() && url ? el("button", { onclick: () => openLink(url) }, label) : null);
+
+  const STATUS = {
+    new: ["New", ""], researched: ["Researched", ""], qualified: ["Qualified", ""],
+    contacts_found: ["Contacts found", ""], email_ready: ["Email ready", ""],
+    copy_ready: ["Ready to approve", "good"], held: ["Held", "warn"], approved: ["Approved", "good"],
+    in_sequence: ["In sequence", "good"], replied: ["Replied", "good"], completed: ["Completed", "good"],
+    disqualified: ["Disqualified", ""], rejected: ["Rejected", ""], suppressed: ["Suppressed", ""],
+    failed: ["Failed", "bad"],
+  };
+  const EMAIL = { valid: "good", catch_all_resolved: "good", catch_all_pending: "warn", catch_all_unverified: "warn", invalid: "bad" };
+  const words = (value) => String(value || "").replace(/_/g, " ");
+  const status = (value) => { const [label, tone] = STATUS[value] || [words(value), ""]; return pill(label, tone); };
+  const fit = (score) => (score === null || score === undefined ? null : pill((score > 80 ? "🔥 " : "") + "Fit " + score, score > 80 ? "hot" : ""));
+  const company = (c) => (c && (c.name || c.domain)) || "A lead";
+
+  // ---------------------------------------------------------------- the views
+
+  function show(result) {
+    const data = result.structuredContent;
+    if (result.isError || !data) {
+      const text = (result.content || []).map((c) => c.text || "").join(" ").trim();
+      root.replaceChildren(el("p", { class: "err" }, text || "Outbound could not answer."));
+      return;
+    }
+    const name = (toolName || "").replace(/^outbound_/, "");
+    const view =
+      name === "get_overview" || data.status ? overview :
+      name === "get_lead" || data.lead ? lead :
+      name === "list_review_queue" || (Array.isArray(data.items) && data.items[0] && data.items[0].message) ? review :
+      Array.isArray(data.items) ? leads : null;
+    root.replaceChildren(view ? view(data) : el("p", { class: "empty" }, "Nothing to show here."));
+  }
+
+  function overview(data) {
+    const s = data.status || {};
+    const b = s.buckets || {};
+    const engine = data.engine || {};
+    const setup = ((data.setup && data.setup.items) || []).filter((i) => i.status !== "ok");
+    const auto = data.auto_discovery || {};
+    const ws = data.workspace || {};
+    return el("div", {},
+      el("div", { class: "row spread" },
+        el("div", {}, el("h1", {}, ws.name || "Your workspace"), el("div", { class: "sub" }, "Outbound at a glance")),
+        el("div", { class: "row" },
+          engine.running === false ? pill(engine.stopped_by === "platform" ? "Engine stopped by staff" : "Engine stopped", "warn") : pill("Engine running", "good"),
+          linkButton("Open in Outbound", data.web_url))),
+      el("div", { class: "tiles" },
+        tile(s.waiting_for_review || 0, "emails to approve" + (s.waiting_hot ? " (" + s.waiting_hot + " hot)" : "")),
+        tile(b.ready || 0, "ready for you"), tile(b.working || 0, "being worked on"),
+        tile(b.decision || 0, "need a decision"), tile(b.screened_out || 0, "screened out")),
+      setup.length ? [el("h2", {}, "Setup still needed"), el("ul", { class: "plain" }, setup.map((i) => el("li", {}, i.title)))] : null,
+      el("h2", {}, "Discovery"),
+      el("div", { class: "sub" }, auto.reason === null || auto.reason === "not_yet"
+        ? "Searching for new companies by itself" + (auto.next_search ? ", next around " + new Date(auto.next_search).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "") + "."
+        : "Not searching by itself now: " + words(auto.reason) + "."),
+      el("div", { class: "row", style: "margin-top:12px" },
+        s.waiting_for_review ? el("button", { onclick: () => ask("Show me the emails waiting for approval in Review.") }, "Show emails to approve") : null,
+        b.decision ? el("button", { onclick: () => ask("Which leads need a decision, and why?") }, "What needs a decision?") : null));
+  }
+  const tile = (n, label) => el("div", { class: "tile" }, el("b", {}, n), el("span", {}, label));
+
+  function leads(page) {
+    const items = page.items || [];
+    return el("div", {},
+      el("div", { class: "row spread" }, el("h1", {}, "Leads"), el("span", { class: "sub" }, range(page))),
+      items.length ? el("div", { class: "list" }, items.map((c) => el("div", { class: "item" },
+        el("div", { class: "row spread" },
+          el("div", {}, el("span", { class: "name" }, company(c)), " ", el("span", { class: "sub" }, c.name ? c.domain : "")),
+          el("div", { class: "row" }, status(c.status), fit(c.fit_score), c.country_code ? pill(c.country_code) : null)),
+        c.summary && c.summary.contact_name ? el("div", { class: "sub" }, c.summary.contact_name + (c.summary.contact_title ? " · " + c.summary.contact_title : "")) : null,
+        c.status === "failed" && c.last_error ? el("div", { class: "sub" }, words(c.failure_kind) || "Failed", ": ", c.last_error) : null,
+        el("div", { class: "row", style: "margin-top:6px" },
+          linkButton("Open", c.web_url),
+          el("button", { onclick: () => ask("Tell me about " + company(c) + " (company_id " + c.id + ").") }, "Ask about it")))))
+        : el("p", { class: "empty" }, "No leads match."),
+      pager(page, "outbound_search_leads", leads));
+  }
+
+  function review(page) {
+    const items = page.items || [];
+    return el("div", {},
+      el("div", { class: "row spread" }, el("h1", {}, "Emails to approve"), el("span", { class: "sub" }, range(page))),
+      el("div", { class: "sub" }, "Approving and editing happen in Outbound's Review."),
+      items.length ? el("div", { class: "list", style: "margin-top:8px" }, items.map((i) => {
+        const m = i.message || {}, c = i.company || {}, p = i.contact || {};
+        const body = el("div", { class: "body" }, m.final_body || m.generated_body || "");
+        return el("div", { class: "item" },
+          el("div", { class: "row spread" },
+            el("div", {}, el("span", { class: "name" }, p.full_name || "Someone"), " ", el("span", { class: "sub" }, (p.title ? p.title + " · " : "") + company(c))),
+            el("div", { class: "row" }, fit(c.fit_score), i.flagged ? pill("Check", "warn") : null)),
+          el("div", { style: "margin-top:4px;font-weight:600" }, m.subject || ""),
+          body,
+          el("div", { class: "row", style: "margin-top:6px" },
+            el("button", { onclick: (e) => { body.classList.toggle("open"); e.target.textContent = body.classList.contains("open") ? "Show less" : "Show all"; } }, "Show all"),
+            linkButton("Open in Review", i.web_url)));
+      })) : el("p", { class: "empty" }, "Nothing waits for approval."),
+      pager(page, "outbound_list_review_queue", review));
+  }
+
+  function lead(data) {
+    const l = data.lead || {}, c = l.company || {};
+    const people = l.contacts || [], messages = l.messages || [], linkedin = data.linkedin || [];
+    return el("div", {},
+      el("div", { class: "row spread" },
+        el("div", {}, el("h1", {}, company(c)), el("div", { class: "sub" }, [c.name ? c.domain : null, c.country_code].filter(Boolean).join(" · "))),
+        el("div", { class: "row" }, status(c.status), fit(c.fit_score), linkButton("Open in Outbound", data.web_url))),
+      c.hold_reason ? el("div", { class: "sub", style: "margin-top:6px" }, "Held: " + words(c.hold_reason)) : null,
+      c.status === "failed" && c.last_error ? el("div", { class: "sub", style: "margin-top:6px" }, (words(c.failure_kind) || "Failed") + ": " + c.last_error) : null,
+      c.fit_reason ? [el("h2", {}, "Why it fits"), el("div", {}, c.fit_reason)] : null,
+      el("h2", {}, "People"),
+      people.length ? el("div", { class: "list" }, people.map((p) => el("div", { class: "item" },
+        el("div", { class: "row spread" },
+          el("div", {}, el("span", { class: "name" }, p.full_name || "Unnamed"), " ", el("span", { class: "sub" }, p.title || "")),
+          el("div", { class: "row" }, (p.emails || []).map((e) => pill(words(e.status), EMAIL[e.status] || "")))))))
+        : el("p", { class: "empty" }, "No one found yet."),
+      messages.length ? [el("h2", {}, "Emails"), el("div", { class: "list" }, messages.map((m) => el("div", { class: "item" },
+        el("div", { class: "row spread" }, el("span", { class: "name" }, m.subject || "(no subject)"), pill(words(m.state))))))] : null,
+      linkedin.length ? [el("h2", {}, "LinkedIn messages"), el("div", { class: "list" }, linkedin.map((m) => el("div", { class: "item" },
+        el("div", { class: "row spread" }, el("span", {}, m.note || ""), pill(words(m.state))))))] : null,
+      el("div", { class: "row", style: "margin-top:12px" },
+        el("button", { onclick: () => ask("Why is " + company(c) + " at this stage, and what happens next? (company_id " + c.id + ")") }, "What happens next?")));
+  }
+
+  function range(page) {
+    const total = page.total || 0, first = (page.offset || 0) + 1, last = (page.offset || 0) + (page.items || []).length;
+    return total ? first + "–" + last + " of " + total : "";
+  }
+
+  function pager(page, tool, view) {
+    if (!canCall()) return null;
+    const offset = page.offset || 0, limit = page.limit || 25;
+    const go = (to) => async (event) => {
+      event.target.disabled = true;
+      try {
+        const result = await request("tools/call", { name: tool, arguments: { ...toolArgs, offset: to, limit } });
+        toolArgs = { ...toolArgs, offset: to, limit };
+        if (result && result.structuredContent && !result.isError) root.replaceChildren(view(result.structuredContent));
+        else event.target.disabled = false;
+      } catch (error) {
+        event.target.disabled = false;
+        root.append(el("p", { class: "err" }, "Could not load more: " + error.message));
+      }
+    };
+    const back = offset > 0 ? el("button", { onclick: go(Math.max(0, offset - limit)) }, "Previous") : null;
+    const more = page.next_offset !== null && page.next_offset !== undefined ? el("button", { onclick: go(page.next_offset) }, "Next") : null;
+    return back || more ? el("div", { class: "row", style: "margin-top:10px" }, back, more) : null;
+  }
+
+  // ---------------------------------------------------------------- the handshake
+
+  request("ui/initialize", {
+    protocolVersion: PROTOCOL,
+    appInfo: { name: "Outbound", version: "1.0.0" },
+    appCapabilities: { availableDisplayModes: ["inline"] },
+  }).then((result) => {
+    host = { capabilities: (result && result.hostCapabilities) || {}, context: (result && result.hostContext) || {} };
+    const info = host.context.toolInfo;
+    toolName = info && info.tool ? info.tool.name : null;
+    theme();
+    notify("ui/notifications/initialized", {});
+  }).catch(() => notify("ui/notifications/initialized", {}));
+})();
+</script>
+</body>
+</html>
