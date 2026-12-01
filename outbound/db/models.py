@@ -31,6 +31,7 @@ from sqlalchemy.sql.elements import conv
 from outbound.db.base import AppendOnly, Base, Identified, Mutable
 from outbound.db.types import Json, UtcDateTime, enum_type, utcnow
 from outbound.domain.enums import (
+    ApiTokenKind,
     AuthTokenPurpose,
     CallOutcome,
     CampaignStatus,
@@ -809,6 +810,25 @@ class SessionRow(Identified, Base):
     ip: Mapped[str | None] = mapped_column(String(64))
     user_agent: Mapped[str | None] = mapped_column(String(300))
     data: Mapped[dict[str, Any] | None] = mapped_column(Json)  # OAuth state for 6c
+
+
+class ApiTokenRow(Identified, Base):
+    """A bearer token for the MCP server, bound to a person (not a workspace): what it may
+    reach is read from their memberships on every call. Only the token's hash is stored."""
+
+    __tablename__ = "api_tokens"
+    __table_args__ = (UniqueConstraint("token_hash"),)
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[ApiTokenKind] = mapped_column(enum_type(ApiTokenKind, "api_token_kind"))
+    name: Mapped[str] = mapped_column(String(100))
+    token_hash: Mapped[str] = mapped_column(String(64))  # sha256 of the token; never the token
+    last4: Mapped[str] = mapped_column(String(4))
+    client_id: Mapped[str | None] = mapped_column(String(64))  # the chat app, for OAuth tokens
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
 class AuditRow(Identified, Base):

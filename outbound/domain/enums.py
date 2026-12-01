@@ -354,6 +354,15 @@ class AuthTokenPurpose(StrEnum):
     REMOVE_DATA = "remove_data"  # confirms a request to be removed from the lead directory
 
 
+class ApiTokenKind(StrEnum):
+    """A bearer token for the MCP server: one a person made in Settings, or one a chat app got
+    by OAuth (an access token and the refresh token that renews it)."""
+
+    PERSONAL = "personal"
+    OAUTH_ACCESS = "oauth_access"
+    OAUTH_REFRESH = "oauth_refresh"
+
+
 class DirectoryStatus(StrEnum):
     """Whether the verified lead directory may serve a fact."""
 

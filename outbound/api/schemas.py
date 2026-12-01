@@ -963,6 +963,31 @@ class WebhookSecretOut(Out):
     secret: str  # shown once
 
 
+class McpTokenIn(In):
+    name: str = Field(min_length=1, max_length=100)
+    expires_in_days: int | None = Field(default=None, ge=1, le=365)  # none: until revoked
+
+
+class McpTokenOut(Out):
+    id: str
+    name: str
+    last4: str  # the token's last four characters, to tell tokens apart
+    created_at: datetime
+    expires_at: datetime | None
+    last_used_at: datetime | None
+
+
+class McpOut(Out):
+    enabled: bool
+    url: str  # what a chat app connects to
+    tokens: list[McpTokenOut]  # the signed-in person's own
+
+
+class McpTokenMadeOut(Out):
+    token: str  # shown once
+    item: McpTokenOut
+
+
 class SetupItemOut(Out):
     key: str
     title: str

@@ -1,0 +1,199 @@
+"""Who may call an MCP tool, and in which workspace: workspace admins only.
+
+A bearer token names a person, never a workspace. Every call reads that person's memberships
+again and opens only a workspace they are an **admin** of: a member, a superadmin looking in
+and the platform's own staff get nothing here, whatever they may do in the web app. The
+workspace's services are then built exactly as for a web request, so row-level security, the
+meter and the state machines all apply as usual.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+
+import anyio.to_thread
+from fastapi import FastAPI
+from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.auth.provider import AccessToken
+from mcp.server.mcpserver.exceptions import ToolError
+
+from outbound.api.deps import Services, ServicesSource, access_ended
+from outbound.api.errors import ApiError
+from outbound.bootstrap import Container
+from outbound.db.errors import ConcurrencyConflict, NotFound
+from outbound.domain.entities import Workspace
+from outbound.domain.enums import MembershipRole, WorkspaceStatus
+from outbound.domain.errors import InvalidInput
+from outbound.domain.permissions import READ, Permission, Principal, can
+from outbound.domain.state_machines import IllegalTransition
+from outbound.logging import bind, get_logger
+from outbound.services.identity import CurrentUser, IdentityService
+from outbound.services.leads import LeadError
+from outbound.services.resume import NoCredits
+from outbound.services.review import ReviewError
+from outbound.services.settings import SettingsError
+
+log = get_logger(__name__)
+
+CALLER = "outbound_caller"  # where the verified person rides on the SDK's access token
+
+
+class TokenCheck:
+    """The SDK's token verifier: a bearer token is good if it names an active person."""
+
+    def __init__(self, identity: IdentityService) -> None:
+        self._identity = identity
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        user = await anyio.to_thread.run_sync(self._identity.authenticate_token, token)
+        if user is None:
+            log.info("mcp_token_refused")
+            return None
+        return AccessToken(
+            token=token,
+            client_id=user.session_id,
+            scopes=[],
+            subject=user.user.id,
+            claims={CALLER: user},
+        )
+
+
+class Access:
+    """Opens a workspace for one tool call, or refuses with a reason the model can relay."""
+
+    def __init__(self, app: FastAPI, permissions: dict[str, Permission | None]) -> None:
+        self._app = app
+        self._permissions = permissions
+
+    @property
+    def identity(self) -> IdentityService:
+        service: IdentityService = self._app.state.identity
+        return service
+
+    def caller(self) -> CurrentUser:
+        token = get_access_token()
+        user = (token.claims or {}).get(CALLER) if token else None
+        if not isinstance(user, CurrentUser):
+            raise ToolError("Not signed in. Connect the Outbound MCP server again.")
+        bind(user_id=user.user.id)
+        return user
+
+    def admin_workspaces(self, user: CurrentUser) -> list[Workspace]:
+        """The workspaces this person is an admin of, open or suspended."""
+        return [w for w, role in self.identity.workspaces_of(user) if role is MembershipRole.ADMIN]
+
+    def workspace(self, user: CurrentUser, named: str | None) -> Workspace:
+        places = self.admin_workspaces(user)
+        if named and named.strip():
+            key = named.strip().lower()
+            found = next((w for w in places if key in (w.id, w.slug)), None)
+            if found is None:
+                # The same answer whether it exists or not, and whatever their role in it.
+                raise ToolError(
+                    "You are not an admin of a workspace with that id or slug. "
+                    "Call list_workspaces to see the ones you can use."
+                )
+        elif len(places) == 1:
+            found = places[0]
+        elif not places:
+            raise ToolError(
+                "You are not an admin of any workspace, and the MCP server is for workspace "
+                "admins only. Ask an admin of your workspace to make you one."
+            )
+        else:
+            slugs = ", ".join(w.slug for w in places)
+            raise ToolError(f"Say which workspace in `workspace`: one of {slugs}.")
+        if found.status is WorkspaceStatus.SUSPENDED:
+            raise ToolError("This workspace is closed. Contact support.")
+        return found
+
+    @contextmanager
+    def call(self, tool: str, workspace: str | None) -> Iterator[Services]:
+        """The services of the workspace a tool acts in, checked; logs the call's outcome."""
+        permission = self._permissions[tool]
+        if permission is None:  # an account tool: it names no workspace
+            raise RuntimeError(f"{tool} acts on the account, not a workspace")
+        started = time.monotonic()
+        outcome, workspace_id = "ok", None
+        try:
+            user = self.caller()
+            place = self.workspace(user, workspace)
+            workspace_id = place.id
+            bind(workspace_id=place.id)
+            if not can(Principal(user.user.id, role=MembershipRole.ADMIN), permission):
+                raise ToolError("Your role does not allow this.")
+            reading = permission in READ
+            if not reading:
+                refusal = access_ended(self._container, place.id)
+                if refusal:
+                    raise ToolError(refusal)
+            source: ServicesSource = self._app.state.services_source
+            yield source.for_tenant(place.id, actor=f"user:{user.user.id}", read_only=reading)
+        except ToolError:
+            outcome = "refused"
+            raise
+        # Any failure becomes a message the model can relay; a bug is logged in _explain.
+        except Exception as error:  # noqa: BLE001
+            outcome = "failed"
+            raise ToolError(_explain(error, tool)) from None
+        finally:
+            log.info(
+                "mcp_tool_called",
+                tool=tool,
+                workspace_id=workspace_id,
+                outcome=outcome,
+                duration_ms=round((time.monotonic() - started) * 1000),
+            )
+
+    @contextmanager
+    def account(self, tool: str) -> Iterator[CurrentUser]:
+        """The signed-in person, for a tool that names no workspace."""
+        started, outcome = time.monotonic(), "ok"
+        try:
+            yield self.caller()
+        except ToolError:
+            outcome = "refused"
+            raise
+        # Any failure becomes a message the model can relay; a bug is logged in _explain.
+        except Exception as error:  # noqa: BLE001
+            outcome = "failed"
+            raise ToolError(_explain(error, tool)) from None
+        finally:
+            log.info(
+                "mcp_tool_called",
+                tool=tool,
+                outcome=outcome,
+                duration_ms=round((time.monotonic() - started) * 1000),
+            )
+
+    @property
+    def _container(self) -> Container:
+        container: Container = self._app.state.container
+        return container
+
+
+def _explain(error: Exception, tool: str) -> str:
+    """What the model is told when a tool fails: the same words the web app shows."""
+    if isinstance(error, NotFound):
+        return "That does not exist in this workspace."
+    if isinstance(error, ApiError):
+        return error.detail
+    if isinstance(error, ConcurrencyConflict):
+        return "It changed while you were working on it. Read it again and retry."
+    refusals = (LeadError, ReviewError, IllegalTransition, SettingsError, InvalidInput)
+    if isinstance(error, refusals):
+        return str(error)
+    if isinstance(error, NoCredits):
+        return f"{error.reason.capitalize()}. Credits renew on {error.renews:%d %b %Y}."
+    log.exception("mcp_tool_error", tool=tool, error_type=type(error).__name__)
+    return "Something went wrong on the Outbound server. Try again later."
+
+
+def dump(model: Any) -> Any:
+    """A response model (or a list of them) as plain JSON values."""
+    if isinstance(model, list):
+        return [dump(item) for item in model]
+    return model.model_dump(mode="json")

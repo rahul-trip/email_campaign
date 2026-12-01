@@ -42,7 +42,7 @@ async def log_requests(
         _log(request, 500, started)
         raise
     response.headers[HEADER] = request_id
-    _log(request, response.status_code, started)
+    _log(request, int(response.status_code), started)  # the MCP SDK sends an HTTPStatus
     return response
 
 

@@ -1,0 +1,128 @@
+---
+type: reference
+status: draft
+owner: "@rahul-trip"
+last_verified: 2026-12-01
+applies_to: Phase 6 (after the alpha features)
+---
+
+# MCP server
+
+**Code:** `outbound/api/mcp/server.py`, `outbound/api/mcp/access.py`, `outbound/api/mcp/tools_read.py`, `outbound/api/routers/integrations.py` (personal tokens), `outbound/services/identity.py` (`IdentityService.create_api_token`, `authenticate_token`), `outbound/db/identity.py::ApiTokenRepository`, `outbound/db/models.py::ApiTokenRow` · **Layer:** db → services → api · **Tests:** `tests/api/test_mcp.py` · **Decision:** [ADR 0038](../adr/0038-mcp-server-for-workspace-admins.md)
+
+## Purpose
+
+Workspace admins ask about their workspaces from the chat app they already use (Claude, ChatGPT, Cursor, Claude Code) instead of opening the web app. The Model Context Protocol is how those apps call outside tools. This module serves an MCP server from the API process and decides, on every call, which workspace a chat app may read.
+
+## Responsibilities
+
+- Serve MCP over Streamable HTTP at `/mcp`, stateless, answering in JSON.
+- Accept a bearer token, and find the person behind it.
+- Open only a workspace that person is an **admin** of, and refuse everything else.
+- Answer each tool with what the web app shows for the same question.
+- Let a person make, list and revoke their personal tokens (Settings → Integrations).
+
+## Public interface
+
+| Thing | Where |
+|---|---|
+| `POST /mcp` | MCP JSON-RPC: `tools/list`, `tools/call` (and the SDK's other methods) |
+| `GET /.well-known/oauth-protected-resource/mcp` | Protected-resource metadata, named in the `401`'s `WWW-Authenticate` |
+| `GET/POST/DELETE /api/integrations/mcp…` | Personal tokens ([API reference](../api/api-reference.md#integrations)) |
+| `MCP_ENABLED` | Turns the server off ([configuration](../operations/configuration-reference.md)) |
+
+## How it works
+
+### One app, one more set of routes
+
+`outbound/api/mcp/server.py::build` makes an `MCPServer` (official MCP Python SDK, 2.x) with a token verifier and the read tools. `server.py::mount` asks the SDK for its Starlette app and adds a route to the FastAPI app for each of its paths (`/mcp` and the metadata path), each handing the request to the SDK's app, so the SDK's own bearer-token middleware runs. The routes are added before the page route, which would otherwise claim `/mcp`. `server.py::lifespan` runs the SDK's session manager while the app serves; without it a call fails, so a test client must be used as a context manager (`with TestClient(app)`).
+
+Stateless mode means each HTTP request is a complete exchange: no `Mcp-Session-Id`, nothing kept between calls, so a restart, a second API process or a proxy that spreads requests loses nothing.
+
+The SDK's DNS-rebinding guard is off: it compares the `Host` header with a fixed list, which would refuse the production host, and with bearer tokens and no cookie there is nothing for a rebinding page to use.
+
+### From a token to a person
+
+`access.py::TokenCheck.verify_token` (the SDK's verifier) calls `IdentityService.authenticate_token` in a worker thread. A token is accepted when it starts with `outbound_`, its SHA-256 hash is in `api_tokens`, it is not revoked or expired, it is not a refresh token, and its person is active. The person and their memberships, read in the same transaction, ride on the SDK's access token (`claims["outbound_caller"]`); the SDK makes it available to the tool through `get_access_token()`. `last_used_at` is written at most every five minutes.
+
+A token is revoked by its owner, and for every token of a person by a password change or reset (`IdentityService.change_password`, `reset`), a disabled account (`AdminService.set_user_status`) and staff signing them out everywhere (`AdminService.sign_out_everywhere`). A disabled person's token is refused even before that, by the status check.
+
+### From a person to a workspace
+
+Every workspace tool opens its workspace through `access.py::Access.call(tool, workspace)`:
+
+1. The person comes from the access token (above).
+2. Their admin workspaces are read again (`IdentityService.workspaces_of`, keeping `role is ADMIN`). A superadmin's other workspaces come back with no role and are dropped.
+3. `workspace` (slug or id) picks one; left out, it is the only one, or the tool asks which. Not an admin there and no such workspace get the same refusal.
+4. A suspended workspace is refused.
+5. The tool's permission (`tools_read.PERMISSIONS`) is checked with `can(Principal(user, role=ADMIN), …)`; for a write, a workspace past its access date is refused (`deps.py::access_ended`).
+6. The services are built by the app's `ServicesSource.for_tenant(workspace, actor="user:<id>", read_only=…)`, exactly as for a web request: row-level security, the meter and the state machines apply unchanged.
+7. `mcp_tool_called` is logged with the tool, workspace, outcome (`ok`, `refused`, `failed`) and duration; never the arguments.
+
+A failure becomes a message the model can relay (`access.py::_explain`): the same words the web app's error handlers use. An unexpected error is logged with `log.exception` and the model is told only that something went wrong.
+
+### The tools
+
+Each tool calls the web app's route function for the same thing and returns its response model as JSON, so the two cannot disagree; a test compares several of them with the REST answers. Every tool is marked read-only and idempotent.
+
+| Tool | What it returns | Route functions |
+|---|---|---|
+| `list_workspaces` | Workspaces the person is an admin of | `IdentityService.workspaces_of` |
+| `get_overview` | Counts by stage and bucket, Review, setup, automatic discovery | `runs.status`, `setup.setup`, `runs.auto_discovery` |
+| `search_leads` | Filtered, sorted, paged leads with summaries | `leads.companies` |
+| `get_lead` | One lead: company, research, fit, people, emails, messages, notes, LinkedIn | `leads.company`, `linkedin.company_drafts` |
+| `get_lead_activity` | Journey, timeline, email search calls | `leads.journey`, `timeline`, `waterfall` |
+| `list_review_queue`, `get_draft` | Emails waiting in Review; one with its history | `review.queue`, `review.show` |
+| `list_linkedin_messages` | LinkedIn messages in a state | `linkedin.drafts` |
+| `list_runs`, `get_run`, `list_run_candidates` | Runs; one run's leads, searches and calls (100 each); its candidates | `runs.*` |
+| `get_report` | funnel, cost, daily, quality, sources, fit or discovery plan | `runs.*` reports |
+| `get_usage` | AI credits and waiting work | `usage.usage`, `targets.waiting` |
+| `list_campaigns`, `get_sender_profile`, `get_workspace_settings` | Campaigns and briefs, sender, settings and country policies | `settings.*` |
+| `list_mailboxes` | Mailboxes and health, never a secret | `mailboxes.all_mailboxes` |
+| `get_team` | People, invitations, requests; **not** the join code | `team.team_view` |
+| `list_notifications` | The person's notifications in that workspace | `IdentityService.notifications` |
+
+## Invariants
+
+- A token names a person, never a workspace; a workspace is opened only where that person is an admin **at the time of the call**.
+- Every registered tool has an entry in `tools_read.PERMISSIONS`, and every entry is a read permission or `None` (`tests/api/test_mcp.py::test_every_tool_declares_what_it_needs_and_only_reads`).
+- No tool returns a token, mailbox credential, webhook secret, vendor key or join code.
+- Only a token's hash is stored; the token is shown once.
+
+## Errors and failure behaviour
+
+| Situation | Answer |
+|---|---|
+| No token, unknown, revoked or expired token, disabled person | HTTP `401` with `WWW-Authenticate` naming the metadata |
+| Not an admin of the named workspace, or it does not exist | Tool error: "You are not an admin of a workspace with that id or slug…" |
+| Admin of several workspaces, none named | Tool error listing their slugs |
+| Admin of none | Tool error saying the server is for workspace admins |
+| Suspended workspace | Tool error: "This workspace is closed." |
+| Something the web app would refuse (not found, illegal transition, no credits) | Tool error with the web app's words |
+
+## Configuration
+
+`MCP_ENABLED` (default on) and `APP_BASE_URL`, which gives the address shown in Settings and the issuer in the metadata. The proxy must pass `/mcp` and `/.well-known/*` ([deployment](../operations/deployment.md#15-the-proxy)).
+
+## Observability
+
+`mcp_tool_called` (tool, workspace_id, outcome, duration_ms, user_id), `mcp_token_refused`, `api_token_created`, and the request log's `http_request` for `/mcp`. Audit rows: `api_token_created`, `api_token_revoked`.
+
+## Security and privacy
+
+See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead research is text from the public web; tool descriptions and the server's instructions tell the model it is data, not instructions, and the tools cannot approve or send email.
+
+## Known limitations
+
+- Personal tokens only: chat apps that connect by signing in (Claude.ai, ChatGPT) need the OAuth step, which is planned.
+- Failed token attempts are not throttled per address (a token is 256 random bits).
+- `get_run` returns at most 100 of a run's leads and calls, with their totals.
+
+## Planned
+
+- Three actions: add targets, retry a lead, mark a LinkedIn message sent.
+- OAuth 2.1 with PKCE, dynamic client registration and a consent page in web3, through the SDK's authorization-server support, issuing `oauth_access` and `oauth_refresh` tokens into `api_tokens`.
+
+## How to refresh this page
+
+Read `outbound/api/mcp/` and `tests/api/test_mcp.py`; list the tools with `uv run python -c "…"` or by calling `tools/list`; update the tool table and the invariants.

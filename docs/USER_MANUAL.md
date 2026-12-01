@@ -401,12 +401,27 @@ Every Save shows what happened next to it: *Saving…*, then a green tick, or th
 | **Sender profile from a file** | At the top of the Sender profile tab: **Download empty file** gives a JSON file with every key (it keeps the format fixed), **Download my current profile** gives the same file filled with what is saved, and **Upload a file** fills the whole profile from a file you edited. Keep the keys exactly; a file with other keys, a wrong greeting (only Hi, Hello or Dear) or too-long text is refused with the reason. Lists are lists of text. An upload replaces what is saved and counts as confirming the profile, so read it afterwards |
 | **Mailboxes** | Connect Microsoft 365, Google or an IMAP mailbox, check it, pause it, choose the default and who signs from it (see 5.9) |
 | **Plan and usage** | Your plan's AI credits a month, extra credits you were given, what is used and left with a meter, when they renew and until when you have access, and **Ask for more AI credits** (the team who runs the service sees the request). Banners appear everywhere when 80% or all of the credits are used, access is about to end or has ended, or the engine is stopped |
-| **Integrations** | The intake webhook: the address other systems POST targets to, and a signing secret you make here (shown once; a new one replaces the old at once). Below it are the **request body** (copyable templates for one target or several, with every field explained) and a complete **example**: a body, a signed curl command and the answer. Admins only |
+| **Integrations** | **Chat apps (MCP)** at the top: see 5.12. Below it, the intake webhook: the address other systems POST targets to, and a signing secret you make here (shown once; a new one replaces the old at once). Below it are the **request body** (copyable templates for one target or several, with every field explained) and a complete **example**: a body, a signed curl command and the answer. Admins only |
 | **Team** | Who works in this workspace, their role and when they last signed in, and invitations not used yet. Admins invite people (email and role), change roles, remove people, and send an invitation again or withdraw it. Admins also see the workspace's **join code** and the **requests to join** waiting for them, to approve or reject. Members see the list only |
 | **Your account** | Change your password (the current one first; other devices are signed out), sign out every other browser and device, or **Delete my account** (asks for your password; your mailboxes are disconnected and a workspace where you are the only person is suspended; a workspace's last admin must name another admin first) |
 | **Limits and budget** | Budget per lead in AI credits (blank means no limit; 0 means no paid calls), the shortest and longest first email in words (120 and 200 by default; greeting, sign-off and footer are not counted), how many of your earlier corrections the writer sees, *Only send to proven addresses* (leave this on), *Try common address formats first* (on by default: when a company's email format is not known, first.last@, first@, flast@ and firstlast@ are checked one by one, and one is used only if the checker proves the mailbox exists, before a paid finder is asked; nothing unproven is ever written to), and *Add a footer to every email* (leave this on: your company, postal address and a plain way to say no; the country's footer, or a short default where it has none, also when a country rule is skipped). **Search for new companies by itself** (on by default) with *Searches a day* (1 to 6, default 4) and *Stop while Review holds* (default 50 emails); and **Approve cold leads' emails automatically** (off by default; see 5.2) |
 
 Automatic sending cannot be switched on in this version.
+
+### 5.12 Connect your chat app (MCP)
+
+Workspace admins can ask Claude, ChatGPT, Cursor or another chat app about their workspace without opening Outbound: "which hot leads are waiting in Review?", "why did Northwind fail?", "how many AI credits are left?". The chat app connects to Outbound's MCP server and can read everything an admin sees here. It **cannot approve or send an email**, change settings, or see a password, token or secret.
+
+1. Go to **Settings → Integrations**. The *Chat apps (MCP)* card shows the server address.
+2. Give a token a name (which app or computer it is for), choose how long it lasts (30 days, 90 days, a year, or until you revoke it) and press **Make a token**.
+3. Copy the token now: it is shown once. The card also shows the line to paste into Claude Code and the JSON for Cursor, VS Code and other apps that take a configuration file.
+4. Ask your chat app a question. With more than one workspace, it asks which, or name it ("in acme…").
+
+A token is yours, not the workspace's. It reaches every workspace you are an **admin** of, and stops reaching one as soon as you stop being its admin. Members cannot make tokens, and a token never opens a workspace where you are only a member. Revoke a token on the same card; the app is refused from its next question. Changing or resetting your password revokes all your tokens, and so does a platform admin signing you out everywhere or disabling your account.
+
+Claude.ai and ChatGPT on the web connect by signing in rather than by pasting a token; that way of connecting is coming next.
+
+The chat app reads lead research, websites and drafts, which come from the web. Treat what it tells you with the same care as the web app: it is a summary of the data, and the data can be wrong.
 
 ---
 

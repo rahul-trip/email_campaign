@@ -1,10 +1,12 @@
-/** Settings → Integrations: the address and secret other systems use to push leads in. */
+/** Settings → Integrations: chat apps over MCP, and the address and secret other systems use
+ * to push leads in. */
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { client, ok } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
-import { Button, Callout, Card, Confirm, Problem, QueryState } from "../ui/compat";
+import { ago } from "../lib/format";
+import { Button, Callout, Card, Confirm, Field, Input, Problem, QueryState, Select } from "../ui/compat";
 
 export function Integrations() {
   const { workspace } = useCurrent();
@@ -24,6 +26,7 @@ export function Integrations() {
   const url = `${window.location.origin}${info.data?.path ?? ""}`;
   return (
     <div className="space-y-5">
+    <ChatApps />
     <Card tour="integrations-webhook" title="Intake webhook" subtitle="Let a CRM, a form or a script add targets here. Requests are signed, so nothing else can.">
       <QueryState query={info}>
         {(data) => {
@@ -65,6 +68,148 @@ export function Integrations() {
     <BodyFormat />
     <BodyExample url={url} />
     </div>
+  );
+}
+
+const LIFETIMES: [string, string][] = [
+  ["90", "90 days"],
+  ["30", "30 days"],
+  ["365", "A year"],
+  ["", "Until I revoke it"],
+];
+
+/** The MCP server: an address and personal tokens, so a chat app can read this workspace. */
+function ChatApps() {
+  const mcp = useQuery({ queryKey: ["mcp"], queryFn: () => ok(client.GET("/api/integrations/mcp")) });
+  const [name, setName] = useState("");
+  const [days, setDays] = useState("90");
+  const [made, setMade] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(null);
+  const create = useMutation({
+    mutationFn: () =>
+      ok(client.POST("/api/integrations/mcp/tokens", { body: { name: name.trim(), expires_in_days: days ? Number(days) : null } })),
+    onSuccess: (answer) => {
+      setMade(answer.token);
+      setName("");
+      void mcp.refetch();
+    },
+  });
+  const revoke = useMutation({
+    mutationFn: (id: string) => ok(client.DELETE("/api/integrations/mcp/tokens/{token_id}", { params: { path: { token_id: id } } })),
+    onSuccess: () => {
+      setRevoking(null);
+      void mcp.refetch();
+    },
+  });
+  return (
+    <Card
+      tour="integrations-mcp"
+      title="Chat apps (MCP)"
+      subtitle="Ask about your leads, drafts, runs and credits from Claude, ChatGPT, Cursor or another chat app. It reaches only the workspaces you are an admin of. It can read everything here but cannot approve or send an email."
+    >
+      <QueryState query={mcp}>
+        {(data) => (
+          <div className="space-y-4 text-body">
+            {!data.enabled && <Callout tone="attention">The MCP server is turned off on this server.</Callout>}
+            <div>
+              <div className="mb-1 text-small font-medium">Server address</div>
+              <div className="flex items-center gap-2">
+                <code className="min-w-0 flex-1 break-all rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 font-mono text-small">{data.url}</code>
+                <Button variant="secondary" size="sm" onClick={() => void navigator.clipboard?.writeText(data.url)} aria-label="Copy the server address">
+                  <Copy className="size-3.5" aria-hidden />
+                </Button>
+              </div>
+            </div>
+            {made && (
+              <Callout tone="attention" title="Your token. Copy it now: it is not shown again.">
+                <code className="mt-1 block break-all font-mono text-small">{made}</code>
+                <div className="mt-3 space-y-3">
+                  <div>
+                    <div className="mb-1 text-small font-medium">Claude Code</div>
+                    <CodeBlock label="Claude Code command" text={`claude mcp add --transport http outbound ${data.url} --header "Authorization: Bearer ${made}"`} />
+                  </div>
+                  <div>
+                    <div className="mb-1 text-small font-medium">Cursor, VS Code and other apps that take a JSON config</div>
+                    <CodeBlock label="MCP JSON config" text={JSON.stringify({ mcpServers: { outbound: { url: data.url, headers: { Authorization: `Bearer ${made}` } } } }, null, 2)} />
+                  </div>
+                </div>
+              </Callout>
+            )}
+            <form
+              className="flex flex-wrap items-end gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (name.trim()) create.mutate();
+              }}
+            >
+              <Field label="Name" hint="Which app or computer it is for." className="min-w-48 flex-1">
+                <Input value={name} maxLength={100} placeholder="Claude Code on my laptop" onChange={(e) => setName(e.target.value)} />
+              </Field>
+              <Field label="Lasts">
+                <Select value={days} onChange={(e) => setDays(e.target.value)}>
+                  {LIFETIMES.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Button type="submit" busy={create.isPending} disabled={!name.trim()}>
+                Make a token
+              </Button>
+            </form>
+            <Problem error={create.error} />
+            {data.tokens.length > 0 && (
+              <div className="overflow-x-auto rounded-lg border border-line">
+                <table className="w-full text-small">
+                  <thead className="bg-surface-2 text-left text-muted">
+                    <tr>
+                      <th className="px-3 py-1.5 font-medium">Name</th>
+                      <th className="px-3 py-1.5 font-medium">Ends in</th>
+                      <th className="px-3 py-1.5 font-medium">Made</th>
+                      <th className="px-3 py-1.5 font-medium">Last used</th>
+                      <th className="px-3 py-1.5 font-medium">Expires</th>
+                      <th className="px-3 py-1.5" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {data.tokens.map((token) => (
+                      <tr key={token.id}>
+                        <td className="px-3 py-1.5">{token.name}</td>
+                        <td className="px-3 py-1.5 font-mono">…{token.last4}</td>
+                        <td className="px-3 py-1.5 text-muted">{ago(token.created_at)}</td>
+                        <td className="px-3 py-1.5 text-muted">{token.last_used_at ? ago(token.last_used_at) : "Never"}</td>
+                        <td className="px-3 py-1.5 text-muted">{token.expires_at ? new Date(token.expires_at).toLocaleDateString() : "Never"}</td>
+                        <td className="px-3 py-1.5 text-right">
+                          <Button variant="secondary" size="sm" onClick={() => setRevoking({ id: token.id, name: token.name })}>
+                            Revoke
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="text-small text-muted">
+              A token is yours, not the workspace's: it reaches every workspace you are an admin of, and stops working if you stop being one. Changing your password revokes all of them.
+            </p>
+          </div>
+        )}
+      </QueryState>
+      {revoking && (
+        <Confirm
+          title={`Revoke “${revoking.name}”?`}
+          confirmLabel="Revoke"
+          busy={revoke.isPending}
+          error={revoke.error}
+          onClose={() => setRevoking(null)}
+          onConfirm={() => revoke.mutate(revoking.id)}
+        >
+          A chat app using this token is refused from its next question.
+        </Confirm>
+      )}
+    </Card>
   );
 }
 

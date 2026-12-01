@@ -26,6 +26,7 @@ from outbound.api.deps import (
     current_user,
 )
 from outbound.api.errors import ApiError
+from outbound.api.mcp import server as mcp_server
 from outbound.api.request_log import log_requests
 from outbound.api.routers import (
     admin,
@@ -98,7 +99,12 @@ def create_app(
     # The built-in docs page loads scripts from a CDN, which the content policy forbids, and
     # the API document is served below behind the login instead.
     app = FastAPI(
-        title="Outbound", version="0.3.0", docs_url=None, redoc_url=None, openapi_url=None
+        title="Outbound",
+        version="0.3.0",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=mcp_server.lifespan,
     )
     app.state.services_source = source
     app.state.container = container
@@ -133,7 +139,7 @@ def create_app(
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         path = request.url.path
-        if path.startswith("/api/"):
+        if path.startswith("/api/") or path == mcp_server.PATH:
             response.headers["Cache-Control"] = "no-store"
         elif path.startswith("/assets/") and response.status_code == 200:
             # File names carry a content hash, so a changed file has a new name: cache for good.
@@ -167,6 +173,9 @@ def create_app(
         privacy,
     ):
         app.include_router(router.router, dependencies=csrf)
+
+    if config.mcp_enabled:  # before the page route below, which would claim /mcp
+        mcp_server.mount(app, mcp_server.build(app, config.app_base_url))
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

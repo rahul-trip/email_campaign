@@ -321,16 +321,21 @@ def require(permission: Permission) -> Check:
 def _refuse_if_access_ended(request: Request, workspace_id: str) -> None:
     """Past its access date a workspace is read-only: nothing is lost, and nothing changes until
     a platform admin extends it. Reads, and asking for more, stay open."""
-    container: Container = request.app.state.container
+    refusal = access_ended(request.app.state.container, workspace_id)
+    if refusal:
+        raise ApiError(403, "access_ended", refusal)
+
+
+def access_ended(container: Container, workspace_id: str) -> str | None:
+    """Why the workspace is read-only now that its access date has passed, or None."""
     quota = QuotaService(container.uow, workspace_id).quota()
-    if quota.access is AccessLevel.READ_ONLY:
-        ended = f"{quota.access_until:%d %b %Y}" if quota.access_until else "recently"
-        raise ApiError(
-            403,
-            "access_ended",
-            f"Access to this workspace ended on {ended}, so it is read-only. Everything is kept; "
-            "ask your admin for an extension.",
-        )
+    if quota.access is not AccessLevel.READ_ONLY:
+        return None
+    ended = f"{quota.access_until:%d %b %Y}" if quota.access_until else "recently"
+    return (
+        f"Access to this workspace ended on {ended}, so it is read-only. Everything is kept; "
+        "ask your admin for an extension."
+    )
 
 
 def require_platform(permission: Permission) -> Check:
