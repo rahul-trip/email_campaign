@@ -285,8 +285,10 @@ CREATE TABLE oauth_clients (           -- chat apps registered by OAuth dynamic 
   redirect_uris  JSON NOT NULL,         -- 1 to 10: https, a loopback http, or an app's own scheme (cursor://);
                                         -- javascript:, data:, file: and non-loopback http are refused
   details        JSON NOT NULL,         -- the registered metadata, echoed back by the SDK (no secret)
-  secret         TEXT,                  -- a confidential client's secret, as the SDK compares it; null for a
-                                        -- public client. Not a person's credential: anyone may register
+  secret         TEXT,                  -- a confidential client's secret, sealed with SECRETS_KEYS and bound to
+                                        -- the client id: 'sealed:<version>:<nonce>:<ciphertext>' (0035);
+                                        -- null for a public client. One stored in the clear before 0035 is
+                                        -- sealed the next time the app is looked up
   created_at     TIMESTAMP NOT NULL     -- at most 60 registrations an hour (services/oauth.py::CLIENTS_PER_HOUR)
 );
 

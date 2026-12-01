@@ -67,7 +67,11 @@ Expired sign-ins are deleted a day after they expire, when the next one opens. B
 
 ### Read-only tokens
 
-A token may be **read only** (`api_tokens.read_only`, migration 0034): a checkbox when a person makes a personal token, and on the consent page when they approve a chat app (`oauth_grants.read_only`; the access and refresh tokens inherit it, and so does every refresh). The flag rides on the SDK's access token beside the person (`claims["outbound_read_only"]`), and `Access.open` refuses every action for it before opening the workspace: "This connection is read-only…", with how to get a token that can act. Read tools, `web_app_only` included, work as usual. Settings lists each token and app as *Read only* or *Read and act*. There is one OAuth scope, `outbound`; read-only is the person's choice on the consent page, not something the app asks for.
+A token may be **read only** (`api_tokens.read_only`, migration 0034): a checkbox when a person makes a personal token, and on the consent page when they approve a chat app (`oauth_grants.read_only`; the access and refresh tokens inherit it, and so does every refresh). The flag rides on the SDK's access token beside the person (`claims["outbound_read_only"]`), and `Access.open` refuses every action for it before opening the workspace: "This connection is read-only…", with how to get a token that can act. Read tools, `web_app_only` included, work as usual. Settings lists each token and app as *Read only* or *Read and act*. There are two OAuth scopes: `outbound` (everything) and `outbound:read`. An app that asks only for `outbound:read` gets a read-only sign-in whatever the person ticks (the consent page shows the box ticked and locked, `SignInOut.read_only_requested`); the token response's `scope` says which one was granted, and a refresh keeps it (asking for more is the SDK's `invalid_scope`).
+
+### Client secrets
+
+A confidential client's secret is sealed with `SECRETS_KEYS` (AES-256-GCM, bound to the client id; `OAuthService._seal`, migration 0035) and opened only to hand to the SDK, which compares it. A secret stored in the clear before 0035 is sealed the next time the app is looked up. One that cannot be opened (a key removed, or a value copied from another app) makes the app unknown, so its requests get `invalid_client`. Without `SECRETS_KEYS`, only public clients can register.
 
 ### From a person to a workspace
 
@@ -154,7 +158,6 @@ See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead 
 
 ## Known limitations
 
-- A confidential client's secret is stored as given (the SDK compares it as a string); it is not a person's credential, and a code still needs PKCE.
 - The SDK's `/revoke` form requires a `client_secret` field even from a public client (it may be empty).
 - Connecting from Claude.ai and ChatGPT is checked only against the deployed https address (PROGRESS-6).
 - Failed token attempts are not throttled per address (a token is 256 random bits).
@@ -163,7 +166,7 @@ See the [threat model](../security/threat-model.md#identity), ID6 and ID7. Lead 
 
 ## Planned
 
-- A read-only OAuth scope an app could ask for, if a chat app needs to (today the person chooses on the consent page).
+- Nothing planned; more actions (such as approving email) would reverse decision 44 and need a new decision.
 
 ## How to refresh this page
 

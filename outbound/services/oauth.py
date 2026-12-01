@@ -17,16 +17,20 @@ read on every call, admins only, and revoked with the password or the account.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
+from outbound.db.crypto import Keyring, Sealed, SecretUnreadable
 from outbound.db.identity import IdentityUnitOfWorkFactory
 from outbound.db.types import utcnow
 from outbound.domain.entities import ApiToken, OAuthClient, OAuthGrant, User, Workspace
 from outbound.domain.enums import ApiTokenKind, MembershipRole, UserStatus
+from outbound.domain.errors import ConfigurationError
 from outbound.domain.passwords import hash_token
 from outbound.logging import get_logger
 from outbound.services.identity import TOKEN_PREFIX, CurrentUser, IdentityError, IdentityService
@@ -46,6 +50,11 @@ MAX_REDIRECTS = 10
 # app's own scheme such as cursor://) are allowed; the consent page names the address.
 REFUSED_SCHEMES = {"javascript", "data", "file", "vbscript", "about", "blob"}
 LOOPBACK = {"localhost", "127.0.0.1", "[::1]", "::1"}
+# Scopes: one for everything a token may do, and one an app asks for to read only. What a token
+# reaches is still decided by its person's admin memberships, read on every call.
+SCOPE = "outbound"
+READ_SCOPE = "outbound:read"
+SEALED = "sealed"  # how a stored client secret that is encrypted begins
 
 
 class OAuthRefused(Exception):
@@ -71,6 +80,7 @@ class SignIn:
     client_name: str
     redirect_host: str
     workspaces: list[Workspace]  # where the app will reach: the person's admin workspaces
+    read_only_requested: bool  # the app asked only to read (scope outbound:read)
 
 
 @dataclass(frozen=True)
@@ -98,9 +108,12 @@ def redirect_refusal(uri: str) -> str | None:
 
 
 class OAuthService:
-    def __init__(self, identity_uow: IdentityUnitOfWorkFactory, identity: IdentityService) -> None:
+    def __init__(
+        self, identity_uow: IdentityUnitOfWorkFactory, identity: IdentityService, keyring: Keyring
+    ) -> None:
         self._identity = identity_uow
         self._people = identity
+        self._keyring = keyring
 
     # ------------------------------------------------------------------ clients
 
@@ -117,6 +130,14 @@ class OAuthService:
             if refusal:
                 raise OAuthRefused("invalid_redirect_uri", refusal)
         label = " ".join(name.split())[:200] or urlsplit(redirect_uris[0]).hostname or "A chat app"
+        try:
+            stored = self._seal(client_id, secret) if secret else None
+        except ConfigurationError:
+            raise OAuthRefused(
+                "invalid_client_metadata",
+                "this server keeps no client secrets; register as a public client "
+                "(token_endpoint_auth_method none)",
+            ) from None
         with self._identity() as ids:
             if ids.oauth_clients.registered_since(utcnow() - timedelta(hours=1)) >= (
                 CLIENTS_PER_HOUR
@@ -126,15 +147,42 @@ class OAuthService:
                     "invalid_client_metadata", "too many registrations; try again in an hour"
                 )
             client = ids.oauth_clients.add(
-                client_id, name=label, redirect_uris=redirect_uris, details=details, secret=secret
+                client_id, name=label, redirect_uris=redirect_uris, details=details, secret=stored
             )
             ids.commit()
         log.info("oauth_client_registered", client_id=client_id)
-        return client
+        return replace(client, secret=secret)
 
     def client(self, client_id: str) -> OAuthClient | None:
+        """A registered app, with its secret readable (the SDK compares it as given). A secret
+        stored before secrets were encrypted is sealed now."""
         with self._identity() as ids:
-            return ids.oauth_clients.get(client_id)
+            client = ids.oauth_clients.get(client_id)
+            if client is None or client.secret is None:
+                return client
+            if not client.secret.startswith(f"{SEALED}:"):
+                ids.oauth_clients.set_secret(client_id, self._seal(client_id, client.secret))
+                ids.commit()
+                return client
+        try:
+            return replace(client, secret=self._open(client_id, client.secret))
+        except SecretUnreadable:
+            log.warning("oauth_client_secret_unreadable", client_id=client_id)
+            return None
+
+    def _seal(self, client_id: str, secret: str) -> str:
+        sealed = self._keyring.seal(secret, _aad(client_id))
+        nonce = base64.b64encode(sealed.nonce).decode()
+        text = base64.b64encode(sealed.ciphertext).decode()
+        return f"{SEALED}:{sealed.key_version}:{nonce}:{text}"
+
+    def _open(self, client_id: str, stored: str) -> str:
+        try:
+            _, version, nonce, text = stored.split(":")
+            sealed = Sealed(int(version), base64.b64decode(nonce), base64.b64decode(text))
+        except (ValueError, binascii.Error):
+            raise SecretUnreadable("the stored secret is not in the sealed form") from None
+        return self._keyring.open(sealed, _aad(client_id))
 
     # ------------------------------------------------------------------ signing in
 
@@ -174,12 +222,14 @@ class OAuthService:
             client_name=client.name,
             redirect_host=_host(grant.redirect_uri),
             workspaces=self._admin_workspaces(current),
+            read_only_requested=_asks_to_read_only(grant.scopes),
         )
 
     def approve(self, current: CurrentUser, request_id: str, *, read_only: bool = False) -> str:
         """The person said yes, to everything or to reading only: a single-use code, and the
-        address to send the browser to."""
+        address to send the browser to. An app that asked only to read gets only that."""
         grant, client = self._pending(request_id)
+        read_only = read_only or _asks_to_read_only(grant.scopes)
         if not self._admin_workspaces(current):
             raise IdentityError(
                 403,
@@ -251,7 +301,7 @@ class OAuthService:
             user = ids.users.get(grant.user_id)
             if user.status is not UserStatus.ACTIVE:
                 raise OAuthRefused("invalid_grant", "the account is not active")
-            tokens = self._mint(ids, user, client, grant.scopes, read_only=grant.read_only)
+            tokens = self._mint(ids, user, client, read_only=grant.read_only)
             ids.commit()
         log.info("oauth_tokens_issued", client_id=client.id, user_id=user.id)
         return tokens
@@ -274,7 +324,7 @@ class OAuthService:
         return made, user.id
 
     def refresh(
-        self, client: OAuthClient, token_id: str, user_id: str, scopes: str, *, read_only: bool
+        self, client: OAuthClient, token_id: str, user_id: str, *, read_only: bool
     ) -> Tokens:
         """A new pair for a refresh token, which is spent: of two racing uses, one fails. The
         new pair can do what the old one could (reading only stays reading only)."""
@@ -282,7 +332,7 @@ class OAuthService:
             if not ids.api_tokens.revoke_if_live(token_id):
                 raise OAuthRefused("invalid_grant", "the refresh token was already used")
             user = ids.users.get(user_id)
-            tokens = self._mint(ids, user, client, scopes, read_only=read_only)
+            tokens = self._mint(ids, user, client, read_only=read_only)
             ids.commit()
         return tokens
 
@@ -297,9 +347,8 @@ class OAuthService:
             ids.commit()
         log.info("oauth_tokens_revoked", client_id=made.client_id)
 
-    def _mint(
-        self, ids: Any, user: User, client: OAuthClient, scopes: str, *, read_only: bool
-    ) -> Tokens:
+    def _mint(self, ids: Any, user: User, client: OAuthClient, *, read_only: bool) -> Tokens:
+        """An access and a refresh token; the scope they report says what they may do."""
         now = utcnow()
         access = TOKEN_PREFIX + secrets.token_urlsafe(32)
         refresh = TOKEN_PREFIX + secrets.token_urlsafe(32)
@@ -311,7 +360,8 @@ class OAuthService:
                 user.id, kind, hash_token(token), name=client.name[:100], last4=token[-4:],
                 expires_at=now + lifetime, client_id=client.id, read_only=read_only,
             )  # fmt: skip
-        return Tokens(access, refresh, int(ACCESS_LIFETIME.total_seconds()), scopes)
+        scope = READ_SCOPE if read_only else SCOPE
+        return Tokens(access, refresh, int(ACCESS_LIFETIME.total_seconds()), scope)
 
     # ------------------------------------------------------------------ connected apps
 
@@ -350,6 +400,15 @@ class OAuthService:
             )  # fmt: skip
             ids.commit()
         log.info("oauth_app_disconnected", client_id=client_id)
+
+
+def _aad(client_id: str) -> bytes:
+    return f"oauth_client|{client_id}".encode()
+
+
+def _asks_to_read_only(scopes: str) -> bool:
+    asked = set(scopes.split())
+    return READ_SCOPE in asked and SCOPE not in asked
 
 
 def _gone() -> IdentityError:

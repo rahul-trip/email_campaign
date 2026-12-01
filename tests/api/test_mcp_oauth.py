@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+import sqlalchemy as sa
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -413,3 +414,91 @@ def test_answered_sign_ins_no_longer_count_against_the_cap(
     registered = register(client)
     approve(app, ws, authorize(client, registered["client_id"], pkce()[1]))
     assert authorize(client, registered["client_id"], pkce()[1])
+
+
+# ------------------------------------------------------------------ sealed secrets, read scope
+
+
+def stored_secret(app: FastAPI, client_id: str) -> str | None:
+    with app.state.container.identity() as ids:
+        row = ids.session.execute(
+            sa.text("SELECT secret FROM oauth_clients WHERE id = :id"), {"id": client_id}
+        ).scalar_one()
+    return None if row is None else str(row)
+
+
+def test_a_client_secret_is_stored_sealed_and_still_works(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    registered = register(client, token_endpoint_auth_method="client_secret_post")
+    kept = stored_secret(app, registered["client_id"])
+    assert kept and kept.startswith("sealed:") and registered["client_secret"] not in kept
+    verifier, challenge = pkce()
+    code = approve(app, ws, authorize(client, registered["client_id"], challenge))["code"][0]
+    done = exchange(
+        client, registered["client_id"], code, verifier, client_secret=registered["client_secret"]
+    )
+    assert done.status_code == 200, done.text
+
+
+def test_a_secret_kept_in_the_clear_before_is_sealed_when_next_used(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    registered = register(client, token_endpoint_auth_method="client_secret_post")
+    with app.state.container.identity() as ids:
+        ids.oauth_clients.set_secret(registered["client_id"], registered["client_secret"])
+        ids.commit()
+    verifier, challenge = pkce()
+    code = approve(app, ws, authorize(client, registered["client_id"], challenge))["code"][0]
+    done = exchange(
+        client, registered["client_id"], code, verifier, client_secret=registered["client_secret"]
+    )
+    assert done.status_code == 200, done.text
+    assert str(stored_secret(app, registered["client_id"])).startswith("sealed:")
+
+
+def test_a_sealed_secret_copied_to_another_app_does_not_open(
+    client: TestClient, app: FastAPI
+) -> None:
+    first = register(client, token_endpoint_auth_method="client_secret_post")
+    second = register(client, token_endpoint_auth_method="client_secret_post")
+    with app.state.container.identity() as ids:
+        ids.oauth_clients.set_secret(
+            second["client_id"], str(stored_secret(app, first["client_id"]))
+        )
+        ids.commit()
+    response = client.post(
+        "/token",
+        data={"grant_type": "refresh_token", "client_id": second["client_id"],
+              "client_secret": first["client_secret"], "refresh_token": "outbound_x"},
+    )  # fmt: skip
+    assert response.status_code == 401
+
+
+def test_an_app_that_asks_only_to_read_gets_only_that(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    registered = register(client)
+    verifier, challenge = pkce()
+    request_id = authorize(client, registered["client_id"], challenge, scope="outbound:read")
+    api = sign_in(app, ADMIN, ws)
+    assert api.get(f"/api/oauth/sign-ins/{request_id}").json()["read_only_requested"] is True
+    answered = api.post(
+        f"/api/oauth/sign-ins/{request_id}", json={"approve": True, "read_only": False}
+    ).json()
+    code = parse_qs(urlsplit(answered["redirect_url"]).query)["code"][0]
+    tokens = exchange(client, registered["client_id"], code, verifier).json()
+    assert tokens["scope"] == "outbound:read"
+    targets = [{"website": "x.com"}]
+    assert "read-only" in refusal(client, tokens["access_token"], "add_targets", targets=targets)
+    form = {"grant_type": "refresh_token", "client_id": registered["client_id"]}
+    wider = client.post("/token", data={**form, "refresh_token": tokens["refresh_token"],
+                                        "scope": "outbound"})  # fmt: skip
+    assert wider.status_code == 400 and wider.json()["error"] == "invalid_scope"
+    renewed = client.post("/token", data={**form, "refresh_token": tokens["refresh_token"]})
+    assert renewed.json()["scope"] == "outbound:read"
+
+
+def test_a_full_sign_in_reports_the_full_scope(client: TestClient, app: FastAPI, ws: str) -> None:
+    _, tokens = connect(client, app, ws)
+    assert tokens["scope"] == "outbound"

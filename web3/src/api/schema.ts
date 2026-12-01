@@ -6155,6 +6155,8 @@ export interface components {
         SignInOut: {
             /** Client Name */
             client_name: string;
+            /** Read Only Requested */
+            read_only_requested: boolean;
             /** Redirect Host */
             redirect_host: string;
             /** Workspaces */

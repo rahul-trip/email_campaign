@@ -31,12 +31,11 @@ from pydantic import AnyUrl
 from outbound.api.mcp.access import CALLER, READ_ONLY
 from outbound.logging import get_logger
 from outbound.services.identity import IdentityService
-from outbound.services.oauth import OAuthRefused, OAuthService, Tokens
+from outbound.services.oauth import READ_SCOPE, SCOPE, OAuthRefused, OAuthService, Tokens
 
 log = get_logger(__name__)
 
 CONSENT_PATH = "/connect"
-SCOPE = "outbound"  # one scope: what the person can reach is decided by their memberships
 
 
 class Code(AuthorizationCode):
@@ -153,7 +152,7 @@ class Provider:
         return Refresh(
             token=refresh_token,
             client_id=str(made.client_id),
-            scopes=[SCOPE],
+            scopes=[READ_SCOPE if made.read_only else SCOPE],
             expires_at=int(made.expires_at.timestamp()) if made.expires_at else None,
             subject=user_id,
             token_id=made.id,
@@ -168,9 +167,9 @@ class Provider:
             found = self._oauth.client(str(client.client_id))
             if found is None:
                 raise OAuthRefused("invalid_client", "the app is no longer registered")
-            granted = " ".join(scopes or refresh_token.scopes)
+            # A refresh keeps what the sign-in allowed, whatever scope it asks for now.
             return self._oauth.refresh(
-                found, refresh_token.token_id, refresh_token.user_id, granted,
+                found, refresh_token.token_id, refresh_token.user_id,
                 read_only=refresh_token.read_only,
             )  # fmt: skip
 
@@ -186,7 +185,7 @@ class Provider:
         return AccessToken(
             token=token,
             client_id=made.client_id or user.session_id,
-            scopes=[SCOPE],
+            scopes=[READ_SCOPE if made.read_only else SCOPE],
             expires_at=int(made.expires_at.timestamp()) if made.expires_at else None,
             subject=user.user.id,
             claims={CALLER: user, READ_ONLY: made.read_only},

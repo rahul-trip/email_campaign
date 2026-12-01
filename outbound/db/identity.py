@@ -487,6 +487,11 @@ class OAuthClientRepository:
         row = self._session.get(OAuthClientRow, client_id)
         return None if row is None else snapshot(row, OAuthClient)
 
+    def set_secret(self, client_id: str, secret: str) -> None:
+        self._session.execute(
+            update(OAuthClientRow).where(OAuthClientRow.id == client_id).values(secret=secret)
+        )
+
     def named(self, client_ids: list[str]) -> dict[str, str]:
         """Each client's name, for the list of connected apps."""
         if not client_ids:

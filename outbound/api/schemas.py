@@ -1006,6 +1006,7 @@ class SignInOut(Out):
     client_name: str
     redirect_host: str  # where the browser goes back to
     workspaces: list[SignInWorkspaceOut]  # what the app will reach: the person's admin ones
+    read_only_requested: bool  # the app asked only to read; approving gives only that
 
 
 class SignInAnswerIn(In):

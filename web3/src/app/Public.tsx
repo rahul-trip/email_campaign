@@ -446,7 +446,7 @@ function ConnectApp({ request }: { request: string }) {
         <Problem error={signIn.error} />
       </Frame>
     );
-  const { client_name, redirect_host, workspaces } = signIn.data;
+  const { client_name, redirect_host, workspaces, read_only_requested } = signIn.data;
   return (
     <Frame title={`Connect ${client_name}?`} subtitle={`Signed in as ${me.data.user.email}.`}>
       <div className="space-y-4 text-body" data-testid="connect-app">
@@ -466,7 +466,13 @@ function ConnectApp({ request }: { request: string }) {
                 </li>
               ))}
             </ul>
-            <Checkbox label="Read only" hint="It can read everything but cannot add companies, retry leads or mark LinkedIn messages sent." checked={readOnly} onChange={setReadOnly} />
+            <Checkbox
+              label="Read only"
+              hint={read_only_requested ? `${client_name} asked only to read, so that is all it gets.` : "It can read everything but cannot add companies, retry leads or mark LinkedIn messages sent."}
+              checked={readOnly || read_only_requested}
+              disabled={read_only_requested}
+              onChange={setReadOnly}
+            />
             <p className="text-small text-muted">
               You will be sent back to <strong className="font-medium text-ink">{redirect_host}</strong>. Disconnect it any time in Settings → Integrations; changing your password disconnects every app.
             </p>

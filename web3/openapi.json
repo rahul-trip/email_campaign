@@ -8663,6 +8663,10 @@
             "title": "Client Name",
             "type": "string"
           },
+          "read_only_requested": {
+            "title": "Read Only Requested",
+            "type": "boolean"
+          },
           "redirect_host": {
             "title": "Redirect Host",
             "type": "string"
@@ -8678,7 +8682,8 @@
         "required": [
           "client_name",
           "redirect_host",
-          "workspaces"
+          "workspaces",
+          "read_only_requested"
         ],
         "title": "SignInOut",
         "type": "object"
