@@ -54,6 +54,7 @@ TITLES: dict[str, str] = {
     "mark_linkedin_sent": "Mark a LinkedIn message sent",
     "list_workspaces": "List my workspaces",
     "get_overview": "Workspace overview",
+    "get_briefing": "Today's briefing",
     "search_leads": "Search leads",
     "get_lead": "Get a lead",
     "get_lead_activity": "Get a lead's activity",

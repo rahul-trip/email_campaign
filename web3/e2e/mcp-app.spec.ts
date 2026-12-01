@@ -233,3 +233,32 @@ test("each report draws its own card", async ({ page }) => {
     await expect(app.locator("main")).not.toContainText("[object"); // nested parts render as parts, never as text
   }
 });
+
+test("the briefing is calm: tiles, three rows a section, See all, empty sections hidden", async ({ page }) => {
+  const review = (n: number) => ({ message: { id: `m${n}`, subject: `Idea ${n}` }, company: { name: `Company ${n}`, fit_score: 80 + n }, contact: { full_name: `Person ${n}` } });
+  const app = await open(page, "outbound_get_briefing", {
+    workspace: { name: "Acme Ltd" },
+    counts: { to_approve: 5, to_approve_hot: 2, linkedin_to_send: 0, need_a_decision: 1, buckets: {} },
+    review: [1, 2, 3, 4, 5].map(review), linkedin: [], decisions: [{ id: "c9", name: "Stuck Co", status: "held", hold_reason: "country_unknown", fit_score: 70 }],
+    engine: { running: true }, setup_needed: ["Connect a mailbox"], credits: { remaining_milli: 1500 },
+    links: { home: "https://app.example/w/acme/", review: "https://app.example/w/acme/review", failed_leads: "https://app.example/w/acme/attention" },
+  });
+  await expect(app.getByText("to approve (2 hot)")).toBeVisible();
+  await expect(app.getByText("credits left")).toBeVisible();
+  await expect(app.getByText("Emails to approve (5)")).toBeVisible();
+  await expect(app.getByText("Person 3")).toBeVisible();
+  await expect(app.getByText("Person 4")).toHaveCount(0);
+  await expect(app.getByText("LinkedIn to send (")).toHaveCount(0);
+  await expect(app.getByText("country unknown")).toBeVisible();
+  await expect(app.getByText("Connect a mailbox")).toBeVisible();
+  await expect(app.locator("main")).not.toContainText("[object");
+  await app.getByRole("button", { name: "See all 5" }).click();
+  await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Show me all the emails waiting for approval." } } });
+  await app.getByRole("button", { name: "Open in Outbound" }).nth(1).click();
+  await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/review" } });
+});
+
+test("a list says where its page sits", async ({ page }) => {
+  const app = await open(page, "outbound_search_leads", { items: [LEAD(1)], total: 37, offset: 0, limit: 10, next_offset: 10, showing: "1 to 10 of 37" });
+  await expect(app.getByText("1 to 10 of 37")).toBeVisible();
+});

@@ -16,7 +16,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from outbound.api.mcp.access import Access, dump, tool
-from outbound.api.mcp.tools_read import Id, WorkspaceArg
+from outbound.api.mcp.tools_read import CompanyId, WorkspaceArg
 from outbound.api.routers import leads as lead_routes
 from outbound.api.routers import linkedin as linkedin_routes
 from outbound.api.routers.targets import intake_out
@@ -70,7 +70,15 @@ class NewTarget(BaseModel):
 def register(server: MCPServer, access: Access) -> None:
     @tool(server, SPENDS)
     def add_targets(
-        targets: Annotated[list[NewTarget], Field(min_length=1, max_length=MAX_TARGETS)],
+        targets: Annotated[
+            list[NewTarget],
+            Field(
+                min_length=1,
+                max_length=MAX_TARGETS,
+                description="1 to 20 companies; give each "
+                "a website if you know it, otherwise a name and a country.",
+            ),
+        ],
         workspace: WorkspaceArg = None,
         campaign_id: Annotated[
             str | None,
@@ -100,7 +108,7 @@ def register(server: MCPServer, access: Access) -> None:
             return {**dump(intake_out(report)), "web_url": opened.link("/leads")}
 
     @tool(server, SPENDS)
-    def retry_lead(company_id: Id, workspace: WorkspaceArg = None) -> dict[str, Any]:
+    def retry_lead(company_id: CompanyId, workspace: WorkspaceArg = None) -> dict[str, Any]:
         """Send a failed lead back to the step that failed, now, instead of waiting for its
         automatic retry. Only a lead whose status is failed can be retried
         (outbound_search_leads with bucket=decision lists them). The retry spends AI credits
@@ -110,7 +118,18 @@ def register(server: MCPServer, access: Access) -> None:
             return {"lead": lead, "web_url": opened.link(f"/leads/{company_id}")}
 
     @tool(server, RECORDS)
-    def mark_linkedin_sent(linkedin_id: Id, workspace: WorkspaceArg = None) -> dict[str, Any]:
+    def mark_linkedin_sent(
+        linkedin_id: Annotated[
+            str,
+            Field(
+                min_length=1,
+                max_length=64,
+                description="The message's id: items[].item.id "
+                "from outbound_list_linkedin_messages.",
+            ),
+        ],
+        workspace: WorkspaceArg = None,
+    ) -> dict[str, Any]:
         """Record that the person sent this LinkedIn message themselves (nothing is sent from
         Outbound). The lead's email, if one is not yet in the mailbox, then waits so the
         company is not contacted twice; `email_held` says whether that happened. The id comes

@@ -60,7 +60,9 @@ Following current practice for tools that language models call (Anthropic's guid
 - **Annotations.** Read tools: read-only, idempotent, closed world. Actions: not read-only, never destructive; adding and retrying reach the web.
 - **Concise by default.** `response_format` (`concise`, `detailed`) on `search_leads`, `get_lead`, `list_review_queue` and `get_draft`: concise leaves out lint reports, version numbers and, in lists, each lead's raw research record (`tools_read.shape`, `DETAIL_NOISE`, `LIST_NOISE`).
 - **Bounded answers.** A page whose JSON would pass `MAX_ANSWER` (60,000 characters, about 15k tokens) is halved until it fits and says `truncated: true` with a `note` naming the next offset.
-- **Declared shapes.** Every list returns the `Page` model (`items`, `total`, `offset`, `limit`, `next_offset`, `truncated`, `note`), so its `outputSchema` describes it.
+- **Declared shapes.** Every list returns the `Page` model (`items`, `total`, `showing`, `offset`, `limit`, `next_offset`, `truncated`, `note`), so its `outputSchema` describes it.
+- **Slim rows.** A concise list row holds one line's worth of fields (`tools_read.LEAD_ROW`, `REVIEW_ROW`, `LINKEDIN_ROW`, `RUN_ROW`, `CANDIDATE_ROW`, applied by `keep()` and `rows()`); `response_format="detailed"` returns whole rows.
+- **Arguments say where they come from.** Every id argument names the tool that gives it; filters such as LinkedIn's `state`, `unread_only` and `targets` are described.
 - **Icons.** The server lists the web app's icons.
 - Progressive tool discovery is left to the chat app (hosts defer tool definitions themselves); the server keeps its tool list small and its descriptions specific.
 
@@ -72,15 +74,19 @@ Following current practice for tools that language models call (Anthropic's guid
 
 ### MCP Apps: answers as a card
 
-`outbound_get_overview`, `outbound_search_leads`, `outbound_get_lead`, `outbound_list_review_queue`, `outbound_list_linkedin_messages`, `outbound_list_runs`, `outbound_get_run`, `outbound_get_usage` and `outbound_get_report` carry `_meta.ui.resourceUri = ui://outbound/app.html` (`access.py::tool(app=True)`, `APP_URI`). The page is `outbound/api/mcp/app.html`, registered through the SDK's Apps extension (`server.py`, `Apps().add_html_resource`, served as `text/html;profile=mcp-app` with `prefersBorder`). A chat app that supports MCP Apps (spec 2026-01-26) renders it in a sandboxed iframe; one that does not uses the same answer as data, so nothing depends on the card.
+Ten tools: `outbound_get_briefing`, `outbound_get_overview`, `outbound_search_leads`, `outbound_get_lead`, `outbound_list_review_queue`, `outbound_list_linkedin_messages`, `outbound_list_runs`, `outbound_get_run`, `outbound_get_usage` and `outbound_get_report` carry `_meta.ui.resourceUri = ui://outbound/app.html` (`access.py::tool(app=True)`, `APP_URI`). The page is `outbound/api/mcp/app.html`, registered through the SDK's Apps extension (`server.py`, `Apps().add_html_resource`, served as `text/html;profile=mcp-app` with `prefersBorder`). A chat app that supports MCP Apps (spec 2026-01-26) renders it in a sandboxed iframe; one that does not uses the same answer as data, so nothing depends on the card.
 
 - **Protocol (postMessage JSON-RPC):** `ui/initialize` (protocol `2026-01-26`, `appInfo`, `appCapabilities.availableDisplayModes: ["inline"]`) → `ui/notifications/initialized`; it renders `ui/notifications/tool-result` (`structuredContent`), picks the view from `hostContext.toolInfo.tool.name` (or the answer's shape), applies `hostContext.styles.variables` and `theme`, answers `ping` and `ui/resource-teardown`, and reports its size with `ui/notifications/size-changed`.
 - **Actions:** *Next* / *Previous* call the same tool again through the host (`tools/call` with the original arguments and a new `offset`; only when `hostCapabilities.serverTools`); *Open in Outbound* / *Open in Review* use `ui/open-link` with the answer's `web_url` (only with `openLinks`); *Ask about it* / *Show emails to approve* send a question to the chat (`ui/message`). On a LinkedIn message still to send, **Mark sent** calls `outbound_mark_linkedin_sent` through the host: the person's own click, refused with the server's sentence for a read-only connection. Nothing approves or sends email from the card.
-- **Views:** overview; leads; one lead; Review; LinkedIn messages (note, message, profile link, *Mark sent*); runs; one run (searches, leads, spend); AI credits (used, left, allowance, a meter, what waits); reports, one card per kind (`report` in the answer: funnel, cost, daily with a chart, quality, sources, fit with a chart, discovery plan).
+- **Views:** briefing (tiles, up to three rows per section with *See all N*, empty sections hidden); overview; leads; one lead; Review; LinkedIn messages (note, message, profile link, *Mark sent*); runs; one run (searches, leads, spend); AI credits (used, left, allowance, a meter, what waits); reports, one card per kind (`report` in the answer: funnel, cost, daily with a chart, quality, sources, fit with a chart, discovery plan).
 - **Links:** these tools add `web_url` (the overview, each lead row, the lead, each draft, each LinkedIn message's lead, each run, the run, the plan page, Reports).
 - **Safety:** everything is set with `textContent`, never as HTML (the data holds web text); the page loads nothing from the network, so the host's default CSP applies; it only reads messages from its parent window.
 - **Discovery:** the server lists the extension `io.modelcontextprotocol/ui` in `server/discover` (protocol 2026-07-28); older protocols have no place for server extensions, and there a host finds the page through each tool's `_meta.ui`.
 - **Tests:** `tests/api/test_mcp.py` (which tools point at the page, the resource, the capability, the links) and `web3/e2e/mcp-app.spec.ts`, where a stand-in host loads the real page in a sandboxed iframe and checks the handshake, every view, paging through `tools/call`, links, messages, sizing, refusals, and that web text is never run as HTML.
+
+### Agent evaluation
+
+`scripts/mcp_agent_eval.py` checks that a model can operate Outbound with only what the server gives it. It connects to a local fake-vendor server (`scripts.e2e_server`) with a personal token, hands the server's instructions and tool list to the project's LLM, and runs ten requests an admin would make, recording the tools called, tool errors and the answer. It calls the model provider, so it is run by hand and is not part of the test suite. A check-only `add_targets` before asking counts as allowed (it saves nothing). With DeepSeek V4.1 Flash (2026-12-01) it scores 10 of 10: the briefing answers "what needs me?" in one call and a lead by name in one call (before these changes: 8 of 9, and three calls for one lead).
 
 ### Signing in by OAuth
 
@@ -125,17 +131,20 @@ Each tool calls the web app's route function for the same thing and returns its 
 
 **Everything the web app reads.** `tests/api/test_mcp.py::ROUTE_TOOLS` maps every read route a workspace's web app calls to the tool that answers the same question; a new read route fails `test_every_read_route_of_the_web_app_has_a_tool` until it has one, or a reason in `NO_TOOL` (today the sender-profile template and the mailbox connection options).
 
-**Paging.** Every list answers `{items, total, offset, limit, next_offset}` (`tools_read._paged`); `next_offset` is null on the last page, so a model reads a whole list by following it. Lists the routes return whole (Review, notifications, runs, a run's leads, calls and candidates, suppressions) are paged in the tool; `search_leads` and `list_linkedin_messages` page in the database. `limit` is 1–100.
+**Paging.** Every list answers `{items, total, showing, offset, limit, next_offset, truncated, note}` (`tools_read._paged`); `showing` reads "1 to 10 of 37", and `next_offset` is null on the last page, so a model reads a whole list by following it. The default page is ten rows (`tools_read.PAGE`). Lists the routes return whole (Review, notifications, runs, a run's leads, calls and candidates, suppressions) are paged in the tool; `search_leads` and `list_linkedin_messages` page in the database. `limit` is 1–100.
 
-**The guide.** `get_guide(topic)` and the resources `outbound://guide/<topic>` (`outbound/api/mcp/guide.py`) give the model what the data means (statuses, buckets, hold reasons, failure kinds, fit score, credits), which tool answers which question, each web app page's tools, and recipes for common requests. The server's instructions point to it. `test_the_guide_names_only_tools_that_exist_and_every_tool` keeps it true to the tool list.
+**Finding a lead by name.** `get_lead` and `get_lead_activity` take `company` (a name or website; a URL is cleaned to its domain) instead of `company_id` (`tools_read.find_lead`): one match opens it, several are listed to choose from, none says so. `get_lead_activity` returns the newest 30 timeline events (argument `events`, with `timeline_total`) and `web_url` to the lead's journey.
+
+**The guide.** `get_guide(topic)` and the resources `outbound://guide/<topic>` (`outbound/api/mcp/guide.py`) give the model what the data means (statuses, buckets, hold reasons, failure kinds, fit score, credits), what each answer's fields mean, which tool answers which question, each web app page's tools, and recipes for common requests. Topics: `start`, `concepts`, `fields`, `tools`, `recipes`, `pages`. `start` explains paging with `showing`, looking a lead up by name, and how to present answers: lead with the answer, short lists or tables, links instead of long text, and a summary when a card already shows the rows. Recipes begin with the briefing. The server's instructions point to it. `test_the_guide_names_only_tools_that_exist_and_every_tool` keeps it true to the tool list.
 
 | Tool | What it returns | Route functions |
 |---|---|---|
 | `list_workspaces` | Workspaces the person is an admin of | `IdentityService.workspaces_of` |
+| `get_briefing` | Today's briefing, one call for "what needs me?": counts, the top five emails to approve, LinkedIn messages and leads needing a decision (each with `web_url`), engine, automatic discovery, setup still needed, AI credits, links | `runs.status`, `review.queue`, `linkedin.drafts`, `leads.companies`, `usage.usage`, `setup.setup`, `runs.engine`, `runs.auto_discovery` |
 | `get_overview` | Counts by stage and bucket, Review, setup, automatic discovery | `runs.status`, `setup.setup`, `runs.auto_discovery` |
 | `search_leads` | Leads filtered by words, status, hold reason, campaign, bucket, hot, fit, source, country, waiting for credits; sorted; paged; with summaries | `leads.companies` |
-| `get_lead` | One lead: company, research, fit, people, emails, messages, notes, LinkedIn, shared-directory badge | `leads.company`, `linkedin.company_drafts`, `leads.directory_badge` |
-| `get_lead_activity` | Journey, timeline, email search calls | `leads.journey`, `timeline`, `waterfall` |
+| `get_lead` | One lead (by `company_id`, or `company` name or website): company, research, fit, people, emails, messages, notes, LinkedIn, shared-directory badge | `leads.company`, `linkedin.company_drafts`, `leads.directory_badge` |
+| `get_lead_activity` | Journey, the newest 30 timeline events, email search calls, `web_url` (by id or name) | `leads.journey`, `timeline`, `waterfall` |
 | `list_review_queue`, `get_draft` | Emails waiting in Review; one with its history | `review.queue`, `review.show` |
 | `list_linkedin_messages` | LinkedIn messages in a state | `linkedin.drafts` |
 | `list_runs`, `get_run`, `list_run_leads`, `list_run_calls`, `list_run_candidates` | Runs; one run with its searches and the first ten leads and calls; all its leads, calls and candidates, paged | `runs.*` |
@@ -147,7 +156,7 @@ Each tool calls the web app's route function for the same thing and returns its 
 | `list_notifications` | The person's notifications in that workspace, paged, with the unread count | `IdentityService.notifications` |
 | `list_suppressions` | The do-not-contact list (Compliance), newest first, by kind; fingerprints only | `settings.suppressions` |
 | `get_integrations` | Webhook address and whether it has a secret; the caller's personal tokens and connected apps (never a token) | `integrations.webhook_info`, `IdentityService.api_tokens`, `OAuthService.apps` |
-| `get_guide` | The guide (topics `start`, `concepts`, `tools`, `recipes`, `pages`) | `guide.TOPICS` |
+| `get_guide` | The guide (topics `start`, `concepts`, `fields`, `tools`, `recipes`, `pages`) | `guide.TOPICS` |
 | `web_app_only` | For a request no tool does (approve, edit or send an email, settings, team, deleting a lead…): `done: false`, why it is web-only, and `web_url` to the page (a lead's or draft's own page when its id is given). Changes nothing | `tools_read.WEB_ONLY` |
 
 **Actions** (`tools_write.py`, permission `LEADS_WRITE`, not read-only, never destructive; each answer carries `web_url`):

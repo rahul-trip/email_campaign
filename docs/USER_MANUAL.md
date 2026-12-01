@@ -424,6 +424,8 @@ Adding and retrying use AI credits, as they do here. Everything else (approving,
 
 Once connected, Claude and other apps offer ready-made **starters**: *Daily briefing*, *What's waiting for me?*, *Why did this lead stop?*, *My hottest leads*, *LinkedIn messages to send* and *Weekly report*.
 
+Ask "what needs me today?" and the app answers from one briefing: counts, the top emails to approve, LinkedIn messages to send and leads needing a decision, each with a link. You can ask about a lead by its name or website ("why did Northwind stop?"). Lists come ten at a time and say what they show ("1 to 10 of 37"); ask for more to see the next ten.
+
 **With a personal token** (scripts, or an app that cannot sign in):
 
 1. On the same card, under *Personal tokens*, give a token a name, choose how long it lasts (30 days, 90 days, a year, or until you revoke it), tick **Read only** if the app should only read, and press **Make a token**.
