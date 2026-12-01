@@ -83,6 +83,7 @@ def build() -> tuple[FastAPI, Worker]:
         _env_file=None,
         database_url=url,
         secrets_keys=SecretStr(json.dumps({"1": new_key()})),  # a throwaway key for this run
+        app_base_url=f"http://127.0.0.1:{PORT}",  # links, the MCP address and the OAuth issuer
     )
     container = container_for(settings, engine)
     world = World()

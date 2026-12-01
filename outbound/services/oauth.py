@@ -1,0 +1,348 @@
+"""OAuth sign-in for the MCP server: how Claude.ai and ChatGPT connect without a pasted token.
+
+The MCP SDK serves the OAuth endpoints and checks the protocol (PKCE, the redirect address, code
+expiry, client secrets); this service keeps the state behind them and decides who gets a token:
+
+1. A chat app registers itself (``register``).
+2. ``/authorize`` opens a sign-in (``open``) and sends the browser to the consent page.
+3. On that page a signed-in person who is an admin of at least one workspace approves or
+   refuses (``approve``, ``refuse``); approving mints a single-use code.
+4. The chat app exchanges the code (``exchange_code``) for an access token (an hour) and a
+   refresh token (30 days, replaced each time it is used, ``refresh``).
+
+The tokens are rows of ``api_tokens`` like personal tokens, bound to the person and not to a
+workspace, so everything the MCP server does with a personal token holds for them: memberships
+read on every call, admins only, and revoked with the password or the account.
+"""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+from urllib.parse import urlencode, urlsplit
+
+from outbound.db.identity import IdentityUnitOfWorkFactory
+from outbound.db.types import utcnow
+from outbound.domain.entities import ApiToken, OAuthClient, OAuthGrant, User, Workspace
+from outbound.domain.enums import ApiTokenKind, MembershipRole, UserStatus
+from outbound.domain.passwords import hash_token
+from outbound.logging import get_logger
+from outbound.services.identity import TOKEN_PREFIX, CurrentUser, IdentityError, IdentityService
+
+log = get_logger(__name__)
+
+ACCESS_LIFETIME = timedelta(hours=1)
+REFRESH_LIFETIME = timedelta(days=30)
+SIGN_IN_LIFETIME = timedelta(minutes=10)  # from /authorize to the code's exchange
+CLIENTS_PER_HOUR = 60  # registration is open to anyone; this keeps the table small
+MAX_REDIRECTS = 10
+# Schemes a browser must never be sent to with a code. Others (https, a loopback http, or an
+# app's own scheme such as cursor://) are allowed; the consent page names the address.
+REFUSED_SCHEMES = {"javascript", "data", "file", "vbscript", "about", "blob"}
+LOOPBACK = {"localhost", "127.0.0.1", "[::1]", "::1"}
+
+
+class OAuthRefused(Exception):
+    """A step of the OAuth flow refused, with the OAuth error code and a description."""
+
+    def __init__(self, error: str, description: str) -> None:
+        super().__init__(description)
+        self.error, self.description = error, description
+
+
+@dataclass(frozen=True)
+class Tokens:
+    access_token: str
+    refresh_token: str
+    expires_in: int
+    scope: str
+
+
+@dataclass(frozen=True)
+class SignIn:
+    """What the consent page shows about a sign-in."""
+
+    client_name: str
+    redirect_host: str
+    workspaces: list[Workspace]  # where the app will reach: the person's admin workspaces
+
+
+@dataclass(frozen=True)
+class ConnectedApp:
+    client_id: str
+    name: str
+    connected_at: datetime
+    last_used_at: datetime | None
+
+
+def redirect_refusal(uri: str) -> str | None:
+    """Why a redirect address cannot be registered, or None if it can."""
+    parts = urlsplit(uri)
+    scheme = parts.scheme.lower()
+    if not scheme or scheme in REFUSED_SCHEMES:
+        return f"redirect URI {uri!r} is not allowed"
+    if parts.fragment:
+        return f"redirect URI {uri!r} must not have a fragment"
+    if scheme == "http" and (parts.hostname or "") not in LOOPBACK:
+        return f"redirect URI {uri!r} must use https"
+    if scheme in ("http", "https") and not parts.hostname:
+        return f"redirect URI {uri!r} has no host"
+    return None
+
+
+class OAuthService:
+    def __init__(self, identity_uow: IdentityUnitOfWorkFactory, identity: IdentityService) -> None:
+        self._identity = identity_uow
+        self._people = identity
+
+    # ------------------------------------------------------------------ clients
+
+    def register(
+        self, client_id: str, *, name: str, redirect_uris: list[str], details: dict[str, Any],
+        secret: str | None,
+    ) -> OAuthClient:  # fmt: skip
+        if not redirect_uris or len(redirect_uris) > MAX_REDIRECTS:
+            raise OAuthRefused(
+                "invalid_redirect_uri", f"give from 1 to {MAX_REDIRECTS} redirect URIs"
+            )
+        for uri in redirect_uris:
+            refusal = redirect_refusal(uri)
+            if refusal:
+                raise OAuthRefused("invalid_redirect_uri", refusal)
+        label = " ".join(name.split())[:200] or urlsplit(redirect_uris[0]).hostname or "A chat app"
+        with self._identity() as ids:
+            if ids.oauth_clients.registered_since(utcnow() - timedelta(hours=1)) >= (
+                CLIENTS_PER_HOUR
+            ):
+                log.warning("oauth_registration_throttled")
+                raise OAuthRefused(
+                    "invalid_client_metadata", "too many registrations; try again in an hour"
+                )
+            client = ids.oauth_clients.add(
+                client_id, name=label, redirect_uris=redirect_uris, details=details, secret=secret
+            )
+            ids.commit()
+        log.info("oauth_client_registered", client_id=client_id)
+        return client
+
+    def client(self, client_id: str) -> OAuthClient | None:
+        with self._identity() as ids:
+            return ids.oauth_clients.get(client_id)
+
+    # ------------------------------------------------------------------ signing in
+
+    def open(
+        self, client_id: str, *, redirect_uri: str, redirect_uri_explicit: bool,
+        code_challenge: str, state: str | None, scopes: list[str], resource: str | None,
+    ) -> str:  # fmt: skip
+        """Start a sign-in; returns the id the consent page is opened with (shown once)."""
+        request_id = secrets.token_urlsafe(32)
+        now = utcnow()
+        with self._identity() as ids:
+            ids.oauth_grants.forget_before(now - timedelta(days=1))
+            ids.oauth_grants.open(
+                client_id, hash_token(request_id), redirect_uri=redirect_uri,
+                redirect_uri_explicit=redirect_uri_explicit, code_challenge=code_challenge,
+                state=state, scopes=" ".join(scopes), resource=resource,
+                expires_at=now + SIGN_IN_LIFETIME,
+            )  # fmt: skip
+            ids.commit()
+        return request_id
+
+    def sign_in(self, current: CurrentUser, request_id: str) -> SignIn:
+        """What the consent page shows: the app, where it will send the browser, and the
+        workspaces it will reach."""
+        grant, client = self._pending(request_id)
+        return SignIn(
+            client_name=client.name,
+            redirect_host=_host(grant.redirect_uri),
+            workspaces=self._admin_workspaces(current),
+        )
+
+    def approve(self, current: CurrentUser, request_id: str) -> str:
+        """The person said yes: a single-use code, and the address to send the browser to."""
+        grant, client = self._pending(request_id)
+        if not self._admin_workspaces(current):
+            raise IdentityError(
+                403,
+                "not_an_admin",
+                "You are not an admin of any workspace, and chat apps connect only for "
+                "workspace admins.",
+            )
+        code = secrets.token_urlsafe(32)
+        with self._identity() as ids:
+            if not ids.oauth_grants.decide(
+                grant.id, user_id=current.user.id, code_hash=hash_token(code), now=utcnow()
+            ):
+                raise _gone()
+            ids.audit.record(
+                "mcp_app_authorized", actor_user_id=current.user.id, target_type="oauth_client",
+                target_id=client.id, data={"name": client.name},
+            )  # fmt: skip
+            ids.commit()
+        log.info("oauth_sign_in_approved", client_id=client.id)
+        return _redirect(grant, code=code)
+
+    def refuse(self, current: CurrentUser, request_id: str) -> str:
+        """The person said no: the browser goes back with ``access_denied``."""
+        grant, client = self._pending(request_id)
+        with self._identity() as ids:
+            if not ids.oauth_grants.decide(
+                grant.id, user_id=current.user.id, code_hash=None, now=utcnow()
+            ):
+                raise _gone()
+            ids.commit()
+        log.info("oauth_sign_in_refused", client_id=client.id)
+        return _redirect(grant, error="access_denied")
+
+    def _pending(self, request_id: str) -> tuple[OAuthGrant, OAuthClient]:
+        with self._identity() as ids:
+            grant = ids.oauth_grants.by_request(hash_token(request_id))
+            if grant is None or grant.user_id or grant.used_at or grant.expires_at <= utcnow():
+                raise _gone()
+            client = ids.oauth_clients.get(grant.client_id)
+            if client is None:
+                raise _gone()
+            return grant, client
+
+    def _admin_workspaces(self, current: CurrentUser) -> list[Workspace]:
+        return [
+            w for w, role in self._people.workspaces_of(current) if role is MembershipRole.ADMIN
+        ]
+
+    # ------------------------------------------------------------------ tokens
+
+    def code(self, client_id: str, code: str) -> OAuthGrant | None:
+        """An approved, unspent code of this client; None for anything else."""
+        with self._identity() as ids:
+            grant = ids.oauth_grants.by_code(hash_token(code))
+        if grant is None or grant.client_id != client_id or grant.user_id is None:
+            return None
+        if grant.used_at is not None:
+            log.warning("oauth_code_replayed", client_id=client_id)
+            return None
+        return grant
+
+    def exchange_code(self, client: OAuthClient, grant: OAuthGrant) -> Tokens:
+        if grant.user_id is None:
+            raise OAuthRefused("invalid_grant", "the sign-in was not approved")
+        with self._identity() as ids:
+            if not ids.oauth_grants.use(grant.id, utcnow()):
+                raise OAuthRefused("invalid_grant", "the code was already used")
+            user = ids.users.get(grant.user_id)
+            if user.status is not UserStatus.ACTIVE:
+                raise OAuthRefused("invalid_grant", "the account is not active")
+            tokens = self._mint(ids, user, client, grant.scopes)
+            ids.commit()
+        log.info("oauth_tokens_issued", client_id=client.id, user_id=user.id)
+        return tokens
+
+    def refresh_token(self, client_id: str, token: str) -> tuple[ApiToken, str] | None:
+        """A live refresh token of this client and its person's id; None for anything else."""
+        if not token.startswith(TOKEN_PREFIX) or len(token) > 200:
+            return None
+        with self._identity() as ids:
+            found = ids.api_tokens.with_user(hash_token(token))
+        if found is None:
+            return None
+        made, user = found
+        if made.kind is not ApiTokenKind.OAUTH_REFRESH or made.client_id != client_id:
+            return None
+        if made.revoked_at or (made.expires_at and made.expires_at <= utcnow()):
+            return None
+        if user.status is not UserStatus.ACTIVE:
+            return None
+        return made, user.id
+
+    def refresh(self, client: OAuthClient, token_id: str, user_id: str, scopes: str) -> Tokens:
+        """A new pair for a refresh token, which is spent: of two racing uses, one fails."""
+        with self._identity() as ids:
+            if not ids.api_tokens.revoke_if_live(token_id):
+                raise OAuthRefused("invalid_grant", "the refresh token was already used")
+            user = ids.users.get(user_id)
+            tokens = self._mint(ids, user, client, scopes)
+            ids.commit()
+        return tokens
+
+    def revoke(self, token: str) -> None:
+        """Revoke a token and, with it, every token its app holds for that person."""
+        with self._identity() as ids:
+            found = ids.api_tokens.with_user(hash_token(token))
+            if found is None or found[0].client_id is None:
+                return
+            made, user = found
+            ids.api_tokens.revoke_client(user.id, made.client_id)  # type: ignore[arg-type]
+            ids.commit()
+        log.info("oauth_tokens_revoked", client_id=made.client_id)
+
+    def _mint(self, ids: Any, user: User, client: OAuthClient, scopes: str) -> Tokens:
+        now = utcnow()
+        access = TOKEN_PREFIX + secrets.token_urlsafe(32)
+        refresh = TOKEN_PREFIX + secrets.token_urlsafe(32)
+        for token, kind, lifetime in (
+            (access, ApiTokenKind.OAUTH_ACCESS, ACCESS_LIFETIME),
+            (refresh, ApiTokenKind.OAUTH_REFRESH, REFRESH_LIFETIME),
+        ):
+            ids.api_tokens.create(
+                user.id, kind, hash_token(token), name=client.name[:100], last4=token[-4:],
+                expires_at=now + lifetime, client_id=client.id,
+            )  # fmt: skip
+        return Tokens(access, refresh, int(ACCESS_LIFETIME.total_seconds()), scopes)
+
+    # ------------------------------------------------------------------ connected apps
+
+    def apps(self, current: CurrentUser) -> list[ConnectedApp]:
+        """The chat apps signed in as this person, with a token that still works."""
+        now = utcnow()
+        with self._identity() as ids:
+            tokens = [
+                *ids.api_tokens.live(current.user.id, ApiTokenKind.OAUTH_ACCESS, now),
+                *ids.api_tokens.live(current.user.id, ApiTokenKind.OAUTH_REFRESH, now),
+            ]
+            names = ids.oauth_clients.named(sorted({t.client_id for t in tokens if t.client_id}))
+        found: dict[str, ConnectedApp] = {}
+        for token in tokens:
+            if not token.client_id:
+                continue
+            seen = found.get(token.client_id)
+            used = max(
+                (t for t in (token.last_used_at, seen.last_used_at if seen else None) if t),
+                default=None,
+            )
+            since = min(token.created_at, seen.connected_at) if seen else token.created_at
+            name = names.get(token.client_id, token.name)
+            found[token.client_id] = ConnectedApp(token.client_id, name, since, used)
+        return sorted(found.values(), key=lambda app: app.connected_at, reverse=True)
+
+    def disconnect(self, current: CurrentUser, client_id: str) -> None:
+        with self._identity() as ids:
+            if not ids.api_tokens.revoke_client(current.user.id, client_id):
+                raise IdentityError(404, "not_found", "That app is not connected.")
+            ids.audit.record(
+                "mcp_app_disconnected", actor_user_id=current.user.id,
+                target_type="oauth_client", target_id=client_id,
+            )  # fmt: skip
+            ids.commit()
+        log.info("oauth_app_disconnected", client_id=client_id)
+
+
+def _gone() -> IdentityError:
+    return IdentityError(
+        410,
+        "sign_in_expired",
+        "This sign-in has expired or was already answered. Start connecting again from your "
+        "chat app.",
+    )
+
+
+def _host(uri: str) -> str:
+    parts = urlsplit(uri)
+    return parts.hostname or f"{parts.scheme}:"
+
+
+def _redirect(grant: OAuthGrant, **values: str) -> str:
+    query = {**values, **({"state": grant.state} if grant.state else {})}
+    joiner = "&" if urlsplit(grant.redirect_uri).query else "?"
+    return f"{grant.redirect_uri}{joiner}{urlencode(query)}"

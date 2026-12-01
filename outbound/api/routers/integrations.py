@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Request
 from outbound.api.deps import Services, Tenant, identity, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
+    McpAppOut,
     McpOut,
     McpTokenIn,
     McpTokenMadeOut,
@@ -24,6 +25,7 @@ from outbound.api.schemas import (
 )
 from outbound.domain.permissions import Permission as P
 from outbound.services.identity import IdentityError, IdentityService
+from outbound.services.oauth import OAuthService
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 Svc = Annotated[Services, Depends(services)]
@@ -51,10 +53,13 @@ def rotate_webhook_secret(svc: Svc) -> WebhookSecretOut:
 
 def _mcp(request: Request, ids: IdentityService, ctx: Tenant) -> McpOut:
     config = request.app.state.container.settings
+    oauth: OAuthService | None = getattr(request.app.state, "oauth", None)
     return McpOut(
         enabled=config.mcp_enabled,
         url=f"{config.app_base_url.rstrip('/')}/mcp",
+        oauth=oauth is not None,
         tokens=[McpTokenOut.model_validate(t) for t in ids.api_tokens(ctx.user)],
+        apps=[McpAppOut.model_validate(a) for a in oauth.apps(ctx.user)] if oauth else [],
     )
 
 
@@ -80,4 +85,17 @@ def create_mcp_token(body: McpTokenIn, ctx: Admin, ids: Ids) -> McpTokenMadeOut:
 def revoke_mcp_token(token_id: str, request: Request, ctx: Admin, ids: Ids) -> McpOut:
     """Revoke one of your tokens; a chat app using it is refused from its next call."""
     ids.revoke_api_token(ctx.user, token_id)
+    return _mcp(request, ids, ctx)
+
+
+@router.delete("/mcp/apps/{client_id}", response_model=McpOut)
+def disconnect_mcp_app(client_id: str, request: Request, ctx: Admin, ids: Ids) -> McpOut:
+    """Sign a chat app out: every token it holds for you stops working."""
+    oauth: OAuthService | None = getattr(request.app.state, "oauth", None)
+    if oauth is None:
+        raise ApiError(404, "not_found", "That app is not connected.")
+    try:
+        oauth.disconnect(ctx.user, client_id)
+    except IdentityError as error:
+        raise ApiError(error.status, error.code, error.detail) from None
     return _mcp(request, ids, ctx)

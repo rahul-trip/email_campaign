@@ -85,6 +85,7 @@ function ChatApps() {
   const [days, setDays] = useState("90");
   const [made, setMade] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(null);
+  const [disconnecting, setDisconnecting] = useState<{ id: string; name: string } | null>(null);
   const create = useMutation({
     mutationFn: () =>
       ok(client.POST("/api/integrations/mcp/tokens", { body: { name: name.trim(), expires_in_days: days ? Number(days) : null } })),
@@ -101,11 +102,18 @@ function ChatApps() {
       void mcp.refetch();
     },
   });
+  const disconnect = useMutation({
+    mutationFn: (id: string) => ok(client.DELETE("/api/integrations/mcp/apps/{client_id}", { params: { path: { client_id: id } } })),
+    onSuccess: () => {
+      setDisconnecting(null);
+      void mcp.refetch();
+    },
+  });
   return (
     <Card
       tour="integrations-mcp"
       title="Chat apps (MCP)"
-      subtitle="Ask about your leads, drafts, runs and credits from Claude, ChatGPT, Cursor or another chat app. It reaches only the workspaces you are an admin of. It can read everything here but cannot approve or send an email."
+      subtitle="Ask about your leads, drafts, runs and credits from Claude, ChatGPT, Cursor or another chat app. It reaches only the workspaces you are an admin of. It can read everything here, add companies, retry a failed lead and mark a LinkedIn message sent, but it cannot approve or send an email."
     >
       <QueryState query={mcp}>
         {(data) => (
@@ -120,6 +128,31 @@ function ChatApps() {
                 </Button>
               </div>
             </div>
+            {data.oauth ? (
+              <p className="text-small text-muted">
+                <strong className="font-medium text-ink">Claude.ai, ChatGPT and other apps that sign in:</strong> add a custom connector with the address above. The app opens Outbound, you sign in and approve it, and it appears under <em>Connected apps</em> below. No token needed.
+              </p>
+            ) : (
+              <p className="text-small text-muted">Signing in from Claude.ai or ChatGPT needs the server on an https address; use a token below.</p>
+            )}
+            {data.apps.length > 0 && (
+              <div>
+                <div className="mb-1 text-small font-medium">Connected apps</div>
+                <ul className="divide-y divide-line rounded-lg border border-line">
+                  {data.apps.map((app) => (
+                    <li key={app.client_id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-small">
+                      <span className="min-w-0 flex-1 font-medium">{app.name}</span>
+                      <span className="text-muted">Connected {ago(app.connected_at)}</span>
+                      <span className="text-muted">{app.last_used_at ? `Last used ${ago(app.last_used_at)}` : "Not used yet"}</span>
+                      <Button variant="secondary" size="sm" onClick={() => setDisconnecting({ id: app.client_id, name: app.name })}>
+                        Disconnect
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="text-small font-medium">Personal tokens, for Claude Code, Cursor and scripts</div>
             {made && (
               <Callout tone="attention" title="Your token. Copy it now: it is not shown again.">
                 <code className="mt-1 block break-all font-mono text-small">{made}</code>
@@ -207,6 +240,18 @@ function ChatApps() {
           onConfirm={() => revoke.mutate(revoking.id)}
         >
           A chat app using this token is refused from its next question.
+        </Confirm>
+      )}
+      {disconnecting && (
+        <Confirm
+          title={`Disconnect “${disconnecting.name}”?`}
+          confirmLabel="Disconnect"
+          busy={disconnect.isPending}
+          error={disconnect.error}
+          onClose={() => setDisconnecting(null)}
+          onConfirm={() => disconnect.mutate(disconnecting.id)}
+        >
+          The app is signed out and refused from its next question. You can connect it again from the app.
         </Confirm>
       )}
     </Card>

@@ -317,6 +317,11 @@ class IdentityService:
     def authenticate_token(self, token: str | None) -> CurrentUser | None:
         """The person behind an MCP bearer token, with their memberships read now; None if the
         token is unknown, revoked or expired, or the account is disabled."""
+        found = self.bearer(token)
+        return None if found is None else found[0]
+
+    def bearer(self, token: str | None) -> tuple[CurrentUser, ApiToken] | None:
+        """As ``authenticate_token``, with the token's row (its kind and OAuth client)."""
         if not token or not token.startswith(TOKEN_PREFIX) or len(token) > 200:
             return None
         now = utcnow()
@@ -335,7 +340,7 @@ class IdentityService:
                 ids.api_tokens.used(made.id, now)
                 ids.commit()
             memberships = tuple(ids.memberships.for_user(user.id))
-        return CurrentUser(user, f"token:{made.id}", memberships)
+        return CurrentUser(user, f"token:{made.id}", memberships), made
 
     def _open_session(
         self, user: User, *, ip: str | None = None, user_agent: str | None = None

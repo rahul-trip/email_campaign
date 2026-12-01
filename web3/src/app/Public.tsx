@@ -26,6 +26,7 @@ export function PublicApp() {
   if (pathname === "/remove-my-data") return <RemoveMyData token={params.get("token") ?? ""} />;
   if (pathname === "/reset-password") return <ResetPassword token={params.get("token") ?? ""} />;
   if (pathname === "/oauth/callback") return <OAuthReturn params={params} />;
+  if (pathname === "/connect") return <ConnectApp request={params.get("request") ?? ""} />;
   const invite = pathname.match(/^\/invite\/([^/]+)\/?$/);
   if (invite) return <Invitation token={decodeURIComponent(invite[1]!)} />;
   return <Home path={pathname === "/" ? null : pathname + search} />;
@@ -406,6 +407,83 @@ function OAuthReturn({ params }: { params: URLSearchParams }) {
       </Frame>
     );
   return <Frame title="Connecting your mailbox">Finishing sign-in…</Frame>;
+}
+
+// ------------------------------------------------------------------ connecting a chat app
+
+/**
+ * A chat app (Claude.ai, ChatGPT…) asks to sign in as you, through OAuth. You see which app,
+ * where it sends you back and the workspaces it will reach, and approve or refuse. Either way the
+ * browser goes back to the app.
+ */
+function ConnectApp({ request }: { request: string }) {
+  const me = useMe();
+  const here = `/connect?request=${encodeURIComponent(request)}`;
+  const signIn = useQuery({
+    queryKey: ["oauth-sign-in", request],
+    enabled: Boolean(me.data && request),
+    retry: false,
+    queryFn: () => ok(client.GET("/api/oauth/sign-ins/{request_id}", { params: { path: { request_id: request } } })),
+  });
+  const answer = useMutation({
+    mutationFn: (approve: boolean) => ok(client.POST("/api/oauth/sign-ins/{request_id}", { params: { path: { request_id: request } }, body: { approve } })),
+    onSuccess: ({ redirect_url }) => go(redirect_url),
+  });
+  useEffect(() => {
+    if (me.isError) go(`/sign-in?next=${encodeURIComponent(here)}`);
+  }, [me.isError, here]);
+  if (!request)
+    return (
+      <Frame title="Nothing to connect">
+        <Callout tone="attention">This link is missing its request. Start connecting again from your chat app.</Callout>
+      </Frame>
+    );
+  if (!me.data || signIn.isPending) return <Frame title="Connect a chat app">Loading…</Frame>;
+  if (signIn.isError)
+    return (
+      <Frame title="This sign-in cannot be used">
+        <Problem error={signIn.error} />
+      </Frame>
+    );
+  const { client_name, redirect_host, workspaces } = signIn.data;
+  return (
+    <Frame title={`Connect ${client_name}?`} subtitle={`Signed in as ${me.data.user.email}.`}>
+      <div className="space-y-4 text-body" data-testid="connect-app">
+        {workspaces.length === 0 ? (
+          <Callout tone="attention">You are not an admin of any workspace. Chat apps connect only for workspace admins; ask an admin of your workspace to make you one.</Callout>
+        ) : (
+          <>
+            <p>
+              <strong className="font-semibold">{client_name}</strong> will be able to read everything in {workspaces.length === 1 ? "this workspace" : "these workspaces"}, add companies, retry failed leads and mark LinkedIn messages sent. It cannot approve or send an email, change settings, or see a password or secret.
+            </p>
+            <ul className="divide-y divide-line rounded-lg border border-line">
+              {workspaces.map((w) => (
+                <li key={w.slug} className="flex items-center gap-2 px-3 py-2 text-small">
+                  <Building2 className="size-4 text-muted" aria-hidden />
+                  <span className="font-medium">{w.name}</span>
+                  {w.slug !== w.name && <span className="text-muted">{w.slug}</span>}
+                </li>
+              ))}
+            </ul>
+            <p className="text-small text-muted">
+              You will be sent back to <strong className="font-medium text-ink">{redirect_host}</strong>. Disconnect it any time in Settings → Integrations; changing your password disconnects every app.
+            </p>
+          </>
+        )}
+        <Problem error={answer.error} />
+        <div className="flex gap-2">
+          {workspaces.length > 0 && (
+            <Button className="h-9 flex-1" busy={answer.isPending && answer.variables === true} disabled={answer.isPending} onClick={() => answer.mutate(true)}>
+              Approve
+            </Button>
+          )}
+          <Button variant="secondary" className="h-9 flex-1" busy={answer.isPending && answer.variables === false} disabled={answer.isPending} onClick={() => answer.mutate(false)}>
+            {workspaces.length > 0 ? "Refuse" : "Go back"}
+          </Button>
+        </div>
+      </div>
+    </Frame>
+  );
 }
 
 // ------------------------------------------------------------------ `/` and old links

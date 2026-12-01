@@ -831,6 +831,43 @@ class ApiTokenRow(Identified, Base):
     revoked_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
+class OAuthClientRow(Identified, Base):
+    """A chat app registered by OAuth dynamic client registration; ``id`` is its client_id."""
+
+    __tablename__ = "oauth_clients"
+
+    name: Mapped[str] = mapped_column(String(200))
+    redirect_uris: Mapped[list[str]] = mapped_column(Json)
+    details: Mapped[dict[str, Any]] = mapped_column(Json)
+    # The SDK compares a confidential client's secret as given, so it is kept as it is. It is
+    # not a person's credential: anyone may register a client, and a code still needs PKCE.
+    secret: Mapped[str | None] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+
+
+class OAuthGrantRow(Identified, Base):
+    """One OAuth sign-in, from /authorize to the code's single exchange. Hashes only."""
+
+    __tablename__ = "oauth_grants"
+    __table_args__ = (UniqueConstraint("request_hash"), UniqueConstraint("code_hash"))
+
+    client_id: Mapped[str] = mapped_column(
+        ForeignKey("oauth_clients.id", ondelete="CASCADE"), index=True
+    )
+    request_hash: Mapped[str] = mapped_column(String(64))
+    code_hash: Mapped[str | None] = mapped_column(String(64))
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    redirect_uri: Mapped[str] = mapped_column(Text)
+    redirect_uri_explicit: Mapped[bool] = mapped_column(Boolean)
+    code_challenge: Mapped[str] = mapped_column(String(128))
+    state: Mapped[str | None] = mapped_column(Text)
+    scopes: Mapped[str] = mapped_column(String(200))
+    resource: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    used_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
 class AuditRow(Identified, Base):
     """Who did what to whom, for security and the admin console. Append-only."""
 

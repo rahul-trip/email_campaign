@@ -425,7 +425,7 @@ Adding and retrying use AI credits, as they do here. Everything else (approving,
 
 A token is yours, not the workspace's. It reaches every workspace you are an **admin** of, and stops reaching one as soon as you stop being its admin. Members cannot make tokens, and a token never opens a workspace where you are only a member. Revoke a token on the same card; the app is refused from its next question. Changing or resetting your password revokes all your tokens, and so does a platform admin signing you out everywhere or disabling your account.
 
-Claude.ai and ChatGPT on the web connect by signing in rather than by pasting a token; that way of connecting is coming next.
+**Claude.ai, ChatGPT and other apps that sign in** do not need a token. In the app, add a custom connector (Claude: *Settings → Connectors → Add custom connector*; ChatGPT: a custom connector in its settings) with the server address from the card. The app opens an Outbound page: sign in if you are asked, check the app's name, where it will send you back and the workspaces it will reach, and press **Approve** (or **Refuse**). You are sent back to the app, which can now ask questions. It stays connected for 30 days after it last asked anything. The card lists it under **Connected apps**; **Disconnect** signs it out at once. Only workspace admins can approve; changing your password disconnects every app.
 
 The chat app reads lead research, websites and drafts, which come from the web. Treat what it tells you with the same care as the web app: it is a summary of the data, and the data can be wrong.
 

@@ -5383,10 +5383,58 @@
         "title": "MailboxOut",
         "type": "object"
       },
+      "McpAppOut": {
+        "properties": {
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "connected_at": {
+            "format": "date-time",
+            "title": "Connected At",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "name",
+          "connected_at",
+          "last_used_at"
+        ],
+        "title": "McpAppOut",
+        "type": "object"
+      },
       "McpOut": {
         "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/McpAppOut"
+            },
+            "title": "Apps",
+            "type": "array"
+          },
           "enabled": {
             "title": "Enabled",
+            "type": "boolean"
+          },
+          "oauth": {
+            "title": "Oauth",
             "type": "boolean"
           },
           "tokens": {
@@ -5404,7 +5452,9 @@
         "required": [
           "enabled",
           "url",
-          "tokens"
+          "oauth",
+          "tokens",
+          "apps"
         ],
         "title": "McpOut",
         "type": "object"
@@ -8557,6 +8607,78 @@
           "next"
         ],
         "title": "SetupOut",
+        "type": "object"
+      },
+      "SignInAnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "title": "SignInAnswerIn",
+        "type": "object"
+      },
+      "SignInDoneOut": {
+        "properties": {
+          "redirect_url": {
+            "title": "Redirect Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirect_url"
+        ],
+        "title": "SignInDoneOut",
+        "type": "object"
+      },
+      "SignInOut": {
+        "description": "What the consent page shows before a chat app gets in.",
+        "properties": {
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "redirect_host": {
+            "title": "Redirect Host",
+            "type": "string"
+          },
+          "workspaces": {
+            "items": {
+              "$ref": "#/components/schemas/SignInWorkspaceOut"
+            },
+            "title": "Workspaces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client_name",
+          "redirect_host",
+          "workspaces"
+        ],
+        "title": "SignInOut",
+        "type": "object"
+      },
+      "SignInWorkspaceOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "SignInWorkspaceOut",
         "type": "object"
       },
       "SkipCheckIn": {
@@ -15667,6 +15789,49 @@
         ]
       }
     },
+    "/api/integrations/mcp/apps/{client_id}": {
+      "delete": {
+        "description": "Sign a chat app out: every token it holds for you stops working.",
+        "operationId": "disconnect_mcp_app_api_integrations_mcp_apps__client_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disconnect Mcp App",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
     "/api/integrations/mcp/tokens": {
       "post": {
         "description": "A new personal token, shown this once.",
@@ -16819,6 +16984,100 @@
         "summary": "Create Workspace",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/oauth/sign-ins/{request_id}": {
+      "get": {
+        "description": "Which app asks, where it sends you back, and the workspaces it will reach.",
+        "operationId": "sign_in_api_oauth_sign_ins__request_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign In",
+        "tags": [
+          "oauth"
+        ]
+      },
+      "post": {
+        "description": "Approve (a code for the app) or refuse (``access_denied``); either way, where to go.",
+        "operationId": "answer_api_oauth_sign_ins__request_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInDoneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer",
+        "tags": [
+          "oauth"
         ]
       }
     },

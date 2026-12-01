@@ -22,6 +22,8 @@ from outbound.db.models import (
     JoinRequestRow,
     MembershipRow,
     NotificationRow,
+    OAuthClientRow,
+    OAuthGrantRow,
     SessionRow,
     UserRow,
     WorkspaceRow,
@@ -36,6 +38,8 @@ from outbound.domain.entities import (
     LoginSession,
     Membership,
     Notification,
+    OAuthClient,
+    OAuthGrant,
     User,
 )
 from outbound.domain.enums import (
@@ -437,6 +441,139 @@ class ApiTokenRepository:
         )
         return int(getattr(result, "rowcount", 0) or 0)
 
+    def revoke_if_live(self, token_id: str) -> bool:
+        """Revoke one token, and say whether this call did it: a refresh token is used once,
+        so of two requests racing with the same one, only one wins."""
+        result = self._session.execute(
+            update(ApiTokenRow)
+            .where(ApiTokenRow.id == token_id, ApiTokenRow.revoked_at.is_(None))
+            .values(revoked_at=utcnow())
+        )
+        return int(getattr(result, "rowcount", 0) or 0) == 1
+
+    def revoke_client(self, user_id: str, client_id: str) -> int:
+        """Disconnect one chat app from this person: every token it holds for them."""
+        result = self._session.execute(
+            update(ApiTokenRow)
+            .where(
+                ApiTokenRow.user_id == user_id,
+                ApiTokenRow.client_id == client_id,
+                ApiTokenRow.revoked_at.is_(None),
+            )
+            .values(revoked_at=utcnow())
+        )
+        return int(getattr(result, "rowcount", 0) or 0)
+
+
+class OAuthClientRepository:
+    """Chat apps registered for OAuth sign-in (``oauth_clients``)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(
+        self, client_id: str, *, name: str, redirect_uris: list[str], details: dict[str, Any],
+        secret: str | None,
+    ) -> OAuthClient:  # fmt: skip
+        row = OAuthClientRow(
+            id=client_id, name=name, redirect_uris=redirect_uris, details=details, secret=secret
+        )
+        self._session.add(row)
+        self._session.flush()
+        return snapshot(row, OAuthClient)
+
+    def get(self, client_id: str) -> OAuthClient | None:
+        row = self._session.get(OAuthClientRow, client_id)
+        return None if row is None else snapshot(row, OAuthClient)
+
+    def named(self, client_ids: list[str]) -> dict[str, str]:
+        """Each client's name, for the list of connected apps."""
+        if not client_ids:
+            return {}
+        rows = self._session.execute(
+            select(OAuthClientRow.id, OAuthClientRow.name).where(OAuthClientRow.id.in_(client_ids))
+        )
+        return {str(row[0]): str(row[1]) for row in rows}
+
+    def registered_since(self, at: datetime) -> int:
+        return int(
+            self._session.scalar(
+                select(func.count())
+                .select_from(OAuthClientRow)
+                .where(OAuthClientRow.created_at >= at)
+            )
+            or 0
+        )
+
+
+class OAuthGrantRepository:
+    """OAuth sign-ins in progress (``oauth_grants``). Rows are found by hash only."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def open(
+        self, client_id: str, request_hash: str, *, redirect_uri: str, redirect_uri_explicit: bool,
+        code_challenge: str, state: str | None, scopes: str, resource: str | None,
+        expires_at: datetime,
+    ) -> OAuthGrant:  # fmt: skip
+        row = OAuthGrantRow(
+            client_id=client_id, request_hash=request_hash, redirect_uri=redirect_uri,
+            redirect_uri_explicit=redirect_uri_explicit, code_challenge=code_challenge,
+            state=state, scopes=scopes, resource=resource, expires_at=expires_at,
+        )  # fmt: skip
+        self._session.add(row)
+        self._session.flush()
+        return snapshot(row, OAuthGrant)
+
+    def by_request(self, request_hash: str) -> OAuthGrant | None:
+        row = self._session.scalars(
+            select(OAuthGrantRow).where(OAuthGrantRow.request_hash == request_hash)
+        ).one_or_none()
+        return None if row is None else snapshot(row, OAuthGrant)
+
+    def by_code(self, code_hash: str) -> OAuthGrant | None:
+        row = self._session.scalars(
+            select(OAuthGrantRow).where(OAuthGrantRow.code_hash == code_hash)
+        ).one_or_none()
+        return None if row is None else snapshot(row, OAuthGrant)
+
+    def decide(self, grant_id: str, *, user_id: str, code_hash: str | None, now: datetime) -> bool:
+        """Record the person's answer once: approved (with the code's hash) or refused (no
+        code, and the grant is spent). False if it was already answered or has expired."""
+        values: dict[str, Any] = {"user_id": user_id, "code_hash": code_hash}
+        if code_hash is None:
+            values["used_at"] = now
+        result = self._session.execute(
+            update(OAuthGrantRow)
+            .where(
+                OAuthGrantRow.id == grant_id,
+                OAuthGrantRow.user_id.is_(None),
+                OAuthGrantRow.used_at.is_(None),
+                OAuthGrantRow.expires_at > now,
+            )
+            .values(**values)
+        )
+        return int(getattr(result, "rowcount", 0) or 0) == 1
+
+    def use(self, grant_id: str, now: datetime) -> bool:
+        """Spend the code; False if it was already spent (a replay)."""
+        result = self._session.execute(
+            update(OAuthGrantRow)
+            .where(OAuthGrantRow.id == grant_id, OAuthGrantRow.used_at.is_(None))
+            .values(used_at=now)
+        )
+        return int(getattr(result, "rowcount", 0) or 0) == 1
+
+    def forget_before(self, at: datetime) -> int:
+        """Delete sign-ins that expired before ``at``: nothing is left to do with them."""
+        result = self._session.execute(
+            delete(OAuthGrantRow)
+            .where(OAuthGrantRow.expires_at < at)
+            .execution_options(synchronize_session=False)
+        )
+        return int(getattr(result, "rowcount", 0) or 0)
+
 
 class AuditRepository:
     """Append-only: the roles can insert and read it, never change it."""
@@ -701,6 +838,8 @@ class IdentityUnitOfWork:
         self.tokens = AuthTokenRepository(self.session)
         self.sessions = SessionRepository(self.session)
         self.api_tokens = ApiTokenRepository(self.session)
+        self.oauth_clients = OAuthClientRepository(self.session)
+        self.oauth_grants = OAuthGrantRepository(self.session)
         self.audit = AuditRepository(self.session)
         self.join_requests = JoinRequestRepository(self.session)
         self.notifications = NotificationRepository(self.session)

@@ -36,6 +36,7 @@ from outbound.api.routers import (
     linkedin,
     mailboxes,
     me,
+    oauth,
     privacy,
     review,
     runs,
@@ -158,6 +159,7 @@ def create_app(
     for router in (
         auth,
         me,
+        oauth,
         team,
         admin,
         mailboxes,
