@@ -214,6 +214,8 @@ Chat apps (Claude, ChatGPT, Cursor, Claude Code) read a workspace admin's worksp
 
 **Easier to read and navigate (branch `phase-6/mcp-agent-docs`, no migration):** lists answer ten slim rows by default with `showing` ("1 to 10 of 37"), `truncated` and `note`; `detailed` returns whole rows. New tool `outbound_get_briefing` answers "what needs me?" in one call, also as a card. `get_lead` and `get_lead_activity` find a lead by name or website; activity returns the newest 30 events and a link to the journey. Every id argument says where it comes from. The guide has a `fields` topic and `start` says how to page, look up by name and present answers; starters use the briefing. `scripts/mcp_agent_eval.py` runs the project's LLM against the fake-vendor server on ten requests (briefing, overview, leads, one lead by name, approving (web-only), credits, last run, LinkedIn, adding a company (must ask first), a hold reason): 10 of 10 after the changes, with DeepSeek V4.1 Flash; the first run before them was 8 of 9 and needed three calls for one lead.
 
+**Fix from the live check (2026-12-01):** Claude Code's sign-in was refused ("Redirect URI 'http://localhost:52938/callback' not registered"): its metadata document registers port-less loopback callbacks and it comes back on a random port. Loopback callbacks now match on any port (RFC 8252 §7.3); tests in `tests/api/test_mcp_oauth.py`.
+
 **Open (live checks):** after a deploy, connect Claude Code with a personal token to the https address and ask for leads, a draft and credits; then add the server as a custom connector in Claude.ai and in ChatGPT, approve it on `/connect`, ask the same questions, and disconnect it in Settings.
 
 ## After the alpha

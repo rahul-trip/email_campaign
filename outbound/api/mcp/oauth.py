@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from functools import partial
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import anyio.to_thread
 from mcp.server.auth.provider import (
@@ -37,6 +37,38 @@ from outbound.services.oauth import READ_SCOPE, SCOPE, OAuthRefused, OAuthServic
 log = get_logger(__name__)
 
 CONSENT_PATH = "/connect"
+
+
+LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+
+
+def _loopback_match(asked: str, registered: list[str]) -> bool:
+    """Whether ``asked`` is a loopback callback matching a registered one but for the port.
+
+    A native app (Claude Code, Gemini CLI) listens on whatever port the system gives it, so
+    RFC 8252 §7.3 says the server MUST allow any port on a loopback redirect URI: Claude Code
+    registers ``http://localhost/callback`` and comes back to ``http://localhost:52938/callback``.
+    Scheme, host, path and query must still match exactly."""
+    a = urlsplit(asked)
+    if a.scheme != "http" or (a.hostname or "") not in LOOPBACK:
+        return False
+    for uri in registered:
+        r = urlsplit(uri)
+        if (r.scheme, r.hostname, r.path or "/", r.query) == (
+            a.scheme, a.hostname, a.path or "/", a.query
+        ):  # fmt: skip
+            return True
+    return False
+
+
+class Client(OAuthClientInformationFull):
+    """A registered chat app, with RFC 8252's loopback rule: any port on a loopback callback."""
+
+    def validate_redirect_uri(self, redirect_uri: AnyUrl | None) -> AnyUrl:
+        registered = [str(u) for u in self.redirect_uris or []]
+        if redirect_uri is not None and _loopback_match(str(redirect_uri), registered):
+            return redirect_uri
+        return super().validate_redirect_uri(redirect_uri)
 
 
 class Code(AuthorizationCode):
@@ -76,7 +108,7 @@ class Provider:
             client = await anyio.to_thread.run_sync(self._oauth.client, client_id)
         if client is None:
             return None
-        return OAuthClientInformationFull.model_validate(
+        return Client.model_validate(
             {**client.details, "client_id": client.id, "client_secret": client.secret}
         )
 
