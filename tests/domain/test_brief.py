@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from outbound.domain.brief import Brief, CompanyType, Criterion
+from outbound.domain.brief import Brief, CompanyType, Criterion, contradictions
 
 
 def test_a_full_brief_round_trips() -> None:
@@ -80,3 +80,25 @@ def test_a_redraft_fills_only_what_is_empty() -> None:
     assert merged.summary == "Mine" and merged.regions == ("UK",)  # a person's words stay
     assert merged.keywords == ("grid",) and [c.text for c in merged.must_haves] == ["x"]
     assert lacks_substance(mine) and not lacks_substance(merged)
+
+
+# ---------------------------------------------------- parts of a brief that work against each other
+
+
+def test_regions_a_must_have_rules_out_are_named() -> None:
+    brief = Brief(
+        regions=("US", "UK", "China", "Russia", "Remote"),
+        must_haves=(Criterion("US-based, with an engineering team", 3),),
+    )
+    [said] = contradictions(brief)
+    assert "UK, China, Russia" in said and "based in US" in said and "Remote" not in said
+    assert contradictions(Brief(regions=("United States",), must_haves=brief.must_haves)) == ()
+    unpinned = Brief(regions=("UK",), must_haves=(Criterion("Hiring engineers"),))
+    assert contradictions(unpinned) == ()
+
+
+def test_a_wanted_title_that_a_rule_out_turns_away_is_named() -> None:
+    brief = Brief(disqualifiers=("Recruitment agencies and recruiters",))
+    [said] = contradictions(brief, ["Recruiter", "CTO"])
+    assert '"Recruiter"' in said and "Recruitment agencies" in said
+    assert contradictions(brief, ["Head of Engineering"]) == ()

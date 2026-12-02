@@ -173,8 +173,18 @@ def run_searches(
     dependencies=[Depends(require(P.RUNS_READ))],
 )
 def run_candidates(run_id: str, svc: Annotated[Services, Depends(services)]) -> list[CandidateOut]:
-    """Every company the run found, best ranked first, with what it decided about each."""
-    return [CandidateOut.model_validate(c) for c in svc.candidates.for_run(run_id)]
+    """Every company the run found, best ranked first, with what it decided about each and,
+    for one added as a lead, where that lead stands now and its fit after research."""
+    found = svc.candidates.for_run(run_id)
+    leads = svc.candidates.leads_of(found)
+    out = []
+    for candidate in found:
+        row = CandidateOut.model_validate(candidate)
+        lead = leads.get(candidate.company_id or "")
+        if lead is not None:
+            row.lead_status, row.lead_fit = lead.status, lead.fit_score
+        out.append(row)
+    return out
 
 
 @router.post(

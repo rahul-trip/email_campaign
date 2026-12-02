@@ -10,7 +10,7 @@ cleaned rather than refused, so a bad field never stops a run.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from typing import Any
@@ -129,6 +129,68 @@ def gaps(brief: Brief) -> tuple[str, ...]:
         out.append(
             "No keywords: directories are searched by the words of the summary and segments."
         )
+    return tuple(out)
+
+
+# Places a must-have can pin a company to, and the words that name each.
+PLACES: dict[str, tuple[str, ...]] = {
+    "US": ("us", "u.s.", "usa", "united states", "america", "american"),
+    "UK": ("uk", "u.k.", "united kingdom", "britain", "british", "england"),
+    "Europe": ("europe", "european", "eu"),
+    "India": ("india", "indian"),
+    "Canada": ("canada", "canadian"),
+    "Australia": ("australia", "australian"),
+    "Germany": ("germany", "german"),
+    "France": ("france", "french"),
+    "China": ("china", "chinese"),
+    "Russia": ("russia", "russian"),
+    "Middle East": ("middle east",),
+    "Asia": ("asia", "asian", "apac"),
+}
+_LOCAL = re.compile(r"\b(?:based|headquartered|hq|located|registered|incorporated)\b", re.I)
+
+
+def _places(text: str) -> set[str]:
+    words = f" {re.sub(r'[^a-z. ]+', ' ', text.lower())} "
+    return {place for place, names in PLACES.items() if any(f" {n} " in words for n in names)}
+
+
+def _stem(word: str) -> str:
+    word = word.lower().strip()
+    for end in ("ies", "es", "s"):
+        if word.endswith(end) and len(word) > len(end) + 3:
+            return word[: -len(end)] + ("y" if end == "ies" else "")
+    return word
+
+
+def contradictions(brief: Brief, target_titles: Sequence[str] = ()) -> tuple[str, ...]:
+    """Parts of a brief that work against each other, in plain words: regions a must-have
+    rules out (those companies are found, researched and then fail), and a wanted job title
+    that a rule-out turns away."""
+    out: list[str] = []
+    pinned: set[str] = set()
+    for criterion in brief.must_haves:
+        if _LOCAL.search(criterion.text):
+            pinned |= _places(criterion.text)
+    if pinned:
+        outside = [
+            r for r in brief.regions if (_places(r) or {r}) - pinned and not _places(r) <= pinned
+        ]
+        if outside:
+            out.append(
+                f"Regions include {', '.join(outside)}, but a must-have asks for companies "
+                f"based in {', '.join(sorted(pinned))}: companies there are found, researched "
+                "and then fail it. Drop those regions, or loosen the must-have."
+            )
+    for title in target_titles:
+        words = {_stem(w) for w in re.findall(r"[A-Za-z]+", title) if len(w) > 3}
+        for rule_out in brief.disqualifiers:
+            if words & {_stem(w) for w in re.findall(r"[A-Za-z]+", rule_out)}:
+                out.append(
+                    f'"{title}" is a wanted job title, but the rule-out "{rule_out}" turns such '
+                    "companies away. Keep one of the two."
+                )
+                break
     return tuple(out)
 
 

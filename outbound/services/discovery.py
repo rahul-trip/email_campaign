@@ -144,6 +144,8 @@ class Discovery:
     found: int = 0
     rejected: int = 0
     unscreened: int = 0  # kept for a later run: the model could not judge them
+    # Of ``added``, the fits an earlier run screened and had no room for: no search needed.
+    from_earlier: int = 0
 
 
 # --------------------------------------------------------------------------- planning
@@ -437,10 +439,10 @@ class Discoverer:
         read |= {str(url) for d in mine for url in d.get("pages") or []}
 
         # Fits an earlier run had no room for go first: already screened, so free to add.
-        added = self._take_waiting(campaign, run_id, count, known_domains)
+        added = taken = self._take_waiting(campaign, run_id, count, known_domains)
         if added >= count:
             log.info("discovery_done", asked=count, calls=0, found=0, added=added)
-            return Discovery(added=added)
+            return Discovery(added=added, from_earlier=taken)
 
         # Then the companies an earlier run found but the model could not judge: screening
         # them costs a few model calls, where searching for new ones costs searches as well.
@@ -453,7 +455,7 @@ class Discoverer:
             if added >= count:
                 log.info("discovery_done", asked=count, calls=0, found=0, added=added,
                          rejected=rejected, unscreened=unscreened)  # fmt: skip
-                return Discovery(added, already, 0, 0, rejected, unscreened)
+                return Discovery(added, already, 0, 0, rejected, unscreened, taken)
 
         available = {s.name for s in self.sources} | ({ARTICLES} if self.llm else set())
         mentions: list[CompanyMention] = []
@@ -486,7 +488,7 @@ class Discoverer:
         rejected, already, unscreened = rejected + r, already + a, unscreened + u
         log.info("discovery_done", asked=count, calls=calls, found=len(merged), added=added,
                  rejected=rejected, already_leads=already, unscreened=unscreened)  # fmt: skip
-        return Discovery(added, already, calls, len(merged), rejected, unscreened)
+        return Discovery(added, already, calls, len(merged), rejected, unscreened, taken)
 
     # ----------------------------------------------------------------------- steps
 

@@ -346,6 +346,12 @@ function CandidateRow({ candidate: c, runId }: { candidate: Candidate; runId: st
       <Td>
         <StatusBadge status={describe(candidateVerdict, c.verdict)} title={c.reason} />
         {c.reason && <p className="mt-0.5 max-w-xs text-small text-muted">{c.reason}</p>}
+        {c.lead_status && (
+          <p className="mt-0.5 max-w-xs text-small text-muted" title="The screen is a quick first read; research can judge the lead differently.">
+            Lead now: {describe(leadStatus, c.lead_status).label}
+            {c.lead_fit != null && `, fit ${c.lead_fit} after research`}
+          </p>
+        )}
       </Td>
       <Td className="text-right">
         {canPromote && (

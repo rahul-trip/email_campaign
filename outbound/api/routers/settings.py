@@ -17,7 +17,7 @@ from outbound.api.schemas import (
     SuppressionOut,
     WorkspaceSettingsIn,
 )
-from outbound.domain.brief import Brief
+from outbound.domain.brief import Brief, contradictions
 from outbound.domain.brief import gaps as brief_gaps
 from outbound.domain.entities import Campaign
 from outbound.domain.permissions import Permission as P
@@ -31,7 +31,8 @@ def _campaign(campaign: Campaign) -> CampaignOut:
     """The campaign with what is weak in it: gaps in its brief, entries in its job titles
     that are not job titles."""
     out = CampaignOut.model_validate(campaign)
-    out.brief_gaps = list(brief_gaps(Brief.from_json(campaign.icp_brief)))
+    brief = Brief.from_json(campaign.icp_brief)
+    out.brief_gaps = [*brief_gaps(brief), *contradictions(brief, campaign.target_titles)]
     out.title_warnings = [
         f'"{t}" is not a job title, so a search for it finds nobody: use a role such as'
         ' "Head of Operations".'

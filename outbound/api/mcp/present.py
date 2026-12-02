@@ -104,8 +104,13 @@ _TECH = re.compile(r"\b(?:http[s]?://\S+|status \d{3}|\d{3} [A-Z][a-z]+ Error)\b
 
 
 def _vendor_limit(raw: str) -> bool:
+    """A stop caused by a vendor's own limit (or the platform's monthly cap for it)."""
     text = raw.lower()
-    return "budgetexceeded" in text or "limit reached" in text or "pay-as-you-go" in text
+    return any(
+        words in text
+        for words in ("vendorlimitreached", "budgetexceeded", "limit reached", "limit is reached",
+                      "pay-as-you-go", "out of credits", "platform's monthly limit")
+    )  # fmt: skip
 
 
 def plain_reason(raw: str | None) -> str | None:
@@ -214,6 +219,14 @@ def outcome(row: dict[str, Any], now: datetime, credits_left: int | None = None)
             fix += NO_CREDITS
     if bucket == "screened_out":
         return {"state": state, "why": why, "next_step": "Nothing to do; this is an outcome."}
+    if bucket == "working" and _vendor_limit(raw):  # a vendor's limit: the engine waits (R-58)
+        return {
+            "state": "Waiting for a data provider",
+            "why": "A data provider's usage limit was reached, so this step could not run.",
+            "next_step": "Nothing to do: it goes on by itself once the provider's limit resets "
+            "(it checks again every few hours).",
+            **({"next_try_at": retry_at} if retry_at else {}),
+        }
     if bucket == "working" and retry_at:
         return {
             "state": f"Trying again (try {tries(row)})",
@@ -386,6 +399,12 @@ def candidate_row(row: dict[str, Any]) -> dict[str, Any]:
         "found_in": [SOURCES.get(s, s.replace("_", " ")) for s in row.get("sources") or []] or None,
         "about": plain_text(row.get("description")),
         "lead_id": row.get("company_id"),
+        "lead_now": (
+            f"{STATUSES.get(row['lead_status'], row['lead_status'])}"
+            + (f", fit {row['lead_fit']} after research" if row.get("lead_fit") is not None else "")
+        )
+        if row.get("lead_status")
+        else None,
     }
     return {k: v for k, v in found.items() if v is not None}
 
@@ -723,9 +742,18 @@ def run_outcome(counts: dict[str, Any] | None) -> tuple[str | None, int]:
     if not counts:
         return None, 0
     parts, stopped = [], 0
-    found = (counts.get("discovery") or {}).get("new leads")
+    discovery = counts.get("discovery") or {}
+    found = discovery.get("new leads")
     if found:
-        parts.append(f"{found} new lead{'s' if found != 1 else ''} found")
+        earlier = discovery.get("kept from earlier runs") or 0
+        how = (
+            " (all kept from earlier runs, so no new search)"
+            if earlier >= found
+            else f" ({earlier} kept from earlier runs)"
+            if earlier
+            else ""
+        )
+        parts.append(f"{found} new lead{'s' if found != 1 else ''} found{how}")
     for step, words in RUN_STEPS.items():
         tally = counts.get(step) or {}
         if tally.get("advanced"):

@@ -14,7 +14,11 @@ from typing import Any
 
 import httpx
 
-from outbound.providers.errors import BudgetExceeded, ProviderAuthError, ProviderError
+from outbound.providers.errors import (
+    ProviderAuthError,
+    ProviderError,
+    VendorLimitReached,
+)
 from outbound.providers.http import HttpClient, require_api_key
 from outbound.providers.ports import (
     FinderResult,
@@ -88,7 +92,7 @@ class _ZeroBounceBase:
             return ProviderAuthError(self.name, message)
         if str(credits).strip() == "-1":
             return ProviderAuthError(self.name, "the API key is not valid")
-        return BudgetExceeded(self.name, "the account is out of credits")
+        return VendorLimitReached(self.name, "the account is out of credits")
 
 
 class ZeroBounceFinder(_ZeroBounceBase):

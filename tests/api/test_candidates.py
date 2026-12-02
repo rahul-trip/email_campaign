@@ -74,3 +74,18 @@ def test_the_funnel_report_counts_what_discovery_named_and_what_became_of_it(
     assert funnel["verdicts"] == {"rejected": 1, "unresolved": 1}
     assert funnel["leads"] == 0 and funnel["vendors"] == []
     assert api.get("/api/reports/funnel", params={"days": 0}).status_code == 422
+
+
+def test_a_candidate_that_became_a_lead_says_what_research_made_of_it(
+    api: Api, factory: UnitOfWorkFactory, ws: str
+) -> None:
+    run_id, rejected, _ = _found(factory, ws)
+    company_id = api.post(f"/api/candidates/{rejected}/promote", json={}).json()["company_id"]
+    with factory(ws) as uow:
+        version = uow.companies.get(company_id).row_version
+        uow.companies.update_fields(
+            company_id, {"fit_score": 46}, actor="system", expected_version=version
+        )
+        uow.commit()
+    [row] = [c for c in api.get(f"/api/runs/{run_id}/candidates").json() if c["company_id"]]
+    assert row["lead_status"] == "new" and row["lead_fit"] == 46

@@ -48,6 +48,11 @@ class BudgetPolicy:
         return value if isinstance(value, int) else None
 
 
+# The start of the reason given when the platform's monthly cap for a vendor stops a call: the
+# vendor is out for everyone until the month turns, so the lead waits instead of failing.
+PLATFORM_CAP = "the platform's monthly limit for"
+
+
 def month_start(now: datetime) -> datetime:
     now = now.astimezone(UTC)
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -67,7 +72,7 @@ def check_budget(
     if cap is not None:
         spent = uow.calls.spend_since(provider, month_start(now))
         if spent + expected_cost > cap:
-            return f"the platform's monthly limit for {provider} is reached"
+            return f"{PLATFORM_CAP} {provider} is reached"
     ceiling = policy.ceiling(uow) if company_id is not None else None
     if ceiling is not None and company_id is not None:
         spent = uow.calls.credits_on_company(company_id)

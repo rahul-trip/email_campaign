@@ -20,7 +20,11 @@ from __future__ import annotations
 
 import httpx
 
-from outbound.providers.errors import BudgetExceeded, ProviderAuthError, ProviderError
+from outbound.providers.errors import (
+    ProviderAuthError,
+    ProviderError,
+    VendorLimitReached,
+)
 from outbound.providers.http import HttpClient, require_api_key
 from outbound.providers.ports import VerificationResult, VerificationStatus
 
@@ -64,5 +68,5 @@ class MillionVerifierVerifier:
         if "apikey" in said or "api key" in said or "blocked" in said:
             return ProviderAuthError(self.name, "the vendor refused the key", status_code=401)
         if "credit" in said:
-            return BudgetExceeded(self.name, "the account is out of credits")
+            return VendorLimitReached(self.name, "the account is out of credits")
         return ProviderError(self.name, f"the check failed: {reason[:80] or 'no reason given'}")

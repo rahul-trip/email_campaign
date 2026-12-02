@@ -943,6 +943,27 @@
             "title": "Id",
             "type": "string"
           },
+          "lead_fit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Fit"
+          },
+          "lead_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanyStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -18117,7 +18138,7 @@
     },
     "/api/runs/{run_id}/candidates": {
       "get": {
-        "description": "Every company the run found, best ranked first, with what it decided about each.",
+        "description": "Every company the run found, best ranked first, with what it decided about each and,\nfor one added as a lead, where that lead stands now and its fit after research.",
         "operationId": "run_candidates_api_runs__run_id__candidates_get",
         "parameters": [
           {

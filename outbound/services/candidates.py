@@ -12,7 +12,7 @@ from __future__ import annotations
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
 from outbound.domain.domains import registrable_domain
-from outbound.domain.entities import DiscoveryCandidate
+from outbound.domain.entities import Company, DiscoveryCandidate
 from outbound.domain.enums import CandidateVerdict, CompanySource, ImportRowStatus, ImportSource
 from outbound.domain.errors import InvalidInput
 from outbound.services.intake import IntakeService
@@ -36,6 +36,13 @@ class CandidateService:
         with self._uow(self._workspace_id) as uow:
             uow.runs.get(run_id)  # NotFound for an unknown run or another workspace's
             return uow.candidates.for_run(run_id)
+
+    def leads_of(self, candidates: list[DiscoveryCandidate]) -> dict[str, Company]:
+        """The leads these candidates became, by company id: what research later made of a
+        company the screen kept (its fit can differ from the quick screening score)."""
+        ids = {c.company_id for c in candidates if c.company_id}
+        with self._uow(self._workspace_id) as uow:
+            return uow.companies.get_many(ids)
 
     def promote(self, candidate_id: str, domain: str | None = None) -> DiscoveryCandidate:
         with self._uow(self._workspace_id) as uow:

@@ -492,6 +492,78 @@ def test_a_broken_step_keeps_five_tries(factory: UnitOfWorkFactory, ws: str) -> 
     assert company(factory, ws, cid).attempts == 5
 
 
+def test_a_vendors_own_limit_makes_the_lead_wait_not_fail(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    """R-58: a vendor's plan or credit limit is not the lead's fault. The lead waits and tries
+    again by itself, counting no attempt, and never lands in "needs a decision"."""
+    from outbound.domain.outcomes import Bucket, bucket_of
+    from outbound.providers.errors import VendorLimitReached
+
+    def limit(ctx: StageContext) -> StageResult | None:
+        raise VendorLimitReached("tavily", "vendor plan or pay-as-you-go limit reached")
+
+    cid = add_company(factory, ws, "acme.com")
+    clock = Clock()
+    runner = make_runner(
+        factory, ws, [FakeStage("research", C.NEW, C.RESEARCHED, action=limit)], clock=clock
+    )
+    for _ in range(8):  # far more than five tries
+        runner.run_pipeline()
+        clock.advance(hours=25)
+        runner.retry_failed()
+    found = company(factory, ws, cid)
+    assert found.attempts == 0 and found.status in (C.FAILED, C.NEW)
+    assert bucket_of(found.status, failure_kind=found.failure_kind, attempts=found.attempts) in (
+        Bucket.WORKING,
+    )
+
+
+def test_the_platforms_monthly_cap_for_a_vendor_is_a_wait_too() -> None:
+    from outbound.metering.budget import PLATFORM_CAP
+    from outbound.runner.runner import vendor_fault
+
+    assert PLATFORM_CAP in "the platform's monthly limit for tavily is reached"
+    from outbound.providers.errors import BudgetExceeded, VendorLimitReached
+
+    assert vendor_fault(VendorLimitReached("tavily", "x"))
+    assert not vendor_fault(BudgetExceeded("tavily", "budget per prospect reached"))
+    try:
+        try:
+            raise VendorLimitReached("hunter", "the account is out of credits")
+        except VendorLimitReached as inner:
+            raise RuntimeError("the finder broke") from inner
+    except RuntimeError as wrapped:
+        assert vendor_fault(wrapped)
+
+
+def test_tries_never_pass_the_limit_and_start_again_past_the_stage(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    """R-58: a person's retries add one try at most, and a lead that moves on starts at 0."""
+    cid = add_company(factory, ws, "acme.com")
+    with factory(ws) as uow:
+        for _ in range(7):  # the engine's tries, then a person's retries past the limit
+            current = uow.companies.get(cid)
+            if current.status is C.FAILED:
+                uow.companies.transition(
+                    cid, C.NEW, expected_version=current.row_version, reason="retry"
+                )
+                current = uow.companies.get(cid)
+            uow.companies.transition(
+                cid, C.FAILED, expected_version=current.row_version,
+                failed_stage="research", last_error="boom",
+            )  # fmt: skip
+        assert uow.companies.get(cid).attempts == 5
+        current = uow.companies.get(cid)
+        uow.companies.transition(cid, C.NEW, expected_version=current.row_version)
+        assert uow.companies.get(cid).attempts == 4  # one more try for the person
+        current = uow.companies.get(cid)
+        uow.companies.transition(cid, C.RESEARCHED, expected_version=current.row_version)
+        assert uow.companies.get(cid).attempts == 0  # moved on past research
+        uow.commit()
+
+
 # ------------------------------------------------------------------ guards
 
 

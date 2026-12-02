@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from outbound.providers.errors import BudgetExceeded, ProviderError
+from outbound.providers.errors import ProviderError, VendorLimitReached
 from outbound.providers.http import HttpClient, require_api_key
 from outbound.providers.ports import PageLink, PageText, SearchHit
 
@@ -111,7 +111,7 @@ class TavilySearch:
             payload = self._http.post_object(path, body)
         except ProviderError as exc:
             if exc.status_code in _LIMIT_STATUSES:
-                raise BudgetExceeded(
+                raise VendorLimitReached(
                     self.name, "vendor plan or pay-as-you-go limit reached"
                 ) from exc
             raise

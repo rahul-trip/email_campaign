@@ -319,6 +319,7 @@ def execute_run(
                 "new leads": found.added,
                 "already leads": found.already_leads,
                 "searches": found.searches,
+                "kept from earlier runs": found.from_earlier,
             }
         )
     if request.skip_directory:

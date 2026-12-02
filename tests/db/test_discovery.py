@@ -362,6 +362,9 @@ def test_fits_beyond_the_runs_count_are_kept_for_later(
     with factory(ws) as uow:
         verdicts = sorted(c.verdict.value for c in uow.candidates.for_run("run-1"))
     assert verdicts == ["accepted", "over_limit", "rejected"]
+    # The next run takes the kept fit first and says so: it needed no new search.
+    second = run(pipeline, container, ws, 1, "run-2")
+    assert second.added == 1 and second.from_earlier == 1 and second.searches == 0
 
 
 def test_the_brief_is_drafted_on_the_first_run_and_steers_the_sources(
