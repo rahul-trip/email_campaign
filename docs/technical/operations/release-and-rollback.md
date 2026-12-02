@@ -89,6 +89,7 @@ oc run --rm --no-deps api outbound db current
 
 - **Good:** `service_started` with `role: worker`; no `not configured: …`; `db current` shows the latest revision.
 - **Then:** open the web app, sign in, and check that the Runs screen shows no run stuck in `running`.
+- **Chat apps (MCP):** a deploy or a rollback ends every MCP session, because sessions live in the API's memory ([ADR 0039](../adr/0039-mcp-sessions-so-apps-refetch-tools.md)). Each connected chat app gets one 404 and starts again with the release's tools; nothing needs doing. If apps keep reconnecting or report a missing tool, see the [runbook](runbooks/mcp-chat-app-errors.md).
 
 ## Planned
 
