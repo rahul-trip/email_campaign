@@ -49,9 +49,18 @@ Discovery used to make one kind of web search ("companies offering products or s
 
 [ADR 0023](0023-discovery-stores-websites-unconfirmed-people.md) still holds: a search result's title is never a company's name. Names now come from the source (a directory entry, or the model reading a list page), and research replaces them with the name on the company's own site.
 
+## Amendment (2026-12-02): settle as you go, stop at the count
+
+A customer's first discovery run took 28 minutes with nothing to see: every source was asked, everything merged, and only then screened and saved. Its heartbeat was not touched while it looked, and cancel was not checked.
+
+- **Each source's companies are settled when it answers** (and each article search's), screened in batches and saved with their final verdict batch by batch. A company settled earlier in the run is not screened again, whether the later source names it by website or by name. No row is saved unscreened ahead of time: `unscreened` keeps its meaning, "the model failed".
+- **The run stops asking once it has its count.** The batch in hand finishes; its other fits wait as `over_limit`, as before.
+- **Trade-off.** Stopping early takes the *first* good fits, not the best of the whole pool: a strong company that only a later source names is not seen by this run (the next run may find it). We accept this because sources are already asked in order of past yield, so the first sources are the likeliest to give good leads, and the run is shorter and cheaper. A company named by several sources loses some corroboration bonus, since the second naming is not merged into a row already settled.
+- Between sources and batches the run beats its heartbeat, records its phase (looking, screening, then researching) in its counts, and stops on cancel or when AI credits or a spend limit run out.
+
 ## Evidence in the code
 
 - `outbound/domain/brief.py`, `outbound/domain/discovery.py` (`plan_sources`, `article_queries`, `name_key`).
-- `outbound/services/discovery.py` (`Discoverer`, `ArticleSource`, `merge`, `screen`), `outbound/services/candidates.py`.
+- `outbound/services/discovery.py` (`Discoverer`, `ArticleSource`, `merge`, `screen`, `screen_batches`), `outbound/services/candidates.py`, `outbound/pipeline.py::discover_companies` (beat, cancel, credits) and `outbound/pipeline.py::execute_run`.
 - `outbound/providers/adapters/yc_directory.py`, `outbound/metering/metered.py::MeteredLeadSource`.
 - `tests/db/test_discovery.py`, `tests/db/test_discovery_planning.py`, `tests/db/test_candidates.py`, `tests/providers/test_yc_directory.py`, `tests/api/test_candidates.py`.

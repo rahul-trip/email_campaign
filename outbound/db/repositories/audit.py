@@ -18,6 +18,7 @@ from outbound.domain.entities import ProviderCall
 from outbound.domain.enums import CallOutcome, RunKind, RunStatus
 from outbound.domain.state_machines import RUN
 
+PHASE = "phase"  # the key in a running run's counts that says what it is doing now
 _REUSABLE = (CallOutcome.HIT, CallOutcome.MISS)  # a successful answer, including "nothing found"
 
 
@@ -32,6 +33,14 @@ class RunView:
     started_at: datetime | None
     finished_at: datetime | None
     created_at: datetime
+
+    @property
+    def phase(self) -> str | None:
+        """What a running run is doing now: looking, screening or researching; None otherwise."""
+        if self.status is not RunStatus.RUNNING:
+            return None
+        phase = (self.counts or {}).get(PHASE)
+        return phase if isinstance(phase, str) else None
 
 
 class RunRepository(ScopedRepository):
@@ -85,6 +94,14 @@ class RunRepository(ScopedRepository):
     def heartbeat(self, run_id: str) -> None:
         """The runner is alive and working on this run."""
         self._row(RunRow, run_id).heartbeat_at = utcnow()
+        self._session.flush()
+
+    def set_phase(self, run_id: str, phase: str) -> None:
+        """What a running run is doing now (``RunPhase``), kept in its counts until ``finish``
+        replaces them; also a heartbeat."""
+        row = self._row(RunRow, run_id)
+        row.counts = {**(row.counts or {}), PHASE: phase}
+        row.heartbeat_at = utcnow()
         self._session.flush()
 
     def fail_stale(self, cutoff: datetime) -> list[str]:

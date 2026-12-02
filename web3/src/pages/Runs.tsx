@@ -14,7 +14,7 @@ import { percent } from "../lib/format";
 import { ago, duration, credits, when } from "../lib/format";
 import { describe, runStatus } from "../lib/status";
 import { useUsage } from "../lib/usage";
-import { STAGES, STAGE_LABEL, countsOf, discoveryLine, stagesDone, totalsOf } from "../lib/runs";
+import { PHASE_LABEL, STAGES, STAGE_LABEL, countsOf, discovering, discoveryLine, stagesDone, totalsOf } from "../lib/runs";
 
 type Mode = "manual" | "discovery" | "mixed";
 const MODES: [Mode, string, string][] = [
@@ -225,7 +225,7 @@ function LiveRun({ runs, cancelling, onCancel }: { runs: Run[]; cancelling?: str
         </div>
         <div className="mt-4 rounded-xl border border-line bg-surface-2 p-4">
           <div className="flex items-baseline justify-between gap-3 text-small">
-            <span className="font-medium text-ink">{queued ? "Not started yet" : `Step ${Math.min(done + 1, STAGES.length)} of ${STAGES.length}: ${STAGE_LABEL[STAGES[next]!]}`}</span>
+            <span className="font-medium text-ink">{queued ? "Not started yet" : discovering(run.phase) ? `${PHASE_LABEL[run.phase!]}: companies appear on the run's page as they are checked` : `Step ${Math.min(done + 1, STAGES.length)} of ${STAGES.length}: ${STAGE_LABEL[STAGES[next]!]}`}</span>
             <span className="tnum font-semibold text-primary">{Math.round((done / STAGES.length) * 100)}%</span>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Run progress" aria-valuenow={done} aria-valuemin={0} aria-valuemax={STAGES.length}>
@@ -309,7 +309,7 @@ function RunSummary({ run }: { run: Run }) {
     <div className="space-y-1.5">
       {live && (
         <div>
-          <div className="text-label text-muted">{run.status === "queued" ? "Waiting for the worker" : `Step ${Math.min(done + 1, STAGES.length)} of ${STAGES.length}: ${STAGE_LABEL[STAGES[Math.min(done, STAGES.length - 1)]!]}`}</div>
+          <div className="text-label text-muted">{run.status === "queued" ? "Waiting for the worker" : discovering(run.phase) ? PHASE_LABEL[run.phase!] : `Step ${Math.min(done + 1, STAGES.length)} of ${STAGES.length}: ${STAGE_LABEL[STAGES[Math.min(done, STAGES.length - 1)]!]}`}</div>
           <div className="mt-1 h-1.5 w-40 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={STAGES.length}>
             <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(done / STAGES.length) * 100}%` }} />
           </div>

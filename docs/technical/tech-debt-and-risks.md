@@ -282,6 +282,13 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Read:** `outbound/api/mcp/server.py::mount`.
 - **Links:** [runbook: chat app errors](operations/runbooks/mcp-chat-app-errors.md), [deployment](operations/deployment.md), [MCP server LLD](lld/mcp-server.md).
 
+### R-60 · P3 · Discovery: a run that stops early takes the first good fits, not the best of the pool — open (accepted)
+
+- **What:** since streaming discovery (2026-12-02, [ADR 0031](adr/0031-multi-source-discovery-screened-before-intake.md) amendment) each source's companies are screened and saved when it answers, and the run asks no further source once it has its count. Before, a 28-minute first run showed nothing until the end, kept no heartbeat (`Worker.recover_stale` fails runs silent for 30 minutes) and could not be cancelled while it looked; all three are fixed. The cost: a strong company named only by a later source is not seen by this run, and a company named by two sources no longer gets the second naming's corroboration bonus once the first group has settled it. Accepted because sources are asked in order of past yield and the next run asks again.
+- **Watch:** Reports → *Where good leads come from*; if the first-asked source's qualified rate drops, revisit (for example, a minimum number of sources before stopping).
+- **Read:** `outbound/services/discovery.py::Discoverer.run`, `outbound/services/discovery.py::Discoverer._settle`, `outbound/pipeline.py::discover_companies`.
+- **Evidence:** `tests/db/test_discovery.py` (companies saved while the next source is asked; stops at the count; cancel; heartbeat; credits).
+
 ## Closed entries
 
 ### R-58 · P2 · Data: what the chat tests showed the engine records wrongly — closed 2026-12-02

@@ -25,6 +25,19 @@ export const OUTCOME_LABEL: Record<string, string> = {
   skipped: "skipped",
 };
 
+/** What a running discovery run is doing now (the API's `phase`, set only while it runs). */
+export const PHASE_LABEL: Record<string, string> = {
+  looking: "Looking for companies",
+  screening: "Checking fit",
+  researching: "Researching the leads",
+};
+
+/** True while discovery itself is still at work (before the leads are researched). */
+export function discovering(phase: string | null | undefined): boolean {
+  return phase === "looking" || phase === "screening";
+}
+
+/** The stored counts by step; other keys (a running run's `phase`, a failed run's `error`) are not steps and are left out. */
 export function countsOf(raw: unknown): Counts {
   const out: Counts = {};
   for (const [stage, value] of Object.entries((raw ?? {}) as Record<string, unknown>)) {

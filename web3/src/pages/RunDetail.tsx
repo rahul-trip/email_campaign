@@ -7,7 +7,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import { Button, buttonClass, Callout, Card, Empty, Input, PageHeader, Problem, QueryState, Sections, Skeleton, Stat, Table, Td, Th } from "../ui/compat";
 import { cx } from "../lib/cx";
 import { ago, duration, credits, when, words } from "../lib/format";
-import { OUTCOME_LABEL, STAGES, STAGE_LABEL, countsOf, discoveryLine, totalsOf } from "../lib/runs";
+import { OUTCOME_LABEL, PHASE_LABEL, STAGES, STAGE_LABEL, countsOf, discoveryLine, totalsOf } from "../lib/runs";
 import { candidateVerdict, describe, discoverySource, leadStatus, runStatus } from "../lib/status";
 
 type Lead = Schemas["RunLeadOut"];
@@ -80,6 +80,7 @@ export function RunDetailPage() {
           subtitle={
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small">
               <StatusBadge status={describe(runStatus, data.status)} />
+              {data.phase && <span className="font-medium text-ink">{PHASE_LABEL[data.phase]}</span>}
               <span>Started {when(data.started_at) || "not yet"}</span>
               {data.finished_at && <span>Finished {when(data.finished_at)}</span>}
               <span>Used {credits(data.credits_milli)}</span>
@@ -104,6 +105,11 @@ export function RunDetailPage() {
         {totals.failed > 0 && data.status !== "failed" && (
           <Callout tone="info" title={`${totals.failed} step${totals.failed === 1 ? "" : "s"} could not continue`} className="mb-5">
             This is normal: most companies drop out because nobody suitable or no provable address was found. Each lead is asked again a few times, a day apart; the reason is listed below.
+          </Callout>
+        )}
+        {live && data.phase && data.phase !== "researching" && (
+          <Callout tone="info" title={PHASE_LABEL[data.phase]} className="mb-5">
+            Each source&apos;s companies are checked against your brief as they arrive and listed under Companies it found{candidates.data?.length ? ` (${candidates.data.length} so far)` : ""}. It stops looking once it has enough good fits.
           </Callout>
         )}
         {discovery && (
@@ -177,7 +183,7 @@ export function RunDetailPage() {
         )}
 
         {(candidates.data?.length ?? 0) > 0 && (
-          <Card collapsible tour="run-candidates" title="Companies it found" subtitle="Every company found, best fit first, with why it was or was not added. Add one the screening left out with Make a lead." className="mb-5">
+          <Card collapsible defaultOpen={live} tour="run-candidates" title="Companies it found" subtitle="Every company found, best fit first, with why it was or was not added. Add one the screening left out with Make a lead." className="mb-5">
             <Table>
               <thead>
                 <tr>
