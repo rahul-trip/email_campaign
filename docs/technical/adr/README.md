@@ -61,4 +61,6 @@ An ADR records one architecturally significant decision: the context, what was d
 | [0035](0035-verified-guesses-and-real-time-catch-all-answers.md) | Address formats are tried only when a verifier proves them, and real-time resolvers settle catch-alls first | Accepted | 2026-11-18 |
 | [0036](0036-outcomes-are-not-failures.md) | A company with nobody to write to is an outcome, not a failure | Accepted | 2026-11-19 |
 | [0037](0037-one-worker-process-leads-in-parallel.md) | One worker process, leads in parallel, sized for about 15 workspaces | Accepted | 2026-11-19 |
-| [0038](0038-mcp-server-for-workspace-admins.md) | An MCP server in the API process, for workspace admins only | Accepted | 2026-12-01 |
+| [0038](0038-mcp-server-for-workspace-admins.md) | An MCP server in the API process, for workspace admins only | Accepted; point 1 superseded by 0039, point 4 extended by 0040 | 2026-12-01 |
+| [0039](0039-mcp-sessions-so-apps-refetch-tools.md) | The MCP transport keeps sessions, so chat apps pick up new tools after a deploy | Accepted | 2026-12-02 |
+| [0040](0040-chat-apps-may-edit-profile-and-campaigns.md) | Chat apps may edit the sender profile and campaigns, and still never send | Accepted | 2026-12-02 |

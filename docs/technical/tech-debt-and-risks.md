@@ -275,6 +275,13 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Read:** `outbound/db/session.py::make_engine`.
 - **Links:** [capacity and limits](operations/capacity-and-limits.md), [runbook: db max clients](operations/runbooks/db-max-clients.md).
 
+### R-59 · P3 · MCP sessions live in the API process's memory, so the API must stay one process — open
+
+- **What:** since [ADR 0039](adr/0039-mcp-sessions-so-apps-refetch-tools.md) the MCP transport keeps sessions so that chat apps refetch their tools after a deploy. The SDK holds them in the API process's memory. With a second API process (another `api` container, or uvicorn `--workers`) or a proxy that spreads requests, a call that lands on a process that did not open the session answers 404, and apps reconnect again and again. A proxy that drops the `Mcp-Session-Id` header, or does not pass `GET` and `DELETE` on `/mcp`, does the same. Today the API is one process, so nothing is wrong; this is a limit on scaling the API out. Separately, an app that keeps its old tool list despite the 404 is told in words to reconnect (`server.py::OutboundServer`), but it cannot be made to.
+- **Fix when needed:** sticky routing on `Mcp-Session-Id` at the proxy, or the SDK's 2026-07-28 sessionless mode for every app once the apps in use support it.
+- **Read:** `outbound/api/mcp/server.py::mount`.
+- **Links:** [runbook: chat app errors](operations/runbooks/mcp-chat-app-errors.md), [deployment](operations/deployment.md), [MCP server LLD](lld/mcp-server.md).
+
 ## Closed entries
 
 ### R-58 · P2 · Data: what the chat tests showed the engine records wrongly — open
