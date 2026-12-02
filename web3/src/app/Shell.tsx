@@ -85,6 +85,12 @@ function Frame({ children }: { children: ReactNode }) {
   });
   const profile = useQuery({ queryKey: ["sender"], queryFn: () => ok(client.GET("/api/settings/sender-profile")) });
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
+  // Switched off here means nothing while Outbound makes the rules mandatory, so ask before saying so.
+  const rules = useQuery({
+    queryKey: ["policies-effective"],
+    queryFn: () => ok(client.GET("/api/settings/policies/effective")),
+    enabled: settings.data?.country_policy_enabled === false,
+  });
   const usage = useUsage();
 
   const active = runs.data?.find((r) => r.status === "running") ?? runs.data?.find((r) => r.status === "queued");
@@ -95,7 +101,7 @@ function Frame({ children }: { children: ReactNode }) {
     ...(stuck
       ? [{ key: "stuck", tone: "error" as const, node: <>A run has waited {ago(active?.created_at)} and nothing picked it up. The worker is probably not running: start it with <code className="font-mono">uv run outbound worker</code>.</> }]
       : []),
-    ...(settings.data?.country_policy_enabled === false
+    ...(settings.data?.country_policy_enabled === false && rules.data && !rules.data.forced
       ? [{ key: "rules", tone: "error" as const, node: <>Country rules are switched off for this workspace: no lead is held or blocked by its country. The do-not-contact list still applies. <Link to="/compliance" className="font-semibold underline">Switch them back on</Link>.</> }]
       : []),
     ...(unconfirmed
