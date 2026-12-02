@@ -66,6 +66,7 @@ class CostReport:
     calls_by_provider: dict[str, int] = field(default_factory=dict)
     prospects: int = 0
     outcomes: dict[CallOutcome, int] = field(default_factory=dict)
+    outside_runs: int = 0  # of the total, credits no run made (thousandths)
 
     @property
     def total(self) -> int:
@@ -110,9 +111,10 @@ class FunnelReport:
     named: int  # companies discovery named
     judged: int  # of those, scored by the model (the rest never were)
     verdicts: dict[CandidateVerdict, int]
-    leads: int  # companies added in the period, by any route
+    leads: int  # companies added in the period, by any route (a hand-added one too)
     outcomes: dict[str, int]  # where they are now, see ``outcome``
     vendors: list[VendorErrors]
+    became_leads: int = 0  # of those named, accepted and still a lead (deleted ones are not)
 
     @property
     def judged_share(self) -> float | None:
@@ -121,7 +123,7 @@ class FunnelReport:
     @property
     def lead_share(self) -> float | None:
         """Leads per company named: what screening lets through."""
-        return self.verdicts.get(CandidateVerdict.ACCEPTED, 0) / self.named if self.named else None
+        return self.became_leads / self.named if self.named else None
 
 
 @dataclass(frozen=True)
@@ -228,6 +230,7 @@ class ReportService:
             leads=sum(outcomes.values()),
             outcomes=dict(sorted(outcomes.items(), key=lambda item: -item[1])),
             vendors=[VendorErrors(e.provider, e.calls, e.errors) for e in errors],
+            became_leads=candidates.became_leads,
         )
 
     def sources(self, days: int = YIELD_DAYS) -> list[tuple[str, SourceYield]]:
@@ -245,6 +248,7 @@ class ReportService:
                 row for row in uow.reports.spend_by_company(since, until) if row.credits_milli
             ]
             outcomes = uow.reports.call_outcomes(since, until)
+            outside = uow.reports.credits_outside_runs(since, until)
         return CostReport(
             since,
             until,
@@ -252,6 +256,7 @@ class ReportService:
             {row.key: row.calls for row in providers},
             len(prospects),
             outcomes,
+            outside,
         )
 
     # ------------------------------------------------------------------ web3 read models

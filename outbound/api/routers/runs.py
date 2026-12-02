@@ -266,6 +266,7 @@ def funnel(
         lead_share=report.lead_share,
         verdicts={v.value: n for v, n in report.verdicts.items()},
         leads=report.leads,
+        became_leads=report.became_leads,
         outcomes=report.outcomes,
         vendors=[
             VendorErrorsOut(provider=v.provider, calls=v.calls, errors=v.errors,
@@ -291,6 +292,7 @@ def cost(
         calls_by_provider=report.calls_by_provider,
         outcomes={o.value: n for o, n in report.outcomes.items()},
         paid_calls=report.paid_calls,
+        outside_runs=report.outside_runs,
     )
 
 

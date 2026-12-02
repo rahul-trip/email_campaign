@@ -235,6 +235,14 @@ class ErasureRepository(ScopedRepository):
             )
         )
         run(delete(NoteRow).where(NoteRow.workspace_id == ws, NoteRow.company_id == company_id))
+        run(  # the candidate stays (it was found) but no longer points at a lead that is gone
+            update(DiscoveryCandidateRow)
+            .where(
+                DiscoveryCandidateRow.workspace_id == ws,
+                DiscoveryCandidateRow.company_id == company_id,
+            )
+            .values(company_id=None)
+        )
         run(
             delete(LeadPlanRow).where(
                 LeadPlanRow.workspace_id == ws, LeadPlanRow.company_id == company_id

@@ -31,6 +31,7 @@ from outbound.metering.metered import (
     MeteredResolver,
     MeteredSearch,
     MeteredVerifier,
+    call_scope,
 )
 from outbound.metering.quota import quota_in
 from outbound.providers.ports import (
@@ -310,9 +311,12 @@ def execute_run(
     """Optionally look for new companies, then run the pipeline. Used by the CLI and the worker."""
     extra: dict[str, Counter[str]] = {}
     if request.mode is not RunMode.MANUAL:
-        found = discover_companies(
-            pipeline, container, workspace_id, request.campaign, request.discover, run_id=run_id
-        )
+        # Discovery's searches and screening belong to the run that asked for them.
+        with call_scope(run_id=run_id):
+            found = discover_companies(
+                pipeline, container, workspace_id, request.campaign, request.discover,
+                run_id=run_id,
+            )  # fmt: skip
         # Shown on the Runs page, so a search that found only known companies says so.
         extra["discovery"] = Counter(
             {

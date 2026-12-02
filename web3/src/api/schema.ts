@@ -4124,6 +4124,11 @@ export interface components {
             outcomes: {
                 [key: string]: number;
             };
+            /**
+             * Outside Runs
+             * @default 0
+             */
+            outside_runs?: number;
             /** Paid Calls */
             paid_calls: number;
             /** Per Prospect */
@@ -4295,6 +4300,11 @@ export interface components {
             day: string;
             /** Leads */
             leads: number;
+            /**
+             * Outside Runs Milli
+             * @default 0
+             */
+            outside_runs_milli?: number;
             /** Reviewed */
             reviewed: number;
             /** Sent */
@@ -4754,6 +4764,11 @@ export interface components {
         };
         /** FunnelOut */
         FunnelOut: {
+            /**
+             * Became Leads
+             * @default 0
+             */
+            became_leads?: number;
             /** Days */
             days: number;
             /** Judged */

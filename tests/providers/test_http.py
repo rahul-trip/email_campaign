@@ -163,6 +163,19 @@ def test_a_payment_required_answer_is_out_of_credit() -> None:
         make_client(lambda request: httpx.Response(402)).get_json("/x")
 
 
+def test_a_retry_after_on_an_out_of_credit_answer_says_when_the_limit_lifts() -> None:
+    from outbound.providers.errors import VendorLimitReached
+
+    with pytest.raises(VendorLimitReached) as info:
+        make_client(lambda request: httpx.Response(402, headers={"Retry-After": "7200"})).get_json(
+            "/x"
+        )
+    assert info.value.resets_at is not None
+    with pytest.raises(VendorLimitReached) as plain:
+        make_client(lambda request: httpx.Response(402)).get_json("/x")
+    assert plain.value.resets_at is None
+
+
 def test_a_plain_429_is_still_a_rate_limit_that_is_retried() -> None:
     calls: list[int] = []
 

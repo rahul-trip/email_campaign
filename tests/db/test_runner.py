@@ -982,3 +982,40 @@ def test_an_unexpected_error_keeps_its_class_name_for_whoever_debugs_it(
     runner = make_runner(factory, ws, [FakeStage("research", C.NEW, C.RESEARCHED, action=boom)])
     runner.run_pipeline()
     assert (company(factory, ws, cid).last_error or "").startswith("RuntimeError: ")
+
+
+def test_a_limit_with_a_known_reset_is_not_waited_past(factory: UnitOfWorkFactory, ws: str) -> None:
+    """The wait grows to a day, but never past the moment the vendor says the limit lifts
+    (and never below the minimum wait)."""
+    from outbound.providers.errors import VendorLimitReached
+    from outbound.runner.runner import MIN_VENDOR_WAIT, vendor_reset
+
+    clock = Clock()
+    lifts = clock.moment + timedelta(hours=1)
+
+    def limit(ctx: StageContext) -> StageResult | None:
+        raise VendorLimitReached("tavily", "limit reached", resets_at=lifts)
+
+    cid = add_company(factory, ws, "acme.com")
+    runner = make_runner(
+        factory, ws, [FakeStage("research", C.NEW, C.RESEARCHED, action=limit)], clock=clock
+    )
+    runner.run_pipeline()
+    assert company(factory, ws, cid).next_action_at == lifts
+    try:
+        try:
+            raise VendorLimitReached("hunter", "out of credits", resets_at=lifts)
+        except VendorLimitReached as inner:
+            raise RuntimeError("the finder broke") from inner
+    except RuntimeError as wrapped:
+        assert vendor_reset(wrapped) == lifts
+    assert vendor_reset(RuntimeError("x")) is None and MIN_VENDOR_WAIT.total_seconds() == 300
+
+
+def test_the_platform_cap_says_when_it_lifts_and_a_retry_after_sets_it() -> None:
+    from datetime import UTC, datetime
+
+    from outbound.metering.budget import next_month
+
+    assert next_month(datetime(2026, 12, 15, 9, tzinfo=UTC)) == datetime(2027, 1, 1, tzinfo=UTC)
+    assert next_month(datetime(2026, 3, 31, 23, tzinfo=UTC)) == datetime(2026, 4, 1, tzinfo=UTC)

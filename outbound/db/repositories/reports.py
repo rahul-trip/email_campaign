@@ -52,6 +52,7 @@ class CandidateCounts:
 
     by_verdict: dict[CandidateVerdict, int]
     judged: int  # of all, how many the model scored (the rest were never judged by it)
+    became_leads: int = 0  # accepted ones whose lead still exists (a deleted lead is not counted)
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,9 @@ class DayRow:
     reviewed: int = 0  # emails a person approved or rejected
     sent: int = 0  # emails seen in a Sent folder
     credits_milli: int = 0  # AI credits used, in thousandths
+    outside_runs_milli: int = (
+        0  # of those, the part no run made (LinkedIn writing, finding people, …)
+    )
 
 
 @dataclass(frozen=True)
@@ -112,7 +116,17 @@ class ReportRepository(ScopedRepository):
         judged = self._session.scalar(
             select(func.count()).where(*where, DiscoveryCandidateRow.screen_score.is_not(None))
         )
-        return CandidateCounts(by_verdict, int(judged or 0))
+        alive = self._session.scalar(
+            select(func.count())
+            .select_from(DiscoveryCandidateRow)
+            .join(
+                CompanyRow,
+                (CompanyRow.workspace_id == DiscoveryCandidateRow.workspace_id)
+                & (CompanyRow.id == DiscoveryCandidateRow.company_id),
+            )
+            .where(*where, DiscoveryCandidateRow.verdict == CandidateVerdict.ACCEPTED)
+        )
+        return CandidateCounts(by_verdict, int(judged or 0), int(alive or 0))
 
     def lead_outcomes(self, since: datetime) -> list[LeadOutcome]:
         """Where the companies added since a date are now: status, hold, failed stage and kind."""
@@ -224,6 +238,14 @@ class ReportRepository(ScopedRepository):
         )
         return [SpendRow(str(c), int(cost), int(n)) for c, cost, n in self._session.execute(stmt)]
 
+    def credits_outside_runs(self, since: datetime, until: datetime) -> int:
+        """AI credits (thousandths) spent by work that belongs to no run: writing a LinkedIn
+        message, finding people for a lead, drafting a brief, rewriting an email."""
+        stmt = select(func.coalesce(func.sum(ProviderCallRow.credits_milli), 0)).where(
+            *self._window(since, until), ProviderCallRow.run_id.is_(None)
+        )
+        return int(self._session.scalar(stmt) or 0)
+
     def call_outcomes(self, since: datetime, until: datetime) -> dict[CallOutcome, int]:
         stmt = (
             select(ProviderCallRow.outcome, func.count())
@@ -291,6 +313,14 @@ class ReportRepository(ScopedRepository):
             )
         ):
             bump(created, "credits_milli", int(cost))
+        for created, cost in self._session.execute(
+            select(ProviderCallRow.created_at, ProviderCallRow.credits_milli).where(
+                *self._window(since, until),
+                ProviderCallRow.credits_milli > 0,
+                ProviderCallRow.run_id.is_(None),
+            )
+        ):
+            bump(created, "outside_runs_milli", int(cost))
         return list(days.values())
 
     def fit_scores(self, campaign_id: str | None) -> tuple[dict[int, int], int]:

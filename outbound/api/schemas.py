@@ -876,9 +876,12 @@ class FunnelOut(Out):
     judged_share: float | None
     lead_share: float | None  # companies that became leads, of those named
     verdicts: dict[str, int]  # what screening decided, by verdict
-    leads: int  # companies added in the period
+    leads: int  # companies added in the period, by any route (hand-added ones too)
     outcomes: dict[str, int]  # where they are now: waiting, failed:<stage>, held:<reason>, status
     vendors: list[VendorErrorsOut]
+    became_leads: int = (
+        0  # of those named, accepted and still a lead; lead_share is this over named
+    )
 
 
 class CostOut(Out):
@@ -891,6 +894,9 @@ class CostOut(Out):
     calls_by_provider: dict[str, int]
     outcomes: dict[str, int]
     paid_calls: int
+    # Of the total, what no run made: LinkedIn writing, finding people, brief drafting and
+    # rewrites. A run's own credits plus this equal the total.
+    outside_runs: int = 0
 
 
 # ------------------------------------------------------------------ settings
@@ -1841,6 +1847,7 @@ class DayOut(Out):
     reviewed: int
     sent: int
     credits_milli: int  # AI credits used that day, in thousandths
+    outside_runs_milli: int = 0  # of those, the part no run made
 
 
 class DailyOut(Out):

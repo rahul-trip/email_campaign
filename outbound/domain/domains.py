@@ -62,6 +62,24 @@ def registrable_domain(value: str) -> str | None:
     return f"{parts.domain}.{parts.suffix}"
 
 
+# Names reserved for documentation and tests (RFC 2606 and 6761), and labels no company uses
+# for its real website: a placeholder typed or found by mistake is never a target.
+RESERVED_SUFFIXES = frozenset({"example", "invalid", "test", "localhost"})
+RESERVED_DOMAINS = frozenset({"example.com", "example.org", "example.net", "example.edu"})
+RESERVED_LABELS = frozenset({"test", "example"})
+
+
+def is_reserved(domain: str) -> bool:
+    """A placeholder address (example.com, anything under .example, .invalid, .test or
+    .localhost, or a site whose name is just "test" or "example"), not a company's website."""
+    domain = domain.strip().lower()
+    if domain in RESERVED_DOMAINS:
+        return True
+    parts = _EXTRACT(domain)
+    last = domain.rsplit(".", 1)[-1]
+    return last in RESERVED_SUFFIXES or parts.domain in RESERVED_LABELS
+
+
 def is_free_mail(domain: str) -> bool:
     return domain in FREE_MAIL_DOMAINS
 

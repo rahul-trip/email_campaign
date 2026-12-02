@@ -154,3 +154,13 @@ def test_a_company_is_searched_for_without_its_legal_form() -> None:
     assert search_name("Acme, Inc.") == "Acme"
     assert search_name("AT&T") == "AT&T"
     assert search_name("Ltd") == ""
+
+
+def test_placeholder_websites_are_reserved() -> None:
+    from outbound.domain.domains import is_reserved
+
+    for placeholder in ("example.com", "example.org", "foo.example", "x.invalid", "test.io",
+                        "a.test", "example.co.uk", "localhost"):  # fmt: skip
+        assert is_reserved(placeholder), placeholder
+    for company in ("acme.com", "attest.com", "contest.co", "exampleco.com", "speakeasy.com"):
+        assert not is_reserved(company), company

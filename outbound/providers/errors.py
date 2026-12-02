@@ -7,6 +7,8 @@ query parameter.
 
 from __future__ import annotations
 
+from datetime import datetime
+
 
 class ProviderError(Exception):
     """A provider call failed. ``retryable`` is true for 429, 5xx and network errors."""
@@ -57,4 +59,10 @@ class BudgetExceeded(ProviderError):
 class VendorLimitReached(BudgetExceeded):
     """The vendor's own account is used up (its plan, credit or pay-as-you-go limit), or the
     platform's monthly cap for that vendor is reached. Not the lead's fault and not a person's to
-    decide: the runner waits and tries again until the vendor answers (R-58)."""
+    decide: the runner waits and tries again until the vendor answers (R-58). ``resets_at``
+    is when the limit is known to lift (the platform cap: the next month; a vendor that sent
+    ``Retry-After``), so the runner does not wait longer than that."""
+
+    def __init__(self, provider: str, message: str, *, resets_at: datetime | None = None) -> None:
+        super().__init__(provider, message)
+        self.resets_at = resets_at

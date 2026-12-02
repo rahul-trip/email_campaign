@@ -55,6 +55,7 @@ from outbound.stages.base import (
 log = get_logger(__name__)
 
 MAX_ERROR_LENGTH = 300
+MIN_VENDOR_WAIT = timedelta(minutes=5)  # never try again sooner than this, whatever the reset
 
 # The run whose lead this task is processing, for the events it writes. Per task, not per runner,
 # so several leads can be worked on at once (a ContextVar is private to each copied context).
@@ -99,6 +100,19 @@ def vendor_fault(error: BaseException) -> bool:
             return True
         seen = seen.__cause__ or seen.__context__
     return False
+
+
+def vendor_reset(error: BaseException) -> datetime | None:
+    """When a vendor's limit is known to lift (``VendorLimitReached.resets_at``), looking at
+    the error and what it was raised from as ``vendor_fault`` does."""
+    seen: BaseException | None = error
+    for _ in range(5):
+        if seen is None:
+            return None
+        if isinstance(seen, VendorLimitReached) and seen.resets_at is not None:
+            return seen.resets_at
+        seen = seen.__cause__ or seen.__context__
+    return None
 
 
 class Runner:
@@ -482,6 +496,7 @@ class Runner:
                         message,
                         vendor=vendor_fault(error),
                         kind=error.kind if isinstance(error, StageFailure) else FailureKind.ERROR,
+                        resets_at=vendor_reset(error),
                     )
                     outcome = Outcome.FAILED
                 else:
@@ -501,6 +516,7 @@ class Runner:
         *,
         vendor: bool = False,
         kind: FailureKind = FailureKind.ERROR,
+        resets_at: datetime | None = None,
     ) -> None:
         # Back off a little longer after each failure so a broken vendor is not hammered. When no
         # vendor could answer, the lead is not at fault: no attempt is counted, so it is picked
@@ -513,6 +529,8 @@ class Runner:
                 EntityType.COMPANY, company.id, self._now() - 2 * self._vendor_wait_cap
             )
             wait = min(self._vendor_wait * 2**earlier, self._vendor_wait_cap)
+            if resets_at is not None:  # no point waiting past the day the limit lifts
+                wait = min(wait, max(resets_at - self._now(), MIN_VENDOR_WAIT))
         elif kind is not FailureKind.ERROR:
             wait = self._outcome_delay
         else:

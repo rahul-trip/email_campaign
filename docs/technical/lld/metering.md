@@ -56,7 +56,7 @@ flowchart TD
     R -- result --> OK["record hit or miss<br/>(cost, response, latency), commit"]
 ```
 
-**A cap that stops a call** raises `BudgetExceeded`, except the platform's monthly cap for a vendor (`budget.py::PLATFORM_CAP`), which raises `VendorLimitReached`: the vendor is out for every workspace until the month turns, so the runner makes the lead wait rather than fail (R-58). A per-prospect budget stop stays a failure.
+**A cap that stops a call** raises `BudgetExceeded`, except the platform's monthly cap for a vendor (`budget.py::PLATFORM_CAP`), which raises `VendorLimitReached` with `resets_at` set to the first moment of the next month (`budget.py::next_month`; the message says `(resets YYYY-MM-DD)`): the vendor is out for every workspace until the month turns, so the runner makes the lead wait rather than fail (R-58). The shared HTTP client sets `resets_at` from a numeric `Retry-After` on an out-of-credit answer. A per-prospect budget stop stays a failure.
 
 **Every record is its own unit of work, committed at once.** This happens before the stage returns and before the runner writes the lead. A stage that fails afterwards has still recorded the money it spent, and the next attempt finds the answer in the cache.
 
@@ -106,8 +106,9 @@ The `BudgetPolicy` is built once, when the pipeline is assembled. A running work
 | `Runner._process` | `run_id`, `company_id` |
 | `EmailStage.handle`, per contact tried | `contact_id` (inside the runner's scope) |
 | `Tick._run_jobs` | `run_id` of the sync run |
+| `pipeline.py::execute_run`, around discovery | `run_id` of the run that asked for the search, so discovery's searches and screening count on that run |
 
-Calls made outside any scope (intake's search from the API) are recorded with no run, company or contact.
+Calls made outside any scope (intake's search from the API, LinkedIn writing, finding people for a lead, drafting a brief, rewriting an email) are recorded with no run. The cost report and the daily report add them up as `outside_runs`, so a run's credits plus that line equal the total (`ReportRepository.credits_outside_runs`).
 
 ## Invariants
 
