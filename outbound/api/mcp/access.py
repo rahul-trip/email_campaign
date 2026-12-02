@@ -55,6 +55,7 @@ TITLES: dict[str, str] = {
     "add_targets": "Add companies as leads",
     "retry_lead": "Retry a failed lead",
     "mark_linkedin_sent": "Mark a LinkedIn message sent",
+    "set_lead_plan": "Save my plan for a lead",
     "update_sender_profile": "Edit the sender profile",
     "update_campaign": "Edit a campaign and its brief",
     "create_campaign": "Create a campaign",

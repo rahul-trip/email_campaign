@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from outbound.db.errors import NotFound
@@ -17,6 +17,7 @@ from outbound.domain.entities import (
     Contact,
     ContactEmail,
     Event,
+    LeadPlan,
     Message,
     Note,
     ProviderCall,
@@ -32,6 +33,7 @@ from outbound.domain.enums import (
     EntityType,
     HoldReason,
     MessageState,
+    PlanChoice,
     PolicyStage,
     Provenance,
     UsageStep,
@@ -162,6 +164,7 @@ class LeadDetail:
     contacts: list[ContactWithEmails]
     messages: list[Message]
     notes: list[Note]
+    plan: LeadPlan | None = None  # a person's own next step for it (``lead_plans``)
     # For a held lead: the stage whose country check held it (gate, contacts, email, copy or
     # deliver), so the screen offers to skip the rule from there or earlier.
     held_at: PolicyStage | None = None
@@ -188,6 +191,9 @@ class WaterfallStep:
     contact_id: str | None
     asked: str = ""  # what the call asked, in words ("" for calls made before this was kept)
     got: str = ""
+
+
+PLAN_NOTE_CHARS = 500  # a plan's note: a line or two
 
 
 class LeadService:
@@ -254,7 +260,40 @@ class LeadService:
                 ],
                 messages=uow.messages.for_company(company_id),
                 notes=uow.notes.for_company(company_id),
+                plan=uow.lead_plans.get(company_id),
             )
+
+    # ----------------------------------------------------------------- a person's plan
+
+    def plans(self, company_ids: list[str] | None = None) -> dict[str, LeadPlan]:
+        """The plans set on these leads (every lead's for ``None``), by company id."""
+        with self._uow(self._workspace_id) as uow:
+            return uow.lead_plans.for_companies(company_ids)
+
+    def set_plan(
+        self,
+        company_id: str,
+        choice: PlanChoice | None,
+        *,
+        note: str = "",
+        until: datetime | None = None,
+        actor: str | None = None,
+    ) -> LeadPlan | None:
+        """Set a person's own next step for a lead, or clear it (``choice`` None). A note to
+        them and their team: the engine works the same whatever it says."""
+        actor = actor or self._actor
+        note = " ".join(note.split())[:PLAN_NOTE_CHARS]
+        if until is not None and until.tzinfo is None:
+            until = until.replace(tzinfo=UTC)
+        with self._uow(self._workspace_id) as uow:
+            uow.companies.get(company_id)  # NotFound for an unknown lead or another workspace's
+            if choice is None:
+                uow.lead_plans.clear(company_id, actor=actor)
+                uow.commit()
+                return None
+            plan = uow.lead_plans.set(company_id, choice, note=note, until=until, actor=actor)
+            uow.commit()
+            return plan
 
     def with_linkedin(self, company_ids: list[str]) -> set[str]:
         """Which of these leads have a LinkedIn message written or sent for someone there."""

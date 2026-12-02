@@ -498,3 +498,14 @@ def test_the_triage_lists_hot_leads_with_counts(client: TestClient, app: FastAPI
         and row["do_it_at"].endswith(f"/leads/{company.id}")
     )
     assert call(client, token, "triage_hot_leads", action="Retry")["total"] == 0
+
+
+def test_a_saved_plan_reads_plainly_in_the_activity() -> None:
+    said = present._event_text(
+        {"type": "lead_plan_set", "data": {"choice": "skip", "until": "2027-03-01T00:00:00Z"}}
+    )
+    assert said == "Plan saved: Skip until 2027-03-01"
+    assert present._event_text({"type": "lead_plan_cleared", "data": {}}) == "Plan cleared"
+    assert present.plan_text({"choice": "wait", "note": "after the call"}) == (
+        "Wait: after the call"
+    )

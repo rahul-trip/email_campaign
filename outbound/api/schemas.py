@@ -14,6 +14,7 @@ from outbound.domain.enums import (
     EngineStop,
     FailureKind,
     HoldReason,
+    PlanChoice,
     PolicyRule,
     PolicyStage,
     Provenance,
@@ -295,6 +296,22 @@ class CompanyOut(Out):
         )
 
 
+class PlanOut(Out):
+    """A person's own next step for a lead: a note for them and their team, never read by the
+    engine."""
+
+    choice: PlanChoice
+    note: str
+    until: datetime | None
+    updated_at: datetime | None
+
+
+class PlanIn(In):
+    choice: PlanChoice | None  # None clears it
+    note: str = Field(default="", max_length=500)
+    until: datetime | None = None  # e.g. "skip until 1 March"
+
+
 class LeadSummaryOut(Out):
     contact_name: str | None
     contact_title: str | None
@@ -304,6 +321,7 @@ class LeadSummaryOut(Out):
 
 class CompanyRowOut(CompanyOut):
     summary: LeadSummaryOut | None = None  # only with ``include=summary``
+    plan: PlanOut | None = None  # a person's own next step, if one is set
 
 
 class CompanyPage(Out):
@@ -368,6 +386,7 @@ class LeadOut(Out):
     contacts: list[ContactOut]
     messages: list[MessageOut]
     notes: list[NoteOut]
+    plan: PlanOut | None = None  # a person's own next step, if one is set
     held_at: str | None = None  # the stage whose country check held the lead
 
 

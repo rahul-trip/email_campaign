@@ -33,6 +33,7 @@ from outbound.domain.enums import (
     MessageState,
     NoteSource,
     NotificationKind,
+    PlanChoice,
     PlatformRole,
     PolicyRule,
     PolicyStage,
@@ -96,6 +97,18 @@ class Company:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "manual_fields", tuple(self.manual_fields))
+
+
+@dataclass(frozen=True)
+class LeadPlan:
+    """A person's own next step for a lead, with a note and an optional date (``lead_plans``)."""
+
+    company_id: str
+    choice: PlanChoice
+    note: str = ""
+    until: datetime | None = None  # e.g. "skip until 1 March"
+    set_by: str = ""  # the actor who set it
+    updated_at: datetime | None = None
 
 
 @dataclass(frozen=True)

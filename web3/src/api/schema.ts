@@ -1531,6 +1531,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{company_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Plan
+         * @description Set a person's own next step for a lead (approve, LinkedIn, add a person, retry, wait,
+         *     skip), with a note and an optional date, or clear it with ``choice`` null. The engine does
+         *     not read it; it changes nothing it does.
+         */
+        put: operations["set_plan_api_companies__company_id__plan_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{company_id}/policy-skip": {
         parameters: {
             query?: never;
@@ -3967,6 +3989,7 @@ export interface components {
             name: string | null;
             /** Next Action At */
             next_action_at: string | null;
+            plan?: components["schemas"]["PlanOut"] | null;
             /** Policy Decision */
             policy_decision: {
                 [key: string]: unknown;
@@ -4940,6 +4963,7 @@ export interface components {
             messages: components["schemas"]["MessageOut"][];
             /** Notes */
             notes: components["schemas"]["NoteOut"][];
+            plan?: components["schemas"]["PlanOut"] | null;
         };
         /** LeadSummaryOut */
         LeadSummaryOut: {
@@ -5625,6 +5649,13 @@ export interface components {
             /** Plan */
             plan: string;
         };
+        /**
+         * PlanChoice
+         * @description What a person decided to do next with a lead (``lead_plans``). It is a note to
+         *     themselves and their team: the engine works the same whatever it says.
+         * @enum {string}
+         */
+        PlanChoice: "approve" | "linkedin" | "add_person" | "retry" | "wait" | "skip";
         /** PlanDefinition */
         PlanDefinition: {
             /** Access Days */
@@ -5649,6 +5680,31 @@ export interface components {
             name: string;
             /** Seats */
             seats: number | null;
+        };
+        /** PlanIn */
+        PlanIn: {
+            choice: components["schemas"]["PlanChoice"] | null;
+            /**
+             * Note
+             * @default
+             */
+            note?: string;
+            /** Until */
+            until?: string | null;
+        };
+        /**
+         * PlanOut
+         * @description A person's own next step for a lead: a note for them and their team, never read by the
+         *     engine.
+         */
+        PlanOut: {
+            choice: components["schemas"]["PlanChoice"];
+            /** Note */
+            note: string;
+            /** Until */
+            until: string | null;
+            /** Updated At */
+            updated_at: string | null;
         };
         /** PlanSaveIn */
         PlanSaveIn: {
@@ -9784,6 +9840,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContactOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_plan_api_companies__company_id__plan_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"] | null;
                 };
             };
             /** @description Validation Error */

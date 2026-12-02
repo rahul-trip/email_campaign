@@ -453,6 +453,19 @@ CREATE TABLE linkedin_messages (                  -- migration 0026
 -- companies.hold_reason gains 'linkedin_contacted' and events.entity_type gains 'linkedin_message'
 -- (migration 0026). Row-level security as for every tenant table.
 
+CREATE TABLE lead_plans (                          -- migration 0039, ADR 0041
+  company_id   TEXT NOT NULL,                      -- tenant-bound FK, ON DELETE CASCADE; one per lead
+                                                   -- (UNIQUE workspace_id, company_id)
+  choice       TEXT NOT NULL CHECK (choice IN ('approve','linkedin','add_person','retry','wait','skip')),
+  note         TEXT NOT NULL DEFAULT '',           -- a line or two, at most 500 characters
+  until        TIMESTAMP,                          -- e.g. skip until 1 March; past dates stop holding
+  set_by       TEXT NOT NULL                       -- the actor, e.g. user:<id>
+);
+-- A person's own next step for a lead: a note for them and their team. The engine never reads it.
+-- Kept apart from companies so saving it never bumps companies.row_version. Events
+-- lead_plan_set / lead_plan_cleared on the company. Deleted with the lead and the workspace.
+-- Row-level security as for every tenant table.
+
 CREATE TABLE contact_emails (
   contact_id     TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
   email          TEXT,                             -- NULL after forget

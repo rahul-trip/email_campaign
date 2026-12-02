@@ -1,5 +1,6 @@
 import type { Schemas } from "../api/client";
 import { words } from "./format";
+import { planLabel } from "./plan";
 import { describe, describeHold, leadStatus } from "./status";
 
 export type TimelineEvent = Schemas["TimelineOut"];
@@ -92,6 +93,10 @@ export function describeEvent(event: TimelineEvent, names: Record<string, string
       return { text: "The country rule applies again", tone: "plain", minor: false };
     case "skip_directory":
       return { text: "Emails come from the vendors, not the shared directory", tone: "plain", minor: true };
+    case "lead_plan_set":
+      return { text: `Plan saved: ${planLabel({ choice: str(d.choice), until: str(d.until) || null })}`, tone: "plain", minor: false };
+    case "lead_plan_cleared":
+      return { text: "Plan cleared", tone: "plain", minor: false };
     case "field_changed":
       if (d.applied === false) return null; // shown under "Your values kept"
       return { text: `${words(str(d.field))} changed`, tone: "plain", minor: true };

@@ -268,7 +268,7 @@ def test_every_tool_declares_what_it_needs_and_only_six_change_anything(app: Fas
     # The fixed list of actions: adding one is a decision (ADR 0038), not a side effect.
     assert set(tools_write.PERMISSIONS) == {
         "add_targets", "retry_lead", "mark_linkedin_sent",
-        "update_sender_profile", "update_campaign", "create_campaign",
+        "update_sender_profile", "update_campaign", "create_campaign", "set_lead_plan",
     }  # fmt: skip
     for tool in tools:
         assert tool.description, tool.name

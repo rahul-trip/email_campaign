@@ -13,6 +13,7 @@ import { isViewing, useCurrent } from "../app/session";
 import type { LeadsSearch } from "../router";
 import { cx } from "../lib/cx";
 import { ago, credits, plainError, when } from "../lib/format";
+import { planLabel } from "../lib/plan";
 import { HOLD_REASONS, LEAD_STATUSES, STAGES, companyStatus, describe, describeHold, emailStatus, leadStatus, stagesDone } from "../lib/status";
 import { Button, buttonClass, Card, Chip, Empty, Mono, PageHeader, Problem, Select, Skeleton } from "../ui/core";
 import { FindPeopleDialog } from "../ui/FindPeople";
@@ -334,6 +335,13 @@ export function LeadsPage() {
                       <td className="hidden px-3 py-3.5 sm:table-cell">
                         <Chip tone={info.family}>{info.label}</Chip>
                         {hold && <div className="mt-1 text-small text-attention">{hold.label}</div>}
+                        {company.plan && (
+                          <div className="mt-1" data-testid="plan-tag">
+                            <Chip tone="primary" title={company.plan.note || undefined}>
+                              Plan: {planLabel(company.plan)}
+                            </Chip>
+                          </div>
+                        )}
                         {company.status === "failed" && company.last_error && (
                           <div className={cx("mt-1 max-w-[16rem] truncate text-small", info.family === "error" ? "text-error" : "text-muted")} title={plainError(company.last_error)}>
                             {plainError(company.last_error)}

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 
@@ -33,6 +33,8 @@ from outbound.api.schemas import (
     PeopleFoundOut,
     PersonIn,
     PersonPatch,
+    PlanIn,
+    PlanOut,
     PolicySkipIn,
     ReachedPersonOut,
     RecipientIn,
@@ -67,6 +69,7 @@ def _lead(detail: LeadDetail, *, has_linkedin: bool = False) -> LeadOut:
         ],
         messages=[MessageOut.model_validate(m) for m in detail.messages],
         notes=[NoteOut.model_validate(n) for n in detail.notes],
+        plan=PlanOut.model_validate(detail.plan) if detail.plan else None,
         held_at=detail.held_at.value if detail.held_at else None,
     )
 
@@ -110,15 +113,31 @@ def companies(
     )
     summaries = svc.reports.lead_summaries([c.id for c in items]) if include == "summary" else {}
     reachable = svc.leads.with_linkedin([c.id for c in items])
+    plans = svc.leads.plans([c.id for c in items])
     rows = []
     for company in items:
         row = CompanyRowOut.model_validate(company)
         row.has_linkedin = company.id in reachable
+        plan = plans.get(company.id)
+        row.plan = PlanOut.model_validate(plan) if plan else None
         found = summaries.get(company.id)
         if found is not None:
             row.summary = LeadSummaryOut.model_validate(found)
         rows.append(row)
     return CompanyPage(items=rows, total=total)
+
+
+@router.put(
+    "/companies/{company_id}/plan",
+    response_model=PlanOut | None,
+    dependencies=[Depends(require(P.LEADS_WRITE))],
+)
+def set_plan(company_id: str, body: PlanIn, svc: Annotated[Services, Depends(services)]) -> Any:
+    """Set a person's own next step for a lead (approve, LinkedIn, add a person, retry, wait,
+    skip), with a note and an optional date, or clear it with ``choice`` null. The engine does
+    not read it; it changes nothing it does."""
+    plan = svc.leads.set_plan(company_id, body.choice, note=body.note, until=body.until)
+    return PlanOut.model_validate(plan) if plan else None
 
 
 @router.get(

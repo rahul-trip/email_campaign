@@ -1668,6 +1668,16 @@
             ],
             "title": "Next Action At"
           },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "policy_decision": {
             "anyOf": [
               {
@@ -4613,6 +4623,16 @@
             },
             "title": "Notes",
             "type": "array"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6694,6 +6714,19 @@
         "title": "PlanChangeIn",
         "type": "object"
       },
+      "PlanChoice": {
+        "description": "What a person decided to do next with a lead (``lead_plans``). It is a note to\nthemselves and their team: the engine works the same whatever it says.",
+        "enum": [
+          "approve",
+          "linkedin",
+          "add_person",
+          "retry",
+          "wait",
+          "skip"
+        ],
+        "title": "PlanChoice",
+        "type": "string"
+      },
       "PlanDefinition": {
         "properties": {
           "access_days": {
@@ -6807,6 +6840,88 @@
           "customers"
         ],
         "title": "PlanDefinition",
+        "type": "object"
+      },
+      "PlanIn": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "PlanIn",
+        "type": "object"
+      },
+      "PlanOut": {
+        "description": "A person's own next step for a lead: a note for them and their team, never read by the\nengine.",
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/PlanChoice"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "choice",
+          "note",
+          "until",
+          "updated_at"
+        ],
+        "title": "PlanOut",
         "type": "object"
       },
       "PlanSaveIn": {
@@ -14941,6 +15056,67 @@
           }
         },
         "summary": "Add Person",
+        "tags": [
+          "leads"
+        ]
+      }
+    },
+    "/api/companies/{company_id}/plan": {
+      "put": {
+        "description": "Set a person's own next step for a lead (approve, LinkedIn, add a person, retry, wait,\nskip), with a note and an optional date, or clear it with ``choice`` null. The engine does\nnot read it; it changes nothing it does.",
+        "operationId": "set_plan_api_companies__company_id__plan_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PlanOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Set Plan Api Companies  Company Id  Plan Put"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Plan",
         "tags": [
           "leads"
         ]

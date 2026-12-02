@@ -32,7 +32,7 @@ Services are the operator's use cases: add targets, review an email, edit a lead
 |---|---|---|
 | `intake.py` | `IntakeService` (`run`, `needing_confirmation`, `confirm`), `DomainResolver`, `match_confidence`, `load_rows`, `parse_target` | CLI `targets`, `run --mode discovery\|mixed`; API targets router; webhook; `pipeline.discover_companies` |
 | `review.py` | `ReviewService` (`queue`, `resolve`, `show`, `approve`, `reject`), `ReviewError`, `footer_of` | CLI `review`; API review router |
-| `leads.py` | `LeadService` (below), `LeadError` | API leads, targets and privacy routers; data-fix scripts |
+| `leads.py` | `LeadService` (below), `LeadError`; a person's plan for a lead: `LeadService.plans`, `set_plan` (`lead_plans`, ADR 0041; a note the engine never reads, kept apart from the lead so it never bumps its version) | API leads, targets and privacy routers; the MCP server (`set_lead_plan`, the triage); data-fix scripts |
 | `people.py` | `PeopleSearch` (`find`, `find_many`), `Reach` | API leads router: finds people by role and does what the person chose for each (their email through `LeadService.retry_email`, a LinkedIn message through `LinkedInService.write`); bulk is at most 20 leads, five at a time. If two leads searched at the same moment take the same profile, the second insert fails on a unique key (`IntegrityError`); `find` then looks again, once, and finds that person already placed, instead of reporting a failure |
 | `privacy.py` | `PrivacyService` (`forget`, `suppress_contact`, `suppress_company`, `suppress_value`, `delete_lead`) | CLI `forget`, `suppress`, `delete-lead`; API privacy router |
 | `forget.py` | `forget_email`, `stop_contact`, `suppress_if_nobody_left` | `PrivacyService` (runs inside the caller's unit of work) |

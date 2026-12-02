@@ -64,6 +64,7 @@ from outbound.domain.enums import (
     MessageState,
     NoteSource,
     NotificationKind,
+    PlanChoice,
     PlatformRole,
     PolicyRule,
     PolicyStage,
@@ -997,6 +998,23 @@ class LinkedInMessageRow(Mutable, Base):
     edited: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     sent_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     sent_by: Mapped[str | None] = mapped_column(String(100))
+
+
+class LeadPlanRow(Mutable, Base):
+    """A person's own next step for a lead (migration 0039): one per lead, kept apart from
+    ``companies`` so setting it never bumps the lead's ``row_version`` under the engine."""
+
+    __tablename__ = "lead_plans"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "company_id"),
+        _tenant_fk("lead_plans", "company_id", "companies", ondelete="CASCADE"),
+    )
+
+    company_id: Mapped[str] = mapped_column(String(36))
+    choice: Mapped[PlanChoice] = mapped_column(enum_type(PlanChoice, "plan_choice"))
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    until: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    set_by: Mapped[str] = mapped_column(String(100), default="")
 
 
 class UsageEventRow(AppendOnly, Base):

@@ -54,6 +54,7 @@ Admin console  /admin — Overview · Customers · Users · Plans · Settings ·
 | Find more people by role, with email, LinkedIn, both or neither | `POST companies/{id}/find-people`, `POST companies/find-people` | Lead page (People) · Leads page (the leads shown) |
 | Lead detail: status, next actions, edit fields | `companies/{id}` GET/PATCH | Lead detail header + inline edit (manual fields marked) |
 | Research again / requalify | `research-again`, `requalify` | Lead detail actions |
+| Your plan for a lead (approve, LinkedIn, add a person, retry, wait, skip; note, until date) — ADR 0041 | `PUT companies/{id}/plan`; `plan` on `companies/{id}` and `companies` | Lead detail ("Your plan", under the status row) · plan tag on Leads and Failed leads rows · Activity ("Plan saved") |
 | Qualification breakdown | `companies/{id}` | Lead detail "Why this lead" card |
 | People: add, confirm, not here, remove, edit | `people`, `contacts/{id}*` | Lead detail People card |
 | Change recipient, check people | `change-recipient`, `check-people` | Lead detail People card |

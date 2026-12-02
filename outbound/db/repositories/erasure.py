@@ -25,6 +25,7 @@ from outbound.db.models import (
     ImportBatchRow,
     ImportRowRow,
     InboundMessageRow,
+    LeadPlanRow,
     LinkedInMessageRow,
     MailboxRow,
     MessageRow,
@@ -72,9 +73,9 @@ def redact(value: Any, needles: list[str]) -> Any:
 # A deleted customer's own data, children before parents. What is not here is kept on purpose:
 # the cost ledger (provider_calls, scrubbed below), usage, plan, grants and the audit log.
 _PURGED = (
-    InboundMessageRow, LinkedInMessageRow, MessageRow, ConsentRow, ContactEmailRow, NoteRow,
-    ImportRowRow, ImportBatchRow, ContactRow, DiscoveryCandidateRow, CompanyRow, RunRow, EventRow,
-    CampaignRow, CredentialRow, MailboxRow, SuppressionRow, CountryPolicyRow,
+    InboundMessageRow, LeadPlanRow, LinkedInMessageRow, MessageRow, ConsentRow, ContactEmailRow,
+    NoteRow, ImportRowRow, ImportBatchRow, ContactRow, DiscoveryCandidateRow, CompanyRow, RunRow,
+    EventRow, CampaignRow, CredentialRow, MailboxRow, SuppressionRow, CountryPolicyRow,
 )  # fmt: skip
 
 
@@ -234,6 +235,11 @@ class ErasureRepository(ScopedRepository):
             )
         )
         run(delete(NoteRow).where(NoteRow.workspace_id == ws, NoteRow.company_id == company_id))
+        run(
+            delete(LeadPlanRow).where(
+                LeadPlanRow.workspace_id == ws, LeadPlanRow.company_id == company_id
+            )
+        )
         contacts = run(
             delete(ContactRow).where(ContactRow.workspace_id == ws, ContactRow.id.in_(contact_ids))
         )

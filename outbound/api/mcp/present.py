@@ -259,6 +259,7 @@ def lead_row(row: dict[str, Any], now: datetime, credits_left: int | None = None
         "contact": f"{contact}, {title}" if contact and title else contact,
         "email": EMAIL_STATES.get(summary.get("email_status") or ""),
         "linkedin_ready": row.get("has_linkedin") or None,
+        "your_plan": plan_text(row.get("plan")),
         "country": row.get("country_code"),
         "web_url": row.get("web_url"),
     }
@@ -571,6 +572,7 @@ def lead_detail(
         "emails": emails or None,
         "linkedin": [linkedin_row({"item": i}) for i in linkedin] or None,
         "notes": notes or None,
+        "your_plan": plan_text(lead.get("plan")),
     }
     return {k: v for k, v in found.items() if v is not None}
 
@@ -604,6 +606,12 @@ def _event_text(event: dict[str, Any]) -> str:
         reason = data.get("reason")
         words = f"{STATUSES.get(before or '', before)} → {STATUSES.get(to or '', to)}"
         return f"{words} ({clause(reason)})" if reason else words
+    if kind == "lead_plan_set":
+        said = PLAN_LABELS.get(str(data.get("choice")), str(data.get("choice")))
+        until = f" until {str(data['until'])[:10]}" if data.get("until") else ""
+        return f"Plan saved: {said}{until}"
+    if kind == "lead_plan_cleared":
+        return "Plan cleared"
     detail = data.get("reason") or data.get("detail")
     label = kind.replace("_", " ").capitalize()
     return f"{label}: {clause(str(detail))}" if detail else label
@@ -1500,8 +1508,44 @@ ACTIONS = (
     "Add a person",
     "Retry",
     "Wait",
+    "Skip (your plan)",
     "Done",
 )
+
+PLAN_LABELS = {
+    "approve": "Approve the email",
+    "linkedin": "Send the LinkedIn message",
+    "add_person": "Add a person",
+    "retry": "Retry",
+    "wait": "Wait",
+    "skip": "Skip",
+}
+
+
+def plan_text(plan: dict[str, Any] | None) -> str | None:
+    """A person's plan for a lead in one line: "Skip until 2027-03-01: call back in March"."""
+    if not plan:
+        return None
+    said = PLAN_LABELS.get(str(plan.get("choice")), str(plan.get("choice")))
+    if plan.get("until"):
+        said += f" until {str(plan['until'])[:10]}"
+    if plan.get("note"):
+        said += f": {plan['note']}"
+    return said
+
+
+def _plan_holds(plan: dict[str, Any] | None, now: datetime) -> str | None:
+    """The triage action a plan sets: skip, or wait while its date is still to come."""
+    if not plan:
+        return None
+    until = _future(plan.get("until"), now) if plan.get("until") else None
+    if plan.get("choice") == "skip" and (until or not plan.get("until")):
+        return "Skip (your plan)"
+    if plan.get("choice") == "wait" and until:
+        return "Wait"
+    return None
+
+
 DONE = frozenset({"approved", "in_sequence", "replied", "completed"})
 
 
@@ -1517,7 +1561,14 @@ def triage_row(
     message still to send (a LinkedIn row)."""
     said = outcome(lead, now, credits)
     status = lead.get("status") or ""
-    if email is not None:
+    held = _plan_holds(lead.get("plan"), now)
+    if held:
+        action, why, where = (
+            held,
+            plan_text(lead.get("plan")),
+            lead.get("lead_url") or lead.get("web_url"),
+        )
+    elif email is not None:
         flagged = bool(email.get("check_this"))
         action = "Fix the flagged email, then approve" if flagged else "Approve the email"
         why = email.get("check_this") if flagged else f"“{email.get('subject')}” waits in Review."
@@ -1553,6 +1604,7 @@ def triage_row(
         "message_id": email.get("message_id") if email else None,
         "linkedin_id": linkedin.get("linkedin_id") if linkedin else None,
         "do_it_at": where,
+        "your_plan": plan_text(lead.get("plan")),
         "lead_url": lead.get("web_url"),
     }
     return {k: v for k, v in found.items() if v is not None}
