@@ -105,6 +105,12 @@ def footer_of(body: str) -> str | None:
     return footer.strip() if mark else None
 
 
+def flag_texts(message: Message) -> list[str]:
+    """What the copy checker said about a draft, one phrase per issue."""
+    issues = (message.lint_report or {}).get("issues") or []
+    return [str(i.get("message")) for i in issues if i.get("message")] or ["see the flag"]
+
+
 class ReviewService:
     def __init__(
         self,
@@ -184,11 +190,14 @@ class ReviewService:
         edited_body: str | None = None,
         expected_version: int | None = None,
         acknowledge_skips: bool = False,
+        acknowledge_flag: bool = False,
         actor: str | None = None,
     ) -> Message:
         """Approve an email. One that relies on a check you skipped (the country rule, the
         email check, or that the person works there) needs ``acknowledge_skips``: approval is
-        where you confirm it, and what you confirmed is recorded."""
+        where you confirm it, and what you confirmed is recorded. One the copy checker flagged
+        needs ``acknowledge_flag`` (read what it says first), unless you edit the text yourself,
+        which is reading it; the engine's own automatic approval never approves a flagged one."""
         actor = actor or self._actor
         with self._uow(self._workspace_id) as uow:
             message = self._pending(uow, message_id)
@@ -205,7 +214,14 @@ class ReviewService:
                 )
             fields: dict[str, object] = {}
             edited = edited_body.strip() if edited_body is not None else None
-            if edited is not None and edited != message.generated_body.strip():
+            changed = edited is not None and edited != message.generated_body.strip()
+            if item.flagged and not (acknowledge_flag or changed):
+                raise ReviewError(
+                    "The checker flagged this email: "
+                    + "; ".join(flag_texts(message))
+                    + ". Read it, then confirm you know before approving (or edit it)."
+                )
+            if edited is not None and changed:
                 self._check_footer(message, edited)
                 fields = {
                     "final_body": edited,
@@ -225,6 +241,18 @@ class ReviewService:
                     "edited",
                     actor,
                     {"edit_distance": fields["edit_distance"]},
+                )
+            if item.flagged and not changed:
+                uow.events.append(
+                    EntityType.MESSAGE,
+                    message.id,
+                    "approved_with_flag",
+                    actor,
+                    {
+                        "rules": [
+                            i.get("rule") for i in (message.lint_report or {}).get("issues", [])
+                        ]
+                    },
                 )
             if item.skips:
                 uow.events.append(

@@ -4,11 +4,12 @@
 
 The actor (a model) writes the paragraphs of the email and says which news item it opened with.
 Code adds the greeting, signature and footer, so the legal text and the sign-off never depend on
-a model's mood. The critic checks cheap, certain things first (the linter, and that the source is
-one the research really found); only a draft that passes is shown to a model, for the two
-questions code cannot answer: is every fact supported, and does it read like a person wrote it?
-A draft still failing after two rewrites goes on, flagged, so the operator sees the problem
-instead of the engine hiding it.
+a model's mood. The critic checks cheap, certain things first (the linter, that the source is
+one of the company's own news items, and that the opening sentence is not another company's
+news); only a draft that passes is shown to a model, for the two questions code cannot answer:
+is every fact supported, and does it read like a person wrote it. A draft still failing after
+two rewrites goes on, flagged, so the operator sees the problem instead of the engine hiding
+it, and a draft the model could not judge is flagged too, never passed unchecked.
 """
 
 from __future__ import annotations
@@ -21,12 +22,14 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from outbound.domain.copy_lint import LintIssue, LintReport, LintRules, lint
+from outbound.domain.opener import borrowed_names, opening_sentence
 from outbound.prompts import copy as prompts
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
 
 MAX_REWRITES = 2
 GREETINGS = ("Hi", "Hello", "Dear")
+FOOTER_MARK = "\n\n--\n"
 
 
 @dataclass(frozen=True)
@@ -75,8 +78,9 @@ class Draft(BaseModel):
 class _Verdict(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    grounded: bool = True
-    human: bool = True
+    # A reply that does not say is not a pass: the model must answer both questions.
+    grounded: bool = False
+    human: bool = False
     problem: str = ""
 
 
@@ -98,19 +102,36 @@ def assemble_email(inp: CopyInput, draft: Draft) -> str:
 
 
 def news_sources(research: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Every dated item research found, by url: what an email may say it opened with."""
+    """The company's own dated news by url: what an email may say it opened with. Industry
+    background (``triggers``) is about the sector, not about them, so it is never an opener."""
     found: dict[str, dict[str, Any]] = {}
-    for key in ("news_items", "triggers"):
-        for item in research.get(key) or []:
-            if isinstance(item, dict) and item.get("url"):
-                found[str(item["url"])] = item
+    for item in research.get("news_items") or []:
+        if isinstance(item, dict) and item.get("url"):
+            found[str(item["url"])] = item
     return found
+
+
+def _background_urls(research: dict[str, Any]) -> set[str]:
+    return {
+        str(item["url"])
+        for item in research.get("triggers") or []
+        if isinstance(item, dict) and item.get("url")
+    }
 
 
 def source_issues(draft: Draft, research: dict[str, Any]) -> list[LintIssue]:
     """The writer's claim about what it opened with, checked against what research found."""
     sources = news_sources(research)
     based_on = draft.based_on.strip()
+    if based_on and based_on in _background_urls(research) and based_on not in sources:
+        return [
+            LintIssue(
+                "source",
+                "based_on is industry background, which is about their market, not about them."
+                " Open with news about their company, or with a fact from their own site and"
+                " leave based_on empty.",
+            )
+        ]
     if based_on and based_on not in sources:
         return [
             LintIssue(
@@ -124,11 +145,72 @@ def source_issues(draft: Draft, research: dict[str, Any]) -> list[LintIssue]:
         return [
             LintIssue(
                 "opening",
-                "The research found recent news, but the email does not open with it. Open with:"
-                f" {first.get('headline', '')} (url: {first.get('url', '')}).",
+                "The research found recent news about the company, but the email does not open"
+                f" with it. Open with: {first.get('headline', '')} (url: {first.get('url', '')}).",
             )
         ]
     return []
+
+
+def _texts(items: Any, *keys: str) -> list[str]:
+    return [
+        " ".join(str(item.get(k) or "") for k in keys)
+        for item in items or []
+        if isinstance(item, dict)
+    ]
+
+
+def check_opening(
+    opening: str,
+    *,
+    company_name: str,
+    research: dict[str, Any],
+    examples: tuple[tuple[str, str], ...] = (),
+) -> list[LintIssue]:
+    """The opening sentence must be about this company. It borrows when it names a company that
+    only the industry background or another lead's email mentions, not this lead's own
+    research (rule ``borrowed_opener``)."""
+    own = [
+        company_name,
+        str(research.get("summary") or ""),
+        *map(str, research.get("products") or []),
+        *map(str, research.get("news") or []),
+        *map(str, research.get("hooks") or []),
+        *_texts(research.get("news_items"), "headline", "detail"),
+    ]
+    elsewhere = [
+        *_texts(research.get("triggers"), "headline", "detail", "matters"),
+        *(opening_sentence(text) for pair in examples for text in pair),
+    ]
+    named = borrowed_names(opening, own=own, elsewhere=elsewhere)
+    if not named:
+        return []
+    return [
+        LintIssue(
+            "borrowed_opener",
+            "The opening is about "
+            + ", ".join(n.capitalize() for n in named)
+            + ", not about their company: it comes from industry background or another email."
+            " Open with news about their company or a fact from their own site.",
+        )
+    ]
+
+
+def opener_issues(draft: Draft, inp: CopyInput) -> list[LintIssue]:
+    return check_opening(
+        opening_sentence(draft.body),
+        company_name=inp.company_name,
+        research=inp.research,
+        examples=inp.examples,
+    )
+
+
+def opening_of_email(email: str) -> str:
+    """The opening sentence of a whole email as stored (greeting first, footer last)."""
+    paragraphs = [p.strip() for p in email.split(FOOTER_MARK)[0].split("\n\n") if p.strip()]
+    if paragraphs and paragraphs[0].rstrip().endswith(","):  # "Hi Jane,"
+        paragraphs = paragraphs[1:]
+    return opening_sentence("\n\n".join(paragraphs))
 
 
 class CopyState(TypedDict, total=False):
@@ -140,6 +222,25 @@ class CopyState(TypedDict, total=False):
     passed: bool
     problem: str
     problem_rule: str
+
+
+def _judge(llm: LlmClient, draft: Draft, inp: CopyInput) -> LintIssue | None:
+    """The model's two questions for a draft that failed the cheap checks on its last try;
+    None when it passes them (the cheap issues already flag it)."""
+    verdict = ask(
+        llm,
+        prompts.CRITIC_SYSTEM_PROMPT,
+        prompts.build_critic_user_prompt(
+            inp.company_name, inp.sender, inp.research, draft.body, draft.based_on, inp.notes
+        ),
+        _Verdict,
+    )
+    if verdict.grounded and verdict.human:
+        return None
+    problem = verdict.problem or (
+        "A fact is not in the research notes." if not verdict.grounded else "It reads as AI."
+    )
+    return LintIssue("grounded" if not verdict.grounded else "human", problem)
 
 
 def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped-def]
@@ -175,10 +276,17 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             core=draft.body,
             rules=inp.rules,
         )
-        extra = source_issues(draft, inp.research)
+        extra = [*source_issues(draft, inp.research), *opener_issues(draft, inp)]
         if extra:
             report = LintReport((*report.issues, *extra), report.word_count, report.reading_grade)
         if report.flagged:
+            # The last attempt is judged by the model too, so a draft is never saved unchecked.
+            if state.get("attempt", 0) > MAX_REWRITES:
+                judged = _judge(llm, draft, inp)
+                if judged is not None:
+                    report = LintReport(
+                        (*report.issues, judged), report.word_count, report.reading_grade
+                    )
             return {
                 "report": report,
                 "feedback": report.feedback(),
@@ -189,7 +297,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             llm,
             prompts.CRITIC_SYSTEM_PROMPT,
             prompts.build_critic_user_prompt(
-                inp.company_name, inp.sender, inp.research, draft.body
+                inp.company_name, inp.sender, inp.research, draft.body, draft.based_on, inp.notes
             ),
             _Verdict,
         )
@@ -247,8 +355,6 @@ def run_copy(llm: LlmClient, inp: CopyInput) -> CopyOutput:
 
 
 # ------------------------------------------------------------------ the operator's revisions
-
-FOOTER_MARK = "\n\n--\n"
 
 
 class _Revision(BaseModel):

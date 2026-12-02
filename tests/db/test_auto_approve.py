@@ -59,16 +59,19 @@ def test_a_cold_lead_is_approved_and_a_hot_one_or_one_without_a_score_waits(
     assert state(factory, ws, unscored) is MessageState.GENERATED
 
 
-def test_a_cold_email_the_linter_flagged_is_still_approved(
+def test_a_cold_email_the_checker_flagged_is_left_for_a_person(
     factory: UnitOfWorkFactory, ws: str
 ) -> None:
     switch(factory, ws, True)
     flagged = waiting(factory, ws, "flag.com", 65)
+    clean = waiting(factory, ws, "clean.com", 65)
     with factory(ws) as uow:
         uow.session.get(MessageRow, flagged).lint_report = {"flagged": True}  # type: ignore[union-attr]
         uow.commit()
-    approver(factory, ws).run()
-    assert state(factory, ws, flagged) is MessageState.APPROVED
+    counts = approver(factory, ws).run()
+    assert state(factory, ws, flagged) is MessageState.GENERATED  # a person reads the flag
+    assert state(factory, ws, clean) is MessageState.APPROVED
+    assert counts == {"approved": 1, "left": 1}
 
 
 def test_the_approval_is_the_engines_and_says_so(factory: UnitOfWorkFactory, ws: str) -> None:

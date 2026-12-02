@@ -216,18 +216,29 @@ def test_a_company_whose_website_was_not_found_waits_to_be_looked_up_again(
     assert [c.name for c in waiting] == ["Mystery Power"]
 
 
-def roles(**by_name: tuple[str, int]) -> Callable[[str], dict[str, object]]:
-    """A screening reply giving each named company ``(role, score)``; the rest are buyers at 80."""
+def roles(**by_name: tuple[str, int] | tuple[str, int, str]) -> Callable[[str], dict[str, object]]:
+    """A screening reply giving each named company ``(role, score)`` or ``(role, score, core)``
+    (core defaults to "shown"); the rest are buyers at 80 whose description is shown."""
 
     def reply(user: str) -> dict[str, object]:
         import re
 
         out = []
         for n, name in re.findall(r"^(\d+)\. ([^(\n]+?)(?: \(|\n|$)", user, re.MULTILINE):
-            role, score = next(
+            given = next(
                 (v for k, v in by_name.items() if k.lower() in name.lower()), ("buyer", 80)
             )
-            out.append({"n": int(n), "role": role, "score": score, "reason": f"{name} is {role}"})
+            role, score = given[0], given[1]
+            core = given[2] if len(given) > 2 else "shown"
+            out.append(
+                {
+                    "n": int(n),
+                    "role": role,
+                    "core": core,
+                    "score": score,
+                    "reason": f"{name} is {role}",
+                }
+            )
         return {"companies": out}
 
     return reply
@@ -271,6 +282,39 @@ def test_a_company_the_text_does_not_place_needs_a_higher_score_than_a_buyer(
     assert verdicts["Windwise"] is CandidateVerdict.REJECTED  # 55 is not enough when unplaced
     assert verdicts["Gridcast"] is CandidateVerdict.ACCEPTED
     assert verdicts["Rival Forecasting"] is CandidateVerdict.ACCEPTED  # a buyer passes at 50
+
+
+def test_a_description_that_does_not_show_what_they_do_is_not_let_in_on_a_score(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    found = screened(
+        engine,
+        factory,
+        platform,
+        roles(
+            Windwise=("buyer", 70, "not_shown"),  # too thin to tell
+            Gridcast=("buyer", 70, "opposite"),  # a games studio on a grid brief
+            Rival=("buyer", 70, "shown"),
+        ),
+    )
+    assert found["Windwise"].verdict is CandidateVerdict.REJECTED
+    assert "does not show what they do" in found["Windwise"].reason
+    assert found["Gridcast"].verdict is CandidateVerdict.REJECTED
+    assert "not what the brief describes" in found["Gridcast"].reason
+    assert found["Rival Forecasting"].verdict is CandidateVerdict.ACCEPTED
+
+
+def test_a_reply_without_core_counts_as_not_shown(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    def no_core(user: str) -> dict[str, object]:
+        reply = roles()(user)
+        for item in reply["companies"]:  # type: ignore[attr-defined]
+            item.pop("core")
+        return reply
+
+    found = screened(engine, factory, platform, no_core)
+    assert {c.verdict for c in found.values()} == {CandidateVerdict.REJECTED}
 
 
 def test_a_role_the_model_makes_up_counts_as_unclear(

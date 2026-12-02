@@ -9,7 +9,11 @@ it found it. ``qualify`` turns those answers into the fit score and a reason a p
   must-haves of its own is judged against its summary, company type and size instead
   (``implied_must_haves``), so a company nothing says is a fit no longer scores 60 for nothing.
   Only a brief with none of those (rule-outs only) scores 60 when none is met;
-- each buying signal that is met adds 10, up to 20.
+- each buying signal that is met adds 10, up to 20;
+- a company is **hot** (above 80) only when every must-have is met: while any must-have is not met
+  or not known, the score stops at 80 however many signals it has, so a Series C company is not
+  hot against a "seed to Series B" must-have. The cap is above the gate's minimum, so no company
+  that passed fails because of it.
 
 The scale meets the gate's default minimum of 60: every must-have met passes, and a company
 nothing is known about fails.
@@ -153,6 +157,10 @@ def qualify(brief: Brief, answers: Mapping[str, object]) -> Qualification:
     else:
         base = NO_MUST_HAVES
     score = min(100, base + min(MAX_SIGNAL_POINTS, SIGNAL_POINTS * len(signals)))
+    unmet_musts = [i for i in musts if i.verdict is not Verdict.MET]
+    capped = bool(unmet_musts) and score > HOT_ABOVE
+    if capped:
+        score = HOT_ABOVE
 
     parts: list[str] = []
     if musts:
@@ -168,4 +176,6 @@ def qualify(brief: Brief, answers: Mapping[str, object]) -> Qualification:
         parts.append("No must-haves set")
     if signals:
         parts.append("signs they may buy now: " + ", ".join(signals))
+    if capped:
+        parts.append("not hot until every must-have is met")
     return Qualification(score, "; ".join(parts), False, items)
