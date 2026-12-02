@@ -93,7 +93,7 @@ def test_a_good_first_draft_costs_one_writer_call_and_one_check() -> None:
 
 
 def test_the_length_comes_from_the_rules() -> None:
-    llm = ScriptedLlm([GOOD_DRAFT])
+    llm = ScriptedLlm([GOOD_DRAFT], [FINE])
     out = run_copy(llm, inp(rules=LintRules.with_length(300, 400)))
     assert "300 to 400 words" in llm.systems["actor"][0]  # the writer is told the length
     assert "length" in {i.rule for i in out.report.issues}
@@ -110,10 +110,11 @@ def test_a_draft_that_breaks_the_rules_is_rewritten_with_the_reasons_and_its_las
 
 
 def test_a_draft_that_never_passes_stops_after_two_rewrites_and_is_flagged() -> None:
-    llm = ScriptedLlm([too_short()])
+    llm = ScriptedLlm([too_short()], [FINE])
     out = run_copy(llm, inp())
     assert out.attempts == MAX_REWRITES + 1 == 3
-    assert llm.calls == ["actor"] * 3
+    # Only the last attempt is also shown to the model, so a draft is never saved unchecked.
+    assert llm.calls == ["actor"] * 3 + ["critic"]
     assert out.report.flagged
     assert "length" in {i.rule for i in out.report.issues}
 
@@ -248,3 +249,97 @@ def test_the_checker_knows_who_the_sender_is_so_naming_them_is_not_an_invention(
     checked = llm.prompts["critic"][0]
     assert "## The sender\nQuantra\nWe forecast renewable output." in checked
     assert "Cuts forecast error 20-35%" in checked
+
+
+# ------------------------------------------------------------------ openers are about them
+
+BACKGROUND = {
+    "date": "2026-11-17",
+    "headline": "Islo raises $15M led by Insight Partners",
+    "detail": "A sandbox startup closes its round.",
+    "matters": "Shows investor interest in agent infrastructure.",
+    "url": "https://news.example.com/islo",
+}
+ISLO_OPENER = {
+    **GOOD_DRAFT,
+    "body": GOOD_BODY.replace(
+        GOOD_BODY.split(".")[0], "This week Islo raised $15M from Insight Partners"
+    ),
+}
+
+
+def test_industry_background_is_never_a_source_and_is_never_forced_as_the_opener() -> None:
+    research = {
+        "summary": "Solar fleet operator",
+        "news": ["Leeds office"],
+        "triggers": [BACKGROUND],
+    }
+    llm = ScriptedLlm([GOOD_DRAFT], [FINE])
+    out = run_copy(llm, inp(research=research))
+    assert out.attempts == 1 and out.snippets["opening"] is None  # nothing forced from a trigger
+    assert not out.report.flagged, out.report.feedback()
+    assert "never open with it" in llm.prompts["actor"][0]  # the writer is told what it is
+
+
+def test_a_background_url_as_based_on_is_sent_back() -> None:
+    research = {
+        "summary": "Solar fleet operator",
+        "news": ["Leeds office"],
+        "triggers": [BACKGROUND],
+    }
+    llm = ScriptedLlm([{**GOOD_DRAFT, "based_on": BACKGROUND["url"]}, GOOD_DRAFT], [FINE])
+    out = run_copy(llm, inp(research=research))
+    assert out.attempts == 2
+    assert "industry background" in llm.prompts["actor"][1]
+
+
+def test_an_opener_about_another_company_is_flagged_and_sent_back() -> None:
+    research = {
+        "summary": "Solar fleet operator",
+        "news": ["Leeds office"],
+        "triggers": [BACKGROUND],
+    }
+    llm = ScriptedLlm([ISLO_OPENER, GOOD_DRAFT], [FINE])
+    out = run_copy(llm, inp(research=research))
+    assert out.attempts == 2 and not out.report.flagged
+    assert (
+        "Islo" in llm.prompts["actor"][1] and "not about their company" in llm.prompts["actor"][1]
+    )
+
+
+def test_an_opener_that_stays_borrowed_is_flagged_for_the_person() -> None:
+    research = {
+        "summary": "Solar fleet operator",
+        "news": ["Leeds office"],
+        "triggers": [BACKGROUND],
+    }
+    out = run_copy(ScriptedLlm([ISLO_OPENER], [FINE]), inp(research=research))
+    assert out.report.flagged and "borrowed_opener" in {i.rule for i in out.report.issues}
+
+
+def test_a_fact_from_another_leads_corrected_email_is_not_a_fine_opener() -> None:
+    examples = (("Vorflux closed a Series A last week. We help.", "Vorflux closed a Series A."),)
+    borrowed = {
+        **GOOD_DRAFT,
+        "body": GOOD_BODY.replace(GOOD_BODY.split(".")[0], "Vorflux closed a Series A last week"),
+    }
+    llm = ScriptedLlm([borrowed, GOOD_DRAFT], [FINE])
+    out = run_copy(llm, inp(examples=examples))
+    assert out.attempts == 2 and "Vorflux" in llm.prompts["actor"][1]
+
+
+def test_the_corrected_emails_are_marked_as_other_companies() -> None:
+    llm = ScriptedLlm([GOOD_DRAFT], [FINE])
+    run_copy(llm, inp(examples=(("Engine text.", "Operator text."),)))
+    assert "other companies: copy the voice only" in llm.prompts["actor"][0]
+
+
+def test_a_critic_that_does_not_answer_is_not_a_pass() -> None:
+    out = run_copy(ScriptedLlm([GOOD_DRAFT], [{}]), inp())
+    assert out.report.flagged  # an empty reply flags the draft instead of passing it silently
+
+
+def test_the_critic_sees_what_the_writer_opened_with() -> None:
+    llm = ScriptedLlm([{**GOOD_DRAFT, "based_on": NEWS["url"]}], [FINE])
+    run_copy(llm, inp(research=with_news()))
+    assert NEWS["url"] in llm.prompts["critic"][0] and "Opened with" in llm.prompts["critic"][0]

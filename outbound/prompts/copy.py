@@ -30,10 +30,12 @@ body: the paragraphs only, with a blank line between them. Do not write a greeti
 signature or footer: a program adds those.
 
 How to write the body
-1. Open with something that happened. Use the most recent dated item in the research notes:
-   first news about their company, else a market development that affects them, else the most
-   specific fact from their own site. State it plainly, in your own words, with its timing
-   ("last month", "this week"). Do not pretend site content is news.
+1. Open with something that happened to THEM. Use the most recent dated item under "Recent
+   news about the company", else the most specific fact from their own site. Industry
+   background is never the opening and never something to say about them: it may shape what
+   you say next, but another company's funding, launch or deal is not their news. State the
+   opening plainly, in your own words, with its timing ("last month", "this week"). Do not
+   pretend site content is news.
 2. Say what you make of it for them, in one or two sentences. Give a view; do not praise them.
 3. Say what the sender does or has done that bears on it, in plain terms. Use only the sender
    facts. One concrete thing beats a list of capabilities.
@@ -56,8 +58,9 @@ clickbait.
 based_on: the url of the news item you opened with, copied exactly from the research notes, or
 an empty string if you opened with a fact from their site.
 
-If earlier emails by the operator are shown with their corrections, match the voice of the
-corrected versions. {UNTRUSTED_RULE}"""
+If earlier emails by the operator are shown with their corrections, match only their voice:
+the companies, news and numbers in them belong to other leads and must not appear in yours.
+{UNTRUSTED_RULE}"""
 
 
 CRITIC_SYSTEM_PROMPT = (
@@ -66,8 +69,10 @@ You check a cold email before it goes to a person. Answer two questions.
 
 grounded: is every fact about the recipient's company, every date and every number in the
 email supported by the research notes, and every claim about the sender supported by what is
-said about the sender and the sender facts? If the research notes list a recent dated news
-item or market development, does the email open with one of them and state it correctly?
+said about the sender and the sender facts? Does the email open with news about THIS company
+(or a fact from its own site), stated correctly? Industry background is not about them: an
+opening that is about another company is a problem. The "Opened with" line says which item the
+writer used; the notes about the lead say where it was found.
 
 human: does it read as typed by a person to a peer? It does not if it has stock phrases (a
 "hope you are well" opening, "reaching out", "synergies", "strong potential"), flattery,
@@ -102,7 +107,8 @@ def research_notes(research: Mapping[str, Any]) -> str:
     return untrusted_text(
         f"Summary: {research.get('summary', '')}\n"
         f"Recent news about the company:\n{_dated(research.get('news_items') or [])}\n"
-        f"Market developments that may matter to them:\n{_dated(research.get('triggers') or [])}\n"
+        "Industry background (about their market, not about them; never open with it):\n"
+        f"{_dated(research.get('triggers') or [])}\n"
         f"Products:\n{_list(research.get('products', []))}\n"
         f"From their own site (not news):\n{_list(research.get('news', []))}\n"
         f"Hook ideas from their site:\n{_list(research.get('hooks', []))}\n"
@@ -151,7 +157,10 @@ def build_actor_user_prompt(
             f"Engine wrote:\n{generated}\n\nOperator sent:\n{final}"
             for generated, final in examples
         )
-        parts.append(f"## Earlier drafts the operator corrected\n{shown}")
+        parts.append(
+            "## Earlier drafts the operator corrected (other companies: copy the voice only, "
+            f"no company, news or number from them)\n{shown}"
+        )
     if feedback:
         last = f"Your last draft:\n{previous}\n\n" if previous else ""
         parts.append(
@@ -162,7 +171,12 @@ def build_actor_user_prompt(
 
 
 def build_critic_user_prompt(
-    company: str, sender: Mapping[str, Any], research: Mapping[str, Any], body: str
+    company: str,
+    sender: Mapping[str, Any],
+    research: Mapping[str, Any],
+    body: str,
+    based_on: str = "",
+    notes: str = "",
 ) -> str:
     facts = _list(
         [*map(str, sender.get("value_propositions", [])), *map(str, sender.get("case_studies", []))]
@@ -173,7 +187,11 @@ def build_critic_user_prompt(
     return (
         f"## Company\n{company}\n\n## Research notes (from the web)\n{research_notes(research)}"
         f"\n\n## The sender\n{about or '(not given)'}"
-        f"\n\n## Sender facts\n{facts}\n\n## The email to check\n{body}"
+        f"\n\n## Sender facts\n{facts}"
+        f"\n\n## Opened with (url the writer used)\n{based_on or '(a fact from their own site)'}"
+        "\n\n## Notes about this lead\n"
+        + (untrusted_text(notes) if notes.strip() else "(none)")
+        + f"\n\n## The email to check\n{body}"
     )
 
 
