@@ -41,8 +41,9 @@ class AutoApprover:
             return counts
         for item in self._review.queue(limit=200):
             score = item.company.fit_score
-            if score is None or is_hot(score) or item.skips:
-                counts["left"] += 1  # a hot lead, no score, or a skipped check: a person decides
+            if score is None or is_hot(score) or item.skips or item.flagged:
+                # A hot lead, no score, a skipped check or a flagged email: a person decides.
+                counts["left"] += 1
                 continue
             try:
                 self._review.approve(

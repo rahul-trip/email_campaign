@@ -236,16 +236,16 @@ def test_several_people_are_looked_up_a_few_names_per_search() -> None:
 
     names = ["Ann Ames", "Bob Bell", "Cy Cole", "Dee Dunn", "Eve Ens", "Fay Ford", "Gus Gale"]
     hits = [
-        SearchHit(url="https://www.linkedin.com/in/p0", title="Ann Ames - CTO - Acme"),
-        SearchHit(url="https://www.linkedin.com/in/p6", title="Gus Gale - CEO - Acme"),
+        SearchHit(url="https://www.linkedin.com/in/ann-ames", title="Ann Ames - CTO - Acme"),
+        SearchHit(url="https://www.linkedin.com/in/gus-gale", title="Gus Gale - CEO - Acme"),
         SearchHit(url="https://www.linkedin.com/in/x", title="Dee Dunn - CTO - Rival Ltd"),
     ]
     search = FakeSearch({}, hits)
     found = find_linkedin_many(search, names, "Acme", "acme.com")
     assert len(search.searches) == 2  # seven people, five names a search
     assert found == {
-        "Ann Ames": "https://www.linkedin.com/in/p0",
-        "Gus Gale": "https://www.linkedin.com/in/p6",
+        "Ann Ames": "https://www.linkedin.com/in/ann-ames",
+        "Gus Gale": "https://www.linkedin.com/in/gus-gale",
     }  # Dee Dunn's namesake works at another company
 
 

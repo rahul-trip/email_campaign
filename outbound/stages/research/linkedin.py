@@ -14,7 +14,13 @@ from functools import partial
 from urllib.parse import urlsplit
 
 from outbound.domain.names import mentions_company, read_profile_title, search_name
-from outbound.domain.placement import Placed, Placement, place_by_rules, without_name
+from outbound.domain.placement import (
+    Placed,
+    Placement,
+    place_by_rules,
+    profile_matches,
+    without_name,
+)
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import SearchHit, SearchProvider
 from outbound.stages.together import together_tolerant
@@ -134,6 +140,8 @@ def find_linkedin_many(
             if address is None or address in taken:
                 continue
             name, headline, hit_employer = read_profile_title(hit.title)
+            if not profile_matches(name, address, headline):
+                continue  # its address is another person's, or names an occupation theirs does not
             for full_name in chunk:
                 if full_name in found:
                     continue

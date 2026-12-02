@@ -185,3 +185,13 @@ def test_a_c_level_is_ranked_above_a_vice_president_when_nothing_else_differs() 
         "Cee",
         "Vic",
     ]
+
+
+def test_founders_count_however_they_are_spelt() -> None:
+    from outbound.domain.ranking import is_decision_maker, seniority_of
+
+    for title in ("Cofounder", "Co-Founder & CTO", "co founder", "Gründer", "Fondateur",
+                  "Co-fondateur", "Geschäftsführer", "Cofundadora"):  # fmt: skip
+        assert seniority_of(title) == "c_level", title
+        assert is_decision_maker(title, []), title
+    assert seniority_of("Software Engineer") == "other"

@@ -240,6 +240,11 @@
       "ApproveIn": {
         "additionalProperties": false,
         "properties": {
+          "acknowledge_flag": {
+            "default": false,
+            "title": "Acknowledge Flag",
+            "type": "boolean"
+          },
           "acknowledge_skips": {
             "default": false,
             "title": "Acknowledge Skips",

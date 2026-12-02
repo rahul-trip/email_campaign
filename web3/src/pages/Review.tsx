@@ -35,7 +35,8 @@ const checksFor = (low: number, high: number): [string, string][] => [
   ["address_in_body", "No email address in the body"],
   ["banned_phrase", "No stock or machine-sounding phrases"],
   ["source", "The news it opens with is a real source from the research"],
-  ["opening", "Opens with the recent news when there is some"],
+  ["opening", "Opens with the recent news about them when there is some"],
+  ["borrowed_opener", "Opens about them, not another company's news"],
   ["grounded", "Every fact is in the research notes or your facts"],
   ["human", "Reads like a person wrote it"],
   ["footer", "Country footer present"],
@@ -269,10 +270,14 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
   const [text, setText] = useState(item.message.generated_body);
   const [rejecting, setRejecting] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
+  const [flagRead, setFlagRead] = useState(false);
   const edited = text !== item.message.generated_body;
   const skips = item.skips ?? [];
   const opening = (item.message.snippets as { opening?: { headline: string; date?: string; url: string } | null } | null)?.opening;
   const blockedBySkips = skips.length > 0 && !acknowledged;
+  // A flagged email is approved only after the flag is read: editing it counts as reading it.
+  const flagIssues = ((item.message.lint_report ?? {}) as Lint).issues ?? [];
+  const blockedByFlag = item.flagged && !edited && !flagRead;
   const company = item.company;
   const name = company.name ?? company.domain;
 
@@ -293,7 +298,7 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
   });
   const rewrite = useMutation({ mutationFn: () => ok(client.POST("/api/review/{message_id}/rewrite", { params: { path: { message_id: messageId } } })), onSuccess: () => finished("Sent back to be written again") });
   const approve = useMutation({
-    mutationFn: () => ok(client.POST("/api/review/{message_id}/approve", { params: { path: { message_id: messageId } }, body: { edited_body: edited ? text : null, row_version: item.message.row_version, acknowledge_skips: acknowledged } })),
+    mutationFn: () => ok(client.POST("/api/review/{message_id}/approve", { params: { path: { message_id: messageId } }, body: { edited_body: edited ? text : null, row_version: item.message.row_version, acknowledge_skips: acknowledged, acknowledge_flag: flagRead } })),
     onSuccess: () => finished(edited ? "Approved with your edit" : "Approved"),
   });
 
@@ -365,7 +370,7 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !approve.isPending && !blockedBySkips) approve.mutate();
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !approve.isPending && !blockedBySkips && !blockedByFlag) approve.mutate();
                 }}
                 className="email-paper w-full resize-y rounded-2xl border border-line bg-surface p-5 text-ink shadow-[inset_0_1px_2px_rgb(0_0_0/0.03)] outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)]"
               />
@@ -419,6 +424,19 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
               )}
             </div>
 
+            {item.flagged && !edited && (
+              <Callout tone="attention" className="mt-4" title="The checker flagged this email" icon={<Flag className="size-5 text-attention-dot" />}>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4" data-testid="flag-issues">
+                  {flagIssues.map((issue) => (
+                    <li key={issue.rule + issue.message}>{issue.message}</li>
+                  ))}
+                </ul>
+                <div className="mt-2">
+                  <Checkbox checked={flagRead} onChange={setFlagRead} label="I read what the checker flagged, and I approve this email anyway" />
+                </div>
+                <p className="mt-1 text-small text-muted">Editing the email yourself also counts as reading it.</p>
+              </Callout>
+            )}
             {skips.length > 0 && (
               <Callout tone="attention" className="mt-4" title="This email relies on checks you skipped" icon={<AlertTriangle className="size-5 text-attention-dot" />}>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4" data-tour="review-skips">
@@ -436,7 +454,7 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
           {/* The action bar stays in view at the bottom of the email. */}
           <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <Button size="lg" className="flex-1 sm:flex-none" busy={approve.isPending} disabled={blockedBySkips} onClick={() => approve.mutate()}>
+              <Button size="lg" className="flex-1 sm:flex-none" busy={approve.isPending} disabled={blockedBySkips || blockedByFlag} onClick={() => approve.mutate()}>
                 <Check className="size-4" aria-hidden /> {edited ? "Approve with my edit" : "Approve"}
                 <span className="hidden sm:inline-flex"><Kbd>Ctrl ↵</Kbd></span>
               </Button>
@@ -524,7 +542,7 @@ function Context({ item, detail, lint }: { item: Item; detail?: Schemas["ReviewD
         <Section
           id="checks"
           title="Checks"
-          summary={failing.size ? `${failing.size} to look at` : "All 14 pass"}
+          summary={failing.size ? `${failing.size} to look at` : "All 15 pass"}
           chip={item.flagged ? <Chip tone="attention">Flagged</Chip> : <Chip tone="good">Passed</Chip>}
         >
           <ul className="space-y-1.5 text-body">
