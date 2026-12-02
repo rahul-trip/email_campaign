@@ -203,6 +203,7 @@ def screen_all(score: int, **by_name: int) -> Callable[[str], dict[str, Any]]:
                 {
                     "n": int(n),
                     "role": "buyer" if given >= 50 else "competitor",
+                    "core": "shown",
                     "score": given,
                     "matched": ["fits"] if given >= 50 else [],
                     "disqualified_by": [] if given >= 50 else ["competitor"],
