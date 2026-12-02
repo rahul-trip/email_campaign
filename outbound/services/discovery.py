@@ -39,7 +39,7 @@ from outbound.domain.discovery import (
     share,
     website_from_links,
 )
-from outbound.domain.domains import is_free_mail, is_platform, registrable_domain
+from outbound.domain.domains import is_free_mail, is_platform, is_reserved, registrable_domain
 from outbound.domain.entities import Campaign
 from outbound.domain.enums import (
     CandidateVerdict,
@@ -287,7 +287,7 @@ class ArticleSource:
 
 def _usable_domain(value: str) -> str | None:
     domain = registrable_domain(value) if value.strip() else None
-    if not domain or is_platform(domain) or is_free_mail(domain):
+    if not domain or is_platform(domain) or is_free_mail(domain) or is_reserved(domain):
         return None
     return domain
 

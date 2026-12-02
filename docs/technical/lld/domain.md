@@ -52,7 +52,7 @@ The domain holds the business rules as plain functions over plain data: lifecycl
 | `footer.py` | `render_footer`, `DEFAULT_FOOTER`, `DATA_SOURCE`, `MissingProfileField` | The legal footer from a template and the sender profile |
 | `policy_seeds.py` | `DEFAULT_COUNTRY_POLICIES` | The seeded country rules (version 1) |
 | `editing.py` | `edit_distance` | How much the operator changed a draft, 0 to 1 |
-| `domains.py` | `registrable_domain`, `is_free_mail`, `is_platform`, `FREE_MAIL_DOMAINS`, `PLATFORM_DOMAINS` | Root domains, offline |
+| `domains.py` | `registrable_domain`, `is_free_mail`, `is_platform`, `is_reserved` (placeholder addresses), `FREE_MAIL_DOMAINS`, `PLATFORM_DOMAINS` | Root domains, offline |
 | `countries.py` | `country_code` | A country name or code → ISO alpha-2 |
 | `money.py` | `usd_to_micro`, `micro_to_usd`, `format_usd`, `MICRO` | Integer micro-USD ([ADR 0010](../adr/0010-money-ids-and-time.md)) |
 | `ids.py` | `new_id` | UUIDv7 strings |

@@ -70,7 +70,8 @@ Services are the operator's use cases: add targets, review an email, edit a lead
 3. **One transaction for the batch.** Create the batch. For each row, `_decide` rejects it if:
    - its domain or email is suppressed;
    - it uses a free-mail address without `allow_personal_domain`;
-   - it points at a platform domain.
+   - it points at a platform domain;
+   - it points at a placeholder address (`domains.py::is_reserved`: example.com, .org, .net, anything under `.example`, `.invalid`, `.test` or `.localhost`, or a site named just `test` or `example`). Discovery's `_usable_domain` and the website search skip the same addresses.
 
    Otherwise it creates the company, or **merges** into an existing one with the same registrable domain: notes are appended, and differing values become events rather than overwrites. An operator-given person or address becomes an `active` contact, and an `operator_given` address. Each row is recorded with its status, resolved domain, confidence and reason.
 4. With `validate_only`, no search is made and the transaction is rolled back.
