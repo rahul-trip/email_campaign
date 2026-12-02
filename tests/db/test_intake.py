@@ -428,6 +428,14 @@ def test_a_platform_domain_is_rejected(factory: UnitOfWorkFactory, ws: str) -> N
     assert "platform" in (outcome.reason or "")
 
 
+def test_a_placeholder_website_is_rejected(factory: UnitOfWorkFactory, ws: str) -> None:
+    outcome = one(service(factory, ws).run([{"Website": "https://www.example.com"}]))
+    assert outcome.status is R.REJECTED
+    assert "placeholder" in (outcome.reason or "")
+    nothing = service(factory, ws).run([{"Website": "http://acme.test"}])
+    assert one(nothing).status is R.REJECTED
+
+
 def test_a_row_with_no_anchor_is_rejected_with_a_reason(
     factory: UnitOfWorkFactory, ws: str
 ) -> None:

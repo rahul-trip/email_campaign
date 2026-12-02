@@ -206,6 +206,21 @@ class MessageRepository(ScopedRepository):
         )
         return int(self._session.scalar(stmt) or 0)
 
+    def add_flag(self, message_id: str, rule: str, text: str, *, actor: str = SYSTEM) -> bool:
+        """Add one issue to a waiting email's checker report and flag it. False when the email
+        already carries that rule; the text and the engine's draft are not touched."""
+        row = self._row(MessageRow, message_id)
+        report = dict(row.lint_report or {})
+        issues = list(report.get("issues") or [])
+        if any(i.get("rule") == rule for i in issues):
+            return False
+        report["issues"] = [*issues, {"rule": rule, "message": text}]
+        report["flagged"] = True
+        row.lint_report = report
+        self._flush()
+        self._events.append(EntityType.MESSAGE, row.id, "flagged_by_recheck", actor, {"rule": rule})
+        return True
+
     def transition(
         self,
         message_id: str,

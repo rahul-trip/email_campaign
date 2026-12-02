@@ -395,3 +395,31 @@ def test_a_search_that_finds_only_known_companies_says_so_on_the_run(
 
     run = execute_run(pipeline, container, ws, RunRequest(mode=RunMode.DISCOVERY, discover=2))
     assert run.counts["discovery"]["new leads"] == 0
+
+
+def test_a_discovery_runs_own_searches_and_screening_belong_to_that_run(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    """The ledger used to leave discovery's calls with no run, so run totals missed them."""
+    from outbound.domain.enums import RunKind
+    from outbound.pipeline import execute_run
+    from outbound.services.runs import RunMode, RunRequest
+
+    ws, pipeline, world = started(engine, factory, platform)
+    container = container_for(Settings(_env_file=None), engine)
+    world.directory.mentions = [
+        CompanyMention(name="Grid 9", domain="company9.com", source="yc_directory")
+    ]
+    with factory(ws) as uow:
+        run_id = uow.runs.queue(RunKind.PIPELINE, {})
+        uow.commit()
+    execute_run(
+        pipeline,
+        container,
+        ws,
+        RunRequest(mode=RunMode.DISCOVERY, discover=2, limit=0),
+        run_id=run_id,
+    )  # limit 0: only discovery works, so the ledger rows are discovery's
+    with factory(ws) as uow:
+        made = {(r.provider, r.operation) for r in uow.calls.summary_for_run(run_id)}
+    assert made, "discovery made no metered call on the run"

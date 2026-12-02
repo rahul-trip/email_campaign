@@ -50,7 +50,8 @@ source said about it. {UNTRUSTED_RULE}
 
 Return one JSON object and nothing else:
 {{"companies": [{{"n": <number>, "role": "buyer" | "vendor" | "competitor" | "investor" |
-"adviser_or_media" | "unclear", "score": <0-100>, "matched": ["<must-have or signal it
+"adviser_or_media" | "unclear", "core": "shown" | "not_shown" | "opposite", "score": <0-100>,
+"matched": ["<must-have or signal it
 meets>", ...], "disqualified_by": ["<disqualifier it hits>", ...], "reason": "<one sentence
 naming the deciding factor>"}}, ...]}}
 Rules:
@@ -60,6 +61,10 @@ Rules:
   equipment or services TO such organisations. "competitor": it sells what the seller sells.
   "investor": a fund or asset manager that owns but does not operate. "adviser_or_media": a
   consultancy, association, publisher or event. "unclear": the text does not say.
+- "core" says whether the description shows what the company does. "shown": it says what the
+  company does, and that is the kind of company the brief describes. "not_shown": the text is
+  too thin or too general to tell what it does. "opposite": it clearly does something else (a
+  games studio, a consultancy, a different industry). Only "shown" can fit, whatever the score.
 - Only a buyer fits. A vendor to the buyers is never a fit, however close its market, and
   whatever the disqualifiers list.
 - A company that hits any disqualifier (a competitor, the wrong kind of company, the wrong

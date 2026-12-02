@@ -240,6 +240,11 @@
       "ApproveIn": {
         "additionalProperties": false,
         "properties": {
+          "acknowledge_flag": {
+            "default": false,
+            "title": "Acknowledge Flag",
+            "type": "boolean"
+          },
           "acknowledge_skips": {
             "default": false,
             "title": "Acknowledge Skips",
@@ -2057,6 +2062,11 @@
             "title": "Outcomes",
             "type": "object"
           },
+          "outside_runs": {
+            "default": 0,
+            "title": "Outside Runs",
+            "type": "integer"
+          },
           "paid_calls": {
             "title": "Paid Calls",
             "type": "integer"
@@ -2583,6 +2593,11 @@
           },
           "leads": {
             "title": "Leads",
+            "type": "integer"
+          },
+          "outside_runs_milli": {
+            "default": 0,
+            "title": "Outside Runs Milli",
             "type": "integer"
           },
           "reviewed": {
@@ -4108,6 +4123,11 @@
       },
       "FunnelOut": {
         "properties": {
+          "became_leads": {
+            "default": 0,
+            "title": "Became Leads",
+            "type": "integer"
+          },
           "days": {
             "title": "Days",
             "type": "integer"

@@ -79,6 +79,7 @@ def approve(
         edited_body=body.edited_body,
         expected_version=body.row_version,
         acknowledge_skips=body.acknowledge_skips,
+        acknowledge_flag=body.acknowledge_flag,
     )
     return MessageOut.model_validate(message)
 

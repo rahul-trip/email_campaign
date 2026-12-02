@@ -115,6 +115,27 @@ def _vendor_limit(raw: str) -> bool:
     )  # fmt: skip
 
 
+_RESETS = re.compile(r"\(resets (\d{4}-\d{2}-\d{2})\)")
+
+
+def limit_resets(raw: str) -> str | None:
+    """The day a limit lifts, when the stored message says so (``(resets 2027-01-01)``)."""
+    found = _RESETS.search(raw or "")
+    return found.group(1) if found else None
+
+
+def tries_again(next_action_at: str | None, now: datetime) -> str:
+    """When a lead the engine is waiting on tries again, in words."""
+    if not next_action_at:
+        return "It checks again every few hours."
+    when = _future(next_action_at, now)
+    return (
+        f"It tries again at {when[:16].replace('T', ' ')} UTC."
+        if when
+        else ("It is due to try again now.")
+    )
+
+
 def plain_reason(raw: str | None) -> str | None:
     """A stored failure message in plain words: no exception names, vendors or codes."""
     if not raw or not raw.strip():
@@ -122,7 +143,10 @@ def plain_reason(raw: str | None) -> str | None:
     text = raw.strip()
     low = text.lower()
     if _vendor_limit(text):
-        return "A data provider's usage limit was reached, so this step could not run."
+        day = limit_resets(text)
+        return "A data provider's usage limit was reached, so this step could not run" + (
+            f"; it lifts on {day}." if day else "."
+        )
     if "timed out" in low or "timeout" in low:
         return "A website or data provider did not answer in time."
     if "rate limit" in low or " 429" in low or "too many requests" in low:
@@ -213,7 +237,12 @@ def outcome(row: dict[str, Any], now: datetime, credits_left: int | None = None)
         state = f"Stopped at {step}"
         fix = (
             "Nothing is wrong with the lead. It can be retried once the provider's limit "
-            "resets (no reset date is known), after asking the person."
+            + (
+                f"lifts on {limit_resets(raw)}"
+                if limit_resets(raw)
+                else "resets (no date is known)"
+            )
+            + ", after asking the person."
             if _vendor_limit(raw)
             else "A retry can fix it, after asking the person, or open it in the web app."
         )
@@ -224,9 +253,9 @@ def outcome(row: dict[str, Any], now: datetime, credits_left: int | None = None)
     if bucket == "working" and _vendor_limit(raw):  # a vendor's limit: the engine waits (R-58)
         return {
             "state": "Waiting for a data provider",
-            "why": "A data provider's usage limit was reached, so this step could not run.",
-            "next_step": "Nothing to do: it goes on by itself once the provider's limit resets "
-            "(it checks again every few hours).",
+            "why": plain_reason(raw),
+            "next_step": "Nothing to do: it goes on by itself once the provider's limit lifts. "
+            + tries_again(row.get("next_action_at"), now),
             **({"next_try_at": retry_at} if retry_at else {}),
         }
     if bucket == "working" and retry_at:
@@ -941,8 +970,9 @@ def report(kind: str, raw: dict[str, Any]) -> dict[str, Any]:
             "period": f"the last {raw.get('days')} days",
             "companies_found": raw.get("named"),
             "judged_against_the_brief": raw.get("judged"),
-            "became_leads": raw.get("leads"),
+            "became_leads_from_discovery": raw.get("became_leads"),
             "became_leads_share": _pct(raw.get("lead_share")),
+            "leads_added_by_any_route": raw.get("leads"),
             "screening": _merge(raw.get("verdicts") or {}, lambda k: VERDICTS.get(k, k)),
             "where_the_leads_are_now": _merge(raw.get("outcomes") or {}, outcome_key),
             "services_with_failures": vendors or None,
@@ -958,6 +988,9 @@ def report(kind: str, raw: dict[str, Any]) -> dict[str, Any]:
             "total": credits_of(raw.get("total")),
             "per_lead": credits_of(raw.get("per_prospect")),
             "leads": raw.get("prospects"),
+            "of_which_outside_runs": credits_of(raw.get("outside_runs") or 0),
+            "outside_runs_means": "LinkedIn writing, finding people, brief drafting and email "
+            "rewrites: work that belongs to no run, so run totals plus this equal the total",
             "by_service": {
                 k: credits_of(v) for k, v in _merge(raw.get("by_provider") or {}, provider).items()
             },

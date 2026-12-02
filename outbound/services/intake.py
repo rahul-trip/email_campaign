@@ -31,7 +31,7 @@ from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR, SYSTEM
 from outbound.domain.countries import country_code
-from outbound.domain.domains import is_free_mail, is_platform, registrable_domain
+from outbound.domain.domains import is_free_mail, is_platform, is_reserved, registrable_domain
 from outbound.domain.enums import (
     CompanySource,
     ContactSource,
@@ -257,7 +257,7 @@ class DomainResolver:
         for query in (f"{name} {country}".strip(), f"{name} homepage {country}".strip()):
             for hit in self._search.search(query, max_results=10):
                 domain = registrable_domain(hit.url)
-                if not domain or is_platform(domain) or is_free_mail(domain):
+                if not domain or is_platform(domain) or is_free_mail(domain) or is_reserved(domain):
                     continue
                 confidence = match_confidence(name, domain, hit)
                 if domain not in found or confidence > found[domain].confidence:
@@ -568,6 +568,12 @@ class IntakeService:
             if not resolution.searched:
                 return _Decision(ImportRowStatus.PENDING, None, reason=resolution.note)
             return _Decision(ImportRowStatus.NEEDS_CONFIRMATION, None, reason=resolution.note)
+        if is_reserved(domain):
+            return _Decision(
+                ImportRowStatus.REJECTED,
+                domain,
+                reason=f"{domain} is a placeholder address, not a company's website",
+            )
         if is_platform(domain) or is_free_mail(domain):
             return _Decision(
                 ImportRowStatus.REJECTED, domain, reason=f"{domain} is a platform, not a company"

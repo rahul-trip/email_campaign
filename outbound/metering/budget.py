@@ -58,6 +58,16 @@ def month_start(now: datetime) -> datetime:
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
+def next_month(now: datetime) -> datetime:
+    """The first moment of the next calendar month (UTC): when a monthly cap starts again."""
+    first = month_start(now)
+    return (
+        first.replace(year=first.year + 1, month=1)
+        if first.month == 12
+        else first.replace(month=first.month + 1)
+    )
+
+
 def check_budget(
     policy: BudgetPolicy,
     uow: UnitOfWork,

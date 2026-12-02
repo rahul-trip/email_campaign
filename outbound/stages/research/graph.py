@@ -43,6 +43,8 @@ from outbound.domain.placement import (
     employer_named,
     is_company_entry,
     place_by_rules,
+    profile_matches,
+    role_from_snippet,
 )
 from outbound.domain.qualification import Check, checks, qualify
 from outbound.domain.ranking import is_decision_maker, is_role
@@ -536,7 +538,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                 Person(
                     _clean_name(m.name),
                     clean_title(m.title, name, inp.domain) or "",
-                    m.linkedin_url.strip() or None,
+                    _own_profile(_clean_name(m.name), m.linkedin_url, m.title),
                 )
                 for m in (state.get("site_facts") or SiteFacts()).people
                 if len(_clean_name(m.name).split()) >= 2
@@ -719,7 +721,14 @@ def search_people(
         evidence = f"{hit.title.strip()} | {hit.snippet.strip()}"
         elsewhere.append(employer_named(title, employer, company_name, domain))
         tidy = clean_title(title, company_name, domain) or ""
-        people.append(Person(name, tidy, url, "search", placed.placement, placed.reason, evidence))
+        if not tidy and placed.placement is Placement.WORKS_HERE:
+            # A two-part title ("Jane Doe - Rindler") gives no role: take the searched role
+            # only where the snippet itself says it for them at this company.
+            tidy = role_from_snippet(hit.snippet, name, roles, company_name, domain)
+        # A profile whose address is another person's (or an occupation theirs is not) is kept
+        # off the lead; the person stays, without a link.
+        link = url if profile_matches(name, url, tidy or title) else None
+        people.append(Person(name, tidy, link, "search", placed.placement, placed.reason, evidence))
     # Many different companies sharing the word: the word is common, and each of them is
     # another company, whatever the model would say (``common_word_employers``).
     common = common_word_employers(elsewhere)
@@ -733,6 +742,12 @@ def search_people(
         else person
         for person, other in zip(people, elsewhere, strict=True)
     ]
+
+
+def _own_profile(name: str, url: str, title: str) -> str | None:
+    """A profile address from the site, only when it plausibly is this person's."""
+    link = (url or "").strip()
+    return link if link and profile_matches(name, link, title) else None
 
 
 def _fewer_elsewhere(people: list[Person]) -> list[Person]:

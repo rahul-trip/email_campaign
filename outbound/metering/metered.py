@@ -24,7 +24,7 @@ from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.credits import credits_for, llm_credits
 from outbound.domain.enums import CallOutcome
 from outbound.logging import get_logger
-from outbound.metering.budget import PLATFORM_CAP, BudgetPolicy, check_budget
+from outbound.metering.budget import PLATFORM_CAP, BudgetPolicy, check_budget, next_month
 from outbound.providers.errors import BudgetExceeded, ProviderError, VendorLimitReached
 from outbound.providers.ports import (
     CatchAllResolver,
@@ -329,7 +329,10 @@ class Meter:
             reason=reason,
         )
         if reason.startswith(PLATFORM_CAP):
-            raise VendorLimitReached(provider, reason)
+            lifts = next_month(utcnow())  # the cap counts calendar months
+            raise VendorLimitReached(
+                provider, f"{reason} (resets {lifts:%Y-%m-%d})", resets_at=lifts
+            )
         raise BudgetExceeded(provider, reason)
 
 

@@ -383,6 +383,30 @@ def test_a_lead_waiting_on_a_providers_limit_reads_as_waiting() -> None:
     assert "tavily" not in json.dumps(said)
 
 
+def test_a_provider_wait_says_when_it_tries_again_and_when_the_limit_lifts() -> None:
+    capped = lead(
+        status="failed", failure_kind="error", bucket="working", failed_stage="research",
+        last_error="VendorLimitReached: the platform's monthly limit for tavily is reached "
+        "(resets 2027-01-01)",
+        next_action_at=(NOW + timedelta(hours=3)).isoformat(),
+    )  # fmt: skip
+    said = present.outcome(capped, NOW)
+    assert "it lifts on 2027-01-01" in said["why"]
+    assert "It tries again at 2026-12-01 15:00 UTC" in said["next_step"]
+    overdue = present.outcome({**capped, "next_action_at": NOW.isoformat()}, NOW)
+    assert "due to try again now" in overdue["next_step"]
+    assert present.limit_resets("no date here") is None
+
+
+def test_a_funnels_two_lead_counts_are_both_said() -> None:
+    funnel = present.report(
+        "funnel",
+        {"days": 7, "named": 10, "judged": 9, "leads": 12, "became_leads": 8, "lead_share": 0.8,
+         "verdicts": {}, "outcomes": {}, "vendors": []},
+    )  # fmt: skip
+    assert funnel["became_leads_from_discovery"] == 8 and funnel["leads_added_by_any_route"] == 12
+
+
 # ------------------------------------------------------------------ from the eight longer chats
 
 

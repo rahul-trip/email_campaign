@@ -366,7 +366,7 @@ def test_the_persona_worker_falls_back_to_a_public_search_when_there_is_no_team_
             title=f"Jane Doe - CTO - Acme Energy {linkedin}",
         ),
         SearchHit(
-            url="https://linkedin.com/in/other", title=f"Sam Lee - CEO - Different Co {linkedin}"
+            url="https://linkedin.com/in/sam-lee", title=f"Sam Lee - CEO - Different Co {linkedin}"
         ),
         SearchHit(url="https://example.com/jane", title="Jane Doe - CTO - Acme Energy"),
     ]
@@ -380,7 +380,7 @@ def test_the_persona_worker_falls_back_to_a_public_search_when_there_is_no_team_
             "search",
             Placement.WORKS_HERE,
         ),
-        ("Sam Lee", "CEO", "https://linkedin.com/in/other", "search", Placement.NOT_HERE),
+        ("Sam Lee", "CEO", "https://linkedin.com/in/sam-lee", "search", Placement.NOT_HERE),
     ]
     assert search.searches[-1].startswith('site:linkedin.com/in "Acme Energy"')
 
@@ -881,3 +881,23 @@ def test_a_job_title_that_is_the_company_name_is_dropped_from_a_search_result() 
     hits = [SearchHit(url="https://www.linkedin.com/in/janvi", title="Janvi Shah - Hue - Hue")]
     [person] = search_people(FakeSearch({}, hits), "Hue", "hue.ai", ["Founder"])
     assert person.title == ""
+
+
+def test_a_namesake_and_a_foreign_profile_address_never_become_the_persons() -> None:
+    hits = [
+        SearchHit(
+            url="https://www.linkedin.com/in/jordancornishjournalist",
+            title="Jordan Cornish - Rindler | LinkedIn",
+            snippet="Jordan Cornish is the co-founder of Rindler",
+        ),
+        SearchHit(
+            url="https://www.linkedin.com/in/joe-rindler",
+            title="Joe Rindler - Journalist | LinkedIn",
+            snippet="Rindler family, Vienna",
+        ),
+    ]
+    people = search_people(FakeSearch({}, hits), "Rindler", "rindler.com", ["Co-Founder"], "")
+    jordan, joe = people
+    assert jordan.title == "Co-Founder"  # said by the snippet, for them, at this company
+    assert jordan.linkedin_url is None  # the address names an occupation they do not hold
+    assert joe.placement is Placement.NOT_HERE  # a namesake: the surname again

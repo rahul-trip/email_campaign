@@ -84,7 +84,7 @@ flowchart TD
 
 1. Read the lead's contacts and keep the workable ones (`candidate`, `active`).
 2. If none are workable, raise `StageFailure`, so the lead fails at `contacts` with a reason that tells the operator what to do:
-   - "the only people found could not be confirmed to work here: confirm one on the lead page, or add a person you know", when there are only `unconfirmed` people;
+   - "the only people found could not be confirmed to work here: confirm one on the lead page, or add a person you know", when there are only `unconfirmed` people (failure kind `no_person`: a retry cannot fix it, so three tries a day apart, not five quick ones);
    - "no decision-maker was found on the site or in a public search", otherwise;
    - "people were found, but none is a decision-maker … add the person you want to write to on the lead page, then retry", when people exist but none can decide (`ranking.can_be_written_to`: a decision-maker, or someone the operator added or chose).
 3. Work out who the operator chose (`operator_chosen`: an active consent, or an `operator_given` address).

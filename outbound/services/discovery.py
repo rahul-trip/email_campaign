@@ -39,7 +39,7 @@ from outbound.domain.discovery import (
     share,
     website_from_links,
 )
-from outbound.domain.domains import is_free_mail, is_platform, registrable_domain
+from outbound.domain.domains import is_free_mail, is_platform, is_reserved, registrable_domain
 from outbound.domain.entities import Campaign
 from outbound.domain.enums import (
     CandidateVerdict,
@@ -88,6 +88,15 @@ UNCLEAR_MIN = 60  # a company the text does not place needs more than the pass m
 # What a company is to the seller; only a buyer fits. Anything else the model says is unclear.
 BUYER = "buyer"
 ROLES = frozenset({BUYER, "vendor", "competitor", "investor", "adviser_or_media", "unclear"})
+# Whether the description shows what the company does and that it is what the brief describes.
+# Only "shown" can fit: a thin or off-topic description (a games studio on a grid brief) is not
+# let in on a middling score. Anything else the model says counts as not shown.
+CORE_SHOWN = "shown"
+CORES = frozenset({CORE_SHOWN, "not_shown", "opposite"})
+CORE_REASONS = {
+    "not_shown": "the description does not show what they do",
+    "opposite": "what they do is not what the brief describes",
+}
 WEBSITE_CHOICES = 5  # likeliest sites shown to the model when none is an exact match
 # A website found by search is trusted only when its domain *is* the company's name (0.95).
 # Operator imports accept 0.8, where a name merely inside the domain passes ("acme" at
@@ -287,7 +296,7 @@ class ArticleSource:
 
 def _usable_domain(value: str) -> str | None:
     domain = registrable_domain(value) if value.strip() else None
-    if not domain or is_platform(domain) or is_free_mail(domain):
+    if not domain or is_platform(domain) or is_free_mail(domain) or is_reserved(domain):
         return None
     return domain
 
@@ -374,14 +383,24 @@ def _judge(llm: LlmClient, brief: Brief, batch: Sequence[Found]) -> dict[int, Sc
         reason = " ".join(str(item.get("reason") or "").split())[:300]
         role = str(item.get("role") or "").strip().lower()
         role = role if role in ROLES else "unclear"
+        core = str(item.get("core") or "").strip().lower()
+        core = core if core in CORES else "not_shown"
         # Only a buyer fits. Text that does not place the company passes only on a higher
         # score: "unknown" sits at 40-60, and a vendor the model called a vendor must not
-        # get in on a 55.
-        fits = not out_by and (
-            (role == BUYER and score >= SCREEN_MIN) or (role == "unclear" and score >= UNCLEAR_MIN)
+        # get in on a 55. And the description must show what the company does (``core``): a
+        # score alone let a games studio and a materials-engine firm in on a grid brief.
+        fits = (
+            not out_by
+            and core == CORE_SHOWN
+            and (
+                (role == BUYER and score >= SCREEN_MIN)
+                or (role == "unclear" and score >= UNCLEAR_MIN)
+            )
         )
         if not out_by and role not in {BUYER, "unclear"}:
             reason = f"{role.replace('_', ' ')}: {reason}".strip(": ")
+        elif not out_by and core != CORE_SHOWN:
+            reason = f"{CORE_REASONS[core]}: {reason}".strip(": ")
         judged[item["n"]] = Screening(score, reason or "; ".join(out_by), fits)
     return judged
 

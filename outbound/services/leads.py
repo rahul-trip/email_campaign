@@ -931,6 +931,14 @@ class LeadService:
                         reason="checked: does not work here",
                         placement_note=reason,
                     )
+                elif placement is Placement.WORKS_HERE and now.status is ContactStatus.UNCONFIRMED:
+                    # Their current profile says they work here: no longer in doubt.
+                    uow.contacts.transition(
+                        person.id,
+                        ContactStatus.CANDIDATE,
+                        actor=actor,
+                        reason="checked: works here",
+                    )
                 elif now.status is ContactStatus.UNCONFIRMED and now.placement_note != reason:
                     uow.contacts.set_placement_note(person.id, reason)
             if counts[Placement.NOT_HERE]:

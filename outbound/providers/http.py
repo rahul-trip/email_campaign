@@ -8,6 +8,7 @@ never the URL, because several vendors take the API key as a query parameter.
 from __future__ import annotations
 
 import threading
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -191,8 +192,15 @@ class HttpClient:
         status = response.status_code
         where = f"{method} {path}"
         if status == 402 or (status == 429 and out_of_quota(response.text)):
+            seconds = response.headers.get("retry-after", "")
             raise VendorLimitReached(
-                self._provider, f"{where}: {status}, the vendor's plan or credit limit is reached"
+                self._provider,
+                f"{where}: {status}, the vendor's plan or credit limit is reached",
+                resets_at=(
+                    datetime.now(UTC) + timedelta(seconds=int(seconds))
+                    if seconds.isdigit()
+                    else None
+                ),
             )
         if status == 429:
             retry_after = response.headers.get("retry-after")
