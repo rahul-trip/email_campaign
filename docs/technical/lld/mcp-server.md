@@ -2,7 +2,7 @@
 type: reference
 status: draft
 owner: "@rahul-trip"
-last_verified: 2026-12-01
+last_verified: 2026-12-02
 applies_to: Phase 6 (after the alpha features)
 ---
 
@@ -42,7 +42,7 @@ Workspace admins ask about their workspaces from the chat app they already use (
 
 `outbound/api/mcp/server.py::build` makes an `MCPServer` (official MCP Python SDK, 2.x) with a token verifier and the read tools. `server.py::mount` asks the SDK for its Starlette app and adds a route to the FastAPI app for each of its paths (`/mcp` and the metadata path), each handing the request to the SDK's app, so the SDK's own bearer-token middleware runs. The routes are added before the page route, which would otherwise claim `/mcp`. `server.py::lifespan` runs the SDK's session manager while the app serves; without it a call fails, so a test client must be used as a context manager (`with TestClient(app)`).
 
-**Sessions, and how an app learns of an update.** The transport keeps sessions (`stateless_http=False`): an app on the 2025-11-25 protocol calls `initialize`, gets an `Mcp-Session-Id` and sends it with each call. The session keeps nothing of ours: every call still verifies the token and opens the workspace afresh (a demoted admin or a revoked token is refused on the next call). It is tied to the token's owner, closes after 30 idle minutes, and the SDK caps how many are open. A deploy restarts the API, which forgets every session; the app's next call answers 404 and the protocol makes it initialize again, which fetches the current tools, prompts and resources. Apps on the 2026-07-28 protocol need no session: `tools/list` says `ttlMs` 0 (do not cache), and their `subscriptions/listen` stream (served by the SDK's default handler) drops on a restart, after which they listen again and refetch. An app that ignores both and calls a tool that is gone gets "it was renamed or removed in an update; reconnect" (`server.py::OutboundServer.call_tool`); an old `web_app_only` request is answered in words, naming the tool that does it now (`tools_read.py::RENAMED`). Sessions live in memory, so the API must stay one process (it is); a second would need sticky routing. Tests open a session as an app does (`tests/api/test_mcp.py::session`); `tests/api/test_mcp_presentation.py` checks the 404 and the reconnect messages.
+**Sessions, and how an app learns of an update.** The transport keeps sessions (`stateless_http=False`): an app on the 2025-11-25 protocol calls `initialize`, gets an `Mcp-Session-Id` and sends it with each call. The session keeps nothing of ours: every call still verifies the token and opens the workspace afresh (a demoted admin or a revoked token is refused on the next call). It is tied to the token's owner, closes after 30 idle minutes, and the SDK caps how many are open. A deploy restarts the API, which forgets every session; the app's next call answers 404 and the protocol makes it initialize again, which fetches the current tools, prompts and resources. Apps on the 2026-07-28 protocol need no session: `tools/list` says `ttlMs` 0 (do not cache), and their `subscriptions/listen` stream (served by the SDK's default handler) drops on a restart, after which they listen again and refetch. An app that ignores both and calls a tool that is gone gets "it was renamed or removed in an update; reconnect" (`server.py::OutboundServer.call_tool`); an old `web_app_only` request is answered in words, naming the tool that does it now (`tools_read.py::RENAMED`). Sessions live in memory, so the API must stay one process (it is); a second would need sticky routing ([ADR 0039](../adr/0039-mcp-sessions-so-apps-refetch-tools.md), [R-59](../tech-debt-and-risks.md#r-59--p3--mcp-sessions-live-in-the-api-processs-memory-so-the-api-must-stay-one-process--open); [runbook](../operations/runbooks/mcp-chat-app-errors.md)). Tests open a session as an app does (`tests/api/test_mcp.py::session`); `tests/api/test_mcp_presentation.py` checks the 404 and the reconnect messages.
 
 The SDK's DNS-rebinding guard is off: it compares the `Host` header with a fixed list, which would refuse the production host, and with bearer tokens and no cookie there is nothing for a rebinding page to use.
 
@@ -162,7 +162,7 @@ Each tool calls the web app's route function for the same thing and returns its 
 | `get_guide` | The guide (topics `start`, `concepts`, `fields`, `tools`, `recipes`, `pages`) | `guide.TOPICS` |
 | `web_app_only` | For a request no tool does (approve, edit or send an email, settings, team, deleting a lead…): `done: false`, why it is web-only, and `web_url` to the page (a lead's or draft's own page when its id is given). Changes nothing | `tools_read.WEB_ONLY` |
 
-**Actions** (`tools_write.py`, not read-only, never destructive; each answer carries `web_url`):
+**Actions** (`tools_write.py`, not read-only, never destructive; each answer carries `web_url`; the three edits are [ADR 0040](../adr/0040-chat-apps-may-edit-profile-and-campaigns.md)):
 
 | Tool | Does | Calls |
 |---|---|---|
