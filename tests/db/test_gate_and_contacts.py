@@ -313,3 +313,21 @@ def test_one_decision_maker_among_engineers_is_enough_and_comes_first(
     with factory(ws) as uow:
         first = min(uow.contacts.for_company(cid), key=lambda c: c.rank)
     assert first.title == "Head of Operations"
+
+
+def test_people_who_could_not_be_confirmed_are_an_outcome_not_a_breakage(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    from outbound.domain.enums import ContactStatus, FailureKind
+
+    cid = qualified(factory, ws, [])
+    with factory(ws) as uow:
+        uow.contacts.add(
+            cid, rank=1, source=ContactSource.SEARCH, full_name="Pat Lee", title="CEO",
+            status=ContactStatus.UNCONFIRMED,
+        )  # fmt: skip
+        uow.commit()
+    run_contacts(factory, ws)
+    after = company(factory, ws, cid)
+    assert after.status is C.FAILED and "could not be confirmed" in (after.last_error or "")
+    assert after.failure_kind is FailureKind.NO_PERSON  # three tries a day apart, not five fast

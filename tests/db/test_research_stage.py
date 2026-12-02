@@ -292,3 +292,40 @@ def test_a_lead_the_operator_typed_is_researched_in_full_against_the_brief(
     llm = FakeLlm(RULED_OUT)
     runner_for(factory, ws, FakeSearch(PAGES), llm=llm).run_pipeline()
     assert "qualify" in llm.calls and "news_signals" in llm.calls  # researched in full
+
+
+def test_a_person_found_again_and_now_placed_is_promoted_never_downgraded_or_overwritten(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    from outbound.domain.enums import CompanySource, ContactSource, ContactStatus
+    from outbound.domain.placement import Placement
+    from outbound.stages.research.graph import Person
+    from outbound.stages.research.stage import save_people
+
+    with factory(ws) as uow:
+        company = uow.companies.create(domain="rindler.com", source=CompanySource.MANUAL)
+        unsure = uow.contacts.add(
+            company.id, rank=1, source=ContactSource.SEARCH, full_name="Ray Liao",
+            status=ContactStatus.UNCONFIRMED,
+        )  # fmt: skip
+        gone = uow.contacts.add(
+            company.id, rank=2, source=ContactSource.SEARCH, full_name="Dima Vremenko",
+            status=ContactStatus.NOT_HERE,
+        )  # fmt: skip
+        mine = uow.contacts.add(
+            company.id, rank=3, source=ContactSource.OPERATOR, full_name="Ana Ruiz",
+            status=ContactStatus.UNCONFIRMED,
+        )  # fmt: skip
+        uow.commit()
+        again = (
+            Person("Ray Liao", "Co-Founder", None, "search", Placement.WORKS_HERE),
+            Person("Dima Vremenko", "CEO", None, "search", Placement.WORKS_HERE),
+            Person("Ana Ruiz", "CTO", None, "search", Placement.WORKS_HERE),
+        )
+        assert save_people(uow, company.id, again) == 0  # nobody is added twice
+        uow.commit()
+        assert uow.contacts.get(unsure.id).status is ContactStatus.CANDIDATE
+        assert uow.contacts.get(unsure.id).title == "Co-Founder"  # a missing title is filled
+        assert uow.contacts.get(gone.id).status is ContactStatus.NOT_HERE  # never revived
+        assert uow.contacts.get(mine.id).status is ContactStatus.UNCONFIRMED  # the operator's own
+        assert not uow.contacts.get(mine.id).title

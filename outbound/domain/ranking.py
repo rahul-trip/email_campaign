@@ -35,7 +35,12 @@ _LEVELS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "c_level",
         re.compile(
-            r"\bchief\b|\bfounder\b|\bowner\b|(?<!vice )\bpresident\b|managing director|\bpartner\b"
+            r"\bchief\b|\b(?:co ?)?founders?\b|\bowner\b|(?<!vice )\bpresident\b"
+            r"|managing director|\bpartner\b"
+            # Founder and managing director in other languages: Gründer, fondateur, fundador,
+            # Geschäftsführer.
+            r"|\bgr[uü]nder(?:in)?\b|\b(?:co ?)?fondat(?:eur|rice)\b|\b(?:co ?)?fundador(?:a)?\b"
+            r"|\bgesch[aä]ftsf[uü]hrer(?:in)?\b"
         ),
     ),
     ("vp", re.compile(r"\bvice president\b")),
@@ -47,7 +52,7 @@ OTHER = "other"
 
 
 def normalise_title(title: str) -> str:
-    words = re.findall(r"[a-z0-9&]+", title.lower())
+    words = re.findall(r"[^\W_]+|&", title.lower())  # unicode letters: "Gründer" stays one word
     return " ".join(_ABBREVIATIONS.get(word, word) for word in words)
 
 

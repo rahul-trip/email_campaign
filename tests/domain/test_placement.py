@@ -156,3 +156,43 @@ def test_a_title_that_is_only_the_company_name_is_no_title(
     title: str, company: str, domain: str, kept: str | None
 ) -> None:
     assert clean_title(title, company, domain) == kept
+
+
+# ------------------------------------------------------------------ the right people (PR 3)
+
+
+def test_a_namesake_whose_text_only_repeats_the_surname_is_set_aside() -> None:
+    from outbound.domain.placement import place_by_rules as place
+
+    for snippet in ("Rindler family, Vienna", "J. Rindler, journalist", "Rindler Law Group"):
+        placed = place(
+            name="Joe Rindler", headline="Journalist", employer="", snippet=snippet,
+            company="Rindler", domain="rindler.com",
+        )  # fmt: skip
+        assert placed.placement is Placement.NOT_HERE, snippet
+    at_company = place(
+        name="Eric Rindler", headline="Founder", employer="",
+        snippet="Eric is a founder at Rindler", company="Rindler", domain="rindler.com",
+    )  # fmt: skip
+    assert at_company.placement is Placement.UNSURE
+
+
+def test_a_role_the_search_asked_for_is_taken_only_when_the_snippet_says_it() -> None:
+    from outbound.domain.placement import role_from_snippet as role
+
+    roles = ["Co-Founder", "CTO"]
+    said = role("Jane Doe is the co-founder of Rindler, building grids", "Jane Doe", roles,
+                "Rindler", "rindler.com")  # fmt: skip
+    assert said == "Co-Founder"
+    assert role("Jane Doe writes about founders", "Jane Doe", roles, "Rindler", "rindler.com") == ""
+    assert role("Co-founder at Elsewhere", "Jane Doe", roles, "Rindler", "rindler.com") == ""
+
+
+def test_a_profile_address_must_be_the_persons_own() -> None:
+    from outbound.domain.placement import profile_matches as ok
+
+    assert ok("Jane Doe", "https://www.linkedin.com/in/jane-doe-1a2b3c4d", "CTO")
+    assert ok("Jane Doe", "https://www.linkedin.com/in/jdoe", "CTO")
+    assert not ok("Jordan Cornish", "https://www.linkedin.com/in/jordancornishjournalist", "CEO")
+    assert ok("Jordan Cornish", "https://www.linkedin.com/in/jordancornishjournalist", "Journalist")
+    assert not ok("Shridhar Ramaswamy", "https://www.linkedin.com/in/mark-lee-99", "CTO")
