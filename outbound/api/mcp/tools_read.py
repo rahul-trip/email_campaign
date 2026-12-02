@@ -32,6 +32,7 @@ from outbound.api.routers import setup as setup_routes
 from outbound.api.routers import targets as target_routes
 from outbound.api.routers import team as team_routes
 from outbound.api.routers import usage as usage_routes
+from outbound.api.triage import hot_lead_triage
 from outbound.domain.entities import ApiToken
 from outbound.domain.enums import (
     CompanySource,
@@ -583,6 +584,14 @@ def register(server: MCPServer, access: Access) -> None:
         waiting_for_credits: Annotated[
             bool | None, Field(description="Only leads parked until AI credits renew.")
         ] = None,
+        plan: Annotated[
+            Literal["any", "approve", "linkedin", "add_person", "retry", "wait", "skip"] | None,
+            Field(description="Only leads with a plan the person saved (any, or one choice)."),
+        ] = None,
+        plan_due: Annotated[
+            bool | None,
+            Field(description="true: only leads whose saved plan's date has come (due now)."),
+        ] = None,
         sort: Annotated[
             Literal["newest", "fit", "updated", "name", "status", "country", "source", "priority"],
             Field(description="The order, as on the Leads page."),
@@ -604,6 +613,7 @@ def register(server: MCPServer, access: Access) -> None:
                 svc, status=status, hold_reason=hold_reason, campaign_id=campaign_id, q=query,
                 waiting_for_credits=waiting_for_credits, min_fit=min_fit, hot=hot,
                 source=source, country=country.upper() if country else None, bucket=bucket,
+                plan=plan, plan_due=plan_due,
                 sort=sort, direction=direction, include="summary", limit=limit, offset=offset,
             )  # fmt: skip
             found = dump(page.items)
@@ -649,47 +659,11 @@ def register(server: MCPServer, access: Access) -> None:
         link (`do_it_at`). `counts` totals each action. Use it for "go through my hot leads",
         a sprint or a morning plan; nothing is changed by reading it."""
         with access.open("triage_hot_leads", workspace) as opened:
-            svc = opened.svc
-            hot = dump(
-                lead_routes.companies(
-                    svc, status=None, hold_reason=None, campaign_id=None, q=None,
-                    waiting_for_credits=None, min_fit=None, hot=True, source=None,
-                    country=None, bucket=None, sort="fit", direction=None,
-                    include="summary", limit=MAX_LISTED, offset=0,
-                ).items
-            )  # fmt: skip
-            for row in hot:
-                row["web_url"] = opened.link(f"/leads/{quote(row['id'])}")
-            emails: dict[str, dict[str, Any]] = {}
-            for row in dump(review_routes.queue(svc, limit=MAX_LISTED, best=True, slim=True)):
-                row["web_url"] = opened.link(f"/review?message={quote(row['message']['id'])}")
-                emails.setdefault(row["company"]["id"], present.review_row(row))
-            contact = {r["id"]: (r.get("summary") or {}).get("contact_name") for r in hot}
-            linkedin: dict[str, dict[str, Any]] = {}
-            for row in dump(
-                linkedin_routes.drafts(
-                    svc, state=LinkedInState.DRAFTED, hot=True, q=None, min_fit=None,
-                    no_email=None, country=None, sort=None, direction=None,
-                    limit=MAX_LISTED, offset=0,
-                ).items
-            ):  # fmt: skip
-                row["web_url"] = opened.link(f"/leads/{quote(row['item']['company_id'])}")
-                shown = present.linkedin_row(row)
-                key = row["item"]["company_id"]
-                if key not in linkedin or row.get("person") == contact.get(key):
-                    linkedin[key] = shown  # the lead's own contact wins
-            credits = present.credits_left(dump(usage_routes.usage(svc))["credits"])
-            now = present.now()
-            rows = [
-                present.triage_row(r, emails.get(r["id"]), linkedin.get(r["id"]), now, credits)
-                for r in hot
-            ]
-            counts = present.triage_counts(rows)
+            rows, counts = hot_lead_triage(opened.svc, opened.link)
             if action:
                 wanted = action.strip().lower()
                 rows = [r for r in rows if r["action"].lower().startswith(wanted)]
-            numbered = [{"n": i + 1, **r} for i, r in enumerate(rows)]
-            page = _page(numbered, limit, offset)
+            page = _page(rows, limit, offset)
             return TriagePage(**page.model_dump(), counts=counts)
 
     @tool(server, READ_ONLY, app=True)

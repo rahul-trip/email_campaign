@@ -312,6 +312,36 @@ class PlanIn(In):
     until: datetime | None = None  # e.g. "skip until 1 March"
 
 
+class TriageRowOut(Out):
+    """One hot lead and the one thing to do next (``mcp.present.triage_row``)."""
+
+    n: int
+    id: str
+    name: str | None = None
+    fit_score: int | None = None
+    kind: Literal[
+        "approve", "fix_flagged", "linkedin", "add_person", "retry", "wait", "skip", "done"
+    ]
+    action: str  # in words, e.g. "Approve the email"
+    why: str | None = None
+    state: str | None = None
+    contact: str | None = None
+    email: str | None = None  # the address's state: Proven, Not proven, …
+    email_waiting: bool | None = None
+    linkedin_ready: bool | None = None
+    linkedin_to: str | None = None
+    message_id: str | None = None
+    linkedin_id: str | None = None
+    do_it_at: str | None = None  # the page (path) where the action is done
+    lead_url: str | None = None
+    your_plan: str | None = None
+
+
+class TriageOut(Out):
+    items: list[TriageRowOut]
+    counts: dict[str, int]  # how many hot leads have each action, by its words
+
+
 class LeadSummaryOut(Out):
     contact_name: str | None
     contact_title: str | None

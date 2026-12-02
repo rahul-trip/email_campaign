@@ -155,6 +155,8 @@ Shown as a card in chat apps that support MCP Apps (`ui://outbound/app.html`).
 | `source` | `manual` \| `discovery` \| `import` \| `referral` or null |  |  | How it came in: by hand, discovery, an import, a referral. |
 | `country` | string or null |  |  | Two-letter code, e.g. GB. |
 | `waiting_for_credits` | boolean or null |  |  | Only leads parked until AI credits renew. |
+| `plan` | `any` \| `approve` \| `linkedin` \| `add_person` \| `retry` \| `wait` \| `skip` or null |  |  | Only leads with a plan the person saved (any, or one choice). |
+| `plan_due` | boolean or null |  |  | true: only leads whose saved plan's date has come (due now). |
 | `sort` | `newest` \| `fit` \| `updated` \| `name` \| `status` \| `country` \| `source` \| `priority` |  | `newest` | The order, as on the Leads page. |
 | `direction` | `asc` \| `desc` or null |  |  | Default: the sort's natural order. |
 | `limit` | integer |  | `10` | How many to return (default 10, at most 100). |

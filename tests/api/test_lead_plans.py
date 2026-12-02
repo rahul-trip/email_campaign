@@ -123,3 +123,58 @@ def test_saving_a_plan_from_a_chat_is_refused_plainly(
     assert "read-only" in refusal(
         client, reader, "set_lead_plan", company_id=company_id, choice="skip"
     )
+
+
+# ------------------------------------------------------------------ plans due, the filter, triage
+
+
+def hot(app: FastAPI, ws: str, domain: str, fit: int = 92) -> str:
+    company_id = lead(app, ws, domain)
+    with app.state.container.uow(ws) as uow:
+        company = uow.companies.get(company_id)
+        uow.companies.update_fields(
+            company_id, {"fit_score": fit}, actor="system", expected_version=company.row_version
+        )
+        uow.commit()
+    return company_id
+
+
+def test_leads_are_filtered_by_plan_and_by_plans_that_are_due(app: FastAPI, ws: str) -> None:
+    api = sign_in(app, ADMIN, ws)
+    due, later, none, skip = (lead(app, ws, d) for d in ("due.com", "later.com", "none.com",
+                                                         "skip.com"))  # fmt: skip
+    for company_id, body in (
+        (due, {"choice": "wait", "until": "2020-01-01T00:00:00Z"}),
+        (later, {"choice": "wait", "until": "2099-01-01T00:00:00Z"}),
+        (skip, {"choice": "skip"}),
+    ):
+        assert api.put(f"/api/companies/{company_id}/plan", json=body).status_code == 200
+
+    def domains(query: str) -> set[str]:
+        return {r["domain"] for r in api.get(f"/api/companies?{query}").json()["items"]}
+
+    assert domains("plan=any") == {"due.com", "later.com", "skip.com"}
+    assert domains("plan=wait") == {"due.com", "later.com"}
+    assert domains("plan_due=true") == {"due.com"}
+    assert domains("plan=any&plan_due=false") == {"later.com", "skip.com"}
+    assert "none.com" in domains("") and none
+
+
+def test_the_web_triage_page_matches_the_chat_tool(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    first, second = hot(app, ws, "one.com", 95), hot(app, ws, "two.com", 85)
+    lead(app, ws, "cold.com")
+    api = sign_in(app, ADMIN, ws)
+    api.put(f"/api/companies/{second}/plan", json={"choice": "skip", "note": "not now"})
+    page = api.get("/api/triage/hot-leads")
+    assert page.status_code == 200, page.text
+    found = page.json()
+    assert [r["name"] for r in found["items"]] == ["one.com", "two.com"]
+    assert [r["n"] for r in found["items"]] == [1, 2]
+    skipped = found["items"][1]
+    assert skipped["kind"] == "skip" and skipped["do_it_at"] == f"/leads/{second}"
+    assert "not now" in skipped["your_plan"]
+    chat = call(client, token_for(app, ADMIN, ws), "triage_hot_leads")
+    assert [r["action"] for r in chat["items"]] == [r["action"] for r in found["items"]]
+    assert chat["counts"] == found["counts"] and first

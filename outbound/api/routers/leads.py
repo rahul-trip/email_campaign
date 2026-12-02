@@ -87,6 +87,9 @@ def companies(
     source: CompanySource | None = None,
     country: Annotated[str | None, Query(min_length=2, max_length=2)] = None,
     bucket: Bucket | None = None,
+    plan: Literal["any", "approve", "linkedin", "add_person", "retry", "wait", "skip"]
+    | None = None,
+    plan_due: bool | None = None,
     sort: Literal[
         "newest", "fit", "updated", "name", "status", "country", "source", "priority"
     ] = "newest",
@@ -106,6 +109,8 @@ def companies(
         source=source,
         country=country,
         bucket=bucket,
+        plan=plan,
+        plan_due=plan_due,
         sort=sort,
         direction=direction,
         limit=limit,
@@ -118,8 +123,8 @@ def companies(
     for company in items:
         row = CompanyRowOut.model_validate(company)
         row.has_linkedin = company.id in reachable
-        plan = plans.get(company.id)
-        row.plan = PlanOut.model_validate(plan) if plan else None
+        saved = plans.get(company.id)
+        row.plan = PlanOut.model_validate(saved) if saved else None
         found = summaries.get(company.id)
         if found is not None:
             row.summary = LeadSummaryOut.model_validate(found)

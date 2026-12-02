@@ -1512,6 +1512,18 @@ ACTIONS = (
     "Done",
 )
 
+# A short code per action, for the web page's colours and filters.
+ACTION_KINDS = {
+    "Approve the email": "approve",
+    "Fix the flagged email, then approve": "fix_flagged",
+    "Send the LinkedIn message": "linkedin",
+    "Add a person": "add_person",
+    "Retry": "retry",
+    "Wait": "wait",
+    "Skip (your plan)": "skip",
+    "Done": "done",
+}
+
 PLAN_LABELS = {
     "approve": "Approve the email",
     "linkedin": "Send the LinkedIn message",

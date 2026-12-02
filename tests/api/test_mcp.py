@@ -519,6 +519,7 @@ def test_a_token_can_act_unless_made_read_only(client: TestClient, app: FastAPI,
 # question. A new read route fails this test until it has a tool, or a reason it needs none.
 ROUTE_TOOLS: dict[str, str] = {
     "/api/companies": "search_leads",
+    "/api/triage/hot-leads": "triage_hot_leads",
     "/api/companies/{company_id}": "get_lead",
     "/api/companies/{company_id}/linkedin": "get_lead",
     "/api/companies/{company_id}/directory": "get_lead",

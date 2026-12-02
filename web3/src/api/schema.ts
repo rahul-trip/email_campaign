@@ -3451,6 +3451,29 @@ export interface paths {
         patch: operations["set_role_api_team_members__user_id__patch"];
         trace?: never;
     };
+    "/api/triage/hot-leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hot Leads
+         * @description Every hot lead, best fit first, with one next action (approve the email, fix a flagged
+         *     one, send the LinkedIn message, add a person, retry, wait, skip by the person's plan, done),
+         *     why, who to contact, what is ready, and the page where the action is done; and how many
+         *     have each action. The same rows the chat tool ``outbound_triage_hot_leads`` gives.
+         */
+        get: operations["hot_leads_api_triage_hot_leads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/usage": {
         parameters: {
             query?: never;
@@ -6513,6 +6536,60 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** TriageOut */
+        TriageOut: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Items */
+            items: components["schemas"]["TriageRowOut"][];
+        };
+        /**
+         * TriageRowOut
+         * @description One hot lead and the one thing to do next (``mcp.present.triage_row``).
+         */
+        TriageRowOut: {
+            /** Action */
+            action: string;
+            /** Contact */
+            contact?: string | null;
+            /** Do It At */
+            do_it_at?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Email Waiting */
+            email_waiting?: boolean | null;
+            /** Fit Score */
+            fit_score?: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "approve" | "fix_flagged" | "linkedin" | "add_person" | "retry" | "wait" | "skip" | "done";
+            /** Lead Url */
+            lead_url?: string | null;
+            /** Linkedin Id */
+            linkedin_id?: string | null;
+            /** Linkedin Ready */
+            linkedin_ready?: boolean | null;
+            /** Linkedin To */
+            linkedin_to?: string | null;
+            /** Message Id */
+            message_id?: string | null;
+            /** N */
+            n: number;
+            /** Name */
+            name?: string | null;
+            /** State */
+            state?: string | null;
+            /** Why */
+            why?: string | null;
+            /** Your Plan */
+            your_plan?: string | null;
+        };
         /** UsageOut */
         UsageOut: {
             /**
@@ -9249,6 +9326,8 @@ export interface operations {
                 source?: components["schemas"]["CompanySource"] | null;
                 country?: string | null;
                 bucket?: components["schemas"]["Bucket"] | null;
+                plan?: ("any" | "approve" | "linkedin" | "add_person" | "retry" | "wait" | "skip") | null;
+                plan_due?: boolean | null;
                 sort?: "newest" | "fit" | "updated" | "name" | "status" | "country" | "source" | "priority";
                 direction?: ("asc" | "desc") | null;
                 include?: "summary" | null;
@@ -13242,6 +13321,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hot_leads_api_triage_hot_leads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriageOut"];
                 };
             };
         };

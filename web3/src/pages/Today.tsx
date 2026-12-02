@@ -6,7 +6,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Filter, Flame, Play, Radar, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, CheckCircle2, ChevronLeft, ChevronRight, Filter, Flame, Play, Radar, Sparkles, TriangleAlert } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { describe as describeNotice } from "../app/Bell";
@@ -14,6 +14,7 @@ import { useCounts } from "../app/Shell";
 import { useCurrent } from "../app/session";
 import { cx } from "../lib/cx";
 import { ago, percent } from "../lib/format";
+import { planText } from "../lib/plan";
 import { describeHold } from "../lib/status";
 import { useSetup } from "../lib/setup";
 import { CopyNoteButton } from "../components/LinkedInDraft";
@@ -208,6 +209,7 @@ export function TodayPage() {
       <SectionGroup storageKey="today">
         <BehindTheScenes status={status} />
         <NeedsYou status={status} />
+        <PlansDue />
         <ActiveCampaign />
         <Sources />
         <Activity />
@@ -353,6 +355,46 @@ function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
           ))}
         </div>
       )}
+    </Section>
+  );
+}
+
+/** Leads whose saved plan's date has come ("wait until 3 Dec"): Outbound's reminder. */
+function PlansDue() {
+  const due = useQuery({
+    queryKey: ["companies", "plans-due"],
+    queryFn: () => ok(client.GET("/api/companies", { params: { query: { plan: "any", plan_due: true, sort: "updated", limit: 5 } } })),
+    refetchInterval: 60000,
+  });
+  const items = due.data?.items ?? [];
+  const total = due.data?.total ?? 0;
+  if (!total) return null;
+  return (
+    <Section
+      id="plans-due"
+      tour="plans-due"
+      icon={<CalendarClock className="size-5" />}
+      title="Plans due"
+      summary={`${total} lead${total === 1 ? "" : "s"} whose plan's date has come`}
+      chip={<Chip tone="attention">{total} due</Chip>}
+    >
+      <ul className="divide-y divide-line" data-testid="plans-due">
+        {items.map((lead) => (
+          <li key={lead.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+            <LeadIcon domain={lead.domain} name={lead.name ?? lead.domain} />
+            <div className="min-w-0 flex-1">
+              <Link to="/leads/$companyId" params={{ companyId: lead.id }} className="font-semibold text-ink hover:text-primary">
+                {lead.name ?? lead.domain}
+              </Link>
+              {lead.plan && <div className="text-small text-ink-2">{planText(lead.plan)}</div>}
+            </div>
+            {lead.plan?.until && <span className="text-small text-muted">due {ago(lead.plan.until)}</span>}
+          </li>
+        ))}
+      </ul>
+      <Link to="/leads" search={{ plan: "due" }} className="mt-2 inline-flex items-center gap-1 text-small font-semibold text-primary hover:underline">
+        {total > items.length ? `See all ${total}` : "Open in Leads"} <ArrowRight className="size-3.5" aria-hidden />
+      </Link>
     </Section>
   );
 }

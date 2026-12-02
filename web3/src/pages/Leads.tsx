@@ -13,7 +13,7 @@ import { isViewing, useCurrent } from "../app/session";
 import type { LeadsSearch } from "../router";
 import { cx } from "../lib/cx";
 import { ago, credits, plainError, when } from "../lib/format";
-import { planLabel } from "../lib/plan";
+import { PLAN_CHOICES, PLAN_LABELS, planLabel } from "../lib/plan";
 import { HOLD_REASONS, LEAD_STATUSES, STAGES, companyStatus, describe, describeHold, emailStatus, leadStatus, stagesDone } from "../lib/status";
 import { Button, buttonClass, Card, Chip, Empty, Mono, PageHeader, Problem, Select, Skeleton } from "../ui/core";
 import { FindPeopleDialog } from "../ui/FindPeople";
@@ -23,6 +23,7 @@ import { FitRing } from "../ui/viz";
 const PAGE_SIZE = 25;
 type Status = Schemas["CompanyOut"]["status"];
 type Bucket = Schemas["CompanyOut"]["bucket"];
+type PlanFilter = "any" | Schemas["PlanOut"]["choice"];
 type Hold = NonNullable<Schemas["CompanyOut"]["hold_reason"]>;
 type Source = "discovery" | "manual" | "import" | "referral";
 
@@ -86,6 +87,8 @@ export function LeadsPage() {
               source: search.source as Source | undefined,
               country: search.country,
               min_fit: search.fit,
+              plan: search.plan === "due" ? "any" : (search.plan as PlanFilter | undefined),
+              plan_due: search.plan === "due" ? true : undefined,
               sort: (search.sort as SortKey | undefined) ?? "newest",
               direction: search.dir,
               include: "summary",
@@ -105,9 +108,9 @@ export function LeadsPage() {
   const total = leads.data?.total ?? 0;
   const items = leads.data?.items ?? [];
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const advancedCount = [search.hold, search.source, search.fit, search.country].filter(Boolean).length;
+  const advancedCount = [search.hold, search.source, search.fit, search.country, search.plan].filter(Boolean).length;
   const [moreOpen, setMore] = useState(advancedCount > 0);
-  const filtered = Boolean(search.q || search.bucket || search.status || search.hold || search.view || search.source || search.country || search.fit);
+  const filtered = Boolean(search.q || search.bucket || search.status || search.hold || search.view || search.source || search.country || search.fit || search.plan);
   const activeView = VIEWS.find((v) => Object.entries(v.filters).every(([k, val]) => search[k as keyof LeadsSearch] === val) && (v.key !== "all" || !filtered))?.key;
   const by = status.data?.by_status ?? {};
   const sortNow = (search.sort as SortKey | undefined) ?? "newest";
@@ -248,6 +251,16 @@ export function LeadsPage() {
             {[60, 70, 80, 90].map((n) => (
               <option key={n} value={n}>
                 Fit {n}+
+              </option>
+            ))}
+          </Select>
+          <Select aria-label="Plan" value={search.plan ?? ""} onChange={(e) => set({ plan: e.target.value || undefined })} className="w-full sm:w-auto">
+            <option value="">Any or no plan</option>
+            <option value="any">Has a plan</option>
+            <option value="due">Plan due now</option>
+            {PLAN_CHOICES.map((c) => (
+              <option key={c} value={c}>
+                Plan: {PLAN_LABELS[c]}
               </option>
             ))}
           </Select>

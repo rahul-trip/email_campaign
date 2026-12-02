@@ -44,6 +44,7 @@ from outbound.api.routers import (
     setup,
     targets,
     team,
+    triage,
     usage,
     webhook,
 )
@@ -170,6 +171,7 @@ def create_app(
         review,
         leads,
         linkedin,
+        triage,
         runs,
         settings,
         privacy,
