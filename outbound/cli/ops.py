@@ -225,6 +225,13 @@ def register(app: typer.Typer) -> None:
                 " works-here); shown by `review show`.",
             ),
         ] = False,
+        acknowledge_flag: Annotated[
+            bool,
+            typer.Option(
+                "--acknowledge-flag",
+                help="Confirm you read what the copy checker flagged (shown by `review show`).",
+            ),
+        ] = False,
         workspace: WorkspaceName = defaults.DEFAULT_WORKSPACE_NAME,
         database_url: DatabaseUrl = None,
     ) -> None:
@@ -233,7 +240,10 @@ def register(app: typer.Typer) -> None:
         body = edit.read_text() if edit else None
         message = _guard(
             lambda: service.approve(
-                service.resolve(ref), edited_body=body, acknowledge_skips=acknowledge_skips
+                service.resolve(ref),
+                edited_body=body,
+                acknowledge_skips=acknowledge_skips,
+                acknowledge_flag=acknowledge_flag,
             )
         )
         suffix = " with your edit" if message.final_body is not None else ""

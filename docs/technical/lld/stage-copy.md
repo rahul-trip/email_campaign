@@ -83,9 +83,14 @@ flowchart LR
   - research, answers and the operator's notes;
   - up to `few_shot_examples` (default 5) recent operator edits in the same campaign, as before and after pairs (`MessageRepository.edited_examples`: final body set, edit distance above 0, newest first);
   - the feedback from the last round.
-- **The critic** runs the deterministic `lint` first, measuring the body without the footer. Only a draft that passes is shown to a model, for one question: is the hook really about this company?
-- **Cost:** a good first draft costs one writer call and one check. The worst case is 3 writer calls and 3 checks. A failing lint costs no check call. Model calls are not cached ([metering](metering.md#cache)).
-- **A draft that never passes** is returned with its lint issues (plus a `specificity` issue if the critic objected). It becomes `copy_ready` flagged, so the reasons show on the Review screen.
+- **The critic** runs the deterministic `lint` first, measuring the body without the footer, then two source checks in code ([ADR 0042](../adr/0042-emails-open-with-the-companys-own-facts.md)):
+  - `source_issues`: `based_on` must be one of the company's own `news_items` (industry background, `triggers`, is never a source), and when there is company news the email must open with it.
+  - `opener_issues` (`check_opening`, with `domain/opener.py::borrowed_names`): the opening sentence must not name a company that only the industry background or another lead's corrected email mentions, and the lead's own research does not (rule `borrowed_opener`).
+  Only a draft that passes is shown to a model, for the two questions code cannot answer: is every fact supported, and does it read like a person wrote it. The critic is given the url the writer opened with and the lead's notes. A reply that does not answer both questions is not a pass. On the last attempt a draft that failed the cheap checks is judged by the model too (`_judge`), so no draft is saved unchecked.
+- **What the writer may open with:** news about the company (`news_items`), else a fact from its own site. The research notes label `triggers` "Industry background (about their market, not about them; never open with it)", and the corrected emails from other leads are given as "copy the voice only, no company, news or number from them".
+- **Cost:** a good first draft costs one writer call and one check. The worst case is 3 writer calls and 1 check on the last one (the model is not asked about a draft that will be rewritten). A failing lint costs no check call except on the last attempt. Model calls are not cached ([metering](metering.md#cache)).
+- **A draft that never passes** is returned with its lint issues (plus a `grounded` or `human` issue if the critic objected). It becomes `copy_ready` flagged, so the reasons show on the Review screen. A flagged draft is never approved automatically (`services/autoapprove.py`), and a person approves it only after reading the flag (`ReviewService.approve`, `acknowledge_flag`), unless they edit it.
+- **Emails already waiting** when the rule arrived are checked by `scripts/flag_borrowed_openers.py` (`recheck`, `MessageRepository.add_flag`): it adds the `borrowed_opener` issue and the flag, changes nothing else and spends no credits.
 
 ### What the stage writes
 

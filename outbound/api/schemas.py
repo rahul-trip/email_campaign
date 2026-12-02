@@ -619,6 +619,7 @@ class ApproveIn(In):
     edited_body: str | None = None
     row_version: int | None = None
     acknowledge_skips: bool = False  # required when the email relies on skipped checks
+    acknowledge_flag: bool = False  # required when the checker flagged it (unless edited)
 
 
 class ReviseIn(In):

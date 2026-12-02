@@ -3588,6 +3588,11 @@ export interface components {
         /** ApproveIn */
         ApproveIn: {
             /**
+             * Acknowledge Flag
+             * @default false
+             */
+            acknowledge_flag?: boolean;
+            /**
              * Acknowledge Skips
              * @default false
              */
