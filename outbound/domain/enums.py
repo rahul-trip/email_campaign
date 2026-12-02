@@ -46,6 +46,18 @@ class FailureKind(StrEnum):
     NO_EMAIL = "no_email"  # people were found, but no address could be proven
 
 
+class PlanChoice(StrEnum):
+    """What a person decided to do next with a lead (``lead_plans``). It is a note to
+    themselves and their team: the engine works the same whatever it says."""
+
+    APPROVE = "approve"  # approve its email
+    LINKEDIN = "linkedin"  # send the LinkedIn message
+    ADD_PERSON = "add_person"  # find or add the right person
+    RETRY = "retry"  # retry it (when credits allow)
+    WAIT = "wait"  # wait for something (an answer, a date)
+    SKIP = "skip"  # leave it, for now or for good
+
+
 class LinkedInState(StrEnum):
     DRAFTED = "drafted"  # written, waiting for the operator to copy it into LinkedIn
     SENT = "sent"  # the operator says they sent it (nothing is ever sent from here)

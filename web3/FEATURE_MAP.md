@@ -13,7 +13,8 @@ Public (no sidebar)        Sign in · Forgot / reset password · Invitation acce
                            · Remove my data · Workspace picker / create · Join request
 Onboarding (no sidebar)    /w/{slug}/onboarding — 5 steps + "what Outbound does for you" panel
 Workspace app  /w/{slug}
-  Work        Today · Emails ready (badge) · LinkedIn ready (badge) · Failed leads (badge)
+  Work        Today · Emails ready (badge) · LinkedIn ready (badge) · Hot leads: what to do
+              · Failed leads (badge)
   Leads       Leads · Add leads · Discovery runs · Campaigns
   Workspace   Reports · Policies & privacy · Settings
   Everywhere  ⌘K command palette · notifications bell · credits meter · theme (light/dark/system)
@@ -54,6 +55,10 @@ Admin console  /admin — Overview · Customers · Users · Plans · Settings ·
 | Find more people by role, with email, LinkedIn, both or neither | `POST companies/{id}/find-people`, `POST companies/find-people` | Lead page (People) · Leads page (the leads shown) |
 | Lead detail: status, next actions, edit fields | `companies/{id}` GET/PATCH | Lead detail header + inline edit (manual fields marked) |
 | Research again / requalify | `research-again`, `requalify` | Lead detail actions |
+| Your plan for a lead (approve, LinkedIn, add a person, retry, wait, skip; note, until date) — ADR 0041 | `PUT companies/{id}/plan`; `plan` on `companies/{id}` and `companies` | Lead detail ("Your plan", under the status row) · plan tag on Leads and Failed leads rows · Activity ("Plan saved") |
+| Plans due (a saved plan whose "until" date has come) | `companies?plan=any&plan_due=true` | Today → "Plans due" section (up to 5, "See all" → Leads filtered) |
+| Filter leads by plan | `companies?plan=…&plan_due=…` | Leads → Filters → "Plan" (Has a plan · Plan due now · each choice; `?plan=` in the address) |
+| Hot-lead triage: one next action per hot lead | `triage/hot-leads` | Hot leads: what to do (`/triage`, sidebar under Work, ⌘K) |
 | Qualification breakdown | `companies/{id}` | Lead detail "Why this lead" card |
 | People: add, confirm, not here, remove, edit | `people`, `contacts/{id}*` | Lead detail People card |
 | Change recipient, check people | `change-recipient`, `check-people` | Lead detail People card |

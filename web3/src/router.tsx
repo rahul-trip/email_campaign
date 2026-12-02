@@ -5,7 +5,7 @@ import { TodayPage } from "./pages/Today";
 export const SETTINGS_TABS = ["setup", "profile", "mailboxes", "limits", "plan", "team", "integrations", "account"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 export type LinkedInSearch = { state?: "drafted" | "sent" | "skipped"; q?: string; hot?: boolean; email?: "none" | "has"; fit?: number; country?: string; sort?: "fit" | "newest" | "company"; dir?: "asc" | "desc" };
-export type LeadsSearch = { q?: string; status?: string; hold?: string; page?: number; view?: string; bucket?: string; sort?: string; dir?: "asc" | "desc"; source?: string; country?: string; fit?: number };
+export type LeadsSearch = { q?: string; status?: string; hold?: string; page?: number; view?: string; bucket?: string; sort?: string; dir?: "asc" | "desc"; source?: string; country?: string; fit?: number; plan?: string };
 
 const root = createRootRoute({
   notFoundComponent: () => (
@@ -42,6 +42,7 @@ const leads = createRoute({
     source: text(s.source),
     country: text(s.country),
     fit: Number(s.fit) > 0 ? Math.min(100, Math.floor(Number(s.fit))) : undefined,
+    plan: text(s.plan),
     page: Number(s.page) > 1 ? Math.floor(Number(s.page)) : undefined,
   }),
 });
@@ -102,6 +103,7 @@ const routeTree = root.addChildren([
   lead,
   journey,
   linkedin,
+  page("/triage", lazy(() => import("./pages/Triage"), "TriagePage")),
   page("/targets", lazy(() => import("./pages/Targets"), "TargetsPage")),
   page("/runs", lazy(() => import("./pages/Runs"), "RunsPage")),
   page("/runs/$runId", lazy(() => import("./pages/RunDetail"), "RunDetailPage")),

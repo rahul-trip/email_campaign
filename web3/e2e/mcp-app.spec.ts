@@ -334,3 +334,23 @@ test("a lead a retry cannot fix says so", async ({ page }) => {
   const app = await open(page, "outbound_search_leads", { items: [LEAD(1, { state: "No decision-maker found", why: "No decision-maker could be found.", next_step: "Add a person you know on the lead page.", retry_helps: false })], total: 1, offset: 0, limit: 10, next_offset: null });
   await expect(app.getByText("A retry alone won't help")).toBeVisible();
 });
+
+test("hot-lead triage counts each next action and opens where it is done", async ({ page }) => {
+  const rows = [
+    { n: 1, id: "c1", name: "Zep AI", fit_score: 100, action: "Approve the email", why: "“A thought” waits in Review.", contact: "Ian Smith", email: "Proven", email_waiting: true, message_id: "m1", do_it_at: "https://app.example/w/acme/review?message=m1", lead_url: "https://app.example/w/acme/leads/c1" },
+    { n: 2, id: "c2", name: "Hatchet", fit_score: 97, action: "Send the LinkedIn message", why: "A note to Alex is ready to paste.", linkedin_ready: true, linkedin_to: "Alex", linkedin_id: "l2", do_it_at: "https://app.example/w/acme/leads/c2", lead_url: "https://app.example/w/acme/leads/c2" },
+    { n: 3, id: "c3", name: "maritime", fit_score: 83, action: "Add a person", why: "The people found could not be confirmed.", do_it_at: "https://app.example/w/acme/leads/c3", lead_url: "https://app.example/w/acme/leads/c3" },
+  ];
+  const app = await open(page, "outbound_triage_hot_leads", {
+    items: rows, total: 3, offset: 0, limit: 10, next_offset: null,
+    counts: { "Approve the email": 1, "Send the LinkedIn message": 1, "Add a person": 1 },
+    follow_ups: ["Why did maritime stop?"],
+  });
+  await expect(app.getByText("Approve the email 1", { exact: true })).toBeVisible();
+  await expect(app.getByText("Send the LinkedIn message 1", { exact: true })).toBeVisible();
+  await expect(app.getByText("Zep AI")).toBeVisible();
+  await expect(app.getByText("The people found could not be confirmed.")).toBeVisible();
+  await expect(app.getByRole("button", { name: "Why did maritime stop?" })).toBeVisible();
+  await app.getByRole("button", { name: "Approve the email" }).click();
+  await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/review?message=m1" } });
+});

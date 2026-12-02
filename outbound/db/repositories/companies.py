@@ -8,7 +8,7 @@ from typing import Any
 
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 
-from outbound.db.models import CampaignRow, CompanyRow, LinkedInMessageRow
+from outbound.db.models import CampaignRow, CompanyRow, LeadPlanRow, LinkedInMessageRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
 from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
@@ -272,17 +272,33 @@ class CompanyRepository(ScopedRepository):
         source: CompanySource | None = None,
         country: str | None = None,
         bucket: Bucket | None = None,
+        plan: str | None = None,
+        plan_due: bool | None = None,
         sort: str = "newest",
         direction: str | None = None,
         limit: int = 50,
         offset: int = 0,
+        now: datetime | None = None,
     ) -> tuple[list[Company], int]:
         """A page of companies and how many match in all. ``sort`` names a column (``newest`` is
         the date added; also ``fit``, ``updated``, ``name``, ``status``, ``country``, ``source``,
         ``priority``); ``direction`` is ``asc`` or ``desc``, else the column's natural order
         (newest, best fit and latest change first; names and the rest A to Z). Empty values go
-        last either way."""
+        last either way. ``plan`` keeps leads with a person's plan (``any``) or one choice;
+        ``plan_due`` keeps those whose plan's date has come (true) or is still to come or has
+        none (false)."""
         filters = [CompanyRow.workspace_id == self._workspace_id]
+        if plan is not None or plan_due is not None:
+            planned = select(LeadPlanRow.id).where(
+                LeadPlanRow.workspace_id == self._workspace_id,
+                LeadPlanRow.company_id == CompanyRow.id,
+            )
+            if plan and plan != "any":
+                planned = planned.where(LeadPlanRow.choice == plan)
+            if plan_due is not None:
+                due = LeadPlanRow.until <= (now or utcnow())
+                planned = planned.where(due if plan_due else ~due | LeadPlanRow.until.is_(None))
+            filters.append(planned.exists())
         if min_fit is not None:
             filters.append(CompanyRow.fit_score >= min_fit)
         if hot is not None:

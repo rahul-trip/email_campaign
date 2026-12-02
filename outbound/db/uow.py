@@ -34,6 +34,7 @@ from outbound.db.repositories.imports import ImportRepository
 from outbound.db.repositories.linkedin import LinkedInRepository
 from outbound.db.repositories.messages import InboundRepository, MessageRepository
 from outbound.db.repositories.plans import PlatformSettingsRepository, UsageRepository
+from outbound.db.repositories.plans_lead import LeadPlanRepository
 from outbound.db.repositories.policies import CountryPolicyRepository
 from outbound.db.repositories.reports import ReportRepository
 from outbound.db.repositories.suppressions import SuppressionRepository
@@ -76,6 +77,7 @@ class UnitOfWork:
         self.consents = ConsentRepository(*args)
         self.messages = MessageRepository(*args)
         self.linkedin = LinkedInRepository(*args)
+        self.lead_plans = LeadPlanRepository(*args)
         self.inbound = InboundRepository(*args)
         self.directory = DirectoryRepository(self.session, self.workspace_id)
         self.imports = ImportRepository(*args)

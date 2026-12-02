@@ -158,7 +158,7 @@ def tries(row: dict[str, Any]) -> str | None:
     return f"{min(row.get('attempts') or 0, allowed)} of {allowed}"
 
 
-NO_CREDITS = " A retry now would only wait: no AI credits are left until they renew."
+NO_CREDITS = " (Not until AI credits renew: none are left now, so a retry would only wait.)"
 
 
 def outcome(row: dict[str, Any], now: datetime, credits_left: int | None = None) -> dict[str, Any]:
@@ -213,7 +213,7 @@ def outcome(row: dict[str, Any], now: datetime, credits_left: int | None = None)
             "Nothing is wrong with the lead. It can be retried once the provider's limit "
             "resets (no reset date is known), after asking the person."
             if _vendor_limit(raw)
-            else "It can be retried, after asking the person, or opened in the web app."
+            else "A retry can fix it, after asking the person, or open it in the web app."
         )
         if credits_left == 0:
             fix += NO_CREDITS
@@ -259,6 +259,7 @@ def lead_row(row: dict[str, Any], now: datetime, credits_left: int | None = None
         "contact": f"{contact}, {title}" if contact and title else contact,
         "email": EMAIL_STATES.get(summary.get("email_status") or ""),
         "linkedin_ready": row.get("has_linkedin") or None,
+        "your_plan": plan_text(row.get("plan")),
         "country": row.get("country_code"),
         "web_url": row.get("web_url"),
     }
@@ -389,11 +390,17 @@ def candidate_row(row: dict[str, Any]) -> dict[str, Any]:
     reason = row.get("reason") or ""
     if reason == "fits; the run had found enough":
         reason = ""
+    decision = VERDICTS.get(row.get("verdict") or "", row.get("verdict"))
+    if row.get("lead_status") == "disqualified":
+        fit = row.get("lead_fit")
+        decision = "Added, then did not fit after research" + (
+            f" (fit {fit})" if fit is not None else ""
+        )
     found = {
         "id": row.get("id"),
         "name": row.get("name"),
         "domain": row.get("domain"),
-        "decision": VERDICTS.get(row.get("verdict") or "", row.get("verdict")),
+        "decision": decision,
         "why": reason or None,
         "score": row.get("screen_score"),
         "found_in": [SOURCES.get(s, s.replace("_", " ")) for s in row.get("sources") or []] or None,
@@ -565,6 +572,7 @@ def lead_detail(
         "emails": emails or None,
         "linkedin": [linkedin_row({"item": i}) for i in linkedin] or None,
         "notes": notes or None,
+        "your_plan": plan_text(lead.get("plan")),
     }
     return {k: v for k, v in found.items() if v is not None}
 
@@ -598,6 +606,12 @@ def _event_text(event: dict[str, Any]) -> str:
         reason = data.get("reason")
         words = f"{STATUSES.get(before or '', before)} → {STATUSES.get(to or '', to)}"
         return f"{words} ({clause(reason)})" if reason else words
+    if kind == "lead_plan_set":
+        said = PLAN_LABELS.get(str(data.get("choice")), str(data.get("choice")))
+        until = f" until {str(data['until'])[:10]}" if data.get("until") else ""
+        return f"Plan saved: {said}{until}"
+    if kind == "lead_plan_cleared":
+        return "Plan cleared"
     detail = data.get("reason") or data.get("detail")
     label = kind.replace("_", " ").capitalize()
     return f"{label}: {clause(str(detail))}" if detail else label
@@ -658,6 +672,14 @@ def plain_note(text: str | None) -> str | None:
     )
 
 
+_LINK = re.compile(r"\(?https?://\S+\)?")
+
+
+def no_links(text: str) -> str:
+    """A fact without raw web links (tracking redirects and the like); the lead page has them."""
+    return " ".join(_LINK.sub("", text).split()).strip(" ,;|")
+
+
 def _plain_summary(text: str | None) -> str | None:
     if not text:
         return None
@@ -690,9 +712,11 @@ def activity(
                     "at": stage.get("reached_at"),
                     "summary": _plain_summary(stage.get("summary")),
                     "facts": {
-                        f["label"]: f["value"]
+                        f["label"]: no_links(f["value"])
                         for f in stage.get("facts") or []
-                        if "switched off" not in f["value"] and f["label"] not in QUIET_FACTS
+                        if "switched off" not in f["value"]
+                        and f["label"] not in QUIET_FACTS
+                        and no_links(f["value"])
                     }
                     or None,
                     "searches": {
@@ -706,8 +730,18 @@ def activity(
                 if v is not None
             }
         )
+    found_by_engine = lead.get("source") == "discovery"
     lines = _fold(
-        [{"at": e.get("at"), "what": _event_text(e), "by": actor(e.get("actor"))} for e in timeline]
+        [
+            {
+                "at": e.get("at"),
+                "what": _event_text(e),
+                "by": "the engine"
+                if found_by_engine and e.get("type") == "created"
+                else actor(e.get("actor")),
+            }
+            for e in timeline
+        ]
     )
     origin = journey.get("origin") or {}
     found = {
@@ -729,9 +763,9 @@ def activity(
 
 RUN_STEPS = {
     "research": "researched",
-    "gate": "qualified",
-    "contacts": "people found",
-    "email": "email found",
+    "gate": "judged for fit",
+    "contacts": "searched for people",
+    "email": "through the email step",
     "copy": "email written",
     "deliver": "put in the mailbox",
 }
@@ -761,7 +795,7 @@ def run_outcome(counts: dict[str, Any] | None) -> tuple[str | None, int]:
         stopped += tally.get("failed") or 0
     waiting = sum((counts.get(s) or {}).get("waiting") or 0 for s in RUN_STEPS)
     if waiting:
-        parts.append(f"{waiting} waiting")
+        parts.append(f"{waiting} waiting for AI credits")
     if stopped:
         parts.append(f"{stopped} stopped")
     return ("; ".join(parts) or "Nothing to do") + ".", stopped
@@ -841,6 +875,7 @@ PROVIDERS = {
     "companies_house": "Companies House",
     "yc_directory": "Y Combinator directory",
     "directory": "Verified lead directory (free)",
+    "zerobounce": "Email finder and checker",
     "openai_compatible": "AI research and writing",
     "llm": "AI research and writing",
     **dict.fromkeys(
@@ -848,8 +883,7 @@ PROVIDERS = {
         "Email finder",
     ),
     **dict.fromkeys(
-        ("zerobounce", "myemailverifier", "orbisearch", "millionverifier", "bounceban",
-         "scrubby"),
+        ("myemailverifier", "orbisearch", "millionverifier", "bounceban", "scrubby"),
         "Email checker",
     ),
 }  # fmt: skip
@@ -1180,7 +1214,35 @@ def draft(found: dict[str, Any]) -> dict[str, Any]:
         for s in item.get("skips") or []
         if s.get("text") and not any(q in s["text"] for q in _QUIET_SKIPS)
     ]
-    plain["item"] = {k: v for k, v in plain["item"].items() if k != "skips"}
+    company = item.get("company") or {}
+    contact = item.get("contact") or {}
+    address = next(
+        (e for e in contact.get("emails") or [] if e.get("is_primary")),
+        (contact.get("emails") or [None])[0],
+    )
+    title = contact.get("title")
+    if title and company.get("name") and title.strip().lower() == company["name"].lower():
+        title = None
+    plain["item"] = {
+        k: v
+        for k, v in {
+            "message": {
+                k: v
+                for k, v in (plain["item"].get("message") or {}).items()
+                if k in ("id", "subject", "generated_body", "final_body", "state", "step",
+                         "created_at", "sent_at")
+            },
+            "company": {k: company.get(k) for k in ("id", "name", "domain", "fit_score", "hot")},
+            "to": {
+                "name": contact.get("full_name"),
+                "title": title,
+                "linkedin": contact.get("linkedin_url"),
+                "address": EMAIL_STATES.get(address.get("status") or "") if address else None,
+            },
+            "flagged": item.get("flagged") or None,
+        }.items()
+        if v is not None
+    }  # fmt: skip
     if notes:
         plain["item"]["notes"] = notes
     if item.get("flagged"):
@@ -1201,16 +1263,23 @@ def candidate_summary(rows: list[dict[str, Any]]) -> str | None:
     for row in rows:
         label = VERDICTS.get(row.get("verdict") or "", row.get("verdict") or "")
         counts[label] = counts.get(label, 0) + 1
+        if row.get("lead_status") == "disqualified":
+            label = "added, then did not fit after research"
+            counts[VERDICTS.get(row.get("verdict") or "", "")] -= 1
+            counts[label] = counts.get(label, 0) + 1
         if row.get("verdict") in REJECTING and row.get("reason"):
             reason = str(row["reason"]).strip().rstrip(".")
             reasons[reason] = reasons.get(reason, 0) + 1
-    said = "; ".join(f"{n} {label.lower()}" for label, n in counts.items())
+    said = "; ".join(f"{n} {label.lower()}" for label, n in counts.items() if n)
     top = sorted(reasons.items(), key=lambda r: -r[1])[:3]
     if top:
         said += ". Commonest reasons for not fitting: " + "; ".join(
             f"{reason} ({n})" for reason, n in top
         )
-    return said + "."
+    return (
+        said + ". The screen is a quick read of each description; research then scores the "
+        "lead against the campaign's minimum, so a company kept by the screen can still not fit."
+    )
 
 
 # ------------------------------------------------------------------ follow-up questions
@@ -1237,8 +1306,8 @@ def follow_ups(tool: str, answer: dict[str, Any], asked: dict[str, Any]) -> list
     said: list[str] = []
     if tool == "get_briefing":
         counts = answer.get("counts") or {}
-        if counts.get("to_approve"):
-            said.append("Show me the hot emails waiting for approval")
+        if counts.get("to_approve_hot") or counts.get("to_approve"):
+            said.append("Go through my hot leads, one action each")
         group = (answer.get("decisions_by_reason") or [{}])[0]
         if group.get("examples"):
             said.append(f"Why did {group['examples'][0]} stop?")
@@ -1246,6 +1315,13 @@ def follow_ups(tool: str, answer: dict[str, Any], asked: dict[str, Any]) -> list
             said.append("Which LinkedIn messages should I send today, one per company?")
         if (answer.get("credits") or {}).get("left") == 0:
             said.append("What is waiting for AI credits?")
+    elif tool == "triage_hot_leads":
+        first = items[0] if items else {}
+        if first.get("name"):
+            said.append(f"Tell me more about {first['name']}")
+        if not asked.get("action") and (answer.get("counts") or {}).get("Approve the email"):
+            said.append("Only the ones whose email I can approve")
+        said += _more(answer)
     elif tool == "get_overview":
         said += ["What needs me today?", "Show the leads that need a decision",
                  "How many AI credits are left?"]  # fmt: skip
@@ -1268,7 +1344,7 @@ def follow_ups(tool: str, answer: dict[str, Any], asked: dict[str, Any]) -> list
     elif tool == "get_lead_activity":
         name = answer.get("company") or "this lead"
         if answer.get("retry_helps") and "Stopped" in str(answer.get("state", "")):
-            said.append(f"Retry {name}")
+            said.append(f"What would a retry of {name} do?")
         elif answer.get("retry_helps") is False:
             said.append(f"How do I add a person I know at {name}?")
         said.append(f"Tell me about {name}")
@@ -1305,11 +1381,249 @@ def follow_ups(tool: str, answer: dict[str, Any], asked: dict[str, Any]) -> list
             "sources": ["What will the next discovery run search?", "Show the funnel"],
         }.get(str(kind), ["What needs me today?"])
     elif tool in ("update_sender_profile", "update_campaign", "create_campaign"):
-        if answer.get("saved") is False:
-            said.append("Yes, save these changes")
+        # Never a one-tap yes: a change is said in the person's own words.
         said.append("Show the campaign and its brief")
     elif tool == "add_targets" and answer.get("checked_only"):
-        said.append("Yes, add them")
+        said += ["How many AI credits are left?", "Which leads are already in the workspace?"]
     elif tool == "list_notifications":
         said.append("What needs me today?")
     return said[:3]
+
+
+OPERATIONS = {
+    "find": "Email finder",
+    "verify": "Email checker",
+    "resolve": "Email checker",
+    "search": "Web search",
+    "extract": "Page reading",
+    "complete": "AI research and writing",
+    "lookup": "Company registry",
+}
+
+
+def call_row(row: dict[str, Any]) -> dict[str, Any]:
+    """A group of a run's calls, by the job done, not the vendor."""
+    job = OPERATIONS.get(str(row.get("operation")), provider(str(row.get("provider"))))
+    found = {
+        "service": job,
+        "calls": row.get("calls"),
+        "found": row.get("found"),
+        "found_nothing": row.get("nothing") or None,
+        "failed": row.get("errors") or None,
+        "reused_free": row.get("reused") or None,
+        "ai_credits": round((row.get("credits_milli") or 0) / 1000, 1),
+    }
+    return {k: v for k, v in found.items() if v is not None}
+
+
+PERSONAL = frozenset(
+    {"contact_info", "postal_address", "registration_details", "legal_name", "phone",
+     "email", "personal_email", "address"}
+)  # fmt: skip
+
+
+def sender_profile(raw: dict[str, Any]) -> dict[str, Any]:
+    """Who the emails are from, without the sender's own contact details and address (they
+    are in the web app, and in each email's footer)."""
+    kept = {k: v for k, v in raw.items() if k not in PERSONAL}
+    hidden = sorted(k for k in raw if k in PERSONAL and raw.get(k))
+    if hidden:
+        kept["contact_details"] = (
+            "Set (" + ", ".join(h.replace("_", " ") for h in hidden) + "); shown in the web app "
+            "and in each email's footer, not here."
+        )
+    return kept
+
+
+def money_blockers(credits_raw: dict[str, Any], renews: str | None) -> list[str]:
+    left = credits_left(credits_raw)
+    if left == 0:
+        day = (renews or "")[:10]
+        return [
+            "No AI credits are left"
+            + (f" until {day}" if day else "")
+            + ": research, finding addresses and writing wait; approving and LinkedIn do not."
+        ]
+    return []
+
+
+def country_blocker(settings: dict[str, Any]) -> list[str]:
+    if settings.get("country_policy_enabled") is False:
+        return [
+            "Country rules are switched off: emails are not checked against each country's "
+            "rules before they are drafted (Compliance page)."
+        ]
+    return []
+
+
+def stale(kind: str, at: datetime, now: datetime) -> bool:
+    """A count-type notice older than a day is history, not the state now."""
+    return kind in ("needs_attention", "drafts_ready", "discovery_paused", "account") and (
+        (now - at).total_seconds() > 86_400
+    )
+
+
+def leads_now(leads: list[dict[str, Any]]) -> str | None:
+    """Where a run's leads stand now, counted by state: the run's step counts say what it did,
+    this says where that left them."""
+    counts: dict[str, int] = {}
+    for lead in leads:
+        label = STATUSES.get(str(lead.get("status")), str(lead.get("status")))
+        counts[label] = counts.get(label, 0) + 1
+    if not counts:
+        return None
+    return (
+        "; ".join(
+            f"{n} {label.lower()}" for label, n in sorted(counts.items(), key=lambda c: -c[1])
+        )
+        + "."
+    )
+
+
+def on_renewal(usage: dict[str, Any]) -> str:
+    """What renewing does: the monthly allowance starts again; grants keep their own dates."""
+    monthly = (usage.get("credits") or {}).get("monthly")
+    grants = [g for g in usage.get("grants") or [] if not g.get("revoked_at")]
+    said = (
+        f"The plan's {monthly} monthly AI credits start again"
+        if monthly is not None
+        else "The monthly allowance starts again"
+    ) + "; leads waiting for credits go on by themselves."
+    if grants:
+        ends = sorted(g["expires_at"][:10] for g in grants if g.get("expires_at"))
+        total = sum(int(g.get("amount") or 0) for g in grants)
+        said += f" Granted credits ({total}) are not part of the monthly allowance" + (
+            f"; they expire on {ends[0]}." if ends else " and do not expire."
+        )
+    return said
+
+
+# ------------------------------------------------------------------ hot-lead triage
+
+# The next action for a hot lead, most useful first; the order the summary lists them in.
+ACTIONS = (
+    "Approve the email",
+    "Fix the flagged email, then approve",
+    "Send the LinkedIn message",
+    "Add a person",
+    "Retry",
+    "Wait",
+    "Skip (your plan)",
+    "Done",
+)
+
+# A short code per action, for the web page's colours and filters.
+ACTION_KINDS = {
+    "Approve the email": "approve",
+    "Fix the flagged email, then approve": "fix_flagged",
+    "Send the LinkedIn message": "linkedin",
+    "Add a person": "add_person",
+    "Retry": "retry",
+    "Wait": "wait",
+    "Skip (your plan)": "skip",
+    "Done": "done",
+}
+
+PLAN_LABELS = {
+    "approve": "Approve the email",
+    "linkedin": "Send the LinkedIn message",
+    "add_person": "Add a person",
+    "retry": "Retry",
+    "wait": "Wait",
+    "skip": "Skip",
+}
+
+
+def plan_text(plan: dict[str, Any] | None) -> str | None:
+    """A person's plan for a lead in one line: "Skip until 2027-03-01: call back in March"."""
+    if not plan:
+        return None
+    said = PLAN_LABELS.get(str(plan.get("choice")), str(plan.get("choice")))
+    if plan.get("until"):
+        said += f" until {str(plan['until'])[:10]}"
+    if plan.get("note"):
+        said += f": {plan['note']}"
+    return said
+
+
+def _plan_holds(plan: dict[str, Any] | None, now: datetime) -> str | None:
+    """The triage action a plan sets: skip, or wait while its date is still to come."""
+    if not plan:
+        return None
+    until = _future(plan.get("until"), now) if plan.get("until") else None
+    if plan.get("choice") == "skip" and (until or not plan.get("until")):
+        return "Skip (your plan)"
+    if plan.get("choice") == "wait" and until:
+        return "Wait"
+    return None
+
+
+DONE = frozenset({"approved", "in_sequence", "replied", "completed"})
+
+
+def triage_row(
+    lead: dict[str, Any],
+    email: dict[str, Any] | None,
+    linkedin: dict[str, Any] | None,
+    now: datetime,
+    credits: int | None,
+) -> dict[str, Any]:
+    """One hot lead: who, what is ready, and the one thing to do next with where to do it.
+    ``email`` is its draft waiting in Review (a review row), ``linkedin`` its best LinkedIn
+    message still to send (a LinkedIn row)."""
+    said = outcome(lead, now, credits)
+    status = lead.get("status") or ""
+    held = _plan_holds(lead.get("plan"), now)
+    if held:
+        action, why, where = (
+            held,
+            plan_text(lead.get("plan")),
+            lead.get("lead_url") or lead.get("web_url"),
+        )
+    elif email is not None:
+        flagged = bool(email.get("check_this"))
+        action = "Fix the flagged email, then approve" if flagged else "Approve the email"
+        why = email.get("check_this") if flagged else f"“{email.get('subject')}” waits in Review."
+        where = email.get("web_url")
+    elif linkedin is not None:
+        action, where = "Send the LinkedIn message", linkedin.get("web_url")
+        why = f"A note to {linkedin.get('person') or 'someone here'} is ready to paste."
+    elif status in DONE:
+        action, why, where = "Done", said.get("state"), lead.get("web_url")
+    elif said.get("retry_helps") is False:
+        action, why, where = "Add a person", said.get("why"), lead.get("web_url")
+    elif status == "failed" and said.get("retry_helps") and "Stopped" in str(said.get("state")):
+        action, why, where = "Retry", said.get("why"), lead.get("web_url")
+        if credits == 0:
+            action = "Wait"
+            why = f"{said.get('why')} A retry must wait for AI credits."
+    else:
+        action, where = "Wait", lead.get("web_url")
+        why = said.get("next_step") or said.get("state")
+    summary = lead.get("summary") or {}
+    found = {
+        "id": lead.get("id"),
+        "name": lead.get("name") or lead.get("domain"),
+        "fit_score": lead.get("fit_score"),
+        "action": action,
+        "why": why,
+        "state": said.get("state"),
+        "contact": summary.get("contact_name"),
+        "email": EMAIL_STATES.get(summary.get("email_status") or ""),
+        "email_waiting": email is not None or None,
+        "linkedin_ready": linkedin is not None or None,
+        "linkedin_to": linkedin.get("person") if linkedin else None,
+        "message_id": email.get("message_id") if email else None,
+        "linkedin_id": linkedin.get("linkedin_id") if linkedin else None,
+        "do_it_at": where,
+        "your_plan": plan_text(lead.get("plan")),
+        "lead_url": lead.get("web_url"),
+    }
+    return {k: v for k, v in found.items() if v is not None}
+
+
+def triage_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
+    counts = dict.fromkeys(ACTIONS, 0)
+    for row in rows:
+        counts[row["action"]] = counts.get(row["action"], 0) + 1
+    return {k: v for k, v in counts.items() if v}

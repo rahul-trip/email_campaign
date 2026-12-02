@@ -60,9 +60,11 @@ lists short, and link with web_url rather than pasting long text. Answers carry 
 (say them first) and `follow_ups`: end your reply by offering two or three of them as short
 suggested next questions, in the person's words, so they can go on with one tap.
 
-Six tools change something: outbound_add_targets, outbound_retry_lead,
-outbound_mark_linkedin_sent, outbound_update_sender_profile, outbound_update_campaign and
-outbound_create_campaign. Say what you will do and get the person's yes first (the edits take
+Seven tools change something: outbound_add_targets, outbound_retry_lead,
+outbound_mark_linkedin_sent, outbound_update_sender_profile, outbound_update_campaign,
+outbound_create_campaign and outbound_set_lead_plan (saves the person's own next step for a lead:
+a note, nothing is sent). When the person decides what to do with a lead ("skip it until March"),
+offer to save it as their plan. Say what you will do and get the person's yes first (the edits take
 check_only to show the changes first); outbound_add_targets and outbound_retry_lead spend AI
 credits. Everything else (approving, editing, rejecting or sending an email; switching or
 pausing a campaign; settings, mailboxes, the team; deleting a lead) is done only in the web app:
@@ -168,6 +170,7 @@ def build(app: FastAPI, base_url: str) -> MCPServer:
         app.state.oauth_metadata = metadata
     tools_read.register(server, access)
     tools_write.register(server, access)
+    tools_write.register_plans(server, access)
     prompts.register(server)
     for topic, text in guide.TOPICS.items():  # the guide also as resources, for apps that read them
         server.resource(

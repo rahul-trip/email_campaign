@@ -8,7 +8,8 @@
   Outbound's MCP App (MCP Apps extension, io.modelcontextprotocol/ui, spec 2026-01-26).
 
   A chat app that supports MCP Apps renders this page in a sandboxed iframe when one of
-  outbound_get_overview, outbound_get_briefing, outbound_search_leads, outbound_get_lead,
+  outbound_get_overview, outbound_get_briefing, outbound_triage_hot_leads, outbound_search_leads,
+  outbound_get_lead,
   outbound_list_review_queue, outbound_list_linkedin_messages, outbound_list_runs, outbound_get_run,
   outbound_get_usage or outbound_get_report answers, and passes the answer in with ui/notifications/tool-result. The page talks to the chat
   app only through JSON-RPC over postMessage: ui/initialize, then tool results; tools/call to page
@@ -211,6 +212,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
     const first = Array.isArray(data.items) ? data.items[0] : null;
     const view =
       name === "get_briefing" || (data.counts && data.review) ? briefing :
+      name === "triage_hot_leads" || (first && "action" in first && "do_it_at" in first) ? triage :
       name === "get_report" || data.report ? report :
       name === "get_usage" || data.usage ? usage :
       name === "get_run" || data.run ? run :
@@ -274,6 +276,29 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
           el("button", { onclick: () => ask("Tell me about " + company(c) + " (company_id " + c.id + ").") }, "Ask about it")))))
         : el("p", { class: "empty" }, "No leads match."),
       pager(page, "outbound_search_leads", leads));
+  }
+
+  /** Every hot lead with the one thing to do next, counted by action. */
+  function triage(page) {
+    const items = page.items || [], counts = Object.entries(page.counts || {}).filter(([, n]) => n);
+    const tone = (a) => (/^Approve/.test(a) ? "good" : /^Fix|^Add|^Retry/.test(a) ? "warn" : "");
+    return el("div", {},
+      el("div", { class: "row spread" }, el("h1", {}, "Hot leads: what to do"), el("span", { class: "sub" }, range(page))),
+      counts.length ? el("div", { class: "row", role: "group", "aria-label": "Leads by next action" },
+        counts.map(([a, n]) => pill(a + " " + n, tone(a)))) : null,
+      items.length ? el("div", { class: "list", style: "margin-top:8px" }, items.map((r) => el("div", { class: "item" },
+        el("div", { class: "row spread" },
+          el("div", {}, r.n ? el("span", { class: "sub" }, r.n + ". ") : null, el("span", { class: "name" }, r.name || "A lead"),
+            r.fit_score !== undefined && r.fit_score !== null ? el("span", { class: "sub" }, " (" + r.fit_score + ")") : null,
+            el("span", { class: "sub" }, " — "), el("b", {}, r.action || "")),
+          el("div", { class: "row" }, r.email_waiting ? pill("Email waiting", "good") : null, r.linkedin_ready ? pill("LinkedIn ready") : null)),
+        r.why ? el("div", { class: "sub" }, r.why) : null,
+        r.contact || r.email ? el("div", { class: "sub" }, (r.contact || "") + (r.email ? (r.contact ? " · " : "") + "email " + String(r.email).toLowerCase() : "")
+          + (r.linkedin_to && r.linkedin_to !== r.contact ? " · LinkedIn to " + r.linkedin_to : "")) : null,
+        el("div", { class: "row", style: "margin-top:6px" },
+          linkButton(r.action === "Done" || r.action === "Wait" ? "Open the lead" : r.action, r.do_it_at)))))
+        : el("p", { class: "empty" }, "No hot leads here."),
+      pager(page, "outbound_triage_hot_leads", triage));
   }
 
   function review(page) {
@@ -438,6 +463,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       searches.length ? [el("h2", {}, "Searches"), el("table", {}, el("tr", {}, el("th", {}, "Where"), el("th", {}, "Looked for"), el("th", { class: "n" }, "New leads")),
         searches.map((q) => el("tr", {}, el("td", {}, q.source || ""), el("td", {}, q.looked_for || ""), el("td", { class: "n" }, q.new_leads ?? ""))))] : null,
       el("h2", {}, "Leads (" + (data.leads_total || 0) + ")"),
+      data.leads_now ? el("div", { class: "sub" }, "Now: " + data.leads_now) : null,
       moved.length ? el("div", { class: "list" }, moved.map((l) => {
         const last = (l.steps || []).slice(-1)[0];
         return el("div", { class: "item" },

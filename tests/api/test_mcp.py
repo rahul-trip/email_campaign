@@ -268,7 +268,7 @@ def test_every_tool_declares_what_it_needs_and_only_six_change_anything(app: Fas
     # The fixed list of actions: adding one is a decision (ADR 0038), not a side effect.
     assert set(tools_write.PERMISSIONS) == {
         "add_targets", "retry_lead", "mark_linkedin_sent",
-        "update_sender_profile", "update_campaign", "create_campaign",
+        "update_sender_profile", "update_campaign", "create_campaign", "set_lead_plan",
     }  # fmt: skip
     for tool in tools:
         assert tool.description, tool.name
@@ -519,6 +519,7 @@ def test_a_token_can_act_unless_made_read_only(client: TestClient, app: FastAPI,
 # question. A new read route fails this test until it has a tool, or a reason it needs none.
 ROUTE_TOOLS: dict[str, str] = {
     "/api/companies": "search_leads",
+    "/api/triage/hot-leads": "triage_hot_leads",
     "/api/companies/{company_id}": "get_lead",
     "/api/companies/{company_id}/linkedin": "get_lead",
     "/api/companies/{company_id}/directory": "get_lead",
@@ -701,6 +702,7 @@ def test_lists_declare_their_shape_and_every_tool_has_a_title(app: FastAPI) -> N
 APP_TOOLS = {
     "get_overview", "get_briefing", "search_leads", "get_lead", "list_review_queue",
     "list_linkedin_messages", "list_runs", "get_run", "get_usage", "get_report",
+    "triage_hot_leads",
 }  # fmt: skip
 
 

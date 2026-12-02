@@ -11,6 +11,7 @@ import { useState, type ReactNode } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { cx } from "../lib/cx";
 import { ago, credits as aiCredits, plainError, words } from "../lib/format";
+import { planLabel } from "../lib/plan";
 import { HOLD_REASONS, describeHold } from "../lib/status";
 import { STEP_LABEL, day, useUsage } from "../lib/usage";
 import { Avatar, Button, buttonClass, Card, Chip, Empty, Input, Mono, PageHeader, Problem, Select, Skeleton } from "../ui/core";
@@ -288,6 +289,11 @@ function Row({ company, detail, children }: { company: Company; detail: ReactNod
               </Link>
               {company.name && <Mono className="text-muted">{company.domain}</Mono>}
               {company.country_code && <Chip>{company.country_code}</Chip>}
+              {company.plan && (
+                <Chip tone="primary" title={company.plan.note || undefined}>
+                  Plan: {planLabel(company.plan)}
+                </Chip>
+              )}
               {company.hot && (
                 <Chip tone="attention" title="A fit score above 80: a strong match, so look at this one before the others">
                   <Flame className="size-3.5" aria-hidden /> Worth checking

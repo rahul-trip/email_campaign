@@ -11,6 +11,7 @@ access date). Each answer carries a link to the page where the result shows. The
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime, time
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
@@ -21,14 +22,20 @@ from pydantic import BaseModel, Field
 
 from outbound.api.mcp import present
 from outbound.api.mcp.access import Access, dump, tool
-from outbound.api.mcp.tools_read import CompanyId, WorkspaceArg
+from outbound.api.mcp.tools_read import (
+    CompanyId,
+    CompanyName,
+    OptionalCompanyId,
+    WorkspaceArg,
+    find_lead,
+)
 from outbound.api.routers import leads as lead_routes
 from outbound.api.routers import linkedin as linkedin_routes
 from outbound.api.routers import settings as settings_routes
 from outbound.api.routers.targets import intake_out
 from outbound.api.schemas import CampaignIn, CampaignPatch, SenderProfileIn
 from outbound.domain.brief import Brief
-from outbound.domain.enums import ImportSource
+from outbound.domain.enums import ImportSource, PlanChoice
 from outbound.domain.permissions import Permission
 from outbound.domain.permissions import Permission as P
 
@@ -36,6 +43,7 @@ PERMISSIONS: dict[str, Permission | None] = {
     "add_targets": P.LEADS_WRITE,
     "retry_lead": P.LEADS_WRITE,
     "mark_linkedin_sent": P.LEADS_WRITE,
+    "set_lead_plan": P.LEADS_WRITE,
     "update_sender_profile": P.PROFILE_WRITE,
     "update_campaign": P.CAMPAIGNS_WRITE,
     "create_campaign": P.CAMPAIGNS_WRITE,
@@ -512,3 +520,59 @@ def register(server: MCPServer, access: Access) -> None:
                 patch = CampaignPatch(icp_brief=brief_json)
                 made = settings_routes.update_campaign(made.id, patch, opened.svc)
             return {"campaign": dump(made), "starts": starts, "saved": True, "web_url": url}
+
+
+PLAN_WORDS = {c.value: c for c in PlanChoice}
+
+
+def register_plans(server: MCPServer, access: Access) -> None:
+    @tool(server, RECORDS)
+    def set_lead_plan(
+        choice: Annotated[
+            str,
+            Field(
+                max_length=20,
+                description="The person's next step: approve (its email), linkedin (send the "
+                "message), add_person, retry, wait or skip; clear removes the plan.",
+                json_schema_extra={"enum": [*PLAN_WORDS, "clear"]},
+            ),
+        ],
+        company_id: OptionalCompanyId = None,
+        company: CompanyName = None,
+        note: Annotated[
+            str, Field(max_length=500, description="Why, or what to remember: a line or two.")
+        ] = "",
+        until: Annotated[
+            date | None,
+            Field(description="A date it holds until (YYYY-MM-DD), e.g. skip until 2027-03-01."),
+        ] = None,
+        workspace: WorkspaceArg = None,
+    ) -> dict[str, Any]:
+        """Save the person's own next step for a lead, as they decide it in the chat ("skip
+        Corvera until March", "approve Revyl after the call"), so it is there in later chats,
+        in the triage and on the lead's page. It is a note for them and their team: nothing is
+        sent, no credit is spent and the engine works the same. Say what you will save and get
+        their yes first. Find the lead by its id, name or website."""
+        word = choice.strip().lower().replace(" ", "_")
+        if word not in PLAN_WORDS and word != "clear":
+            raise ToolError(
+                f"“{choice}” is not a plan: use approve, linkedin, add_person, retry, wait, "
+                "skip, or clear."
+            )
+        with access.open("set_lead_plan", workspace) as opened:
+            company_id = find_lead(opened.svc, company_id, company)
+            when = datetime.combine(until, time(), tzinfo=UTC) if until else None
+            plan = opened.svc.leads.set_plan(
+                company_id, None if word == "clear" else PLAN_WORDS[word], note=note, until=when
+            )
+            shown = present.plan_text(
+                {"choice": plan.choice.value, "note": plan.note,
+                 "until": plan.until.isoformat() if plan.until else None}
+                if plan else None
+            )  # fmt: skip
+            return {
+                "saved": True,
+                "your_plan": shown,
+                "cleared": plan is None or None,
+                "web_url": opened.link(f"/leads/{quote(company_id)}"),
+            }

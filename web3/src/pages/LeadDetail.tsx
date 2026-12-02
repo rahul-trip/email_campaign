@@ -43,6 +43,7 @@ import { FitRing } from "../ui/viz";
 import { ago, credits, plainError, when, words } from "../lib/format";
 import { activityDays } from "../lib/activity";
 import { isViewing, useCurrent } from "../app/session";
+import { LeadPlan } from "../components/LeadPlan";
 import { LinkedInDraftCard } from "../components/LinkedInDraft";
 import { callOutcome, companyStatus, describe, describeHold, emailStatus, leadStatus, messageState } from "../lib/status";
 
@@ -212,6 +213,8 @@ export function LeadDetailPage() {
           )}
           {company.manual_fields.length > 0 && <span className="text-small text-muted">Set by you, kept as you set it: {company.manual_fields.map(words).join(", ")}</span>}
         </div>
+
+        <LeadPlan companyId={companyId} plan={lead.data.plan} />
 
         <div className="mb-5 space-y-3">
           {researchQueued && company.status === "new" && (

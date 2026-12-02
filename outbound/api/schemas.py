@@ -14,6 +14,7 @@ from outbound.domain.enums import (
     EngineStop,
     FailureKind,
     HoldReason,
+    PlanChoice,
     PolicyRule,
     PolicyStage,
     Provenance,
@@ -295,6 +296,52 @@ class CompanyOut(Out):
         )
 
 
+class PlanOut(Out):
+    """A person's own next step for a lead: a note for them and their team, never read by the
+    engine."""
+
+    choice: PlanChoice
+    note: str
+    until: datetime | None
+    updated_at: datetime | None
+
+
+class PlanIn(In):
+    choice: PlanChoice | None  # None clears it
+    note: str = Field(default="", max_length=500)
+    until: datetime | None = None  # e.g. "skip until 1 March"
+
+
+class TriageRowOut(Out):
+    """One hot lead and the one thing to do next (``mcp.present.triage_row``)."""
+
+    n: int
+    id: str
+    name: str | None = None
+    fit_score: int | None = None
+    kind: Literal[
+        "approve", "fix_flagged", "linkedin", "add_person", "retry", "wait", "skip", "done"
+    ]
+    action: str  # in words, e.g. "Approve the email"
+    why: str | None = None
+    state: str | None = None
+    contact: str | None = None
+    email: str | None = None  # the address's state: Proven, Not proven, …
+    email_waiting: bool | None = None
+    linkedin_ready: bool | None = None
+    linkedin_to: str | None = None
+    message_id: str | None = None
+    linkedin_id: str | None = None
+    do_it_at: str | None = None  # the page (path) where the action is done
+    lead_url: str | None = None
+    your_plan: str | None = None
+
+
+class TriageOut(Out):
+    items: list[TriageRowOut]
+    counts: dict[str, int]  # how many hot leads have each action, by its words
+
+
 class LeadSummaryOut(Out):
     contact_name: str | None
     contact_title: str | None
@@ -304,6 +351,7 @@ class LeadSummaryOut(Out):
 
 class CompanyRowOut(CompanyOut):
     summary: LeadSummaryOut | None = None  # only with ``include=summary``
+    plan: PlanOut | None = None  # a person's own next step, if one is set
 
 
 class CompanyPage(Out):
@@ -368,6 +416,7 @@ class LeadOut(Out):
     contacts: list[ContactOut]
     messages: list[MessageOut]
     notes: list[NoteOut]
+    plan: PlanOut | None = None  # a person's own next step, if one is set
     held_at: str | None = None  # the stage whose country check held the lead
 
 

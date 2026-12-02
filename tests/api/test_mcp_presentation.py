@@ -73,7 +73,7 @@ def test_a_stopped_lead_reads_as_the_app_says_it_in_every_concise_answer(
     [row] = call(client, token, "search_leads", bucket="decision")["items"]
     assert row["state"] == "Stopped at research", row
     assert row["why"] == "The site could not be read."
-    assert "retried" in row["next_step"] and row["tries"] == "5 of 5"
+    assert "A retry can fix it" in row["next_step"] and row["tries"] == "5 of 5"
     assert not {"last_error", "failure_kind", "failed_stage", "next_action_at", "attempts"} & set(
         row
     )
@@ -381,3 +381,131 @@ def test_a_lead_waiting_on_a_providers_limit_reads_as_waiting() -> None:
     assert said["state"] == "Waiting for a data provider"
     assert "goes on by itself" in said["next_step"] and "next_try_at" in said
     assert "tavily" not in json.dumps(said)
+
+
+# ------------------------------------------------------------------ from the eight longer chats
+
+
+def test_suggestions_never_offer_a_change_in_one_tap() -> None:
+    checked = present.follow_ups("add_targets", {"checked_only": True}, {})
+    assert checked and not any(s.lower().startswith("yes") for s in checked)
+    edit = present.follow_ups("update_campaign", {"saved": False}, {})
+    assert not any("save" in s.lower() for s in edit)
+    stopped = present.follow_ups(
+        "get_lead_activity", {"company": "Greptile", "state": "Stopped at research",
+                              "retry_helps": True}, {}
+    )  # fmt: skip
+    assert not any(s.startswith("Retry") for s in stopped)
+
+
+def test_a_retry_with_no_credits_left_says_it_must_wait() -> None:
+    broke = lead(status="failed", failure_kind="error", bucket="decision",
+                 last_error="StageFailure: the site could not be read")  # fmt: skip
+    said = present.outcome(broke, NOW, credits_left=0)
+    assert said["retry_helps"] is True and "Not until AI credits renew" in said["next_step"]
+
+
+def test_a_candidate_research_turned_away_counts_as_not_fitting() -> None:
+    row = {"verdict": "accepted", "lead_status": "disqualified", "lead_fit": 50, "reason": ""}
+    assert present.candidate_row(row)["decision"].startswith("Added, then did not fit")
+    said = present.candidate_summary([row, {"verdict": "accepted", "reason": ""}]) or ""
+    assert "1 added as a lead" in said and "1 added, then did not fit" in said
+
+
+def test_the_senders_own_details_stay_out_of_a_concise_answer() -> None:
+    shown = present.sender_profile(
+        {"sender_name": "Rae", "company": "Acme", "postal_address": "1 Road",
+         "contact_info": "rae@acme.example", "offer": "Agents"}
+    )  # fmt: skip
+    assert "postal_address" not in shown and "contact_info" not in shown
+    assert shown["offer"] == "Agents" and "web app" in shown["contact_details"]
+
+
+def test_a_runs_calls_name_the_job_not_the_vendor() -> None:
+    row = present.call_row({"provider": "zerobounce", "operation": "find", "calls": 3,
+                            "found": 1, "nothing": 2, "credits_milli": 39000})  # fmt: skip
+    assert row["service"] == "Email finder" and "zerobounce" not in json.dumps(row)
+
+
+def test_facts_lose_their_raw_web_links() -> None:
+    assert present.no_links("Raised $5M (https://www.google.com/url?q=x)") == "Raised $5M"
+
+
+def test_a_misspelt_lead_gets_a_suggestion(client: TestClient, app: FastAPI, ws: str) -> None:
+    stopped_lead(app, ws, "greptile.com", LIMIT)
+    token = token_for(app, ADMIN, ws)
+    found = call(client, token, "search_leads", query="greptle")
+    assert found["total"] == 0 and "Did you mean greptile.com?" in found["note"], found["note"]
+
+
+def test_honest_answers_for_what_outbound_cannot_do(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    remind = call(client, token, "web_app_only", action="reminder")
+    assert "no reminders" in remind["message"]
+    gone = call(client, token, "web_app_only", action="remove_my_data")
+    assert gone["web_url"].endswith("/remove-my-data") and "/w/" not in gone["web_url"]
+
+
+# ------------------------------------------------------------------ hot-lead triage
+
+
+def test_each_hot_lead_gets_one_next_action() -> None:
+    hot = lead(status="copy_ready", bucket="ready", web_url="L")
+    email = {"subject": "Hi", "web_url": "R", "message_id": "m"}
+    assert present.triage_row(hot, email, None, NOW, 10)["action"] == "Approve the email"
+    flagged = {**email, "check_this": "Flagged: too long"}
+    row = present.triage_row(hot, flagged, None, NOW, 10)
+    assert row["action"].startswith("Fix the flagged") and row["why"] == "Flagged: too long"
+    note = {"person": "Pat", "web_url": "K", "linkedin_id": "l1"}
+    both = present.triage_row(hot, email, note, NOW, 10)
+    assert both["action"] == "Approve the email" and both["linkedin_ready"]  # email first
+    only = present.triage_row(lead(status="failed", failure_kind="no_email", bucket="ready",
+                                   has_linkedin=True), None, note, NOW, 10)  # fmt: skip
+    assert only["action"] == "Send the LinkedIn message" and only["do_it_at"] == "K"
+    nobody = lead(status="failed", failure_kind="no_person", bucket="decision", web_url="L")
+    assert present.triage_row(nobody, None, None, NOW, 10)["action"] == "Add a person"
+    broke = lead(status="failed", failure_kind="error", bucket="decision", failed_stage="email",
+                 last_error="StageFailure: the site could not be read")  # fmt: skip
+    assert present.triage_row(broke, None, None, NOW, 10)["action"] == "Retry"
+    assert present.triage_row(broke, None, None, NOW, 0)["action"] == "Wait"
+    held = lead(status="held", hold_reason="catch_all_resolving", bucket="working")
+    assert present.triage_row(held, None, None, NOW, 10)["action"] == "Wait"
+    counts = present.triage_counts([{"action": "Wait"}, {"action": "Wait"}, {"action": "Retry"}])
+    assert counts == {"Retry": 1, "Wait": 2}
+
+
+def test_the_triage_lists_hot_leads_with_counts(client: TestClient, app: FastAPI, ws: str) -> None:
+    with app.state.container.uow(ws) as uow:
+        company = uow.companies.create(domain="hot.example", source=CompanySource.MANUAL)
+        version = uow.companies.update_fields(
+            company.id, {"fit_score": 92}, actor="system", expected_version=company.row_version
+        ).row_version
+        uow.companies.transition(
+            company.id, CompanyStatus.FAILED, expected_version=version, failed_stage="contacts",
+            last_error="no decision-maker", failure_kind=FailureKind.NO_PERSON,
+        )  # fmt: skip
+        uow.companies.create(domain="cold.example", source=CompanySource.MANUAL)
+        uow.commit()
+    token = token_for(app, ADMIN, ws)
+    found = call(client, token, "triage_hot_leads")
+    assert found["total"] == 1 and found["counts"] == {"Add a person": 1}
+    [row] = found["items"]
+    assert (
+        row["n"] == 1
+        and row["name"] == "hot.example"
+        and row["do_it_at"].endswith(f"/leads/{company.id}")
+    )
+    assert call(client, token, "triage_hot_leads", action="Retry")["total"] == 0
+
+
+def test_a_saved_plan_reads_plainly_in_the_activity() -> None:
+    said = present._event_text(
+        {"type": "lead_plan_set", "data": {"choice": "skip", "until": "2027-03-01T00:00:00Z"}}
+    )
+    assert said == "Plan saved: Skip until 2027-03-01"
+    assert present._event_text({"type": "lead_plan_cleared", "data": {}}) == "Plan cleared"
+    assert present.plan_text({"choice": "wait", "note": "after the call"}) == (
+        "Wait: after the call"
+    )
