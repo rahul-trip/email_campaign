@@ -30,6 +30,7 @@ from outbound.domain.outcomes import (
     SELF_RESOLVING_HOLDS,
     Bucket,
     bucket_of,
+    tries_allowed,
 )
 from outbound.domain.qualification import HOT_ABOVE
 from outbound.domain.state_machines import COMPANY, STAGE_INPUT_STATUS
@@ -428,13 +429,22 @@ class CompanyRepository(ScopedRepository):
             raise ValueError(f"failed_stage must be one of {sorted(STAGE_INPUT_STATUS)}")
 
         previous = row.status
+        # Tries count one stage's failures, and never pass what that kind of failure allows
+        # (R-58): leaving Failed to try again keeps the count (a person's retry is one more
+        # try, so it starts one below the limit); moving on past the stage starts again at 0.
+        if to is CompanyStatus.FAILED:
+            allowed = tries_allowed(failure_kind)
+            row.attempts = 0 if vendor_wait else min(row.attempts + 1, allowed)
+        elif previous is CompanyStatus.FAILED:
+            row.attempts = min(row.attempts, max(tries_allowed(row.failure_kind) - 1, 0))
+        else:
+            row.attempts = 0
         row.status = to
         row.hold_reason = hold_reason if to is CompanyStatus.HELD else None
         if to is CompanyStatus.FAILED:
             row.failed_stage = failed_stage
             row.last_error = last_error
             row.failure_kind = failure_kind
-            row.attempts = 0 if vendor_wait else row.attempts + 1
         else:
             row.failed_stage = None
             row.last_error = None

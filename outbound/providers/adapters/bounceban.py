@@ -23,7 +23,11 @@ from typing import Any
 
 import httpx
 
-from outbound.providers.errors import BudgetExceeded, ProviderAuthError, ProviderError
+from outbound.providers.errors import (
+    ProviderAuthError,
+    ProviderError,
+    VendorLimitReached,
+)
 from outbound.providers.http import HttpClient, require_api_key
 from outbound.providers.ports import ResolutionResult, ResolutionStatus, ResolutionTicket
 
@@ -76,7 +80,7 @@ class BounceBanResolver:
             return self._http.get_object(path, params)
         except ProviderAuthError as error:
             if error.status_code == 403:
-                raise BudgetExceeded(
+                raise VendorLimitReached(
                     self.name, "the account or this key's quota is out of credits"
                 ) from None
             raise

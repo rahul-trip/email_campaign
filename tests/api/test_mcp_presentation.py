@@ -24,6 +24,7 @@ from tests.api.conftest import ADMIN
 from tests.api.test_mcp import call, token_for
 
 LIMIT = "BudgetExceeded: tavily: vendor plan or pay-as-you-go limit reached"
+BROKE = "StageFailure: the site could not be read"
 # What must never reach a person in a concise answer.
 LEAKS = ("BudgetExceeded", "tavily", "StageFailure", "(system)", "new to failed", "6 of 5")
 
@@ -67,12 +68,12 @@ def leaks(answer: Any) -> list[str]:
 def test_a_stopped_lead_reads_as_the_app_says_it_in_every_concise_answer(
     client: TestClient, app: FastAPI, ws: str
 ) -> None:
-    stopped_lead(app, ws, "greptile.com", LIMIT)
+    stopped_lead(app, ws, "greptile.com", BROKE)
     token = token_for(app, ADMIN, ws)
     [row] = call(client, token, "search_leads", bucket="decision")["items"]
     assert row["state"] == "Stopped at research", row
-    assert row["why"] == "A data provider's usage limit was reached, so this step could not run."
-    assert "limit resets" in row["next_step"] and row["tries"] == "5 of 5"
+    assert row["why"] == "The site could not be read."
+    assert "retried" in row["next_step"] and row["tries"] == "5 of 5"
     assert not {"last_error", "failure_kind", "failed_stage", "next_action_at", "attempts"} & set(
         row
     )
@@ -95,7 +96,7 @@ def test_the_raw_record_is_still_there_when_asked_for_in_detail(
     stopped_lead(app, ws, "greptile.com", LIMIT)
     token = token_for(app, ADMIN, ws)
     [row] = call(client, token, "search_leads", response_format="detailed")["items"]
-    assert row["last_error"] == LIMIT and row["attempts"] == 6
+    assert row["last_error"] == LIMIT and row["attempts"] == 5  # never past the limit
     activity = call(
         client, token, "get_lead_activity", company="greptile.com", response_format="detailed"
     )
@@ -367,3 +368,16 @@ def test_an_app_with_an_old_tool_list_is_told_to_reconnect(
     assert "outbound_update_campaign" in moved["message"] and moved["done"] is False
     unknown = call(client, token, "web_app_only", action="paint_the_logo")
     assert "Reconnect" in unknown["message"]
+
+
+def test_a_lead_waiting_on_a_providers_limit_reads_as_waiting() -> None:
+    """R-58: the engine waits on a vendor's limit, so the lead is not "stopped"."""
+    waiting = lead(
+        status="failed", failure_kind="error", bucket="working", failed_stage="research",
+        last_error="VendorLimitReached: tavily: vendor plan or pay-as-you-go limit reached",
+        next_action_at=(NOW + timedelta(hours=2)).isoformat(),
+    )  # fmt: skip
+    said = present.outcome(waiting, NOW)
+    assert said["state"] == "Waiting for a data provider"
+    assert "goes on by itself" in said["next_step"] and "next_try_at" in said
+    assert "tavily" not in json.dumps(said)

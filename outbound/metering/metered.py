@@ -24,8 +24,8 @@ from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.credits import credits_for, llm_credits
 from outbound.domain.enums import CallOutcome
 from outbound.logging import get_logger
-from outbound.metering.budget import BudgetPolicy, check_budget
-from outbound.providers.errors import BudgetExceeded, ProviderError
+from outbound.metering.budget import PLATFORM_CAP, BudgetPolicy, check_budget
+from outbound.providers.errors import BudgetExceeded, ProviderError, VendorLimitReached
 from outbound.providers.ports import (
     CatchAllResolver,
     CompanyMention,
@@ -328,6 +328,8 @@ class Meter:
             outcome=CallOutcome.BLOCKED_BY_CAP.value,
             reason=reason,
         )
+        if reason.startswith(PLATFORM_CAP):
+            raise VendorLimitReached(provider, reason)
         raise BudgetExceeded(provider, reason)
 
 

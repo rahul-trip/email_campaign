@@ -41,6 +41,7 @@ from outbound.domain.state_machines import STAGE_INPUT_STATUS, retry_status_for
 from outbound.logging import bind, get_logger, unbind
 from outbound.metering.metered import call_scope
 from outbound.metering.quota import STAGE_CHARGES
+from outbound.providers.errors import VendorLimitReached
 from outbound.runner.guards import Guards, Refusal, RefusalKind
 from outbound.stages.base import (
     Reader,
@@ -84,6 +85,20 @@ class RunReport:
 
     def to_json(self) -> dict[str, Any]:
         return {stage: dict(counter) for stage, counter in self.counts.items()}
+
+
+def vendor_fault(error: BaseException) -> bool:
+    """No vendor could answer, or a vendor's own limit (or the platform's monthly cap for it) is
+    reached: not the lead's fault. The runner then waits and tries again without counting an
+    attempt (R-58), instead of failing the lead into "needs a decision"."""
+    seen: BaseException | None = error
+    for _ in range(5):  # the error itself, then what it was raised from
+        if seen is None:
+            return False
+        if isinstance(seen, (VendorUnavailable, VendorLimitReached)):
+            return True
+        seen = seen.__cause__ or seen.__context__
+    return False
 
 
 class Runner:
@@ -465,7 +480,7 @@ class Runner:
                         stage,
                         current,
                         message,
-                        vendor=isinstance(error, VendorUnavailable),
+                        vendor=vendor_fault(error),
                         kind=error.kind if isinstance(error, StageFailure) else FailureKind.ERROR,
                     )
                     outcome = Outcome.FAILED
