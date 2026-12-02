@@ -834,6 +834,14 @@ def run_outcome(counts: dict[str, Any] | None) -> tuple[str | None, int]:
     return ("; ".join(parts) or "Nothing to do") + ".", stopped
 
 
+# What a running discovery run is doing now, as the Runs page says it.
+RUN_PHASES = {
+    "looking": "looking for companies",
+    "screening": "checking fit",
+    "researching": "researching the leads",
+}
+
+
 def run_row(row: dict[str, Any]) -> dict[str, Any]:
     params = row.get("params") or {}
     summary, stopped = run_outcome(row.get("counts"))
@@ -850,6 +858,7 @@ def run_row(row: dict[str, Any]) -> dict[str, Any]:
         else "Pipeline run",
         "campaign": params.get("campaign"),
         "status": status,
+        "now": RUN_PHASES.get(row.get("phase") or ""),
         "outcome": summary,
         "ai_credits": round((row.get("credits_milli") or 0) / 1000, 1),
         "started_at": row.get("started_at") or row.get("created_at"),

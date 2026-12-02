@@ -7,19 +7,23 @@ nobody has). It asks every source that suits the brief (``domain.discovery.plan_
 - pages that list many companies (rankings, funding round-ups, cohorts), found by web search and
   read by a model, which reports each company the page describes and what it says about it.
 
-Everything found is merged (a company named by two sources is one company, found twice), the
-companies already screened for this campaign or already leads are set aside, and the rest are
-screened against the brief by a model in batches. The best fits get a website (from the source,
-or one search) and are added as leads, up to the run's count; the discovery credit is charged
-then, as before. Every company is remembered with its verdict (``discovery_candidates``), so
-none is screened twice, and every page read and search made is recorded on the run.
+Discovery settles as it goes: as each source (and each article search) answers, what it found
+is merged (a company named twice is one company), the companies already screened for this
+campaign, already leads, or settled earlier in this run are set aside, and the rest are screened
+against the brief by a model in batches. In each batch the best fits get a website (from the
+source, or one search) and are added as leads, up to the run's count; the discovery credit is
+charged then, as before. Every company is saved with its verdict (``discovery_candidates``) as
+soon as its batch is judged, so a person watches them arrive and none is screened twice. Once
+the run has enough leads it asks no further source: it takes the first good fits, not the best
+of everything (sources are ordered by past yield; ADR 0031). Between sources and batches it
+beats the run's heartbeat and stops when the run is cancelled or out of AI credits.
 
 Every paid call is metered: the sources, the searches and the model arrive behind the meter.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
@@ -47,6 +51,7 @@ from outbound.domain.enums import (
     EntityType,
     ImportRowStatus,
     ImportSource,
+    RunPhase,
 )
 from outbound.logging import get_logger
 from outbound.prompts.discovery import (
@@ -59,7 +64,7 @@ from outbound.prompts.discovery import (
     user_prompt,
     website_user_prompt,
 )
-from outbound.providers.errors import ProviderError
+from outbound.providers.errors import BudgetExceeded, ProviderError
 from outbound.providers.llm_json import ask_object
 from outbound.providers.ports import (
     CompanyMention,
@@ -155,6 +160,28 @@ class Discovery:
     unscreened: int = 0  # kept for a later run: the model could not judge them
     # Of ``added``, the fits an earlier run screened and had no room for: no search needed.
     from_earlier: int = 0
+    # Why it stopped before asking every source: "cancelled" (a person stopped the run) or
+    # "credits" (AI credits, or a vendor's limit, ran out). Empty when it ran its course or
+    # found enough.
+    stopped: str = ""
+
+    @property
+    def cancelled(self) -> bool:
+        return self.stopped == CANCELLED
+
+
+CANCELLED = "cancelled"
+OUT_OF_CREDITS = "credits"
+
+
+class _Tally:
+    """What one run has done so far, shared by every group it settles."""
+
+    def __init__(self) -> None:
+        self.added = self.taken = self.rejected = self.already = 0
+        self.unscreened = self.found = self.calls = 0
+        self.stopped = ""
+        self.settled: set[str] = set()  # keys and name keys of the companies this run settled
 
 
 # --------------------------------------------------------------------------- planning
@@ -346,20 +373,32 @@ def merge(mentions: Iterable[CompanyMention]) -> list[Found]:
     return found_all
 
 
-def screen(llm: LlmClient | None, brief: Brief, found: Sequence[Found]) -> dict[str, Screening]:
-    """Each company's fit with the brief, by key. With no model a company fits when its
-    description uses the brief's own words. When the model's reply fails, or leaves a company
-    out, that company is ``UNJUDGED``: kept and screened again by a later run, never rejected
-    on words alone (a failed batch once rejected 334 companies that were never read)."""
-    out: dict[str, Screening] = {}
+def screen_batches(
+    llm: LlmClient | None, brief: Brief, found: Sequence[Found]
+) -> Iterator[dict[str, Screening]]:
+    """Each company's fit with the brief, by key, one batch of ``SCREEN_BATCH`` at a time: a
+    batch is judged only when the caller asks for it, so a run can stop between batches. With
+    no model a company fits when its description uses the brief's own words. When the model's
+    reply fails, or leaves a company out, that company is ``UNJUDGED``: kept and screened again
+    by a later run, never rejected on words alone (a failed batch once rejected 334 companies
+    that were never read)."""
     for start in range(0, len(found), SCREEN_BATCH):
         batch = found[start : start + SCREEN_BATCH]
         judged = _judge(llm, brief, batch) if llm is not None else {}
+        out: dict[str, Screening] = {}
         for n, item in enumerate(batch, start=1):
             if llm is None:
                 out[item.key] = _by_words(brief, item)
             else:
                 out[item.key] = judged.get(n) or UNJUDGED
+        yield out
+
+
+def screen(llm: LlmClient | None, brief: Brief, found: Sequence[Found]) -> dict[str, Screening]:
+    """Every batch of ``screen_batches`` at once."""
+    out: dict[str, Screening] = {}
+    for batch in screen_batches(llm, brief, found):
+        out.update(batch)
     return out
 
 
@@ -370,6 +409,8 @@ def _judge(llm: LlmClient, brief: Brief, batch: Sequence[Found]) -> dict[int, Sc
             llm, SCREEN_SYSTEM_PROMPT, screen_user_prompt(brief, listed), temperature=0.1
         )
         companies = reply.get("companies", [])
+    except BudgetExceeded:
+        raise  # a spend or vendor limit: the run stops screening rather than guess
     except ProviderError as error:
         log.warning("discovery_screening_failed", companies=len(batch), reason=str(error)[:200])
         return {}
@@ -435,6 +476,12 @@ class Discoverer:
     llm: LlmClient | None
     sources: Sequence[LeadSource] = ()
     resolve: Callable[[str], list[SiteCandidate]] | None = None
+    # Asked between sources and batches: ``beat`` shows the run is alive, ``should_stop`` says
+    # whether a person cancelled it, ``has_credits`` whether AI credits are left. Without them
+    # (tests, scripts) the run simply goes on.
+    beat: Callable[[RunPhase], None] | None = None
+    should_stop: Callable[[], bool] | None = None
+    has_credits: Callable[[], bool] | None = None
 
     def run(
         self, campaign: Campaign, profile: Mapping[str, Any], count: int, run_id: str | None
@@ -458,35 +505,46 @@ class Discoverer:
         read |= {str(url) for d in mine for url in d.get("pages") or []}
 
         # Fits an earlier run had no room for go first: already screened, so free to add.
-        added = taken = self._take_waiting(campaign, run_id, count, known_domains)
-        if added >= count:
-            log.info("discovery_done", asked=count, calls=0, found=0, added=added)
-            return Discovery(added=added, from_earlier=taken)
+        tally = _Tally()
+        tally.added = tally.taken = self._take_waiting(campaign, run_id, count, known_domains)
+        if tally.added >= count:
+            log.info("discovery_done", asked=count, calls=0, found=0, added=tally.added)
+            return Discovery(added=tally.added, from_earlier=tally.taken)
+
+        def settle(group: Sequence[Found]) -> None:
+            self._settle(campaign, run_id, brief, group, count, tally, known_domains)
+
+        def take(mentions: Iterable[CompanyMention]) -> None:
+            """Settle what a source has just returned, now: merged, less what is known or this
+            run has settled already (by website or by name)."""
+            group = [
+                f for f in merge(mentions) if f.key not in known_keys and f.key not in tally.settled
+            ]
+            tally.found += len(group)
+            settle(group)
+
+        def done() -> bool:
+            """Ask nothing more: enough leads, or the run is cancelled or out of credits."""
+            return tally.added >= count or self._paused(tally, RunPhase.LOOKING)
 
         # Then the companies an earlier run found but the model could not judge: screening
         # them costs a few model calls, where searching for new ones costs searches as well.
-        rejected = already = unscreened = 0
         carried = self._carried(campaign)
         if carried:
-            added, (rejected, already, unscreened) = self._settle(
-                campaign, run_id, brief, carried, count, added, known_domains
-            )
-            if added >= count:
-                log.info("discovery_done", asked=count, calls=0, found=0, added=added,
-                         rejected=rejected, unscreened=unscreened)  # fmt: skip
-                return Discovery(added, already, 0, 0, rejected, unscreened, taken)
+            settle(carried)
 
         available = {s.name for s in self.sources} | ({ARTICLES} if self.llm else set())
-        mentions: list[CompanyMention] = []
-        calls = 0
-        # Sources whose leads qualified most often go first and are asked for more.
+        # Sources whose leads qualified most often go first and are asked for more. Each one's
+        # companies are screened and saved before the next is asked, and the run stops asking
+        # once it has enough: the first good fits, not the best of everything (ADR 0031).
         for name in plan_sources(brief, available=available, yields=yields):
+            if done():
+                break
             weight = share(name, yields)
             if name == ARTICLES and self.llm is not None:
                 searches = max(1, round(MAX_SEARCHES * weight))
-                mentions, made = self._articles(self.llm, brief, campaign, mentions, used, read,
-                                                known_keys, count, run_id, searches)  # fmt: skip
-                calls += made
+                tally.calls += self._articles(self.llm, brief, campaign, used, read, known_keys,
+                                              count, run_id, searches, take, done)  # fmt: skip
                 continue
             source = next(s for s in self.sources if s.name == name)
             query = source_query(brief, examples=examples, known=known_sites)
@@ -495,19 +553,28 @@ class Discoverer:
             except ProviderError as error:
                 log.warning("discovery_source_failed", source=name, reason=str(error)[:200])
                 got = []
-            calls += 1
-            mentions += got
+            tally.calls += 1
             self._record(campaign, run_id, source=name, query=", ".join(query.keywords),
                          angle="directory", pages=[], found=len(got))  # fmt: skip
+            take(got)
 
-        merged = [f for f in merge(mentions) if f.key not in known_keys]
-        added, (r, a, u) = self._settle(
-            campaign, run_id, brief, merged, count, added, known_domains
-        )
-        rejected, already, unscreened = rejected + r, already + a, unscreened + u
-        log.info("discovery_done", asked=count, calls=calls, found=len(merged), added=added,
-                 rejected=rejected, already_leads=already, unscreened=unscreened)  # fmt: skip
-        return Discovery(added, already, calls, len(merged), rejected, unscreened, taken)
+        log.info("discovery_done", asked=count, calls=tally.calls, found=tally.found,
+                 added=tally.added, rejected=tally.rejected, already_leads=tally.already,
+                 unscreened=tally.unscreened, stopped=tally.stopped)  # fmt: skip
+        return Discovery(tally.added, tally.already, tally.calls, tally.found, tally.rejected,
+                         tally.unscreened, tally.taken, tally.stopped)  # fmt: skip
+
+    def _paused(self, tally: _Tally, phase: RunPhase) -> bool:
+        """Between sources and batches: show the run is alive, and say whether to stop (a
+        person cancelled it, or the AI credits are gone; remembered in ``tally.stopped``)."""
+        if not tally.stopped:
+            if self.should_stop is not None and self.should_stop():
+                tally.stopped = CANCELLED
+            elif self.has_credits is not None and not self.has_credits():
+                tally.stopped = OUT_OF_CREDITS
+            elif self.beat is not None:
+                self.beat(phase)
+        return bool(tally.stopped)
 
     # ----------------------------------------------------------------------- steps
 
@@ -564,61 +631,97 @@ class Discoverer:
         brief: Brief,
         merged: Sequence[Found],
         count: int,
-        added: int,
+        tally: _Tally,
         known_domains: set[str],
-    ) -> tuple[int, tuple[int, int, int]]:
-        """Screen companies, add the best fits as leads up to ``count``, and keep every one with
-        its verdict. Returns the new total added and (rejected, already leads, unscreened)."""
+    ) -> None:
+        """Screen companies a batch at a time; in each batch add the best fits as leads up to
+        ``count`` and keep every company with its verdict at once, so a person sees them arrive.
+        Stops between batches when the run is cancelled or out of AI credits: companies not yet
+        screened are not saved by this run (an UNSCREENED row means the model failed), so a
+        later run finds them again."""
         already = [f for f in merged if f.domain and f.domain in known_domains]
         fresh = [f for f in merged if not (f.domain and f.domain in known_domains)]
-        screenings = screen(self.llm, brief, fresh)
-        fresh.sort(key=lambda f: -rank_score(f, screenings[f.key]))
-
-        rejected = unscreened = 0
         for item in already:
             self._keep(
                 campaign, run_id, item, None, CandidateVerdict.ALREADY_LEAD, "a lead already"
             )
-        for item in fresh:
-            screening = screenings[item.key]
-            if not screening.judged:
-                unscreened += 1
-                self._keep(campaign, run_id, item, None, CandidateVerdict.UNSCREENED,
-                           screening.reason)  # fmt: skip
-                continue
-            if not screening.fits:
-                rejected += 1
-                self._keep(campaign, run_id, item, screening, CandidateVerdict.REJECTED,
-                           screening.reason)  # fmt: skip
-                continue
-            if added >= count:
-                self._keep(campaign, run_id, item, screening, CandidateVerdict.OVER_LIMIT,
-                           "fits; the run had found enough")  # fmt: skip
-                continue
-            verdict, why, company_id = self._place(campaign, item, known_domains)
-            added += verdict is CandidateVerdict.ACCEPTED
-            self._keep(campaign, run_id, item, screening, verdict, why or screening.reason,
-                       company_id=company_id)  # fmt: skip
-        return added, (rejected, len(already), unscreened)
+            self._settled(tally, item)
+        tally.already += len(already)
+        batches = screen_batches(self.llm, brief, fresh)
+        while not self._paused(tally, RunPhase.SCREENING):
+            try:
+                screenings = next(batches, None)
+            except BudgetExceeded as error:
+                log.warning("discovery_limit_reached", reason=str(error)[:200])
+                tally.stopped = OUT_OF_CREDITS
+                return
+            if screenings is None:
+                return
+            batch = sorted(
+                (f for f in fresh if f.key in screenings),
+                key=lambda f: -rank_score(f, screenings[f.key]),
+            )
+            for item in batch:
+                self._decide(campaign, run_id, item, screenings[item.key], count, tally,
+                             known_domains)  # fmt: skip
+
+    @staticmethod
+    def _settled(tally: _Tally, item: Found) -> None:
+        """Not screened again by this run, whether a later source names it by website or name."""
+        tally.settled |= {item.key, name_key(item.name)}
+
+    def _decide(
+        self,
+        campaign: Campaign,
+        run_id: str | None,
+        item: Found,
+        screening: Screening,
+        count: int,
+        tally: _Tally,
+        known_domains: set[str],
+    ) -> None:
+        self._settled(tally, item)
+        if not screening.judged:
+            tally.unscreened += 1
+            self._keep(campaign, run_id, item, None, CandidateVerdict.UNSCREENED, screening.reason)
+            return
+        if not screening.fits:
+            tally.rejected += 1
+            self._keep(campaign, run_id, item, screening, CandidateVerdict.REJECTED,
+                       screening.reason)  # fmt: skip
+            return
+        if tally.added >= count:
+            self._keep(campaign, run_id, item, screening, CandidateVerdict.OVER_LIMIT,
+                       "fits; the run had found enough")  # fmt: skip
+            return
+        verdict, why, company_id = self._place(campaign, item, known_domains)
+        tally.added += verdict is CandidateVerdict.ACCEPTED
+        self._keep(campaign, run_id, item, screening, verdict, why or screening.reason,
+                   company_id=company_id)  # fmt: skip
 
     def _articles(
         self,
         llm: LlmClient,
         brief: Brief,
         campaign: Campaign,
-        mentions: list[CompanyMention],
         used: list[str],
         read: set[str],
         known_keys: set[str],
         count: int,
         run_id: str | None,
         searches: int,
-    ) -> tuple[list[CompanyMention], int]:
+        take: Callable[[Iterable[CompanyMention]], None],
+        done: Callable[[], bool],
+    ) -> int:
+        """Up to ``searches`` article searches; each one's companies go to ``take`` (screened
+        and saved) before the next search. Returns how many searches were made."""
         source = ArticleSource(self.search, llm, skip=read)
         made = 0
+        named: set[str] = set()
         for planned in plan_queries(llm=llm, brief=brief, used=used, count=searches):
-            fresh = {name_key(m.name) for m in mentions} - known_keys
-            if len(fresh) >= count * ENOUGH:
+            if made and done():
+                break
+            if len(named - known_keys) >= count * ENOUGH:
                 break
             try:
                 got = source.find(SourceQuery(text=planned.q), limit=PER_SOURCE * 2)
@@ -628,10 +731,11 @@ class Discoverer:
                 log.warning("discovery_search_failed", source=ARTICLES, reason=str(error)[:200])
                 got = []
             made += 1
-            mentions = [*mentions, *got]
+            named |= {name_key(m.name) for m in got}
             self._record(campaign, run_id, source=ARTICLES, query=planned.q,
                          angle=planned.angle, pages=source.read, found=len(got))  # fmt: skip
-        return mentions, made
+            take(got)
+        return made
 
     def _take_waiting(
         self, campaign: Campaign, run_id: str | None, count: int, known_domains: set[str]

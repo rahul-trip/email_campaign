@@ -5,7 +5,9 @@ import { ArrowRight, Search } from "lucide-react";
 import { useState } from "react";
 import { client, ok } from "../../api/client";
 import { Button, Callout, Card, Problem, buttonClass } from "../../ui/compat";
-import { discoveryLine, totalsOf } from "../../lib/runs";
+import { StatusBadge } from "../../components/StatusBadge";
+import { PHASE_LABEL, discoveryLine, totalsOf } from "../../lib/runs";
+import { candidateVerdict, describe } from "../../lib/status";
 import { useUsage } from "../../lib/usage";
 
 export function FirstLeads({ onNext }: { onNext: () => void }) {
@@ -27,6 +29,16 @@ export function FirstLeads({ onNext }: { onNext: () => void }) {
       for (const key of ["runs", "setup", "status"]) void queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
+  const live = run?.status === "queued" || run?.status === "running";
+  // Companies are saved with their verdict as each source is screened, so the list fills while the run works.
+  const found = useQuery({
+    queryKey: ["run-candidates", run?.id],
+    queryFn: () => ok(client.GET("/api/runs/{run_id}/candidates", { params: { path: { run_id: run!.id } } })),
+    enabled: Boolean(run),
+    refetchInterval: live ? 3000 : false,
+  });
+  const companies = found.data ?? [];
+  const added = companies.filter((c) => c.verdict === "accepted").length;
   const left = usage.data?.credits.remaining_milli;
   const noCredit = (left !== undefined && left !== null && left <= 0) || usage.data?.engine === false;
   const totals = run ? totalsOf(run.counts) : null;
@@ -67,6 +79,27 @@ export function FirstLeads({ onNext }: { onNext: () => void }) {
             </>
           )}
         </Callout>
+      )}
+      {run && live && run.status === "running" && (
+        <Callout tone="info" title="Deep research in progress, check back soon">
+          {run.phase ? `${PHASE_LABEL[run.phase]}. ` : ""}
+          {companies.length} compan{companies.length === 1 ? "y" : "ies"} checked so far, {added} added as lead{added === 1 ? "" : "s"}. The list below fills in as each source is checked.
+        </Callout>
+      )}
+      {companies.length > 0 && (
+        <Card title="Companies found" subtitle="Each one with what was decided. The best fits become leads and are researched next.">
+          <ul className="divide-y divide-line text-body">
+            {companies.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-medium text-ink">{c.name}</span>
+                  {c.domain && <span className="ml-2 text-small text-muted">{c.domain}</span>}
+                </span>
+                <StatusBadge status={describe(candidateVerdict, c.verdict)} title={c.reason} />
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
       {waitingOn && <p className="text-small text-muted">After this, the engine looks for more about {auto.data?.per_day} times a day. Change it under Settings → Limits.</p>}
       <Button onClick={onNext}>Next: connect a mailbox</Button>
