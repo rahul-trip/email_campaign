@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from outbound.db.uow import UnitOfWork
+from outbound.domain.actors import SYSTEM
 from outbound.domain.brief import Brief
+from outbound.domain.entities import Contact
 from outbound.domain.enums import CompanyStatus, ContactSource, ContactStatus, LegalEntityType
 from outbound.domain.names import display_name, same_person
 from outbound.domain.placement import Placement
@@ -90,15 +92,34 @@ _STATUS = {
 }
 
 
+def _upgrade(uow: UnitOfWork, existing: Contact, person: Person) -> None:
+    """A person a search found before and could not place, now placed as working here, becomes
+    a candidate; a missing job title is filled. Never someone the operator gave, confirmed or
+    set aside, and never a downgrade."""
+    if existing.source is ContactSource.OPERATOR:
+        return
+    if existing.status is ContactStatus.UNCONFIRMED and person.placement is Placement.WORKS_HERE:
+        uow.contacts.transition(
+            existing.id,
+            ContactStatus.CANDIDATE,
+            reason="a later search placed them at this company",
+            placement_note=None,
+        )
+    if person.title and not existing.title and "title" not in existing.manual_fields:
+        uow.contacts.update_fields(existing.id, {"title": person.title}, actor=SYSTEM)
+
+
 def save_people(uow: UnitOfWork, company_id: str, people: tuple[Person, ...]) -> int:
     """Add the people not already at the lead (by name or profile); returns how many."""
     known = uow.contacts.for_company(company_id)
     rank = len(known)
     added = 0
     for person in people:
-        if person.linkedin_url and uow.contacts.linkedin_taken(person.linkedin_url):
+        existing = next((c for c in known if same_person(c.full_name, person.name)), None)
+        if existing is not None:
+            _upgrade(uow, existing, person)
             continue
-        if any(same_person(c.full_name, person.name) for c in known):
+        if person.linkedin_url and uow.contacts.linkedin_taken(person.linkedin_url):
             continue
         rank += 1
         added += 1

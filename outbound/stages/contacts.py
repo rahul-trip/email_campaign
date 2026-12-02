@@ -57,7 +57,8 @@ class ContactsStage:
             if any(c.status is ContactStatus.UNCONFIRMED for c in everyone):
                 raise StageFailure(
                     "the only people found could not be confirmed to work here: confirm one on"
-                    " the lead page, or add a person you know"
+                    " the lead page, or add a person you know",
+                    FailureKind.NO_PERSON,
                 )
             raise StageFailure(
                 "no decision-maker was found on the site or in a public search",

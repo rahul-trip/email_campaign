@@ -86,6 +86,28 @@ def _overlaps(text: str, company: str, domain: str) -> bool:
     )
 
 
+def _works_at(rest: str, wanted: list[str], label: str) -> bool:
+    """Whether the text says "at/@/for/of <company>" or "<company> (founder, ceo, ...)": a cue
+    that the company word names an employer, not just a surname again."""
+    words = rest.split()
+    names = [w for w in wanted if w] or ([label] if label else [])
+    size = len(names)
+    for i, word in enumerate(words):
+        if word in _WORKS_CUES and words[i + 1 : i + 1 + size] == names:
+            return True
+        after = words[i + size : i + size + 1]
+        if words[i : i + size] == names and after and after[0] in _ROLE_AFTER:
+            return True
+    return False
+
+
+_WORKS_CUES = frozenset({"at", "for", "of", "with", "joined"})
+_ROLE_AFTER = frozenset(
+    {"founder", "cofounder", "ceo", "cto", "coo", "cfo", "cmo", "chief", "vp", "head",
+     "director", "president", "owner", "partner", "engineer", "lead"}
+)  # fmt: skip
+
+
 def place_by_rules(
     *,
     name: str,
@@ -111,7 +133,9 @@ def place_by_rules(
     in_name = in_name or (len(label) >= 3 and label in who)
     mentioned = bool(wanted) and all(w in rest.split() for w in wanted)
     mentioned = mentioned or (len(label) >= 3 and label in rest.split())
-    if in_name and not mentioned:
+    if in_name and not (mentioned and _works_at(rest, wanted, label)):
+        # Their own name holds the company's word, and nothing says they work there: a mention
+        # of the word that is not "at <company>" ("Rindler family", "J. Rindler") is the name again.
         return Placed(
             Placement.NOT_HERE,
             "their own name matches the company's, nothing says they work there",
@@ -191,3 +215,49 @@ def clean_title(title: str | None, company: str, domain: str) -> str | None:
     if not words or (words & named and words <= named | _PAGE_WORDS):
         return None
     return text
+
+
+# ------------------------------------------------------------------ a role the snippet states
+
+
+def role_from_snippet(snippet: str, name: str, roles: list[str], company: str, domain: str) -> str:
+    """The role a search asked for, when a two-part result title ("Jane Doe - Rindler") gave
+    none and the snippet itself says it for this person at this company; else empty. Never
+    guessed from the query alone."""
+    text = _words(without_name(snippet, name))
+    wanted = company_tokens(company)
+    label = domain_label(domain)
+    mentions = (bool(wanted) and all(f" {w} " in text for w in wanted)) or (
+        len(label) >= 3 and f" {label} " in text
+    )
+    if not mentions:
+        return ""
+    for role in roles:
+        if f" {' '.join(_plain(role))} " in text:
+            return role.strip()
+    return ""
+
+
+# ------------------------------------------------------------------ a profile that is not theirs
+
+_OCCUPATIONS = frozenset(
+    {"journalist", "reporter", "recruiter", "writer", "editor", "blogger", "author", "model",
+     "actor", "photographer", "lawyer", "attorney", "realtor", "teacher", "student"}
+)  # fmt: skip
+_SLUG_ID = re.compile(r"^(?=.*\d)[0-9a-z]{6,}$")
+
+
+def profile_matches(name: str, url: str, title: str = "") -> bool:
+    """Whether a LinkedIn address plausibly belongs to this person: its slug shares a name
+    word with them (jdoe, jane-doe-123), and does not name an occupation their job title does
+    not ("jordancornishjournalist" for a co-founder)."""
+    slug = url.split("/in/")[-1].split("?")[0].strip("/").lower()
+    if not slug:
+        return True
+    parts = [p for p in re.split(r"[-_]", slug) if p and not _SLUG_ID.match(p)]
+    flat = "".join(parts)
+    tokens = [t for t in _plain(name) if len(t) >= 3]
+    if tokens and not any(t in flat for t in tokens):
+        return False
+    said = set(_plain(title))
+    return not any(o in flat and o not in said for o in _OCCUPATIONS)
