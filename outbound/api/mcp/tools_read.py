@@ -52,6 +52,7 @@ PERMISSIONS: dict[str, Permission | None] = {
     "get_overview": P.LEADS_READ,
     "get_briefing": P.LEADS_READ,
     "search_leads": P.LEADS_READ,
+    "triage_hot_leads": P.LEADS_READ,
     "get_lead": P.LEADS_READ,
     "get_lead_activity": P.LEADS_READ,
     "list_review_queue": P.REVIEW_READ,
@@ -265,6 +266,10 @@ class Page(BaseModel):
     follow_ups: list[str] | None = Field(
         default=None, description="What the person may ask next; offer them as suggestions."
     )
+
+
+class TriagePage(Page):
+    counts: dict[str, int] = Field(description="How many hot leads have each next action.")
 
 
 class NotificationPage(Page):
@@ -621,6 +626,71 @@ def register(server: MCPServer, access: Access) -> None:
                     + " If it is not a lead yet, it can be added as a target."
                 )  # fmt: skip
             return answer
+
+    @tool(server, READ_ONLY, app=True)
+    def triage_hot_leads(
+        workspace: WorkspaceArg = None,
+        action: Annotated[
+            str | None,
+            Field(
+                max_length=60,
+                description='Only the leads with this next action, e.g. "Approve the email" '
+                'or "Send the LinkedIn message"; `counts` names them all.',
+                json_schema_extra={"enum": list(present.ACTIONS)},
+            ),
+        ] = None,
+        limit: Limit = PAGE,
+        offset: Offset = 0,
+    ) -> TriagePage:
+        """Every hot lead (fit above 80), best first, each with the one thing to do next and
+        where to do it: approve its email, fix a flagged email, send its LinkedIn message, add a
+        person, retry, wait, or done. Each row says who to contact, whether an email waits in
+        Review and whether a LinkedIn message is ready (never both for one person), with the
+        link (`do_it_at`). `counts` totals each action. Use it for "go through my hot leads",
+        a sprint or a morning plan; nothing is changed by reading it."""
+        with access.open("triage_hot_leads", workspace) as opened:
+            svc = opened.svc
+            hot = dump(
+                lead_routes.companies(
+                    svc, status=None, hold_reason=None, campaign_id=None, q=None,
+                    waiting_for_credits=None, min_fit=None, hot=True, source=None,
+                    country=None, bucket=None, sort="fit", direction=None,
+                    include="summary", limit=MAX_LISTED, offset=0,
+                ).items
+            )  # fmt: skip
+            for row in hot:
+                row["web_url"] = opened.link(f"/leads/{quote(row['id'])}")
+            emails: dict[str, dict[str, Any]] = {}
+            for row in dump(review_routes.queue(svc, limit=MAX_LISTED, best=True, slim=True)):
+                row["web_url"] = opened.link(f"/review?message={quote(row['message']['id'])}")
+                emails.setdefault(row["company"]["id"], present.review_row(row))
+            contact = {r["id"]: (r.get("summary") or {}).get("contact_name") for r in hot}
+            linkedin: dict[str, dict[str, Any]] = {}
+            for row in dump(
+                linkedin_routes.drafts(
+                    svc, state=LinkedInState.DRAFTED, hot=True, q=None, min_fit=None,
+                    no_email=None, country=None, sort=None, direction=None,
+                    limit=MAX_LISTED, offset=0,
+                ).items
+            ):  # fmt: skip
+                row["web_url"] = opened.link(f"/leads/{quote(row['item']['company_id'])}")
+                shown = present.linkedin_row(row)
+                key = row["item"]["company_id"]
+                if key not in linkedin or row.get("person") == contact.get(key):
+                    linkedin[key] = shown  # the lead's own contact wins
+            credits = present.credits_left(dump(usage_routes.usage(svc))["credits"])
+            now = present.now()
+            rows = [
+                present.triage_row(r, emails.get(r["id"]), linkedin.get(r["id"]), now, credits)
+                for r in hot
+            ]
+            counts = present.triage_counts(rows)
+            if action:
+                wanted = action.strip().lower()
+                rows = [r for r in rows if r["action"].lower().startswith(wanted)]
+            numbered = [{"n": i + 1, **r} for i, r in enumerate(rows)]
+            page = _page(numbered, limit, offset)
+            return TriagePage(**page.model_dump(), counts=counts)
 
     @tool(server, READ_ONLY, app=True)
     def get_lead(

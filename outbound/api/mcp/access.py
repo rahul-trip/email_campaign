@@ -62,6 +62,7 @@ TITLES: dict[str, str] = {
     "get_overview": "Workspace overview",
     "get_briefing": "Today's briefing",
     "search_leads": "Search leads",
+    "triage_hot_leads": "Triage hot leads",
     "get_lead": "Get a lead",
     "get_lead_activity": "Get a lead's activity",
     "list_review_queue": "List emails waiting for review",

@@ -84,9 +84,10 @@ def register(server: MCPServer) -> None:
     )
     def hot_leads(workspace: WorkspaceArg = None) -> str:
         return (
-            f"Show me my hottest leads in Outbound{_in(workspace)}: outbound_search_leads with "
-            "hot=true, sorted by fit. For the top three, read outbound_get_lead and tell me in "
-            "one line each why they fit and who to contact."
+            f"Go through my hottest leads in Outbound{_in(workspace)} with "
+            "outbound_triage_hot_leads: say the counts per action first, then ten at a time, one "
+            "line each (who, why it fits, the one thing to do and its link). Offer the next ten "
+            "and the filter by action."
         )
 
     @server.prompt(

@@ -701,6 +701,7 @@ def test_lists_declare_their_shape_and_every_tool_has_a_title(app: FastAPI) -> N
 APP_TOOLS = {
     "get_overview", "get_briefing", "search_leads", "get_lead", "list_review_queue",
     "list_linkedin_messages", "list_runs", "get_run", "get_usage", "get_report",
+    "triage_hot_leads",
 }  # fmt: skip
 
 

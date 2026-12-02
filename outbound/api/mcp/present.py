@@ -1298,8 +1298,8 @@ def follow_ups(tool: str, answer: dict[str, Any], asked: dict[str, Any]) -> list
     said: list[str] = []
     if tool == "get_briefing":
         counts = answer.get("counts") or {}
-        if counts.get("to_approve"):
-            said.append("Show me the hot emails waiting for approval")
+        if counts.get("to_approve_hot") or counts.get("to_approve"):
+            said.append("Go through my hot leads, one action each")
         group = (answer.get("decisions_by_reason") or [{}])[0]
         if group.get("examples"):
             said.append(f"Why did {group['examples'][0]} stop?")
@@ -1307,6 +1307,13 @@ def follow_ups(tool: str, answer: dict[str, Any], asked: dict[str, Any]) -> list
             said.append("Which LinkedIn messages should I send today, one per company?")
         if (answer.get("credits") or {}).get("left") == 0:
             said.append("What is waiting for AI credits?")
+    elif tool == "triage_hot_leads":
+        first = items[0] if items else {}
+        if first.get("name"):
+            said.append(f"Tell me more about {first['name']}")
+        if not asked.get("action") and (answer.get("counts") or {}).get("Approve the email"):
+            said.append("Only the ones whose email I can approve")
+        said += _more(answer)
     elif tool == "get_overview":
         said += ["What needs me today?", "Show the leads that need a decision",
                  "How many AI credits are left?"]  # fmt: skip
@@ -1481,3 +1488,78 @@ def on_renewal(usage: dict[str, Any]) -> str:
             f"; they expire on {ends[0]}." if ends else " and do not expire."
         )
     return said
+
+
+# ------------------------------------------------------------------ hot-lead triage
+
+# The next action for a hot lead, most useful first; the order the summary lists them in.
+ACTIONS = (
+    "Approve the email",
+    "Fix the flagged email, then approve",
+    "Send the LinkedIn message",
+    "Add a person",
+    "Retry",
+    "Wait",
+    "Done",
+)
+DONE = frozenset({"approved", "in_sequence", "replied", "completed"})
+
+
+def triage_row(
+    lead: dict[str, Any],
+    email: dict[str, Any] | None,
+    linkedin: dict[str, Any] | None,
+    now: datetime,
+    credits: int | None,
+) -> dict[str, Any]:
+    """One hot lead: who, what is ready, and the one thing to do next with where to do it.
+    ``email`` is its draft waiting in Review (a review row), ``linkedin`` its best LinkedIn
+    message still to send (a LinkedIn row)."""
+    said = outcome(lead, now, credits)
+    status = lead.get("status") or ""
+    if email is not None:
+        flagged = bool(email.get("check_this"))
+        action = "Fix the flagged email, then approve" if flagged else "Approve the email"
+        why = email.get("check_this") if flagged else f"“{email.get('subject')}” waits in Review."
+        where = email.get("web_url")
+    elif linkedin is not None:
+        action, where = "Send the LinkedIn message", linkedin.get("web_url")
+        why = f"A note to {linkedin.get('person') or 'someone here'} is ready to paste."
+    elif status in DONE:
+        action, why, where = "Done", said.get("state"), lead.get("web_url")
+    elif said.get("retry_helps") is False:
+        action, why, where = "Add a person", said.get("why"), lead.get("web_url")
+    elif status == "failed" and said.get("retry_helps") and "Stopped" in str(said.get("state")):
+        action, why, where = "Retry", said.get("why"), lead.get("web_url")
+        if credits == 0:
+            action = "Wait"
+            why = f"{said.get('why')} A retry must wait for AI credits."
+    else:
+        action, where = "Wait", lead.get("web_url")
+        why = said.get("next_step") or said.get("state")
+    summary = lead.get("summary") or {}
+    found = {
+        "id": lead.get("id"),
+        "name": lead.get("name") or lead.get("domain"),
+        "fit_score": lead.get("fit_score"),
+        "action": action,
+        "why": why,
+        "state": said.get("state"),
+        "contact": summary.get("contact_name"),
+        "email": EMAIL_STATES.get(summary.get("email_status") or ""),
+        "email_waiting": email is not None or None,
+        "linkedin_ready": linkedin is not None or None,
+        "linkedin_to": linkedin.get("person") if linkedin else None,
+        "message_id": email.get("message_id") if email else None,
+        "linkedin_id": linkedin.get("linkedin_id") if linkedin else None,
+        "do_it_at": where,
+        "lead_url": lead.get("web_url"),
+    }
+    return {k: v for k, v in found.items() if v is not None}
+
+
+def triage_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
+    counts = dict.fromkeys(ACTIONS, 0)
+    for row in rows:
+        counts[row["action"]] = counts.get(row["action"], 0) + 1
+    return {k: v for k, v in counts.items() if v}

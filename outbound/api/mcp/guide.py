@@ -176,6 +176,15 @@ overview `blockers` (what stops anything reaching anyone, such as no mailbox: sa
 - Pass these on as they are: never invent a cause, and never show detailed fields such as
   `last_error` unless the person asks for the technical detail.
 
+## Hot-lead triage (`outbound_triage_hot_leads`)
+- One row per hot lead, best fit first: `n`, `name`, `fit_score`, `action` (Approve the email;
+  Fix the flagged email, then approve; Send the LinkedIn message; Add a person; Retry; Wait;
+  Done), `why`, `state`, `contact`, `email`, `email_waiting`, `linkedin_ready` and `linkedin_to`,
+  `message_id` or `linkedin_id`, `do_it_at` (the page where the action is done) and `lead_url`.
+- `counts`: how many leads have each action (all hot leads, whatever the filter). `action`
+  filters by it. An email waiting comes before a LinkedIn message for the same lead, so nobody
+  is contacted twice.
+
 ## Leads grouped by reason (`outbound_get_briefing` → `decisions_by_reason`)
 - Each group: `state`, `why`, `next_step`, `count` and up to three `examples`. One cause behind
   many leads (a data provider's limit) is one thing to fix, not many.
@@ -284,6 +293,7 @@ TOOLS = """\
 | What needs me? A daily briefing or a catch-up | `outbound_get_briefing` |
 | How is it going (all the counts)? | `outbound_get_overview` |
 | Find leads (by name, stage, bucket, fit, hot, source, country, hold reason, campaign) | `outbound_search_leads` |
+| Go through the hot leads: the one thing to do for each, with the link | `outbound_triage_hot_leads` |
 | Everything about one company (by id, name or website): research, fit evidence, people, addresses, emails, notes, LinkedIn | `outbound_get_lead` |
 | Why did this lead stop / what happened, step by step, and which vendor calls were made | `outbound_get_lead_activity` |
 | Emails waiting for approval | `outbound_list_review_queue`, then `outbound_get_draft` for one with its history |
@@ -335,6 +345,13 @@ RECIPES = """\
 
 ## "Show me the best leads this week"
 `outbound_search_leads` with `hot=true` (or `min_fit=80`), `sort=fit`, then `outbound_get_lead` for the top few.
+
+## "Go through my hot leads" (a sprint, a morning plan)
+1. `outbound_triage_hot_leads`: say `counts` first ("25 to approve, 10 LinkedIn, 2 need a
+   person, 4 wait"), then ten rows, one line each: who, the action, `why`, the `do_it_at` link.
+2. Keep the person's place by `n`; read on with `next_offset`, or filter with `action`.
+3. Approving and sending happen in the web app (the links); marking a LinkedIn message sent is
+   `outbound_mark_linkedin_sent`, after the person says they sent it.
 
 ## "How many credits do we have?"
 `outbound_get_usage` → `usage.credits` (thousandths ÷ 1000), `period_end` (renewal), `waiting_leads`.

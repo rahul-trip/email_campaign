@@ -446,3 +446,55 @@ def test_honest_answers_for_what_outbound_cannot_do(
     assert "no reminders" in remind["message"]
     gone = call(client, token, "web_app_only", action="remove_my_data")
     assert gone["web_url"].endswith("/remove-my-data") and "/w/" not in gone["web_url"]
+
+
+# ------------------------------------------------------------------ hot-lead triage
+
+
+def test_each_hot_lead_gets_one_next_action() -> None:
+    hot = lead(status="copy_ready", bucket="ready", web_url="L")
+    email = {"subject": "Hi", "web_url": "R", "message_id": "m"}
+    assert present.triage_row(hot, email, None, NOW, 10)["action"] == "Approve the email"
+    flagged = {**email, "check_this": "Flagged: too long"}
+    row = present.triage_row(hot, flagged, None, NOW, 10)
+    assert row["action"].startswith("Fix the flagged") and row["why"] == "Flagged: too long"
+    note = {"person": "Pat", "web_url": "K", "linkedin_id": "l1"}
+    both = present.triage_row(hot, email, note, NOW, 10)
+    assert both["action"] == "Approve the email" and both["linkedin_ready"]  # email first
+    only = present.triage_row(lead(status="failed", failure_kind="no_email", bucket="ready",
+                                   has_linkedin=True), None, note, NOW, 10)  # fmt: skip
+    assert only["action"] == "Send the LinkedIn message" and only["do_it_at"] == "K"
+    nobody = lead(status="failed", failure_kind="no_person", bucket="decision", web_url="L")
+    assert present.triage_row(nobody, None, None, NOW, 10)["action"] == "Add a person"
+    broke = lead(status="failed", failure_kind="error", bucket="decision", failed_stage="email",
+                 last_error="StageFailure: the site could not be read")  # fmt: skip
+    assert present.triage_row(broke, None, None, NOW, 10)["action"] == "Retry"
+    assert present.triage_row(broke, None, None, NOW, 0)["action"] == "Wait"
+    held = lead(status="held", hold_reason="catch_all_resolving", bucket="working")
+    assert present.triage_row(held, None, None, NOW, 10)["action"] == "Wait"
+    counts = present.triage_counts([{"action": "Wait"}, {"action": "Wait"}, {"action": "Retry"}])
+    assert counts == {"Retry": 1, "Wait": 2}
+
+
+def test_the_triage_lists_hot_leads_with_counts(client: TestClient, app: FastAPI, ws: str) -> None:
+    with app.state.container.uow(ws) as uow:
+        company = uow.companies.create(domain="hot.example", source=CompanySource.MANUAL)
+        version = uow.companies.update_fields(
+            company.id, {"fit_score": 92}, actor="system", expected_version=company.row_version
+        ).row_version
+        uow.companies.transition(
+            company.id, CompanyStatus.FAILED, expected_version=version, failed_stage="contacts",
+            last_error="no decision-maker", failure_kind=FailureKind.NO_PERSON,
+        )  # fmt: skip
+        uow.companies.create(domain="cold.example", source=CompanySource.MANUAL)
+        uow.commit()
+    token = token_for(app, ADMIN, ws)
+    found = call(client, token, "triage_hot_leads")
+    assert found["total"] == 1 and found["counts"] == {"Add a person": 1}
+    [row] = found["items"]
+    assert (
+        row["n"] == 1
+        and row["name"] == "hot.example"
+        and row["do_it_at"].endswith(f"/leads/{company.id}")
+    )
+    assert call(client, token, "triage_hot_leads", action="Retry")["total"] == 0
