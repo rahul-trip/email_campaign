@@ -369,7 +369,10 @@ def blockers(svc: Any, setup: dict[str, Any]) -> list[str] | None:
     said = [
         *(present.blockers(setup) or []),
         *present.money_blockers(usage["credits"], usage["period_end"]),
-        *present.country_blocker(settings_routes.workspace_settings(svc)),
+        *present.country_blocker(
+            settings_routes.workspace_settings(svc),
+            forced=settings_routes.effective_policies(svc).forced,
+        ),
     ]
     return said or None
 
@@ -1106,12 +1109,17 @@ def register(server: MCPServer, access: Access) -> None:
         per-country sending rules. detailed gives the raw record."""
         with access.call("get_workspace_settings", workspace) as svc:
             settings = settings_routes.workspace_settings(svc)
-            policies = dump(settings_routes.policies(svc))
+            effective = dump(settings_routes.effective_policies(svc))
             if response_format == "detailed":
-                return {"settings": settings, "country_policies": policies}
+                policies = dump(settings_routes.policies(svc))
+                return {
+                    "settings": settings,
+                    "country_policies": policies,
+                    "effective_country_rules": effective,
+                }
             return {
-                "settings": present.workspace_settings(settings),
-                "country_rules": present.country_rules(policies),
+                "settings": present.workspace_settings(settings, effective["forced_because"]),
+                "country_rules": present.country_rules(effective["items"]),
             }
 
     @tool(server, READ_ONLY)

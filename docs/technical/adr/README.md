@@ -65,3 +65,4 @@ An ADR records one architecturally significant decision: the context, what was d
 | [0039](0039-mcp-sessions-so-apps-refetch-tools.md) | The MCP transport keeps sessions, so chat apps pick up new tools after a deploy | Accepted | 2026-12-02 |
 | [0040](0040-chat-apps-may-edit-profile-and-campaigns.md) | Chat apps may edit the sender profile and campaigns, and still never send | Accepted | 2026-12-02 |
 | [0041](0041-a-persons-plan-for-each-lead.md) | A person's plan for each lead, saved from the web app or a chat app | Accepted | 2026-12-02 |
+| [0044](0044-platform-staff-control-the-country-rules.md) | Platform staff control the country rules: a baseline, a rule for one customer, and making them mandatory | Accepted; amends 0019 and 0020 | 2026-12-02 |

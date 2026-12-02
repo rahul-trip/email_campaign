@@ -37,6 +37,7 @@ EXPECTED_TABLES = {
     "api_tokens",
     "oauth_clients", "oauth_grants",
     "lead_plans",
+    "platform_country_rules", "workspace_country_rules",
 }  # fmt: skip
 
 
@@ -51,10 +52,10 @@ def table_names(url: str) -> set[str]:
 def test_the_models_describe_exactly_the_tables_of_the_spec() -> None:
     assert set(Base.metadata.tables) == EXPECTED_TABLES
     assert (
-        len(EXPECTED_TABLES) == 43
+        len(EXPECTED_TABLES) == 45
     )  # schema v1's 17, 6b's five identity tables, 6c's one, 6d's six, 6g's six, 6h's two,
     # discovery's one (0019), LinkedIn messages' one (0026), MCP tokens' one (0032), OAuth's
-    # two (0033), lead plans' one (0039)
+    # two (0033), lead plans' one (0039), the platform's country rules' two (0041)
 
 
 def test_upgrade_builds_every_table_and_records_the_head_revision(fresh_url: str) -> None:
@@ -102,7 +103,9 @@ def _enum_columns() -> list[tuple[str, sa.Enum, str]]:
 
 
 def test_there_is_a_check_constraint_for_every_enum_column() -> None:
-    assert len(_enum_columns()) == 52  # 0037: workspaces.engine_stop; 0039: lead_plans.choice
+    assert (
+        len(_enum_columns()) == 54
+    )  # 0037: workspaces.engine_stop; 0039: lead_plans.choice; 0041: two rule columns
 
 
 @pytest.fixture(scope="module")

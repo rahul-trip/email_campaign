@@ -39,6 +39,7 @@ from outbound.domain.enums import EngineStop, PlatformRole, UserStatus, Workspac
 from outbound.domain.errors import InvalidInput
 from outbound.domain.platform_settings import PlatformSettings
 from outbound.logging import get_logger
+from outbound.services.country_rules import CountryRulesAdmin
 from outbound.services.intake import IntakeService
 from outbound.services.resume import Released, ResumeService
 
@@ -163,6 +164,8 @@ class AdminService:
         self._identity = identity
         self._uow = uow
         self._now = now
+        # The country rules: the baseline, one workspace's rule, mandatory rules, their impact.
+        self.country_rules = CountryRulesAdmin(platform, uow, now=now)
 
     # ------------------------------------------------------------------ reading
 

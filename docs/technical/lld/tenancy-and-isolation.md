@@ -72,6 +72,8 @@ events, import_batches, import_rows, inbound_messages, mailboxes, messages, note
 provider_calls, runs, suppressions, workspaces
 ```
 
+`workspace_country_rules` (migration 0041) is a tenant table of the same kind: `outbound_app` may only read it, staff write it (ADR 0044). `platform_country_rules` has no `workspace_id`: grants alone decide, like `platform_settings`.
+
 `workspace_plans`, `entitlement_overrides`, `credit_grants` and `usage_events` (Phase 6d) are also tenant tables under the same `tenant_rows` policy, but `outbound_app` holds only read access on the first three (a platform admin writes them) and read+insert on `usage_events` ([plans, credits and admin](plans-credits-and-admin.md)).
 
 ### Setting the workspace per transaction, not per connection

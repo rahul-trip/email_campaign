@@ -66,6 +66,7 @@ class SetupService:
             mailboxes = uow.mailboxes.all()
             campaigns = uow.campaigns.all()
             policies = uow.policies.all()
+            platform_rules = {p.country_code: p for p in uow.platform_country_rules.all()}
             leads = uow.companies.search()[1]
 
         default = next((m for m in mailboxes if m.is_default), None) or next(iter(mailboxes), None)
@@ -76,8 +77,15 @@ class SetupService:
         working = [m for m in mailboxes if m.status is MailboxStatus.ACTIVE]
         checked = [m.dns_check for m in working if m.dns_check]
         dns_ok = bool(checked) and all(report.get("ok") for report in checked)
+        # A country Outbound has a reviewed rule for counts as reviewed (it applies on top).
         unreviewed = [
-            p.country_code for p in policies if p.rule is not PolicyRule.BLOCK and not p.reviewed_by
+            p.country_code
+            for p in policies
+            if p.rule is not PolicyRule.BLOCK
+            and not p.reviewed_by
+            and not (
+                p.country_code in platform_rules and platform_rules[p.country_code].reviewed_by
+            )
         ]
 
         if working:

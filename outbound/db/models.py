@@ -127,6 +127,9 @@ class WorkspaceRow(Identified, Base):
     engine_stop: Mapped[EngineStop | None] = mapped_column(enum_type(EngineStop, "engine_stop"))
     engine_stopped_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     engine_stopped_by: Mapped[str | None] = mapped_column(String(36))  # a user id
+    # Staff made the country rules mandatory for this customer (0041); null: only the
+    # platform-wide flag decides.
+    country_rules_forced: Mapped[bool | None] = mapped_column(Boolean)
 
 
 class CampaignRow(Mutable, Base):
@@ -347,6 +350,46 @@ class CountryPolicyRow(Mutable, Base):
     version: Mapped[int] = mapped_column(Integer, default=1)
     reviewed_by: Mapped[str | None] = mapped_column(String(200))
     reviewed_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class PlatformCountryRuleRow(Identified, Base):
+    """The platform's baseline rule for a country (0041), for every workspace: a workspace may
+    only be stricter. A platform table with no workspace: grants decide who reads and writes."""
+
+    __tablename__ = "platform_country_rules"
+    __table_args__ = (
+        UniqueConstraint("country_code"),
+        CheckConstraint("length(country_code) = 2", name="country_code_length"),
+    )
+
+    country_code: Mapped[str] = mapped_column(String(2))
+    rule: Mapped[PolicyRule] = mapped_column(enum_type(PolicyRule, "policy_rule"))
+    requires_corporate_subscriber: Mapped[bool] = mapped_column(Boolean, default=False)
+    allowed_provenance: Mapped[list[str] | None] = mapped_column(Json)
+    footer_template: Mapped[str | None] = mapped_column(Text)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    reviewed_by: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
+
+
+class WorkspaceCountryRuleRow(Mutable, Base):
+    """The platform's own rule for one workspace's country (0041), on top of the baseline.
+    Read by the workspace, written by staff (the admin-written pattern of ``workspace_plans``)."""
+
+    __tablename__ = "workspace_country_rules"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "country_code"),
+        CheckConstraint("length(country_code) = 2", name="country_code_length"),
+    )
+
+    country_code: Mapped[str] = mapped_column(String(2))
+    rule: Mapped[PolicyRule] = mapped_column(enum_type(PolicyRule, "policy_rule"))
+    requires_corporate_subscriber: Mapped[bool] = mapped_column(Boolean, default=False)
+    allowed_provenance: Mapped[list[str] | None] = mapped_column(Json)
+    footer_template: Mapped[str | None] = mapped_column(Text)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    reviewed_by: Mapped[str | None] = mapped_column(String(200))
 
 
 class SuppressionRow(Mutable, Base):

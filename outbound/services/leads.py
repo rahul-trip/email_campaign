@@ -57,7 +57,7 @@ from outbound.metering.quota import credit_left
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import LlmClient, SearchProvider
 from outbound.services.journey import Journey, JourneyData, build_journey
-from outbound.stages.policy import policy_decision_for
+from outbound.stages.policy import policy_decision_for, rules_in_force
 from outbound.stages.research.employment import Candidate, judge_people
 from outbound.stages.research.graph import search_people
 from outbound.stages.research.linkedin import NAMES_PER_SEARCH, find_linkedin, profile_address
@@ -341,6 +341,7 @@ class LeadService:
                     messages=messages,
                     events=uow.events.for_entities(entities),
                     calls=uow.calls.for_company(company_id),
+                    rules_forced_why=rules_in_force(uow).why,
                 )
             )
 
@@ -672,6 +673,11 @@ class LeadService:
         decision = policy_decision_for(uow, company)
         if decision.outcome is PolicyOutcome.ALLOW:
             return
+        if decision.hard_block:
+            raise LeadError(
+                "Outbound blocks this country for every customer, so releasing it would only"
+                " hold it again. The lead goes on by itself if Outbound lifts the block."
+            )
         if decision.outcome is PolicyOutcome.BLOCK or decision.hold_reason == company.hold_reason:
             why = "; ".join(decision.reasons) or "the country rule"
             fix = _HOW_TO_FIX.get(company.hold_reason or HoldReason.NEEDS_OPERATOR, "")
@@ -1048,6 +1054,9 @@ class LeadService:
         if not why:
             raise InvalidInput("say why the country rule is skipped: it is kept with the record")
         with self._uow(self._workspace_id) as uow:
+            force = rules_in_force(uow)
+            if force.forced:
+                raise LeadError(f"{force.why} The rule cannot be skipped for one lead.")
             company = uow.companies.get(company_id)
             if company.status in _AFTER_THE_MAILBOX:
                 raise LeadError(f"the lead is {company.status.value}: nothing is left to check")

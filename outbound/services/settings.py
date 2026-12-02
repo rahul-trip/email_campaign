@@ -19,6 +19,12 @@ from outbound.domain.enums import (
     SuppressionKind,
     SuppressionReason,
 )
+from outbound.domain.policies import (
+    EffectivePolicy,
+    effective_policy,
+    locked_fields,
+    platform_floor,
+)
 from outbound.providers.ports import LlmClient
 from outbound.services.brief import draft
 from outbound.services.dns_check import (
@@ -29,6 +35,7 @@ from outbound.services.dns_check import (
     system_lookup,
     system_mx,
 )
+from outbound.stages.policy import rules_in_force
 
 SENDER_FIELDS = frozenset(
     {
@@ -48,6 +55,24 @@ TEMPLATE_FIELDS: dict[str, Any] = {
     "value_propositions": [], "technologies": [], "target_verticals": [], "case_studies": [],
     "outreach_goal": "", "style_examples": [],
 }  # fmt: skip
+
+
+@dataclass(frozen=True)
+class EffectiveRule:
+    """One country: the rule that applies and the three it was made from."""
+
+    effective: EffectivePolicy
+    own: CountryPolicy | None
+    platform: CountryPolicy | None  # Outbound's baseline for everyone
+    override: CountryPolicy | None  # Outbound's rule for this workspace
+    locked: tuple[str, ...]  # fields of its own rule it cannot loosen
+
+
+@dataclass(frozen=True)
+class EffectiveRules:
+    forced: bool  # Outbound made the rules mandatory: no switch off, no per-lead skip
+    forced_because: str | None
+    items: list[EffectiveRule]
 
 
 def profile_template(current: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -148,6 +173,10 @@ class SettingsService:
         return dict(workspace.settings) if workspace else {}
 
     def update_workspace_settings(self, changes: dict[str, Any]) -> dict[str, Any]:
+        if changes.get("country_policy_enabled") is False:
+            why = self.rules_forced()
+            if why:
+                raise SettingsError(f"{why} The country rules cannot be switched off.")
         if changes.get("send_enabled"):
             raise SettingsError("automatic sending cannot be switched on until Phase 5's gate")
         unknown = set(changes) - SETTING_FIELDS
@@ -253,6 +282,37 @@ class SettingsService:
         with self._uow(self._workspace_id) as uow:
             return uow.policies.all()
 
+    def rules_forced(self) -> str | None:
+        """Why the country rules cannot be switched off here (Outbound made them mandatory),
+        or None when they can."""
+        with self._uow(self._workspace_id) as uow:
+            return rules_in_force(uow).why
+
+    def effective_rules(self) -> EffectiveRules:
+        """What applies per country now: this workspace's own rule, Outbound's baseline and
+        Outbound's rule for this workspace, merged (stricter only), with where each came from."""
+        with self._uow(self._workspace_id) as uow:
+            force = rules_in_force(uow)
+            own = {p.country_code: p for p in uow.policies.all()}
+            baseline = {p.country_code: p for p in uow.platform_country_rules.all()}
+            override = {p.country_code: p for p in uow.country_override.all()}
+        rows: list[EffectiveRule] = []
+        for code in sorted(own.keys() | baseline.keys() | override.keys()):
+            merged = effective_policy(code, own.get(code), baseline.get(code), override.get(code))
+            if merged is None:
+                continue
+            floor = platform_floor(code, baseline.get(code), override.get(code))
+            rows.append(
+                EffectiveRule(
+                    merged,
+                    own.get(code),
+                    baseline.get(code),
+                    override.get(code),
+                    locked_fields(floor),
+                )
+            )
+        return EffectiveRules(force.forced, force.why, rows)
+
     def save_policy(
         self,
         country_code: str,
@@ -275,6 +335,16 @@ class SettingsService:
             footer_template=footer_template,
         )
         with self._uow(self._workspace_id) as uow:
+            # Outbound's rules apply on top, so a looser row is harmless; one that leaves no
+            # address source at all (with Outbound's limits) would hold every lead: refuse it.
+            merged = effective_policy(
+                policy.country_code,
+                policy,
+                uow.platform_country_rules.get(policy.country_code),
+                uow.country_override.get(policy.country_code),
+            )
+            if merged and merged.problems:
+                raise SettingsError(merged.problems[0])
             saved = uow.policies.upsert(policy, reviewer=reviewer)
             # Country rules decide who may be written to, so every change is in the audit trail.
             uow.events.append(

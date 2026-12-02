@@ -552,6 +552,7 @@ ROUTE_TOOLS: dict[str, str] = {
     "/api/settings/sender-profile": "get_sender_profile",
     "/api/settings/workspace": "get_workspace_settings",
     "/api/settings/policies": "get_workspace_settings",
+    "/api/settings/policies/effective": "get_workspace_settings",
     "/api/settings/suppressions": "list_suppressions",
     "/api/mailboxes": "list_mailboxes",
     "/api/team": "get_team",

@@ -8,7 +8,7 @@ policy version it used, is stored on the company for later audit.
 
 from __future__ import annotations
 
-from outbound.domain.enums import CompanyStatus
+from outbound.domain.enums import CompanyStatus, HoldReason
 from outbound.domain.policies import PolicyOutcome, passes_fit_gate
 from outbound.stages.base import StageContext, StageResult
 from outbound.stages.policy import policy_decision_for
@@ -40,6 +40,15 @@ class GateStage:
 
         if decision.outcome is PolicyOutcome.ALLOW:
             return StageResult(CompanyStatus.QUALIFIED, reason=reason, company_updates=recorded)
+        if decision.outcome is PolicyOutcome.BLOCK and decision.hard_block:
+            # Outbound blocks the country: the workspace cannot change it, so the lead waits
+            # (and goes on if Outbound lifts the block) instead of ending (ADR 0019, 0044).
+            return StageResult(
+                CompanyStatus.HELD,
+                reason=reason,
+                hold_reason=HoldReason.NEEDS_OPERATOR,
+                company_updates=recorded,
+            )
         if decision.outcome is PolicyOutcome.BLOCK:
             return StageResult(CompanyStatus.DISQUALIFIED, reason=reason, company_updates=recorded)
         return StageResult(

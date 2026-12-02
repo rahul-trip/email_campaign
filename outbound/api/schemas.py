@@ -936,6 +936,94 @@ class PolicyOut(Out):
     footer_template: str | None
     version: int
     reviewed_by: str | None
+    # Saved with an Outbound rule on top: what applies is stricter than this row (see
+    # GET /api/settings/policies/effective).
+    outbound_rule: str | None = None
+
+
+class EffectivePolicyOut(Out):
+    """The rule that applies to a country in this workspace, and where it came from."""
+
+    country_code: str
+    rule: PolicyRule
+    requires_corporate_subscriber: bool
+    allowed_provenance: list[Provenance] | None
+    footer_template: str | None
+    reviewed_by: str | None
+    source: Literal["workspace", "platform", "platform_for_workspace"]
+    hard_block: bool  # Outbound blocks it: consent does not lift it and the lead waits
+    locked_fields: list[str]  # of the workspace's own rule: it cannot loosen these
+    own: PolicyOut | None
+    platform: PolicyOut | None  # Outbound's baseline for every workspace
+    override: PolicyOut | None  # Outbound's rule for this workspace
+    problems: list[str]  # why the rule cannot work, in words
+
+
+class EffectivePoliciesOut(Out):
+    forced: bool  # Outbound made the rules mandatory: no switch off, no per-lead skip
+    forced_because: str | None
+    items: list[EffectivePolicyOut]
+
+
+class PlatformRuleIn(In):
+    """Outbound's rule for a country (every workspace, or one): the workspace may only be
+    stricter."""
+
+    rule: PolicyRule
+    requires_corporate_subscriber: bool = False
+    allowed_provenance: list[Provenance] | None = None
+    footer_template: str | None = Field(default=None, max_length=4000)
+    reviewed_by: str | None = Field(default=None, max_length=200)
+
+
+class RulesForcedIn(In):
+    forced: bool
+    version: int  # the platform settings' version, as last read
+
+
+class WorkspaceForcedIn(In):
+    forced: bool | None  # None clears staff's flag for this workspace
+
+
+class BaselineRulesOut(Out):
+    rules: list[PolicyOut]
+    forced: bool
+    version: int
+    customers_with_own_rules: int
+
+
+class RulesForcedOut(Out):
+    forced: bool
+    version: int
+
+
+class WorkspaceRulesOut(Out):
+    workspace_id: str
+    forced: bool | None  # staff's flag for this workspace
+    platform_forced: bool
+    baseline: list[PolicyOut]
+    override: list[PolicyOut]  # Outbound's rules for this workspace
+    effective: EffectivePoliciesOut  # per country what applies, with the workspace's own rows
+
+
+class RulesReleasedOut(Out):
+    leads: int
+
+
+class ImpactCountryOut(Out):
+    country_code: str
+    leads: int
+    would_hold: int
+    approved: int
+    would_cancel: int
+
+
+class RulesImpactOut(Out):
+    workspace_id: str
+    forced_preview: bool
+    countries: list[ImpactCountryOut]
+    would_hold: int
+    would_cancel: int
 
 
 class PolicyIn(In):

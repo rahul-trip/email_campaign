@@ -151,7 +151,7 @@ Details: [data lifecycle](../data/data-lifecycle.md#the-three-ways-out).
 
 - **Sender profile:** `update_sender_profile` accepts only known fields. Every save counts as a review and sets `reviewed_at` on the server, never from the client. Writes `sender_profile_reviewed` with the field names.
 - **Workspace settings:** `update_workspace_settings` accepts only known fields, refuses `send_enabled` before Phase 5, and writes `settings_changed` with the values.
-- **Country policies:**
+- **Country policies** (a workspace may only be stricter than the platform's baseline and its rule for it, [ADR 0044](../adr/0044-platform-staff-control-the-country-rules.md)): `SettingsService.effective_rules` and `rules_forced` say what applies and whether staff made it mandatory; `save_policy` refuses a result with no allowed address source, and `update_workspace_settings` refuses switching the rules off when forced. Staff side: `CountryRulesAdmin` ([plans, credits and admin](plans-credits-and-admin.md)).
   - `save_policy` creates or edits a rule (the version bumps on a real change) and writes `policy_changed`;
   - `delete_policy` writes `policy_deleted`.
 - **Campaigns, suppressions, mailboxes:** create and update. `dns_check` checks SPF, DKIM and DMARC for the mailbox domain through an injectable lookup (tests use no network).

@@ -128,6 +128,8 @@ class JourneyData:
     messages: Sequence[Message]
     events: Sequence[Event]
     calls: Sequence[ProviderCall]
+    # Set when Outbound made the country rules mandatory: a skip granted earlier is ignored.
+    rules_forced_why: str | None = None
 
 
 def build_journey(data: JourneyData) -> Journey:
@@ -476,7 +478,15 @@ def _qualification(data: JourneyData, stage: StageView) -> tuple[list[Fact], str
         facts.append(
             Fact("Suggested country", f"{suggestion.get('code')} ({suggestion.get('evidence')})")
         )
-    if company.policy_skip_from:
+    if company.policy_skip_from and data.rules_forced_why:
+        facts.append(
+            Fact(
+                "Country policy",
+                f"an earlier skip from the {company.policy_skip_from.value} step is ignored: "
+                f"{data.rules_forced_why}",
+            )
+        )
+    elif company.policy_skip_from:
         facts.append(
             Fact(
                 "Country policy",
@@ -488,6 +498,8 @@ def _qualification(data: JourneyData, stage: StageView) -> tuple[list[Fact], str
         outcome = str(decision.get("outcome", "")).replace("_", " ")
         rule = str(decision.get("rule") or "").replace("_", " ")
         facts.append(Fact("Country policy", f"{outcome}" + (f" ({rule})" if rule else "")))
+        if decision.get("source") in ("platform", "platform_for_workspace"):
+            facts.append(Fact("Policy note", "This rule is set by Outbound."))
         for reason in decision.get("reasons") or []:
             facts.append(Fact("Policy note", str(reason)))
     if company.fit_score is None:

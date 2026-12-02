@@ -69,6 +69,8 @@ The domain holds the business rules as plain functions over plain data: lifecycl
 - **Consent overrides** every hold and block, except an unknown country.
 - **`email_provenance` is `None` before an address exists.** The provenance check runs only once one is chosen.
 
+**Platform rules ([ADR 0044](../adr/0044-platform-staff-control-the-country-rules.md)).** `effective_policy(country, own, baseline, override)` merges the workspace's row with Outbound's baseline and its rule for this workspace into one `EffectivePolicy` (strictest rule, OR on the corporate-subscriber requirement, intersection of allowed address sources with an empty result flagged as a problem, footer: own, else override, else baseline). Pass it to `decide_country_policy(..., effective=...)`: the decision then carries `source`, the three part `versions`, and `hard_block`, which is true when the block comes from Outbound, so consent does not lift it. `platform_floor` and `locked_fields` say what a workspace cannot loosen.
+
 The function knows nothing about skips or recipients. `outbound/stages/policy.py::policy_decision_for` adds those ([gate and contacts](stage-gate-and-contacts.md)).
 
 `policy_skipped_at(stage, skip_from)` is true when `stage` is at or after `skip_from` in `PolicyStage` order (`gate < contacts < email < copy < deliver`). With `stage=None` (a hold being released) it is true whenever any skip is set.

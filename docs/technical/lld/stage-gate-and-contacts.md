@@ -63,6 +63,7 @@ flowchart TD
     D --> P["decide_country_policy(country, legal entity,<br/>policy row, provenance, consented)"]
 ```
 
+- **Platform rules (ADR 0044).** The rule is `effective_policy_for`: the workspace's row, the baseline (`platform_country_rules`) and Outbound's rule for this workspace (`workspace_country_rules`), strictest wins. `rules_in_force` reads the platform flag, the workspace's `country_rules_forced` and its own switch: when forced, the switch-off and `policy_skip_from` are ignored (the footer is always on, the copy stage checks it too), and `skip_policy` and switching the rules off are refused. A block set by Outbound (`hard_block`) is not lifted by consent, and the **gate holds** the lead (`needs_operator`) instead of disqualifying it; staff release it after loosening (`CountryRulesAdmin.release_holds`).
 - **Suppression is not part of this decision.** It is checked separately everywhere, and it always wins.
 - **Before a recipient is chosen** (the gate, the guards), any workable person's consent counts. **After** (email, copy, deliver), only the recipient's counts ([ADR 0022](../adr/0022-consent-belongs-to-the-recipient.md)).
 

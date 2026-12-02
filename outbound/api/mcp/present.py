@@ -1464,8 +1464,10 @@ def money_blockers(credits_raw: dict[str, Any], renews: str | None) -> list[str]
     return []
 
 
-def country_blocker(settings: dict[str, Any]) -> list[str]:
-    if settings.get("country_policy_enabled") is False:
+def country_blocker(settings: dict[str, Any], forced: bool = False) -> list[str]:
+    """Country rules switched off, said first: not when Outbound made them mandatory (they
+    apply whatever the switch says)."""
+    if not forced and settings.get("country_policy_enabled") is False:
         return [
             "Country rules are switched off: emails are not checked against each country's "
             "rules before they are drafted (Compliance page)."
@@ -1707,24 +1709,36 @@ SETTING_WORDS = {
 }
 
 
-def workspace_settings(raw: dict[str, Any]) -> dict[str, Any]:
+def workspace_settings(raw: dict[str, Any], forced_why: str | None = None) -> dict[str, Any]:
     """The settings a person sets, under the names the Settings page uses; internal tuning is
-    left out, and any web address is said as set or not set."""
+    left out, and any web address is said as set or not set. ``forced_why``: Outbound made the
+    country rules mandatory, so they are on whatever the switch says."""
     shown: dict[str, Any] = {}
     for key, label in SETTING_WORDS.items():
         if key in raw:
             shown[label] = raw[key]
+    if forced_why:
+        shown[SETTING_WORDS["country_policy_enabled"]] = f"on ({forced_why})"
     for key, value in raw.items():
         if key.endswith("_url"):
             shown[key.replace("_", " ").capitalize()] = "set" if value else "not set"
     return shown
 
 
+SET_BY = {
+    "workspace": "you",
+    "platform": "Outbound",
+    "platform_for_workspace": "Outbound, for this workspace",
+}
+
+
 def country_rules(policies: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Each country's rule in a line: the country and what it allows."""
     return [
         {k: v for k, v in {"country": p.get("country_code") or p.get("country"),
-                           "rule": p.get("action") or p.get("decision") or p.get("rule"),
+                           "rule": str(p.get("action") or p.get("decision") or p.get("rule")
+                                       or "").replace("_", " "),
+                           "set_by": SET_BY.get(str(p.get("source") or "")),
                            "reviewed": p.get("reviewed_by") or None}.items() if v}
         for p in policies
     ]  # fmt: skip

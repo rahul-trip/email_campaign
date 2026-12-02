@@ -21,7 +21,7 @@ from outbound.domain.sender import sender_for
 from outbound.providers.ports import LlmClient
 from outbound.stages.base import StageContext, StageFailure, StageResult
 from outbound.stages.copy.graph import CopyInput, CopyOutput, run_copy
-from outbound.stages.policy import policy_decision_for
+from outbound.stages.policy import policy_decision_for, rules_in_force
 
 DEFAULT_MIN_WORDS = 120
 DEFAULT_MAX_WORDS = 200
@@ -97,7 +97,10 @@ class CopyStage:
         # The footer is its own setting: on by default, and kept when the country rule is
         # skipped. A country without a footer of its own gets the short default one.
         footer: str | None = None
-        if ctx.workspace.settings.get("footer_enabled", True):
+        # Mandatory country rules (set by Outbound) bring the footer back whatever the workspace
+        # chose: it is part of the rule.
+        forced = ctx.read(lambda uow: rules_in_force(uow).forced)
+        if forced or ctx.workspace.settings.get("footer_enabled", True):
             template = decision.footer_template or DEFAULT_FOOTER
             try:
                 footer = render_footer(template, sender, address.provenance)

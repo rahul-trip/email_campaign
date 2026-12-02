@@ -191,6 +191,35 @@ CREATE TABLE country_policies (
   UNIQUE (workspace_id, country_code)
 );
 
+-- Platform control of the country rules (migration 0041, ADR 0044). The workspace's own
+-- country_policies row is merged with these, strictest wins (domain.policies.effective_policy).
+CREATE TABLE platform_country_rules (            -- the baseline for every workspace; no workspace_id
+  id                 TEXT PRIMARY KEY,
+  country_code       TEXT NOT NULL UNIQUE CHECK (length(country_code) = 2),  -- never 'ZZ' (checked on save)
+  rule               TEXT NOT NULL CHECK (rule IN ('allow','allow_with_footer','consent_required','block')),
+  requires_corporate_subscriber BOOLEAN NOT NULL DEFAULT FALSE,
+  allowed_provenance JSON,
+  footer_template    TEXT,
+  version            INTEGER NOT NULL DEFAULT 1,                              -- bumped on a real change
+  reviewed_by        TEXT,
+  created_at         TIMESTAMP NOT NULL,
+  updated_at         TIMESTAMP NOT NULL
+);
+
+CREATE TABLE workspace_country_rules (           -- Outbound's rule for ONE workspace, written by staff
+  workspace_id       TEXT NOT NULL REFERENCES workspaces(id),
+  country_code       TEXT NOT NULL CHECK (length(country_code) = 2),
+  rule               TEXT NOT NULL CHECK (rule IN ('allow','allow_with_footer','consent_required','block')),
+  requires_corporate_subscriber BOOLEAN NOT NULL DEFAULT FALSE,
+  allowed_provenance JSON,
+  footer_template    TEXT,
+  version            INTEGER NOT NULL DEFAULT 1,
+  reviewed_by        TEXT,
+  UNIQUE (workspace_id, country_code)
+);
+-- also: workspaces.country_rules_forced BOOLEAN NULL  -- staff made the rules mandatory for this
+--   workspace; the platform-wide flag is platform_settings.force_country_rules
+
 CREATE TABLE suppressions (
   kind        TEXT NOT NULL CHECK (kind IN ('email','domain')),
   value_hash  TEXT NOT NULL,   -- sha256(lower(trim(value))); the value itself is never stored
@@ -768,6 +797,7 @@ the `outbound/db/models.py` module docstring still says "17 tables", which is st
 - **Supabase's `anon` and `authenticated`** roles have every grant revoked, which closes the Data API.
 - **No `alembic_version` grant** goes to the two roles.
 - **`workspace_plans`, `entitlement_overrides`, `credit_grants`** (migration 0012) are tenant tables the workspace may only read; `outbound_platform` has a read-and-write policy on them. **`usage_events`**: `outbound_app` selects and inserts, `outbound_platform` selects. **`platform_settings`** has no workspace and no policy: grants alone decide (read for both roles, write for the platform role).
+- **`platform_country_rules`** (migration 0041) has no workspace and no policy: grants decide (SELECT for `outbound_app`, read and write for `outbound_platform`). **`workspace_country_rules`** is a tenant table the workspace may only read (`tenant_rows` SELECT policy); `outbound_platform` has `platform_all`. Neither is erased with a customer's leads: they hold no personal data.
 - **`credentials`** (migration 0011) has the same `tenant_rows` policy for `outbound_app`, and **no grant at all** to `outbound_platform`: not even the scheduler reads secrets.
 
 ## 6. Safe-to-send rule (domain, not SQL)

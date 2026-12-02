@@ -136,6 +136,8 @@ def test_the_decision_serialises_for_the_audit_column() -> None:
         "rule": "allow_with_footer",
         "hold_reason": "entity_unknown",
         "policy_version": 1,
+        "source": "workspace",
+        "versions": {},
         "reasons": ["legal entity not confirmed as an incorporated company"],
         "skipped": False,
     }

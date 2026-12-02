@@ -179,6 +179,10 @@ Each tool calls the web app's route function for the same thing and returns its 
 
 `add_targets` and `retry_lead` spend AI credits; their descriptions and the server's instructions say so and tell the model to ask first. The edits are idempotent and spend nothing; they change what drafts are written from later, never a draft in Review. Making a campaign active, pausing it and redrafting a brief with AI stay web-only (`switch_campaign`, `redraft_brief`). An action in a workspace past its access date is refused with the web app's *read-only* message; reading goes on.
 
+### Country rules set by Outbound
+
+`outbound_get_workspace_settings` reports the rules in force (`present.py::workspace_settings`): each country's `set_by` (`workspace`, `platform` or `platform_for_workspace`), and blockers (`country_blocker`) say when Outbound made the rules mandatory so the switch-off cannot be offered ([ADR 0044](../adr/0044-platform-staff-control-the-country-rules.md)). Detailed answers add `effective_country_rules`. Staff routes are not tools.
+
 ### When something is not allowed
 
 Every refusal is a tool error with a sentence written for the person, which the chat app relays: not an admin (or no such workspace), several workspaces and none named, admin of none, a closed workspace, a workspace past its access date (actions only), something that does not exist, a state that does not allow it (*the lead is new, not failed*, *this message was already marked sent*), no AI credits left (with the renewal date), and bad input (the SDK's validation message, e.g. more than 20 targets; a value the web app's form would refuse is named with the reason, `access.py::_explain`). A request for something no tool does is answered by `web_app_only` rather than by an error; the server's instructions tell the model to call it and never to claim it did something no tool did.

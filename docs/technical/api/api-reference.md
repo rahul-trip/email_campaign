@@ -235,6 +235,16 @@ Behind `require_platform`, never a workspace permission — see [identity and ac
 | `POST /api/me/notifications/read` | login + CSRF | `ReadIn {id \| null}` (null: all) | 204 | — | `IdentityService.mark_notifications_read` |
 | `GET /api/settings/policies` | login | — | 200 `list[PolicyOut]` | — | `SettingsService.policies` |
 | `PUT /api/settings/policies/{country_code}` | login + CSRF | `PolicyIn {rule, requires_corporate_subscriber, allowed_provenance?, footer_template?, reviewed_by?}` | 200 `PolicyOut` (version bumped on change) | — | `SettingsService.save_policy` |
+| `GET /api/settings/policies/effective` | login | — | 200 `EffectivePoliciesOut {forced, forced_because, items: list[EffectivePolicyOut]}` (each: the rule in force, `source`, `hard_block`, `locked_fields`, `own`, `platform`, `override`, `problems`) | — | `SettingsService.effective_rules` |
+| `GET /api/admin/country-rules` | platform `ADMIN_READ` | — | 200 `BaselineRulesOut {rules, forced, version, customers_with_own_rules}` | — | `CountryRulesAdmin.baseline` |
+| `PUT /api/admin/country-rules/forced` | platform `ADMIN_WRITE` + CSRF | `RulesForcedIn {forced, version}` | 200 `RulesForcedOut {forced, version}` | 409 stale version | `CountryRulesAdmin.set_platform_forced` |
+| `GET /api/admin/country-rules/impact?forced=` | platform `ADMIN_READ` | — | 200 `list[RulesImpactOut]` (counts per customer and country) | — | `CountryRulesAdmin.impact_all` |
+| `PUT` / `DELETE /api/admin/country-rules/{country_code}` | platform `ADMIN_WRITE` + CSRF | `PlatformRuleIn {rule, requires_corporate_subscriber, allowed_provenance?, footer_template?, reviewed_by?}` | 200 `PolicyOut` / 204 | 404 on delete of none; 4xx for a bad code, `ZZ` or empty sources | `CountryRulesAdmin.save_baseline` / `delete_baseline` |
+| `GET /api/admin/customers/{id}/country-rules` | platform `ADMIN_READ` | — | 200 `WorkspaceRulesOut {workspace_id, forced, platform_forced, baseline, override, effective}` | 404 | `CountryRulesAdmin.workspace_rules` |
+| `PUT /api/admin/customers/{id}/country-rules/forced` | platform `ADMIN_WRITE` + CSRF | `WorkspaceForcedIn {forced: bool \| null}` | 200 `WorkspaceRulesOut` | 404 | `CountryRulesAdmin.set_workspace_forced` |
+| `POST /api/admin/customers/{id}/country-rules/release` | platform `ADMIN_WRITE` + CSRF | — | 200 `RulesReleasedOut {leads}` | 404 | `CountryRulesAdmin.release_holds` |
+| `GET /api/admin/customers/{id}/country-rules/impact?forced=` | platform `ADMIN_READ` | — | 200 `RulesImpactOut` | 404 | `CountryRulesAdmin.impact` |
+| `PUT` / `DELETE /api/admin/customers/{id}/country-rules/{country_code}` | platform `ADMIN_WRITE` + CSRF | `PlatformRuleIn` | 200 `PolicyOut` / 204 | 404 | `CountryRulesAdmin.save_for_workspace` / `delete_for_workspace` |
 | `DELETE /api/settings/policies/{country_code}` | login + CSRF | — | 204 | — | `SettingsService.delete_policy` |
 | `GET /api/settings/suppressions` | login | — | 200 `list[SuppressionOut]` (kind, reason, a fingerprint of the hash; never the value) | — | `SettingsService.suppressions` |
 | `POST /api/settings/suppressions` | login + CSRF | `SuppressionIn {kind, value, reason}` | 201 object `{added}` | — | `SettingsService.suppress` |

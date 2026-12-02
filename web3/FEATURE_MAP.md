@@ -87,6 +87,8 @@ Admin console  /admin — Overview · Customers · Users · Plans · Settings ·
 | ICP brief + regenerate | `settings/campaigns/{id}/brief/regenerate` | Campaigns "Who we look for" |
 | Reports: funnel, cost, quality, sources | `reports/*` | Reports (charts, date range) |
 | Country policies on/off | `settings/policies*` | Policies & privacy |
+| Rules in force: who set each country's rule, locked fields, mandatory banner | `settings/policies/effective` | Policies & privacy, *Country rules* (locked rows) — web page to build |
+| Platform country rules: baseline, rule for one customer, make mandatory, impact preview, release | `admin/country-rules*`, `admin/customers/{id}/country-rules*` | Admin console, *Country rules* page and the customer's dialog — web page to build |
 | Suppression list | `settings/suppressions` | Policies & privacy |
 | Forget a person (GDPR) | `privacy/forget` | Policies & privacy |
 | Sender profile + JSON template download | `settings/sender-profile*` | Settings → Profile · Onboarding 1–2 |

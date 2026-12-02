@@ -511,6 +511,37 @@
         "title": "AutoDiscoveryOut",
         "type": "object"
       },
+      "BaselineRulesOut": {
+        "properties": {
+          "customers_with_own_rules": {
+            "title": "Customers With Own Rules",
+            "type": "integer"
+          },
+          "forced": {
+            "title": "Forced",
+            "type": "boolean"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rules",
+          "forced",
+          "version",
+          "customers_with_own_rules"
+        ],
+        "title": "BaselineRulesOut",
+        "type": "object"
+      },
       "Body_upload_targets_api_targets_upload_post": {
         "properties": {
           "campaign_id": {
@@ -3406,6 +3437,165 @@
         "title": "DiscoverySearchOut",
         "type": "object"
       },
+      "EffectivePoliciesOut": {
+        "properties": {
+          "forced": {
+            "title": "Forced",
+            "type": "boolean"
+          },
+          "forced_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forced Because"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EffectivePolicyOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "forced",
+          "forced_because",
+          "items"
+        ],
+        "title": "EffectivePoliciesOut",
+        "type": "object"
+      },
+      "EffectivePolicyOut": {
+        "description": "The rule that applies to a country in this workspace, and where it came from.",
+        "properties": {
+          "allowed_provenance": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Provenance"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Provenance"
+          },
+          "country_code": {
+            "title": "Country Code",
+            "type": "string"
+          },
+          "footer_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footer Template"
+          },
+          "hard_block": {
+            "title": "Hard Block",
+            "type": "boolean"
+          },
+          "locked_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Locked Fields",
+            "type": "array"
+          },
+          "override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "own": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "requires_corporate_subscriber": {
+            "title": "Requires Corporate Subscriber",
+            "type": "boolean"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/PolicyRule"
+          },
+          "source": {
+            "enum": [
+              "workspace",
+              "platform",
+              "platform_for_workspace"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "country_code",
+          "rule",
+          "requires_corporate_subscriber",
+          "allowed_provenance",
+          "footer_template",
+          "reviewed_by",
+          "source",
+          "hard_block",
+          "locked_fields",
+          "own",
+          "platform",
+          "override",
+          "problems"
+        ],
+        "title": "EffectivePolicyOut",
+        "type": "object"
+      },
       "EmailOut": {
         "properties": {
           "email": {
@@ -4252,6 +4442,39 @@
           "password"
         ],
         "title": "ImapIn",
+        "type": "object"
+      },
+      "ImpactCountryOut": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "country_code": {
+            "title": "Country Code",
+            "type": "string"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "would_cancel": {
+            "title": "Would Cancel",
+            "type": "integer"
+          },
+          "would_hold": {
+            "title": "Would Hold",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "country_code",
+          "leads",
+          "would_hold",
+          "approved",
+          "would_cancel"
+        ],
+        "title": "ImpactCountryOut",
         "type": "object"
       },
       "IncidentOut": {
@@ -7215,6 +7438,63 @@
         "title": "PlatformRoleIn",
         "type": "object"
       },
+      "PlatformRuleIn": {
+        "additionalProperties": false,
+        "description": "Outbound's rule for a country (every workspace, or one): the workspace may only be\nstricter.",
+        "properties": {
+          "allowed_provenance": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Provenance"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Provenance"
+          },
+          "footer_template": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footer Template"
+          },
+          "requires_corporate_subscriber": {
+            "default": false,
+            "title": "Requires Corporate Subscriber",
+            "type": "boolean"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/PolicyRule"
+          }
+        },
+        "required": [
+          "rule"
+        ],
+        "title": "PlatformRuleIn",
+        "type": "object"
+      },
       "PlatformSettingsIn": {
         "additionalProperties": false,
         "properties": {
@@ -7393,6 +7673,17 @@
               }
             ],
             "title": "Footer Template"
+          },
+          "outbound_rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outbound Rule"
           },
           "requires_corporate_subscriber": {
             "title": "Requires Corporate Subscriber",
@@ -8148,6 +8439,92 @@
           "row_id"
         ],
         "title": "RowOut",
+        "type": "object"
+      },
+      "RulesForcedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "forced": {
+            "title": "Forced",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "forced",
+          "version"
+        ],
+        "title": "RulesForcedIn",
+        "type": "object"
+      },
+      "RulesForcedOut": {
+        "properties": {
+          "forced": {
+            "title": "Forced",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "forced",
+          "version"
+        ],
+        "title": "RulesForcedOut",
+        "type": "object"
+      },
+      "RulesImpactOut": {
+        "properties": {
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/ImpactCountryOut"
+            },
+            "title": "Countries",
+            "type": "array"
+          },
+          "forced_preview": {
+            "title": "Forced Preview",
+            "type": "boolean"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          },
+          "would_cancel": {
+            "title": "Would Cancel",
+            "type": "integer"
+          },
+          "would_hold": {
+            "title": "Would Hold",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "forced_preview",
+          "countries",
+          "would_hold",
+          "would_cancel"
+        ],
+        "title": "RulesImpactOut",
+        "type": "object"
+      },
+      "RulesReleasedOut": {
+        "properties": {
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "leads"
+        ],
+        "title": "RulesReleasedOut",
         "type": "object"
       },
       "RunCallOut": {
@@ -10471,6 +10848,27 @@
         "title": "WorkerOut",
         "type": "object"
       },
+      "WorkspaceForcedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "forced": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forced"
+          }
+        },
+        "required": [
+          "forced"
+        ],
+        "title": "WorkspaceForcedIn",
+        "type": "object"
+      },
       "WorkspaceRequestIn": {
         "additionalProperties": false,
         "properties": {
@@ -10536,6 +10934,56 @@
           "created_at"
         ],
         "title": "WorkspaceRequestOut",
+        "type": "object"
+      },
+      "WorkspaceRulesOut": {
+        "properties": {
+          "baseline": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyOut"
+            },
+            "title": "Baseline",
+            "type": "array"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/EffectivePoliciesOut"
+          },
+          "forced": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forced"
+          },
+          "override": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyOut"
+            },
+            "title": "Override",
+            "type": "array"
+          },
+          "platform_forced": {
+            "title": "Platform Forced",
+            "type": "boolean"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "forced",
+          "platform_forced",
+          "baseline",
+          "override",
+          "effective"
+        ],
+        "title": "WorkspaceRulesOut",
         "type": "object"
       },
       "WorkspaceSettingsIn": {
@@ -10954,6 +11402,203 @@
         ]
       }
     },
+    "/api/admin/country-rules": {
+      "get": {
+        "description": "Outbound's baseline rule per country (every workspace; a workspace may only be\nstricter), whether the rules are mandatory for everyone, and the settings version.",
+        "operationId": "country_rules_api_admin_country_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaselineRulesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Country Rules",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/country-rules/forced": {
+      "put": {
+        "description": "Make the country rules mandatory for every customer: none can switch them off or skip\nthem for a lead. Version-checked like the other platform settings.",
+        "operationId": "force_country_rules_api_admin_country_rules_forced_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesForcedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesForcedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Force Country Rules",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/country-rules/impact": {
+      "get": {
+        "description": "What the rules as saved do to each customer's leads in flight (counts only);\n``forced=true`` previews making them mandatory.",
+        "operationId": "country_rules_impact_api_admin_country_rules_impact_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "forced",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Forced",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RulesImpactOut"
+                  },
+                  "title": "Response Country Rules Impact Api Admin Country Rules Impact Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Country Rules Impact",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/country-rules/{country_code}": {
+      "delete": {
+        "operationId": "delete_country_rule_api_admin_country_rules__country_code__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "country_code",
+            "required": true,
+            "schema": {
+              "title": "Country Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Country Rule",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "save_country_rule_api_admin_country_rules__country_code__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "country_code",
+            "required": true,
+            "schema": {
+              "title": "Country Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformRuleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Country Rule",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/customers": {
       "get": {
         "operationId": "customers_api_admin_customers_get",
@@ -11192,6 +11837,300 @@
           }
         },
         "summary": "Extend Access",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/country-rules": {
+      "get": {
+        "description": "Outbound's baseline and rules for this customer, its own rules, and what applies.",
+        "operationId": "customer_country_rules_api_admin_customers__workspace_id__country_rules_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceRulesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Customer Country Rules",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/country-rules/forced": {
+      "put": {
+        "operationId": "force_customer_country_rules_api_admin_customers__workspace_id__country_rules_forced_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceForcedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceRulesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Force Customer Country Rules",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/country-rules/impact": {
+      "get": {
+        "description": "What the rules do to this customer's leads in flight: how many they would stop, and\nhow many approved emails they would stop at delivery (counts; nothing changes).",
+        "operationId": "customer_country_rules_impact_api_admin_customers__workspace_id__country_rules_impact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "forced",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Forced",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesImpactOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Customer Country Rules Impact",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/country-rules/release": {
+      "post": {
+        "description": "Let go the leads of this customer that the rules no longer hold.",
+        "operationId": "release_customer_holds_api_admin_customers__workspace_id__country_rules_release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesReleasedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release Customer Holds",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/country-rules/{country_code}": {
+      "delete": {
+        "operationId": "delete_customer_country_rule_api_admin_customers__workspace_id__country_rules__country_code__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "country_code",
+            "required": true,
+            "schema": {
+              "title": "Country Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Customer Country Rule",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "save_customer_country_rule_api_admin_customers__workspace_id__country_rules__country_code__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "country_code",
+            "required": true,
+            "schema": {
+              "title": "Country Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformRuleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Customer Country Rule",
         "tags": [
           "admin"
         ]
@@ -19018,6 +19957,28 @@
           }
         },
         "summary": "Policies",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/policies/effective": {
+      "get": {
+        "description": "What applies per country now: this workspace's own rule, Outbound's baseline and\nOutbound's rule for this workspace, merged (stricter only), with where each came from.",
+        "operationId": "effective_policies_api_settings_policies_effective_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectivePoliciesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Effective Policies",
         "tags": [
           "settings"
         ]

@@ -38,6 +38,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/country-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Country Rules
+         * @description Outbound's baseline rule per country (every workspace; a workspace may only be
+         *     stricter), whether the rules are mandatory for everyone, and the settings version.
+         */
+        get: operations["country_rules_api_admin_country_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/country-rules/forced": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Force Country Rules
+         * @description Make the country rules mandatory for every customer: none can switch them off or skip
+         *     them for a lead. Version-checked like the other platform settings.
+         */
+        put: operations["force_country_rules_api_admin_country_rules_forced_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/country-rules/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Country Rules Impact
+         * @description What the rules as saved do to each customer's leads in flight (counts only);
+         *     ``forced=true`` previews making them mandatory.
+         */
+        get: operations["country_rules_impact_api_admin_country_rules_impact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/country-rules/{country_code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Country Rule */
+        put: operations["save_country_rule_api_admin_country_rules__country_code__put"];
+        post?: never;
+        /** Delete Country Rule */
+        delete: operations["delete_country_rule_api_admin_country_rules__country_code__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers": {
         parameters: {
             query?: never;
@@ -88,6 +169,102 @@ export interface paths {
         /** Extend Access */
         post: operations["extend_access_api_admin_customers__workspace_id__access_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{workspace_id}/country-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer Country Rules
+         * @description Outbound's baseline and rules for this customer, its own rules, and what applies.
+         */
+        get: operations["customer_country_rules_api_admin_customers__workspace_id__country_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{workspace_id}/country-rules/forced": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Force Customer Country Rules */
+        put: operations["force_customer_country_rules_api_admin_customers__workspace_id__country_rules_forced_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{workspace_id}/country-rules/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer Country Rules Impact
+         * @description What the rules do to this customer's leads in flight: how many they would stop, and
+         *     how many approved emails they would stop at delivery (counts; nothing changes).
+         */
+        get: operations["customer_country_rules_impact_api_admin_customers__workspace_id__country_rules_impact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{workspace_id}/country-rules/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Customer Holds
+         * @description Let go the leads of this customer that the rules no longer hold.
+         */
+        post: operations["release_customer_holds_api_admin_customers__workspace_id__country_rules_release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{workspace_id}/country-rules/{country_code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Customer Country Rule */
+        put: operations["save_customer_country_rule_api_admin_customers__workspace_id__country_rules__country_code__put"];
+        post?: never;
+        /** Delete Customer Country Rule */
+        delete: operations["delete_customer_country_rule_api_admin_customers__workspace_id__country_rules__country_code__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3053,6 +3230,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/policies/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Effective Policies
+         * @description What applies per country now: this workspace's own rule, Outbound's baseline and
+         *     Outbound's rule for this workspace, merged (stricter only), with where each came from.
+         */
+        get: operations["effective_policies_api_settings_policies_effective_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/policies/{country_code}": {
         parameters: {
             query?: never;
@@ -3667,6 +3865,17 @@ export interface components {
             review_limit: number;
             /** Waiting For Review */
             waiting_for_review: number;
+        };
+        /** BaselineRulesOut */
+        BaselineRulesOut: {
+            /** Customers With Own Rules */
+            customers_with_own_rules: number;
+            /** Forced */
+            forced: boolean;
+            /** Rules */
+            rules: components["schemas"]["PolicyOut"][];
+            /** Version */
+            version: number;
         };
         /** Body_upload_targets_api_targets_upload_post */
         Body_upload_targets_api_targets_upload_post: {
@@ -4577,6 +4786,46 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** EffectivePoliciesOut */
+        EffectivePoliciesOut: {
+            /** Forced */
+            forced: boolean;
+            /** Forced Because */
+            forced_because: string | null;
+            /** Items */
+            items: components["schemas"]["EffectivePolicyOut"][];
+        };
+        /**
+         * EffectivePolicyOut
+         * @description The rule that applies to a country in this workspace, and where it came from.
+         */
+        EffectivePolicyOut: {
+            /** Allowed Provenance */
+            allowed_provenance: components["schemas"]["Provenance"][] | null;
+            /** Country Code */
+            country_code: string;
+            /** Footer Template */
+            footer_template: string | null;
+            /** Hard Block */
+            hard_block: boolean;
+            /** Locked Fields */
+            locked_fields: string[];
+            override: components["schemas"]["PolicyOut"] | null;
+            own: components["schemas"]["PolicyOut"] | null;
+            platform: components["schemas"]["PolicyOut"] | null;
+            /** Problems */
+            problems: string[];
+            /** Requires Corporate Subscriber */
+            requires_corporate_subscriber: boolean;
+            /** Reviewed By */
+            reviewed_by: string | null;
+            rule: components["schemas"]["PolicyRule"];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "workspace" | "platform" | "platform_for_workspace";
+        };
         /** EmailOut */
         EmailOut: {
             /** Email */
@@ -4861,6 +5110,19 @@ export interface components {
             sent_folder?: string | null;
             /** Username */
             username?: string | null;
+        };
+        /** ImpactCountryOut */
+        ImpactCountryOut: {
+            /** Approved */
+            approved: number;
+            /** Country Code */
+            country_code: string;
+            /** Leads */
+            leads: number;
+            /** Would Cancel */
+            would_cancel: number;
+            /** Would Hold */
+            would_hold: number;
         };
         /** IncidentOut */
         IncidentOut: {
@@ -5822,6 +6084,25 @@ export interface components {
             /** Role */
             role: ("admin" | "superadmin") | null;
         };
+        /**
+         * PlatformRuleIn
+         * @description Outbound's rule for a country (every workspace, or one): the workspace may only be
+         *     stricter.
+         */
+        PlatformRuleIn: {
+            /** Allowed Provenance */
+            allowed_provenance?: components["schemas"]["Provenance"][] | null;
+            /** Footer Template */
+            footer_template?: string | null;
+            /**
+             * Requires Corporate Subscriber
+             * @default false
+             */
+            requires_corporate_subscriber?: boolean;
+            /** Reviewed By */
+            reviewed_by?: string | null;
+            rule: components["schemas"]["PolicyRule"];
+        };
         /** PlatformSettingsIn */
         PlatformSettingsIn: {
             /** Announcement */
@@ -5871,6 +6152,8 @@ export interface components {
             country_code: string;
             /** Footer Template */
             footer_template: string | null;
+            /** Outbound Rule */
+            outbound_rule?: string | null;
             /** Requires Corporate Subscriber */
             requires_corporate_subscriber: boolean;
             /** Reviewed By */
@@ -6119,6 +6402,38 @@ export interface components {
             row_number: number | null;
             /** Status */
             status: string;
+        };
+        /** RulesForcedIn */
+        RulesForcedIn: {
+            /** Forced */
+            forced: boolean;
+            /** Version */
+            version: number;
+        };
+        /** RulesForcedOut */
+        RulesForcedOut: {
+            /** Forced */
+            forced: boolean;
+            /** Version */
+            version: number;
+        };
+        /** RulesImpactOut */
+        RulesImpactOut: {
+            /** Countries */
+            countries: components["schemas"]["ImpactCountryOut"][];
+            /** Forced Preview */
+            forced_preview: boolean;
+            /** Workspace Id */
+            workspace_id: string;
+            /** Would Cancel */
+            would_cancel: number;
+            /** Would Hold */
+            would_hold: number;
+        };
+        /** RulesReleasedOut */
+        RulesReleasedOut: {
+            /** Leads */
+            leads: number;
         };
         /** RunCallOut */
         RunCallOut: {
@@ -6862,6 +7177,11 @@ export interface components {
             /** Threads */
             threads: number | null;
         };
+        /** WorkspaceForcedIn */
+        WorkspaceForcedIn: {
+            /** Forced */
+            forced: boolean | null;
+        };
         /** WorkspaceRequestIn */
         WorkspaceRequestIn: {
             /** Name */
@@ -6894,6 +7214,20 @@ export interface components {
             user_id: string;
             /** Website */
             website: string;
+        };
+        /** WorkspaceRulesOut */
+        WorkspaceRulesOut: {
+            /** Baseline */
+            baseline: components["schemas"]["PolicyOut"][];
+            effective: components["schemas"]["EffectivePoliciesOut"];
+            /** Forced */
+            forced: boolean | null;
+            /** Override */
+            override: components["schemas"]["PolicyOut"][];
+            /** Platform Forced */
+            platform_forced: boolean;
+            /** Workspace Id */
+            workspace_id: string;
         };
         /**
          * WorkspaceSettingsIn
@@ -6995,6 +7329,154 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    country_rules_api_admin_country_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineRulesOut"];
+                };
+            };
+        };
+    };
+    force_country_rules_api_admin_country_rules_forced_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulesForcedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesForcedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    country_rules_impact_api_admin_country_rules_impact_get: {
+        parameters: {
+            query?: {
+                forced?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesImpactOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_country_rule_api_admin_country_rules__country_code__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                country_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_country_rule_api_admin_country_rules__country_code__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                country_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7130,6 +7612,202 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CustomerDetailOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    customer_country_rules_api_admin_customers__workspace_id__country_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceRulesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    force_customer_country_rules_api_admin_customers__workspace_id__country_rules_forced_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceForcedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceRulesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    customer_country_rules_impact_api_admin_customers__workspace_id__country_rules_impact_get: {
+        parameters: {
+            query?: {
+                forced?: boolean;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesImpactOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_customer_holds_api_admin_customers__workspace_id__country_rules_release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesReleasedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_customer_country_rule_api_admin_customers__workspace_id__country_rules__country_code__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                country_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_customer_country_rule_api_admin_customers__workspace_id__country_rules__country_code__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                country_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -12556,6 +13234,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PolicyOut"][];
+                };
+            };
+        };
+    };
+    effective_policies_api_settings_policies_effective_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectivePoliciesOut"];
                 };
             };
         };

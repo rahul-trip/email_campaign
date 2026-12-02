@@ -48,6 +48,10 @@ class PlatformSettings:
     credit_value_micro_usd: int = DEFAULT_CREDIT_VALUE_MICRO_USD
     kill_runs: bool = False  # nothing runs for anyone
     kill_drafts: bool = False  # nothing is saved to a mailbox for anyone
+    # Country rules are mandatory for every customer: none can switch them off or skip them
+    # for a lead (``stages.policy.rules_in_force``). The platform baseline itself is in
+    # ``platform_country_rules``.
+    force_country_rules: bool = False
     superadmin_enabled: bool = True  # alpha only
     announcement: str = ""  # shown in every workspace
     paused_vendors: frozenset[str] = frozenset()  # their keys are ignored until resumed
@@ -135,6 +139,7 @@ def to_json(settings: PlatformSettings) -> dict[str, Any]:
         "credit_value_micro_usd": settings.credit_value_micro_usd,
         "kill_runs": settings.kill_runs,
         "kill_drafts": settings.kill_drafts,
+        "force_country_rules": settings.force_country_rules,
         "superadmin_enabled": settings.superadmin_enabled,
         "announcement": settings.announcement,
         "paused_vendors": sorted(settings.paused_vendors),
@@ -163,6 +168,7 @@ def from_json(data: dict[str, Any]) -> PlatformSettings:
         credit_value_micro_usd=int(value) if value else defaults.credit_value_micro_usd,
         kill_runs=bool(data.get("kill_runs", False)),
         kill_drafts=bool(data.get("kill_drafts", False)),
+        force_country_rules=bool(data.get("force_country_rules", False)),
         superadmin_enabled=bool(data.get("superadmin_enabled", True)),
         announcement=str(data.get("announcement") or ""),
         paused_vendors=frozenset(str(v) for v in data.get("paused_vendors", [])),

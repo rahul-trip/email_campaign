@@ -17,6 +17,7 @@ from fastapi.responses import Response
 
 from outbound.api.deps import identity, require_platform
 from outbound.api.errors import ApiError
+from outbound.api.routers.settings import effective_out
 from outbound.api.schemas import (
     AdminCreditsOut,
     AdminMailboxOut,
@@ -25,6 +26,7 @@ from outbound.api.schemas import (
     ApproveWorkspaceIn,
     AttentionOut,
     AuditOut,
+    BaselineRulesOut,
     ChooseModelsIn,
     CreditValueIn,
     CustomerDetailOut,
@@ -50,6 +52,7 @@ from outbound.api.schemas import (
     GrantedOut,
     GrantIn,
     GrantOut,
+    ImpactCountryOut,
     KeyCheckOut,
     KeysAddedOut,
     LlmChargeOut,
@@ -68,9 +71,15 @@ from outbound.api.schemas import (
     PlatformInvitationOut,
     PlatformInviteIn,
     PlatformRoleIn,
+    PlatformRuleIn,
     PlatformSettingsIn,
     PlatformSettingsOut,
+    PolicyOut,
     RevealedKeyOut,
+    RulesForcedIn,
+    RulesForcedOut,
+    RulesImpactOut,
+    RulesReleasedOut,
     StatusChangeIn,
     VendorCapIn,
     VendorKeyIn,
@@ -79,7 +88,9 @@ from outbound.api.schemas import (
     VendorPauseIn,
     VendorsOut,
     WorkerOut,
+    WorkspaceForcedIn,
     WorkspaceRequestOut,
+    WorkspaceRulesOut,
 )
 from outbound.db.errors import NotFound
 from outbound.domain.entitlements import Grant, Plan
@@ -99,6 +110,7 @@ from outbound.services.admin import (
     CustomerDetail,
     CustomerRow,
 )
+from outbound.services.country_rules import Impact, WorkspaceRulesView
 from outbound.services.directory import DirectoryService
 from outbound.services.identity import CurrentUser, IdentityError, IdentityService
 from outbound.services.vendors import VendorService
@@ -354,6 +366,136 @@ def set_engine(
     """Start or stop a customer's automatic work. A stop here can only be lifted here."""
     service.set_engine(workspace_id, running=body.running, by=staff.user.id, note=body.note)
     return _detail(service.customer(workspace_id))
+
+
+# ------------------------------------------------------------------ country rules (ADR 0044)
+
+
+def _impact(found: Impact) -> RulesImpactOut:
+    return RulesImpactOut(
+        workspace_id=found.workspace_id,
+        forced_preview=found.forced_preview,
+        countries=[ImpactCountryOut(**asdict(c)) for c in found.countries],
+        would_hold=found.would_hold,
+        would_cancel=found.would_cancel,
+    )
+
+
+def _workspace_rules(found: WorkspaceRulesView) -> WorkspaceRulesOut:
+    return WorkspaceRulesOut(
+        workspace_id=found.workspace_id,
+        forced=found.forced,
+        platform_forced=found.platform_forced,
+        baseline=[PolicyOut.model_validate(p) for p in found.baseline],
+        override=[PolicyOut.model_validate(p) for p in found.override],
+        effective=effective_out(found.effective),
+    )
+
+
+@router.get("/country-rules", response_model=BaselineRulesOut)
+def country_rules(_: Reader, service: Admin) -> BaselineRulesOut:
+    """Outbound's baseline rule per country (every workspace; a workspace may only be
+    stricter), whether the rules are mandatory for everyone, and the settings version."""
+    found = service.country_rules.baseline()
+    return BaselineRulesOut(
+        rules=[PolicyOut.model_validate(p) for p in found.rules],
+        forced=found.forced,
+        version=found.version,
+        customers_with_own_rules=found.customers_with_own_rules,
+    )
+
+
+@router.put("/country-rules/forced", response_model=RulesForcedOut)
+def force_country_rules(body: RulesForcedIn, staff: Writer, service: Admin) -> RulesForcedOut:
+    """Make the country rules mandatory for every customer: none can switch them off or skip
+    them for a lead. Version-checked like the other platform settings."""
+    forced, version = service.country_rules.set_platform_forced(
+        body.forced, version=body.version, by=staff.user.id
+    )
+    return RulesForcedOut(forced=forced, version=version)
+
+
+@router.get("/country-rules/impact", response_model=list[RulesImpactOut])
+def country_rules_impact(_: Reader, service: Admin, forced: bool = False) -> list[RulesImpactOut]:
+    """What the rules as saved do to each customer's leads in flight (counts only);
+    ``forced=true`` previews making them mandatory."""
+    return [_impact(i) for i in service.country_rules.impact_all(forced=forced)]
+
+
+@router.put("/country-rules/{country_code}", response_model=PolicyOut)
+def save_country_rule(
+    country_code: str, body: PlatformRuleIn, staff: Writer, service: Admin
+) -> PolicyOut:
+    saved = service.country_rules.save_baseline(
+        country_code,
+        body.rule,
+        by=staff.user.id,
+        requires_corporate_subscriber=body.requires_corporate_subscriber,
+        allowed_provenance=body.allowed_provenance,
+        footer_template=body.footer_template,
+        reviewed_by=body.reviewed_by,
+    )
+    return PolicyOut.model_validate(saved)
+
+
+@router.delete("/country-rules/{country_code}", status_code=204)
+def delete_country_rule(country_code: str, staff: Writer, service: Admin) -> None:
+    service.country_rules.delete_baseline(country_code, by=staff.user.id)
+
+
+@router.get("/customers/{workspace_id}/country-rules", response_model=WorkspaceRulesOut)
+def customer_country_rules(workspace_id: str, _: Reader, service: Admin) -> WorkspaceRulesOut:
+    """Outbound's baseline and rules for this customer, its own rules, and what applies."""
+    return _workspace_rules(service.country_rules.workspace_rules(workspace_id))
+
+
+@router.put("/customers/{workspace_id}/country-rules/forced", response_model=WorkspaceRulesOut)
+def force_customer_country_rules(
+    workspace_id: str, body: WorkspaceForcedIn, staff: Writer, service: Admin
+) -> WorkspaceRulesOut:
+    service.country_rules.set_workspace_forced(workspace_id, body.forced, by=staff.user.id)
+    return _workspace_rules(service.country_rules.workspace_rules(workspace_id))
+
+
+@router.post("/customers/{workspace_id}/country-rules/release", response_model=RulesReleasedOut)
+def release_customer_holds(workspace_id: str, staff: Writer, service: Admin) -> RulesReleasedOut:
+    """Let go the leads of this customer that the rules no longer hold."""
+    return RulesReleasedOut(
+        leads=service.country_rules.release_holds(workspace_id, by=staff.user.id)
+    )
+
+
+@router.get("/customers/{workspace_id}/country-rules/impact", response_model=RulesImpactOut)
+def customer_country_rules_impact(
+    workspace_id: str, _: Reader, service: Admin, forced: bool = False
+) -> RulesImpactOut:
+    """What the rules do to this customer's leads in flight: how many they would stop, and
+    how many approved emails they would stop at delivery (counts; nothing changes)."""
+    return _impact(service.country_rules.impact(workspace_id, forced=forced))
+
+
+@router.put("/customers/{workspace_id}/country-rules/{country_code}", response_model=PolicyOut)
+def save_customer_country_rule(
+    workspace_id: str, country_code: str, body: PlatformRuleIn, staff: Writer, service: Admin
+) -> PolicyOut:
+    saved = service.country_rules.save_for_workspace(
+        workspace_id,
+        country_code,
+        body.rule,
+        by=staff.user.id,
+        requires_corporate_subscriber=body.requires_corporate_subscriber,
+        allowed_provenance=body.allowed_provenance,
+        footer_template=body.footer_template,
+        reviewed_by=body.reviewed_by,
+    )
+    return PolicyOut.model_validate(saved)
+
+
+@router.delete("/customers/{workspace_id}/country-rules/{country_code}", status_code=204)
+def delete_customer_country_rule(
+    workspace_id: str, country_code: str, staff: Writer, service: Admin
+) -> None:
+    service.country_rules.delete_for_workspace(workspace_id, country_code, by=staff.user.id)
 
 
 @router.post("/customers/{workspace_id}/delete", response_model=CustomerDetailOut | None)

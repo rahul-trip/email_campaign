@@ -143,6 +143,16 @@ class WorkspaceRepository:
             raise LookupError(workspace_id)
         return _set_engine(self._session, row, stop, by)
 
+    def set_country_rules_forced(self, workspace_id: str, forced: bool | None) -> Workspace:
+        """Make the country rules mandatory for one workspace (``None``: only the platform-wide
+        flag decides). Staff only."""
+        row = self._session.get(WorkspaceRow, workspace_id)
+        if row is None:
+            raise LookupError(workspace_id)
+        row.country_rules_forced = forced
+        self._session.flush()
+        return snapshot(row, Workspace)
+
     def set_sender_profile(self, workspace_id: str, profile: dict[str, Any]) -> Workspace:
         row = self._session.get(WorkspaceRow, workspace_id)
         if row is None:

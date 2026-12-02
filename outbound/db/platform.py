@@ -29,6 +29,10 @@ from outbound.db.models import (
     WorkspacePlanRow,
     WorkspaceRow,
 )
+from outbound.db.repositories.country_rules import (
+    PlatformCountryRuleAdmin,
+    WorkspaceCountryRuleAdmin,
+)
 from outbound.db.repositories.directory import DirectoryAdminRepository
 from outbound.db.repositories.plans import PlanAdminRepository, PlatformSettingsRepository
 from outbound.db.repositories.vendors import VendorKeyRepository
@@ -271,6 +275,8 @@ class PlatformUnitOfWork:
         self.audit = AuditRepository(self.session)
         self.plans = PlanAdminRepository(self.session)
         self.settings = PlatformSettingsRepository(self.session)
+        self.country_rules = PlatformCountryRuleAdmin(self.session)
+        self.workspace_country_rules = WorkspaceCountryRuleAdmin(self.session)
         return self
 
     def __exit__(

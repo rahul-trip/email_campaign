@@ -28,6 +28,10 @@ from outbound.db.repositories.contacts import (
     ContactRepository,
     NoteRepository,
 )
+from outbound.db.repositories.country_rules import (
+    PlatformCountryRuleReader,
+    WorkspaceCountryRuleReader,
+)
 from outbound.db.repositories.directory import DirectoryRepository
 from outbound.db.repositories.erasure import ErasureRepository
 from outbound.db.repositories.imports import ImportRepository
@@ -83,6 +87,8 @@ class UnitOfWork:
         self.imports = ImportRepository(*args)
         self.suppressions = SuppressionRepository(*args)
         self.policies = CountryPolicyRepository(*args)
+        self.platform_country_rules = PlatformCountryRuleReader(self.session)
+        self.country_override = WorkspaceCountryRuleReader(self.session, self.workspace_id)
         self.campaigns = CampaignRepository(*args)
         self.candidates = CandidateRepository(*args)
         self.mailboxes = MailboxRepository(*args)

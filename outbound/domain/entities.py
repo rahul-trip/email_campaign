@@ -243,6 +243,9 @@ class Workspace:
     engine_stop: EngineStop | None = None  # who stopped its automatic work; None: it runs
     engine_stopped_at: datetime | None = None
     engine_stopped_by: str | None = None  # the user who stopped it
+    # Staff made the country rules mandatory for this customer (``domain.policies``): it cannot
+    # switch them off or skip them for a lead. None: only the platform-wide flag decides.
+    country_rules_forced: bool | None = None
 
 
 @dataclass(frozen=True)

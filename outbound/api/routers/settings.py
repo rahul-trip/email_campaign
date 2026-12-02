@@ -10,6 +10,8 @@ from outbound.api.schemas import (
     CampaignIn,
     CampaignOut,
     CampaignPatch,
+    EffectivePoliciesOut,
+    EffectivePolicyOut,
     PolicyIn,
     PolicyOut,
     SenderProfileIn,
@@ -19,10 +21,10 @@ from outbound.api.schemas import (
 )
 from outbound.domain.brief import Brief, contradictions
 from outbound.domain.brief import gaps as brief_gaps
-from outbound.domain.entities import Campaign
+from outbound.domain.entities import Campaign, CountryPolicy
 from outbound.domain.permissions import Permission as P
 from outbound.domain.ranking import is_hiring_role, is_role
-from outbound.services.settings import profile_template
+from outbound.services.settings import EffectiveRules, profile_template
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -178,6 +180,50 @@ def policies(svc: Annotated[Services, Depends(services)]) -> list[PolicyOut]:
     return [PolicyOut.model_validate(p) for p in svc.settings.policies()]
 
 
+def policy_out(policy: CountryPolicy | None) -> PolicyOut | None:
+    return PolicyOut.model_validate(policy) if policy else None
+
+
+def effective_out(found: EffectiveRules) -> EffectivePoliciesOut:
+    """The effective rules as the API shows them (also used by the admin console)."""
+    items = []
+    for row in found.items:
+        merged = row.effective
+        items.append(
+            EffectivePolicyOut(
+                country_code=merged.policy.country_code,
+                rule=merged.policy.rule,
+                requires_corporate_subscriber=merged.policy.requires_corporate_subscriber,
+                allowed_provenance=list(merged.policy.allowed_provenance)
+                if merged.policy.allowed_provenance is not None
+                else None,
+                footer_template=merged.policy.footer_template,
+                reviewed_by=merged.policy.reviewed_by,
+                source=merged.source,
+                hard_block=merged.hard_block,
+                locked_fields=list(row.locked),
+                own=policy_out(row.own),
+                platform=policy_out(row.platform),
+                override=policy_out(row.override),
+                problems=list(merged.problems),
+            )
+        )
+    return EffectivePoliciesOut(
+        forced=found.forced, forced_because=found.forced_because, items=items
+    )
+
+
+@router.get(
+    "/policies/effective",
+    response_model=EffectivePoliciesOut,
+    dependencies=[Depends(require(P.SETTINGS_READ))],
+)
+def effective_policies(svc: Annotated[Services, Depends(services)]) -> EffectivePoliciesOut:
+    """What applies per country now: this workspace's own rule, Outbound's baseline and
+    Outbound's rule for this workspace, merged (stricter only), with where each came from."""
+    return effective_out(svc.settings.effective_rules())
+
+
 @router.put(
     "/policies/{country_code}",
     response_model=PolicyOut,
@@ -194,7 +240,22 @@ def save_policy(
         footer_template=body.footer_template,
         reviewer=body.reviewed_by,
     )
-    return PolicyOut.model_validate(saved)
+    out = PolicyOut.model_validate(saved)
+    here = next(
+        (
+            r
+            for r in svc.settings.effective_rules().items
+            if r.effective.policy.country_code == out.country_code
+        ),
+        None,
+    )
+    if here and here.effective.platform_made:
+        out.outbound_rule = (
+            f"Outbound's rule for {out.country_code} also applies "
+            f"({here.effective.policy.rule.value.replace('_', ' ')}): yours can be stricter, "
+            "never looser."
+        )
+    return out
 
 
 @router.delete(
