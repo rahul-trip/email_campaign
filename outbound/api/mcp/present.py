@@ -386,6 +386,12 @@ def candidate_row(row: dict[str, Any]) -> dict[str, Any]:
         "found_in": [SOURCES.get(s, s.replace("_", " ")) for s in row.get("sources") or []] or None,
         "about": plain_text(row.get("description")),
         "lead_id": row.get("company_id"),
+        "lead_now": (
+            f"{STATUSES.get(row['lead_status'], row['lead_status'])}"
+            + (f", fit {row['lead_fit']} after research" if row.get("lead_fit") is not None else "")
+        )
+        if row.get("lead_status")
+        else None,
     }
     return {k: v for k, v in found.items() if v is not None}
 
@@ -723,9 +729,18 @@ def run_outcome(counts: dict[str, Any] | None) -> tuple[str | None, int]:
     if not counts:
         return None, 0
     parts, stopped = [], 0
-    found = (counts.get("discovery") or {}).get("new leads")
+    discovery = counts.get("discovery") or {}
+    found = discovery.get("new leads")
     if found:
-        parts.append(f"{found} new lead{'s' if found != 1 else ''} found")
+        earlier = discovery.get("kept from earlier runs") or 0
+        how = (
+            " (all kept from earlier runs, so no new search)"
+            if earlier >= found
+            else f" ({earlier} kept from earlier runs)"
+            if earlier
+            else ""
+        )
+        parts.append(f"{found} new lead{'s' if found != 1 else ''} found{how}")
     for step, words in RUN_STEPS.items():
         tally = counts.get(step) or {}
         if tally.get("advanced"):

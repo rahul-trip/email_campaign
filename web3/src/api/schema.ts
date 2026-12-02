@@ -2856,7 +2856,8 @@ export interface paths {
         };
         /**
          * Run Candidates
-         * @description Every company the run found, best ranked first, with what it decided about each.
+         * @description Every company the run found, best ranked first, with what it decided about each and,
+         *     for one added as a lead, where that lead stands now and its fit after research.
          */
         get: operations["run_candidates_api_runs__run_id__candidates_get"];
         put?: never;
@@ -3764,6 +3765,9 @@ export interface components {
             evidence: string;
             /** Id */
             id: string;
+            /** Lead Fit */
+            lead_fit?: number | null;
+            lead_status?: components["schemas"]["CompanyStatus"] | null;
             /** Name */
             name: string;
             /** Rank Score */

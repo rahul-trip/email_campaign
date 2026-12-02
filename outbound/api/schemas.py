@@ -761,6 +761,9 @@ class CandidateOut(Out):
     verdict: CandidateVerdict
     reason: str
     company_id: str | None
+    # What became of the lead it was added as: research's fit can differ from the screen's.
+    lead_status: CompanyStatus | None = None
+    lead_fit: int | None = None
 
 
 class PromoteIn(In):
