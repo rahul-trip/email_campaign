@@ -34,6 +34,7 @@ from outbound.providers.adapters.orbisearch import OrbiSearchResolver, OrbiSearc
 from outbound.providers.adapters.prospeo import ProspeoFinder
 from outbound.providers.adapters.scrubby import ScrubbyResolver
 from outbound.providers.adapters.tavily import TavilySearch
+from outbound.providers.adapters.techeu import TechEuFunding
 from outbound.providers.adapters.yc_directory import YcDirectory
 from outbound.providers.adapters.zerobounce import ZeroBounceFinder, ZeroBounceVerifier
 from outbound.providers.errors import ProviderAuthError
@@ -276,9 +277,9 @@ def build_company_registry(
 def build_company_sources(
     settings: Settings, client: httpx.Client | None = None
 ) -> list[LeadSource]:
-    """Where discovery looks besides web search: the Y Combinator directory (no key), then
-    the UK register and Exa when their keys are set."""
-    sources: list[LeadSource] = [YcDirectory(client=client)]
+    """Where discovery looks besides web search: the Y Combinator directory and the Tech.eu
+    Funding Explorer (no key), then the UK register and Exa when their keys are set."""
+    sources: list[LeadSource] = [YcDirectory(client=client), TechEuFunding(client=client)]
     if _key(settings.companies_house_api_key):
         sources.append(
             _pooled(

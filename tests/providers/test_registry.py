@@ -85,10 +85,11 @@ def test_secrets_do_not_appear_in_the_settings_repr() -> None:
 
 
 def test_discovery_sources_follow_the_keys_that_are_set() -> None:
-    assert [s.name for s in build_company_sources(settings())] == ["yc_directory"]
+    free = ["yc_directory", "techeu"]  # the start-up indexes need no key
+    assert [s.name for s in build_company_sources(settings())] == free
     both = settings(companies_house_api_key="c", exa_api_key="e")
     assert [s.name for s in build_company_sources(both)] == [
-        "yc_directory",
+        *free,
         "companies_house",
         "exa",
     ]

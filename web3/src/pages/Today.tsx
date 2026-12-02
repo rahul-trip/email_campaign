@@ -27,7 +27,7 @@ import { useToast } from "../ui/overlay";
 import { Section, SectionGroup } from "../ui/sections";
 import { CountUp, Delta, FitRing, Ring, Sparkline } from "../ui/viz";
 
-const SOURCE_LABEL: Record<string, string> = { yc_directory: "YC directory", companies_house: "Companies House", exa: "Exa", articles: "Web lists" };
+const SOURCE_LABEL: Record<string, string> = { yc_directory: "YC directory", techeu: "Tech.eu", companies_house: "Companies House", exa: "Exa", articles: "Web lists" };
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 

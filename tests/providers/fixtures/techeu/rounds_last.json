@@ -1,0 +1,32 @@
+{
+  "data": [
+    {
+      "id": "r-40516273",
+      "url": "/deals/r-40516273",
+      "date": "2026-07-10",
+      "stage": "Seed",
+      "rawRoundType": "Seed",
+      "amountEur": 800000,
+      "amountEurStored": 800000,
+      "amountNative": 800000,
+      "currency": "EUR",
+      "fx": {"rate": 1, "asOf": "2026-07-10", "source": "ECB"},
+      "company": {
+        "id": "a1b2c3d4-0000-4000-8000-000000000004",
+        "name": "Stromly",
+        "country": "Austria",
+        "city": "Vienna",
+        "founded": 2024,
+        "sectors": ["Energy"]
+      },
+      "investors": ["Alpine Seed"],
+      "source": {"domain": "tech.eu", "tier": "own"},
+      "confidence": "medium"
+    }
+  ],
+  "nextCursor": null,
+  "count": 1,
+  "appliedFilters": {"sector": "Energy", "from": "2024-12-02"},
+  "source": "Tech.eu Funding Explorer",
+  "methodology": "https://funding.tech.eu/methodology"
+}

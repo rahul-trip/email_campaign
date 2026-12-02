@@ -23,3 +23,7 @@ Fixtures added on 2026-11-20, hand-built from documentation:
 
 - `millionverifier/`: the `ok` and bad-key answers are the vendor's own replies to its public test key; the other results follow the documented result codes. The "no credits" wording is a guess.
 - `bounceban/`: built from the field lists in the vendor's API docs, which give no full example answers.
+
+Fixtures added on 2026-12-02, hand-built from documentation:
+
+- `techeu/`: `rounds.json` and `rounds_last.json` (two pages of `/api/v1/rounds`, the second with `nextCursor: null`) and `company.json` (`/api/v1/companies/{id}`), built from the schemas in the Tech.eu Funding Explorer's OpenAPI spec (`https://funding.tech.eu/api/v1/openapi.json`), which gives field lists but no example answers. Company names, ids and websites are invented. Sector and country names are the Explorer's own (`/api/v1/aggregates/sectors`, `/countries`).
