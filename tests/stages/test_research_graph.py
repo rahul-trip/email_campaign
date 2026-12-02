@@ -22,14 +22,17 @@ from outbound.stages.research.facts import (
 )
 from outbound.stages.research.graph import (
     LEGAL,
+    MAX_NOT_HERE,
     NEWS,
     PERSONA,
     SIGNALS,
     SITE,
+    Person,
     ResearchDeps,
     ResearchInput,
     ResearchOutput,
     SiteFacts,
+    _fewer_elsewhere,
     after_site,
     build_research_graph,
     plan_workers,
@@ -839,3 +842,42 @@ def test_the_company_and_market_news_searches_are_made_together() -> None:
     out, _, search = run(base(), search=OverlappingSearch())  # a timeout here means one at a time
     assert len(search.news_searches) == 2
     assert out.research["summary"].startswith("Acme builds")
+
+
+# ------------------------------------------------------------------ a common word (R-58)
+
+_FIRMS = [
+    "Maritime Transportation", "Atlas Maritime", "Maritime Partners", "Blue Maritime Ltd",
+    "Maritime Holdings Asia", "Nordic Maritime", "Maritime Logistics", "Pacific Maritime",
+]  # fmt: skip
+MARITIME_HITS = [
+    SearchHit(url=f"https://www.linkedin.com/in/ceo{n}", title=f"Person{n} Smith - CEO at {firm}")
+    for n, firm in enumerate(_FIRMS)
+] + [
+    SearchHit(url="https://www.linkedin.com/in/real-ceo", title="Ana Ruiz - CEO - Maritime"),
+    SearchHit(url="https://www.linkedin.com/in/maritime-page", title="Maritime AI - Maritime"),
+]
+
+
+def test_a_common_word_does_not_fill_the_lead_with_other_companies_people() -> None:
+    people = search_people(FakeSearch({}, MARITIME_HITS), "Maritime", "maritime.ai", ["CEO"])
+    placed = {p.name: p.placement for p in people}
+    assert placed["Ana Ruiz"] is Placement.WORKS_HERE  # her profile names this company
+    others = [p for p in people if p.name.startswith("Person")]
+    assert len(others) == 8 and all(p.placement is Placement.NOT_HERE for p in others)
+    assert "many companies share the name" in others[0].reason
+    assert "Maritime AI" not in placed  # a company page is not a person
+
+
+def test_a_lead_keeps_only_a_few_of_the_people_placed_elsewhere() -> None:
+    people = [Person(f"P{n} Smith", "CEO", None, "search", Placement.NOT_HERE) for n in range(9)]
+    people.append(Person("Ana Ruiz", "CEO", None, "search", Placement.WORKS_HERE))
+    kept = _fewer_elsewhere(people)
+    assert sum(p.placement is Placement.NOT_HERE for p in kept) == MAX_NOT_HERE
+    assert any(p.name == "Ana Ruiz" for p in kept)
+
+
+def test_a_job_title_that_is_the_company_name_is_dropped_from_a_search_result() -> None:
+    hits = [SearchHit(url="https://www.linkedin.com/in/janvi", title="Janvi Shah - Hue - Hue")]
+    [person] = search_people(FakeSearch({}, hits), "Hue", "hue.ai", ["Founder"])
+    assert person.title == ""
