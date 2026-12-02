@@ -168,7 +168,7 @@ def test_a_draft_that_cannot_pass_the_linter_is_still_handed_over_flagged(
     set_profile(factory, ws)
     cid = lead(factory, ws)
     short = {**GOOD_DRAFT, "body": "Short. Would a call help?"}
-    run_copy_stage(factory, ws, ScriptedLlm([short]))
+    run_copy_stage(factory, ws, ScriptedLlm([short], [FINE]))
     assert company(factory, ws, cid).status is C.COPY_READY
     with factory(ws) as uow:
         [message] = uow.messages.for_company(cid)
@@ -374,3 +374,24 @@ def test_the_news_item_the_email_opened_with_is_saved_for_the_review_screen(
         [message] = uow.messages.for_company(cid)
     assert message.snippets is not None
     assert message.snippets["opening"] == item and message.snippets["based_on"] == item["url"]
+
+
+def test_an_opener_borrowed_from_industry_news_reaches_review_flagged(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    from tests.stages.test_copy_graph import BACKGROUND, ISLO_OPENER
+
+    set_profile(factory, ws)
+    cid = lead(factory, ws)
+    with factory(ws) as uow:
+        row = uow.companies.get(cid)
+        research = {**(row.research or {}), "triggers": [BACKGROUND]}
+        uow.companies.update_fields(
+            cid, {"research": research}, actor="system", expected_version=row.row_version
+        )
+        uow.commit()
+    run_copy_stage(factory, ws, ScriptedLlm([ISLO_OPENER], [FINE]))
+    with factory(ws) as uow:
+        [message] = uow.messages.for_company(cid)
+    assert message.lint_report is not None and message.lint_report["flagged"] is True
+    assert "borrowed_opener" in {i["rule"] for i in message.lint_report["issues"]}

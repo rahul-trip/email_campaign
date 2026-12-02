@@ -297,9 +297,9 @@ def test_the_review_queue_shows_the_email_with_context(
     # When it was written, and its history so far, are shown.
     assert item["message"]["created_at"] and item["contact"]["created_at"]
     assert [h["what"] for h in detail["history"]] == ["Written"]
-    api.post(f"/api/review/{mid}/approve", json={})
+    api.post(f"/api/review/{mid}/approve", json={"acknowledge_flag": True})
     history = api.get(f"/api/review/{mid}").json()["history"]
-    assert [h["what"] for h in history] == ["Written", "Approved"]
+    assert [h["what"] for h in history] == ["Written", "Approved", "Approved with flag"]
 
 
 def test_approving_with_an_edit_stores_both_texts(
@@ -330,7 +330,10 @@ def test_a_stale_message_version_is_a_conflict(
     version = api.get(f"/api/review/{mid}").json()["item"]["message"]["row_version"]
     stale = api.post(f"/api/review/{mid}/approve", json={"row_version": version + 5})
     assert stale.status_code == 409 and stale.json()["code"] == "version_conflict"
-    assert api.post(f"/api/review/{mid}/approve", json={"row_version": version}).status_code == 200
+    ok = api.post(
+        f"/api/review/{mid}/approve", json={"row_version": version, "acknowledge_flag": True}
+    )
+    assert ok.status_code == 200
 
 
 def test_rejecting_needs_a_reason_and_a_message_is_reviewed_once(
@@ -1247,3 +1250,22 @@ def test_only_holds_that_need_no_fix_are_released_together(
     assert (sent["retried"], sent["skipped"]) == (1, 1)
     assert api.get(f"/api/companies/{li}").json()["company"]["status"] == "contacts_found"
     assert api.get(f"/api/companies/{country}").json()["company"]["status"] == "held"
+
+
+def test_a_flagged_email_needs_the_flag_acknowledged_unless_the_person_edits_it(
+    api: Api, factory: UnitOfWorkFactory, ws: str
+) -> None:
+    _, flagged = seed_review(factory, ws)  # seeded with a length flag
+    refused = api.post(f"/api/review/{flagged}/approve", json={})
+    assert refused.status_code == 409 and "flagged this email" in refused.text
+    assert "short" in refused.text  # what the checker said is in the refusal
+    own_words = BODY.replace("Would a call help?", "Free for a call?")
+    edited = api.post(f"/api/review/{flagged}/approve", json={"edited_body": own_words})
+    assert edited.status_code == 200, edited.text  # editing it is reading it
+    cid, second = seed_review(factory, ws, "second.com")
+    assert (
+        api.post(f"/api/review/{second}/approve", json={"acknowledge_flag": True}).status_code
+        == 200
+    )
+    kinds = [e["type"] for e in api.get(f"/api/companies/{cid}/timeline").json()]
+    assert "approved_with_flag" in kinds
