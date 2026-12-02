@@ -166,7 +166,8 @@ overview `blockers` (what stops anything reaching anyone, such as no mailbox: sa
   "No email we could prove", "Held: Address not proven", "Waiting for AI credits", "LinkedIn
   message ready"). `why`: one plain sentence. `next_step`: what happens next or what the person
   can do. `tries` ("3 of 5") on a stopped lead; `next_try_at` when it will try again by itself.
-  `retry_helps`: false when a retry alone cannot fix it (nobody found, addresses unproven, the
+  `retry_helps`: true when a retry can fix it (with no AI credits left, `next_step` says it must
+  wait for them); false when a retry alone cannot fix it (nobody found, addresses unproven, the
   people found work elsewhere); `next_step` then says what will help. With no AI credits left,
   `next_step` says a retry would only wait.
 - `hot` (fit above 80), `fit_score` (0–100) and `fit_reason` (one sentence).
@@ -205,20 +206,25 @@ overview `blockers` (what stops anything reaching anyone, such as no mailbox: sa
   `note` (the connection note, at most 200 characters, ready to paste), `message_preview` (the
   follow-up), `state` (drafted, sent, skipped), `sent_at`, `issues`. `email_waiting`: the same
   person also has an email waiting in Review (send one or the other). With
-  `one_per_company=true`, only the best person at each company, and `others_here` counts the rest.
+  `one_per_company=true`, the person the lead would write to at each company (else the best fit),
+  `others_here` counts the rest and `note` says how many companies out of how many messages.
+  `email_waiting_to_someone_else_here`: an email to another person at the company is waiting.
+  The briefing's `linkedin_to_send` counts messages, `linkedin_companies` companies.
 
 ## Runs (`outbound_list_runs`, `outbound_get_run`)
 - `what` (Discovery and pipeline run, Pipeline run), `campaign`, `status` (finished; finished,
   but every lead stopped; running; failed), `outcome` (one sentence: new leads found, how many
   were researched, qualified, got people and an email, were written, waited or stopped),
   `ai_credits`, `started_at`, `finished_at`.
-- `get_run` adds `searches[]` (`source`, `looked_for`, `found`, `new_leads`), `leads[]`
+- `get_run` adds `leads_now` (where its leads stand now, which can differ from the step counts in
+  `outcome`), `searches[]` (`source`, `looked_for`, `found`, `new_leads`), `leads[]`
   (`company`, `now`, `outcome`, `steps[]` in plain words) and `calls` (what it asked of each
   service).
 - Candidates (`outbound_list_run_candidates`): `name`, `domain`, `decision` (Added as a lead;
   Fits, kept for the next run; Fits, no website found yet; Already a lead; Does not fit the
-  brief; Not judged yet), `why`, `score`, `found_in`, `about`, `lead_id`. `decision` filters
-  (kept, rejected, not_judged); `note` counts each decision and the commonest reasons for not
+  brief; Not judged yet; Added, then did not fit after research), `why`, `score`, `found_in`,
+  `about`, `lead_id`, `lead_now`. `decision` filters (kept; rejected, which includes leads research
+  turned away; not_judged); `note` counts each decision and the commonest reasons for not
   fitting. The screening `score` is a quick first read; the lead's fit score comes later from
   full research, so the two can differ.
 
@@ -256,8 +262,15 @@ overview `blockers` (what stops anything reaching anyone, such as no mailbox: sa
   `daily_cap`. Never a password.
 - Do-not-contact list: `kind` email or domain, `reason` opt_out, hard_bounce, complaint, manual,
   forget (erased on request); a `fingerprint`, never the address.
-- Notifications: `text` (what the bell says), `when` ("3 days ago": an old count is history,
-  not now), `read`, and `company_id` or `run_id` when it is about one.
+- Notifications: `text` (what the bell says), `when` ("3 days ago"), `history` (an old count:
+  say it as what was true then, not now), `read`, and `company_id` or `run_id` when it is about
+  one.
+- Sender profile: who the emails are from and what they offer; the sender's own contact details
+  and postal address are left out (`contact_details` says they are set) unless asked for with
+  `response_format="detailed"`.
+- A run's calls (`outbound_list_run_calls`, `get_run` → `calls`): `service` (the job: web search,
+  page reading, email finder, email checker, AI research and writing), `calls`, `found`,
+  `found_nothing`, `failed`, `reused_free`, `ai_credits`; detailed names each vendor.
 - Campaigns: `status` active (only one), paused, archived; the brief's must-haves, signals and
   rule-outs.
 """

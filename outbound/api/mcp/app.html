@@ -438,6 +438,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       searches.length ? [el("h2", {}, "Searches"), el("table", {}, el("tr", {}, el("th", {}, "Where"), el("th", {}, "Looked for"), el("th", { class: "n" }, "New leads")),
         searches.map((q) => el("tr", {}, el("td", {}, q.source || ""), el("td", {}, q.looked_for || ""), el("td", { class: "n" }, q.new_leads ?? ""))))] : null,
       el("h2", {}, "Leads (" + (data.leads_total || 0) + ")"),
+      data.leads_now ? el("div", { class: "sub" }, "Now: " + data.leads_now) : null,
       moved.length ? el("div", { class: "list" }, moved.map((l) => {
         const last = (l.steps || []).slice(-1)[0];
         return el("div", { class: "item" },
