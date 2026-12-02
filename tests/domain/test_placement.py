@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from outbound.domain.placement import Placement, place_by_rules, without_name
+from outbound.domain.placement import (
+    Placement,
+    clean_title,
+    common_word_employers,
+    employer_named,
+    is_company_entry,
+    place_by_rules,
+    without_name,
+)
 
 
 def place(
@@ -96,3 +104,55 @@ def test_one_shared_word_in_the_employer_is_another_company() -> None:
         company="Vibrant Labs", domain="vibrantlabs.com",
     )  # fmt: skip
     assert placed is Placement.NOT_HERE
+
+
+# ------------------------------------------------------------------ lookalikes and titles (R-58)
+
+
+def test_a_longer_name_holding_the_company_word_is_named_as_the_employer() -> None:
+    assert employer_named("CEO at Maritime Transportation", "", "Maritime", "maritime.io") == (
+        "Maritime Transportation"
+    )
+    assert employer_named("Co-Founder, Five Iron Golf", "", "Golf", "golf.dev") == "Five Iron Golf"
+    assert employer_named("CTO at Maritime", "", "Maritime", "maritime.io") == ""  # the company
+    assert employer_named("CTO", "G&W Electric", "Volue", "volue.com") == ""  # no shared word
+
+
+def test_many_different_companies_sharing_the_word_make_it_a_common_word() -> None:
+    many = ["Maritime Transportation", "Atlas Maritime", "Maritime Partners", ""]
+    assert common_word_employers(many) == {
+        "Maritime Transportation", "Atlas Maritime", "Maritime Partners",
+    }  # fmt: skip
+    # one or two longer names may be a part of the company ("Volue Power Grid"): left alone
+    assert common_word_employers(["Volue Power Grid", "Volue Power Grid", ""]) == set()
+
+
+@pytest.mark.parametrize(
+    ("name", "company", "domain", "page"),
+    [
+        ("Matrix Security", "Matrix Security Group", "matrixsecurity.ai", True),
+        ("Acme Careers", "Acme", "acme.com", True),
+        ("Zep AI", "Zep AI", "getzep.com", True),
+        ("Jane Doe", "Acme", "acme.com", False),
+        ("Hue Mach", "Hue", "hue.ai", False),  # a person who shares the name: placement's job
+    ],
+)
+def test_a_company_page_is_not_a_person(name: str, company: str, domain: str, page: bool) -> None:
+    assert is_company_entry(name, company, domain) is page
+
+
+@pytest.mark.parametrize(
+    ("title", "company", "domain", "kept"),
+    [
+        ("Zep AI", "Zep AI", "getzep.com", None),
+        ("Hue", "Hue", "hue.ai", None),
+        ("Matrix Security Group", "Matrix Security", "matrixsecurity.ai", None),
+        ("  ", "Acme", "acme.com", None),
+        ("CTO", "Acme", "acme.com", "CTO"),
+        ("Founder & CEO, Acme", "Acme", "acme.com", "Founder & CEO, Acme"),
+    ],
+)
+def test_a_title_that_is_only_the_company_name_is_no_title(
+    title: str, company: str, domain: str, kept: str | None
+) -> None:
+    assert clean_title(title, company, domain) == kept

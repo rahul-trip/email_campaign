@@ -119,3 +119,75 @@ def place_by_rules(
     if employer and not mentioned and not _overlaps(employer, company, domain):
         return Placed(Placement.NOT_HERE, f"their profile says they work at {employer.strip()}")
     return Placed(Placement.UNSURE, "the profile does not clearly say where they work")
+
+
+# ------------------------------------------------------------------ a common word, pages, titles
+
+COMMON_WORD = 3  # this many different employers sharing the company's word: the word is common
+
+# Words a company page adds to the company's name ("Acme Careers", "Acme HQ").
+_PAGE_WORDS = frozenset(
+    {"hq", "team", "careers", "jobs", "official", "page", "ai", "labs", "lab", "app", "io",
+     "security", "technologies", "technology", "tech", "software", "systems"}
+)  # fmt: skip
+
+
+def _holds_company(text: str, company: str, domain: str) -> bool:
+    """Whether a name holds all of the company's words, or its website's name."""
+    words = company_tokens(_PARENTHESES.sub(" ", text))
+    wanted = company_tokens(company)
+    label = domain_label(domain)
+    return (bool(wanted) and all(w in words for w in wanted)) or (
+        len(label) >= 3 and label in words
+    )
+
+
+def employer_named(headline: str, employer: str, company: str, domain: str) -> str:
+    """The employer a profile names that holds the company's word but is a longer name ("Five
+    Iron Golf" for Golf), or empty: the result's employer first, then the headline's parts."""
+    for part in (employer, *_segments(headline)):
+        if (
+            part
+            and _holds_company(part, company, domain)
+            and not _same_company(part, company, domain)
+        ):
+            return part.strip()
+    return ""
+
+
+def common_word_employers(employers: list[str]) -> set[str]:
+    """Longer names that share the company's word, when one search turned up so many different
+    ones that the word is common ("Maritime Transportation", "Atlas Maritime", "Maritime
+    Partners" for a company called Maritime): each is another company. One "Volue Power Grid"
+    is left for the model, since it may be a part of Volue. ``employers`` come from
+    ``employer_named``."""
+    distinct: dict[tuple[str, ...], set[str]] = {}
+    for employer in employers:
+        if employer:
+            key = tuple(company_tokens(_PARENTHESES.sub(" ", employer)))
+            distinct.setdefault(key, set()).add(employer)
+    if len(distinct) < COMMON_WORD:
+        return set()
+    return {name for names in distinct.values() for name in names}
+
+
+def is_company_entry(name: str, company: str, domain: str) -> bool:
+    """Whether a "person" a search or a site named is the company itself (a page called "Matrix
+    Security" for Matrix Security Group, "Acme Careers"), not a person."""
+    words = set(company_tokens(name))
+    named = set(company_tokens(company)) | {domain_label(domain)}
+    return bool(words) and bool(words & named) and words <= named | _PAGE_WORDS
+
+
+def clean_title(title: str | None, company: str, domain: str) -> str | None:
+    """A job title, or None when it is empty or only the company's name ("Zep AI", "Hue",
+    "Matrix Security Group"): such a title says nothing about the person's job, and must never
+    make them look like the one to write to."""
+    text = " ".join((title or "").split()).strip(" ,.-|")
+    if not text:
+        return None
+    words = set(company_tokens(_PARENTHESES.sub(" ", text)))
+    named = set(company_tokens(company)) | {domain_label(domain)}
+    if not words or (words & named and words <= named | _PAGE_WORDS):
+        return None
+    return text

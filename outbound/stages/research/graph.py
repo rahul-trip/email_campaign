@@ -36,7 +36,14 @@ from outbound.domain.brief import Brief
 from outbound.domain.domains import registrable_domain
 from outbound.domain.enums import LegalEntityType
 from outbound.domain.names import clean_person_name, mentions_company, read_profile_title
-from outbound.domain.placement import Placement, place_by_rules
+from outbound.domain.placement import (
+    Placement,
+    clean_title,
+    common_word_employers,
+    employer_named,
+    is_company_entry,
+    place_by_rules,
+)
 from outbound.domain.qualification import Check, checks, qualify
 from outbound.domain.ranking import is_decision_maker, is_role
 from outbound.logging import get_logger
@@ -78,6 +85,9 @@ TEAM_LINK_WORDS = (
 MAX_TEAM_PAGES = 3  # one more extract request at most
 LINKEDIN_LOOKUPS = 10  # one search each; the lead page's button covers the rest
 MAX_PEOPLE = 25  # a guard against a page that lists a whole company; nobody real is dropped
+# People placed at another company kept on the lead, so the page shows why without being
+# crowded by lookalikes (a company called Maritime turns up dozens of Maritime CEOs).
+MAX_NOT_HERE = 5
 COMPANY_NEWS_DAYS = 180
 MARKET_NEWS_DAYS = 90
 MARKET_TERMS = "(regulation OR tender OR market OR funding OR acquisition)"
@@ -523,9 +533,14 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         # the site could not be read there are none, and only the public search below is used.
         if not state.get("thin"):
             people = [
-                Person(_clean_name(m.name), m.title.strip(), m.linkedin_url.strip() or None)
+                Person(
+                    _clean_name(m.name),
+                    clean_title(m.title, name, inp.domain) or "",
+                    m.linkedin_url.strip() or None,
+                )
                 for m in (state.get("site_facts") or SiteFacts()).people
                 if len(_clean_name(m.name).split()) >= 2
+                and not is_company_entry(_clean_name(m.name), name, inp.domain)
             ]
         # Nobody on the site who can decide (or nobody at all): ask the public search, which
         # finds people by the campaign's job titles, and keep both lists.
@@ -543,6 +558,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                 ),
             ]
         found = _judge(_unique(people)[:MAX_PEOPLE], deps.llm, name, inp.domain, state)
+        found = _fewer_elsewhere(found)
         # People with no profile link are looked up a few names per search (a button on the
         # lead page looks again for anyone past the limit, or whose search found nothing).
         wanted = [
@@ -683,11 +699,12 @@ def search_people(
     for found in together([partial(search.search, q, max_results=10) for q in queries]):
         hits += found
     people: list[Person] = []
+    elsewhere: list[str] = []  # each person's longer employer holding the company's word
     for hit in hits:
         if "linkedin.com/in/" not in hit.url:
             continue
         name, title, employer = read_profile_title(hit.title)
-        if len(name.split()) < 2:
+        if len(name.split()) < 2 or is_company_entry(name, company_name, domain):
             continue
         placed = place_by_rules(
             name=name,
@@ -700,8 +717,35 @@ def search_people(
         )
         url = hit.url.split("?")[0].split("#")[0].rstrip("/")
         evidence = f"{hit.title.strip()} | {hit.snippet.strip()}"
-        people.append(Person(name, title, url, "search", placed.placement, placed.reason, evidence))
-    return people
+        elsewhere.append(employer_named(title, employer, company_name, domain))
+        tidy = clean_title(title, company_name, domain) or ""
+        people.append(Person(name, tidy, url, "search", placed.placement, placed.reason, evidence))
+    # Many different companies sharing the word: the word is common, and each of them is
+    # another company, whatever the model would say (``common_word_employers``).
+    common = common_word_employers(elsewhere)
+    return [
+        replace(
+            person,
+            placement=Placement.NOT_HERE,
+            reason=f"their profile says they work at {other}: many companies share the name",
+        )
+        if other in common and person.placement is not Placement.WORKS_HERE
+        else person
+        for person, other in zip(people, elsewhere, strict=True)
+    ]
+
+
+def _fewer_elsewhere(people: list[Person]) -> list[Person]:
+    """Everyone who may work here, and at most ``MAX_NOT_HERE`` of those placed elsewhere."""
+    kept: list[Person] = []
+    elsewhere = 0
+    for person in people:
+        if person.placement is Placement.NOT_HERE:
+            elsewhere += 1
+            if elsewhere > MAX_NOT_HERE:
+                continue
+        kept.append(person)
+    return kept
 
 
 def _iso_date(value: str | None) -> str | None:
