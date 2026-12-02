@@ -68,6 +68,19 @@ def is_role(title: str) -> bool:
     return any(w in _ROLE_NOUNS or w.removesuffix("s") in _ROLE_NOUNS for w in words)
 
 
+# Words of a wanted title that find recruiting and people staff: they rarely buy, and the
+# drafts go to them.
+_HIRING = re.compile(
+    r"\b(?:recruit\w*|talent|sourc(?:er|ing)|hr|human resources|people (?:partner|ops|operations)|"
+    r"staffing)\b"
+)
+
+
+def is_hiring_role(title: str) -> bool:
+    """Whether a wanted job title finds recruiters, talent or HR staff."""
+    return bool(_HIRING.search(title.lower()))
+
+
 def _words(title: str) -> set[str]:
     return set(normalise_title(title).split()) - _FILLER
 

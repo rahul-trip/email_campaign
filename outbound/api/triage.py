@@ -59,8 +59,8 @@ def hot_lead_triage(
         row["web_url"] = link(f"/leads/{quote(row['item']['company_id'])}")
         shown = present.linkedin_row(row)
         key = row["item"]["company_id"]
-        if key not in linkedin or row.get("person") == contact.get(key):
-            linkedin[key] = shown  # the lead's own contact wins
+        if present.better_contact(linkedin.get(key), shown, contact.get(key)):
+            linkedin[key] = shown  # the lead's own contact, else not a recruiter
     credits = present.credits_left(_dump(usage_routes.usage(svc))["credits"])
     now = present.now()
     rows = [

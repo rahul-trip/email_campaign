@@ -21,24 +21,39 @@ from outbound.domain.brief import Brief, contradictions
 from outbound.domain.brief import gaps as brief_gaps
 from outbound.domain.entities import Campaign
 from outbound.domain.permissions import Permission as P
-from outbound.domain.ranking import is_role
+from outbound.domain.ranking import is_hiring_role, is_role
 from outbound.services.settings import profile_template
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
 
+def campaign_warnings(icp_brief: object, target_titles: list[str]) -> tuple[list[str], list[str]]:
+    """What is weak in a campaign: gaps and contradictions in its brief, and wanted job titles
+    that are not jobs or that find recruiting staff. Also used to preview a change."""
+    brief = Brief.from_json(icp_brief)
+    gaps = [*brief_gaps(brief), *contradictions(brief, target_titles)]
+    titles: list[str] = []
+    for t in target_titles:
+        if not is_role(t):
+            titles.append(
+                f'"{t}" is not a job title, so a search for it finds nobody: use a role such '
+                'as "Head of Operations".'
+            )
+        elif is_hiring_role(t):
+            titles.append(
+                f'"{t}" finds recruiters, talent or HR staff: they rarely buy, and the emails '
+                "and LinkedIn messages would go to them. Use the role that decides instead."
+            )
+    return gaps, titles
+
+
 def _campaign(campaign: Campaign) -> CampaignOut:
     """The campaign with what is weak in it: gaps in its brief, entries in its job titles
-    that are not job titles."""
+    that are not job titles or that find recruiting staff."""
     out = CampaignOut.model_validate(campaign)
-    brief = Brief.from_json(campaign.icp_brief)
-    out.brief_gaps = [*brief_gaps(brief), *contradictions(brief, campaign.target_titles)]
-    out.title_warnings = [
-        f'"{t}" is not a job title, so a search for it finds nobody: use a role such as'
-        ' "Head of Operations".'
-        for t in campaign.target_titles
-        if not is_role(t)
-    ]
+    out.brief_gaps, out.title_warnings = campaign_warnings(
+        campaign.icp_brief, list(campaign.target_titles)
+    )
     return out
 
 

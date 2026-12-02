@@ -719,7 +719,14 @@ def register(server: MCPServer, access: Access) -> None:
             if response_format != "detailed":
                 lead = dump(lead_routes.company(company_id, svc))["company"]
                 return {
-                    **present.activity(lead, journey, timeline, events, present.now()),
+                    **present.activity(
+                        lead,
+                        journey,
+                        timeline,
+                        events,
+                        present.now(),
+                        present.credits_left(dump(usage_routes.usage(svc))["credits"]),
+                    ),
                     "web_url": url,
                 }
             return {
@@ -867,15 +874,13 @@ def register(server: MCPServer, access: Access) -> None:
             best: dict[str, dict[str, Any]] = {}
             for row in shown:
                 key = row.get("company_id") or row.get("company") or ""
-                theirs = contacts.get(key) and row.get("person") == contacts.get(key)
-                if key not in best:
+                current = best.get(key)
+                if current is None:
                     best[key] = row
-                elif theirs:
-                    others = best[key].get("others_here", 0)
-                    best[key] = {**row, "others_here": others + 1}
-                    continue
+                elif present.better_contact(current, row, contacts.get(key)):
+                    best[key] = {**row, "others_here": current.get("others_here", 0) + 1}
                 else:
-                    best[key]["others_here"] = best[key].get("others_here", 0) + 1
+                    current["others_here"] = current.get("others_here", 0) + 1
             answer = _page(list(best.values()), limit, offset)
             answer.note = (
                 f"{answer.total} companies, one person each, out of {page.total} messages."
@@ -1093,13 +1098,20 @@ def register(server: MCPServer, access: Access) -> None:
             return found if response_format == "detailed" else present.sender_profile(found)
 
     @tool(server, READ_ONLY)
-    def get_workspace_settings(workspace: WorkspaceArg = None) -> dict[str, Any]:
-        """The workspace's settings (email length, automatic approval of cold drafts, minimum
-        fit and the like) and its per-country sending policies."""
+    def get_workspace_settings(
+        workspace: WorkspaceArg = None, response_format: ResponseFormat = "concise"
+    ) -> dict[str, Any]:
+        """The workspace's settings (email length, automatic approval of cold drafts, country
+        rules, automatic discovery and the like) under the Settings page's names, and its
+        per-country sending rules. detailed gives the raw record."""
         with access.call("get_workspace_settings", workspace) as svc:
+            settings = settings_routes.workspace_settings(svc)
+            policies = dump(settings_routes.policies(svc))
+            if response_format == "detailed":
+                return {"settings": settings, "country_policies": policies}
             return {
-                "settings": settings_routes.workspace_settings(svc),
-                "country_policies": dump(settings_routes.policies(svc)),
+                "settings": present.workspace_settings(settings),
+                "country_rules": present.country_rules(policies),
             }
 
     @tool(server, READ_ONLY)
@@ -1236,9 +1248,9 @@ def register(server: MCPServer, access: Access) -> None:
                         f"Outbound was updated: this is now done with {moved}. If that tool is "
                         "not listed, reconnect the Outbound connector to load the new tools."
                         if moved
-                        else "Outbound was updated and no longer knows that request. Reconnect "
-                        "the Outbound connector to load its current list, or call this again "
-                        "with `other`."
+                        else f"“{action}” is not one of the requests this tool knows. Call it "
+                        "again with `other`, or with one of its listed requests; if the list "
+                        "you have looks different, the connector may need reconnecting."
                     ),
                     "where": "the web app",
                     "web_url": opened.link("/"),

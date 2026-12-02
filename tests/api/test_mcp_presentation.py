@@ -367,7 +367,7 @@ def test_an_app_with_an_old_tool_list_is_told_to_reconnect(
     moved = call(client, token, "web_app_only", action="change_campaign")
     assert "outbound_update_campaign" in moved["message"] and moved["done"] is False
     unknown = call(client, token, "web_app_only", action="paint_the_logo")
-    assert "Reconnect" in unknown["message"]
+    assert "not one of the requests" in unknown["message"]
 
 
 def test_a_lead_waiting_on_a_providers_limit_reads_as_waiting() -> None:
@@ -509,3 +509,51 @@ def test_a_saved_plan_reads_plainly_in_the_activity() -> None:
     assert present.plan_text({"choice": "wait", "note": "after the call"}) == (
         "Wait: after the call"
     )
+
+
+# ------------------------------------------------------------------ fourth round of long chats
+
+
+def test_a_plan_for_linkedin_steers_the_triage_and_one_person_gets_one_channel() -> None:
+    hot = lead(status="copy_ready", bucket="ready", web_url="L")
+    email = {"subject": "Hi", "web_url": "R", "to": "Pat Lee, CEO", "message_id": "m"}
+    note = {"person": "Pat Lee", "web_url": "K", "linkedin_id": "l1"}
+    row = present.triage_row(hot, email, note, NOW, 10)
+    assert row["action"] == "Approve the email" and "send one, not both" in row["one_channel"]
+    planned = present.triage_row({**hot, "plan": {"choice": "linkedin"}}, email, note, NOW, 10)
+    assert planned["action"] == "Send the LinkedIn message" and planned["do_it_at"] == "K"
+
+
+def test_a_recruiter_is_not_the_person_picked_to_write_to() -> None:
+    recruiter = {"person": "Sam", "title": "Senior GTM Recruiter"}
+    founder = {"person": "Ana", "title": "Co-founder & CEO"}
+    assert present.better_contact(recruiter, founder, None) is True
+    assert present.better_contact(founder, recruiter, None) is False
+    assert present.better_contact(founder, {"person": "Lee", "title": "CTO"}, "Lee") is True
+
+
+def test_a_plans_date_shows_when_it_is_due_and_when_it_was_saved() -> None:
+    plan = {"choice": "wait", "until": "2020-01-01T00:00:00Z", "updated_at": "2019-12-01T09:00:00Z"}
+    assert present.plan_is_due(plan, NOW) is True
+    assert (present.plan_text(plan) or "").endswith("(saved 2019-12-01)")
+    assert present.plan_is_due({"choice": "skip"}, NOW) is False
+
+
+def test_settings_and_the_sender_profile_are_short_and_say_no_address() -> None:
+    settings = present.workspace_settings(
+        {"email_min_words": 120, "breaker": {"x": 1}, "few_shot_examples": True,
+         "reply_webhook_url": "https://hooks.example/secret"}
+    )  # fmt: skip
+    assert settings == {"Shortest email (words)": 120, "Reply webhook url": "set"}
+    profile = present.sender_profile(
+        {"company_name": "Acme", "case_studies": ["a", "b", "c", "d"], "postal_address": "1 Rd"}
+    )
+    assert profile["case_studies"] == ["a", "b", "c"] and profile["case_studies_more"] == 1
+    assert "postal_address" not in profile
+
+
+def test_activity_advice_knows_there_are_no_credits() -> None:
+    broke = lead(status="failed", failure_kind="error", bucket="decision", failed_stage="email",
+                 last_error="StageFailure: the site could not be read")  # fmt: skip
+    said = present.activity(broke, {"stages": []}, [], 5, NOW, 0)
+    assert "Not until AI credits renew" in said["next_step"]

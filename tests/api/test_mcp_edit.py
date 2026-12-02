@@ -170,3 +170,96 @@ def test_switching_campaigns_stays_in_the_web_app(
     answer = call(client, token, "web_app_only", action="switch_campaign")
     assert answer["web_url"].endswith("/campaigns")
     assert "outbound_update_campaign" in answer["message"]
+
+
+# ------------------------------------------------------------------ clearer previews
+
+
+def test_a_preview_uses_the_web_apps_names_and_hides_the_senders_details(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    answer = call(
+        client, token, "update_sender_profile",
+        changes={"signature_title": "Founder", "contact_info": "new@example.com"},
+        check_only=True,
+    )  # fmt: skip
+    rows = {c["field"]: c for c in answer["changes"]}
+    assert rows["signature_title"]["label"] == "Signature title"
+    assert rows["signature_title"]["after"] == "Founder"
+    contact = rows["contact_info"]
+    assert contact["label"] == "Contact details" and "before" not in contact
+    assert "after" not in contact and "new@example.com" not in str(answer)
+
+
+def test_a_campaign_preview_warns_about_the_proposed_titles_and_brief(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    made = make_campaign(client, token, "Warnings")["campaign"]
+    preview = call(
+        client, token, "update_campaign", campaign_id=made["id"],
+        target_titles=["CFO", "Senior Recruiter"], brief={"keywords": ["fintech"]},
+        check_only=True,
+    )  # fmt: skip
+    labels = {c["label"] for c in preview["changes"]}
+    assert {"Job titles", "Brief → Keywords"} <= labels
+    assert any("Senior Recruiter" in w and "recruiters" in w for w in preview["title_warnings"])
+    created = call(client, token, "create_campaign", name="Plan B",
+                   target_titles=["Talent Partner"], check_only=True)  # fmt: skip
+    assert created["title_warnings"] and created["brief_gaps"]
+
+
+def test_raising_the_minimum_fit_says_which_leads_it_affects(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    from outbound.domain.enums import CompanySource
+
+    token = token_for(app, ADMIN, ws)
+    made = make_campaign(client, token, "Impact")["campaign"]
+    with app.state.container.uow(ws) as uow:
+        for domain, fit in (("low.com", 50), ("edge.com", 62), ("high.com", 80)):
+            company = uow.companies.create(domain=domain, source=CompanySource.MANUAL)
+            uow.companies.update_fields(company.id, {"fit_score": fit}, actor="system",
+                                        expected_version=company.row_version)  # fmt: skip
+        uow.commit()
+    preview = call(client, token, "update_campaign", campaign_id=made["id"], min_fit_score=70,
+                   check_only=True)  # fmt: skip
+    impact = preview["impact"]
+    assert impact["leads"] == 1 and impact["examples"] == ["edge.com"]
+    assert "fall below" in impact["means"] and "keep their emails" in impact["means"]
+
+
+def test_a_new_plan_says_what_it_replaced(client: TestClient, app: FastAPI, ws: str) -> None:
+    from outbound.domain.enums import CompanySource
+
+    with app.state.container.uow(ws) as uow:
+        company = uow.companies.create(domain="plan.com", source=CompanySource.MANUAL)
+        uow.commit()
+    token = token_for(app, ADMIN, ws)
+    first = call(client, token, "set_lead_plan", company_id=company.id, choice="wait")
+    assert first["replaced"] is None
+    second = call(client, token, "set_lead_plan", company_id=company.id, choice="skip",
+                  note="not now")  # fmt: skip
+    assert second["replaced"] == "Wait" and second["your_plan"] == "Skip: not now"
+
+
+def test_hiring_titles_are_told_apart_from_decision_makers() -> None:
+    from outbound.domain.ranking import is_hiring_role
+
+    for title in ("Recruiter", "Senior GTM Recruiter", "Head of Talent", "HR Director",
+                  "Technical Sourcer", "People Partner"):  # fmt: skip
+        assert is_hiring_role(title), title
+    for title in ("CTO", "Head of Engineering", "Founder", "VP Sales", "Chief People Officer"):
+        assert not is_hiring_role(title), title
+
+
+def test_the_campaign_page_warns_about_a_recruiter_title(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    made = make_campaign(client, token, "Web warning")["campaign"]
+    call(client, token, "update_campaign", campaign_id=made["id"],
+         target_titles=["CTO", "recruiters"])  # fmt: skip
+    stored = next(c for c in campaigns(app, ws) if c["id"] == made["id"])
+    assert any("recruiters" in w for w in stored["title_warnings"])
