@@ -17,6 +17,8 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
+from outbound.domain.ranking import is_hiring_role
+
 # The step a lead stopped at, as the Failed leads page names it.
 STEPS = {
     "research": "research",
@@ -260,6 +262,7 @@ def lead_row(row: dict[str, Any], now: datetime, credits_left: int | None = None
         "email": EMAIL_STATES.get(summary.get("email_status") or ""),
         "linkedin_ready": row.get("has_linkedin") or None,
         "your_plan": plan_text(row.get("plan")),
+        "plan_due": plan_is_due(row.get("plan"), now) or None,
         "country": row.get("country_code"),
         "web_url": row.get("web_url"),
     }
@@ -694,6 +697,7 @@ def activity(
     timeline: list[dict[str, Any]],
     events: int,
     now: datetime,
+    credits: int | None = None,
 ) -> dict[str, Any]:
     """What happened to a lead, as its Journey tab tells it."""
     reached, pending = [], []
@@ -747,7 +751,7 @@ def activity(
     found = {
         "company": lead.get("name") or lead.get("domain"),
         "company_id": lead.get("id"),
-        **outcome(lead, now),
+        **outcome(lead, now, credits),
         "came_in": plain_origin(origin.get("how")),
         "came_in_at": origin.get("at"),
         "steps": reached,
@@ -977,6 +981,7 @@ def report(kind: str, raw: dict[str, Any]) -> dict[str, Any]:
         }  # fmt: skip
     if kind == "quality":
         return {
+            "period": "since the workspace began (this report has no date range)",
             "emails_written": raw.get("written"),
             "emails_sent": raw.get("sent"),
             "sent_unedited": raw.get("unedited"),
@@ -1422,10 +1427,22 @@ PERSONAL = frozenset(
 )  # fmt: skip
 
 
+LONG_PROFILE = ("narrative", "case_studies", "style_examples", "technologies", "value_propositions")
+
+
 def sender_profile(raw: dict[str, Any]) -> dict[str, Any]:
-    """Who the emails are from, without the sender's own contact details and address (they
-    are in the web app, and in each email's footer)."""
-    kept = {k: v for k, v in raw.items() if k not in PERSONAL}
+    """Who the emails are from, short: the sender, the company, what it offers (the first
+    three points) and how much more there is; never the sender's own contact details and
+    address (they are in the web app, and in each email's footer)."""
+    kept = {k: v for k, v in raw.items() if k not in PERSONAL and k not in LONG_PROFILE}
+    for key in LONG_PROFILE:
+        value = raw.get(key)
+        if isinstance(value, list) and value:
+            kept[key] = [preview(str(v), 160) for v in value[:3]]
+            if len(value) > 3:
+                kept[f"{key}_more"] = len(value) - 3
+        elif isinstance(value, str) and value:
+            kept[key] = preview(value, 300)
     hidden = sorted(k for k in raw if k in PERSONAL and raw.get(k))
     if hidden:
         kept["contact_details"] = (
@@ -1543,6 +1560,8 @@ def plan_text(plan: dict[str, Any] | None) -> str | None:
         said += f" until {str(plan['until'])[:10]}"
     if plan.get("note"):
         said += f": {plan['note']}"
+    if plan.get("updated_at"):
+        said += f" (saved {str(plan['updated_at'])[:10]})"
     return said
 
 
@@ -1573,13 +1592,19 @@ def triage_row(
     message still to send (a LinkedIn row)."""
     said = outcome(lead, now, credits)
     status = lead.get("status") or ""
-    held = _plan_holds(lead.get("plan"), now)
+    plan = lead.get("plan") or {}
+    held = _plan_holds(plan, now)
+    # The person's own choice of channel wins over the default (email first).
+    prefer_linkedin = plan.get("choice") == "linkedin" and linkedin is not None
     if held:
         action, why, where = (
             held,
             plan_text(lead.get("plan")),
             lead.get("lead_url") or lead.get("web_url"),
         )
+    elif prefer_linkedin and linkedin is not None:
+        action, where = "Send the LinkedIn message", linkedin.get("web_url")
+        why = f"Your plan: LinkedIn to {linkedin.get('person') or 'someone here'}."
     elif email is not None:
         flagged = bool(email.get("check_this"))
         action = "Fix the flagged email, then approve" if flagged else "Approve the email"
@@ -1601,11 +1626,21 @@ def triage_row(
         action, where = "Wait", lead.get("web_url")
         why = said.get("next_step") or said.get("state")
     summary = lead.get("summary") or {}
+    same_person = (
+        email is not None
+        and linkedin is not None
+        and bool(email.get("to"))
+        and str(email.get("to")).split(",")[0].strip() == (linkedin.get("person") or "")
+    )
     found = {
         "id": lead.get("id"),
         "name": lead.get("name") or lead.get("domain"),
         "fit_score": lead.get("fit_score"),
         "action": action,
+        "one_channel": "An email and a LinkedIn note are both ready for the same person: send "
+        "one, not both (save your choice as a plan)."
+        if same_person
+        else None,
         "why": why,
         "state": said.get("state"),
         "contact": summary.get("contact_name"),
@@ -1617,9 +1652,15 @@ def triage_row(
         "linkedin_id": linkedin.get("linkedin_id") if linkedin else None,
         "do_it_at": where,
         "your_plan": plan_text(lead.get("plan")),
+        "plan_due": plan_is_due(lead.get("plan"), now) or None,
         "lead_url": lead.get("web_url"),
     }
     return {k: v for k, v in found.items() if v is not None}
+
+
+def plan_is_due(plan: dict[str, Any] | None, now: datetime) -> bool:
+    """A plan whose date has come: time for the person to look again."""
+    return bool(plan and plan.get("until") and not _future(plan.get("until"), now))
 
 
 def triage_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
@@ -1627,3 +1668,63 @@ def triage_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
     for row in rows:
         counts[row["action"]] = counts.get(row["action"], 0) + 1
     return {k: v for k, v in counts.items() if v}
+
+
+def hiring_role(title: str | None) -> bool:
+    """A recruiter, talent or HR title: rarely the person to pitch."""
+    return bool(title and is_hiring_role(title))
+
+
+def better_contact(
+    current: dict[str, Any] | None, other: dict[str, Any], theirs: str | None
+) -> bool:
+    """Whether ``other`` (a LinkedIn row) is a better person to write to than ``current``: the
+    lead's own contact first, then anyone not in a hiring role."""
+    if current is None:
+        return True
+    if theirs and other.get("person") == theirs and current.get("person") != theirs:
+        return True
+    if current.get("person") == theirs:
+        return False
+    return hiring_role(current.get("title")) and not hiring_role(other.get("title"))
+
+
+SETTING_WORDS = {
+    "email_min_words": "Shortest email (words)",
+    "email_max_words": "Longest email (words)",
+    "auto_approve_cold": "Cold emails approved without a person",
+    "safe_to_send_only": "Only proven addresses",
+    "country_policy_enabled": "Country rules on",
+    "footer_enabled": "Footer added to emails",
+    "auto_discovery": "Automatic discovery on",
+    "auto_discovery_per_day": "Discovery searches a day",
+    "auto_discovery_review_limit": "Discovery pauses when Review holds",
+    "budget_per_prospect_credits": "Most AI credits per lead",
+    "timezone": "Time zone",
+    "send_enabled": "Automatic sending",
+    "min_fit_score": "Minimum fit",
+    "guess_verified_addresses": "Try common address formats (kept only if proven)",
+}
+
+
+def workspace_settings(raw: dict[str, Any]) -> dict[str, Any]:
+    """The settings a person sets, under the names the Settings page uses; internal tuning is
+    left out, and any web address is said as set or not set."""
+    shown: dict[str, Any] = {}
+    for key, label in SETTING_WORDS.items():
+        if key in raw:
+            shown[label] = raw[key]
+    for key, value in raw.items():
+        if key.endswith("_url"):
+            shown[key.replace("_", " ").capitalize()] = "set" if value else "not set"
+    return shown
+
+
+def country_rules(policies: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each country's rule in a line: the country and what it allows."""
+    return [
+        {k: v for k, v in {"country": p.get("country_code") or p.get("country"),
+                           "rule": p.get("action") or p.get("decision") or p.get("rule"),
+                           "reviewed": p.get("reviewed_by") or None}.items() if v}
+        for p in policies
+    ]  # fmt: skip

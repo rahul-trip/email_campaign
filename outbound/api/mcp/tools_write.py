@@ -271,13 +271,84 @@ CheckOnly = Annotated[
 ]
 
 
+# The web app's names for the fields a preview lists.
+LABELS = {
+    "company_name": "Company name", "domain": "Website", "industry": "Industry",
+    "mission": "Mission", "geographic_focus": "Geographic focus",
+    "signature_name": "Signature name", "signature_title": "Signature title",
+    "legal_name": "Legal name", "postal_address": "Postal address",
+    "registration_details": "Registration details", "contact_info": "Contact details",
+    "narrative": "Story", "value_propositions": "Value propositions",
+    "technologies": "Technologies", "target_verticals": "Target industries",
+    "case_studies": "Case studies", "greeting": "Greeting", "outreach_goal": "Outreach goal",
+    "style_examples": "Style examples",
+    "name": "Name", "target_titles": "Job titles", "icp_description": "Who it is for",
+    "min_fit_score": "Minimum fit score", "research_questions": "Research questions",
+    "cadence_days": "Follow-up days",
+    "summary": "Summary", "company_type": "Company type", "keywords": "Keywords",
+    "segments": "Segments", "regions": "Regions", "size_range": "Size",
+    "founded_after": "Founded after", "funding_stages": "Funding stages",
+    "industry_codes": "Industry codes (SIC)", "must_haves": "Must-haves",
+    "disqualifiers": "Rule-outs", "buying_signals": "Buying signals",
+    "source_hints": "Where such companies are listed", "seed_companies": "Example customers",
+}  # fmt: skip
+# The sender's own details: a preview says they change, never what they are.
+PERSONAL = frozenset(
+    {"contact_info", "phone", "email", "postal_address", "registration_details", "legal_name"}
+)
+
+
 def _changes(before: dict[str, Any], after: dict[str, Any], prefix: str = "") -> list[Any]:
-    """The fields whose value differs, with the value before and after."""
-    return [
-        {"field": prefix + key, "before": before.get(key), "after": value}
-        for key, value in after.items()
-        if before.get(key) != value
-    ]
+    """The fields whose value differs, with the web app's name and the value before and after
+    (the sender's own details only say that they change)."""
+    found = []
+    for key, value in after.items():
+        if before.get(key) == value:
+            continue
+        label = LABELS.get(key, key.replace("_", " ").capitalize())
+        row: dict[str, Any] = {
+            "field": prefix + key,
+            "label": f"Brief → {label}" if prefix == "brief." else label,
+        }
+        if key in PERSONAL:
+            row["change"] = "changes (not shown here; see Settings → Profile)"
+        else:
+            row["before"], row["after"] = before.get(key), value
+        found.append(row)
+    return found
+
+
+def _fit_impact(svc: Any, old: int | None, new: int) -> dict[str, Any] | None:
+    """What a new minimum fit score means for the leads already scored between the two."""
+    if old is None or old == new:
+        return None
+    low, high = sorted((old, new))
+
+    def page(minimum: int) -> Any:
+        return lead_routes.companies(
+            svc, status=None, hold_reason=None, campaign_id=None, q=None,
+            waiting_for_credits=None, min_fit=minimum, hot=None, source=None, country=None,
+            bucket=None, sort="fit", direction="asc", include=None, limit=200, offset=0,
+        )  # fmt: skip
+
+    between = [c for c in page(low).items if c.fit_score is not None and c.fit_score < high]
+    count = page(low).total - page(high).total
+    names = [c.name or c.domain for c in between[:5]]
+    return {
+        "leads": count,
+        "examples": names or None,
+        "means": (
+            f"{count} current lead{'' if count == 1 else 's'} score{'s' if count == 1 else ''} "
+            f"from {low} to {high - 1}: "
+            + (
+                "they would now fall below the minimum."
+                if new > old
+                else "they would now reach the minimum."
+            )
+            + " Leads already past qualification keep their emails and messages; the new "
+            "minimum applies to leads judged from now on."
+        ),
+    }
 
 
 def _given(model: BaseModel | None) -> dict[str, Any]:
@@ -462,8 +533,19 @@ def register(server: MCPServer, access: Access) -> None:
                 given["icp_brief"] = new
             url = opened.link("/campaigns")
             answer: dict[str, Any] = {"campaign_id": current["id"], "name": current["name"]}
+            if min_fit_score is not None:
+                impact = _fit_impact(opened.svc, current.get("min_fit_score"), min_fit_score)
+                if impact:
+                    answer["impact"] = impact
             if check_only or not found:
-                return {**answer, "changes": found, "saved": False, "web_url": url}
+                gaps, titles = settings_routes.campaign_warnings(
+                    given.get("icp_brief", current.get("icp_brief")),
+                    list(given.get("target_titles", current.get("target_titles") or [])),
+                )
+                return {
+                    **answer, "changes": found, "saved": False,
+                    "brief_gaps": gaps or None, "title_warnings": titles or None, "web_url": url,
+                }  # fmt: skip
             saved = dump(
                 settings_routes.update_campaign(current["id"], CampaignPatch(**given), opened.svc)
             )
@@ -514,7 +596,11 @@ def register(server: MCPServer, access: Access) -> None:
             url = opened.link("/campaigns")
             if check_only:
                 planned = {**body.model_dump(), "icp_brief": brief_json}
-                return {"campaign": planned, "starts": starts, "saved": False, "web_url": url}
+                gaps, titles = settings_routes.campaign_warnings(brief_json, list(target_titles))
+                return {
+                    "campaign": planned, "starts": starts, "saved": False,
+                    "brief_gaps": gaps or None, "title_warnings": titles or None, "web_url": url,
+                }  # fmt: skip
             made = settings_routes.create_campaign(body, opened.svc)
             if brief_json is not None:
                 patch = CampaignPatch(icp_brief=brief_json)
@@ -552,7 +638,9 @@ def register_plans(server: MCPServer, access: Access) -> None:
         Corvera until March", "approve Revyl after the call"), so it is there in later chats,
         in the triage and on the lead's page. It is a note for them and their team: nothing is
         sent, no credit is spent and the engine works the same. Say what you will save and get
-        their yes first. Find the lead by its id, name or website."""
+        their yes first. Give `until` only when the person named a date; never invent one. A
+        new plan replaces the lead's plan, whoever saved it; the answer says what it replaced.
+        Find the lead by its id, name or website."""
         word = choice.strip().lower().replace(" ", "_")
         if word not in PLAN_WORDS and word != "clear":
             raise ToolError(
@@ -561,6 +649,7 @@ def register_plans(server: MCPServer, access: Access) -> None:
             )
         with access.open("set_lead_plan", workspace) as opened:
             company_id = find_lead(opened.svc, company_id, company)
+            earlier = opened.svc.leads.plans([company_id]).get(company_id)
             when = datetime.combine(until, time(), tzinfo=UTC) if until else None
             plan = opened.svc.leads.set_plan(
                 company_id, None if word == "clear" else PLAN_WORDS[word], note=note, until=when
@@ -570,9 +659,15 @@ def register_plans(server: MCPServer, access: Access) -> None:
                  "until": plan.until.isoformat() if plan.until else None}
                 if plan else None
             )  # fmt: skip
+            replaced = present.plan_text(
+                {"choice": earlier.choice.value, "note": earlier.note,
+                 "until": earlier.until.isoformat() if earlier.until else None}
+                if earlier and plan is not None else None
+            )  # fmt: skip
             return {
                 "saved": True,
                 "your_plan": shown,
+                "replaced": replaced,
                 "cleared": plan is None or None,
                 "web_url": opened.link(f"/leads/{quote(company_id)}"),
             }

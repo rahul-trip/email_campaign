@@ -481,7 +481,7 @@ def test_what_only_the_web_app_does_is_explained_with_a_link(
     for action in tools_read.WEB_ONLY:
         assert call(client, token, "web_app_only", action=action)["web_url"]
     unknown = call(client, token, "web_app_only", action="drop_database")  # an older list's word
-    assert unknown["done"] is False and "Reconnect" in unknown["message"]
+    assert unknown["done"] is False and "not one of the requests" in unknown["message"]
 
 
 # ------------------------------------------------------------------ read-only tokens
@@ -650,7 +650,15 @@ def test_the_guide_is_a_tool_and_a_resource(client: TestClient, app: FastAPI, ws
     token = token_for(app, ADMIN, ws)
     start = call(client, token, "get_guide")
     assert start["topic"] == "start" and "next_offset" in start["text"]
-    assert set(start["topics"]) == {"start", "concepts", "fields", "tools", "recipes", "pages"}
+    assert set(start["topics"]) == {
+        "start",
+        "concepts",
+        "fields",
+        "tools",
+        "recipes",
+        "pages",
+        "words",
+    }
     listed = rpc(client, token, "resources/list", {}).json()["result"]["resources"]
     assert {r["uri"] for r in listed} >= {"outbound://guide/start", "outbound://guide/recipes"}
     read = rpc(client, token, "resources/read", {"uri": "outbound://guide/concepts"}).json()

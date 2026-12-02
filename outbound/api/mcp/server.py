@@ -24,7 +24,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import Icon
-from pydantic import AnyHttpUrl
+from pydantic import AnyHttpUrl, ValidationError
 from starlette.routing import Route
 
 from outbound.api.mcp import guide, prompts, tools_read, tools_write
@@ -50,7 +50,8 @@ out when there is only one). For "what needs me?" or a catch-up, call outbound_g
 call. outbound_search_leads, outbound_get_lead (by id, name or website) and
 outbound_list_review_queue answer most other questions. Call outbound_get_guide (topic "start")
 once if anything about the data is unclear: it explains statuses, buckets, fit scores, credits and
-every field, maps questions and web app pages to tools, and gives recipes.
+every field, maps questions and web app pages to tools, and gives recipes. For someone new or
+unsure, topic "words" explains Outbound in plain words.
 
 Every list answers {items, total, showing, offset, limit, next_offset}: ten slim rows by default.
 Say where you are ("10 of 37") and offer the next page (offset = next_offset) rather than reading
@@ -83,6 +84,73 @@ UPDATED = (
 )
 
 
+# What a chat app is told when an argument is wrong: one plain sentence per field, never the
+# validator's own text (its model names, codes and links mean nothing to a person).
+HINTS = {"targets": "; a longer list goes through Targets → Upload in the web app"}
+
+
+def _label(loc: tuple[Any, ...]) -> str:
+    parts: list[str] = []
+    for part in loc:
+        if isinstance(part, int):
+            parts.append(f"row {part + 1}")
+        else:
+            parts.append(str(part).replace("_", " "))
+    return " → ".join(parts) or "a value"
+
+
+def _gave(value: Any) -> str:
+    if isinstance(value, (list, tuple)):
+        return f" (you gave {len(value)})"
+    if isinstance(value, (int, float)) or (isinstance(value, str) and len(value) <= 40):
+        return f" (you gave {value!r})" if isinstance(value, str) else f" (you gave {value})"
+    return ""
+
+
+def _one(issue: dict[str, Any]) -> str:
+    kind, ctx, given = issue.get("type", ""), issue.get("ctx") or {}, issue.get("input")
+    field = _label(tuple(issue.get("loc") or ()))
+    hint = HINTS.get(str((issue.get("loc") or ("",))[0]), "")
+    if kind in ("less_than_equal", "less_than"):
+        said = f"must be {ctx.get('le', ctx.get('lt'))} or less{_gave(given)}"
+    elif kind in ("greater_than_equal", "greater_than"):
+        said = f"must be at least {ctx.get('ge', ctx.get('gt'))}{_gave(given)}"
+    elif kind == "too_long":
+        said = f"at most {ctx.get('max_length')} at a time{_gave(given)}{hint}"
+    elif kind == "too_short":
+        said = f"needs at least {ctx.get('min_length')}"
+    elif kind == "string_too_long":
+        said = f"at most {ctx.get('max_length')} characters"
+    elif kind == "string_too_short":
+        said = (
+            "cannot be empty"
+            if ctx.get("min_length") == 1
+            else (f"needs at least {ctx.get('min_length')} characters")
+        )
+    elif kind in ("literal_error", "enum"):
+        options = str(ctx.get("expected", "")).replace("'", "")
+        said = f"use one of {options}{_gave(given)}"
+    elif kind.startswith(("date", "datetime")):
+        said = "not a date; use YYYY-MM-DD"
+    elif kind == "missing":
+        said = "is needed"
+    elif kind == "extra_forbidden":
+        said = "is not an option here"
+    elif kind.startswith("int"):
+        said = "must be a whole number"
+    elif kind.startswith("bool"):
+        said = "must be true or false"
+    else:
+        message = str(issue.get("msg", "is not valid"))
+        said = message[:1].lower() + message[1:]
+    return f"{field}: {said}."
+
+
+def plain_validation(error: ValidationError) -> str:
+    """A validation error as plain sentences, one per field."""
+    return " ".join(_one(dict(issue)) for issue in error.errors(include_url=False))
+
+
 class OutboundServer(MCPServer):
     """The SDK's server, with one change: a chat app that kept an old tool list after an update
     and calls a tool that is gone is told so in words, with what to do, instead of "Unknown
@@ -95,6 +163,8 @@ class OutboundServer(MCPServer):
         except ToolError as error:
             if str(error).startswith("Unknown tool"):
                 raise ToolError(UPDATED.format(name=name)) from error
+            if isinstance(error.__cause__, ValidationError):
+                raise ToolError(plain_validation(error.__cause__)) from error
             raise
 
 

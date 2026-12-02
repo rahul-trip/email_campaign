@@ -430,6 +430,37 @@ Changing anything on these pages, beyond the seven actions, is done in the web a
 `outbound_web_app_only` for the link.
 """
 
+WORDS = """\
+# Outbound in plain words (for explaining to anyone)
+
+Use these when the person is new or unsure. One short sentence each; never the raw code.
+
+- **Lead:** a company Outbound may write to. It finds them, or the person adds them.
+- **Fit (0–100):** how well a company matches what the person is looking for. 60 or more is
+  enough to write; above 80 is **hot** (the best matches).
+- **Research:** Outbound reads the company's website and news to learn what it does.
+- **People:** the person at the company Outbound would write to (a founder, a director…).
+- **Proven address:** an email address checked to really reach that person.
+- **Checking the address (catch-all):** the company's mail server accepts any address, so
+  Outbound is checking a little longer (1 to 3 days) before writing.
+- **Email ready / Review:** an email is written and waits for the person to read and approve
+  it. **Nothing is sent without that approval**, and nothing goes out until a mailbox is
+  connected.
+- **LinkedIn message:** a short note the person copies into LinkedIn themselves; Outbound
+  never sends it.
+- **Stopped / Needs a decision:** Outbound could not finish a lead (for example nobody to write
+  to); the answer says why and what the person can do.
+- **Screened out:** a company that turned out not to match; nothing is wrong.
+- **Waiting:** Outbound will go on by itself (an address check, a data provider's limit, AI
+  credits).
+- **AI credits:** what research and writing use each month; approving emails and LinkedIn
+  messages use none. When they run out, work waits until they renew.
+- **Engine:** Outbound's automatic work; it can be stopped and started on the Runs page.
+- **Plan:** the person's own note of what to do next with a lead (approve, LinkedIn, skip…),
+  with an optional date; Outbound never acts on it by itself.
+- **Hot-lead list (triage):** every hot lead with the one thing to do next.
+"""
+
 TOPICS: dict[str, str] = {
     "start": START,
     "concepts": CONCEPTS,
@@ -437,4 +468,5 @@ TOPICS: dict[str, str] = {
     "tools": TOOLS,
     "recipes": RECIPES,
     "pages": PAGES,
+    "words": WORDS,
 }
