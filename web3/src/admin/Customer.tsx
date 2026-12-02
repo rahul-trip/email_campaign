@@ -8,6 +8,7 @@ import { useMe } from "../app/session";
 import { Button, Callout, Card, Checkbox, Confirm, Dialog, Field, Input, Menu, PageHeader, Problem, QueryState, Select, Table, Tabs, Td, Textarea, Th } from "../ui/compat";
 import { credits, usd, wholeCredits } from "../lib/format";
 import { AccessPill, Pill, UseBar, When, stepName } from "./bits";
+import { CountryRulesDialog } from "./CountryRulesDialog";
 import { A, useId } from "./nav";
 
 type Detail = Schemas["CustomerDetailOut"];
@@ -57,7 +58,7 @@ export function CustomerPage() {
 
 // ------------------------------------------------------------------ header and actions
 
-type Action = "grant" | "extend" | "plan" | "status" | "engine" | "delete" | null;
+type Action = "grant" | "extend" | "plan" | "status" | "engine" | "rules" | "delete" | null;
 
 function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
   const me = useMe();
@@ -105,6 +106,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
               button={<>More ▾</>}
               items={[
                 { label: "Change plan", onSelect: () => setAction("plan") },
+                ...(row.status === "pending_deletion" || row.status === "deleted" ? [] : [{ label: "Country rules", onSelect: () => setAction("rules") }]),
                 ...(row.status === "active"
                   ? [
                       { label: row.engine_stop ? "Start automatic work" : "Stop automatic work", onSelect: () => setAction("engine") },
@@ -131,6 +133,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
       {d.requests.length > 0 && row.open_request && <RequestBanner d={d} onChange={onChange} />}
       {action === "grant" && <GrantDialog d={d} onClose={close} onDone={done} />}
       {action === "engine" && <EngineDialog d={d} onClose={close} onDone={done} />}
+      {action === "rules" && <CountryRulesDialog id={row.id} name={row.name} onClose={close} />}
       {action === "extend" && <ExtendDialog d={d} onClose={close} onDone={done} />}
       {action === "plan" && <PlanDialog d={d} onClose={close} onDone={done} />}
       {action === "status" && <StatusDialog d={d} to={status} onClose={close} onDone={done} />}

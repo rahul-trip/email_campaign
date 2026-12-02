@@ -1,7 +1,7 @@
 /** The platform's own console (/admin): a separate shell so staff never mistake it for a
  * customer's workspace. Only platform admins and the alpha's superadmin get in. */
 import { Outlet, RouterProvider, createRootRoute, createRoute, createRouter, lazyRouteComponent } from "@tanstack/react-router";
-import { ArrowLeft, ClipboardList, Database, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, SlidersHorizontal, Users, UserCog } from "lucide-react";
+import { ArrowLeft, ClipboardList, Database, Globe2, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, SlidersHorizontal, Users, UserCog } from "lucide-react";
 import { LogoMark } from "../ui/Logo";
 import { useMemo, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ const NAV = [
   { to: "/customers", label: "Customers", icon: Users },
   { to: "/users", label: "Users", icon: UserCog },
   { to: "/plans", label: "Plans", icon: SlidersHorizontal },
+  { to: "/country-rules", label: "Country rules", icon: Globe2 },
   { to: "/settings", label: "Settings", icon: Settings },
   { to: "/vendors", label: "Vendors & keys", icon: KeyRound },
   { to: "/directory", label: "Lead directory", icon: Database },
@@ -103,6 +104,7 @@ const tree = root.addChildren([
   page("/customers/$id", lazy(() => import("./Customer"), "CustomerPage")),
   page("/users", lazy(() => import("./Users"), "UsersPage")),
   page("/plans", lazy(() => import("./Plans"), "PlansPage")),
+  page("/country-rules", lazy(() => import("./CountryRules"), "CountryRulesPage")),
   page("/settings", lazy(() => import("./AdminSettings"), "AdminSettingsPage")),
   page("/directory", lazy(() => import("./Directory"), "DirectoryPage")),
   page("/vendors", lazy(() => import("./Vendors"), "VendorsPage")),
