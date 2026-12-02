@@ -22,7 +22,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from outbound.domain.copy_lint import LintIssue, LintReport, LintRules, lint
-from outbound.domain.opener import borrowed_names, opening_sentence
+from outbound.domain.opener import borrowed_names, opening_sentence, retells
 from outbound.prompts import copy as prompts
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
@@ -184,7 +184,20 @@ def check_opening(
     ]
     named = borrowed_names(opening, own=own, elsewhere=elsewhere)
     if not named:
-        return []
+        items = [
+            " ".join(str(t.get(k) or "") for k in ("headline", "detail"))
+            for t in research.get("triggers") or []
+            if isinstance(t, dict)
+        ]
+        if not retells(opening, company=company_name, own=own, items=items):
+            return []
+        return [
+            LintIssue(
+                "borrowed_opener",
+                "The opening is general industry news, not about their company. Open with news"
+                " about their company or a fact from their own site.",
+            )
+        ]
     return [
         LintIssue(
             "borrowed_opener",

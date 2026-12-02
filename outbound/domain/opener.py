@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
-_WORD = re.compile(r"[A-Za-z][A-Za-z0-9&.'\-]*")
+_WORD = re.compile(r"[A-Za-z][A-Za-z0-9&.'\u2019\-]*")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 # Capitalised words that are not names: sentence openers, months, days and common nouns.
@@ -40,11 +40,16 @@ def opening_sentence(body: str) -> str:
     return _SENTENCE_END.split(flat, maxsplit=1)[0] if flat else ""
 
 
+def _bare(word: str) -> str:
+    """A word without its possessive (straight or curly apostrophe) or edge punctuation."""
+    return re.sub(r"['\u2019]s$", "", word.strip(".'-&")).strip(".'-&")
+
+
 def names_in(text: str) -> set[str]:
     """Capitalised words that look like a company or product name, lower-cased."""
     found: set[str] = set()
     for word in _WORD.findall(text):
-        clean = word.strip(".'-&")
+        clean = _bare(word)
         if len(clean) >= MIN_NAME and clean[0].isupper() and clean.lower() not in _NOT_NAMES:
             found.add(clean.lower())
     return found
@@ -56,8 +61,38 @@ def borrowed_names(opener: str, *, own: Iterable[str], elsewhere: Iterable[str])
     mine: set[str] = set()
     for text in own:
         mine |= names_in(text)
-        mine |= {w.lower() for w in _WORD.findall(text) if len(w) >= MIN_NAME}
+        mine |= {_bare(w).lower() for w in _WORD.findall(text) if len(w) >= MIN_NAME}
     theirs: set[str] = set()
     for text in elsewhere:
         theirs |= names_in(text)
     return sorted((names_in(opener) & theirs) - mine)
+
+
+_TERM = re.compile(r"[a-z0-9][a-z0-9.\-]*")
+_COMMON = frozenset(
+    {
+        "about", "after", "agent", "agents", "been", "before", "company", "companies", "from",
+        "have", "into", "its", "last", "like", "looks", "month", "more", "news", "piece", "said",
+        "says", "startup", "that", "their", "them", "they", "this", "week", "what", "which",
+        "with", "year", "your",
+    }
+)  # fmt: skip
+MIN_SHARED = 3  # words an opening shares with one industry item before it counts as being about it
+_TO_THEM = re.compile(r"\b(?:you|your|yours)\b", re.I)
+
+
+def _terms(text: str) -> set[str]:
+    words = (w.strip(".-") for w in _TERM.findall(text.lower().replace("\u2019", "'")))
+    return {w for w in words if len(w) >= MIN_NAME and w not in _COMMON and w not in _NOT_NAMES}
+
+
+def retells(opener: str, *, company: str, own: Iterable[str], items: Iterable[str]) -> bool:
+    """Whether ``opener`` retells an industry item although it names no other company ("The
+    insurance department opened a review"): it shares more words with one item than with
+    anything of the lead's own, and speaks neither of the lead nor to them."""
+    if _TO_THEM.search(opener) or (names_in(opener) & names_in(company.title())):
+        return False
+    said = _terms(opener)
+    theirs = max((len(said & _terms(item)) for item in items), default=0)
+    mine = max((len(said & _terms(text)) for text in own), default=0)
+    return theirs >= MIN_SHARED and theirs > mine
