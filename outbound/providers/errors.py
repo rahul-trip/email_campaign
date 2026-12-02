@@ -52,3 +52,9 @@ class BudgetExceeded(ProviderError):
 
     def __init__(self, provider: str, message: str) -> None:
         super().__init__(provider, message, retryable=False)
+
+
+class VendorLimitReached(BudgetExceeded):
+    """The vendor's own account is used up (its plan, credit or pay-as-you-go limit), or the
+    platform's monthly cap for that vendor is reached. Not the lead's fault and not a person's to
+    decide: the runner waits and tries again until the vendor answers (R-58)."""

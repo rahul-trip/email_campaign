@@ -104,8 +104,13 @@ _TECH = re.compile(r"\b(?:http[s]?://\S+|status \d{3}|\d{3} [A-Z][a-z]+ Error)\b
 
 
 def _vendor_limit(raw: str) -> bool:
+    """A stop caused by a vendor's own limit (or the platform's monthly cap for it)."""
     text = raw.lower()
-    return "budgetexceeded" in text or "limit reached" in text or "pay-as-you-go" in text
+    return any(
+        words in text
+        for words in ("vendorlimitreached", "budgetexceeded", "limit reached", "limit is reached",
+                      "pay-as-you-go", "out of credits", "platform's monthly limit")
+    )  # fmt: skip
 
 
 def plain_reason(raw: str | None) -> str | None:
@@ -214,6 +219,14 @@ def outcome(row: dict[str, Any], now: datetime, credits_left: int | None = None)
             fix += NO_CREDITS
     if bucket == "screened_out":
         return {"state": state, "why": why, "next_step": "Nothing to do; this is an outcome."}
+    if bucket == "working" and _vendor_limit(raw):  # a vendor's limit: the engine waits (R-58)
+        return {
+            "state": "Waiting for a data provider",
+            "why": "A data provider's usage limit was reached, so this step could not run.",
+            "next_step": "Nothing to do: it goes on by itself once the provider's limit resets "
+            "(it checks again every few hours).",
+            **({"next_try_at": retry_at} if retry_at else {}),
+        }
     if bucket == "working" and retry_at:
         return {
             "state": f"Trying again (try {tries(row)})",

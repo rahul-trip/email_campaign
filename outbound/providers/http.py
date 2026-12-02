@@ -22,7 +22,12 @@ from tenacity import (
 from tenacity.wait import wait_base
 
 from outbound.logging import get_logger
-from outbound.providers.errors import BudgetExceeded, ProviderAuthError, ProviderError, RateLimited
+from outbound.providers.errors import (
+    ProviderAuthError,
+    ProviderError,
+    RateLimited,
+    VendorLimitReached,
+)
 
 log = get_logger(__name__)
 
@@ -186,7 +191,7 @@ class HttpClient:
         status = response.status_code
         where = f"{method} {path}"
         if status == 402 or (status == 429 and out_of_quota(response.text)):
-            raise BudgetExceeded(
+            raise VendorLimitReached(
                 self._provider, f"{where}: {status}, the vendor's plan or credit limit is reached"
             )
         if status == 429:

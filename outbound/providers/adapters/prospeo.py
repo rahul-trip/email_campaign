@@ -15,7 +15,11 @@ from typing import Any
 
 import httpx
 
-from outbound.providers.errors import BudgetExceeded, ProviderAuthError, ProviderError
+from outbound.providers.errors import (
+    ProviderAuthError,
+    ProviderError,
+    VendorLimitReached,
+)
 from outbound.providers.http import HttpClient, require_api_key
 from outbound.providers.ports import FinderResult, PersonQuery
 
@@ -67,7 +71,7 @@ class ProspeoFinder:
     def _settle(self, code: str, error: ProviderError | None) -> None:
         """Raise for a code that is a real failure; return for one that means "nothing found"."""
         if code == "INSUFFICIENT_CREDITS":
-            raise BudgetExceeded(self.name, "the account is out of credits") from None
+            raise VendorLimitReached(self.name, "the account is out of credits") from None
         if code == "INVALID_API_KEY":
             raise ProviderAuthError(self.name, "the API key is not valid") from None
         if error is not None and code not in ("NO_MATCH", "NO_RESULT"):

@@ -56,6 +56,8 @@ flowchart TD
     R -- result --> OK["record hit or miss<br/>(cost, response, latency), commit"]
 ```
 
+**A cap that stops a call** raises `BudgetExceeded`, except the platform's monthly cap for a vendor (`budget.py::PLATFORM_CAP`), which raises `VendorLimitReached`: the vendor is out for every workspace until the month turns, so the runner makes the lead wait rather than fail (R-58). A per-prospect budget stop stays a failure.
+
 **Every record is its own unit of work, committed at once.** This happens before the stage returns and before the runner writes the lead. A stage that fails afterwards has still recorded the money it spent, and the next attempt finds the answer in the cache.
 
 ### Cache

@@ -21,7 +21,7 @@ from typing import Any
 
 import httpx
 
-from outbound.providers.errors import BudgetExceeded, ProviderError
+from outbound.providers.errors import ProviderError, VendorLimitReached
 from outbound.providers.http import HttpClient, require_api_key
 from outbound.providers.ports import FinderResult, PersonQuery
 
@@ -70,7 +70,7 @@ class IcypeasFinder:
             if status in _PENDING:
                 continue
             if status == "INSUFFICIENT_FUNDS":
-                raise BudgetExceeded(self.name, "the account is out of credits")
+                raise VendorLimitReached(self.name, "the account is out of credits")
             return self._answer(row, status)
         raise ProviderError(
             self.name, f"the search had not finished after {self._polls * self._every:g} seconds"
