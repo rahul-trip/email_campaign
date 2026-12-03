@@ -6274,11 +6274,19 @@ export interface components {
             params: {
                 [key: string]: unknown;
             } | null;
+            phase?: components["schemas"]["RunPhase"] | null;
             /** Started At */
             started_at: string | null;
             /** Status */
             status: string;
         };
+        /**
+         * RunPhase
+         * @description What a running discovery run is doing now. Not a column: kept under ``phase`` in the
+         *     run's counts until it finishes.
+         * @enum {string}
+         */
+        RunPhase: "looking" | "screening" | "researching";
         /** RunStepOut */
         RunStepOut: {
             /**

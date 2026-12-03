@@ -238,6 +238,10 @@ Chat apps (Claude, ChatGPT, Cursor, Claude Code) read a workspace admin's worksp
 
 **Open (live checks):** after a deploy, connect Claude Code with a personal token to the https address and ask for leads, a draft and credits; then add the server as a custom connector in Claude.ai and in ChatGPT, approve it on `/connect`, ask the same questions, and disconnect it in Settings.
 
+## Streaming discovery (2026-12-02, branch `phase-6/streaming-discovery`, no migration, ADR 0031 amended, R-60)
+
+A customer's first discovery run took 28 minutes with nothing visible. Now each source's companies (and each article search's) are screened in batches and saved with their verdict as soon as that source answers (`Discoverer._settle`, `screen_batches`); a company settled earlier in the run is not screened again (by website or name); the run asks no further source once it has its count (trade-off: first good fits, not the best of the pool; R-60). Between sources and batches it beats the run's heartbeat and records its `phase` in `runs.counts` (`RunRepository.set_phase`: looking, screening, researching; `RunOut.phase` while running; gone after `finish`), stops on cancel (`execute_run` then does not start the pipeline and the run stays cancelled) and on running out of AI credits or a spend limit (`BudgetExceeded`). Web: the onboarding step *Your first leads* lists companies as they arrive (polls `/api/runs/{id}/candidates` every 3 s) under the notice *Deep research in progress, check back soon*; Runs and the run page show the phase. MCP `list_runs`/`get_run` add `now`. Tests: `tests/db/test_discovery.py` (seven new, four updated). **Open:** watch the first live run after a deploy (time to the first companies shown, that a long run is no longer failed as stale).
+
 ## After the alpha
 
 6e billing, 6f launch readiness, and the rest of Phase 4 and Phase 5.

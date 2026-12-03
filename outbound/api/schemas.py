@@ -19,6 +19,7 @@ from outbound.domain.enums import (
     PolicyRule,
     PolicyStage,
     Provenance,
+    RunPhase,
     SuppressionKind,
     SuppressionReason,
 )
@@ -734,6 +735,9 @@ class RunOut(Out):
     started_at: datetime | None
     finished_at: datetime | None
     created_at: datetime
+    # What a running discovery run is doing now (looking, screening, researching); None for a
+    # run that is not running or did no discovery.
+    phase: RunPhase | None = None
 
 
 class EngineOut(Out):

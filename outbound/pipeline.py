@@ -8,16 +8,21 @@ meter here, so a stage cannot be handed an unmetered one by mistake.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 
 from outbound.bootstrap import Container
 from outbound.config import Settings
+from outbound.db.errors import NotFound
 from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
 from outbound.domain.entities import Workspace
 from outbound.domain.enums import (
     CampaignStatus,
     CompanyStatus,
+    RunPhase,
+    RunStatus,
 )
 from outbound.domain.errors import ConfigurationError
 from outbound.logging import get_logger
@@ -326,11 +331,52 @@ def execute_run(
                 "kept from earlier runs": found.from_earlier,
             }
         )
+        if run_id is not None and found.cancelled:
+            # Cancelled while it looked: the pipeline is not started (it would mark the run
+            # running again and work the leads); the run closes cancelled with what was found.
+            return _close_cancelled(container, workspace_id, run_id, extra)
+        if run_id is not None and _recorded(container, workspace_id, run_id):
+            _set_phase(container, workspace_id, run_id, RunPhase.RESEARCHING)
     if request.skip_directory:
         _skip_directory(container, workspace_id, request.limit)
     return pipeline.runner.run_pipeline(
         limit=request.limit, only=set(request.only) or None, run_id=run_id, extra_counts=extra
     )
+
+
+def _set_phase(container: Container, workspace_id: str, run_id: str, phase: RunPhase) -> None:
+    """What the run is doing now, shown while it runs; also a heartbeat (own short write)."""
+    with container.uow(workspace_id) as uow:
+        uow.runs.set_phase(run_id, phase.value)
+        uow.commit()
+
+
+def _recorded(container: Container, workspace_id: str, run_id: str) -> bool:
+    """Whether ``run_id`` is a stored run (a script may name one that is not)."""
+    with container.uow(workspace_id) as uow:
+        try:
+            uow.runs.status(run_id)
+        except NotFound:
+            return False
+        return True
+
+
+def _cancelled(container: Container, workspace_id: str, run_id: str) -> bool:
+    """Whether a person cancelled the run (as ``Runner._cancelled``, without the heartbeat)."""
+    with container.uow(workspace_id) as uow:
+        return uow.runs.status(run_id) is RunStatus.CANCELLED
+
+
+def _close_cancelled(
+    container: Container, workspace_id: str, run_id: str, extra: dict[str, Counter[str]]
+) -> RunReport:
+    report = RunReport(run_id, RunStatus.CANCELLED, counts=dict(extra))
+    with container.uow(workspace_id) as uow:
+        uow.runs.finish(run_id, RunStatus.CANCELLED, report.to_json())
+        report.credits_milli = uow.runs.credits_of(run_id)
+        uow.commit()
+    log.info("run_finished", run_id=run_id, status=RunStatus.CANCELLED.value, stage="discovery")
+    return report
 
 
 def _skip_directory(container: Container, workspace_id: str, limit: int) -> None:
@@ -385,6 +431,18 @@ def discover_companies(
     if count <= 0 or not quota.has_credits():  # searching and screening use AI credits
         log.info("discovery_skipped", reason="no AI credits left")
         return Discovery()
+
+    def has_credits() -> bool:
+        with container.uow(workspace_id) as uow:
+            return quota_in(uow, utcnow())[0].has_credits()
+
+    # Between sources and batches: the run shows it is alive and what it is doing (so the
+    # worker does not fail a long discovery as stale), and stops when a person cancels it.
+    beat: Callable[[RunPhase], None] | None = None
+    should_stop: Callable[[], bool] | None = None
+    if run_id is not None and _recorded(container, workspace_id, run_id):
+        beat = partial(_set_phase, container, workspace_id, run_id)
+        should_stop = partial(_cancelled, container, workspace_id, run_id)
     return Discoverer(
         uow=container.uow,
         workspace_id=workspace_id,
@@ -393,6 +451,9 @@ def discover_companies(
         llm=pipeline.llm,
         sources=pipeline.company_sources,
         resolve=domain_resolver(pipeline.search),
+        beat=beat,
+        should_stop=should_stop,
+        has_credits=has_credits,
     ).run(campaign, profile, count, run_id)
 
 

@@ -70,9 +70,13 @@ def test_companies_from_every_source_are_merged_screened_and_only_fits_become_le
         leads = {c.domain: c for c in uow.companies.due(CompanyStatus.NEW, 50)}
     assert set(leads) == {"gridcast.io", "windwise.de"}
     gridcast = candidates["Gridcast"]
-    assert gridcast.sources == ("yc_directory", "articles")  # found twice, kept once
-    assert ARTICLE in gridcast.source_urls and "seed round" in gridcast.evidence
+    # Settled as the directory answered; the article naming it again later is not a second row.
+    with factory(ws) as uow:
+        assert [c.name for c in uow.candidates.for_run("run-1")].count("Gridcast") == 1
+    assert gridcast.sources == ("yc_directory",)
     assert gridcast.verdict is CandidateVerdict.ACCEPTED and gridcast.company_id
+    assert candidates["Windwise"].sources == ("articles",)
+    assert ARTICLE in candidates["Windwise"].source_urls
     rival = candidates["Rival Forecasting"]
     assert rival.verdict is CandidateVerdict.REJECTED and rival.reason == "a competitor"
     assert "rival.io" not in leads
@@ -401,11 +405,14 @@ def test_a_company_still_without_a_website_after_a_second_look_is_dropped(
 def test_fits_beyond_the_runs_count_are_kept_for_later(
     engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
 ) -> None:
-    ws, pipeline, _, container = setup(engine, factory, platform)
+    ws, pipeline, world, container = setup(engine, factory, platform)
+    world.directory.mentions.append(yc("Windwise", "windwise.de"))
     assert run(pipeline, container, ws, 1, "run-1").added == 1
     with factory(ws) as uow:
         verdicts = sorted(c.verdict.value for c in uow.candidates.for_run("run-1"))
+    # The directory's batch holds two fits for one place; the articles are never asked.
     assert verdicts == ["accepted", "over_limit", "rejected"]
+    assert world.search.searches == []
     # The next run takes the kept fit first and says so: it needed no new search.
     second = run(pipeline, container, ws, 1, "run-2")
     assert second.added == 1 and second.from_earlier == 1 and second.searches == 0
@@ -614,7 +621,8 @@ def test_a_cut_off_screening_reply_is_asked_again_and_the_companies_are_judged(
     world.llm.replies["screen"] = _failing(1, screen_all(80, Rival=10))
     found = run(pipeline, container, ws, 5, "run-1")
     assert (found.added, found.rejected, found.unscreened) == (2, 1, 0)
-    assert world.llm.calls.count("screen") == 2  # the cut-off reply, then the answer
+    # The directory's group: the cut-off reply, then the answer; then the article's group.
+    assert world.llm.calls.count("screen") == 3
 
 
 def test_companies_the_model_could_not_judge_are_kept_not_rejected(
@@ -639,7 +647,9 @@ def test_a_company_the_model_leaves_out_of_its_answer_is_unscreened(
     everyone = screen_all(80)
     world.llm.replies["screen"] = lambda user: {"companies": everyone(user)["companies"][:1]}
     found = run(pipeline, container, ws, 5, "run-1")
-    assert (found.added, found.unscreened) == (1, 2)
+    # Each source's group is a batch of its own: Rival is left out of the directory's, and
+    # Windwise is answered alone in the article's.
+    assert (found.added, found.unscreened) == (2, 1)
 
 
 def test_the_next_run_screens_unjudged_companies_first_in_the_same_rows(
@@ -672,3 +682,179 @@ def test_unjudged_companies_that_fill_the_count_save_the_searches(
     found = run(pipeline, container, ws, 2, "run-2")  # the first two fits are enough
     assert found.added == 2 and found.searches == 0
     assert len(world.directory.queries) == asked  # no source was asked again
+
+
+# --------------------------------------------------------------------------- streaming
+
+
+def _claimed(factory: UnitOfWorkFactory, ws: str) -> str:
+    """A queued discovery run the worker has claimed (running, with a heartbeat)."""
+    from outbound.domain.enums import RunKind
+
+    with factory(ws) as uow:
+        uow.runs.queue(RunKind.PIPELINE, {"mode": "discovery"})
+        claimed = uow.runs.claim_next()
+        uow.commit()
+    assert claimed is not None
+    return claimed.id
+
+
+def _execute(pipeline: Pipeline, container, ws: str, run_id: str, count: int = 5):  # type: ignore[no-untyped-def]
+    from outbound.pipeline import execute_run
+    from outbound.services.runs import RunMode, RunRequest
+
+    request = RunRequest(mode=RunMode.DISCOVERY, discover=count, limit=0)
+    return execute_run(pipeline, container, ws, request, run_id=run_id)
+
+
+def _on_search(world: World, then: Callable[[], None]) -> None:
+    """Call ``then`` each time the articles' web search is asked (the second source here)."""
+    search = world.search.search
+
+    def searched(query: str, **kwargs: object) -> list[SearchHit]:
+        then()
+        return search(query, **kwargs)  # type: ignore[arg-type]
+
+    world.search.search = searched  # type: ignore[method-assign]
+
+
+def test_companies_are_saved_with_their_verdict_while_the_next_source_is_asked(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    ws, pipeline, world, container = setup(engine, factory, platform)
+    run_id = _claimed(factory, ws)
+    seen: list[dict[str, CandidateVerdict]] = []
+    phases: list[str | None] = []
+
+    def look() -> None:
+        with factory(ws) as uow:
+            seen.append({c.name: c.verdict for c in uow.candidates.for_run(run_id)})
+            phases.append(uow.runs.get(run_id).phase)
+
+    _on_search(world, look)
+    _execute(pipeline, container, ws, run_id)
+    assert seen[0] == {
+        "Gridcast": CandidateVerdict.ACCEPTED,
+        "Rival Forecasting": CandidateVerdict.REJECTED,
+    }  # the directory's companies, settled before the articles were searched
+    assert phases[0] == "looking"
+    with factory(ws) as uow:
+        finished = uow.runs.get(run_id)
+    assert finished.phase is None and "phase" not in (finished.counts or {})
+
+
+def test_a_run_with_enough_leads_asks_no_further_source(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    ws, pipeline, world, container = setup(engine, factory, platform)
+    found = run(pipeline, container, ws, 1, "run-1")
+    assert found.added == 1 and found.searches == 1  # the directory only
+    assert world.search.searches == [] and "extract" not in world.llm.calls
+
+
+def test_the_researching_phase_is_shown_while_the_pipeline_works(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    ws, pipeline, _, container = setup(engine, factory, platform)
+    run_id = _claimed(factory, ws)
+    phases: list[str | None] = []
+    work = pipeline.runner.run_pipeline
+
+    def pipeline_run(**kwargs):  # type: ignore[no-untyped-def]
+        with factory(ws) as uow:
+            phases.append(uow.runs.get(run_id).phase)
+        return work(**kwargs)
+
+    pipeline.runner.run_pipeline = pipeline_run
+    _execute(pipeline, container, ws, run_id)
+    assert phases == ["researching"]
+    with factory(ws) as uow:
+        assert uow.runs.get(run_id).phase is None  # finish replaced the counts
+
+
+def test_cancelling_a_run_stops_discovery_and_the_pipeline_is_not_started(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    from outbound.domain.enums import RunStatus
+
+    ws, pipeline, world, container = setup(engine, factory, platform)
+    run_id = _claimed(factory, ws)
+    asked: Callable[..., list[CompanyMention]] = world.directory.find
+
+    def find(query: SourceQuery, *, limit: int) -> list[CompanyMention]:
+        with factory(ws) as uow:
+            uow.runs.cancel(run_id)  # a person presses Cancel while the directory is asked
+            uow.commit()
+        return asked(query, limit=limit)
+
+    world.directory.find = find
+    report = _execute(pipeline, container, ws, run_id)
+    assert report.status is RunStatus.CANCELLED
+    assert world.search.searches == []  # no further source
+    assert "screen" not in world.llm.calls  # nor a batch screened
+    with factory(ws) as uow:
+        cancelled = uow.runs.get(run_id)
+        assert uow.candidates.for_run(run_id) == []  # nothing saved unscreened
+    assert cancelled.status is RunStatus.CANCELLED and cancelled.finished_at is not None
+    assert set(cancelled.counts or {}) == {"discovery"}  # no stage ran
+
+
+def test_a_long_discovery_keeps_its_heartbeat_and_is_not_failed_as_stale(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    import time
+    from datetime import timedelta
+
+    from outbound.db.types import utcnow
+
+    ws, pipeline, world, container = setup(engine, factory, platform)
+    run_id = _claimed(factory, ws)
+    time.sleep(0.01)
+    cutoff = utcnow()  # later than the heartbeat the claim wrote
+    stale: list[list[str]] = []
+
+    def check() -> None:
+        with factory(ws) as uow:
+            stale.append(uow.runs.fail_stale(cutoff))
+            stale.append(uow.runs.fail_stale(utcnow() - timedelta(minutes=30)))
+            uow.commit()
+
+    _on_search(world, check)
+    _execute(pipeline, container, ws, run_id)
+    assert stale and all(failed == [] for failed in stale)
+
+
+def test_running_out_of_ai_credits_stops_discovery_and_leaves_the_rest_unscreened(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    from tests.db.test_credits import monthly
+
+    ws, pipeline, world, container = setup(engine, factory, platform)
+    asked: Callable[..., list[CompanyMention]] = world.directory.find
+
+    def find(query: SourceQuery, *, limit: int) -> list[CompanyMention]:
+        monthly(platform, ws, 0)  # the allowance is used up while the directory answers
+        return asked(query, limit=limit)
+
+    world.directory.find = find
+    found = run(pipeline, container, ws, 5, "run-1")
+    assert found.stopped == "credits" and found.added == 0
+    assert "screen" not in world.llm.calls and world.search.searches == []
+    with factory(ws) as uow:
+        assert uow.candidates.for_run("run-1") == []  # found again by a later run
+
+
+def test_a_spend_limit_reached_while_screening_stops_the_run(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    from outbound.providers.errors import BudgetExceeded
+
+    ws, pipeline, world, container = setup(engine, factory, platform)
+
+    def capped(user: str) -> dict[str, object]:
+        raise BudgetExceeded("fake-llm", "platform cap reached")
+
+    world.llm.replies["screen"] = capped
+    found = run(pipeline, container, ws, 5, "run-1")
+    assert found.stopped == "credits" and found.added == 0
+    assert world.search.searches == []  # no further source asked

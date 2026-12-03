@@ -225,7 +225,9 @@ overview `blockers` (what stops anything reaching anyone, such as no mailbox: sa
 
 ## Runs (`outbound_list_runs`, `outbound_get_run`)
 - `what` (Discovery and pipeline run, Pipeline run), `campaign`, `status` (finished; finished,
-  but every lead stopped; running; failed), `outcome` (one sentence: new leads found, how many
+  but every lead stopped; running; failed), `now` (only while a discovery run runs: looking for
+  companies, checking fit, researching the leads; companies found so far are already in
+  `outbound_list_run_candidates`), `outcome` (one sentence: new leads found, how many
   were researched, qualified, got people and an email, were written, waited or stopped),
   `ai_credits`, `started_at`, `finished_at`.
 - `get_run` adds `leads_now` (where its leads stand now, which can differ from the step counts in

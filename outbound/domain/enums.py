@@ -269,6 +269,15 @@ class RunStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class RunPhase(StrEnum):
+    """What a running discovery run is doing now. Not a column: kept under ``phase`` in the
+    run's counts until it finishes."""
+
+    LOOKING = "looking"  # asking the sources for companies
+    SCREENING = "screening"  # checking their fit with the brief
+    RESEARCHING = "researching"  # the pipeline works the leads it added
+
+
 class CallOutcome(StrEnum):
     HIT = "hit"
     MISS = "miss"

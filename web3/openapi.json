@@ -8452,6 +8452,16 @@
             ],
             "title": "Params"
           },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunPhase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "started_at": {
             "anyOf": [
               {
@@ -8482,6 +8492,16 @@
         ],
         "title": "RunOut",
         "type": "object"
+      },
+      "RunPhase": {
+        "description": "What a running discovery run is doing now. Not a column: kept under ``phase`` in the\nrun's counts until it finishes.",
+        "enum": [
+          "looking",
+          "screening",
+          "researching"
+        ],
+        "title": "RunPhase",
+        "type": "string"
       },
       "RunStepOut": {
         "properties": {

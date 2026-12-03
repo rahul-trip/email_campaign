@@ -208,6 +208,8 @@ flowchart TB
 | Tick jobs | `running` (kind `sync`) | `succeeded`, or `failed` if any job failed |
 | Worker, stale (no heartbeat past `stale_after`) | `running` | `failed` (`Worker.recover_stale`), with a `run_stale_failed` log line |
 
+**A discovery run's phase and heartbeat.** `pipeline.py::execute_run` runs discovery before `run_pipeline`. While it looks, `Discoverer` calls `RunRepository.set_phase` between sources (`looking`) and screening batches (`screening`); `set_phase` merges `{"phase": …}` into the run's `counts` and touches `heartbeat_at`, so `recover_stale` does not fail a discovery that takes longer than `stale_after`. Before `run_pipeline` the phase becomes `researching`. `finish` replaces `counts`, so the key is gone once the run ends; `RunView.phase` (and `RunOut.phase`, `domain.enums.RunPhase`) is set only while the run is `running`. No migration: `counts` is JSON. If a person cancels the run during discovery, `execute_run` does not call `run_pipeline` (whose `mark_running` would leave a cancelled run alone but then work the leads); it `finish`es the run `cancelled` with the discovery counts.
+
 `finish` keeps a status that is already final, so a run cancelled while running stays `cancelled`. Run transitions use `RUN.allows`, not `check`, and write no events ([R-15](../tech-debt-and-risks.md#r-15--p2--correctness-runs-and-three-tables-bypass-the-usual-guards)).
 
 ## Invariants
