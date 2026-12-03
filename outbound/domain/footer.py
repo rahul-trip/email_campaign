@@ -6,7 +6,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from outbound.domain.enums import Provenance
+from outbound.domain.enums import Provenance, WorkspaceKind
 
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
@@ -29,12 +29,17 @@ _SENDER_KEYS = {
 
 
 OPT_OUT = "If this is not relevant to you, reply and I will not write again."
+# A person writing to an employer has no company name, legal entity or postal address to print.
+JOB_SEEKER_OPT_OUT = "If this is not relevant, reply and I will not write again."
 
 
-def default_footer(sender: Mapping[str, Any]) -> str:
+def default_footer(sender: Mapping[str, Any], kind: WorkspaceKind = WorkspaceKind.SELLER) -> str:
     """The footer when the country has none of its own (country rules off, or skipped): who is
     writing, where if the profile says, and a plain way out. Never fails: the legal name falls
-    back to the company name and the postal address is optional (decision 49, 2026-12-03)."""
+    back to the company name and the postal address is optional (decision 49, 2026-12-03).
+    A job seeker's is only the way out."""
+    if kind is WorkspaceKind.JOB_SEEKER:
+        return JOB_SEEKER_OPT_OUT
 
     def value(key: str) -> str:
         return str(sender.get(key) or "").strip()

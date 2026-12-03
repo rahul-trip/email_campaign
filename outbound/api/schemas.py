@@ -691,6 +691,7 @@ class SenderProfileIn(In):
     years: int | None = Field(default=None, ge=0, le=60)
     notice_period: str | None = Field(default=None, max_length=200)
     overlap_hours: str | None = Field(default=None, max_length=200)
+    location: str | None = Field(default=None, max_length=200)  # where they live now
     roles_sought: list[str] | None = Field(default=None, max_length=10)
     reviewed_at: str | None = None
 

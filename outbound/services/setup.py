@@ -121,9 +121,8 @@ class SetupService:
                 mailbox_state,
                 _item("leads", "First leads added", leads > 0, f"{leads} lead(s).",
                       "Add a few companies to start.", "targets", required=False),
-                _item("signature", "Who signs the emails",
-                      _has(sender, "signature_name") and _has(sender, "signature_title"),
-                      "Set.", "Your name and title end every email.", "settings:profile"),
+                _item("signature", "Who signs the emails", _has(sender, "signature_name"),
+                      "Set.", "Your name ends every message.", "settings:profile"),
             ])  # fmt: skip
 
         return SetupReport([

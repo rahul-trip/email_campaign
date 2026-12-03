@@ -19,7 +19,7 @@ from typing import Any
 
 from outbound.domain.brief import Brief, CompanyType
 from outbound.domain.domains import is_free_mail, is_platform, registrable_domain
-from outbound.domain.enums import CompanyStatus
+from outbound.domain.enums import CompanyStatus, WorkspaceKind
 from outbound.domain.names import company_tokens, domain_label
 
 MAX_QUERY_WORDS = 30
@@ -104,6 +104,22 @@ class SourceYield:
         return self.qualified / self.found if self.found else 0.0
 
 
+INDIA_CITIES = frozenset(
+    {"bengaluru", "bangalore", "hyderabad", "pune", "mumbai", "delhi", "chennai"}
+)  # fmt: skip
+
+
+def with_india(regions: Iterable[str]) -> tuple[str, ...]:
+    """A job seeker's regions with "India" added when one of its main cities is named (the city
+    stays), so the sources and searches that know India find the city's employers. Pure: a
+    seller's regions are never passed through it."""
+    places = tuple(regions)
+    named = any(_place(p) in INDIA_CITIES for p in places)
+    if named and not any(_place(p) in {"india", "bharat"} for p in places):
+        return (*places, "India")
+    return places
+
+
 def _place(place: str) -> str:
     return re.sub(r"^the ", "", place.strip().lower())
 
@@ -122,12 +138,19 @@ def _rates(yields: Mapping[str, SourceYield]) -> dict[str, float]:
 
 
 def plan_sources(
-    brief: Brief, *, available: Iterable[str], yields: Mapping[str, SourceYield] | None = None
+    brief: Brief,
+    *,
+    available: Iterable[str],
+    yields: Mapping[str, SourceYield] | None = None,
+    kind: WorkspaceKind = WorkspaceKind.SELLER,
 ) -> list[str]:
     """Where to look this run: the sources that suit the brief, of those that are set up, the
     ones whose leads have qualified most often first. A source with too little history counts
-    as average, so a new one is tried without jumping the queue."""
+    as average, so a new one is tried without jumping the queue. For a job seeker the UK
+    register is never asked: it lists companies, not who is hiring."""
     usable = set(available)
+    if kind is WorkspaceKind.JOB_SEEKER:
+        usable.discard(CH)
     if brief.company_type not in {CompanyType.STARTUP, CompanyType.ANY}:
         usable -= STARTUP_SOURCES
     if not (brief.industry_codes and is_uk(brief.regions)):

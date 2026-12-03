@@ -24,6 +24,7 @@ from outbound.domain.enums import (
     CompanyStatus,
     RunPhase,
     RunStatus,
+    WorkspaceKind,
 )
 from outbound.domain.errors import ConfigurationError
 from outbound.logging import get_logger
@@ -459,7 +460,13 @@ def discover_companies(
         beat=beat,
         should_stop=should_stop,
         has_credits=has_credits,
-    ).run(campaign, profile, count, run_id)
+    ).run(
+        campaign,
+        profile,
+        count,
+        run_id,
+        workspace.kind if workspace is not None else WorkspaceKind.SELLER,
+    )
 
 
 def writer_or_none(settings: Settings) -> LlmClient | None:

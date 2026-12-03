@@ -15,8 +15,10 @@ from typing import Any
 from outbound.domain.brief import Brief
 from outbound.domain.discovery import regions
 from outbound.domain.entities import Campaign
+from outbound.domain.enums import WorkspaceKind
 from outbound.logging import get_logger
 from outbound.prompts.brief import SYSTEM_PROMPT, user_prompt
+from outbound.prompts.seeker import SEEKER_BRIEF_SYSTEM_PROMPT, seeker_brief_user_prompt
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_object
 from outbound.providers.ports import LlmClient
@@ -30,24 +32,60 @@ class Drafted:
     fell_back: bool  # the plain fallback was built: no model, or its answer was unusable
 
 
-def draft(llm: LlmClient | None, *, campaign: Campaign, profile: Mapping[str, Any]) -> Drafted:
+def draft(
+    llm: LlmClient | None,
+    *,
+    campaign: Campaign,
+    profile: Mapping[str, Any],
+    kind: WorkspaceKind = WorkspaceKind.SELLER,
+) -> Drafted:
     if llm is not None:
         try:
-            reply = ask_object(llm, SYSTEM_PROMPT, user_prompt(campaign, profile), temperature=0.2)
+            seeker = kind is WorkspaceKind.JOB_SEEKER
+            reply = ask_object(
+                llm,
+                SEEKER_BRIEF_SYSTEM_PROMPT if seeker else SYSTEM_PROMPT,
+                (seeker_brief_user_prompt if seeker else user_prompt)(campaign, profile),
+                temperature=0.2,
+            )
             brief = Brief.from_json(reply)
             if not brief.is_empty:
                 return Drafted(brief, fell_back=False)
         except ProviderError as error:
             log.warning("brief_drafting_failed", reason=str(error)[:200])
-    return Drafted(fallback_brief(campaign, profile), fell_back=True)
+    return Drafted(fallback_brief(campaign, profile, kind), fell_back=True)
 
 
-def draft_brief(llm: LlmClient | None, *, campaign: Campaign, profile: Mapping[str, Any]) -> Brief:
-    return draft(llm, campaign=campaign, profile=profile).brief
+def draft_brief(
+    llm: LlmClient | None,
+    *,
+    campaign: Campaign,
+    profile: Mapping[str, Any],
+    kind: WorkspaceKind = WorkspaceKind.SELLER,
+) -> Brief:
+    return draft(llm, campaign=campaign, profile=profile, kind=kind).brief
 
 
-def fallback_brief(campaign: Campaign, profile: Mapping[str, Any]) -> Brief:
-    """What is known without a model: the description, the regions and industries sold to."""
+def fallback_brief(
+    campaign: Campaign, profile: Mapping[str, Any], kind: WorkspaceKind = WorkspaceKind.SELLER
+) -> Brief:
+    """What is known without a model: the description, the regions and industries sold to. A
+    job seeker's is built from the roles sought, skills and industries, where they want to
+    work, and rules out staffing agencies."""
+    if kind is WorkspaceKind.JOB_SEEKER:
+        words = [
+            *map(str, profile.get("roles_sought") or []),
+            *map(str, profile.get("technologies") or []),
+        ]
+        return Brief.from_json(
+            {
+                "summary": campaign.icp_description or str(profile.get("narrative") or ""),
+                "keywords": words[:8],
+                "regions": regions(profile),
+                "segments": list(profile.get("target_verticals") or []),
+                "disqualifiers": ["staffing or recruitment agency"],
+            }
+        )
     return Brief.from_json(
         {
             "summary": campaign.icp_description or str(profile.get("narrative") or ""),

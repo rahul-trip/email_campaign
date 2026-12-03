@@ -14,8 +14,10 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from outbound.domain.enums import WorkspaceKind
 from outbound.domain.linkedin import lint_linkedin
 from outbound.prompts import linkedin as prompts
+from outbound.prompts import seeker as seeker_prompts
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
@@ -41,6 +43,7 @@ class LinkedInLead:
     company_name: str
     research: Mapping[str, Any]
     notes: str = ""
+    kind: WorkspaceKind = WorkspaceKind.SELLER
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,7 @@ class LinkedInInput:
     company_name: str
     research: Mapping[str, Any]
     notes: str = ""
+    kind: WorkspaceKind = WorkspaceKind.SELLER
 
 
 @dataclass(frozen=True)
@@ -66,7 +70,7 @@ def _clean(text: str) -> str:
 
 def write_linkedin(llm: LlmClient, inp: LinkedInInput) -> LinkedInDraft:
     """One person's pair (the lead page's Write and Rewrite)."""
-    lead = LinkedInLead(inp.sender, inp.company_name, inp.research, inp.notes)
+    lead = LinkedInLead(inp.sender, inp.company_name, inp.research, inp.notes, inp.kind)
     (draft,) = write_linkedin_many(llm, lead, [(inp.first_name, inp.title)])
     if draft is None:
         raise ProviderError(llm.name, "the reply had no draft for this person")
@@ -83,11 +87,20 @@ def write_linkedin_many(
         return []
     out: list[LinkedInDraft | None] = [None] * len(recipients)
     rewrites: dict[int, tuple[str, str, str]] = {}
+    seeker = lead.kind is WorkspaceKind.JOB_SEEKER
+    system = (
+        seeker_prompts.SEEKER_LINKEDIN_SYSTEM_PROMPT if seeker else prompts.LINKEDIN_SYSTEM_PROMPT
+    )
+    build_user = (
+        seeker_prompts.build_seeker_linkedin_user_prompt
+        if seeker
+        else prompts.build_linkedin_user_prompt
+    )
     for attempt in range(2):  # every draft at once, then one rewrite of those that failed
         reply = ask(
             llm,
-            prompts.LINKEDIN_SYSTEM_PROMPT,
-            prompts.build_linkedin_user_prompt(
+            system,
+            build_user(
                 sender=lead.sender,
                 recipients=recipients,
                 company=lead.company_name,

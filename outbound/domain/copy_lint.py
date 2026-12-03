@@ -12,6 +12,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from outbound.domain.enums import WorkspaceKind
+
 # Phrases that mark a message as written by a model (or by a mass mailer). Matched anywhere,
 # lower case, so "synerg" catches synergy and synergies, "seamless" catches seamlessly.
 BANNED_PHRASES = (
@@ -58,6 +60,17 @@ BANNED_PHRASES = (
     "tapestry",
 )
 
+# What a job seeker's note must not say, besides the phrases above (a note from a person to a
+# person who hires; none of the seller's rules is weakened by these).
+JOB_SEEKER_PHRASES = (
+    "passionate about",
+    "perfect fit",
+    "dream company",
+    "attached my resume",
+    "attached my cv",
+    "quick question",
+)
+
 
 @dataclass(frozen=True)
 class LintRules:
@@ -72,8 +85,17 @@ class LintRules:
     banned_phrases: tuple[str, ...] = BANNED_PHRASES
 
     @classmethod
-    def with_length(cls, low: int, high: int) -> LintRules:
-        """The default rules with the workspace's first-email length."""
+    def with_length(
+        cls, low: int, high: int, kind: WorkspaceKind = WorkspaceKind.SELLER
+    ) -> LintRules:
+        """The default rules with the workspace's first-email length; a job seeker's also
+        refuse the extra phrases of ``JOB_SEEKER_PHRASES``."""
+        if kind is WorkspaceKind.JOB_SEEKER:
+            return cls(
+                first_touch_words=(low, high),
+                banned_phrases=BANNED_PHRASES
+                + tuple(p for p in JOB_SEEKER_PHRASES if p not in BANNED_PHRASES),
+            )
         return cls(first_touch_words=(low, high))
 
 

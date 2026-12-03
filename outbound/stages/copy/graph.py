@@ -22,8 +22,10 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from outbound.domain.copy_lint import LintIssue, LintReport, LintRules, lint
+from outbound.domain.enums import WorkspaceKind
 from outbound.domain.opener import borrowed_names, opening_sentence, retells, tells_own_news
 from outbound.prompts import copy as prompts
+from outbound.prompts import seeker as seeker_prompts
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
 
@@ -44,6 +46,7 @@ class CopyInput:
     examples: tuple[tuple[str, str], ...] = ()
     footer: str | None = None
     rules: LintRules = field(default_factory=LintRules)
+    kind: WorkspaceKind = WorkspaceKind.SELLER  # a job seeker's note, not a sales email
 
 
 @dataclass(frozen=True)
@@ -119,8 +122,11 @@ def _background_urls(research: dict[str, Any]) -> set[str]:
     }
 
 
-def source_issues(draft: Draft, research: dict[str, Any]) -> list[LintIssue]:
-    """The writer's claim about what it opened with, checked against what research found."""
+def source_issues(
+    draft: Draft, research: dict[str, Any], kind: WorkspaceKind = WorkspaceKind.SELLER
+) -> list[LintIssue]:
+    """The writer's claim about what it opened with, checked against what research found. A job
+    seeker's note opens with what the company builds, so it need not open with news."""
     sources = news_sources(research)
     based_on = draft.based_on.strip()
     if based_on and based_on in _background_urls(research) and based_on not in sources:
@@ -140,7 +146,7 @@ def source_issues(draft: Draft, research: dict[str, Any]) -> list[LintIssue]:
                 " leave it empty if you opened with a fact from their site.",
             )
         ]
-    if sources and not based_on:
+    if sources and not based_on and kind is not WorkspaceKind.JOB_SEEKER:
         first = next(iter(sources.values()))
         return [
             LintIssue(
@@ -239,17 +245,25 @@ class CopyState(TypedDict, total=False):
     problem_rule: str
 
 
+def _verdict(llm: LlmClient, draft: Draft, inp: CopyInput) -> _Verdict:
+    """The critic model's answer, in the words of the workspace's kind."""
+    seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+    return ask(
+        llm,
+        seeker_prompts.SEEKER_CRITIC_SYSTEM_PROMPT if seeker else prompts.CRITIC_SYSTEM_PROMPT,
+        (
+            seeker_prompts.build_seeker_critic_user_prompt
+            if seeker
+            else prompts.build_critic_user_prompt
+        )(inp.company_name, inp.sender, inp.research, draft.body, draft.based_on, inp.notes),
+        _Verdict,
+    )
+
+
 def _judge(llm: LlmClient, draft: Draft, inp: CopyInput) -> LintIssue | None:
     """The model's two questions for a draft that failed the cheap checks on its last try;
     None when it passes them (the cheap issues already flag it)."""
-    verdict = ask(
-        llm,
-        prompts.CRITIC_SYSTEM_PROMPT,
-        prompts.build_critic_user_prompt(
-            inp.company_name, inp.sender, inp.research, draft.body, draft.based_on, inp.notes
-        ),
-        _Verdict,
-    )
+    verdict = _verdict(llm, draft, inp)
     if verdict.grounded and verdict.human:
         return None
     problem = verdict.problem or (
@@ -263,7 +277,13 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
 
     def actor(state: CopyState) -> CopyState:
         previous = state.get("draft")
-        user = prompts.build_actor_user_prompt(
+        seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+        build_user = (
+            seeker_prompts.build_seeker_actor_user_prompt
+            if seeker
+            else prompts.build_actor_user_prompt
+        )
+        user = build_user(
             sender=inp.sender,
             recipient=inp.first_name,
             title=inp.title,
@@ -275,7 +295,12 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             feedback=state.get("feedback", ""),
             previous=previous.body if previous else "",
         )
-        written = ask(llm, prompts.actor_system_prompt(low, high), user, Draft)
+        system = (
+            seeker_prompts.seeker_actor_system_prompt(low, high)
+            if seeker
+            else prompts.actor_system_prompt(low, high)
+        )
+        written = ask(llm, system, user, Draft)
         return {"attempt": state.get("attempt", 0) + 1, "draft": written}
 
     def assemble(state: CopyState) -> CopyState:
@@ -291,7 +316,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             core=draft.body,
             rules=inp.rules,
         )
-        extra = [*source_issues(draft, inp.research), *opener_issues(draft, inp)]
+        extra = [*source_issues(draft, inp.research, inp.kind), *opener_issues(draft, inp)]
         if extra:
             report = LintReport((*report.issues, *extra), report.word_count, report.reading_grade)
         if report.flagged:
@@ -308,14 +333,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 "passed": False,
                 "problem": "",
             }
-        verdict = ask(
-            llm,
-            prompts.CRITIC_SYSTEM_PROMPT,
-            prompts.build_critic_user_prompt(
-                inp.company_name, inp.sender, inp.research, draft.body, draft.based_on, inp.notes
-            ),
-            _Verdict,
-        )
+        verdict = _verdict(llm, draft, inp)
         if verdict.grounded and verdict.human:
             return {"report": report, "feedback": "", "passed": True, "problem": ""}
         problem = verdict.problem or (
@@ -398,6 +416,7 @@ def revise_email(
     research: dict[str, Any],
     subject: str,
     rules: LintRules,
+    kind: WorkspaceKind = WorkspaceKind.SELLER,
 ) -> Revision:
     """Rewrite an email the way the operator asks; the legal footer is put back untouched.
 
@@ -405,12 +424,15 @@ def revise_email(
     report shown) but never rewritten again by the engine.
     """
     main, mark, footer = email.partition(FOOTER_MARK)
+    seeker = kind is WorkspaceKind.JOB_SEEKER
     revised = ask(
         llm,
-        prompts.REVISE_SYSTEM_PROMPT,
-        prompts.build_revise_user_prompt(
-            email=main, instructions=instructions, research=research, sender=sender
-        ),
+        seeker_prompts.SEEKER_REVISE_SYSTEM_PROMPT if seeker else prompts.REVISE_SYSTEM_PROMPT,
+        (
+            seeker_prompts.build_seeker_revise_user_prompt
+            if seeker
+            else prompts.build_revise_user_prompt
+        )(email=main, instructions=instructions, research=research, sender=sender),
         _Revision,
     )
     body = f"{revised.body}{mark}{footer}" if mark else revised.body

@@ -62,6 +62,7 @@ class ResearchStage:
                 if campaign and campaign.icp_brief
                 else None,
                 operator_chosen=company.source in OPERATOR_CHOSEN,
+                kind=ctx.workspace.kind,
             ),
         )
 

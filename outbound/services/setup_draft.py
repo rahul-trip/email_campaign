@@ -24,6 +24,7 @@ from outbound.domain.domains import registrable_domain
 from outbound.domain.enums import CandidateSourceKind, EntityType, WorkspaceKind
 from outbound.domain.errors import InvalidInput
 from outbound.logging import get_logger
+from outbound.prompts.seeker import SEEKER_CAMPAIGN_SYSTEM_PROMPT, seeker_campaign_user_prompt
 from outbound.prompts.setup import (
     CAMPAIGN_SYSTEM_PROMPT,
     PROFILE_SYSTEM_PROMPT,
@@ -53,7 +54,7 @@ _LISTS = {"value_propositions": 6, "case_studies": 6, "technologies": 8, "target
 _SEEKER_TEXT = {
     "company_name": 200, "signature_name": 200, "signature_title": 200, "industry": 200,
     "mission": 1000, "geographic_focus": 500, "narrative": 8000, "notice_period": 200,
-    "overlap_hours": 200,
+    "overlap_hours": 200, "location": 200,
 }  # fmt: skip
 _SEEKER_LISTS = {**_LISTS, "roles_sought": 10}
 _SOURCE_LABELS = {
@@ -94,6 +95,7 @@ class SeekerReply(_Reply):
     narrative: str = ""
     notice_period: str = ""
     overlap_hours: str = ""
+    location: str = ""
     value_propositions: list[str] = Field(default_factory=list)
     case_studies: list[str] = Field(default_factory=list)
     technologies: list[str] = Field(default_factory=list)
@@ -282,6 +284,7 @@ class SetupDrafts:
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
             profile = dict(workspace.sender_profile) if workspace else {}
+            seeker = workspace is not None and workspace.kind is WorkspaceKind.JOB_SEEKER
         if not any(
             profile.get(k) for k in ("narrative", "value_propositions", "industry", "mission")
         ):
@@ -291,8 +294,8 @@ class SetupDrafts:
         try:
             reply = ask_json(
                 self._llm,
-                CAMPAIGN_SYSTEM_PROMPT,
-                campaign_user_prompt(profile),
+                SEEKER_CAMPAIGN_SYSTEM_PROMPT if seeker else CAMPAIGN_SYSTEM_PROMPT,
+                (seeker_campaign_user_prompt if seeker else campaign_user_prompt)(profile),
                 CampaignReply,
                 temperature=0.2,
             )

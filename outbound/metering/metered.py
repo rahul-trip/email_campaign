@@ -532,10 +532,13 @@ class MeteredLeadSource:
         self.name = inner.name
 
     def find(self, query: SourceQuery, *, limit: int) -> list[CompanyMention]:
+        asked = query.model_dump(mode="json")
+        if not query.hiring_only:
+            del asked["hiring_only"]  # the request of every query made before it existed
         return self._meter.call(
             provider=self.name,
             operation="find",
-            request={**query.model_dump(mode="json"), "limit": limit},
+            request={**asked, "limit": limit},
             run=lambda: self._inner.find(query, limit=limit),
             encode=lambda found: {"items": [m.model_dump(mode="json") for m in found]},
             decode=lambda stored: [CompanyMention.model_validate(i) for i in stored["items"]],

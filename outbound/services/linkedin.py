@@ -20,6 +20,7 @@ from outbound.domain.enums import (
     LeadChargePart,
     LinkedInState,
     MessageState,
+    WorkspaceKind,
 )
 from outbound.domain.errors import InvalidInput
 from outbound.domain.sender import sender_for
@@ -134,6 +135,7 @@ class LinkedInService:
                     company_name=company.name or company.domain,
                     research=company.research or {},
                     notes=notes,
+                    kind=workspace.kind if workspace else WorkspaceKind.SELLER,
                 ),
             )
         with self._uow(self._workspace_id) as uow:

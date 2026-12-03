@@ -178,6 +178,9 @@ class SourceQuery(_Model):
     # Websites already known (leads, earlier candidates): a source leaves them out before it
     # applies its limit, so each run brings companies not seen before.
     exclude_domains: tuple[str, ...] = ()
+    # Only companies the source says are hiring (a job seeker's discovery). Left out of the
+    # metered request while off, so a seller's cached queries still match.
+    hiring_only: bool = False
 
 
 class CompanyMention(_Model):

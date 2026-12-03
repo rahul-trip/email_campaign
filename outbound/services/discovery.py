@@ -24,7 +24,7 @@ Every paid call is metered: the sources, the searches and the model arrive behin
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from typing import Any
 
@@ -43,6 +43,7 @@ from outbound.domain.discovery import (
     search_terms,
     share,
     website_from_links,
+    with_india,
 )
 from outbound.domain.domains import is_free_mail, is_platform, is_reserved, registrable_domain
 from outbound.domain.entities import Campaign
@@ -53,6 +54,7 @@ from outbound.domain.enums import (
     ImportRowStatus,
     ImportSource,
     RunPhase,
+    WorkspaceKind,
 )
 from outbound.logging import get_logger
 from outbound.prompts.discovery import (
@@ -64,6 +66,13 @@ from outbound.prompts.discovery import (
     screen_user_prompt,
     user_prompt,
     website_user_prompt,
+)
+from outbound.prompts.seeker import (
+    SEEKER_EXTRACT_SYSTEM_PROMPT,
+    SEEKER_PLAN_SYSTEM_PROMPT,
+    SEEKER_SCREEN_SYSTEM_PROMPT,
+    seeker_plan_user_prompt,
+    seeker_screen_user_prompt,
 )
 from outbound.providers.errors import BudgetExceeded, ProviderError
 from outbound.providers.llm_json import ask_object
@@ -189,7 +198,12 @@ class _Tally:
 
 
 def plan_queries(
-    *, llm: LlmClient | None, brief: Brief, used: Sequence[str], count: int
+    *,
+    llm: LlmClient | None,
+    brief: Brief,
+    used: Sequence[str],
+    count: int,
+    kind: WorkspaceKind = WorkspaceKind.SELLER,
 ) -> list[PlannedQuery]:
     """Up to ``count`` new searches for pages that list companies like the ones wanted. The
     model writes them from the brief; the brief's own words fill any gap (no model, or an
@@ -197,10 +211,11 @@ def plan_queries(
     planned: list[PlannedQuery] = []
     if llm is not None:
         try:
+            seeker = kind is WorkspaceKind.JOB_SEEKER
             reply = ask_object(
                 llm,
-                SYSTEM_PROMPT,
-                user_prompt(brief, used, count),
+                SEEKER_PLAN_SYSTEM_PROMPT if seeker else SYSTEM_PROMPT,
+                (seeker_plan_user_prompt if seeker else user_prompt)(brief, used, count),
                 temperature=0.9,  # new angles, not the same ones again
             )
             raw = reply.get("queries", [])
@@ -235,11 +250,16 @@ def _planned(raw: Iterable[object], *, used: Sequence[str], limit: int) -> list[
 
 
 def source_query(
-    brief: Brief, *, examples: Sequence[str] = (), known: Iterable[str] = ()
+    brief: Brief,
+    *,
+    examples: Sequence[str] = (),
+    known: Iterable[str] = (),
+    hiring_only: bool = False,
 ) -> SourceQuery:
     """What a directory is asked, from the brief; ``examples`` are the websites of leads that
     qualified, which lookalike sources find more like, after the brief's own examples, and
-    ``known`` the websites to leave out because they were found before."""
+    ``known`` the websites to leave out because they were found before; ``hiring_only`` asks
+    for companies the source says are hiring (a job seeker's)."""
     return SourceQuery(
         keywords=search_terms(brief),
         segments=brief.segments,
@@ -249,6 +269,7 @@ def source_query(
         text=brief.summary,
         seed_domains=tuple(dict.fromkeys([*brief.seed_companies, *examples])),
         exclude_domains=tuple(sorted(set(known))),
+        hiring_only=hiring_only,
     )
 
 
@@ -262,10 +283,18 @@ class ArticleSource:
 
     name = ARTICLES
 
-    def __init__(self, search: SearchProvider, llm: LlmClient, *, skip: set[str]) -> None:
+    def __init__(
+        self,
+        search: SearchProvider,
+        llm: LlmClient,
+        *,
+        skip: set[str],
+        kind: WorkspaceKind = WorkspaceKind.SELLER,
+    ) -> None:
         self._search = search
         self._llm = llm
         self._skip = skip
+        self._kind = kind
         self.read: list[str] = []
 
     def find(self, query: SourceQuery, *, limit: int) -> list[CompanyMention]:
@@ -297,7 +326,11 @@ class ArticleSource:
         try:
             reply = ask_object(
                 self._llm,
-                EXTRACT_SYSTEM_PROMPT,
+                (
+                    SEEKER_EXTRACT_SYSTEM_PROMPT
+                    if self._kind is WorkspaceKind.JOB_SEEKER
+                    else EXTRACT_SYSTEM_PROMPT
+                ),
                 extract_user_prompt(url, text),
                 temperature=0.1,
             )
@@ -381,7 +414,10 @@ def merge(mentions: Iterable[CompanyMention]) -> list[Found]:
 
 
 def screen_batches(
-    llm: LlmClient | None, brief: Brief, found: Sequence[Found]
+    llm: LlmClient | None,
+    brief: Brief,
+    found: Sequence[Found],
+    kind: WorkspaceKind = WorkspaceKind.SELLER,
 ) -> Iterator[dict[str, Screening]]:
     """Each company's fit with the brief, by key, one batch of ``SCREEN_BATCH`` at a time: a
     batch is judged only when the caller asks for it, so a run can stop between batches. With
@@ -391,7 +427,7 @@ def screen_batches(
     that were never read)."""
     for start in range(0, len(found), SCREEN_BATCH):
         batch = found[start : start + SCREEN_BATCH]
-        judged = _judge(llm, brief, batch) if llm is not None else {}
+        judged = _judge(llm, brief, batch, kind) if llm is not None else {}
         out: dict[str, Screening] = {}
         for n, item in enumerate(batch, start=1):
             if llm is None:
@@ -401,19 +437,30 @@ def screen_batches(
         yield out
 
 
-def screen(llm: LlmClient | None, brief: Brief, found: Sequence[Found]) -> dict[str, Screening]:
+def screen(
+    llm: LlmClient | None,
+    brief: Brief,
+    found: Sequence[Found],
+    kind: WorkspaceKind = WorkspaceKind.SELLER,
+) -> dict[str, Screening]:
     """Every batch of ``screen_batches`` at once."""
     out: dict[str, Screening] = {}
-    for batch in screen_batches(llm, brief, found):
+    for batch in screen_batches(llm, brief, found, kind):
         out.update(batch)
     return out
 
 
-def _judge(llm: LlmClient, brief: Brief, batch: Sequence[Found]) -> dict[int, Screening]:
+def _judge(
+    llm: LlmClient, brief: Brief, batch: Sequence[Found], kind: WorkspaceKind = WorkspaceKind.SELLER
+) -> dict[int, Screening]:
     listed = [(f.name, f.domain or "", f.description, " / ".join(f.evidence)) for f in batch]
+    seeker = kind is WorkspaceKind.JOB_SEEKER
     try:
         reply = ask_object(
-            llm, SCREEN_SYSTEM_PROMPT, screen_user_prompt(brief, listed), temperature=0.1
+            llm,
+            SEEKER_SCREEN_SYSTEM_PROMPT if seeker else SCREEN_SYSTEM_PROMPT,
+            (seeker_screen_user_prompt if seeker else screen_user_prompt)(brief, listed),
+            temperature=0.1,
         )
         companies = reply.get("companies", [])
     except BudgetExceeded:
@@ -491,9 +538,17 @@ class Discoverer:
     has_credits: Callable[[], bool] | None = None
 
     def run(
-        self, campaign: Campaign, profile: Mapping[str, Any], count: int, run_id: str | None
+        self,
+        campaign: Campaign,
+        profile: Mapping[str, Any],
+        count: int,
+        run_id: str | None,
+        kind: WorkspaceKind = WorkspaceKind.SELLER,
     ) -> Discovery:
-        brief = self._brief(campaign, profile)
+        seeker = kind is WorkspaceKind.JOB_SEEKER
+        brief = self._brief(campaign, profile, kind)
+        if seeker:  # a city in India is searched as India too
+            brief = replace(brief, regions=with_india(brief.regions))
         with self.uow(self.workspace_id) as uow:
             known_domains = uow.companies.known_domains()
             known_keys = uow.candidates.known_keys(campaign.id)
@@ -519,7 +574,7 @@ class Discoverer:
             return Discovery(added=tally.added, from_earlier=tally.taken)
 
         def settle(group: Sequence[Found]) -> None:
-            self._settle(campaign, run_id, brief, group, count, tally, known_domains)
+            self._settle(campaign, run_id, brief, group, count, tally, known_domains, kind)
 
         def take(mentions: Iterable[CompanyMention]) -> None:
             """Settle what a source has just returned, now: merged, less what is known or this
@@ -544,17 +599,19 @@ class Discoverer:
         # Sources whose leads qualified most often go first and are asked for more. Each one's
         # companies are screened and saved before the next is asked, and the run stops asking
         # once it has enough: the first good fits, not the best of everything (ADR 0031).
-        for name in plan_sources(brief, available=available, yields=yields):
+        for name in plan_sources(brief, available=available, yields=yields, kind=kind):
             if done():
                 break
             weight = share(name, yields)
             if name == ARTICLES and self.llm is not None:
                 searches = max(1, round(MAX_SEARCHES * weight))
-                tally.calls += self._articles(self.llm, brief, campaign, used, read, known_keys,
-                                              count, run_id, searches, take, done)  # fmt: skip
+                tally.calls += self._articles(
+                    self.llm, brief, campaign, used, read, known_keys, count, run_id, searches,
+                    take, done, kind,
+                )  # fmt: skip
                 continue
             source = next(s for s in self.sources if s.name == name)
-            query = source_query(brief, examples=examples, known=known_sites)
+            query = source_query(brief, examples=examples, known=known_sites, hiring_only=seeker)
             try:
                 got = source.find(query, limit=max(1, int(PER_SOURCE * weight)))
             except ProviderError as error:
@@ -585,14 +642,19 @@ class Discoverer:
 
     # ----------------------------------------------------------------------- steps
 
-    def _brief(self, campaign: Campaign, profile: Mapping[str, Any]) -> Brief:
+    def _brief(
+        self,
+        campaign: Campaign,
+        profile: Mapping[str, Any],
+        kind: WorkspaceKind = WorkspaceKind.SELLER,
+    ) -> Brief:
         brief = Brief.from_json(campaign.icp_brief)
         redraft = False
         if not brief.is_empty:
             if not (lacks_substance(brief) and self._may_redraft(campaign)):
                 return brief
             redraft = True  # thin, and not yet tried again: a failed first drafting leaves this
-        drafted = draft(self.llm, campaign=campaign, profile=profile)
+        drafted = draft(self.llm, campaign=campaign, profile=profile, kind=kind)
         # A redraft fills what is empty and never replaces what a person wrote.
         brief = fill_gaps(brief, drafted.brief) if redraft else drafted.brief
         with self.uow(self.workspace_id) as uow:
@@ -640,6 +702,7 @@ class Discoverer:
         count: int,
         tally: _Tally,
         known_domains: set[str],
+        kind: WorkspaceKind = WorkspaceKind.SELLER,
     ) -> None:
         """Screen companies a batch at a time; in each batch add the best fits as leads up to
         ``count`` and keep every company with its verdict at once, so a person sees them arrive.
@@ -654,7 +717,7 @@ class Discoverer:
             )
             self._settled(tally, item)
         tally.already += len(already)
-        batches = screen_batches(self.llm, brief, fresh)
+        batches = screen_batches(self.llm, brief, fresh, kind)
         while not self._paused(tally, RunPhase.SCREENING):
             try:
                 screenings = next(batches, None)
@@ -719,13 +782,14 @@ class Discoverer:
         searches: int,
         take: Callable[[Iterable[CompanyMention]], None],
         done: Callable[[], bool],
+        kind: WorkspaceKind = WorkspaceKind.SELLER,
     ) -> int:
         """Up to ``searches`` article searches; each one's companies go to ``take`` (screened
         and saved) before the next search. Returns how many searches were made."""
-        source = ArticleSource(self.search, llm, skip=read)
+        source = ArticleSource(self.search, llm, skip=read, kind=kind)
         made = 0
         named: set[str] = set()
-        for planned in plan_queries(llm=llm, brief=brief, used=used, count=searches):
+        for planned in plan_queries(llm=llm, brief=brief, used=used, count=searches, kind=kind):
             if made and done():
                 break
             if len(named - known_keys) >= count * ENOUGH:

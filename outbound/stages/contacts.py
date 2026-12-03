@@ -130,6 +130,7 @@ class ContactsStage:
                     company_name=company.name or company.domain,
                     research=company.research or {},
                     notes=notes,
+                    kind=ctx.workspace.kind,
                 ),
                 [(first, c.title or "") for c, first in named],
             )

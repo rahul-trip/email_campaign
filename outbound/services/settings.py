@@ -43,9 +43,9 @@ SENDER_FIELDS = frozenset(
     }
 )  # fmt: skip
 # Only a job seeker's profile has these (phase 6j); a seller sending one is refused as unknown.
-SEEKER_FIELDS = frozenset({"years", "notice_period", "overlap_hours", "roles_sought"})
+SEEKER_FIELDS = frozenset({"years", "notice_period", "overlap_hours", "roles_sought", "location"})
 SEEKER_TEMPLATE_FIELDS: dict[str, Any] = {
-    "years": None, "notice_period": "", "overlap_hours": "", "roles_sought": [],
+    "years": None, "notice_period": "", "overlap_hours": "", "roles_sought": [], "location": "",
 }  # fmt: skip
 NEEDS_SOURCES = "Add at least two of résumé, website, LinkedIn and GitHub first."
 REVIEWED_KEY = "reviewed_at"
@@ -64,7 +64,7 @@ def profile_template(
     current: Mapping[str, Any] | None = None, *, job_seeker: bool = False
 ) -> dict[str, Any]:
     """The profile file: all the keys, empty (or filled from ``current``). A job seeker's has
-    four more keys at the end; a seller's is unchanged."""
+    five more keys at the end; a seller's is unchanged."""
     have = current or {}
     keys = {**TEMPLATE_FIELDS, **SEEKER_TEMPLATE_FIELDS} if job_seeker else TEMPLATE_FIELDS
     return {key: have.get(key, empty) for key, empty in keys.items()}
@@ -260,8 +260,10 @@ class SettingsService:
         model is asked outside any transaction; the brief replaces the one stored."""
         with self._uow(self._workspace_id) as uow:
             campaign = uow.campaigns.get(campaign_id)
-            profile = dict(self._workspace(uow).sender_profile)
-        drafted = draft(self._llm, campaign=campaign, profile=profile)
+            workspace = self._workspace(uow)
+            profile = dict(workspace.sender_profile)
+            kind = workspace.kind
+        drafted = draft(self._llm, campaign=campaign, profile=profile, kind=kind)
         with self._uow(self._workspace_id) as uow:
             updated = uow.campaigns.update(campaign_id, {"icp_brief": drafted.brief.to_json()})
             uow.candidates.discard_stale(campaign_id)

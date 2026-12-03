@@ -54,6 +54,7 @@ Return one JSON object and nothing else:
 "industry": "<their field, a few words>",
 "mission": "<one sentence on the work they want, only if a source says so, or empty>",
 "geographic_focus": "<where they want to work, only if a source says so, or empty>",
+"location": "<where they live now (city and country), only if a source states it, or empty>",
 "narrative": "<three to five sentences: who they are, what they do best, what they look for>",
 "value_propositions": ["<a strength, one short line each, at most 6>"],
 "case_studies": ["<an achievement a source shows, at most 6>"],

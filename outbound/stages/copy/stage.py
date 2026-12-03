@@ -15,6 +15,7 @@ from outbound.domain.enums import (
     LeadChargePart,
     LinkedInState,
     MessageState,
+    WorkspaceKind,
 )
 from outbound.domain.footer import MissingProfileField, default_footer, render_footer
 from outbound.domain.policies import PolicyOutcome, is_sendable
@@ -26,6 +27,8 @@ from outbound.stages.policy import policy_decision_for
 
 DEFAULT_MIN_WORDS = 120
 DEFAULT_MAX_WORDS = 200
+SEEKER_MIN_WORDS = 50
+SEEKER_MAX_WORDS = 125
 
 
 class CopyStage:
@@ -79,7 +82,14 @@ class CopyStage:
         chosen, decision, notes, shots, mailbox = ctx.read(load)
         # The person signing is the sending mailbox's, where it says; the company is the profile's.
         sender = sender_for(profile, mailbox.sender if mailbox else None)
-        for field_name in ("signature_name", "signature_title"):
+        kind = ctx.workspace.kind
+        # A person's current title may be empty (their profile says so): only a name is needed.
+        needed = (
+            ("signature_name",)
+            if kind is WorkspaceKind.JOB_SEEKER
+            else ("signature_name", "signature_title")
+        )
+        for field_name in needed:
             value = str(sender.get(field_name) or "").strip()
             if not value or value.startswith("["):
                 raise StageFailure(f"the sender profile needs {field_name}")
@@ -101,12 +111,24 @@ class CopyStage:
         # address optional) is used instead, so a missing address never stops a lead (decision 49).
         footer: str | None = None
         if ctx.workspace.settings.get("footer_enabled", True):
-            footer = default_footer(sender)
+            footer = default_footer(sender, kind)
             if decision.footer_template:
+                # A person has no company: their own name is the one that writes.
+                named = (
+                    {**sender, "legal_name": sender.get("legal_name") or sender["signature_name"]}
+                    if kind is WorkspaceKind.JOB_SEEKER
+                    else sender
+                )
                 try:
-                    footer = render_footer(decision.footer_template, sender, address.provenance)
+                    footer = render_footer(decision.footer_template, named, address.provenance)
                 except MissingProfileField as error:
                     if not decision.skipped:
+                        if kind is WorkspaceKind.JOB_SEEKER:
+                            raise StageFailure(
+                                "this country's required footer needs "
+                                + ", ".join(f.replace("_", " ") for f in error.fields)
+                                + " in your profile: add it under Settings → Profile"
+                            ) from None
                         raise StageFailure(str(error)) from None
 
         output = run_copy(
@@ -124,7 +146,8 @@ class CopyStage:
                     (m.generated_body, m.final_body) for m in shots if m.final_body is not None
                 ),
                 footer=footer,
-                rules=_rules(ctx.workspace.settings),
+                rules=_rules(ctx.workspace.settings, kind),
+                kind=kind,
             ),
         )
         return StageResult(
@@ -147,11 +170,16 @@ def _with_linkedin(notes: str, message: LinkedInMessage | None) -> str:
     return f"{notes}\n{said}".strip()
 
 
-def _rules(settings: dict[str, Any]) -> LintRules:
+def _rules(settings: dict[str, Any], kind: WorkspaceKind = WorkspaceKind.SELLER) -> LintRules:
     """The default rules with the workspace's first-email length (Settings → Limits)."""
-    low = int(settings.get("email_min_words") or DEFAULT_MIN_WORDS)
-    high = int(settings.get("email_max_words") or DEFAULT_MAX_WORDS)
-    return LintRules.with_length(low, max(low, high))
+    seeker = kind is WorkspaceKind.JOB_SEEKER  # a note is shorter than a sales email
+    low = int(
+        settings.get("email_min_words") or (SEEKER_MIN_WORDS if seeker else DEFAULT_MIN_WORDS)
+    )
+    high = int(
+        settings.get("email_max_words") or (SEEKER_MAX_WORDS if seeker else DEFAULT_MAX_WORDS)
+    )
+    return LintRules.with_length(low, max(low, high), kind)
 
 
 def _chosen_address(

@@ -24,6 +24,7 @@ from outbound.domain.enums import (
     EntityType,
     MessageState,
     UsageStep,
+    WorkspaceKind,
 )
 from outbound.domain.policies import CountryRules
 from outbound.metering.metered import call_scope
@@ -293,9 +294,11 @@ class ReviewService:
             workspace = uow.workspace()
             sender = dict(workspace.sender_profile) if workspace else {}
             settings = dict(workspace.settings) if workspace else {}
+            kind = workspace.kind if workspace else WorkspaceKind.SELLER
         # A lead with a draft has paid its price: asking for changes is included (ADR 0045).
-        low = int(settings.get("email_min_words") or 120)
-        high = int(settings.get("email_max_words") or 200)
+        seeker = kind is WorkspaceKind.JOB_SEEKER  # a note is shorter than a sales email
+        low = int(settings.get("email_min_words") or (50 if seeker else 120))
+        high = int(settings.get("email_max_words") or (125 if seeker else 200))
         with call_scope(company_id=message.company_id, contact_id=message.contact_id):
             revision = revise_email(
                 self._writer,
@@ -304,7 +307,8 @@ class ReviewService:
                 sender=sender,
                 research=company.research or {},
                 subject=message.subject,
-                rules=LintRules.with_length(low, max(low, high)),
+                rules=LintRules.with_length(low, max(low, high), kind),
+                kind=kind,
             )
         footer = footer_of(message.generated_body)
         if footer and footer not in revision.body:  # code puts it back, but never trust that

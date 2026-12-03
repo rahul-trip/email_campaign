@@ -27,6 +27,7 @@ from enum import StrEnum
 from typing import Any
 
 from outbound.domain.brief import Brief, CompanyType, Criterion
+from outbound.domain.enums import WorkspaceKind
 
 MUST_HAVE_POINTS = 80
 NO_MUST_HAVES = 60
@@ -138,7 +139,9 @@ def _assess(check: Check, answer: object) -> Assessed:
     return Assessed(check, verdict, _text(answer.get("evidence")), _text(answer.get("source")))
 
 
-def qualify(brief: Brief, answers: Mapping[str, object]) -> Qualification:
+def qualify(
+    brief: Brief, answers: Mapping[str, object], kind: WorkspaceKind = WorkspaceKind.SELLER
+) -> Qualification:
     """The fit score and reason from the model's answer to each check; a check it did not
     answer, or answered with nonsense, is unknown."""
     items = tuple(_assess(c, answers.get(c.id)) for c in checks(brief))
@@ -171,5 +174,6 @@ def qualify(brief: Brief, answers: Mapping[str, object]) -> Qualification:
     else:
         parts.append("No must-haves set")
     if signals:
-        parts.append("signs they may buy now: " + ", ".join(signals))
+        now = "be hiring" if kind is WorkspaceKind.JOB_SEEKER else "buy now"
+        parts.append(f"signs they may {now}: " + ", ".join(signals))
     return Qualification(score, "; ".join(parts), False, items)

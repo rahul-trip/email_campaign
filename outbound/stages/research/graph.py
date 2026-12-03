@@ -34,7 +34,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from outbound.domain.brief import Brief
 from outbound.domain.domains import registrable_domain
-from outbound.domain.enums import LegalEntityType
+from outbound.domain.enums import LegalEntityType, WorkspaceKind
 from outbound.domain.names import clean_person_name, mentions_company, read_profile_title
 from outbound.domain.placement import (
     Placement,
@@ -50,6 +50,7 @@ from outbound.domain.qualification import Check, checks, qualify
 from outbound.domain.ranking import is_decision_maker, is_role
 from outbound.logging import get_logger
 from outbound.prompts import research as prompts
+from outbound.prompts import seeker as seeker_prompts
 from outbound.providers.errors import BudgetExceeded, ProviderError
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import (
@@ -73,6 +74,10 @@ from outbound.stages.together import together, together_tolerant
 log = get_logger(__name__)
 
 PAGE_PATHS = ("", "/about", "/team", "/news", "/contact")  # five URLs = one extract credit
+# A job seeker reads the pages that say whether and for what an employer hires, not the news and
+# contact pages. The home page and the team page stay, so the footer's address and the people
+# are still read; the contact page's published address is the one thing not read.
+SEEKER_PAGE_PATHS = ("", "/about", "/team", "/careers", "/jobs")
 # Generous, so no page is cut short before the model reads it (one extract credit either way).
 PAGE_CHARS = 12_000
 TOTAL_CHARS = 40_000
@@ -112,6 +117,7 @@ class ResearchInput:
     has_operator_contact: bool = False
     brief: Brief | None = None
     operator_chosen: bool = False  # typed, imported or referred: never ruled out early
+    kind: WorkspaceKind = WorkspaceKind.SELLER  # a job seeker reads employers, not buyers
 
 
 @dataclass(frozen=True)
@@ -337,7 +343,8 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
 
     def pages_node(state: ResearchState) -> ResearchState:
         inp = state["inp"]
-        urls = [f"https://{inp.domain}{path}" for path in PAGE_PATHS]
+        paths = SEEKER_PAGE_PATHS if inp.kind is WorkspaceKind.JOB_SEEKER else PAGE_PATHS
+        urls = [f"https://{inp.domain}{path}" for path in paths]
         pages = deps.search.extract(urls, links=True)
         found = {page.url: page.text for page in pages if page.text.strip()}
         if found:
@@ -384,7 +391,11 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         return {
             "site_facts": ask(
                 deps.llm,
-                prompts.SITE_SYSTEM_PROMPT,
+                (
+                    seeker_prompts.SEEKER_SITE_SYSTEM_PROMPT
+                    if inp.kind is WorkspaceKind.JOB_SEEKER
+                    else prompts.SITE_SYSTEM_PROMPT
+                ),
                 user,
                 SiteFacts,
                 temperature=EXTRACTION_TEMPERATURE,
@@ -421,7 +432,9 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         inp = state["inp"]
         name = _company(state)
         site = state.get("site_facts") or SiteFacts()
-        asks = bool(inp.questions)
+        seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+        # A job seeker always reads what the careers search says about hiring and technology.
+        asks = bool(inp.questions) or seeker
 
         def company_news() -> list[SearchHit]:
             hits = _dated(
@@ -465,8 +478,11 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         careers_hits: list[SearchHit] = []
         if asks:
             if isinstance(found[2], ProviderError):
-                raise found[2]  # as before: the signals need this search
-            careers_hits = found[2]
+                if inp.questions:
+                    raise found[2]  # as before: the signals need this search
+                log.warning("careers_search_failed", reason=str(found[2])[:200])
+            else:
+                careers_hits = found[2]
         if not asks and not company_hits and not market_hits:
             return {"news_items": [], "triggers": []}
         company_list = _numbered(company_hits)
@@ -475,7 +491,11 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         if asks:
             picked = ask(
                 deps.llm,
-                prompts.NEWS_SIGNALS_SYSTEM_PROMPT,
+                (
+                    seeker_prompts.SEEKER_NEWS_SIGNALS_SYSTEM_PROMPT
+                    if seeker
+                    else prompts.NEWS_SIGNALS_SYSTEM_PROMPT
+                ),
                 prompts.build_news_signals_user_prompt(
                     company=name,
                     sector=site.sector,
@@ -582,10 +602,15 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         early = site_rulings(inp, site)
         if early and not inp.operator_chosen:
             # The pages already rule it out: no model call is worth making.
-            result, why_now, risks = qualify(brief, early), "", []
+            result, why_now, risks = qualify(brief, early, inp.kind), "", []
         else:
             signals = state.get("signal_facts") or SignalFacts()
-            user = prompts.build_qualify_user_prompt(
+            build_qualify = (
+                seeker_prompts.build_seeker_qualify_user_prompt
+                if inp.kind is WorkspaceKind.JOB_SEEKER
+                else prompts.build_qualify_user_prompt
+            )
+            user = build_qualify(
                 brief=brief.summary or inp.icp,
                 criteria=[
                     f"{c.id}. {c.text}" + (f" (counts {c.weight})" if c.weight > 1 else "")
@@ -599,7 +624,11 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             )
             reply = ask(
                 deps.llm,
-                prompts.QUALIFY_SYSTEM_PROMPT,
+                (
+                    seeker_prompts.SEEKER_QUALIFY_SYSTEM_PROMPT
+                    if inp.kind is WorkspaceKind.JOB_SEEKER
+                    else prompts.QUALIFY_SYSTEM_PROMPT
+                ),
                 user,
                 QualifyFacts,
                 temperature=EXTRACTION_TEMPERATURE,
@@ -607,7 +636,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             answers = {a.id: a.model_dump() for a in reply.criteria}
             # A disqualifier the site saw stands even if this reply forgot it.
             answers.update({k: v for k, v in early.items() if k not in answers})
-            result = qualify(brief, answers)
+            result = qualify(brief, answers, inp.kind)
             why_now = " ".join(reply.why_now.split())
             risks = [" ".join(r.split()) for r in reply.risks if r.strip()]
         return {
@@ -625,13 +654,15 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         site = state.get("site_facts") or SiteFacts()
         signals = state.get("signal_facts") or SignalFacts()
         answers = "\n".join(f"{q}: {a}" for q, a in signals.answers.items() if a)
-        user = prompts.build_fit_user_prompt(
-            inp.icp, _company(state), site.summary, site.products, inp.notes, answers
+        seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+        build_fit = (
+            seeker_prompts.build_seeker_fit_user_prompt if seeker else prompts.build_fit_user_prompt
         )
+        user = build_fit(inp.icp, _company(state), site.summary, site.products, inp.notes, answers)
         return {
             "fit_facts": ask(
                 deps.llm,
-                prompts.FIT_SYSTEM_PROMPT,
+                seeker_prompts.SEEKER_FIT_SYSTEM_PROMPT if seeker else prompts.FIT_SYSTEM_PROMPT,
                 user,
                 FitFacts,
                 temperature=EXTRACTION_TEMPERATURE,

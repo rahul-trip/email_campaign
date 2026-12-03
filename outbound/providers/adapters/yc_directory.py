@@ -58,6 +58,8 @@ class YcDirectory:
                 continue
             if skip and registrable_domain(str(company.get("website") or "")) in skip:
                 continue
+            if query.hiring_only and not company.get("isHiring"):
+                continue
             if regions and not any(_in_place(r, _places(company)) for r in regions):
                 continue
             founded = _founded(company)
