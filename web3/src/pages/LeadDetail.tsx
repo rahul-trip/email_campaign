@@ -48,6 +48,7 @@ import { stoppedWhile } from "../lib/runs";
 import { isViewing, useCurrent } from "../app/session";
 import { LeadPlan } from "../components/LeadPlan";
 import { ProofSection } from "../components/ProofPage";
+import { OpenRoles } from "../components/OpenRoles";
 import { LinkedInDraftCard } from "../components/LinkedInDraft";
 import { callOutcome, companyStatus, describe, describeHold, emailStatus, leadStatus, messageState } from "../lib/status";
 import { CompanyGuide } from "./SeekerGuides";
@@ -499,6 +500,7 @@ export function LeadDetailPage() {
             <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="flex min-w-0 flex-col gap-3">
                 <Research company={company} />
+                <OpenRoles company={company} readOnly={isViewing(workspace)} />
                 {notesCard}
               </div>
               <ProofSection companyId={companyId} noteId={messages.find((m) => m.state === "generated")?.id} written={messages.length > 0} readOnly={isViewing(workspace)} />

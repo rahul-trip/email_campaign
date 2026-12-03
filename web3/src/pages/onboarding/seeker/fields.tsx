@@ -118,14 +118,14 @@ export function Pills({ label, hint, options, value, onChange }: { label: string
   );
 }
 
-/** A file to click, drop or pick with the keyboard (the real file input keeps the focus). */
-export function FileBox({ label, line, accept, onFile, describedBy, compact }: { label: string; line: string; accept: string; onFile: (file: File) => void; describedBy?: string; compact?: boolean }) {
+/** A file, or several with `multiple`, to click, drop or pick with the keyboard (the real file input keeps the focus). */
+export function FileBox({ label, line, accept, onFiles, describedBy, compact, multiple }: { label: string; line: string; accept: string; onFiles: (files: File[]) => void; describedBy?: string; compact?: boolean; multiple?: boolean }) {
   const [over, setOver] = useState(false);
   const drop = (event: DragEvent) => {
     event.preventDefault();
     setOver(false);
-    const file = event.dataTransfer.files[0];
-    if (file) onFile(file);
+    const files = [...event.dataTransfer.files];
+    if (files.length) onFiles(multiple ? files : files.slice(0, 1));
   };
   return (
     <label
@@ -149,12 +149,13 @@ export function FileBox({ label, line, accept, onFile, describedBy, compact }: {
       <input
         type="file"
         accept={accept}
+        multiple={multiple}
         aria-describedby={describedBy}
         className="absolute inset-0 cursor-pointer opacity-0"
         onChange={(event) => {
-          const file = event.target.files?.[0];
+          const files = [...(event.target.files ?? [])];
           event.target.value = ""; // the same file can be tried again
-          if (file) onFile(file);
+          if (files.length) onFiles(files);
         }}
       />
     </label>

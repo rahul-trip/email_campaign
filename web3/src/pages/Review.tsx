@@ -17,6 +17,7 @@ import { useNoCountryRules } from "../lib/setup";
 import { useKind, useSay, useWhen } from "../lib/words";
 import { Button, Callout, Card, Checkbox, Chip, Empty, Field, Input, Kbd, Label, Mono, PageHeader, Problem, Skeleton, Textarea } from "../ui/core";
 import { AddressGone, approveHint, ProofPanel, usePageDrafts, usePageEdit, type PageDraft, type PageEdit } from "../components/ProofPage";
+import { BestRole } from "../components/OpenRoles";
 import { EmailChip, FitBreakdown, LeadIcon, qualificationOf } from "../ui/lead";
 import { Dialog, Tabs, useToast } from "../ui/overlay";
 import { Section, SectionGroup } from "../ui/sections";
@@ -463,6 +464,7 @@ function Reader({ item, draft, setDraft, onDone }: { item: Item; draft?: PageDra
               )}
             </div>}
 
+            {seeker && item.best_role && <BestRole role={item.best_role} />}
             <div className="text-label font-semibold tracking-wide text-faint uppercase">Subject</div>
             <div className="mt-0.5 mb-4 text-title font-semibold text-ink seeker:mb-3 seeker:text-heading">{item.message.subject}</div>
 

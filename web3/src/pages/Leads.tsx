@@ -6,11 +6,12 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Flame, GitFork, Plus, Search, SlidersHorizontal, UserSearch, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Briefcase, ChevronLeft, ChevronRight, Flame, GitFork, Plus, Search, SlidersHorizontal, UserSearch, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
 import type { LeadsSearch } from "../router";
+import { matchingRoles } from "../components/OpenRoles";
 import { cx } from "../lib/cx";
 import { ago, credits, plainError, when } from "../lib/format";
 import { PLAN_CHOICES, planChoice, planLabel } from "../lib/plan";
@@ -95,6 +96,7 @@ export function LeadsPage() {
               min_fit: search.fit,
               plan: search.plan === "due" ? "any" : (search.plan as PlanFilter | undefined),
               plan_due: search.plan === "due" ? true : undefined,
+              matching_roles: say(undefined, search.roles),
               sort: (search.sort as SortKey | undefined) ?? "newest",
               direction: search.dir,
               include: "summary",
@@ -116,7 +118,7 @@ export function LeadsPage() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const advancedCount = [search.hold, search.source, search.fit, search.country, search.plan].filter(Boolean).length;
   const [moreOpen, setMore] = useState(advancedCount > 0);
-  const filtered = Boolean(search.q || search.bucket || search.status || search.hold || search.view || search.source || search.country || search.fit || search.plan);
+  const filtered = Boolean(search.q || search.bucket || search.status || search.hold || search.view || search.source || search.country || search.fit || search.plan || say(undefined, search.roles));
   const activeView = VIEWS.find((v) => Object.entries(v.filters).every(([k, val]) => search[k as keyof LeadsSearch] === val) && (v.key !== "all" || !filtered))?.key;
   const by = status.data?.by_status ?? {};
   const sortNow = (search.sort as SortKey | undefined) ?? "newest";
@@ -219,6 +221,12 @@ export function LeadsPage() {
             <SlidersHorizontal className="size-4" aria-hidden /> Filters
             {advancedCount > 0 && <span className="tnum rounded-full bg-primary px-1.5 text-label text-primary-ink">{advancedCount}</span>}
           </Button>
+          {say(
+            null,
+            <Button variant="secondary" aria-pressed={Boolean(search.roles)} onClick={() => set({ roles: search.roles ? undefined : true })} className={cx("col-span-2 h-10", search.roles && "border-primary bg-primary-soft text-primary")}>
+              <Briefcase className="size-4" aria-hidden /> Matching roles
+            </Button>,
+          )}
           <div className="col-span-2 flex items-center gap-1 sm:col-span-1 sm:ml-auto">
             <Select aria-label="Sort by" value={search.sort ?? "newest"} onChange={(e) => set({ sort: e.target.value === "newest" ? undefined : e.target.value, dir: undefined })} className="min-w-0 flex-1 sm:w-auto sm:flex-none">
               {SORTS.map(([key, label]) => (
@@ -345,6 +353,11 @@ export function LeadsPage() {
                               {company.country_code && <span>{company.name ? "· " : ""}{company.country_code}</span>}
                               {company.priority !== 5 && <span title="Priority (1 is first)">· P{company.priority}</span>}
                             </div>
+                            {kind === "job_seeker" && Boolean(company.matching_roles) && (
+                              <Chip tone="good" className="mt-1">
+                                {matchingRoles(company.matching_roles!)}
+                              </Chip>
+                            )}
                             <div className="mt-1 sm:hidden">
                               <Chip tone={info.family}>{info.label}</Chip>
                               {hold && <span className="ml-2 text-small text-attention">{hold.label}</span>}

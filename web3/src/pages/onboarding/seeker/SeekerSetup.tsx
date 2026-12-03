@@ -17,7 +17,7 @@ import { Frame } from "../Frame";
 import { FirstCompanies } from "./FirstCompanies";
 import { useJobSearch, WantForm } from "./JobSearch";
 import { DraftNote, ProfileForm, useSeekerProfile, type SeekerProfileState } from "./Profile";
-import { SourceCards, useSources } from "./Sources";
+import { SourceCards, useSources, useSourcesBusy } from "./Sources";
 
 const ALL_DONE = SEEKER_STEPS.length + 1;
 /** The page's name, and one line under it. */
@@ -157,15 +157,17 @@ const Footer = ({ back, children }: { back: ReactNode; children?: ReactNode }) =
 function AboutYou({ profile, onNext }: { profile: SeekerProfileState; onNext: () => void }) {
   const sources = useSources();
   const view = sources.data;
+  const busy = useSourcesBusy(); // a draft started now would miss what is still being read
   if (sources.isError) return <Problem error={sources.error} />;
   if (!view) return <Skeleton shape="cards" rows={4} />;
   return (
     <>
-      <SourceCards view={view} />
+      <SourceCards view={view} confirmed={Boolean(profile.confirmedAt)} />
       <div className="flex flex-wrap items-center gap-3">
         <p role="status" className="flex items-center gap-2 text-body font-semibold text-ink">
           <span aria-hidden className={cx("size-2 rounded-full", view.ready ? "bg-good-dot" : "bg-attention-dot")} />
           {view.counted} of 4 added
+          {busy && <span className="font-normal text-muted">Still reading…</span>}
         </p>
         {profile.confirmedAt && (
           <Button variant="secondary" className="ml-auto" onClick={onNext}>
@@ -173,7 +175,7 @@ function AboutYou({ profile, onNext }: { profile: SeekerProfileState; onNext: ()
           </Button>
         )}
         <Button
-          disabled={!view.ready}
+          disabled={!view.ready || busy}
           className={profile.confirmedAt ? undefined : "ml-auto"}
           onClick={() => {
             profile.draft.mutate();

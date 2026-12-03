@@ -25,7 +25,7 @@ export function SeekerSettings() {
       <DraftNote p={p} ready={view.ready} />
       <ProfileParts p={p} onSaved={() => toast({ tone: "good", title: "Profile saved and confirmed" })} />
       <Section id="sources" title="What we read about you" summary={sourcesLine(view)} defaultOpen={!view.ready}>
-        <SourceCards view={view} />
+        <SourceCards view={view} confirmed={Boolean(p.confirmedAt)} />
       </Section>
     </div>
   );
