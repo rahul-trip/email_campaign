@@ -77,6 +77,7 @@ from outbound.domain.enums import (
     SuppressionReason,
     UsageStep,
     UserStatus,
+    WorkspaceKind,
     WorkspaceStatus,
 )
 
@@ -132,6 +133,12 @@ class WorkspaceRow(Identified, Base):
     # The staff's choice for this workspace (ADR 0044); null: the platform setting applies.
     country_rules: Mapped[CountryRulesOverride | None] = mapped_column(
         enum_type(CountryRulesOverride, "country_rules")
+    )
+    # Fixed when the workspace is made (0044); the server default serves code that predates it.
+    kind: Mapped[WorkspaceKind] = mapped_column(
+        enum_type(WorkspaceKind, "kind"),
+        default=WorkspaceKind.SELLER,
+        server_default=WorkspaceKind.SELLER.value,
     )
 
 

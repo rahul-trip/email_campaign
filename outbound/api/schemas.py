@@ -22,6 +22,7 @@ from outbound.domain.enums import (
     RunPhase,
     SuppressionKind,
     SuppressionReason,
+    WorkspaceKind,
 )
 from outbound.domain.outcomes import Bucket, bucket_of, tries_allowed
 from outbound.domain.qualification import is_hot
@@ -62,6 +63,7 @@ class MyWorkspace(Out):
     name: str
     status: str
     role: Literal["admin", "member"] | None  # None: a superadmin viewing, read-only
+    kind: WorkspaceKind = WorkspaceKind.SELLER
 
 
 class Me(Out):
@@ -151,6 +153,7 @@ class DecideJoinIn(In):
 class CreateWorkspaceIn(In):
     name: str = Field(min_length=1, max_length=200)
     website: str = Field(default="", max_length=255)
+    kind: WorkspaceKind = WorkspaceKind.SELLER
 
 
 class WorkspaceRequestIn(In):
@@ -229,6 +232,7 @@ class CustomerIn(In):
     name: str = Field(min_length=1, max_length=200)
     website: str = Field(default="", max_length=255)
     admin_email: str = Field(max_length=320)
+    kind: WorkspaceKind = WorkspaceKind.SELLER
 
 
 class CustomerOut(Out):
@@ -1230,6 +1234,7 @@ class CustomerRowOut(Out):
     id: str
     name: str
     slug: str
+    kind: WorkspaceKind = WorkspaceKind.SELLER
     status: str
     deletion_due_at: datetime | None = None  # set while it waits to be deleted
     plan_code: str
@@ -1339,6 +1344,7 @@ class WorkspaceRequestOut(Out):
 class ApproveWorkspaceIn(In):
     name: str = Field(min_length=1, max_length=200)
     website: str = Field(default="", max_length=255)
+    kind: WorkspaceKind = WorkspaceKind.SELLER
 
 
 class WorkerOut(Out):

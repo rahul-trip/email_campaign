@@ -42,11 +42,16 @@ def _request(found: MyJoinRequest) -> MyJoinRequestOut:
 def create_workspace(body: CreateWorkspaceIn, user: User, ids: Ids) -> MyWorkspace:
     """Make a workspace; the caller becomes its admin."""
     try:
-        made = ids.create_my_workspace(user, body.name, website=body.website)
+        made = ids.create_my_workspace(user, body.name, website=body.website, kind=body.kind)
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
     return MyWorkspace(
-        id=made.id, slug=made.slug, name=made.name, status=made.status.value, role="admin"
+        id=made.id,
+        slug=made.slug,
+        name=made.name,
+        status=made.status.value,
+        role="admin",
+        kind=made.kind,
     )
 
 

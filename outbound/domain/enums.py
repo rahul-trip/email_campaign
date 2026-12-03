@@ -389,6 +389,13 @@ class EngineStop(StrEnum):
     PLATFORM = "platform"  # the platform's staff; only they may start it again
 
 
+class WorkspaceKind(StrEnum):
+    """What a workspace is for, fixed when it is made (phase 6j)."""
+
+    SELLER = "seller"  # a company writing to prospective customers (the original product)
+    JOB_SEEKER = "job_seeker"  # a person writing to employers about a job
+
+
 class CountryRulesOverride(StrEnum):
     """What the platform's staff set for one workspace's country rules, over the setting for
     every workspace; none means that setting applies."""

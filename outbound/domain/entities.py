@@ -43,6 +43,7 @@ from outbound.domain.enums import (
     SuppressionReason,
     UsageStep,
     UserStatus,
+    WorkspaceKind,
     WorkspaceStatus,
 )
 
@@ -245,6 +246,7 @@ class Workspace:
     engine_stopped_at: datetime | None = None
     engine_stopped_by: str | None = None  # the user who stopped it
     country_rules: CountryRulesOverride | None = None  # the staff's choice; None: the platform's
+    kind: WorkspaceKind = WorkspaceKind.SELLER  # fixed when it is made
 
 
 @dataclass(frozen=True)
