@@ -26,7 +26,7 @@ from outbound.domain.enums import (
     RunStatus,
     WorkspaceKind,
 )
-from outbound.domain.errors import ConfigurationError
+from outbound.domain.errors import ConfigurationError, InvalidInput, UnknownCampaign
 from outbound.logging import get_logger
 from outbound.metering.budget import BudgetPolicy
 from outbound.metering.metered import (
@@ -418,13 +418,13 @@ def discover_companies(
         ) or uow.campaigns.by_name(campaign_name)
         workspace = uow.workspace()
     if campaign is None:
-        raise LookupError(f"no campaign named {campaign_name!r}")
+        raise UnknownCampaign(f"no campaign named {campaign_name!r}")
     if campaign.status is not CampaignStatus.ACTIVE:
-        raise ValueError(
+        raise InvalidInput(
             f"the {campaign.name!r} campaign is paused: switch it on under Campaigns first"
         )
     if not (campaign.icp_description or "").strip() and not campaign.icp_brief:
-        raise ValueError(
+        raise InvalidInput(
             f"describe the ideal customer on the {campaign_name!r} campaign first: "
             "discovery searches for companies that fit it"
         )

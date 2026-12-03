@@ -1,0 +1,162 @@
+/** The form parts of a job seeker's screens: a labelled field with its error tied to it, tags, pills and a file box. */
+import { FileUp, X } from "lucide-react";
+import { useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { cx } from "../../../lib/cx";
+
+export type FieldProps = { id: string; "aria-describedby"?: string; "aria-invalid"?: true };
+
+/** A label, its control, and a hint or an error the control points at. `badge` sits beside the label. */
+export function FormField({ label, hint, error, badge, className, children }: { label: string; hint?: ReactNode; error?: string; badge?: ReactNode; className?: string; children: (props: FieldProps) => ReactNode }) {
+  const id = useId();
+  const about = [badge && `${id}-badge`, (hint || error) && `${id}-about`].filter(Boolean).join(" ");
+  return (
+    <div className={cx("min-w-0", className)}>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <label htmlFor={id} className="text-body font-semibold text-ink">
+          {label}
+        </label>
+        {badge && <span id={`${id}-badge`}>{badge}</span>}
+      </div>
+      {children({ id, "aria-describedby": about || undefined, "aria-invalid": error ? true : undefined })}
+      {(hint || error) && (
+        <p id={`${id}-about`} className={cx("mt-1.5 text-body", error ? "font-medium text-error" : "text-muted")}>
+          {error ?? hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Words as tags: Enter or a comma adds one, Backspace in an empty box takes the last away. */
+export function TagInput({ value, onChange, placeholder, max = 30, maxLength = 200, ...field }: FieldProps & { value: string[]; onChange: (value: string[]) => void; placeholder?: string; max?: number; maxLength?: number }) {
+  const [text, setText] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const add = (typed: string) => {
+    const next = [...value];
+    for (const word of typed.split(/[,\n]/).map((w) => w.trim()))
+      if (word && !next.some((w) => w.toLowerCase() === word.toLowerCase()) && next.length < max) next.push(word);
+    if (next.length !== value.length) onChange(next);
+    setText("");
+  };
+  const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if ((event.key === "Enter" || event.key === ",") && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      add(text);
+    } else if (event.key === "Backspace" && !text && value.length) onChange(value.slice(0, -1));
+  };
+  return (
+    <div
+      className={cx(
+        "flex min-h-11 flex-wrap items-center gap-2 rounded-[var(--radius-control)] border bg-surface p-2 transition focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-soft)]",
+        field["aria-invalid"] ? "border-error" : "border-line-strong",
+      )}
+      onClick={(event) => event.target === event.currentTarget && input.current?.focus()}
+    >
+      {value.map((word) => (
+        <span key={word} className="inline-flex max-w-full items-center gap-1 rounded-lg bg-surface-3 py-0.5 pr-1 pl-2.5 text-body text-ink">
+          <span className="min-w-0 [overflow-wrap:anywhere]">{word}</span>
+          <button
+            type="button"
+            aria-label={`Remove ${word}`}
+            onClick={() => {
+              onChange(value.filter((w) => w !== word));
+              input.current?.focus();
+            }}
+            className="press flex size-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </span>
+      ))}
+      <input
+        {...field}
+        ref={input}
+        value={text}
+        maxLength={maxLength}
+        disabled={value.length >= max}
+        onChange={(event) => (event.target.value.includes(",") ? add(event.target.value) : setText(event.target.value))}
+        onKeyDown={onKey}
+        onBlur={() => add(text)}
+        placeholder={value.length ? "Add another" : placeholder}
+        className="h-7 min-w-32 flex-1 bg-transparent px-1 text-body text-ink outline-none placeholder:text-faint"
+      />
+    </div>
+  );
+}
+
+/** Choices of which any number can be picked: real checkboxes that look like pills. */
+export function Pills({ label, hint, options, value, onChange }: { label: string; hint?: string; options: string[]; value: string[]; onChange: (value: string[]) => void }) {
+  const id = useId();
+  // A choice saved earlier that is no longer offered is still shown, so it can be taken away.
+  const all = [...options, ...value.filter((v) => !options.includes(v))];
+  return (
+    <fieldset aria-describedby={hint ? id : undefined} className="min-w-0">
+      <legend className="text-body font-semibold text-ink">{label}</legend>
+      {hint && (
+        <p id={id} className="mt-0.5 text-body text-muted">
+          {hint}
+        </p>
+      )}
+      <div className="mt-2 flex flex-wrap gap-2">
+        {all.map((option) => {
+          const on = value.includes(option);
+          return (
+            <label
+              key={option}
+              className={cx(
+                "relative flex h-10 cursor-pointer items-center rounded-[var(--radius-control)] border px-4 text-body font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
+                on ? "border-primary bg-primary text-primary-ink" : "border-line-strong bg-surface text-ink-2 hover:bg-surface-2",
+              )}
+            >
+              <input type="checkbox" checked={on} onChange={() => onChange(on ? value.filter((v) => v !== option) : [...value, option])} className="absolute inset-0 cursor-pointer opacity-0" />
+              {option}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/** A file to click, drop or pick with the keyboard (the real file input keeps the focus). */
+export function FileBox({ label, line, accept, onFile, describedBy, compact }: { label: string; line: string; accept: string; onFile: (file: File) => void; describedBy?: string; compact?: boolean }) {
+  const [over, setOver] = useState(false);
+  const drop = (event: DragEvent) => {
+    event.preventDefault();
+    setOver(false);
+    const file = event.dataTransfer.files[0];
+    if (file) onFile(file);
+  };
+  return (
+    <label
+      onDragOver={(event) => {
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={drop}
+      className={cx(
+        "relative flex cursor-pointer items-center gap-3 rounded-xl border border-dashed px-4 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
+        compact ? "py-3" : "min-h-24 py-4",
+        over ? "border-primary bg-primary-soft" : "border-line-strong bg-surface-2 hover:border-primary",
+      )}
+    >
+      <FileUp className="size-5 shrink-0 text-primary" aria-hidden />
+      <span className="min-w-0">
+        <span className="block text-body font-semibold text-ink">{label}</span>
+        <span className="block text-body text-muted">{line}</span>
+      </span>
+      <input
+        type="file"
+        accept={accept}
+        aria-describedby={describedBy}
+        className="absolute inset-0 cursor-pointer opacity-0"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = ""; // the same file can be tried again
+          if (file) onFile(file);
+        }}
+      />
+    </label>
+  );
+}

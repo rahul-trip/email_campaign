@@ -242,4 +242,4 @@ def test_a_job_seeker_workspace_is_not_shared_with_anyone_else(
     peeked = person.get(
         "/api/settings/workspace", headers={"X-Workspace-Id": services.workspace_id}
     )
-    assert peeked.status_code in (403, 404)
+    assert peeked.status_code == 403, peeked.text

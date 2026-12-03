@@ -87,3 +87,27 @@ def docx(paragraphs: list[str]) -> bytes:
 def docx_with_xml(xml: str | bytes) -> bytes:
     """A zip holding ``word/document.xml`` exactly as given."""
     return zip_of({"word/document.xml": xml})
+
+
+def with_declared_size(data: bytes, size: int) -> bytes:
+    """A one-file zip whose headers claim the file inside is ``size`` bytes when unpacked,
+    whatever its real size: both the central directory and the local header are rewritten."""
+    out = bytearray(data)
+    central, local = out.find(b"PK\x01\x02"), out.find(b"PK\x03\x04")
+    assert central > 0 and local == 0
+    out[central + 24 : central + 28] = size.to_bytes(4, "little")  # central: uncompressed size
+    out[local + 22 : local + 26] = size.to_bytes(4, "little")  # local header: uncompressed size
+    return bytes(out)
+
+
+def docx_xml(text: str, *, pad_to: int | None = None) -> str:
+    """A minimal Word body holding ``text`` as one paragraph, padded with spaces after the closing
+    tag to exactly ``pad_to`` bytes (ASCII, so characters are bytes)."""
+    xml = (
+        f'<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p>'
+        "</w:body></w:document>"
+    )
+    if pad_to is not None:
+        assert len(xml) <= pad_to
+        xml += " " * (pad_to - len(xml))
+    return xml

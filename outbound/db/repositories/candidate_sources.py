@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 
 from outbound.db.models import CandidateSourceRow
 from outbound.db.repositories.base import ScopedRepository
@@ -58,13 +59,27 @@ class CandidateSourceRepository(ScopedRepository):
         actor: str,
     ) -> CandidateSource:
         """Replace what is held for ``kind`` (one row per kind)."""
+        read = not error and bool(text or facts)
+        read_at = utcnow() if read else None
+
+        def fill(target: CandidateSourceRow) -> None:
+            target.url, target.filename, target.text = url, filename, text
+            target.facts, target.error, target.read_at = facts, error, read_at
+
         row = self._find(kind)
         if row is None:
             row = CandidateSourceRow(workspace_id=self._workspace_id, kind=kind)
-            self._session.add(row)
-        row.url, row.filename, row.text, row.facts, row.error = url, filename, text, facts, error
-        read = not error and bool(text or facts)
-        row.read_at = utcnow() if read else None
+            fill(row)
+            try:
+                with self._session.begin_nested():  # a savepoint: losing the race undoes only this
+                    self._session.add(row)
+            except IntegrityError:  # another request saved this kind a moment ago: last save wins
+                row = self._find(kind)
+                if row is None:
+                    raise
+                fill(row)
+        else:
+            fill(row)
         self._session.flush()
         self._events.append(
             EntityType.WORKSPACE, self._workspace_id, "candidate_source_saved", actor,

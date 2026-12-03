@@ -7,8 +7,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, Compass, Inbox, LogOut, Mail, Radar, ShieldCheck, Sparkles, Target, Users } from "lucide-react";
-import { LogoMark } from "../ui/Logo";
+import { ArrowLeft, ArrowRight, Check, Compass, Inbox, Mail, Radar, ShieldCheck, Sparkles, Target, Users } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { client, ok } from "../api/client";
 import { useCurrent } from "../app/session";
@@ -16,11 +15,13 @@ import { useTour } from "../app/tour";
 import { cx } from "../lib/cx";
 import { useSetup } from "../lib/setup";
 import { Button, buttonClass, Callout, Chip } from "../ui/core";
-import { FitRing, Ring } from "../ui/viz";
+import { FitRing } from "../ui/viz";
 import { Mailboxes } from "./Mailboxes";
 import { Audience } from "./onboarding/Audience";
 import { Company } from "./onboarding/Company";
 import { FirstLeads } from "./onboarding/FirstLeads";
+import { Frame } from "./onboarding/Frame";
+import { SeekerSetup } from "./onboarding/seeker/SeekerSetup";
 import { Sender } from "./onboarding/Sender";
 
 type StepId = "company" | "sender" | "campaign" | "leads" | "mailbox";
@@ -101,7 +102,12 @@ const write = (key: string, value: string) => {
   }
 };
 
+/** A job seeker's setup has its own steps and words; a seller's is the one below. */
 export function OnboardingPage() {
+  return useCurrent().workspace.kind === "job_seeker" ? <SeekerSetup /> : <SellerSetup />;
+}
+
+function SellerSetup() {
   const { workspace, me } = useCurrent();
   const setup = useSetup();
   const [phase, setPhase] = useState<"welcome" | "steps" | "done" | null>(null);
@@ -233,32 +239,6 @@ export function OnboardingPage() {
         </main>
       </div>
     </Frame>
-  );
-}
-
-/** The full-screen frame: logo, progress ring with the step, and a way out. */
-function Frame({ children, progress, stepLabel }: { children?: ReactNode; progress?: number; stepLabel?: string }) {
-  return (
-    <div className="min-h-screen bg-bg">
-      <header className="glass sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line px-4 sm:gap-4 sm:px-6">
-        <span className="flex shrink-0 items-center gap-2.5">
-          <LogoMark size={36} />
-          <span className="hidden text-heading font-bold text-ink sm:inline">Outbound</span>
-        </span>
-        {progress !== undefined && (
-          <span className="mx-auto flex min-w-0 items-center gap-2 rounded-full border border-line bg-surface px-2.5 py-1 sm:gap-3 sm:px-3">
-            <Ring share={progress} size={28} stroke={4} tone="good" title={`${Math.round(progress * 100)}% set up`} />
-            <span className="truncate text-small font-semibold text-ink">{stepLabel}</span>
-            <span className="tnum hidden text-small text-muted sm:inline">{Math.round(progress * 100)}% done</span>
-          </span>
-        )}
-        <Link to="/" aria-label="Save and finish later" className={buttonClass("ghost", "sm", "ml-auto shrink-0")}>
-          <LogOut className="size-4" aria-hidden /> <span className="hidden sm:inline">Save and finish later</span>
-          <span className="sm:hidden">Later</span>
-        </Link>
-      </header>
-      {children}
-    </div>
   );
 }
 

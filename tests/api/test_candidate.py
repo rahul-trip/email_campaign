@@ -4,7 +4,10 @@ another. No test reaches GitHub or a website: the code host and the search are f
 
 from __future__ import annotations
 
+import contextlib
+import threading
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -19,15 +22,23 @@ from outbound.api.deps import ServicesFactory
 from outbound.bootstrap import container_for
 from outbound.config import Settings
 from outbound.db.platform import PlatformUnitOfWorkFactory
+from outbound.db.repositories.candidate_sources import CandidateSourceRepository
 from outbound.db.uow import UnitOfWorkFactory
-from outbound.domain.enums import MembershipRole, PlatformRole, WorkspaceKind
+from outbound.domain.enums import (
+    CandidateSourceKind,
+    MembershipRole,
+    PlatformRole,
+    WorkspaceKind,
+)
 from outbound.providers.adapters.transactional_email import LogEmail
 from outbound.providers.ports import CodeProfile, CodeRepo
+from outbound.services.admin import AdminService
+from outbound.services.documents import UNREADABLE
 from outbound.services.settings import NEEDS_SOURCES, TEMPLATE_FIELDS
 from outbound.services.workspaces import create_workspace
-from tests.api.conftest import ADMIN, HEADERS, Api, add_user, sign_in
+from tests.api.conftest import ADMIN, HEADERS, PASSWORD, Api, add_user, sign_in
 from tests.db.test_candidate_sources import SeekerLlm
-from tests.services.sample_files import docx
+from tests.services.sample_files import docx, docx_with_xml, docx_xml
 from tests.stages.fakes import FakeSearch
 
 JO = "jo@jobs.example"
@@ -390,3 +401,159 @@ def test_another_persons_sources_are_never_shown_and_never_changed(
     assert [a.status_code for a in answers] == [403, 403, 403, 403]
     assert kinds_in(jo.get(SOURCES)) == ["website"]
     assert rows(factory, seeker_ws) == ["website"]
+
+
+# ------------------------------------------------------------------ bad files
+
+
+def test_a_resume_over_5_mb_is_refused_with_the_size_and_saves_nothing(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str
+) -> None:
+    too_big = b"%PDF-" + b"0" * (5 * 1024 * 1024 + 1 - 5)
+    assert len(too_big) == 5 * 1024 * 1024 + 1
+    refused = upload(jo, "resume", too_big, "cv.pdf", PDF)
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "The file is larger than 5 MB."
+    assert rows(factory, seeker_ws) == []
+
+
+def test_a_file_of_exactly_5_mb_gets_past_the_size_check_to_be_judged_as_a_file(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str
+) -> None:
+    at_limit = b"%PDF-" + b"0" * (5 * 1024 * 1024 - 5)
+    refused = upload(jo, "resume", at_limit, "cv.pdf", PDF)
+    assert refused.status_code == 422
+    assert "5 MB" not in refused.json()["detail"]  # unreadable, not too big
+    assert rows(factory, seeker_ws) == []
+
+
+def test_a_docx_bomb_is_refused_over_the_api_and_saves_nothing(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str
+) -> None:
+    bomb = docx_with_xml(docx_xml("x", pad_to=30 * 1024 * 1024))
+    assert len(bomb) < 5 * 1024 * 1024
+    refused = upload(jo, "resume", bomb, "cv.docx")
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == UNREADABLE
+    assert rows(factory, seeker_ws) == []
+
+
+def test_a_file_that_is_not_a_document_is_refused_over_the_api(jo: Api) -> None:
+    refused = upload(jo, "resume", b"MZ\x90\x00 an executable", "cv.docx", DOCX)
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "Upload a PDF or a Word (.docx) file."
+
+
+def test_a_sellers_garbage_upload_is_a_409_not_a_422_because_nothing_is_parsed(api: Api) -> None:
+    refused = upload(
+        api, "resume", b"MZ\x90\x00 an executable", "cv.exe", "application/x-msdownload"
+    )
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "not_job_seeker"
+
+
+def test_an_upload_with_no_file_part_is_refused(jo: Api) -> None:
+    assert jo.post(f"{SOURCES}/resume/upload").status_code == 422
+
+
+# ------------------------------------------------------------------ two at once
+
+
+def signed_in_without_reraise(app: FastAPI, email: str, workspace_id: str) -> TestClient:
+    """A client that answers a 500 as a 500 instead of raising it into the test."""
+    client = TestClient(app, raise_server_exceptions=False)
+    login = client.post(
+        "/api/auth/login", json={"email": email, "password": PASSWORD}, headers=HEADERS
+    )
+    assert login.status_code == 200, login.text
+    client.headers["X-Workspace-Id"] = workspace_id
+    return client
+
+
+def test_two_saves_of_the_same_source_at_once_end_with_one_row_and_no_500(
+    app: FastAPI,
+    jo: Api,
+    seeker_ws: str,
+    factory: UnitOfWorkFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two clicks, or two tabs: both requests find nothing held and both insert. The barrier
+    forces that interleaving; whichever loses must still get a normal answer."""
+    barrier = threading.Barrier(2, timeout=10)
+    original = CandidateSourceRepository._find
+
+    def find_then_wait(self: CandidateSourceRepository, kind: CandidateSourceKind) -> Any:
+        found = original(self, kind)
+        if found is None:
+            with contextlib.suppress(threading.BrokenBarrierError):
+                barrier.wait()
+        return found
+
+    monkeypatch.setattr(CandidateSourceRepository, "_find", find_then_wait)
+    clients = [signed_in_without_reraise(app, JO, seeker_ws) for _ in range(2)]
+    statuses: list[int] = []
+
+    def save(client: TestClient) -> None:
+        answer = client.put(f"{SOURCES}/github", json={"url": "octocat"}, headers=HEADERS)
+        statuses.append(answer.status_code)
+
+    threads = [threading.Thread(target=save, args=(c,)) for c in clients]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+    assert len(statuses) == 2 and all(s < 500 for s in statuses), statuses
+    assert rows(factory, seeker_ws) == ["github"]
+
+
+# ------------------------------------------------------------------ deleting a customer
+
+
+def test_deleting_a_customer_removes_its_sources_and_only_its_own(
+    app: FastAPI,
+    jo: Api,
+    seeker_ws: str,
+    factory: UnitOfWorkFactory,
+    platform: PlatformUnitOfWorkFactory,
+) -> None:
+    add_user(app, STAFF, platform_role=PlatformRole.ADMIN)
+    staff = sign_in(app, STAFF)
+    jo.put(f"{SOURCES}/website", json={"url": "example.com"})
+    upload(jo, "resume", docx([RESUME_TEXT]), "cv.docx")
+    bo_ws = create_workspace(factory, platform, "Bo Jobs", kind=WorkspaceKind.JOB_SEEKER).id
+    add_user(app, BO, bo_ws, MembershipRole.ADMIN)
+    bo = sign_in(app, BO, bo_ws)
+    upload(bo, "resume", docx(["Bo's résumé"]), "cv.docx")
+    assert sorted(rows(factory, seeker_ws)) == ["resume", "website"]
+
+    name = staff.get(f"/api/admin/customers/{seeker_ws}").json()["row"]["name"]
+    scheduled = staff.post(f"/api/admin/customers/{seeker_ws}/delete", json={"confirm": name})
+    assert scheduled.status_code == 200, scheduled.text
+    assert sorted(rows(factory, seeker_ws)) == [
+        "resume",
+        "website",
+    ]  # kept through the grace period
+
+    admin: AdminService = app.state.admin
+    assert admin.purge_due() == []  # not due yet
+    assert sorted(rows(factory, seeker_ws)) == ["resume", "website"]
+    later = datetime.now(UTC) + timedelta(days=31)
+    admin._now = lambda: later
+    assert admin.purge_due() == [seeker_ws]
+
+    assert rows(factory, seeker_ws) == []
+    assert rows(factory, bo_ws) == ["resume"]  # another person's are untouched
+
+
+def test_deleting_now_removes_the_sources_at_once(
+    app: FastAPI, jo: Api, seeker_ws: str, factory: UnitOfWorkFactory
+) -> None:
+    add_user(app, STAFF, platform_role=PlatformRole.ADMIN)
+    staff = sign_in(app, STAFF)
+    upload(jo, "resume", docx([RESUME_TEXT]), "cv.docx")
+    name = staff.get(f"/api/admin/customers/{seeker_ws}").json()["row"]["name"]
+    done = staff.post(
+        f"/api/admin/customers/{seeker_ws}/delete", json={"confirm": name, "now": True}
+    )
+    assert done.status_code == 200, done.text
+    assert rows(factory, seeker_ws) == []

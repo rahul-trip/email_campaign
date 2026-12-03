@@ -100,7 +100,7 @@ function Frame({ children }: { children: ReactNode }) {
       ? [{ key: "rules", tone: "error" as const, node: <>Country rules are switched off for this workspace: no lead is held or blocked by its country. The do-not-contact list still applies. <Link to="/compliance" className="font-semibold underline">Switch them back on</Link>.</> }]
       : []),
     ...(unconfirmed
-      ? [{ key: "unconfirmed", tone: "attention" as const, node: <>Your sender profile is not confirmed, so no emails are written yet. <Link to="/settings" className="font-semibold underline">Review and confirm it</Link>.</> }]
+      ? [{ key: "unconfirmed", tone: "attention" as const, node: current.workspace.kind === "job_seeker" ? <>Your profile is not confirmed, so no notes are written yet. <Link to="/settings" search={{ tab: "profile" }} className="font-semibold underline">Check and confirm it</Link>.</> : <>Your sender profile is not confirmed, so no emails are written yet. <Link to="/settings" className="font-semibold underline">Review and confirm it</Link>.</> }]
       : []),
   ].sort((a, b) => Number(b.tone === "error") - Number(a.tone === "error"));
 

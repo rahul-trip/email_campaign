@@ -11,6 +11,7 @@ import { ApiProblem, client, ok } from "../api/client";
 import { Button, Callout, Checkbox, Field, Input, Problem } from "../ui/core";
 import { ConnectGuide, FIRST_QUESTIONS, type ChatApp } from "../ui/ConnectGuide";
 import { cx } from "../lib/cx";
+import { SEEKER_STEPS } from "../lib/seeker";
 import type { Kind } from "../lib/words";
 import { Guide } from "../ui/Guide";
 import { go, homeFor, inWorkspace, rememberWorkspace, useMe, type Me } from "./session";
@@ -39,8 +40,27 @@ export function PublicApp() {
 
 // ------------------------------------------------------------------ frame
 
+/** What the side panel says: one line, then three points. */
+type Side = { line: string; points: [string, string][] };
+const SELLER_SIDE: Side = {
+  line: "The companies, the person, the first email. You approve.",
+  points: [
+    ["Find companies that fit your brief", "Discovery looks about four times a day and keeps only the ones that pass."],
+    ["Every address checked before it is used", "Catch-all domains wait until they are proven."],
+    ["You approve every email", "Approved emails land in your Drafts; you press send."],
+  ],
+};
+const SEEKER_SIDE: Side = {
+  line: "The companies, the right person, a short note. You send it.",
+  points: [
+    ["Find companies that fit you", "Outbound looks for companies that match the roles, places and stack you choose."],
+    ["Reach the right person", "It finds their work address and checks it before any note uses it."],
+    ["You check every note", "Approved notes are saved as drafts in your own mailbox. You press send."],
+  ],
+};
+
 /** `wide` is for a page that grows as it is filled in: it starts at the top and the side text stays in view. */
-function Frame({ title, subtitle, wide, children }: { title: string; subtitle?: ReactNode; wide?: boolean; children: ReactNode }) {
+function Frame({ title, subtitle, wide, side = SELLER_SIDE, children }: { title: string; subtitle?: ReactNode; wide?: boolean; side?: Side; children: ReactNode }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <main className={cx("flex justify-center px-5 py-12", wide ? "items-start" : "items-center")}>
@@ -58,12 +78,8 @@ function Frame({ title, subtitle, wide, children }: { title: string; subtitle?: 
         <div className="aurora" />
         <div className="grain absolute inset-0" />
         <div className={cx("flex flex-col justify-center gap-4 px-16", wide ? "sticky top-0 h-screen" : "relative h-full")}>
-          <p className="max-w-[24ch] text-display font-semibold text-ink">The companies, the person, the first email. You approve.</p>
-          {[
-            ["Find companies that fit your brief", "Discovery looks about four times a day and keeps only the ones that pass."],
-            ["Every address checked before it is used", "Catch-all domains wait until they are proven."],
-            ["You approve every email", "Approved emails land in your Drafts; you press send."],
-          ].map(([head, body], i) => (
+          <p className="max-w-[24ch] text-display font-semibold text-ink">{side.line}</p>
+          {side.points.map(([head, body], i) => (
             <div key={head} className="glass max-w-md animate-rise rounded-2xl border border-line p-5 shadow-2" style={{ animationDelay: `${150 + i * 120}ms` }}>
               <div className="text-heading font-semibold text-ink">{head}</div>
               <div className="mt-1 text-body text-muted">{body}</div>
@@ -639,8 +655,9 @@ function Workspaces({ me }: { me: Me }) {
   const signOut = useMutation({ mutationFn: () => client.POST("/api/auth/logout"), onSuccess: () => go("/sign-in") });
   const staff = me.user.platform_role === "superadmin";
   const none = me.workspaces.length === 0;
+  const [kind, setKind] = useState<Kind | null>(null); // nobody is put in a kind they did not pick
   return (
-    <Frame wide={!me.needs_new_workspace} title={none ? "Get started" : "Choose a workspace"} subtitle={`Signed in as ${me.user.email}.`}>
+    <Frame side={kind === "job_seeker" ? SEEKER_SIDE : undefined} wide={!me.needs_new_workspace} title={none ? "Get started" : "Choose a workspace"} subtitle={`Signed in as ${me.user.email}.`}>
       <div className="space-y-5">
         {!none && (
           <ul className="divide-y divide-line rounded-lg border border-line">
@@ -657,7 +674,7 @@ function Workspaces({ me }: { me: Me }) {
             ))}
           </ul>
         )}
-        <GetStarted none={none} askStaff={me.needs_new_workspace ?? false} />
+        <GetStarted none={none} askStaff={me.needs_new_workspace ?? false} kind={kind} onKind={setKind} />
         {me.user.platform_role && (
           <a href="/admin" className="flex h-9 w-full items-center justify-center rounded-lg border border-line-strong text-body font-semibold hover:bg-surface-2">
             Admin console
@@ -767,8 +784,6 @@ function KindChoice({ value, onChange }: { value: Kind | null; onChange: (kind: 
   );
 }
 
-/** The job seeker's setup, in order. This page is the first step. */
-const SEEKER_STEPS = ["Your workspace", "About you", "Your profile", "What you want", "First companies", "Mailbox"];
 const SEEKER_VALUE = [
   "Outbound finds companies that fit you, and the work address of the right person there.",
   "It writes a short note to that person, with a proof-of-work page. You check both.",
@@ -776,10 +791,9 @@ const SEEKER_VALUE = [
 ];
 
 /** Make a workspace (and be its admin), or ask to join one with the code its team shares. */
-function GetStarted({ none, askStaff }: { none: boolean; askStaff: boolean }) {
+function GetStarted({ none, askStaff, kind, onKind }: { none: boolean; askStaff: boolean; kind: Kind | null; onKind: (kind: Kind) => void }) {
   const [name, setName] = useState("");
   const [website, setWebsite] = useState("");
-  const [kind, setKind] = useState<Kind | null>(null); // nobody is put in a kind they did not pick
   const seeker = kind === "job_seeker";
   const problem = useId();
   const [code, setCode] = useState("");
@@ -828,7 +842,7 @@ function GetStarted({ none, askStaff }: { none: boolean; askStaff: boolean }) {
         <KindChoice
           value={kind}
           onChange={(chosen) => {
-            setKind(chosen);
+            onKind(chosen);
             create.reset();
           }}
         />
