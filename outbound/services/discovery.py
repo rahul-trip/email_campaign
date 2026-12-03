@@ -37,6 +37,7 @@ from outbound.domain.discovery import (
     YIELD_DAYS,
     article_queries,
     clean,
+    cover_regions,
     name_key,
     plan_sources,
     search_terms,
@@ -212,7 +213,13 @@ def plan_queries(
             PlannedQuery(q, "from the brief")
             for q in article_queries(brief, used=taken, limit=count - len(planned))
         ]
-    return planned
+    # Every region of the brief gets a search aimed at it (a US and India brief never searches
+    # the US alone): a list search per missing region takes the place of a later one.
+    angles = {p.q: p.angle for p in planned}
+    covered = cover_regions(brief, [p.q for p in planned], used=used, limit=count)
+    return [
+        PlannedQuery(q, angles.get(q, "a list for one of the brief's regions")) for q in covered
+    ]
 
 
 def _planned(raw: Iterable[object], *, used: Sequence[str], limit: int) -> list[PlannedQuery]:

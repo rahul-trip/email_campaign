@@ -9,9 +9,13 @@ from outbound.domain.discovery import (
     ARTICLES,
     CH,
     EXA,
+    TECHEU,
     YC,
     SourceYield,
+    aims_at,
     article_queries,
+    cover_regions,
+    is_europe,
     name_key,
     plan_sources,
     search_terms,
@@ -153,6 +157,66 @@ def test_a_companys_own_website_is_taken_from_the_page_that_names_it_only_when_c
     name: str, links: list[tuple[str, str]], expected: str | None
 ) -> None:
     assert website_from_links(name, PAGE, links) == expected
+
+
+EVERY = {YC, TECHEU, CH, EXA, ARTICLES}
+
+
+def _startups(*regions: str) -> Brief:
+    return Brief.from_json(
+        {"company_type": "startup", "keywords": ["fintech"], "regions": list(regions)}
+    )
+
+
+def test_the_european_index_is_asked_only_when_the_brief_takes_in_europe() -> None:
+    assert plan_sources(_startups("US", "India"), available=EVERY) == [YC, EXA, ARTICLES]
+    assert plan_sources(_startups("Europe"), available=EVERY) == [YC, TECHEU, EXA, ARTICLES]
+    assert TECHEU in plan_sources(_startups("US", "Germany"), available=EVERY)
+    assert TECHEU in plan_sources(_startups("the UK"), available=EVERY)  # Tech.eu covers the UK
+    assert TECHEU in plan_sources(_startups("Nordics"), available=EVERY)
+    assert TECHEU not in plan_sources(_startups(), available=EVERY)  # nowhere said
+    sme = Brief.from_json({"company_type": "sme", "regions": ["Europe"]})
+    assert TECHEU not in plan_sources(sme, available=EVERY)  # a start-up index
+
+
+def test_europe_is_recognised_by_its_name_parts_and_countries() -> None:
+    assert is_europe(["EU"]) and is_europe(["the Netherlands"]) and is_europe(["DACH"])
+    assert is_europe(["Scotland"]) and not is_europe(["US", "India", "Singapore"])
+
+
+def test_every_region_of_the_brief_gets_a_list_search_aimed_at_it() -> None:
+    brief = _startups("US", "India")
+    queries = article_queries(brief, used=[], limit=10)
+    assert "Indian fintech start-ups list" in queries
+    assert "US fintech start-ups list" in queries
+    europe = article_queries(_startups("US", "Europe"), used=[], limit=10)
+    assert "European fintech start-ups list" in europe
+
+
+def test_a_search_names_a_region_by_its_name_adjective_or_a_main_city() -> None:
+    assert aims_at("Bengaluru fintech start-ups", "India")
+    assert aims_at("Indian SaaS list", "India") and aims_at("fintech in the U.S.", "USA")
+    assert aims_at("European climate tech", "EU") and aims_at("British fintech", "UK")
+    assert not aims_at("Russian fintech", "US")  # "us" only as a whole word
+
+
+def test_regions_no_planned_search_aims_at_take_the_place_of_later_searches() -> None:
+    brief = _startups("US", "India")
+    planned = ["fintech startups in the US", "top fintech companies"]
+    assert cover_regions(brief, planned, used=[], limit=2) == [
+        "fintech startups in the US",
+        "Indian fintech start-ups list",
+    ]
+    # The only search aimed at the US is kept; one aimed at nowhere goes first.
+    assert cover_regions(brief, ["top fintech", "US fintech"], used=[], limit=2) == [
+        "US fintech",
+        "Indian fintech start-ups list",
+    ]
+    covered = ["US fintech", "Mumbai fintech"]
+    assert cover_regions(brief, covered, used=[], limit=2) == covered
+    # A list already run is not run again: the next run keeps the model's searches.
+    used = ["Indian fintech start-ups list"]
+    assert cover_regions(brief, planned, used=used, limit=2) == planned
 
 
 def test_a_directory_is_searched_for_the_brief_keywords_when_it_has_any() -> None:

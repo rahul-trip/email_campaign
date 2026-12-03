@@ -17,6 +17,7 @@ Every outside system Outbound depends on: what it is for, how it is reached, wha
 | Tavily | Search, page extraction, discovery, LinkedIn-title search | `SearchProvider` | — (always Tavily) | `TAVILY_API_KEY` | `search`, `extract` (30 days) | Works, including `site:` search and extract | [tavily](tavily.md) |
 | Exa | Company search and lookalikes for discovery | `LeadSource` | — | `EXA_API_KEY` (optional) | `find` (30 days) | Not live-checked | [exa](exa.md) |
 | Y Combinator directory | Start-up directory for discovery (public yc-oss mirror) | `LeadSource` | — (always on) | none | the directory in memory for a day; `find` (30 days) | Not yet | [yc-directory](yc-directory.md) |
+| Tech.eu Funding Explorer | European start-up index for discovery (recent funding rounds, CC BY 4.0) | `LeadSource` | — (always on; Europe briefs) | none | `find` (30 days) | Not yet | [techeu](techeu.md) |
 | Hunter | Finder and verifier | `EmailFinder`, `EmailVerifier` | `hunter` | `HUNTER_API_KEY` | `find`, `verify` (90 days) | Verifier works | [hunter](hunter.md) |
 | ZeroBounce | Finder and verifier | `EmailFinder`, `EmailVerifier` | `zerobounce` | `ZEROBOUNCE_API_KEY` | `find`, `verify` (90 days) | Verifier works | [zerobounce](zerobounce.md) |
 | Anymail Finder | Finder (pay per valid address) | `EmailFinder` | `anymailfinder` | `ANYMAILFINDER_API_KEY` | `find` (90 days) | Built from docs; not checked live | [anymailfinder](anymailfinder.md) |

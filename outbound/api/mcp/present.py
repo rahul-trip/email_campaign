@@ -400,6 +400,7 @@ VERDICTS = {
 
 SOURCES = {
     "yc_directory": "Y Combinator directory",
+    "techeu": "Tech.eu Funding Explorer",
     "companies_house": "Companies House",
     "exa": "Company search",
     "articles": "Lists and articles",
@@ -916,6 +917,7 @@ PROVIDERS = {
     "exa": "Company search",
     "companies_house": "Companies House",
     "yc_directory": "Y Combinator directory",
+    "techeu": "Tech.eu Funding Explorer",
     "directory": "Verified lead directory (free)",
     "zerobounce": "Email finder and checker",
     "openai_compatible": "AI research and writing",

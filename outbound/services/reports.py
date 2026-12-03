@@ -8,11 +8,12 @@ from datetime import datetime, timedelta
 from outbound.db.repositories.reports import DayRow, LeadSummary
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
-from outbound.domain.brief import Brief
+from outbound.domain.brief import Brief, CompanyType
 from outbound.domain.discovery import (
     CH,
     SOURCE_ORDER,
     STARTUP_SOURCES,
+    TECHEU,
     YIELD_DAYS,
     SourceYield,
     plan_sources,
@@ -303,7 +304,10 @@ class ReportService:
         for name in SOURCE_ORDER:
             if name not in order:
                 why = (
-                    "only for a brief that looks for start-ups"
+                    "only for a brief whose regions include Europe or a European country"
+                    if name == TECHEU
+                    and brief.company_type in {CompanyType.STARTUP, CompanyType.ANY}
+                    else "only for a brief that looks for start-ups"
                     if name in STARTUP_SOURCES
                     else "only for a UK brief with industry (SIC) codes"
                     if name == CH

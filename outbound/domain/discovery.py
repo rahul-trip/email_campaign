@@ -59,15 +59,26 @@ def regions(profile: Mapping[str, Any]) -> list[str]:
 # --------------------------------------------------------------------------- sources
 
 YC = "yc_directory"  # the public Y Combinator company directory
+TECHEU = "techeu"  # the Tech.eu Funding Explorer: European start-ups by funding round
 CH = "companies_house"  # the UK register, searched by industry (SIC) code
 EXA = "exa"  # neural company search and lookalikes of example customers
 ARTICLES = "articles"  # lists, rankings and round-ups found by web search, read by a model
 # Structured indexes first: cheaper, and their data is cleaner.
-SOURCE_ORDER = (YC, CH, EXA, ARTICLES)
-STARTUP_SOURCES = frozenset({YC})
+SOURCE_ORDER = (YC, TECHEU, CH, EXA, ARTICLES)
+STARTUP_SOURCES = frozenset({YC, TECHEU})
 UK_PLACES = frozenset(
     {"uk", "gb", "united kingdom", "great britain", "britain", "england", "scotland", "wales",
      "northern ireland"}
+)  # fmt: skip
+# Europe as a brief may name it: the whole, its parts, and its countries (the UK among them).
+EUROPE_PLACES = UK_PLACES | frozenset(
+    {"europe", "eu", "european union", "emea", "nordics", "nordic", "scandinavia", "dach",
+     "benelux", "baltics", "cee", "central europe", "eastern europe", "western europe",
+     "northern europe", "southern europe", "austria", "belgium", "bulgaria", "croatia", "cyprus",
+     "czech republic", "czechia", "denmark", "estonia", "finland", "france", "germany", "greece",
+     "hungary", "iceland", "ireland", "italy", "latvia", "lithuania", "luxembourg", "malta",
+     "netherlands", "holland", "norway", "poland", "portugal", "romania", "serbia", "slovakia",
+     "slovenia", "spain", "sweden", "switzerland", "ukraine"}
 )  # fmt: skip
 # A lead past the fit gate, whatever became of it after.
 QUALIFIED = frozenset(
@@ -93,8 +104,17 @@ class SourceYield:
         return self.qualified / self.found if self.found else 0.0
 
 
+def _place(place: str) -> str:
+    return re.sub(r"^the ", "", place.strip().lower())
+
+
 def is_uk(places: Iterable[str]) -> bool:
-    return any(re.sub(r"^the ", "", p.strip().lower()) in UK_PLACES for p in places)
+    return any(_place(p) in UK_PLACES for p in places)
+
+
+def is_europe(places: Iterable[str]) -> bool:
+    """Whether a brief's regions take in Europe or a European country (the UK included)."""
+    return any(_place(p) in EUROPE_PLACES for p in places)
 
 
 def _rates(yields: Mapping[str, SourceYield]) -> dict[str, float]:
@@ -112,6 +132,8 @@ def plan_sources(
         usable -= STARTUP_SOURCES
     if not (brief.industry_codes and is_uk(brief.regions)):
         usable.discard(CH)
+    if not is_europe(brief.regions):
+        usable.discard(TECHEU)  # it lists European companies only
     order = [source for source in SOURCE_ORDER if source in usable]
     rates = _rates(yields or {})
     if not rates:
@@ -176,7 +198,94 @@ def article_queries(brief: Brief, *, used: Iterable[str], limit: int) -> list[st
         for kind in kinds
     ]
     lists = [f"{hint} {keyword} {kinds[0]}" for hint in brief.source_hints for keyword in keywords]
-    return clean([*plain, *lists], used=used, limit=limit)
+    regional = [region_query(brief, place) for place in brief.regions]
+    return clean([*plain, *regional, *lists], used=used, limit=limit)
+
+
+# What a brief may call a place, and the words that aim a search there: its adjective and main
+# cities, so "Bengaluru SaaS start-ups" counts as a search aimed at India.
+_PLACE_ALIASES = {
+    "us": "us", "usa": "us", "u.s.": "us", "u.s.a.": "us", "united states": "us",
+    "united states of america": "us", "america": "us", "india": "india", "bharat": "india",
+    "europe": "europe", "eu": "europe", "european union": "europe",
+    **dict.fromkeys(UK_PLACES, "uk"),
+}  # fmt: skip
+_PLACE_WORDS = {
+    "us": ("us", "usa", "u.s.", "united states", "america", "american", "silicon valley",
+           "new york", "san francisco"),
+    "uk": ("uk", "united kingdom", "britain", "british", "england", "english", "london",
+           "scotland", "scottish", "wales", "welsh"),
+    "india": ("india", "indian", "bengaluru", "bangalore", "mumbai", "delhi", "ncr", "gurugram",
+              "gurgaon", "noida", "hyderabad", "pune", "chennai"),
+    "europe": ("europe", "european", "eu"),
+}  # fmt: skip
+_ADJECTIVES = {
+    "india": "Indian", "europe": "European", "us": "US", "uk": "UK", "germany": "German",
+    "france": "French", "spain": "Spanish", "italy": "Italian", "netherlands": "Dutch",
+    "sweden": "Swedish", "norway": "Norwegian", "denmark": "Danish", "finland": "Finnish",
+    "poland": "Polish", "ireland": "Irish", "switzerland": "Swiss", "austria": "Austrian",
+    "portugal": "Portuguese", "belgium": "Belgian", "canada": "Canadian",
+    "australia": "Australian", "singapore": "Singaporean", "japan": "Japanese",
+}  # fmt: skip
+
+
+def _place_key(region: str) -> str:
+    name = _place(region)
+    return _PLACE_ALIASES.get(name, name)
+
+
+def aims_at(query: str, region: str) -> bool:
+    """Whether a search names the region, by its name, its adjective or a main city."""
+    key = _place_key(region)
+    words = {_place(region), key, *_PLACE_WORDS.get(key, ())}
+    if key in _ADJECTIVES:
+        words.add(_ADJECTIVES[key].lower())
+    text = f" {' '.join(re.findall(r'[a-z0-9.]+', query.lower()))} "
+    return any(f" {w} " in text or f" {w.rstrip('.')} " in text for w in words if w)
+
+
+def region_query(brief: Brief, region: str) -> str:
+    """A search for a list of the wanted companies in one region ("Indian fintech start-ups
+    list"), so a brief for the US and India looks for Indian lists too."""
+    key = _place_key(region)
+    place = _ADJECTIVES.get(key) or region.strip()
+    keyword = next(iter(brief.keywords or brief.segments), "")
+    kind = (brief.segments[0] if brief.keywords and brief.segments else "") or (
+        "start-ups" if brief.company_type is CompanyType.STARTUP else "companies"
+    )
+    return " ".join(f"{place} {keyword} {kind} list".split())
+
+
+def uncovered_regions(brief: Brief, queries: Iterable[str]) -> list[str]:
+    """The brief's regions that none of the searches aims at, in the brief's order."""
+    planned = list(queries)
+    return [r for r in brief.regions if not any(aims_at(q, r) for q in planned)]
+
+
+def cover_regions(
+    brief: Brief, queries: Iterable[str], *, used: Iterable[str], limit: int
+) -> list[str]:
+    """The searches, changed so every region of the brief has one aimed at it while there is
+    room: a list search for each region none names (``region_query``) takes the place of the
+    last search that is not alone in aiming at a region of its own."""
+    planned = list(queries)
+    missing = clean(
+        [region_query(brief, r) for r in uncovered_regions(brief, planned)],
+        used=[*used, *planned],
+        limit=limit,
+    )
+    if not missing:
+        return planned[:limit]
+    kept = list(planned)
+    for query in reversed(planned):
+        if len(kept) + len(missing) <= limit:
+            break
+        others = [q for q in (*kept, *missing) if q != query]
+        if not [
+            r for r in brief.regions if aims_at(query, r) and not any(aims_at(o, r) for o in others)
+        ]:
+            kept.remove(query)
+    return [*kept[: max(0, limit - len(missing))], *missing]
 
 
 _SUFFIXES = re.compile(

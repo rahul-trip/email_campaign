@@ -78,7 +78,7 @@ Branches `phase-6/discovery-brief` (migration 0018), `phase-6/discovery-sources`
 
 Built:
 - **The brief.** Each campaign has an editable ideal-customer brief (`campaigns.icp_brief`). A model drafts it from the campaign and the sender profile, and the operator edits it on the Campaigns page under **Who we look for**.
-- **Sources.** Discovery looks in the Y Combinator directory (a public mirror, free) when the brief is after start-ups. It also searches for pages that list many companies like the wanted ones and reads them with a model.
+- **Sources.** Discovery looks in the Y Combinator directory (a public mirror, free) when the brief is after start-ups, and (branch `phase-6/startup-indexes`) in the Tech.eu Funding Explorer (free, CC BY 4.0) when the brief also takes in Europe; India briefs match YC companies in India's start-up cities, and every brief region gets a list search aimed at it. Tech.eu is not live-checked ([R-64](../technical/tech-debt-and-risks.md)). It also searches for pages that list many companies like the wanted ones and reads them with a model.
 - **Screening.** Everything found is merged, screened against the brief in batches, and only fits become leads. Every company is kept with its verdict (`discovery_candidates`) and shown on the run's page, and **Make a lead** promotes one.
 - **Qualification** (`phase-6/discovery-qualification`). Research judges each lead against the brief criterion by criterion, with evidence and source, why now and risks; the score is computed in code (`outbound/domain/qualification.py`) and the breakdown is shown on the lead page. A discovered lead whose own site meets a disqualifier stops after the site read.
 
