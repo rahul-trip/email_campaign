@@ -7988,6 +7988,271 @@
         "title": "PromoteIn",
         "type": "object"
       },
+      "ProofContentOut": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "done": {
+            "items": {
+              "$ref": "#/components/schemas/ProofDoneOut"
+            },
+            "title": "Done",
+            "type": "array"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/ProofFactOut"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "facts_hidden": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Facts Hidden",
+            "type": "array"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/ProofLinkOut"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "noticed": {
+            "title": "Noticed",
+            "type": "string"
+          },
+          "person": {
+            "title": "Person",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person",
+          "headline",
+          "company",
+          "noticed",
+          "done",
+          "facts",
+          "links",
+          "facts_hidden"
+        ],
+        "title": "ProofContentOut",
+        "type": "object"
+      },
+      "ProofDoneEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 1000,
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "title",
+          "text"
+        ],
+        "title": "ProofDoneEdit",
+        "type": "object"
+      },
+      "ProofDoneOut": {
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text"
+        ],
+        "title": "ProofDoneOut",
+        "type": "object"
+      },
+      "ProofFactOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ],
+        "title": "ProofFactOut",
+        "type": "object"
+      },
+      "ProofLinkOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "ProofLinkOut",
+        "type": "object"
+      },
+      "ProofPageEditIn": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "items": {
+              "$ref": "#/components/schemas/ProofDoneEdit"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Done",
+            "type": "array"
+          },
+          "facts_hidden": {
+            "items": {
+              "maxLength": 10000,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Facts Hidden",
+            "type": "array"
+          },
+          "noticed": {
+            "maxLength": 2000,
+            "title": "Noticed",
+            "type": "string"
+          },
+          "row_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Version"
+          }
+        },
+        "required": [
+          "noticed",
+          "done"
+        ],
+        "title": "ProofPageEditIn",
+        "type": "object"
+      },
+      "ProofPageOut": {
+        "description": "A job seeker's public page for a company. ``address`` is where it is (or will be) public;\nit is empty when the app has no https address, and then the note has no link.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "content": {
+            "$ref": "#/components/schemas/ProofContentOut"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "row_version": {
+            "title": "Row Version",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "published",
+              "withdrawn"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "views": {
+            "default": 0,
+            "title": "Views",
+            "type": "integer"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          }
+        },
+        "required": [
+          "state",
+          "content",
+          "row_version"
+        ],
+        "title": "ProofPageOut",
+        "type": "object"
+      },
       "Provenance": {
         "enum": [
           "operator_given",
@@ -8412,6 +8677,16 @@
           },
           "message": {
             "$ref": "#/components/schemas/MessageOut"
+          },
+          "proof_page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofPageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "skips": {
             "default": [],
@@ -16342,6 +16617,91 @@
         ]
       }
     },
+    "/api/companies/{company_id}/proof-page": {
+      "get": {
+        "operationId": "read_page_api_companies__company_id__proof_page_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Page",
+        "tags": [
+          "proof pages"
+        ]
+      }
+    },
+    "/api/companies/{company_id}/proof-page/withdraw": {
+      "post": {
+        "description": "Take the page down. Safe to repeat. Its address stops working and cannot come back.",
+        "operationId": "withdraw_page_api_companies__company_id__proof_page_withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Page",
+        "tags": [
+          "proof pages"
+        ]
+      }
+    },
     "/api/companies/{company_id}/release-hold": {
       "post": {
         "operationId": "release_hold_api_companies__company_id__release_hold_post",
@@ -19047,6 +19407,59 @@
           }
         },
         "summary": "Approve",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/review/{message_id}/page": {
+      "put": {
+        "description": "Edit the proof page beside a note that waits for review. Only the words: its links and\nfacts are built by the engine, and facts may be left out. 409 once the note is decided.",
+        "operationId": "edit_page_api_review__message_id__page_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProofPageEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Page",
         "tags": [
           "review"
         ]

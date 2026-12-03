@@ -1690,6 +1690,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{company_id}/proof-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Page */
+        get: operations["read_page_api_companies__company_id__proof_page_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{company_id}/proof-page/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Page
+         * @description Take the page down. Safe to repeat. Its address stops working and cannot come back.
+         */
+        post: operations["withdraw_page_api_companies__company_id__proof_page_withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{company_id}/release-hold": {
         parameters: {
             query?: never;
@@ -2805,6 +2842,27 @@ export interface paths {
         put?: never;
         /** Approve */
         post: operations["approve_api_review__message_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/{message_id}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Page
+         * @description Edit the proof page beside a note that waits for review. Only the words: its links and
+         *     facts are built by the engine, and facts may be left out. 409 once the note is decided.
+         */
+        put: operations["edit_page_api_review__message_id__page_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6209,6 +6267,93 @@ export interface components {
             /** Domain */
             domain?: string | null;
         };
+        /** ProofContentOut */
+        ProofContentOut: {
+            /** Company */
+            company: string;
+            /** Done */
+            done: components["schemas"]["ProofDoneOut"][];
+            /** Facts */
+            facts: components["schemas"]["ProofFactOut"][];
+            /** Facts Hidden */
+            facts_hidden: string[];
+            /** Headline */
+            headline: string;
+            /** Links */
+            links: components["schemas"]["ProofLinkOut"][];
+            /** Noticed */
+            noticed: string;
+            /** Person */
+            person: string;
+        };
+        /** ProofDoneEdit */
+        ProofDoneEdit: {
+            /** Index */
+            index: number;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** ProofDoneOut */
+        ProofDoneOut: {
+            source?: components["schemas"]["ProofLinkOut"] | null;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** ProofFactOut */
+        ProofFactOut: {
+            /** Key */
+            key: string;
+            /** Text */
+            text: string;
+        };
+        /** ProofLinkOut */
+        ProofLinkOut: {
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+        };
+        /** ProofPageEditIn */
+        ProofPageEditIn: {
+            /** Done */
+            done: components["schemas"]["ProofDoneEdit"][];
+            /** Facts Hidden */
+            facts_hidden?: string[];
+            /** Noticed */
+            noticed: string;
+            /** Row Version */
+            row_version?: number | null;
+        };
+        /**
+         * ProofPageOut
+         * @description A job seeker's public page for a company. ``address`` is where it is (or will be) public;
+         *     it is empty when the app has no https address, and then the note has no link.
+         */
+        ProofPageOut: {
+            /** Address */
+            address?: string | null;
+            content: components["schemas"]["ProofContentOut"];
+            /** Published At */
+            published_at?: string | null;
+            /** Row Version */
+            row_version: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "published" | "withdrawn";
+            /**
+             * Views
+             * @default 0
+             */
+            views?: number;
+            /** Withdrawn At */
+            withdrawn_at?: string | null;
+        };
         /**
          * Provenance
          * @enum {string}
@@ -6349,6 +6494,7 @@ export interface components {
             /** Flagged */
             flagged: boolean;
             message: components["schemas"]["MessageOut"];
+            proof_page?: components["schemas"]["ProofPageOut"] | null;
             /**
              * Skips
              * @default []
@@ -10577,6 +10723,68 @@ export interface operations {
             };
         };
     };
+    read_page_api_companies__company_id__proof_page_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_page_api_companies__company_id__proof_page_withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     release_hold_api_companies__company_id__release_hold_post: {
         parameters: {
             query?: never;
@@ -12477,6 +12685,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_page_api_review__message_id__page_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProofPageEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewItemOut"];
                 };
             };
             /** @description Validation Error */
