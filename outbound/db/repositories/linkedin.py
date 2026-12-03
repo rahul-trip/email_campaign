@@ -80,7 +80,8 @@ class LinkedInRepository(ScopedRepository):
                 LinkedInMessageRow.workspace_id == self._workspace_id,
                 LinkedInMessageRow.company_id == company_id,
             )
-            .order_by(LinkedInMessageRow.created_at, LinkedInMessageRow.id)
+            .join(ContactRow, ContactRow.id == LinkedInMessageRow.contact_id)
+            .order_by(ContactRow.rank, LinkedInMessageRow.created_at, LinkedInMessageRow.id)
         )
         return [snapshot(row, LinkedInMessage) for row in self._session.scalars(stmt)]
 
@@ -177,15 +178,28 @@ class LinkedInRepository(ScopedRepository):
             )
             or 0
         )
+        # The sort places whole companies; inside one company the engine's first choice
+        # (rank 1) comes first whatever the sort or direction. A company's newest message
+        # stands for "newest" and breaks ties, so companies are never interleaved.
         by = sort or ("fit" if state is LinkedInState.DRAFTED else "newest")
+        company_newest = (
+            func.max(LinkedInMessageRow.created_at)
+            .over(partition_by=LinkedInMessageRow.company_id)
+            .label("company_newest")
+        )
         column, natural = {
             "fit": (CompanyRow.fit_score, "desc"),
             "company": (func.lower(func.coalesce(CompanyRow.name, CompanyRow.domain)), "asc"),
-        }.get(by, (LinkedInMessageRow.created_at, "desc"))
+        }.get(by, (company_newest, "desc"))
         key = column.desc() if (direction or natural) == "desc" else column.asc()
-        order = [key.nulls_last(), LinkedInMessageRow.created_at.desc()]
+        order = [
+            key.nulls_last(),
+            company_newest.desc(),
+            LinkedInMessageRow.company_id,
+            ContactRow.rank,
+        ]
         stmt = (
-            select(LinkedInMessageRow, CompanyRow, ContactRow)
+            select(LinkedInMessageRow, CompanyRow, ContactRow, company_newest)
             .join(CompanyRow, CompanyRow.id == LinkedInMessageRow.company_id)
             .join(ContactRow, ContactRow.id == LinkedInMessageRow.contact_id)
             .where(*where, CompanyRow.workspace_id == self._workspace_id)
@@ -216,6 +230,6 @@ class LinkedInRepository(ScopedRepository):
                 company.country_code,
                 company.fit_reason,
             )
-            for message, company, contact in self._session.execute(stmt)
+            for message, company, contact, _ in self._session.execute(stmt)
         ]
         return rows, total
