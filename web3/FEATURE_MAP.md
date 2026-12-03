@@ -101,7 +101,8 @@ Admin console  /admin — Overview · Customers · Users · Plans · Settings ·
 ## Admin console → web3 home
 
 Overview; Customers (plan, access, status, overrides, grants, resume, dismiss request, members,
-mailbox reconnect); Users (disable/enable, sign out, delete, platform role); Plans (default,
+mailbox reconnect; *Getting started* card on the Overview tab: setup, first run and counts from
+`admin/customers/{id}/progress`, with a playbook message to copy, `docs/CUSTOMER_PLAYBOOK.md`); Users (disable/enable, sign out, delete, platform role); Plans (default,
 edit, credit rate; superadmins only); Settings; Vendors & keys (up to three keys, test, reveal,
 rollback, pause, cap in AI credits, LLM settings and model charges in AI credits); Lead directory (flags, history, entries, companies); Audit log + CSV; Invitations.
 web3 keeps the same eight pages under `/admin`, in the same visual system, with a distinct

@@ -290,6 +290,26 @@ export interface paths {
         patch: operations["change_plan_api_admin_customers__workspace_id__plan_patch"];
         trace?: never;
     };
+    "/api/admin/customers/{workspace_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer Progress
+         * @description How a new customer is getting on, for the console's Getting started card.
+         */
+        get: operations["customer_progress_api_admin_customers__workspace_id__progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers/{workspace_id}/restore": {
         parameters: {
             query?: never;
@@ -4248,6 +4268,43 @@ export interface components {
             /** Workspace Id */
             workspace_id: string;
         };
+        /**
+         * CustomerProgressOut
+         * @description How a new customer is getting on (staff only): counts and times, never lead content.
+         */
+        CustomerProgressOut: {
+            /** Approved */
+            approved: number;
+            /** Candidates */
+            candidates: number;
+            /** Created At */
+            created_at: string | null;
+            /** Credits Remaining Milli */
+            credits_remaining_milli: number | null;
+            /** First Run At */
+            first_run_at: string | null;
+            /** First Run Status */
+            first_run_status: string | null;
+            /** In Review */
+            in_review: number;
+            /** Last Active */
+            last_active: string | null;
+            /** Leads */
+            leads: number;
+            /** Setup Done */
+            setup_done: number;
+            /** Setup Total */
+            setup_total: number;
+            /** Slug */
+            slug: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "day0" | "day1" | "day3" | "day5";
+            /** Workspace Id */
+            workspace_id: string;
+        };
         /** CustomerRowOut */
         CustomerRowOut: {
             /**
@@ -7597,6 +7654,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    customer_progress_api_admin_customers__workspace_id__progress_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerProgressOut"];
                 };
             };
             /** @description Validation Error */

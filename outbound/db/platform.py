@@ -9,9 +9,10 @@ a workspace's own rows goes through that workspace's ``UnitOfWork``.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from types import TracebackType
-from typing import Self
+from typing import Any, Self
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -21,10 +22,15 @@ from outbound.db.crypto import Keyring
 from outbound.db.identity import AuditRepository
 from outbound.db.models import (
     CompanyRow,
+    DiscoveryCandidateRow,
+    EventRow,
     MailboxRow,
+    MembershipRow,
+    MessageRow,
     PlatformCredentialRow,
     ProviderCallRow,
     RunRow,
+    SessionRow,
     UsageEventRow,
     WorkspacePlanRow,
     WorkspaceRow,
@@ -37,6 +43,7 @@ from outbound.db.types import utcnow
 from outbound.domain.enums import (
     CallOutcome,
     MailboxStatus,
+    MessageState,
     RunStatus,
     UsageStep,
     WorkspaceStatus,
@@ -107,6 +114,23 @@ class SchedulerQueries:
             .distinct()
         )
         return list(self._session.scalars(stmt))
+
+
+# Every message a person approved, wherever it went next.
+_APPROVED = (MessageState.APPROVED, MessageState.DRAFTED, MessageState.SENT, MessageState.BOUNCED)
+
+
+@dataclass(frozen=True)
+class WorkspaceProgress:
+    """How far one workspace has got: counts and times only, never a lead's content."""
+
+    first_run_at: datetime | None  # when its first run started (or was queued)
+    first_run_status: RunStatus | None
+    candidates: int  # companies discovery found, kept or not
+    leads: int
+    in_review: int  # emails written and waiting for a person
+    approved: int  # emails a person approved, ever
+    last_active: datetime | None  # a member's last request, or the last thing that happened
 
 
 def _spend() -> ColumnElement[int]:
@@ -250,6 +274,47 @@ class AdminQueries:
     def lead_counts(self) -> dict[str, int]:
         stmt = select(CompanyRow.workspace_id, func.count()).group_by(CompanyRow.workspace_id)
         return {ws: int(n) for ws, n in self._session.execute(stmt)}
+
+    def progress(self, workspace_id: str) -> WorkspaceProgress:
+        """One workspace's first steps, for staff helping a new customer along."""
+        s = self._session
+
+        def count(column: Any, *where: ColumnElement[bool]) -> int:
+            return int(s.scalar(select(func.count()).select_from(column).where(*where)) or 0)
+
+        first = s.execute(
+            select(func.coalesce(RunRow.started_at, RunRow.created_at), RunRow.status)
+            .where(RunRow.workspace_id == workspace_id)
+            .order_by(RunRow.created_at, RunRow.id)
+            .limit(1)
+        ).first()
+        members = select(MembershipRow.user_id).where(MembershipRow.workspace_id == workspace_id)
+        seen = s.scalar(
+            select(func.max(SessionRow.last_seen_at)).where(SessionRow.user_id.in_(members))
+        )
+        happened = s.scalar(
+            select(func.max(EventRow.created_at)).where(EventRow.workspace_id == workspace_id)
+        )
+        times = [t for t in (seen, happened) if t is not None]
+        return WorkspaceProgress(
+            first_run_at=first[0] if first else None,
+            first_run_status=first[1] if first else None,
+            candidates=count(
+                DiscoveryCandidateRow, DiscoveryCandidateRow.workspace_id == workspace_id
+            ),
+            leads=count(CompanyRow, CompanyRow.workspace_id == workspace_id),
+            in_review=count(
+                MessageRow,
+                MessageRow.workspace_id == workspace_id,
+                MessageRow.state == MessageState.GENERATED,
+            ),
+            approved=count(
+                MessageRow,
+                MessageRow.workspace_id == workspace_id,
+                MessageRow.state.in_(_APPROVED),
+            ),
+            last_active=max(times) if times else None,
+        )
 
 
 class PlatformUnitOfWork:

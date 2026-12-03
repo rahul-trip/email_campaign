@@ -126,6 +126,7 @@ Behind `require_platform`, never a workspace permission — see [identity and ac
 |---|---|---|
 | `GET /api/admin/overview`, `/customers` | `ADMIN_READ` | Platform-wide figures (with `worker`: `alive`, `last_beat_at`, `threads`, `busy`, `overdue_ticks` as the worker last reported, and `queued` and `oldest_queued_seconds` read live); the customer list |
 | `GET /api/admin/customers/{workspace_id}` | `ADMIN_READ` | One customer's detail: plan, quota, members, mailboxes |
+| `GET /api/admin/customers/{workspace_id}/progress` | `ADMIN_READ` | `CustomerProgressOut`: how a new customer is getting on, counts and times only (setup done/total, first run, discovery candidates, leads, emails in review and approved, last active, AI credits left, playbook `stage` `day0`/`day1`/`day3`/`day5`); never a lead's content or a person's name |
 | `PATCH /api/admin/customers/{workspace_id}/plan`, `/status` | `ADMIN_WRITE` | Change a customer's plan or `WorkspaceStatus` |
 | `POST /api/admin/customers/{workspace_id}/access` | `ADMIN_WRITE` | Set `access_until` |
 | `PUT /api/admin/customers/{workspace_id}/overrides` | `ADMIN_WRITE` | Replace a customer's active `Override`s |

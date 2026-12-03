@@ -301,7 +301,7 @@ Modes are `manual`, `discovery` and `mixed`. Discovery also starts by itself: ev
 | Replies (Phase 4) | Inbound messages by category, suggested answers, export of positive replies |
 | Sign-in, invitations, onboarding (6b, 6c) | Public pages outside the app shell. A wizard: workspace details, company profile, sender identity, mailbox with DNS health, first campaign, first leads |
 | Settings (6c onward) | Sections: Account (profile, password, sessions) and Workspace (general, company profile, mailboxes and senders, deliverability, compliance, team, plan and usage, integrations, data and privacy) |
-| Admin console (6d) | `/admin` for platform roles: overview, customers (AI credits, grants, access, features, members, mailboxes, activity), users, plans and the credit rate (superadmins edit), vendors and keys with model charges, directory, settings, audit log. Customer use shows in AI credits, with what it cost the platform in dollars beside it for staff |
+| Admin console (6d) | `/admin` for platform roles: overview, customers (AI credits, grants, access, features, members, mailboxes, activity), users, plans and the credit rate (superadmins edit), vendors and keys with model charges, directory, settings, audit log. Customer use shows in AI credits, with what it cost the platform in dollars beside it for staff. A customer's *Getting started* card (2026-12-03) shows staff, as counts only, how a new customer is getting on and suggests a playbook message (`docs/CUSTOMER_PLAYBOOK.md`) to copy and send by hand; the app sends nothing |
 
 Rules:
 
