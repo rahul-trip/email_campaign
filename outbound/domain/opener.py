@@ -92,7 +92,19 @@ def retells(opener: str, *, company: str, own: Iterable[str], items: Iterable[st
     anything of the lead's own, and speaks neither of the lead nor to them."""
     if _TO_THEM.search(opener) or (names_in(opener) & names_in(company.title())):
         return False
-    said = _terms(opener)
-    theirs = max((len(said & _terms(item)) for item in items), default=0)
-    mine = max((len(said & _terms(text)) for text in own), default=0)
+    theirs, mine = _shared(opener, items), _shared(opener, own)
     return theirs >= MIN_SHARED and theirs > mine
+
+
+def tells_own_news(opener: str, *, own: Iterable[str], elsewhere: Iterable[str]) -> bool:
+    """Whether ``opener`` plainly tells something of the lead's own: it shares more words with one
+    of the lead's texts than with any outside one. A capitalised word the outside items also use
+    ("eight German batteries pooled through LAYR") then does not make it their news."""
+    mine = _shared(opener, own)
+    return mine >= MIN_SHARED and mine > _shared(opener, elsewhere)
+
+
+def _shared(opener: str, texts: Iterable[str]) -> int:
+    """The most words ``opener`` shares with any one of ``texts``."""
+    said = _terms(opener)
+    return max((len(said & _terms(text)) for text in texts), default=0)
