@@ -680,6 +680,8 @@ def test_each_type_of_document_is_accepted(name: str, data: bytes, mime: str, jo
         ("sheet.xlsx", b"PK\x03\x04 not a docx"),
         ("latin.txt", "café".encode("latin-1")),
     ],
+    # Fixed ids: the encrypted PDF is random bytes; parallel workers must collect the same names.
+    ids=lambda value: value if isinstance(value, str) else "data",
 )
 def test_a_bad_document_is_refused_and_saves_nothing(
     name: str, data: bytes, jo: Api, factory: UnitOfWorkFactory, seeker_ws: str

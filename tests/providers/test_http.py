@@ -59,7 +59,12 @@ def test_gives_up_after_attempts_on_5xx() -> None:
     assert info.value.retryable
 
 
-def test_429_raises_rate_limited_after_retries_and_reads_retry_after() -> None:
+def test_429_raises_rate_limited_after_retries_and_reads_retry_after(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The wait honours Retry-After (7 s); tenacity's sleep is replaced so nothing really sleeps.
+    slept: list[float] = []
+    monkeypatch.setattr("tenacity.nap.time.sleep", slept.append)
     calls: list[int] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -70,6 +75,7 @@ def test_429_raises_rate_limited_after_retries_and_reads_retry_after() -> None:
         make_client(handler, attempts=2).get_json("/x")
     assert len(calls) == 2
     assert info.value.retry_after == 7.0
+    assert slept == [7.0]
 
 
 @pytest.mark.parametrize("status", [401, 403])

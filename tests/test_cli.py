@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shutil
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -17,6 +19,38 @@ WORKBOOK = Path(__file__).parents[1] / "Quantra_Energy_Outbound_Campaign_Matrix.
 @pytest.fixture
 def url(tmp_path: Path) -> str:
     return f"sqlite:///{tmp_path / 'cli.db'}"
+
+
+_TEMPLATES: dict[str, Path] = {}
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _template_databases(tmp_path_factory: pytest.TempPathFactory) -> None:
+    """Migrate (and seed) one SQLite file per session; each test copies it instead of rebuilding.
+
+    The tests about `db upgrade`/`downgrade` and a database that was never set up still run
+    the real commands on an empty file.
+    """
+    folder = tmp_path_factory.mktemp("cli-templates")
+    for name in ("migrated", "seeded"):
+        path = folder / f"{name}.db"
+        url = f"sqlite:///{path}"
+        assert runner.invoke(app, ["db", "upgrade", "--database-url", url]).exit_code == 0
+        if name == "seeded":
+            assert runner.invoke(app, ["seed", "--database-url", url]).exit_code == 0
+        with sqlite3.connect(path) as connection:  # fold any write-ahead log into the one file
+            connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        connection.close()
+        _TEMPLATES[name] = path
+
+
+def _copy_template(name: str, url: str) -> None:
+    shutil.copyfile(_TEMPLATES[name], url.removeprefix("sqlite:///"))
+
+
+def migrated(url: str) -> None:
+    """The same database `db upgrade` builds, without running every migration again."""
+    _copy_template("migrated", url)
 
 
 def run(*args: str, url: str) -> tuple[int, str]:
@@ -48,7 +82,7 @@ def test_db_downgrade_steps_back_to_nothing(url: str) -> None:
 
 
 def test_seed_is_safe_to_repeat(url: str) -> None:
-    run("db", "upgrade", url=url)
+    migrated(url)
     code, first = run("seed", url=url)
     assert code == 0 and "created" in first and "11 country policies added" in first
     code, second = run("seed", url=url)
@@ -57,7 +91,7 @@ def test_seed_is_safe_to_repeat(url: str) -> None:
 
 @pytest.mark.skipif(not WORKBOOK.exists(), reason="the legacy workbook is not in this checkout")
 def test_importing_the_legacy_workbook_twice_changes_nothing(url: str) -> None:
-    run("db", "upgrade", url=url)
+    migrated(url)
     run("seed", url=url)
     code, first = run("import-legacy-xlsx", str(WORKBOOK), url=url)
     assert code == 0 and "10 imported, 0 already there, 0 rejected" in first
@@ -66,7 +100,7 @@ def test_importing_the_legacy_workbook_twice_changes_nothing(url: str) -> None:
 
 
 def test_importing_before_seeding_explains_what_to_do(url: str) -> None:
-    run("db", "upgrade", url=url)
+    migrated(url)
     code, out = run("import-legacy-xlsx", str(WORKBOOK), url=url)
     assert code == 1 and "outbound seed" in out
 
@@ -80,7 +114,7 @@ def test_importing_a_workbook_that_is_not_the_campaign_matrix_fails_cleanly(
     book.worksheets[0].append(["Company", "Person"])
     path = tmp_path / "other.xlsx"
     book.save(path)
-    run("db", "upgrade", url=url)
+    migrated(url)
     run("seed", url=url)
     code, out = run("import-legacy-xlsx", str(path), url=url)
     assert code == 1 and "Organization URL" in out
@@ -95,8 +129,7 @@ def test_a_missing_file_is_refused_by_the_argument_check(url: str) -> None:
 
 
 def seeded(url: str) -> None:
-    run("db", "upgrade", url=url)
-    run("seed", url=url)
+    _copy_template("seeded", url)
 
 
 def test_targets_add_creates_a_company_and_repeating_it_merges(url: str) -> None:
@@ -144,7 +177,7 @@ def test_confirming_an_unknown_row_is_a_clear_error(url: str) -> None:
 
 
 def test_targets_commands_need_a_seeded_workspace(url: str) -> None:
-    run("db", "upgrade", url=url)
+    migrated(url)
     code, out = run("targets", "add", "--website", "acme.com", url=url)
     assert code == 1 and "outbound seed" in out
 
@@ -243,7 +276,7 @@ def test_other_commands_say_the_same_instead_of_a_stack_trace(url: str) -> None:
 
 
 def test_a_set_up_database_without_the_workspace_says_to_seed(url: str) -> None:
-    assert run("db", "upgrade", url=url)[0] == 0
+    migrated(url)
     code, out = run("status", url=url)
     assert code == 1 and "outbound seed" in out
 
@@ -252,8 +285,7 @@ def test_a_set_up_database_without_the_workspace_says_to_seed(url: str) -> None:
 
 
 def _seeded_with_acme(url: str) -> None:
-    assert run("db", "upgrade", url=url)[0] == 0
-    assert run("seed", url=url)[0] == 0
+    seeded(url)
     assert run("targets", "add", "--website", "acme.com", "--country", "UK", url=url)[0] == 0
 
 

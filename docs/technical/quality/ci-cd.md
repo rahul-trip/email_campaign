@@ -55,6 +55,10 @@ Install once with `uv run pre-commit install`. All hooks are local and run throu
 | **Docker image builds and starts** (`image`) | `docker build --pull -t outbound:ci .`; `docker run --entrypoint outbound outbound:ci --help` | The image does not build, or the CLI does not start in it |
 | **Security scan** (`security`) | `gitleaks-action` over the whole history; `uv export --frozen` then `uvx pip-audit`; `npm audit --audit-level=high` for `web3` (the audits do not stop a deploy for now: R-34) | A secret anywhere in history; a known vulnerability (high or above for npm) |
 
+**Parallel tests.** CI runs pytest with `-n auto --dist loadfile` (pytest-xdist); locally it is opt-in: `uv run pytest -n 4 --dist loadfile` (about 80 s instead of 200 s), and `uv run --with pgserver python -m scripts.pg_tests tests -q -n 4 --dist loadfile` on Postgres. Each worker has its own database; on Postgres the two roles are made once under an advisory lock. A parametrized test must have the same ids each time it is collected: never random bytes. `uv run pytest --lf` reruns only what failed. A newer push to a pull request cancels the older run.
+
+**Token permissions.** Workflows get `contents: read`. Only the security job also has `pull-requests: read`, because gitleaks lists a pull request's commits; the deploy workflow's `checks` job has the same two, because a called workflow may not have more than its caller. Nothing may write.
+
 Playwright has two projects: `main` (the existing specs, port 8766) and `seeker` (`seeker-*.spec.ts`, port 8767), each with its own fake-vendor server and database. The second has an https `E2E_BASE_URL`, because a job seeker's notes link a page only then.
 
 **Triggers:** push to `main`, every pull request, a weekly schedule (Monday 06:00 UTC, so a new advisory shows before deploy day) and `workflow_call` (the deploy workflow reuses it).
