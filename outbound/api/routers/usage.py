@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 
 from outbound.api.deps import Services, Tenant, require, services
 from outbound.api.schemas import (
+    CreditGroupOut,
     CreditsOut,
     GrantOut,
     RequestCreditsIn,
@@ -55,6 +56,10 @@ def usage(svc: Svc) -> UsageOut:
         active_campaigns=quota.entitlements.active_campaigns,
         features=sorted(quota.entitlements.features),
         announcement=report.announcement,
+        breakdown=[
+            CreditGroupOut(group=g.group.value, credits_milli=g.credits_milli, leads=g.leads)
+            for g in report.breakdown
+        ],
     )  # fmt: skip
 
 

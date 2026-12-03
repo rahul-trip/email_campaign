@@ -8,7 +8,13 @@ from outbound.db.uow import UnitOfWork
 from outbound.domain.actors import SYSTEM
 from outbound.domain.brief import Brief
 from outbound.domain.entities import Contact
-from outbound.domain.enums import CompanyStatus, ContactSource, ContactStatus, LegalEntityType
+from outbound.domain.enums import (
+    CompanyStatus,
+    ContactSource,
+    ContactStatus,
+    LeadChargePart,
+    LegalEntityType,
+)
 from outbound.domain.names import display_name, same_person
 from outbound.domain.placement import Placement
 from outbound.domain.policies import OPERATOR_CHOSEN
@@ -82,6 +88,8 @@ class ResearchStage:
             reason="researched",
             company_updates=updates,
             write=write,
+            # A discovered lead its own site rules out stops after the site read: no charge.
+            charges=() if output.ruled_out_by_site else (LeadChargePart.RESEARCHED,),
         )
 
 

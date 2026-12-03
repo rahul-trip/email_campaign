@@ -84,7 +84,7 @@ The pre-call budget check for a resolver `submit` uses the price of `<resolver>:
 `outbound/config.py` (provisional until the Phase 0 bake-off, [R-09](../tech-debt-and-risks.md#r-09--p1--vendors-the-provider-chain-is-unproven-e5-d5)):
 
 ```text
-FINDER_CHAIN=hunter,zerobounce
+FINDER_CHAIN=hunter,icypeas
 VERIFIER=myemailverifier
 CATCH_ALL_RESOLVER=scrubby
 ```

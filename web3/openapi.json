@@ -483,6 +483,7 @@
                   "no_campaign",
                   "no_credits",
                   "run_in_progress",
+                  "recent_run",
                   "review_full",
                   "backlog",
                   "not_yet"
@@ -2127,6 +2128,35 @@
           "name"
         ],
         "title": "CreateWorkspaceIn",
+        "type": "object"
+      },
+      "CreditGroupOut": {
+        "description": "One line of \"Where your credits went\"; the lines add up to ``credits.used_milli``.",
+        "properties": {
+          "credits_milli": {
+            "title": "Credits Milli",
+            "type": "integer"
+          },
+          "group": {
+            "enum": [
+              "reached",
+              "researched",
+              "per_call"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group",
+          "credits_milli",
+          "leads"
+        ],
+        "title": "CreditGroupOut",
         "type": "object"
       },
       "CreditValueIn": {
@@ -8563,6 +8593,16 @@
             "title": "Kind",
             "type": "string"
           },
+          "leads_reached": {
+            "default": 0,
+            "title": "Leads Reached",
+            "type": "integer"
+          },
+          "leads_researched": {
+            "default": 0,
+            "title": "Leads Researched",
+            "type": "integer"
+          },
           "params": {
             "anyOf": [
               {
@@ -9917,6 +9957,14 @@
           "announcement": {
             "title": "Announcement",
             "type": "string"
+          },
+          "breakdown": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CreditGroupOut"
+            },
+            "title": "Breakdown",
+            "type": "array"
           },
           "credits": {
             "$ref": "#/components/schemas/CreditsOut"

@@ -21,7 +21,6 @@ from typing import Any
 
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
-from outbound.domain.credits import credits_for, llm_credits
 from outbound.domain.enums import CallOutcome
 from outbound.logging import get_logger
 from outbound.metering.budget import PLATFORM_CAP, BudgetPolicy, check_budget, next_month
@@ -195,19 +194,12 @@ class Meter:
         detail: dict[str, str] | None = None,
         tokens: tuple[str, int, int] | None = None,
     ) -> None:
-        """``tokens`` (model, input, output) marks a model call: it uses the model's charge in
-        AI credits when one is set."""
+        """Since ADR 0045 a call uses no AI credits (a customer pays per lead, ``lead_charges``):
+        the row keeps only what it cost the platform. ``tokens`` is accepted for the callers that
+        pass it and is not used."""
         scope = current_scope()
+        credits = 0
         with self._uow(self._workspace_id) as uow:
-            credits = 0
-            if cost or tokens:
-                # AI credits at the charges in force now, stamped on the row.
-                settings, _ = uow.platform_settings.get()
-                charge = settings.charge(tokens[0]) if tokens else None
-                if tokens and charge:
-                    credits = llm_credits(tokens[1], tokens[2], *charge)
-                else:
-                    credits = credits_for(cost, settings.credit_value_micro_usd)
             uow.calls.record(
                 provider=provider,
                 operation=operation,

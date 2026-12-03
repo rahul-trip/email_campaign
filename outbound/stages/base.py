@@ -16,7 +16,7 @@ from typing import Any, Protocol
 from outbound.db.repositories.companies import UNSET, Unset
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.entities import Campaign, Company, Workspace
-from outbound.domain.enums import CompanyStatus, FailureKind, HoldReason
+from outbound.domain.enums import CompanyStatus, FailureKind, HoldReason, LeadChargePart
 
 
 class StageFailure(Exception):
@@ -78,6 +78,9 @@ class StageResult:
     # Takes back an outside effect (such as a saved mailbox draft) if the database write above
     # does not happen, so the two cannot disagree.
     undo: Callable[[], None] | None = None
+    # Parts of the lead's flat price this result earns (ADR 0045). The runner charges each in
+    # the same transaction as the status change; a part the lead paid before costs nothing.
+    charges: tuple[LeadChargePart, ...] = ()
 
 
 class Stage(Protocol):

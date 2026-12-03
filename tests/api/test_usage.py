@@ -69,6 +69,31 @@ def test_usage_shows_the_plan_its_ai_credits_and_when_they_renew(api: Api, free:
     assert body["waiting_leads"] == {} and body["waiting_rows"] == 0
 
 
+def test_usage_says_where_the_credits_went_in_groups_that_add_up_to_used(
+    api: Api, free: Services
+) -> None:
+    from outbound.domain.enums import CompanySource, LeadChargePart
+
+    with free.container.uow(free.workspace_id) as uow:
+        reached = uow.companies.create(domain="reached.com", source=CompanySource.MANUAL)
+        researched = uow.companies.create(domain="researched.com", source=CompanySource.MANUAL)
+        uow.lead_charges.charge(reached.id, LeadChargePart.RESEARCHED)
+        uow.lead_charges.charge(reached.id, LeadChargePart.REACHED)
+        uow.lead_charges.charge(researched.id, LeadChargePart.RESEARCHED)
+        uow.calls.record(  # from before per-lead pricing
+            provider="hunter", operation="find", request_hash="h", outcome=CallOutcome.HIT,
+            cost_micro_usd=24_500, credits_milli=2_450,
+        )  # fmt: skip
+        uow.commit()
+    body = api.get("/api/usage").json()
+    assert body["breakdown"] == [
+        {"group": "reached", "credits_milli": 10_000, "leads": 1},
+        {"group": "researched", "credits_milli": 4_000, "leads": 1},
+        {"group": "per_call", "credits_milli": 2_450, "leads": 0},
+    ]
+    assert sum(g["credits_milli"] for g in body["breakdown"]) == body["credits"]["used_milli"]
+
+
 def test_a_lead_added_with_no_credits_left_waits_and_a_grant_resumes_it(
     api: Api, free: Services
 ) -> None:

@@ -10,6 +10,7 @@ role may only read the first three tables.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -21,6 +22,7 @@ from outbound.db.errors import ConcurrencyConflict, NotFound
 from outbound.db.models import (
     CreditGrantRow,
     EntitlementOverrideRow,
+    LeadChargeRow,
     PlatformSettingsRow,
     ProviderCallRow,
     UsageEventRow,
@@ -28,12 +30,39 @@ from outbound.db.models import (
 )
 from outbound.db.repositories.base import ScopedRepository
 from outbound.db.types import utcnow
+from outbound.domain.credits import CreditGroup
 from outbound.domain.entitlements import Grant, Override, PlanAssignment
-from outbound.domain.enums import UsageStep
+from outbound.domain.enums import LeadChargePart, UsageStep
 from outbound.domain.platform_settings import PlatformSettings, from_json, to_json
 
 SETTINGS_ID = "platform"
 WORKER_ID = "worker"  # a second row: the worker's heartbeat, apart from the versioned settings
+
+
+@dataclass(frozen=True)
+class CreditBreakdown:
+    group: CreditGroup
+    credits_milli: int
+    leads: int  # leads in the group (0 for per-call charges)
+
+
+def _call_credits(session: Session, workspace_id: str, start: datetime, end: datetime) -> int:
+    """Per-call credits in ``[start, end)``: only calls from before ADR 0045 carry any."""
+    stmt = select(func.coalesce(func.sum(ProviderCallRow.credits_milli), 0)).where(
+        ProviderCallRow.workspace_id == workspace_id,
+        ProviderCallRow.created_at >= start,
+        ProviderCallRow.created_at < end,
+    )
+    return int(session.scalar(stmt) or 0)
+
+
+def _credits_used(session: Session, workspace_id: str, start: datetime, end: datetime) -> int:
+    stmt = select(func.coalesce(func.sum(LeadChargeRow.credits_milli), 0)).where(
+        LeadChargeRow.workspace_id == workspace_id,
+        LeadChargeRow.created_at >= start,
+        LeadChargeRow.created_at < end,
+    )
+    return int(session.scalar(stmt) or 0) + _call_credits(session, workspace_id, start, end)
 
 
 def _assignment(row: WorkspacePlanRow) -> PlanAssignment:
@@ -138,13 +167,43 @@ class UsageRepository(ScopedRepository):
         return [_grant(r) for r in self._session.scalars(stmt)]
 
     def credits_used(self, start: datetime, end: datetime) -> int:
-        """AI credits (thousandths) this workspace's calls used in ``[start, end)``."""
-        stmt = select(func.coalesce(func.sum(ProviderCallRow.credits_milli), 0)).where(
-            ProviderCallRow.workspace_id == self._workspace_id,
-            ProviderCallRow.created_at >= start,
-            ProviderCallRow.created_at < end,
+        """AI credits (thousandths) this workspace used in ``[start, end)``: its leads' charges,
+        plus the per-call credits of calls made before ADR 0045."""
+        return _credits_used(self._session, self._workspace_id, start, end)
+
+    def credit_breakdown(self, start: datetime, end: datetime) -> list[CreditBreakdown]:
+        """Where ``credits_used`` for the same period went, in groups that add up to it exactly:
+        leads reached (their charges in the period), leads researched but not reached, and
+        earlier per-call charges. Groups with nothing are left out."""
+        stmt = select(
+            LeadChargeRow.company_id, LeadChargeRow.part, LeadChargeRow.credits_milli
+        ).where(
+            LeadChargeRow.workspace_id == self._workspace_id,
+            LeadChargeRow.created_at >= start,
+            LeadChargeRow.created_at < end,
         )
-        return int(self._session.scalar(stmt) or 0)
+        by_lead: dict[str, tuple[bool, int]] = {}
+        for company_id, part, credits in self._session.execute(stmt):
+            reached, total = by_lead.get(company_id, (False, 0))
+            by_lead[company_id] = (reached or part is LeadChargePart.REACHED, total + int(credits))
+        groups = [
+            CreditBreakdown(
+                CreditGroup.REACHED,
+                sum(t for r, t in by_lead.values() if r),
+                sum(1 for r, _ in by_lead.values() if r),
+            ),
+            CreditBreakdown(
+                CreditGroup.RESEARCHED,
+                sum(t for r, t in by_lead.values() if not r),
+                sum(1 for r, _ in by_lead.values() if not r),
+            ),
+            CreditBreakdown(
+                CreditGroup.PER_CALL,
+                _call_credits(self._session, self._workspace_id, start, end),
+                0,
+            ),
+        ]
+        return [g for g in groups if g.credits_milli]
 
     def charged(self, step: UsageStep, company_id: str) -> bool:
         stmt = select(func.count()).where(
@@ -196,13 +255,9 @@ class PlanAdminRepository:
         return [_grant(r) for r in self._session.scalars(stmt)]
 
     def credits_used(self, workspace_id: str, start: datetime, end: datetime) -> int:
-        """AI credits (thousandths) a workspace's calls used in ``[start, end)``."""
-        stmt = select(func.coalesce(func.sum(ProviderCallRow.credits_milli), 0)).where(
-            ProviderCallRow.workspace_id == workspace_id,
-            ProviderCallRow.created_at >= start,
-            ProviderCallRow.created_at < end,
-        )
-        return int(self._session.scalar(stmt) or 0)
+        """AI credits (thousandths) a workspace used in ``[start, end)``: lead charges plus
+        earlier per-call credits."""
+        return _credits_used(self._session, workspace_id, start, end)
 
     # writes
     def set_plan(

@@ -137,6 +137,8 @@ class ResearchOutput:
     fit_reason: str | None
     people: tuple[Person, ...] = field(default=())
     company_name: str | None = None  # as the company's own pages call it
+    # A discovered lead its own pages rule out: research stopped after the site (``after_site``).
+    ruled_out_by_site: bool = False
 
 
 # --------------------------------------------------------------------------- what a model returns
@@ -886,4 +888,5 @@ def run_research(graph: Any, inp: ResearchInput) -> ResearchOutput:
         fit_reason=fit.reason if fit else None,
         people=people,
         company_name=(site.company_name.strip() or None),
+        ruled_out_by_site=not inp.operator_chosen and bool(site_rulings(inp, site)),
     )

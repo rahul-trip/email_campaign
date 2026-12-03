@@ -24,6 +24,7 @@ from outbound.db.models import (
     CompanyRow,
     DiscoveryCandidateRow,
     EventRow,
+    LeadChargeRow,
     MailboxRow,
     MembershipRow,
     MessageRow,
@@ -145,7 +146,8 @@ class AdminQueries:
         self._session = session
 
     def spend(self, start: datetime, end: datetime) -> dict[str, int]:
-        """AI credits used per workspace in ``[start, end)``, in thousandths."""
+        """AI credits used per workspace in ``[start, end)``, in thousandths: lead charges plus
+        the per-call credits of calls before ADR 0045."""
         stmt = (
             select(
                 ProviderCallRow.workspace_id,
@@ -154,7 +156,18 @@ class AdminQueries:
             .where(ProviderCallRow.created_at >= start, ProviderCallRow.created_at < end)
             .group_by(ProviderCallRow.workspace_id)
         )
-        return {ws: int(total) for ws, total in self._session.execute(stmt)}
+        found = {ws: int(total) for ws, total in self._session.execute(stmt)}
+        charged = (
+            select(
+                LeadChargeRow.workspace_id,
+                func.coalesce(func.sum(LeadChargeRow.credits_milli), 0),
+            )
+            .where(LeadChargeRow.created_at >= start, LeadChargeRow.created_at < end)
+            .group_by(LeadChargeRow.workspace_id)
+        )
+        for ws, total in self._session.execute(charged):
+            found[ws] = found.get(ws, 0) + int(total)
+        return found
 
     def cost(self, start: datetime, end: datetime) -> dict[str, int]:
         """What each workspace's calls cost the platform in ``[start, end)``, in micro-USD: for

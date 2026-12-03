@@ -738,6 +738,10 @@ class RunOut(Out):
     # What a running discovery run is doing now (looking, screening, researching); None for a
     # run that is not running or did no discovery.
     phase: RunPhase | None = None
+    # One run's page only (ADR 0045): leads it took to an email or LinkedIn message (10 credits
+    # each, less what they paid before), and leads it researched without reaching (4 each).
+    leads_reached: int = 0
+    leads_researched: int = 0
 
 
 class EngineOut(Out):
@@ -761,6 +765,7 @@ class AutoDiscoveryOut(Out):
             "no_campaign",
             "no_credits",
             "run_in_progress",
+            "recent_run",
             "review_full",
             "backlog",
             "not_yet",
@@ -1161,6 +1166,14 @@ class GrantOut(Out):
     note: str
 
 
+class CreditGroupOut(Out):
+    """One line of "Where your credits went"; the lines add up to ``credits.used_milli``."""
+
+    group: Literal["reached", "researched", "per_call"]
+    credits_milli: int
+    leads: int  # leads in the group; 0 for earlier per-call charges
+
+
 class UsageOut(Out):
     plan_code: str
     plan_name: str
@@ -1178,6 +1191,7 @@ class UsageOut(Out):
     active_campaigns: int | None
     features: list[str]
     announcement: str
+    breakdown: list[CreditGroupOut] = []  # where this period's credits went
 
 
 class RequestCreditsIn(In):

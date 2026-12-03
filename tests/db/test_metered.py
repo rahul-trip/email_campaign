@@ -256,7 +256,9 @@ def test_the_ledger_attributes_calls_to_the_run_company_and_contact(
     with call_scope(company_id=company_id):
         MeteredVerifier(FakeVerifier(), meter(factory, ws)).verify("jane@acme.com")
     with factory(ws) as uow:
-        assert uow.calls.credits_on_company(company_id) == 10  # 100 micro-USD: 0.01 credit
+        [call] = uow.calls.for_company(company_id)
+        assert (call.cost_micro_usd, call.credits_milli) == (100, 0)  # no credits (ADR 0045)
+        assert uow.calls.spent_on_company(company_id, 10_000) == 10  # the budget's measure
 
 
 # ------------------------------------------------------------------ caps
@@ -546,26 +548,27 @@ def test_a_failed_call_keeps_its_reason(factory: UnitOfWorkFactory, ws: str) -> 
 # ------------------------------------------------------------------ AI credits
 
 
-def test_each_paid_call_is_stamped_with_ai_credits_at_the_rate_in_force(
+def test_a_paid_call_keeps_its_cost_but_uses_no_ai_credits(
     factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str
 ) -> None:
+    """ADR 0045: a customer pays per lead; a call records only what it cost the platform."""
     from sqlalchemy import select
 
     from outbound.db.models import ProviderCallRow
 
     finder = MeteredFinder(FakeFinder(), meter(factory, ws))
-    finder.find(JANE, "acme.com")  # 1,000 micro-USD at a cent a credit: 0.1
+    finder.find(JANE, "acme.com")
     rate(platform, 500)
-    finder.find(PersonQuery(first_name="Joe", last_name="Bloggs"), "acme.com")  # now 2 credits
+    finder.find(PersonQuery(first_name="Joe", last_name="Bloggs"), "acme.com")
     finder.find(JANE, "acme.com")  # answered from the cache: nothing
     with factory(ws) as uow:
         rows = uow.session.scalars(select(ProviderCallRow).order_by(ProviderCallRow.created_at))
         assert [(r.cost_micro_usd, r.credits_milli) for r in rows] == [
-            (1000, 100), (1000, 2000), (0, 0),
+            (1000, 0), (1000, 0), (0, 0),
         ]  # fmt: skip
 
 
-def test_a_model_call_uses_its_charge_in_ai_credits_and_nothing_without_one(
+def test_a_model_call_with_a_charge_set_uses_no_ai_credits_either(
     factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str
 ) -> None:
     from dataclasses import replace
@@ -574,7 +577,6 @@ def test_a_model_call_uses_its_charge_in_ai_credits_and_nothing_without_one(
     from tests.stages.fakes import FakeLlm
 
     llm = MeteredLlm(FakeLlm(), meter(factory, ws))
-    llm.complete("judge how well a company matches", "acme")  # no charge set: free
     with platform() as p:
         current, version = p.settings.get()
         charges = {"fake-model": (100.0, 500.0)}
@@ -582,7 +584,7 @@ def test_a_model_call_uses_its_charge_in_ai_credits_and_nothing_without_one(
         p.commit()
     llm.complete("judge how well a company matches", "acme")  # 1,000 in and 200 out
     with factory(ws) as uow:
-        assert uow.calls.credits_between(*_window()) == 200  # 0.1 + 0.1 credits
+        assert uow.calls.credits_between(*_window()) == 0
 
 
 def _window() -> tuple[datetime, datetime]:

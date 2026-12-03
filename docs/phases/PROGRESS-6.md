@@ -246,6 +246,16 @@ A customer's first discovery run took 28 minutes with nothing visible. Now each 
 
 A first customer asked for proactive messages, progress updates and a call. Staff now see how a new customer is getting on and get a message to send by hand; the app sends nothing and has no WhatsApp connection. `GET /api/admin/customers/{id}/progress` (`ADMIN_READ`; `services/admin.py::AdminService.progress`, `db/platform.py::AdminQueries.progress`) returns counts and times only: setup done/total (`services/setup.py::SetupService`), first run, companies found, leads, emails in review and approved, last active, AI credits left and the playbook stage (`services/admin.py::playbook_stage`). Web: a collapsible *Getting started* card on the customer's Overview tab (`web3/src/admin/Customer.tsx::GettingStarted`) with **Copy message**. Playbook: `docs/CUSTOMER_PLAYBOOK.md`. Tests: `tests/api/test_admin.py` (2), `tests/db/test_customer_progress.py` (1), `web3/e2e/admin.spec.ts`. Mockup: Stitch project `538951827606035367`, screen "Outbound — Staff Admin: Customer Overview (Getting Started)" (`540d822275984394b6493e7ad288ac2f`); the card follows it (stat tiles, a one-line summary that stays visible when closed, a day switcher, branch `phase-6/getting-started-tiles`).
 
+## Per-lead pricing and automatic discovery's wait (2026-12-02, branch `phase-6/credit-breakdown`, migration 0042, [ADR 0045](../technical/adr/0045-a-flat-price-per-lead.md), decision 48)
+
+From a production ledger check (a customer saw 20 credits on their run while about 55 left their balance):
+
+- **Automatic discovery waits after a person's run:** no automatic search within `AFTER_PERSON_HOURS` (6) of a discovery run a person started (any campaign), reason `recent_run` (Today, Runs, MCP). No migration (reasons are not stored). Tests in `tests/db/test_autodiscovery.py`.
+- **A flat price per lead:** 4 credits when research is done, 6 more when the lead first gets an email draft or LinkedIn message, each once (`lead_charges`); calls use no credits from now on; research needs 4 available and the later steps 6. *Where your credits went* on Settings → Plan (`GET /api/usage` → `breakdown`), "N leads reached, M researched" on a run's page, MCP usage and run answers, guide text. Rewrites and asking for changes are included (no longer refused for credits). The budget per lead now guards cost (`spent_on_company`).
+- **Vendor prices and chain:** best guesses of 2026-12-02 in `providers/pricing.py` (Exa 40,000, MyEmailVerifier 3,000, OrbiSearch 600); default finder chain Hunter then Icypeas. No model price added: the configured default model has no known price in config.
+- **Open:** admin console provider/day reports still sum only per-call credits; check the live Plan page after a deploy; prices are guesses to confirm against invoices.
+
+## After the alpha
 
 6e billing, 6f launch readiness, and the rest of Phase 4 and Phase 5.
 

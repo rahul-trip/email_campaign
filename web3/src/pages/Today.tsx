@@ -230,6 +230,7 @@ const AUTO_REASON: Record<string, string> = {
   no_campaign: "Waiting for an active campaign with an ideal customer.",
   no_credits: "No AI credits left this period.",
   run_in_progress: "A run is in progress.",
+  recent_run: "Waiting a few hours after your own search, so its leads are worked first.",
   review_full: "Paused: Review holds enough drafts. Work through them and it starts again.",
   backlog: "Paused: plenty of leads still wait for their emails.",
 };

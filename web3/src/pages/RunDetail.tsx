@@ -10,6 +10,14 @@ import { ago, duration, credits, when, words } from "../lib/format";
 import { OUTCOME_LABEL, PHASE_LABEL, STAGES, STAGE_LABEL, countsOf, discoveryLine, totalsOf } from "../lib/runs";
 import { candidateVerdict, describe, discoverySource, leadStatus, runStatus } from "../lib/status";
 
+/** What this run's leads were charged: "N leads reached, M researched". */
+function chargedLine(reached: number | undefined, researched: number | undefined): string {
+  const r = reached ?? 0;
+  const s = researched ?? 0;
+  if (!r && !s) return "no leads charged";
+  return `${r} lead${r === 1 ? "" : "s"} reached, ${s} researched`;
+}
+
 type Lead = Schemas["RunLeadOut"];
 type Candidate = Schemas["CandidateOut"];
 
@@ -94,8 +102,15 @@ export function RunDetailPage() {
           <Stat label="Steps completed" value={totals.moved} hint={`${totals.newLeads} new lead${totals.newLeads === 1 ? "" : "s"} found`} tone="good" />
           <Stat label="Held" value={totals.held} hint={totals.held ? "waiting on you or a rule" : "none"} />
           <Stat label="Could not continue" value={totals.failed} hint={totals.failed ? "normal: no person or address found, or a step to try again" : "none"} />
-          <Stat label="AI credits" value={credits(data.credits_milli)} hint={totals.moved ? `${credits(data.credits_milli / totals.moved)} per step completed` : "no paid calls"} />
+          <Stat label="AI credits" value={credits(data.credits_milli)} hint={chargedLine(data.leads_reached, data.leads_researched)} />
         </div>
+        <p className="-mt-3 mb-5 text-small text-muted" data-testid="run-charges">
+          A lead costs 10 credits once it reaches an email or LinkedIn message, 4 if it was researched but could not be reached, each only once. Later work on these leads is counted separately:{" "}
+          <Link to="/settings" search={{ tab: "plan" }} className="text-primary hover:underline">
+            see where your credits went
+          </Link>
+          .
+        </p>
 
         {data.status === "failed" && (
           <Callout tone="error" title="This run failed" className="mb-5">

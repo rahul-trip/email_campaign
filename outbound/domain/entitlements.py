@@ -267,9 +267,10 @@ class Quota:
     access: AccessLevel
     engine: bool  # the worker may work for it
 
-    def has_credits(self) -> bool:
+    def has_credits(self, at_least_milli: int = 1) -> bool:
+        """Whether at least this many milli-credits are left (any, by default)."""
         left = self.credits.remaining_milli
-        return left is None or left > 0
+        return left is None or left >= max(1, at_least_milli)
 
     @property
     def near_limit(self) -> bool:

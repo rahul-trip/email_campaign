@@ -132,7 +132,10 @@ def recent_runs(svc: Annotated[Services, Depends(services)]) -> list[RunOut]:
 
 @router.get("/runs/{run_id}", response_model=RunOut, dependencies=[Depends(require(P.RUNS_READ))])
 def run(run_id: str, svc: Annotated[Services, Depends(services)]) -> RunOut:
-    return RunOut.model_validate(svc.runs.get(run_id))
+    charged = svc.runs.charges(run_id)
+    return RunOut.model_validate(svc.runs.get(run_id)).model_copy(
+        update={"leads_reached": charged.reached, "leads_researched": charged.researched}
+    )
 
 
 @router.get(

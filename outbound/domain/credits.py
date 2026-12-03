@@ -1,5 +1,11 @@
 """AI credits: the one unit a customer sees, plans allow and admins grant.
 
+Since ADR 0045 a customer pays per lead, not per call: ``RESEARCHED_CREDITS`` when a lead's
+research is done and ``REACHED_CREDITS`` more when it first gets an email draft or a LinkedIn
+message, each part once ever (``lead_charges``). Calls still record what they cost the platform,
+but no longer use credits; rows from before keep the credits stamped on them. The rest of this
+note describes those per-call credits.
+
 Vendors and the model bill the platform in dollars. The meter keeps that cost on every ledger row
 for the platform's own books and turns it into AI credits at the platform's rate
 (``credit_value_micro_usd``: how much vendor or model cost one credit stands for), set by a
@@ -16,7 +22,41 @@ credit; plans and grants are whole credits.
 
 from __future__ import annotations
 
+from collections.abc import Collection
+from enum import StrEnum
+
+from outbound.domain.enums import LeadChargePart
+
 MILLI = 1000
+
+# The flat price of a lead, in whole AI credits (ADR 0045). A lead pays each part at most once.
+RESEARCHED_CREDITS = 4  # research done, whatever it found
+REACHED_CREDITS = 6  # its first email draft or LinkedIn message: 10 in all
+PART_CREDITS: dict[LeadChargePart, int] = {
+    LeadChargePart.RESEARCHED: RESEARCHED_CREDITS,
+    LeadChargePart.REACHED: REACHED_CREDITS,
+}
+# Stages after qualification: a lead goes on to them only while the reached part is affordable.
+REACHING_STAGES = frozenset({"contacts", "email", "copy"})
+
+
+def credits_needed(stage: str, charged: Collection[LeadChargePart]) -> int:
+    """The milli-credits a lead must have available before ``stage`` may start: the part this
+    stage leads to, unless the lead already paid it (then the work is included)."""
+    if stage == "research" and LeadChargePart.RESEARCHED not in charged:
+        return milli(RESEARCHED_CREDITS)
+    if stage in REACHING_STAGES and LeadChargePart.REACHED not in charged:
+        return milli(REACHED_CREDITS)
+    return 0
+
+
+class CreditGroup(StrEnum):
+    """Where a period's AI credits went, as the Plan page groups them; they add up to Used."""
+
+    REACHED = "reached"  # leads that got an email draft or a LinkedIn message
+    RESEARCHED = "researched"  # leads researched but not reached
+    PER_CALL = "per_call"  # earlier per-call charges (before ADR 0045)
+
 
 # One AI credit stands for one US cent of vendor and model cost unless a superadmin changes it.
 DEFAULT_CREDIT_VALUE_MICRO_USD = 10_000

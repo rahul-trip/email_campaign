@@ -57,6 +57,7 @@ from outbound.domain.enums import (
     ImportSource,
     InboundCategory,
     JoinRequestStatus,
+    LeadChargePart,
     LegalEntityType,
     LinkedInState,
     MailboxGateway,
@@ -1020,6 +1021,25 @@ class LeadPlanRow(Mutable, Base):
     note: Mapped[str] = mapped_column(Text, default="", server_default="")
     until: Mapped[datetime | None] = mapped_column(UtcDateTime)
     set_by: Mapped[str] = mapped_column(String(100), default="")
+
+
+class LeadChargeRow(AppendOnly, Base):
+    """A part of a lead's flat price (migration 0042, ADR 0045): ``researched`` when its research
+    is done, ``reached`` when it first gets an email draft or a LinkedIn message. Each part once
+    per lead, ever. Append-only, and the lead is not a foreign key, so deleting a lead does not
+    give its credits back."""
+
+    __tablename__ = "lead_charges"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "company_id", "part"),
+        Index("ix_lead_charges_period", "workspace_id", "created_at"),
+        Index("ix_lead_charges_run_id", "run_id"),
+    )
+
+    company_id: Mapped[str] = mapped_column(String(36))
+    part: Mapped[LeadChargePart] = mapped_column(enum_type(LeadChargePart, "lead_charge_part"))
+    credits_milli: Mapped[int] = mapped_column(BigInteger)
+    run_id: Mapped[str | None] = mapped_column(String(36))
 
 
 class UsageEventRow(AppendOnly, Base):

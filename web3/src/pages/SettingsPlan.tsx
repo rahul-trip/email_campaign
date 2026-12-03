@@ -47,8 +47,9 @@ function Plan({ usage }: { usage: Usage }) {
           <Meter usage={usage} />
         </div>
         <p className="mt-3 text-small text-muted">
-          Every search, email lookup, verification and AI model call uses AI credits; answers reused from earlier cost nothing. A step that has started finishes even if it takes you a little past your allowance.
+          10 credits for a lead that reaches an email or LinkedIn message; 4 for a lead we researched but could not reach; nothing for companies screened out before they become leads. Each lead pays once: retries, finding the email again, more people and rewrites are included. A step that has started finishes even if it takes you a little past your allowance.
         </p>
+        <WhereCreditsWent usage={usage} />
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -87,6 +88,46 @@ function Plan({ usage }: { usage: Usage }) {
         </Card>
       )}
       {asking && <AskDialog onClose={() => setAsking(false)} />}
+    </div>
+  );
+}
+
+const GROUP_LABEL: Record<string, string> = {
+  reached: "Leads reached (an email or LinkedIn message)",
+  researched: "Leads researched but not reached",
+  per_call: "Earlier per-call charges",
+};
+
+/** Where this period's credits went, in groups that add up to Used. */
+function WhereCreditsWent({ usage }: { usage: Usage }) {
+  const rows = usage.breakdown ?? [];
+  if (rows.length === 0) return null;
+  return (
+    <div className="mt-4" data-testid="credit-breakdown">
+      <h3 className="mb-2 text-small font-semibold text-ink">Where your credits went</h3>
+      <Table>
+        <thead>
+          <tr>
+            <Th>What</Th>
+            <Th className="text-right">Leads</Th>
+            <Th className="text-right">AI credits</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((g) => (
+            <tr key={g.group}>
+              <Td>{GROUP_LABEL[g.group] ?? g.group}</Td>
+              <Td className="tnum text-right">{g.group === "per_call" ? "—" : g.leads}</Td>
+              <Td className="tnum text-right">{credits(g.credits_milli)}</Td>
+            </tr>
+          ))}
+          <tr className="font-semibold">
+            <Td>Used</Td>
+            <Td />
+            <Td className="tnum text-right">{credits(usage.credits.used_milli)}</Td>
+          </tr>
+        </tbody>
+      </Table>
     </div>
   );
 }

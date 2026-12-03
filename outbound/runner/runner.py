@@ -407,10 +407,13 @@ class Runner:
                 run_id=_current_run.get(),
             )
             # The step succeeded, so it is counted for reports, in the same transaction as its
-            # result, once per lead. (Its calls already used their AI credits.)
+            # result, once per lead.
             charge = STAGE_CHARGES.get(stage.name)
             if charge is not None and result.to_status is charge[1]:
                 uow.usage.charge(charge[0], company.id)
+            # The lead's flat price (ADR 0045), in the same transaction: each part once, ever.
+            for part in result.charges:
+                uow.lead_charges.charge(company.id, part, run_id=_current_run.get())
             uow.commit()
         log.info(
             "stage_done",

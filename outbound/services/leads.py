@@ -8,7 +8,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 from outbound.db.errors import NotFound
-from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
 from outbound.domain.entities import (
@@ -53,7 +52,6 @@ from outbound.domain.state_machines import (
     retry_status_for,
 )
 from outbound.metering.metered import call_scope
-from outbound.metering.quota import credit_left
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import LlmClient, SearchProvider
 from outbound.services.journey import Journey, JourneyData, build_journey
@@ -1019,13 +1017,7 @@ class LeadService:
                 for m in uow.messages.for_company(company_id)
                 if m.state in (MessageState.GENERATED, MessageState.APPROVED)
             ]
-            if open_emails:  # throwing an email away to have it written again costs a rewrite
-                left, renews = credit_left(uow, utcnow())
-                if not left:
-                    raise LeadError(
-                        f"no AI credits are left; they renew on {renews:%d %b}. "
-                        "Ask your admin for more in Settings → Plan and usage."
-                    )
+            if open_emails:  # counted for reports; the rewrite is included in the lead's price
                 uow.usage.charge(UsageStep.REWRITE, company_id)
             for message in open_emails:
                 uow.messages.transition(

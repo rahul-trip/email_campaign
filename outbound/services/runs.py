@@ -9,6 +9,7 @@ from typing import Any
 
 from outbound.db.errors import NotFound
 from outbound.db.repositories.audit import RunCallSummary, RunView
+from outbound.db.repositories.lead_charges import RunCharges
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import RunKind, RunStatus
 from outbound.services import defaults
@@ -134,6 +135,13 @@ class RunService:
                     run.created_at,
                 )
             return run
+
+    def charges(self, run_id: str) -> RunCharges:
+        """The leads this run took through research or to an email or LinkedIn message, and
+        what their flat price came to (ADR 0045). Later work on them is counted on its own."""
+        with self._uow(self._workspace_id) as uow:
+            uow.runs.get(run_id)  # NotFound for an unknown run or another workspace's
+            return uow.lead_charges.for_run(run_id)
 
     def recent(self, limit: int = HISTORY) -> list[RunView]:
         """The runs a person queued or imported, and the discovery runs queued for them, newest

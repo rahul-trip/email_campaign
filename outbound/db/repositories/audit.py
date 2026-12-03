@@ -7,13 +7,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from outbound.db.errors import RunInProgress
-from outbound.db.models import ProviderCallRow, RunRow
+from outbound.db.models import LeadChargeRow, ProviderCallRow, RunRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
 from outbound.db.types import utcnow
+from outbound.domain.credits import credits_for
 from outbound.domain.entities import ProviderCall
 from outbound.domain.enums import CallOutcome, RunKind, RunStatus
 from outbound.domain.state_machines import RUN
@@ -224,7 +225,12 @@ class RunRepository(ScopedRepository):
             ProviderCallRow.workspace_id == self._workspace_id, ProviderCallRow.run_id == run_id
         )
         cost, credits = self._session.execute(stmt).one()
-        return int(cost or 0), int(credits or 0)
+        # Since ADR 0045 the credits are the charges for the leads the run took through research
+        # or to an email or LinkedIn message; calls before it carry their own.
+        charged = select(func.coalesce(func.sum(LeadChargeRow.credits_milli), 0)).where(
+            LeadChargeRow.workspace_id == self._workspace_id, LeadChargeRow.run_id == run_id
+        )
+        return int(cost or 0), int(credits or 0) + int(self._session.scalar(charged) or 0)
 
 
 @dataclass(frozen=True)
@@ -384,6 +390,21 @@ class ProviderCallRepository(ScopedRepository):
             ProviderCallRow.created_at >= since,
         )
         return int(self._session.scalar(stmt) or 0)
+
+    def spent_on_company(self, company_id: str, credit_value_micro_usd: int) -> int:
+        """The budget per prospect's measure (milli-credits): what the calls on one lead cost the
+        platform, at the credit rate, plus the credits calls before ADR 0045 carried. Since then
+        a call uses no credits, so the ceiling guards cost rather than the customer's balance."""
+        uncredited = ProviderCallRow.credits_milli == 0
+        stmt = select(
+            func.coalesce(func.sum(ProviderCallRow.credits_milli), 0),
+            func.coalesce(func.sum(case((uncredited, ProviderCallRow.cost_micro_usd), else_=0)), 0),
+        ).where(
+            ProviderCallRow.workspace_id == self._workspace_id,
+            ProviderCallRow.company_id == company_id,
+        )
+        credits, cost = self._session.execute(stmt).one()
+        return int(credits or 0) + credits_for(int(cost or 0), credit_value_micro_usd)
 
     def credits_on_company(self, company_id: str) -> int:
         """The AI credits (thousandths) spent on one lead, for its budget per prospect."""

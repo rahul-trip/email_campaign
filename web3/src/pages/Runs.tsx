@@ -385,11 +385,12 @@ function AutoDiscoveryLine() {
     no_campaign: "Automatic discovery waits for an active campaign that says who it is after.",
     no_credits: "Automatic discovery is paused: no discovery credits are left.",
     run_in_progress: "A run is in progress; the next search waits for it.",
+    recent_run: `Automatic discovery waits a few hours after a search you started, so its leads are worked first.${d.next_search ? ` Next search around ${clock(d.next_search)}.` : ""}`,
     review_full: `Automatic discovery is paused: Review holds ${d.waiting_for_review} drafts. It resumes below ${d.review_limit}.`,
     backlog: "Automatic discovery waits while the leads already found are being worked on.",
   };
   const text = d.reason == null || d.reason === "not_yet" ? `Automatic discovery is on, ${every}.${d.next_search ? ` Next search around ${clock(d.next_search)}.` : " The next search starts on the next pass."}` : why[d.reason];
-  const paused = d.reason !== null && d.reason !== "not_yet" && d.reason !== "run_in_progress";
+  const paused = d.reason !== null && d.reason !== "not_yet" && d.reason !== "run_in_progress" && d.reason !== "recent_run";
   return (
     <div data-tour="auto-discovery">
       <Callout tone={paused ? "attention" : "info"} className="mb-5">
