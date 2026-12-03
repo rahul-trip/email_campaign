@@ -22,6 +22,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import Any
 
+from outbound.domain.candidate import cut_clean
 from outbound.domain.proof_grounding import clean_cut, own_link, real_host, sentences
 from outbound.domain.proof_page import (
     LEGACY_NOTICED,
@@ -84,6 +85,18 @@ class Choice:
     text: str
 
 
+def _title_of(clause: str) -> str:
+    """The first clause as a title when it fits; else its start cut at a clause end (a comma, a
+    semicolon, a full stop); else empty, for the person to write: half a phrase says something
+    else ("... used by 200 people in its")."""
+    said = " ".join(clause.split())
+    if len(said) <= MAX_TITLE:
+        return said.rstrip(" ,;:-")
+    cut = cut_clean(said, MAX_TITLE)
+    after = said[len(cut) :].lstrip()
+    return cut if cut and after[:1] in (",", ";", ".") else ""
+
+
 def choices(profile: Mapping[str, Any]) -> list[Choice]:
     """The profile's confirmed achievements as pieces of work: the title is the first clause, the
     text the whole line, each cut at a word to the limits."""
@@ -93,7 +106,7 @@ def choices(profile: Mapping[str, Any]) -> list[Choice]:
         if not line:
             continue
         first = (sentences(line) or [line])[0]
-        title = clean_cut(first.split(":")[0] if ":" in first else first, MAX_TITLE)
+        title = _title_of(first.split(":")[0] if ":" in first else first)
         found.append(Choice(n, title, clean_cut(line, MAX_TEXT)))
     return found
 

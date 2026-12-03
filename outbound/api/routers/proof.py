@@ -23,6 +23,7 @@ from outbound.api.schemas import (
     ProofWarningOut,
 )
 from outbound.domain.entities import ProofPage
+from outbound.domain.enums import WorkspaceKind
 from outbound.domain.permissions import Permission as P
 from outbound.domain.proof_edit import ClaimWarning
 from outbound.domain.proof_page import LIMITS, ProofPageContent
@@ -125,7 +126,10 @@ def edit_company_page(
     dependencies=[Depends(require(P.REVIEW_READ))],
 )
 def proof_choices(company_id: str, svc: Annotated[Services, Depends(services)]) -> ProofChoicesOut:
-    """The profile's confirmed achievements a person may add as a piece of work, with the limits."""
+    """The profile's confirmed achievements a person may add as a piece of work, with the limits.
+    Only a job seeker's workspace has pages: a seller's company answers "no proof page"."""
+    if svc.leads.workspace_kind() is not WorkspaceKind.JOB_SEEKER:
+        raise ApiError(404, "not_found", "This company has no proof page.")
     return ProofChoicesOut(
         achievements=[
             ProofAchievementOut(n=c.n, title=c.title, text=c.text)

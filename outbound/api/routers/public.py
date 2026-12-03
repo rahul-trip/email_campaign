@@ -34,6 +34,14 @@ async def proof_page(workspace_slug: str, token: str, request: Request) -> Respo
     return Response(render_page(found), 200, HEADERS, media_type="text/html")
 
 
+@router.api_route("/p", methods=["GET", "HEAD"], include_in_schema=False)
+@router.api_route("/p/{anything:path}", methods=["GET", "HEAD"], include_in_schema=False)
+async def not_a_page(anything: str = "") -> Response:
+    """Every other address under /p/ (the bare /p/, an empty token, a slash or a dot segment in
+    it, a deeper path): the same 404 page as a page that is not there."""
+    return Response(render_not_found(), 404, HEADERS, media_type="text/html")
+
+
 @router.get(FONT_PATH, include_in_schema=False)
 def page_font() -> Response:
     return Response(FONT, 200, FONT_HEADERS, media_type="font/woff2")

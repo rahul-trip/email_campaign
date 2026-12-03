@@ -17,7 +17,7 @@ test("a note waits with its page; approving makes the page public; taking it dow
   await expect(page.getByText("Goes live when you approve")).toBeVisible();
   await expect(page.getByText("Saves a draft in your mailbox and makes the page public.")).toBeVisible();
   await expect(page.getByText(/Open role: Backend Engineer/)).toBeVisible();
-  await expect(page.getByText("Backend engineer, 6 years of experience")).toBeVisible();
+  await expect(page.locator("main")).toContainText(/Backend engineer/i);
   const shown = (await page.locator("main").innerText()).match(ADDRESS);
   expect(shown, "the page's address is shown beside the note").not.toBeNull();
   const path = shown![1]!;

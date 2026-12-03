@@ -24,7 +24,6 @@ from outbound.providers.adapters.transactional_email import LogEmail
 from outbound.services.workspaces import create_workspace
 from tests.api.conftest import ADMIN, HEADERS, Api, add_user, sign_in
 from tests.api.test_endpoints import seed_review
-from tests.db.conftest import IS_POSTGRES
 from tests.domain.test_proof_rich import PROFILE, build, rich
 from tests.stages.fakes import FakeLlm
 
@@ -174,7 +173,7 @@ ODD_TOKENS = [
 ]
 
 # Tokens that carry a slash once decoded, or are a dot segment, never reach the page's handler: the
-# framework answers them with its own JSON 404 (see the strict xfail below).
+# catch-all under /p/ answers them with the page's own 404.
 UNROUTABLE = ["..", ".", "a/b", "a%2Fb", "%2e%2e%2f", "%2e%2e%2f%2e%2e%2fetc%2fpasswd", ""]
 
 
@@ -226,16 +225,6 @@ def test_every_address_that_is_not_a_published_page_gives_the_same_404_bytes_and
         assert header in first.headers
 
 
-@pytest.mark.xfail(
-    IS_POSTGRES,
-    strict=True,
-    reason=(
-        "FAULT (medium, Postgres only): a NUL byte in the token or slug (/p/{slug}/a%00b) reaches "
-        "the query and psycopg raises DataError 'PostgreSQL text fields cannot contain NUL', so "
-        "an anonymous request gets 500 and an error log line, not the 404 page. "
-        "outbound/services/public_pages.py::PublicProofPages.read should answer None for it."
-    ),
-)
 @pytest.mark.parametrize(
     "path", ["a%00b", "%00", "%00%00", "tok-%00"], ids=["inside", "alone", "twice", "suffix"]
 )
@@ -264,15 +253,6 @@ def test_a_token_that_cannot_be_routed_is_404_with_one_answer_whatever_exists(
     assert all("set-cookie" not in r.headers for r in answers.values())
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FAULT (low): a token that holds a slash or is a dot segment gets the framework's JSON "
-        '404 ({"detail":"Not Found"}) without the page\'s security headers, not the page\'s '
-        "own HTML 404. It reveals nothing (no such shape can be a token), but ADR 0048 point 5 "
-        "says every other address gets the same 404."
-    ),
-)
 def test_a_token_with_a_slash_or_dot_segment_gets_the_same_404_page_as_any_other(
     web: TestClient, seeker: Any, live_page: str
 ) -> None:
@@ -480,8 +460,6 @@ def test_every_job_seeker_route_refuses_a_seller_workspace_and_changes_nothing(
     company_id, message_id = seed_review(factory, ws, "acme.com")
     answers: list[tuple[str, str, int]] = []
     for method, path in seeker_only_routes(app):
-        if path.endswith("/proof-page/choices"):  # see the strict xfail below
-            continue
         url = fill(path, company_id, message_id)
         kwargs: dict[str, Any] = {}
         if method in ("PUT", "POST", "PATCH"):
@@ -500,14 +478,6 @@ def test_every_job_seeker_route_refuses_a_seller_workspace_and_changes_nothing(
     assert not (company.research or {}).get("open_roles_read_at")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FAULT (low): GET /api/companies/{id}/proof-page/choices does not check the workspace "
-        "kind, so a seller's workspace gets 200 with the proof page limits (and any "
-        "`achievements` found in a seller's profile) instead of 404/409."
-    ),
-)
 def test_the_proof_page_choices_route_refuses_a_seller(
     seller: Api, factory: UnitOfWorkFactory, ws: str
 ) -> None:
@@ -548,3 +518,57 @@ def test_a_sellers_answers_have_no_proof_page_or_open_roles(
 
 def test_a_job_seekers_routes_work_for_a_job_seeker(jo: Api) -> None:
     assert jo.get("/api/candidate/sources").status_code == 200
+
+
+# ------------------------------------------------------------------ everything under /p/
+
+
+def test_every_path_under_p_that_is_not_a_page_gives_the_pages_404(
+    web: TestClient, seeker: Any, live_page: str
+) -> None:
+    first = web.get(f"/p/{seeker.slug}/nope")
+    for path in (
+        "/p",
+        "/p/",
+        f"/p/{seeker.slug}",
+        f"/p/{seeker.slug}/",
+        "/p/a/b/c",
+        "/p//",
+        "/p/x/y/",
+    ):
+        got = web.get(path, follow_redirects=False)
+        assert got.status_code == 404, path
+        assert got.content == first.content, path
+        assert comparable(got.headers) == comparable(first.headers), path
+        assert web.head(path, follow_redirects=False).status_code == 404
+
+
+def test_a_lone_surrogate_or_nul_is_a_plain_not_found_before_any_query(
+    app: FastAPI, seeker: Any, live_page: str
+) -> None:
+    pages = app.state.public_pages
+    for bad in ("\ud800", "a\x00b", "tok-\udc00"):
+        assert pages.read(seeker.slug, bad, count=True) is None
+        assert pages.read(bad, TOKEN, count=False) is None
+    assert pages.read(seeker.slug, TOKEN, count=False) is not None
+
+
+def test_the_web_app_and_its_files_are_untouched_by_the_catch_all(
+    tmp_path: Any, engine: Engine, platform_engine: Engine, outbox: LogEmail
+) -> None:
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<!doctype html><title>spa</title>")
+    (tmp_path / "assets" / "a.js").write_text("// js")
+    container = container_for(Settings(_env_file=None), engine, platform_engine)
+    built = create_app(
+        ServicesFactory(container, writer=FakeLlm()), web_dist=tmp_path, email=outbox
+    )
+    client = TestClient(built)
+    assert "<title>spa</title>" in client.get("/w/jo/leads").text
+    assert "<title>spa</title>" in client.get("/privacy").text
+    assert client.get("/assets/a.js").status_code == 200
+    assert (
+        client.get("/p/x/y").status_code == 404
+        and "<title>spa</title>" not in client.get("/p/x/y").text
+    )
+    assert client.get("/api/nothing").status_code == 404
