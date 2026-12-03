@@ -13,6 +13,15 @@ on:
         type: string
         default: ""
 
+# A newer push to the same pull request replaces the run still going (never on main or a deploy).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Least privilege: every job may only read the code; a job that needs more says so itself.
+permissions:
+  contents: read
+
 jobs:
   checks:
     name: Python lint, types and import layers
@@ -48,7 +57,7 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --frozen
-      - run: uv run pytest
+      - run: uv run pytest -n auto --dist loadfile  # a runner has 4 cores; one database per worker
 
   tests-postgres:
     name: Python tests on Postgres 16 (${{ matrix.shard }}/4)
@@ -82,7 +91,14 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --frozen
-      - run: uv run pytest tests
+      - name: Postgres without disk syncs (a throwaway test server)
+        run: |
+          export PGPASSWORD=outbound
+          for setting in fsync synchronous_commit full_page_writes; do
+            psql -h localhost -U outbound -d outbound_test -c "ALTER SYSTEM SET $setting = off"
+          done
+          psql -h localhost -U outbound -d outbound_test -c "SELECT pg_reload_conf()"
+      - run: uv run pytest tests -n auto --dist loadfile  # one database per worker (tests/db/conftest.py)
 
   web3:
     name: Web types, build, API client and route parity
@@ -160,6 +176,9 @@ jobs:
   security:
     name: Security scan (secrets, dependencies)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read  # gitleaks lists the pull request's commits; it never writes
     steps:
       - uses: actions/checkout@v4
         with:
@@ -169,6 +188,7 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"  # a comment would need write access
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true

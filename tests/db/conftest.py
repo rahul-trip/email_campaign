@@ -21,11 +21,49 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 IS_POSTGRES = bool(TEST_DATABASE_URL and TEST_DATABASE_URL.startswith("postgresql"))
 
 
+def ensure_roles(admin: Engine) -> None:
+    """Create the two roles once for the whole server. Roles belong to the server, not to a
+    database, so parallel workers migrating at the same moment would race to create them."""
+    with admin.connect() as connection:
+        connection.execute(text("SELECT pg_advisory_lock(7600001)"))
+        try:
+            for role in ("outbound_app", "outbound_platform"):
+                connection.execute(
+                    text(
+                        "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles "
+                        f"WHERE rolname = '{role}') "
+                        f"THEN CREATE ROLE {role} NOLOGIN NOBYPASSRLS; END IF; END $$"
+                    )
+                )
+        finally:
+            connection.execute(text("SELECT pg_advisory_unlock(7600001)"))
+
+
 @pytest.fixture(scope="session")
-def database_url(tmp_path_factory: pytest.TempPathFactory) -> str:
+def database_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    """One database per pytest-xdist worker (SQLite: the worker's own temp folder; Postgres: a
+    database named after the worker, made here and dropped at the end). Without ``-n`` it is
+    the single TEST_DATABASE_URL, as before."""
     if TEST_DATABASE_URL:
-        return TEST_DATABASE_URL
-    return f"sqlite:///{tmp_path_factory.mktemp('db') / 'test.db'}"
+        worker = os.environ.get("PYTEST_XDIST_WORKER")
+        if not (IS_POSTGRES and worker):
+            yield TEST_DATABASE_URL
+            return
+        base = make_url(TEST_DATABASE_URL)
+        name = f"{base.database}_{worker}"
+        admin = create_engine(base.set(database="postgres"), isolation_level="AUTOCOMMIT")
+        ensure_roles(admin)
+        with admin.connect() as connection:
+            connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+            connection.execute(text(f'CREATE DATABASE "{name}"'))
+        try:
+            yield base.set(database=name).render_as_string(hide_password=False)
+        finally:
+            with admin.connect() as connection:
+                connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+            admin.dispose()
+        return
+    yield f"sqlite:///{tmp_path_factory.mktemp('db') / 'test.db'}"
 
 
 # On Postgres the suite runs as the production roles (Phase 6a): tenant work as outbound_app,
@@ -44,6 +82,7 @@ def owner_engine(database_url: str) -> Iterator[Engine]:
     eng = make_engine(database_url)
     if IS_POSTGRES:
         with eng.begin() as connection:
+            connection.execute(text("SELECT pg_advisory_xact_lock(7600002)"))  # workers in parallel
             for role in ("outbound_app", "outbound_platform"):
                 connection.execute(text(f"ALTER ROLE {role} LOGIN PASSWORD '{ROLE_PASSWORD}'"))
     yield eng
@@ -93,6 +132,7 @@ def fresh_url(tmp_path: Path) -> Iterator[str]:
     base = make_url(TEST_DATABASE_URL)
     name = f"outbound_mig_{uuid.uuid4().hex[:12]}"
     admin = create_engine(base.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    ensure_roles(admin)
     with admin.connect() as connection:
         connection.execute(text(f'CREATE DATABASE "{name}"'))
     try:

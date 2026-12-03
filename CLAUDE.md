@@ -138,6 +138,7 @@ Later phases add follow-ups, reply handling and automatic sending. Phase 6 turns
 - Commands (from the repo root):
   - `uv sync` to build the environment.
   - `uv run pytest` runs the new suite and the legacy `agent/` suite together.
+  - `uv run pytest -n 4 --dist loadfile` runs it in parallel (each worker has its own database); CI does so with `-n auto`.
   - `uv run ruff check . && uv run ruff format --check .`
   - `uv run mypy` (checks `outbound`, `tests` and `scripts`).
   - `uv run lint-imports` checks the layer contracts.
