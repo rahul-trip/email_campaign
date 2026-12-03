@@ -1,4 +1,4 @@
-import { addTarget, leadId, runEngine, signIn, test, unique, expect } from "./helpers";
+import { addTarget, expect, leadId, openSettled, runEngine, signIn, test, unique } from "./helpers";
 
 // On a touch phone: nothing sticks out sideways and every control is a comfortable target.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -15,9 +15,7 @@ test("on a phone no control is smaller than 44 px and no content is cut off", as
   const routes = ["/", "/review", "/attention", "/leads", `/leads/${id}`, "/targets", "/runs", "/reports", "/campaigns", "/compliance", "/settings", "/settings?tab=mailboxes", "/settings?tab=team"];
   const found: string[] = [];
   for (const route of routes) {
-    await page.goto(`/w/default${route}`);
-    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await openSettled(page, `/w/default${route}`);
     const bad = await page.evaluate((minimum) => {
       const out: string[] = [];
       const width = document.documentElement.clientWidth;

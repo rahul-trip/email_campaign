@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Query
 
 from outbound.api.deps import Services, require, services
+from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     CompanyOut,
     CompanyPage,
@@ -29,6 +30,9 @@ from outbound.api.schemas import (
     MessageOut,
     NoteOut,
     NotHereIn,
+    OutcomeAnswer,
+    OutcomeIn,
+    OutcomeOut,
     PeopleCheckOut,
     PeopleFoundOut,
     PersonIn,
@@ -70,8 +74,26 @@ def _lead(detail: LeadDetail, *, has_linkedin: bool = False) -> LeadOut:
         messages=[MessageOut.model_validate(m) for m in detail.messages],
         notes=[NoteOut.model_validate(n) for n in detail.notes],
         plan=PlanOut.model_validate(detail.plan) if detail.plan else None,
+        outcome=OutcomeOut.model_validate(detail.outcome) if detail.outcome else None,
         held_at=detail.held_at.value if detail.held_at else None,
     )
+
+
+@router.put(
+    "/companies/{company_id}/outcome",
+    response_model=OutcomeAnswer,
+    dependencies=[Depends(require(P.LEADS_WRITE))],
+)
+def set_outcome(
+    company_id: str, body: OutcomeIn, svc: Annotated[Services, Depends(services)]
+) -> OutcomeAnswer:
+    """Record what came of a company (replied, interview, not hiring in my country, a no), or
+    clear it with ``outcome`` null. Only for a job-seeker workspace. The engine does not read
+    it and nothing is sent."""
+    if not svc.seeker.job_seeker():
+        raise ApiError(409, "not_job_seeker", "This is only for a job-seeker workspace.")
+    record = svc.leads.set_outcome(company_id, body.outcome)
+    return OutcomeAnswer(outcome=OutcomeOut.model_validate(record) if record else None)
 
 
 @router.get("/companies", response_model=CompanyPage, dependencies=[Depends(require(P.LEADS_READ))])
@@ -91,6 +113,7 @@ def companies(
     | None = None,
     plan_due: bool | None = None,
     matching_roles: bool | None = None,
+    outcome: Literal["any", "none", "replied", "interview", "not_here", "no"] | None = None,
     sort: Literal[
         "newest", "fit", "updated", "name", "status", "country", "source", "priority"
     ] = "newest",
@@ -113,6 +136,7 @@ def companies(
         plan=plan,
         plan_due=plan_due,
         matching_roles=matching_roles,
+        outcome=outcome,
         sort=sort,
         direction=direction,
         limit=limit,
@@ -121,12 +145,15 @@ def companies(
     summaries = svc.reports.lead_summaries([c.id for c in items]) if include == "summary" else {}
     reachable = svc.leads.with_linkedin([c.id for c in items])
     plans = svc.leads.plans([c.id for c in items])
+    outcomes = svc.leads.outcomes([c.id for c in items])
     rows = []
     for company in items:
         row = CompanyRowOut.model_validate(company)
         row.has_linkedin = company.id in reachable
         saved = plans.get(company.id)
         row.plan = PlanOut.model_validate(saved) if saved else None
+        recorded = outcomes.get(company.id)
+        row.outcome = OutcomeOut.model_validate(recorded) if recorded else None
         found = summaries.get(company.id)
         if found is not None:
             row.summary = LeadSummaryOut.model_validate(found)

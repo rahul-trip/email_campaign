@@ -58,6 +58,16 @@ class PlanChoice(StrEnum):
     SKIP = "skip"  # leave it, for now or for good
 
 
+class LeadOutcome(StrEnum):
+    """What came of a company, for a job seeker (``lead_outcomes``). A note the person keeps;
+    nothing reads it but the reports."""
+
+    REPLIED = "replied"  # they answered
+    INTERVIEW = "interview"  # an interview was set up
+    NOT_HERE = "not_here"  # not hiring in my country
+    NO = "no"  # a no
+
+
 class LinkedInState(StrEnum):
     DRAFTED = "drafted"  # written, waiting for the operator to copy it into LinkedIn
     SENT = "sent"  # the operator says they sent it (nothing is ever sent from here)

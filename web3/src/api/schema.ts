@@ -1697,6 +1697,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{company_id}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Outcome
+         * @description Record what came of a company (replied, interview, not hiring in my country, a no), or
+         *     clear it with ``outcome`` null. Only for a job-seeker workspace. The engine does not read
+         *     it and nothing is sent.
+         */
+        put: operations["set_outcome_api_companies__company_id__outcome_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{company_id}/people": {
         parameters: {
             query?: never;
@@ -4365,6 +4387,7 @@ export interface components {
             name: string | null;
             /** Next Action At */
             next_action_at: string | null;
+            outcome?: components["schemas"]["OutcomeOut"] | null;
             plan?: components["schemas"]["PlanOut"] | null;
             /** Policy Decision */
             policy_decision: {
@@ -5458,8 +5481,16 @@ export interface components {
             messages: components["schemas"]["MessageOut"][];
             /** Notes */
             notes: components["schemas"]["NoteOut"][];
+            outcome?: components["schemas"]["OutcomeOut"] | null;
             plan?: components["schemas"]["PlanOut"] | null;
         };
+        /**
+         * LeadOutcome
+         * @description What came of a company, for a job seeker (``lead_outcomes``). A note the person keeps;
+         *     nothing reads it but the reports.
+         * @enum {string}
+         */
+        LeadOutcome: "replied" | "interview" | "not_here" | "no";
         /** LeadSummaryOut */
         LeadSummaryOut: {
             /** Contact Name */
@@ -5999,6 +6030,38 @@ export interface components {
             facts: components["schemas"]["FactOut"][];
             /** How */
             how: string;
+        };
+        /** OutcomeAnswer */
+        OutcomeAnswer: {
+            outcome: components["schemas"]["OutcomeOut"] | null;
+        };
+        /** OutcomeCountsOut */
+        OutcomeCountsOut: {
+            /** Contacted */
+            contacted: number;
+            /** Interview */
+            interview: number;
+            /** No */
+            no: number;
+            /** Not Here */
+            not_here: number;
+            /** Replied */
+            replied: number;
+            /** Waiting */
+            waiting: number;
+        };
+        /** OutcomeIn */
+        OutcomeIn: {
+            outcome: components["schemas"]["LeadOutcome"] | null;
+        };
+        /**
+         * OutcomeOut
+         * @description What came of a company, as a job seeker recorded it. Never read by the engine.
+         */
+        OutcomeOut: {
+            outcome: components["schemas"]["LeadOutcome"];
+            /** Updated At */
+            updated_at: string | null;
         };
         /** OverrideIn */
         OverrideIn: {
@@ -6794,6 +6857,7 @@ export interface components {
             holds: {
                 [key: string]: number;
             };
+            outcomes?: components["schemas"]["OutcomeCountsOut"] | null;
             /** Sent */
             sent: number;
             /** Unedited */
@@ -10533,6 +10597,7 @@ export interface operations {
                 plan?: ("any" | "approve" | "linkedin" | "add_person" | "retry" | "wait" | "skip") | null;
                 plan_due?: boolean | null;
                 matching_roles?: boolean | null;
+                outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
                 sort?: "newest" | "fit" | "updated" | "name" | "status" | "country" | "source" | "priority";
                 direction?: ("asc" | "desc") | null;
                 include?: "summary" | null;
@@ -11120,6 +11185,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_outcome_api_companies__company_id__outcome_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutcomeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutcomeAnswer"];
                 };
             };
             /** @description Validation Error */

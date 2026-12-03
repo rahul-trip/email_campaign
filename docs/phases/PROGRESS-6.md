@@ -271,10 +271,14 @@ A first customer's 12 leads failed at the copy step with "the sender profile nee
 
 **Done:** S1 to S5 of [phase-6j-job-seekers.md](phase-6j-job-seekers.md), open roles (S5b), several accounts, sites and documents (S5c), the redesigned and editable proof-of-work page. Two runs with one real profile and live vendors, on a local database without a mailbox: they found the invented location, the wrong rule-outs, the unlinked added companies and the cut-off achievements, all fixed. The owner would send two of the notes as they were (one with their merged pull requests added).
 
+**Admin console follow-up (PR #138, no migration):** deleting a customer blanks its profile and settings and, for a job seeker, its name and slug; staff can take down a public page; kinds, next steps and free services in the console; a *Report this page* link (`SUPPORT_EMAIL`); [the invitation runbook](../technical/operations/runbooks/invite-an-engineer.md).
+
+**S6 outcomes (branch `phase-6/seeker-outcomes`, migration 0049, decision 56):** what came of each company, recorded by the person; with it a weekly staff reminder of a suspended customer nobody is left in (`NoticeService._nobody_left`), and browser tests split by measured time.
+
 **Left**
 - The richer page, open roles and several accounts have only run with fake vendors.
 - The gate: ten live notes, a draft in a real mailbox, its page opened from the draft.
-- MCP answers in job-seeker words; S6 outcomes; S7 more hiring sources and an Indian index.
+- MCP answers in job-seeker words, and setting an outcome from a chat app; S7 more hiring sources and an Indian index.
 - Page not viewed in Safari, Firefox, Windows or Android, nor by a screen reader.
 
 ## web3 redesign (2026-11-17, branch `phase-6/web3-redesign`)

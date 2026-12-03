@@ -24,7 +24,7 @@
 | S5 | A short tour, Indian funding round-ups as a place to look, the release checks and the paperwork | `web3/src/tour/steps.ts`, `docs/` |
 | S5b | A company's open roles from its public job board; shown on the company, in Notes ready and as a filter; used for the fit and the note | `domain/job_boards.py`, `domain/job_roles.py`, `services/open_roles.py`, `web3/src/components/OpenRoles.tsx` |
 | S5c | Several GitHub accounts and websites, and other documents, with the two-of-four rule counted by kind; a redesigned page the person can edit for each company | `services/candidate.py`, `domain/proof_page.py`, `api/proof_html.py` |
-| S6, after the first release | An outcome for each company: replied, interview, not hiring in my country, no | |
+| S6 | An outcome for each company: replied, interview, not hiring in my country, no; a filter and a count in Reports (chat apps later) | `db/repositories/outcomes_lead.py`, `web3/src/components/LeadOutcome.tsx` |
 | S7, after the first release | Hacker News "Who is hiring", public job boards, and an Indian index once its access and terms are checked | `providers/registry.py` |
 
 ## Also changed on the way

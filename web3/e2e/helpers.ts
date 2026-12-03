@@ -33,8 +33,20 @@ export const test = base.extend<{ problems: string[] }>({
 });
 export { expect };
 
-/** Sign in on the sign-in page. Without ``landed``, wait for the workspace's dashboard. */
+/**
+ * Sign in through the API (the browser keeps the session cookie) and open the app, which lands where the sign-in page would
+ * (the workspace used last, else the only one, else the list). Without ``landed``, wait for nothing: the caller looks at what it expects.
+ * The sign-in page has its own tests: use ``signInWithForm`` where the form is the subject.
+ */
 export async function signIn(page: Page, email = EMAIL, landed = true) {
+  const response = await page.request.post("/api/auth/login", { data: { email, password: PASSWORD }, headers: WRITE });
+  expect(response.ok(), `signing in as ${email}`).toBeTruthy();
+  await page.goto("/");
+  if (landed) await expect(page.locator("[data-tour=today-hero]")).toBeVisible();
+}
+
+/** Sign in on the sign-in page, as a person does. Without ``landed``, wait for the workspace's dashboard. */
+export async function signInWithForm(page: Page, email = EMAIL, landed = true) {
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
@@ -78,4 +90,41 @@ export async function leadId(page: Page, domain: string): Promise<string> {
 export async function openCard(page: Page, title: string) {
   const header = page.getByRole("button", { name: new RegExp(`^${title}`) }).first();
   if ((await header.getAttribute("aria-expanded")) === "false") await header.click();
+}
+
+/**
+ * Open a page and wait until its data has arrived: no request in flight for ``quiet`` ms (200 by default). Playwright's
+ * ``networkidle`` waits 500 ms of quiet, which on a test that opens thirty screens is most of its time.
+ */
+export async function openSettled(page: Page, url: string, quiet = 200) {
+  let inflight = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let done: () => void = () => {};
+  const settled = new Promise<void>((resolve) => (done = resolve));
+  const arm = () => {
+    clearTimeout(timer);
+    if (inflight <= 0) timer = setTimeout(done, quiet);
+  };
+  const started = () => {
+    inflight++;
+    clearTimeout(timer);
+  };
+  const ended = () => {
+    inflight--;
+    arm();
+  };
+  page.on("request", started);
+  page.on("requestfinished", ended);
+  page.on("requestfailed", ended);
+  try {
+    await page.goto(url);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    arm();
+    await settled;
+  } finally {
+    clearTimeout(timer);
+    page.off("request", started);
+    page.off("requestfinished", ended);
+    page.off("requestfailed", ended);
+  }
 }

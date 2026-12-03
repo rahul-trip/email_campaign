@@ -1902,6 +1902,16 @@
             ],
             "title": "Next Action At"
           },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan": {
             "anyOf": [
               {
@@ -5156,6 +5166,16 @@
             "title": "Notes",
             "type": "array"
           },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan": {
             "anyOf": [
               {
@@ -5175,6 +5195,17 @@
         ],
         "title": "LeadOut",
         "type": "object"
+      },
+      "LeadOutcome": {
+        "description": "What came of a company, for a job seeker (``lead_outcomes``). A note the person keeps;\nnothing reads it but the reports.",
+        "enum": [
+          "replied",
+          "interview",
+          "not_here",
+          "no"
+        ],
+        "title": "LeadOutcome",
+        "type": "string"
       },
       "LeadSummaryOut": {
         "properties": {
@@ -6805,6 +6836,109 @@
           "facts"
         ],
         "title": "OriginOut",
+        "type": "object"
+      },
+      "OutcomeAnswer": {
+        "properties": {
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "OutcomeAnswer",
+        "type": "object"
+      },
+      "OutcomeCountsOut": {
+        "properties": {
+          "contacted": {
+            "title": "Contacted",
+            "type": "integer"
+          },
+          "interview": {
+            "title": "Interview",
+            "type": "integer"
+          },
+          "no": {
+            "title": "No",
+            "type": "integer"
+          },
+          "not_here": {
+            "title": "Not Here",
+            "type": "integer"
+          },
+          "replied": {
+            "title": "Replied",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contacted",
+          "waiting",
+          "replied",
+          "interview",
+          "not_here",
+          "no"
+        ],
+        "title": "OutcomeCountsOut",
+        "type": "object"
+      },
+      "OutcomeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "OutcomeIn",
+        "type": "object"
+      },
+      "OutcomeOut": {
+        "description": "What came of a company, as a job seeker recorded it. Never read by the engine.",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/LeadOutcome"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "outcome",
+          "updated_at"
+        ],
+        "title": "OutcomeOut",
         "type": "object"
       },
       "OverrideIn": {
@@ -9138,6 +9272,16 @@
             },
             "title": "Holds",
             "type": "object"
+          },
+          "outcomes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeCountsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "sent": {
             "title": "Sent",
@@ -16618,6 +16762,30 @@
           },
           {
             "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "any",
+                    "none",
+                    "replied",
+                    "interview",
+                    "not_here",
+                    "no"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
@@ -17505,6 +17673,59 @@
           }
         },
         "summary": "Read Open Roles",
+        "tags": [
+          "leads"
+        ]
+      }
+    },
+    "/api/companies/{company_id}/outcome": {
+      "put": {
+        "description": "Record what came of a company (replied, interview, not hiring in my country, a no), or\nclear it with ``outcome`` null. Only for a job-seeker workspace. The engine does not read\nit and nothing is sent.",
+        "operationId": "set_outcome_api_companies__company_id__outcome_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutcomeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutcomeAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Outcome",
         "tags": [
           "leads"
         ]

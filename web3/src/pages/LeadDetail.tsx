@@ -46,6 +46,7 @@ import { useKind, useSay, useWhen } from "../lib/words";
 import { activityDays } from "../lib/activity";
 import { stoppedWhile } from "../lib/runs";
 import { isViewing, useCurrent } from "../app/session";
+import { LeadOutcome } from "../components/LeadOutcome";
 import { LeadPlan } from "../components/LeadPlan";
 import { ProofSection } from "../components/ProofPage";
 import { OpenRoles } from "../components/OpenRoles";
@@ -422,6 +423,7 @@ export function LeadDetailPage() {
         )}
 
         <LeadPlan companyId={companyId} plan={lead.data.plan} />
+        {seeker && <LeadOutcome companyId={companyId} outcome={lead.data.outcome} />}
 
         <div className="mb-5 space-y-3">
           {researchQueued && company.status === "new" && (

@@ -1,5 +1,6 @@
 import type { Schemas } from "../api/client";
 import { words } from "./format";
+import { OUTCOME_LABELS, type OutcomeValue } from "./outcome";
 import { planLabel } from "./plan";
 import { describe, describeHold, emailStatus, leadStatus } from "./status";
 import { sayFor, type Kind } from "./words";
@@ -109,6 +110,12 @@ export function describeEvent(event: TimelineEvent, names: Record<string, string
       return { text: `Plan saved: ${planLabel({ choice: str(d.choice), until: str(d.until) || null }, kind)}`, tone: "plain", minor: false };
     case "lead_plan_cleared":
       return { text: "Plan cleared", tone: "plain", minor: false };
+    case "lead_outcome_set": {
+      const named = (value: unknown) => OUTCOME_LABELS[str(value) as OutcomeValue] ?? words(str(value));
+      return { text: `What came of it: ${named(d.outcome)}${str(d.from) ? ` (was ${named(d.from)})` : ""}`, tone: d.outcome === "interview" || d.outcome === "replied" ? "good" : "plain", minor: false };
+    }
+    case "lead_outcome_cleared":
+      return { text: "What came of it: cleared", tone: "plain", minor: false };
     case "field_changed":
       if (d.applied === false) return null; // shown under "Your values kept"
       return { text: `${words(str(d.field))} changed`, tone: "plain", minor: true };

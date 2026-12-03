@@ -158,7 +158,11 @@ jobs:
         working-directory: web3
       - run: npm run build
         working-directory: web3
-      - run: npx playwright test --reporter=list --shard=${{ matrix.shard }}/4  # list: each test's time shows in the log
+      # Spec files by measured seconds (web3/e2e/shard.mjs, shard-weights.json); fails if a shard would be empty.
+      # list: each test's time shows in the log.
+      - run: |
+          specs=$(node e2e/shard.mjs ${{ matrix.shard }} 4)  # an assignment: a failure stops the step before Playwright runs everything
+          npx playwright test --reporter=list $specs
         working-directory: web3
 
   image:

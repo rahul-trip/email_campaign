@@ -1,4 +1,4 @@
-import { addTarget, expect, leadId, runEngine, signIn, test, unique } from "./helpers";
+import { addTarget, expect, leadId, openSettled, runEngine, signIn, test, unique } from "./helpers";
 
 // No screen may scroll sideways as a whole, on a laptop or on a phone. Wide tables scroll inside their own frame; a long
 // unbroken value (a link in a note) wraps inside its box. Found on the live site by looking at every screen.
@@ -7,28 +7,35 @@ const SIZES = [
   { name: "phone", width: 390, height: 844 },
 ] as const;
 
-test("no screen scrolls sideways on a laptop or a phone", async ({ page }) => {
-  test.setTimeout(180_000);
+// One lead is made for both sizes (tests of this file run in order, one after the other).
+let id = "";
+test.describe.configure({ mode: "serial" });
+test.beforeAll(async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL });
   await signIn(page);
   const domain = unique("layout");
   await addTarget(page, { website: domain, country: "US" });
   await runEngine(page);
-  const id = await leadId(page, domain);
-  // A note with a very long link in it, as discovery writes them.
-  await page.route(new RegExp(`/api/companies/${id}$`), async (route) => {
-    const real = await (await route.fetch()).json();
-    real.notes = [{ id: "n1", body: `Found by discovery (articles): Sales research. | https://example.com/${"x".repeat(90)}`, source: "import", created_at: new Date().toISOString() }];
-    await route.fulfill({ json: real });
-  });
+  id = await leadId(page, domain);
+  await page.close();
+});
 
-  const routes = ["/", "/review", "/linkedin", "/attention", "/leads", "/leads?bucket=ready", "/targets", "/runs", "/campaigns", "/reports", "/compliance", "/settings", "/settings?tab=limits", `/leads/${id}`, `/leads/${id}?tab=journey`, "/onboarding"];
-  const wide: string[] = [];
-  for (const size of SIZES) {
+for (const size of SIZES) {
+  test(`no screen scrolls sideways on a ${size.name}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page);
+    // A note with a very long link in it, as discovery writes them.
+    await page.route(new RegExp(`/api/companies/${id}$`), async (route) => {
+      const real = await (await route.fetch()).json();
+      real.notes = [{ id: "n1", body: `Found by discovery (articles): Sales research. | https://example.com/${"x".repeat(90)}`, source: "import", created_at: new Date().toISOString() }];
+      await route.fulfill({ json: real });
+    });
+
+    const routes = ["/", "/review", "/linkedin", "/attention", "/leads", "/leads?bucket=ready", "/targets", "/runs", "/campaigns", "/reports", "/compliance", "/settings", "/settings?tab=limits", `/leads/${id}`, `/leads/${id}?tab=journey`, "/onboarding"];
+    const wide: string[] = [];
     await page.setViewportSize({ width: size.width, height: size.height });
     for (const route of routes) {
-      await page.goto(`/w/default${route}`);
-      await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-      await page.waitForLoadState("networkidle");
+      await openSettled(page, `/w/default${route}`);
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (over > 1) wide.push(`${size.name} ${route.replace(id, ":id")}: ${over}px too wide`);
       // The cause of the Leads page's sideways scroll: an absolutely placed element (the hidden "Links" label) inside a
@@ -51,6 +58,6 @@ test("no screen scrolls sideways on a laptop or a phone", async ({ page }) => {
       });
       if (leaks.length && size.name === "laptop") wide.push(`${route.replace(id, ":id")}: positioned outside its scrolling frame: ${[...new Set(leaks)].join(", ")}`);
     }
-  }
-  expect(wide, wide.join("\n")).toEqual([]);
-});
+    expect(wide, wide.join("\n")).toEqual([]);
+  });
+}

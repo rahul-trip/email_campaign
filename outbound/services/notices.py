@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 
 from outbound.db.identity import IdentityUnitOfWorkFactory
 from outbound.db.types import utcnow
-from outbound.domain.enums import MembershipRole, NotificationKind, UserStatus
+from outbound.domain.enums import MembershipRole, NotificationKind, UserStatus, WorkspaceStatus
 from outbound.logging import get_logger
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import OutgoingEmail, TransactionalEmail
@@ -84,6 +84,12 @@ class NoticeService:
                     )
                     self._bell(ws.id, ws.slug, ws.name, text, f"{kind}:{day}")
             sent["workspace"] += self._grants(ws.id, ws.name, now)
+            if (
+                ws.status is WorkspaceStatus.SUSPENDED
+                and row.members == 0
+                and ws.deletion_due_at is None
+            ):
+                sent["staff"] += self._nobody_left(ws.id, now)
         sent["staff"] += self._requests(now) + self._failing_keys(now)
         if any(sent.values()):
             log.info("notices_sent", **sent)
@@ -120,6 +126,24 @@ class NoticeService:
                     key=f"request:{ask['id']}",
                 )
         return count
+
+    def _nobody_left(self, workspace_id: str, now: datetime) -> int:
+        """A suspended workspace nobody belongs to any more: staff hear once a week until it is
+        deleted, restored or has a member. The text never names the workspace or the person: a
+        job seeker's workspace is named after them, and they asked to be deleted."""
+        year, week, _ = now.isocalendar()
+        key = f"nobody:{workspace_id}:{year}-W{week:02d}"
+        if not self._once(workspace_id, key):
+            return 0
+        link = f"/admin/customers/{workspace_id}"
+        return self.to_staff(
+            "A customer has nobody left in it",
+            "A suspended customer has no members, and its data is still kept. Open it to delete "
+            "it, or to restore it and invite someone."
+            f"\n\nOpen it: {self._base}{link}",
+            key=key,
+            link=link,
+        )
 
     def _failing_keys(self, now: datetime) -> int:
         """A vendor that keeps refusing our key, or says our account is out of credit: staff

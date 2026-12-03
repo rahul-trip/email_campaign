@@ -29,6 +29,7 @@ from outbound.domain.enums import (
     FailureKind,
     HoldReason,
     JoinRequestStatus,
+    LeadOutcome,
     LegalEntityType,
     LinkedInState,
     MembershipRole,
@@ -113,6 +114,16 @@ class LeadPlan:
     note: str = ""
     until: datetime | None = None  # e.g. "skip until 1 March"
     set_by: str = ""  # the actor who set it
+    updated_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class LeadOutcomeRecord:
+    """What came of a company, as its job seeker recorded it (``lead_outcomes``)."""
+
+    company_id: str
+    outcome: LeadOutcome
+    set_by: str = ""
     updated_at: datetime | None = None
 
 

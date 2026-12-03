@@ -6,7 +6,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, ArrowUpDown, Briefcase, ChevronLeft, ChevronRight, Flame, GitFork, Plus, Search, SlidersHorizontal, UserSearch, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Briefcase, ChevronLeft, ChevronRight, Flag, Flame, GitFork, Plus, Search, SlidersHorizontal, UserSearch, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
@@ -14,6 +14,7 @@ import type { LeadsSearch } from "../router";
 import { matchingRoles } from "../components/OpenRoles";
 import { cx } from "../lib/cx";
 import { ago, credits, plainError, when } from "../lib/format";
+import { OUTCOMES, OUTCOME_CHIP, OUTCOME_LABELS, type OutcomeValue } from "../lib/outcome";
 import { PLAN_CHOICES, planChoice, planLabel } from "../lib/plan";
 import { HOLD_REASONS, LEAD_STATUSES, companyStatus, describe, describeHold, emailStatus, leadStatus, stagesDone, stagesFor } from "../lib/status";
 import { useKind, useSay } from "../lib/words";
@@ -27,6 +28,7 @@ const PAGE_SIZE = 25;
 type Status = Schemas["CompanyOut"]["status"];
 type Bucket = Schemas["CompanyOut"]["bucket"];
 type PlanFilter = "any" | Schemas["PlanOut"]["choice"];
+type OutcomeFilter = "any" | "none" | OutcomeValue;
 type Hold = NonNullable<Schemas["CompanyOut"]["hold_reason"]>;
 type Source = "discovery" | "manual" | "import" | "referral";
 
@@ -61,6 +63,8 @@ const SOURCES: [Source, string][] = [
   ["import", "Uploaded"],
   ["referral", "Referral"],
 ];
+
+const OUTCOME_TONE: Record<OutcomeValue, "good" | "primary" | "neutral"> = { replied: "primary", interview: "good", not_here: "neutral", no: "neutral" };
 
 export function LeadsPage() {
   const kind = useKind();
@@ -97,6 +101,7 @@ export function LeadsPage() {
               plan: search.plan === "due" ? "any" : (search.plan as PlanFilter | undefined),
               plan_due: search.plan === "due" ? true : undefined,
               matching_roles: say(undefined, search.roles),
+              outcome: say(undefined, search.outcome as OutcomeFilter | undefined),
               sort: (search.sort as SortKey | undefined) ?? "newest",
               direction: search.dir,
               include: "summary",
@@ -116,9 +121,9 @@ export function LeadsPage() {
   const total = leads.data?.total ?? 0;
   const items = leads.data?.items ?? [];
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const advancedCount = [search.hold, search.source, search.fit, search.country, search.plan].filter(Boolean).length;
+  const advancedCount = [search.hold, search.source, search.fit, search.country, search.plan, say(undefined, search.outcome)].filter(Boolean).length;
   const [moreOpen, setMore] = useState(advancedCount > 0);
-  const filtered = Boolean(search.q || search.bucket || search.status || search.hold || search.view || search.source || search.country || search.fit || search.plan || say(undefined, search.roles));
+  const filtered = Boolean(search.q || search.bucket || search.status || search.hold || search.view || search.source || search.country || search.fit || search.plan || say(undefined, search.roles || search.outcome));
   const activeView = VIEWS.find((v) => Object.entries(v.filters).every(([k, val]) => search[k as keyof LeadsSearch] === val) && (v.key !== "all" || !filtered))?.key;
   const by = status.data?.by_status ?? {};
   const sortNow = (search.sort as SortKey | undefined) ?? "newest";
@@ -279,6 +284,19 @@ export function LeadsPage() {
               </option>
             ))}
           </Select>
+          {say(
+            null,
+            <Select aria-label="Outcome" value={search.outcome ?? ""} onChange={(e) => set({ outcome: e.target.value || undefined })} className="w-full sm:w-auto">
+              <option value="">Any or no outcome</option>
+              <option value="any">Any outcome</option>
+              <option value="none">No answer recorded</option>
+              {OUTCOMES.map((o) => (
+                <option key={o} value={o}>
+                  Outcome: {OUTCOME_LABELS[o]}
+                </option>
+              ))}
+            </Select>,
+          )}
           <input
             aria-label="Country code"
             value={search.country ?? ""}
@@ -353,10 +371,17 @@ export function LeadsPage() {
                               {company.country_code && <span>{company.name ? "· " : ""}{company.country_code}</span>}
                               {company.priority !== 5 && <span title="Priority (1 is first)">· P{company.priority}</span>}
                             </div>
-                            {kind === "job_seeker" && Boolean(company.matching_roles) && (
-                              <Chip tone="good" className="mt-1">
-                                {matchingRoles(company.matching_roles!)}
-                              </Chip>
+                            {kind === "job_seeker" && Boolean(company.matching_roles || company.outcome) && (
+                              <div className="mt-1 flex flex-wrap gap-1.5">
+                                {Boolean(company.matching_roles) && <Chip tone="good">{matchingRoles(company.matching_roles!)}</Chip>}
+                                {company.outcome && (
+                                  <span data-testid="outcome-tag">
+                                    <Chip tone={OUTCOME_TONE[company.outcome.outcome]} title={`What came of it, saved ${ago(company.outcome.updated_at)}`}>
+                                      <Flag className="size-3" aria-hidden /> {OUTCOME_CHIP[company.outcome.outcome]}
+                                    </Chip>
+                                  </span>
+                                )}
+                              </div>
                             )}
                             <div className="mt-1 sm:hidden">
                               <Chip tone={info.family}>{info.label}</Chip>

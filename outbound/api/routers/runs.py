@@ -19,6 +19,7 @@ from outbound.api.schemas import (
     FitBandOut,
     FitOut,
     FunnelOut,
+    OutcomeCountsOut,
     PlannedSourceOut,
     PromoteIn,
     QualityOut,
@@ -236,6 +237,7 @@ def quality(svc: Annotated[Services, Depends(services)]) -> QualityOut:
         unedited_share=report.unedited_share,
         flag_rate=report.flag_rate,
         catch_all_share=report.catch_all_share,
+        outcomes=OutcomeCountsOut(**report.outcomes) if report.outcomes is not None else None,
     )
 
 
