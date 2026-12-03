@@ -33,18 +33,16 @@ from outbound.db.errors import RunInProgress
 from outbound.db.repositories.audit import RunView
 from outbound.db.types import utcnow
 from outbound.domain.enums import RunStatus
-from outbound.domain.errors import ConfigurationError, InvalidInput, UnknownCampaign
 from outbound.domain.state_machines import STAGE_INPUT_STATUS
 from outbound.logging import get_logger
 from outbound.pipeline import NotConfigured, Pipeline, execute_run
-from outbound.providers.errors import ProviderError
+from outbound.runner.failures import WORDED, customer_text
 from outbound.runner.runner import Outcome, RunReport
 from outbound.services.activity_notices import ActivityNotifier
 from outbound.services.autodiscovery import REVIEW_FULL, AutoDiscovery
 from outbound.services.resume import NoCredits
 from outbound.services.runs import RunRequest
 from outbound.services.staff_alerts import StaffAlerts
-from outbound.stages.base import StageFailure
 
 log = get_logger(__name__)
 
@@ -61,15 +59,7 @@ class Task(StrEnum):
 
 # Errors the code words for a person on purpose (a vendor's limit, credits, a bad request, a
 # missing setting); every other exception is a bug and says nothing of itself to a customer.
-_WORDED = (
-    InvalidInput,
-    ConfigurationError,
-    UnknownCampaign,
-    NotConfigured,
-    ProviderError,
-    NoCredits,
-    StageFailure,
-)
+_WORDED = (*WORDED, NotConfigured, NoCredits)
 
 
 def failure_reason(error: Exception, params: dict[str, Any] | None = None) -> str:
@@ -77,10 +67,9 @@ def failure_reason(error: Exception, params: dict[str, Any] | None = None) -> st
     notice, so reaches the run page, the bell, the Today feed and the chat apps. A worded error
     keeps its own message; an unexpected one (an IntegrityError with its SQL, say) is replaced by
     a plain line, and the real error stays in the log and the staff alert."""
-    if isinstance(error, _WORDED):
-        return f"{type(error).__name__}: {error}"
     what = "search" if (params or {}).get("mode") == "discovery" else "run"
-    return f"Something went wrong on our side. The {what} stopped; you can start it again."
+    line = f"Something went wrong on our side. The {what} stopped; you can start it again."
+    return customer_text(error, line, worded=_WORDED)
 
 
 @dataclass(frozen=True)

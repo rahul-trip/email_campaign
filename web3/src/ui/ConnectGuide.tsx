@@ -38,6 +38,9 @@ export const antigravityConfig = (url: string) => JSON.stringify({ mcpServers: {
 /** Questions worth asking first; the server also offers them as starters (MCP prompts). */
 export const FIRST_QUESTIONS = ["Give me my Outbound daily briefing", "What's waiting for me?", "Show me my hottest leads", "Why did Northwind stop?", "How many AI credits are left?"];
 
+/** The same, for a job seeker's workspace. */
+export const SEEKER_QUESTIONS = ["Give me my Outbound daily briefing", "What's waiting for me?", "Show me my best matches", "Why did Northwind stop?", "How many AI credits are left?"];
+
 export function ConnectGuide({ url, oauth, app, onApp, tokenHint }: { url: string; oauth: boolean; app: ChatApp; onApp: (app: ChatApp) => void; tokenHint?: ReactNode }) {
   return (
     <div className="space-y-3" data-testid="connect-guide">

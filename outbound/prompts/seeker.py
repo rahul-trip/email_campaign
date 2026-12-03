@@ -377,7 +377,7 @@ def build_seeker_fit_user_prompt(
 ) -> str:
     return (
         _block("What the person looks for", wanted)
-        + _block("Company", company)
+        + untrusted("Company", company)
         + untrusted("What they do", summary)
         + untrusted("Products", "\n".join(f"- {p}" for p in products))
         + untrusted("Notes, including where the company was found", notes)
@@ -399,7 +399,7 @@ def build_seeker_qualify_user_prompt(
     return (
         _block("Which employers suit the person", brief)
         + _block("Criteria", "\n".join(criteria))
-        + _block("Company", company)
+        + untrusted("Company", company)
         + untrusted("What research found", research)
         + untrusted("Notes, including where the company was found", notes)
         + untrusted("Answers to research questions", answers)
@@ -552,7 +552,7 @@ def build_seeker_actor_user_prompt(
         "## What the sender has done\n" + done,
         "## What the sender wants from these notes\n"
         + (str(sender.get("outreach_goal") or "").strip() or "to learn whether they are hiring"),
-        f"## Recipient\n{recipient}, {title or 'role unknown'}, at {company}",
+        "## Recipient\n" + untrusted_text(f"{recipient}, {title or 'role unknown'}, at {company}"),
         "## Research notes (from the web)\n" + seeker_notes(research),
         "## Answers to research questions (from the web)\n"
         + untrusted_text(_list([f"{q}: {a}" for q, a in answers.items() if a])),
@@ -588,10 +588,13 @@ def build_seeker_critic_user_prompt(
     based_on: str = "",
     notes: str = "",
 ) -> str:
+    # The url the writer opened with came from a search result, so it is fenced too.
+    opened = untrusted_text(based_on) if based_on else "(a fact from their own site)"
     return (
-        f"## Company\n{company}\n\n## Research notes (from the web)\n{seeker_notes(research)}"
+        f"## Company\n{untrusted_text(company)}\n\n"
+        f"## Research notes (from the web)\n{seeker_notes(research)}"
         f"\n\n## The sender's profile\n{_sender_block(sender)}"
-        f"\n\n## Opened with (url the writer used)\n{based_on or '(a fact from their own site)'}"
+        f"\n\n## Opened with (url the writer used)\n{opened}"
         "\n\n## Notes about this company\n"
         + (untrusted_text(notes) if notes.strip() else "(none)")
         + f"\n\n## The note to check\n{body}"
@@ -665,12 +668,14 @@ def build_seeker_linkedin_user_prompt(
     parts = [
         f"## The sender\n{_sender_block(sender)}",
         f"## Signed by\n{sender.get('signature_name', '')}",
-        f"## Their company\n{company}",
+        f"## Their company\n{untrusted_text(company)}",
         "## Recipients\n"
-        + "\n".join(
-            f"{n}. {name}, {title or 'role unknown'}"
-            for n, (name, title) in enumerate(recipients, start=1)
-            if not rewrites or n in rewrites
+        + untrusted_text(
+            "\n".join(
+                f"{n}. {name}, {title or 'role unknown'}"
+                for n, (name, title) in enumerate(recipients, start=1)
+                if not rewrites or n in rewrites
+            )
         ),
         "## Research notes (from the web)\n" + seeker_notes(research),
     ]

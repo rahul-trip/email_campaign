@@ -42,6 +42,7 @@ from outbound.logging import bind, get_logger, unbind
 from outbound.metering.metered import call_scope
 from outbound.metering.quota import STAGE_CHARGES
 from outbound.providers.errors import VendorLimitReached
+from outbound.runner.failures import LEAD_WORDED, customer_text, lead_line
 from outbound.runner.guards import Guards, Refusal, RefusalKind
 from outbound.stages.base import (
     Reader,
@@ -482,20 +483,27 @@ class Runner:
 
     def _record_failure(self, stage: Stage, company: Company, error: Exception) -> Outcome:
         # A stage's own message is written for a person ("people were found, but none is a
-        # decision-maker"); only an unexpected error needs its class name, for whoever debugs it.
-        own = isinstance(error, StageFailure)
-        message = (str(error) if own else f"{type(error).__name__}: {error}")[:MAX_ERROR_LENGTH]
+        # decision-maker"); an unexpected error (a bug, a database error with its SQL) is for the
+        # log: the lead stores a plain line, never the error's text.
+        raw = f"{type(error).__name__}: {error}"[:MAX_ERROR_LENGTH]
         if isinstance(error, StageFailure):
             # A reason a person can act on (a blank sender profile field, nobody to write to, no
             # vendor to ask), not a bug: no traceback, and not an ERROR for staff to chase.
-            log.warning("stage_failed", error=message, kind=error.kind.value)
+            log.warning("stage_failed", error=str(error)[:MAX_ERROR_LENGTH], kind=error.kind.value)
         else:
-            log.exception("stage_failed", error=message)
+            log.exception("stage_failed", error=raw, error_type=type(error).__name__)
         try:
             with self._uow(self._workspace_id) as uow:
                 current = uow.companies.get(company.id)
                 if current.status is not stage.input_status:
                     return Outcome.SKIPPED
+                workspace = uow.workspace()
+                message = customer_text(
+                    error,
+                    lead_line(workspace.kind if workspace else None),
+                    worded=LEAD_WORDED,
+                    bare=(StageFailure,),
+                )[:MAX_ERROR_LENGTH]
                 if stage.name in STAGE_INPUT_STATUS:
                     self._fail(
                         uow,

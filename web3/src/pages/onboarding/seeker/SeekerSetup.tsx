@@ -5,13 +5,13 @@
 import { useIsMutating } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, ShieldCheck } from "lucide-react";
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useCurrent } from "../../../app/session";
 import { cx } from "../../../lib/cx";
 import { SEEKER_STEPS, seekerProgress, type SeekerProgress } from "../../../lib/seeker";
 import { useSetup } from "../../../lib/setup";
 import { Button, buttonClass, Callout, Problem, Skeleton } from "../../../ui/core";
-import { Guide } from "../../../ui/Guide";
+import { Guide, type FullGuide } from "../../../ui/Guide";
 import { Mailboxes } from "../../Mailboxes";
 import { useFirstSearch } from "../FirstLeads";
 import { Frame } from "../Frame";
@@ -20,7 +20,7 @@ import { BriefView, useJobSearch, WantForm } from "./JobSearch";
 import { DraftNote, ProfileForm, useSeekerProfile, whyNot, type SeekerProfileState } from "./Profile";
 import { SourceCards, sourcesLine, useSources } from "./Sources";
 
-type GuideText = Omit<ComponentProps<typeof Guide>, "steps" | "step">;
+type GuideText = Omit<FullGuide, "steps" | "step" | "compact">;
 
 const ALL_DONE = SEEKER_STEPS.length + 1;
 const TITLES: Record<number, [string, string]> = {
@@ -83,7 +83,7 @@ function Steps({ progress }: { progress: SeekerProgress }) {
     </div>
   );
   return (
-    <Frame progress={done / SEEKER_STEPS.length} stepLabel={step > SEEKER_STEPS.length ? "All steps done" : `Step ${step} of ${SEEKER_STEPS.length}`}>
+    <Frame finished={step === ALL_DONE} progress={done / SEEKER_STEPS.length} stepLabel={step > SEEKER_STEPS.length ? "All steps done" : `Step ${step} of ${SEEKER_STEPS.length}`}>
       <div className="mx-auto grid max-w-[1440px] items-start gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[230px_minmax(0,1fr)]">
         <StepNav step={step} progress={progress} onOpen={open} />
         <main className="min-w-0">

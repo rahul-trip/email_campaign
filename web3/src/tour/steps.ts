@@ -7,6 +7,8 @@
  * Also update the "Guided tour" part of docs/USER_MANUAL.md.
  */
 
+import type { Kind } from "../lib/words";
+
 /** Where a section lives. The two lead pages need a real lead, so the tour opens the newest one. */
 export type Place = "/" | "/onboarding" | "/targets" | "/campaigns" | "/runs" | "/review" | "/attention" | "/linkedin" | "/leads" | "/reports" | "/settings" | "/compliance" | "lead" | "journey";
 
@@ -74,3 +76,32 @@ export const SECTIONS: Section[] = [
     steps: [{ icon: "🎉", title: "You're all set", body: "Reports, policies and settings are in the menu when you need them. Replay this tour any time from your account menu." }],
   },
 ];
+
+/** The same stops in a job seeker's words: a section's name, and each of its steps' title and text. */
+const SEEKER: Record<string, { title?: string; steps: [string, string][] }> = {
+  welcome: {
+    steps: [
+      ["Welcome to Outbound", "Seven quick stops, about a minute. See how Outbound finds companies, researches them and writes a note to the right person, and where you stay in charge."],
+      ["Your day starts here", "What is ready, what is being worked on and what needs you. The notes to read come first, with one button to start."],
+      ["⌘K finds anything", "Press ⌘K (Ctrl+K) anywhere to open a company or jump to any page."],
+    ],
+  },
+  review: { title: "Notes ready", steps: [["Read, then approve", "Every note waits here, best matches first. Change it, ask for a rewrite, or approve it. An approved note is saved as a draft in your mailbox; you press send."]] },
+  attention: { title: "Failed companies", steps: [["Only what needs you", "Holds and steps that broke on every try. Each says why in plain words and has the fix. Companies that do not fit are screened out quietly."]] },
+  leads: { title: "Companies", steps: [["Every company in one place", "Saved views, fit and source filters, and the person found at each one. Open one to see its journey."]] },
+  runs: { title: "Discovery", steps: [["Start a search", "Outbound already searches a few times a day. Start one now to watch what it finds."]] },
+  campaigns: { title: "Job search", steps: [["Say what you want", "This decides which companies are kept and how each one is scored. The clearer it is, the better they fit."]] },
+};
+
+/** The tour for a kind of workspace: the same stops, so the places and targets never differ. */
+export const sectionsFor = (kind: Kind): Section[] =>
+  kind !== "job_seeker"
+    ? SECTIONS
+    : SECTIONS.map((section) => ({
+        ...section,
+        title: SEEKER[section.id]?.title ?? section.title,
+        steps: section.steps.map((step, i) => {
+          const words = SEEKER[section.id]?.steps[i];
+          return words ? { ...step, title: words[0], body: words[1] } : step;
+        }),
+      }));

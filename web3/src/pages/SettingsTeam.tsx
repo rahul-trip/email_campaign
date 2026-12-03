@@ -6,6 +6,7 @@ import { client, ok, type Schemas } from "../api/client";
 import { go, useCurrent, useIsAdmin } from "../app/session";
 import { Avatar, Button, Callout, Card, Confirm, Field, Input, Problem, QueryState, SaveNote, Select, Table, Td, Th } from "../ui/compat";
 import { ago, when } from "../lib/format";
+import { useSay } from "../lib/words";
 
 type Role = "admin" | "member";
 type TeamOut = Schemas["TeamOut"];
@@ -102,6 +103,7 @@ function JoinRequests({ team, onChange }: { team: TeamOut; onChange: (team: Team
 }
 
 function Invite({ onDone }: { onDone: (team: TeamOut) => void }) {
+  const say = useSay();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("member");
   const invite = useMutation({
@@ -121,9 +123,9 @@ function Invite({ onDone }: { onDone: (team: TeamOut) => void }) {
         }}
       >
         <Field label="Email" className="min-w-[240px] flex-1">
-          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@yourcompany.com" className="w-full" />
+          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={say("name@yourcompany.com", "name@example.com")} className="w-full" />
         </Field>
-        <Field label="Role" hint={ROLE_HINT[role]}>
+        <Field label="Role" hint={role === "member" ? say(ROLE_HINT.member, "Day-to-day work: companies, runs, notes, job search") : ROLE_HINT[role]}>
           <Select value={role} onChange={(e) => setRole(e.target.value as Role)}>
             <option value="member">Member</option>
             <option value="admin">Admin</option>
@@ -141,6 +143,7 @@ function Invite({ onDone }: { onDone: (team: TeamOut) => void }) {
 }
 
 function Members({ team, admin, onChange }: { team: TeamOut; admin: boolean; onChange: (team: TeamOut) => void }) {
+  const say = useSay();
   const { me } = useCurrent();
   const [removing, setRemoving] = useState<Schemas["MemberOut"] | null>(null);
   const role = useMutation({
@@ -258,7 +261,7 @@ function Members({ team, admin, onChange }: { team: TeamOut; admin: boolean; onC
           onClose={() => setRemoving(null)}
           onConfirm={() => remove.mutate(removing.user_id)}
         >
-          They lose access to this workspace at once. Their leads, reviews and history stay. They can be invited again later.
+          They lose access to this workspace at once. Their {say("leads, reviews", "companies, notes")} and history stay. They can be invited again later.
         </Confirm>
       )}
     </>

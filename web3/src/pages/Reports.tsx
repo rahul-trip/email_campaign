@@ -5,9 +5,13 @@ import { StatusBadge } from "../components/StatusBadge";
 import { Card, Label, PageHeader, Problem, Sections, Segmented, Skeleton, Stat, Table, Td, Th } from "../ui/compat";
 import { percent, credits } from "../lib/format";
 import { callOutcome, candidateVerdict, describe, describeHold, discoverySource, leadOutcome } from "../lib/status";
+import { useKind, useSay } from "../lib/words";
 import { BudgetMeter, ProviderBars } from "../components/Charts";
+import { ReportsGuide } from "./SeekerGuides";
 
 export function ReportsPage() {
+  const kind = useKind();
+  const say = useSay();
   const [days, setDays] = useState(30);
   const cost = useQuery({ queryKey: ["cost", days], queryFn: () => ok(client.GET("/api/reports/cost", { params: { query: { days } } })) });
   const quality = useQuery({ queryKey: ["quality"], queryFn: () => ok(client.GET("/api/reports/quality")) });
@@ -28,7 +32,7 @@ export function ReportsPage() {
     <Sections>
         <PageHeader
           title="Reports"
-          subtitle="Are the emails good enough to send unedited, and does each prospect stay within its AI-credit budget?"
+          subtitle={say("Are the emails good enough to send unedited, and does each prospect stay within its AI-credit budget?", "How good the notes are as first written, and what each company used in AI credits.")}
           actions={
             <Segmented
               label="Period for AI credits"
@@ -43,6 +47,7 @@ export function ReportsPage() {
             />
           }
         />
+        <ReportsGuide quality={q} />
         <Problem error={cost.error ?? quality.error} className="mb-4" />
 
         <Label className="mb-2">Quality, since the start</Label>
@@ -50,7 +55,7 @@ export function ReportsPage() {
           <Stat label="Sent without an edit" value={percent(q?.unedited_share)} hint={q ? `${q.unedited} of ${q.sent} sent · target 80%` : undefined} tone={q?.unedited_share != null ? (q.unedited_share >= 0.8 ? "good" : "attention") : undefined} />
           <Stat label="Flagged by the checks" value={percent(q?.flag_rate)} hint={q ? `${q.flagged} of ${q.written} written` : undefined} />
           <Stat label="Catch-all addresses" value={percent(q?.catch_all_share)} hint="Servers that accept any address" />
-          <Stat label="Companies" value={q?.companies ?? "–"} hint={q ? `${q.written} emails written` : undefined} />
+          <Stat label="Companies" value={q?.companies ?? "–"} hint={q ? `${q.written} ${say("emails", "notes")} written` : undefined} />
         </div>
 
         <div className="mb-6 flex items-center justify-between">
@@ -58,8 +63,8 @@ export function ReportsPage() {
         </div>
         <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Stat label="Total" value={credits(c?.total)} hint={c ? `${c.paid_calls} paid calls` : undefined} />
-          <Stat label="Per prospect" value={c?.per_prospect != null ? credits(c.per_prospect) : "–"} hint={ceiling == null ? "No budget set" : `Budget ${credits(ceiling)}`} tone="primary" />
-          <Stat label="Prospects" value={c?.prospects ?? "–"} hint="Companies that used any AI credits" />
+          <Stat label={say("Per prospect", "Per company")} value={c?.per_prospect != null ? credits(c.per_prospect) : "–"} hint={ceiling == null ? "No budget set" : `Budget ${credits(ceiling)}`} tone="primary" />
+          <Stat label={say("Prospects", "Companies worked on")} value={c?.prospects ?? "–"} hint="Companies that used any AI credits" />
           <Stat label="Answered from cache" value={calls ? percent((outcomes.cache_hit ?? 0) / calls) : "–"} hint={`${outcomes.cache_hit ?? 0} calls reused, using no credits`} tone={outcomes.cache_hit ? "good" : undefined} />
         </div>
 
@@ -79,17 +84,17 @@ export function ReportsPage() {
             )}
           </Card>
 
-          <Card title="Where leads are held" subtitle="Many catch-all holds mean slow or costly addresses; many company-type holds mean a Companies House key would help.">
+          <Card title={say("Where leads are held", "Where companies are held")} subtitle="Many catch-all holds mean slow or costly addresses; many company-type holds mean a Companies House key would help.">
             {quality.isPending ? (
               <Skeleton />
             ) : holds.length === 0 ? (
-              <p className="text-small text-muted">No lead is held.</p>
+              <p className="text-small text-muted">{say("No lead is held.", "No company is held.")}</p>
             ) : (
               <ul className="space-y-2">
                 {holds.map(([reason, n]) => (
                   <li key={reason}>
                     <div className="flex justify-between text-small">
-                      <span>{describeHold(reason).label}</span>
+                      <span>{describeHold(reason, kind).label}</span>
                       <span className="tnum font-semibold">{n}</span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3">
@@ -150,7 +155,7 @@ export function ReportsPage() {
           <Card
             tour="reports-funnel"
             title="From a company found to a draft"
-            subtitle={`Last ${days === 365 ? "year" : `${days} days`}: what discovery named and what became of it, where the leads added are now, and how often each vendor failed.`}
+            subtitle={`Last ${days === 365 ? "year" : `${days} days`}: what discovery named and what became of it, where the ${say("leads", "companies")} added are now, and how often each vendor failed.`}
             className="lg:col-span-2 p-0"
           >
             {funnel.isPending ? (
@@ -164,26 +169,26 @@ export function ReportsPage() {
                 <div>
                   <Label className="mb-2">Companies named: {funnel.data.named}</Label>
                   <p className="mb-2 text-small text-muted">
-                    {percent(funnel.data.judged_share)} read by the model · {percent(funnel.data.lead_share)} became leads
+                    {percent(funnel.data.judged_share)} read by the model · {percent(funnel.data.lead_share)} {say("became leads", "added")}
                   </p>
                   <ul className="space-y-1 text-sm">
                     {Object.entries(funnel.data.verdicts)
                       .sort((a, b) => b[1] - a[1])
                       .map(([verdict, n]) => (
                         <li key={verdict} className="flex justify-between gap-2">
-                          <span>{describe(candidateVerdict, verdict).label}</span>
+                          <span>{describe(candidateVerdict, verdict, kind).label}</span>
                           <span className="tnum text-small">{n}</span>
                         </li>
                       ))}
                   </ul>
                 </div>
                 <div>
-                  <Label className="mb-2">Leads added: {funnel.data.leads}</Label>
+                  <Label className="mb-2">{say("Leads", "Companies")} added: {funnel.data.leads}</Label>
                   <p className="mb-2 text-small text-muted">Where they are now</p>
                   <ul className="space-y-1 text-sm">
                     {Object.entries(funnel.data.outcomes).map(([key, n]) => (
                       <li key={key} className="flex justify-between gap-2">
-                        <span>{leadOutcome(key)}</span>
+                        <span>{leadOutcome(key, kind)}</span>
                         <span className="tnum text-small">{n}</span>
                       </li>
                     ))}
@@ -209,8 +214,8 @@ export function ReportsPage() {
 
           <Card
             tour="reports-sources"
-            title="Where good leads come from"
-            subtitle={`Over the last ${sources.data?.[0]?.days ?? 90} days: the companies each discovery source named, how many became leads, and how many of those passed the fit check. Discovery asks the best sources first, and for more.`}
+            title={say("Where good leads come from", "Where good matches come from")}
+            subtitle={`Over the last ${sources.data?.[0]?.days ?? 90} days: the companies each discovery source named, how many ${say("became leads", "were added")}, and how many of those passed the fit check. Discovery asks the best sources first, and for more.`}
             className="lg:col-span-2 p-0"
           >
             {sources.isPending ? (
@@ -225,7 +230,7 @@ export function ReportsPage() {
                   <tr>
                     <Th>Source</Th>
                     <Th className="text-right">Companies named</Th>
-                    <Th className="text-right">Became leads</Th>
+                    <Th className="text-right">{say("Became leads", "Added")}</Th>
                     <Th className="text-right">Passed the fit check</Th>
                     <Th className="text-right">Of those named</Th>
                   </tr>

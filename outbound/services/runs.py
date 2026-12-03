@@ -12,6 +12,7 @@ from outbound.db.repositories.audit import RunCallSummary, RunView
 from outbound.db.repositories.lead_charges import RunCharges
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import RunKind, RunStatus
+from outbound.runner.failures import readable_event_data
 from outbound.services import defaults
 
 # The kinds a person can see; the worker's housekeeping (``SYNC``) is not one of them, and of
@@ -160,7 +161,7 @@ class RunService:
             events = uow.events.for_run(run_id, ("status_changed", "deferred"))
             steps: dict[str, list[RunStep]] = {}
             for event in events:
-                data = event.data
+                data = readable_event_data(event.data)
                 detail = data.get("error") or data.get("hold_reason") or data.get("reason")
                 steps.setdefault(event.entity_id, []).append(
                     RunStep(

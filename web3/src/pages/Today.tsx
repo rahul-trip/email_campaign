@@ -17,6 +17,7 @@ import { ago, percent } from "../lib/format";
 import { planText } from "../lib/plan";
 import { describeHold } from "../lib/status";
 import { useSetup } from "../lib/setup";
+import { useKind, useSay } from "../lib/words";
 import { CopyNoteButton } from "../components/LinkedInDraft";
 import { LeadIcon } from "../ui/lead";
 import { isViewing } from "../app/session";
@@ -31,12 +32,6 @@ import { CountUp, Delta, FitRing, Ring, Sparkline } from "../ui/viz";
 const SOURCE_LABEL: Record<string, string> = { yc_directory: "YC directory", techeu: "Tech.eu", companies_house: "Companies House", exa: "Exa", articles: "Web lists" };
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-
-/** The seller's words or the job seeker's, by the workspace's kind. */
-function useSay() {
-  const seeker = useCurrent().workspace.kind === "job_seeker";
-  return (seller: string, jobSeeker: string) => (seeker ? jobSeeker : seller);
-}
 
 function greeting(name: string) {
   const h = new Date().getHours();
@@ -104,7 +99,7 @@ export function TodayPage() {
                 </>
               ) : hotLeads.data?.total ? (
                 <>
-                  <CountUp value={hotLeads.data.total} /> {hotLeads.data.total === 1 ? say("hot lead is", "strong match is") : say("hot leads are", "strong matches are")} ready to message
+                  <CountUp value={hotLeads.data.total} /> {hotLeads.data.total === 1 ? say("hot lead is", "best match is") : say("hot leads are", "best matches are")} ready to message
                 </>
               ) : (
                 "You are all caught up."
@@ -115,7 +110,7 @@ export function TodayPage() {
                 <>
                   {hot > 0 && (
                     <>
-                      <Flame className="inline size-4 text-attention-dot" aria-hidden /> {hot} {hot === 1 ? say("is a hot lead", "is a strong match") : say("are hot leads", "are strong matches")} (fit above 75) ·{" "}
+                      <Flame className="inline size-4 text-attention-dot" aria-hidden /> {hot} {hot === 1 ? say("is a hot lead", "is a best match") : say("are hot leads", "are best matches")} (fit above 75) ·{" "}
                     </>
                   )}
                   Approve them and they land in your mailbox as drafts. Nothing is sent without you.
@@ -125,7 +120,7 @@ export function TodayPage() {
               )}
             </p>
             {top.length === 0 && review.isPending && counts.review > 0 && (
-              <div className="-mx-5 mt-5 flex gap-3 overflow-hidden px-5 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 xl:grid-cols-3" role="status" aria-label="Loading the emails" data-tour="ready-drafts-loading">
+              <div className="-mx-5 mt-5 flex gap-3 overflow-hidden px-5 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 xl:grid-cols-3" role="status" aria-label={say("Loading the emails", "Loading the notes")} data-tour="ready-drafts-loading">
                 {[0, 1, 2].map((n) => (
                   <div key={n} className="h-44 w-[85%] shrink-0 animate-pulse rounded-xl border border-line bg-surface-2 sm:w-auto" />
                 ))}
@@ -334,6 +329,7 @@ function Kpi({
 // ------------------------------------------------------------------ sections
 
 function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
+  const kind = useKind();
   const say = useSay();
   const one = say("lead", "company");
   const many = say("leads", "companies");
@@ -346,7 +342,7 @@ function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
   const credit = Object.values(usage.data?.waiting_leads ?? {}).reduce((a, b) => a + b, 0) + (usage.data?.waiting_rows ?? 0);
   const sites = waitingRows.data?.length ?? 0;
   const items = [
-    ...held.map(([reason, n]) => ({ key: reason, tone: "stopped" as const, label: describeHold(reason).label, text: `${n} ${n === 1 ? one : many}. ${describeHold(reason).why || "Waiting for your decision."}`, to: "/attention" })),
+    ...held.map(([reason, n]) => ({ key: reason, tone: "stopped" as const, label: describeHold(reason, kind).label, text: `${n} ${n === 1 ? one : many}. ${describeHold(reason, kind).why || "Waiting for your decision."}`, to: "/attention" })),
     ...(stopped ? [{ key: "stopped", tone: "error" as const, label: "Stopped", text: `${stopped} ${stopped === 1 ? one : many} stopped after every try. Check the cause, then retry.`, to: "/attention" }] : []),
     ...(sites ? [{ key: "sites", tone: "stopped" as const, label: "Websites to confirm", text: `${sites} uploaded row${sites === 1 ? "" : "s"} need${sites === 1 ? "s" : ""} a website before research.`, to: "/attention" }] : []),
     ...(credit ? [{ key: "credit", tone: "stopped" as const, label: "Waiting for credits", text: `${credit} ${credit === 1 ? one : many} paused until credits renew or more are granted.`, to: "/attention" }] : []),
@@ -384,6 +380,7 @@ function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
 
 /** Leads whose saved plan's date has come ("wait until 3 Dec"): Outbound's reminder. */
 function PlansDue() {
+  const kind = useKind();
   const say = useSay();
   const due = useQuery({
     queryKey: ["companies", "plans-due"],
@@ -410,7 +407,7 @@ function PlansDue() {
               <Link to="/leads/$companyId" params={{ companyId: lead.id }} className="font-semibold text-ink hover:text-primary">
                 {lead.name ?? lead.domain}
               </Link>
-              {lead.plan && <div className="text-small text-ink-2">{planText(lead.plan)}</div>}
+              {lead.plan && <div className="text-small text-ink-2">{planText(lead.plan, kind)}</div>}
             </div>
             {lead.plan?.until && <span className="text-small text-muted">due {ago(lead.plan.until)}</span>}
           </li>
@@ -491,7 +488,7 @@ function ActiveCampaign() {
     <Section
       id="campaign"
       title={active ? `${say("Active campaign", "Job search")}: ${active.name}` : say("Active campaign", "Job search")}
-      summary={active ? `${active.target_titles.slice(0, 3).join(", ")}${brief.regions?.length ? ` · ${brief.regions.join(", ")}` : ""}${fit.data ? ` · ${above} of ${fit.data.scored} scored pass the fit gate` : ""}` : say("No active campaign.", "No active job search.")}
+      summary={active ? `${active.target_titles.slice(0, 3).join(", ")}${brief.regions?.length ? ` · ${brief.regions.join(", ")}` : ""}${fit.data ? ` · ${above} of ${fit.data.scored} scored pass the fit ${say("gate", "check")}` : ""}` : say("No active campaign.", "No active job search.")}
       chip={active ? <Chip tone="good" dot pulse>Active</Chip> : undefined}
       actions={
         <Link to="/campaigns" className={buttonClass("secondary", "sm")}>
@@ -506,7 +503,7 @@ function ActiveCampaign() {
           <div className="space-y-4 lg:col-span-3">
             {brief.summary && <p className="max-w-[75ch] text-body text-ink-2">{brief.summary}</p>}
             <BriefChips label="Must-haves" tone="primary" items={(brief.must_haves ?? []).map((m) => m.text)} />
-            <BriefChips label="Signals" tone="good" items={brief.buying_signals ?? []} />
+            <BriefChips label={say("Signals", "Good signs")} tone="good" items={brief.buying_signals ?? []} />
             <BriefChips label="Rule-outs" tone="error" items={brief.disqualifiers ?? []} />
           </div>
           <div className="lg:col-span-2">
@@ -583,18 +580,19 @@ function Sources() {
 }
 
 function Activity() {
+  const kind = useKind();
   const say = useSay();
   const notices = useQuery({ queryKey: ["notifications"], queryFn: () => ok(client.GET("/api/me/notifications")), refetchInterval: 30000 });
   const { workspace } = useCurrent();
   const items = (notices.data?.items ?? []).filter((n) => !n.workspace_id || n.workspace_id === workspace.id).slice(0, 8);
   return (
-    <Section id="activity" title="What happened" summary={items[0] ? `${describeNotice(items[0]).text} · ${ago(items[0].created_at)}` : "Nothing yet."}>
+    <Section id="activity" title="What happened" summary={items[0] ? `${describeNotice(items[0], kind).text} · ${ago(items[0].created_at)}` : "Nothing yet."}>
       {items.length === 0 ? (
-        <Empty title="Quiet so far" action={<Link to="/targets" className={buttonClass("secondary", "sm")}>{say("Add leads", "Add companies")}</Link>}>{say("Runs, drafts and hot leads are reported here as they happen.", "Searches, notes and strong matches are reported here as they happen.")}</Empty>
+        <Empty title="Quiet so far" action={<Link to="/targets" className={buttonClass("secondary", "sm")}>{say("Add leads", "Add companies")}</Link>}>{say("Runs, drafts and hot leads are reported here as they happen.", "Searches, notes and best matches are reported here as they happen.")}</Empty>
       ) : (
         <ol className="relative space-y-4 border-l border-line pl-5">
           {items.map((n) => {
-            const d = describeNotice(n);
+            const d = describeNotice(n, kind);
             const Icon = d.icon;
             return (
               <li key={n.id} className="relative">
@@ -615,6 +613,7 @@ function Activity() {
 
 /** One email ready to approve: who, why it is worth sending, the start of it, and one click. */
 function DraftPreview({ item, readOnly }: { item: Schemas["ReviewItemOut"]; readOnly: boolean }) {
+  const say = useSay();
   const queryClient = useQueryClient();
   const toast = useToast();
   const name = item.company.name ?? item.company.domain;
@@ -634,7 +633,7 @@ function DraftPreview({ item, readOnly }: { item: Schemas["ReviewItemOut"]; read
         <LeadIcon domain={item.company.domain} name={name} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold text-ink">{name}</div>
-          <div className="truncate text-small text-muted">{item.contact.title ?? "Decision-maker"}</div>
+          <div className="truncate text-small text-muted">{item.contact.title ?? say("Decision-maker", "Job title unknown")}</div>
         </div>
         {item.company.hot && (
           <Chip tone="attention" title="A fit score above 75">
@@ -673,7 +672,7 @@ function HotLeads({ data, loading, readOnly }: { data?: Schemas["LinkedInDraftPa
     <section data-tour="hot-leads" aria-labelledby="hot-leads-title" className="min-w-0">
       <div className="mb-2 flex flex-wrap items-center gap-3">
         <h2 id="hot-leads-title" className="flex items-center gap-2 text-heading font-semibold text-ink">
-          <Flame className="size-5 text-attention-dot" aria-hidden /> LinkedIn ready: {say("hot leads", "strong matches")} to message
+          <Flame className="size-5 text-attention-dot" aria-hidden /> LinkedIn ready: {say("hot leads", "best matches")} to message
         </h2>
         <Chip tone="attention">
           {data.total} message{data.total === 1 ? "" : "s"} written
@@ -701,11 +700,11 @@ function HotLeads({ data, loading, readOnly }: { data?: Schemas["LinkedInDraftPa
                   <Link to="/leads/$companyId" params={{ companyId: row.item.company_id }} className="block truncate font-semibold text-ink hover:text-primary">
                     {name}
                   </Link>
-                  <div className="truncate text-small text-muted">{[row.person, row.title].filter(Boolean).join(" · ") || "Decision-maker"}</div>
+                  <div className="truncate text-small text-muted">{[row.person, row.title].filter(Boolean).join(" · ") || say("Decision-maker", "Name unknown")}</div>
                 </div>
                 <FitRing score={row.fit_score} size={36} />
               </div>
-              {(row.failure_kind === "no_person" || row.failure_kind === "no_email") && row.company_status === "failed" && <Chip className="self-start">No email we could prove</Chip>}
+              {(row.failure_kind === "no_person" || row.failure_kind === "no_email") && row.company_status === "failed" && <Chip className="self-start">{say("No email we could prove", "No address we could prove")}</Chip>}
               <p className="line-clamp-3 text-small text-ink-2">“{row.item.note}”</p>
               <div className="mt-auto flex items-center gap-2 pt-1">
                 {!readOnly && <CopyNoteButton note={row.item.note} profile={row.profile} />}

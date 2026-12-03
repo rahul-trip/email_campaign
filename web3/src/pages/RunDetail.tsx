@@ -7,15 +7,18 @@ import { StatusBadge } from "../components/StatusBadge";
 import { Button, buttonClass, Callout, Card, Empty, Input, PageHeader, Problem, QueryState, Sections, Skeleton, Stat, Table, Td, Th } from "../ui/compat";
 import { cx } from "../lib/cx";
 import { ago, duration, credits, when, words } from "../lib/format";
-import { OUTCOME_LABEL, PHASE_LABEL, STAGES, STAGE_LABEL, countsOf, discoveryLine, totalsOf } from "../lib/runs";
+import { OUTCOME_LABEL, STAGES, countsOf, discoveryLine, phaseLabel, stageLabel, totalsOf } from "../lib/runs";
 import { candidateVerdict, describe, discoverySource, leadStatus, runStatus } from "../lib/status";
+import { sayFor, useKind, useSay, type Kind } from "../lib/words";
+import { RunGuide } from "./SeekerGuides";
 
 /** What this run's leads were charged: "N leads reached, M researched". */
-function chargedLine(reached: number | undefined, researched: number | undefined): string {
+function chargedLine(reached: number | undefined, researched: number | undefined, kind?: Kind): string {
+  const say = sayFor(kind);
   const r = reached ?? 0;
   const s = researched ?? 0;
-  if (!r && !s) return "no leads charged";
-  return `${r} lead${r === 1 ? "" : "s"} reached, ${s} researched`;
+  if (!r && !s) return say("no leads charged", "no companies charged");
+  return `${r} ${say(r === 1 ? "lead" : "leads", r === 1 ? "company" : "companies")} reached, ${s} researched`;
 }
 
 type Lead = Schemas["RunLeadOut"];
@@ -33,6 +36,8 @@ const HIDDEN_PARAMS = new Set(["limit", "only", "automatic"]);
 
 /** One run: what it was asked to do, and every lead it moved, held, failed or put off. */
 export function RunDetailPage() {
+  const kind = useKind();
+  const say = useSay();
   const { runId } = useParams({ from: "/runs/$runId" });
   const path = { params: { path: { run_id: runId } } };
   const run = useQuery({
@@ -68,7 +73,7 @@ export function RunDetailPage() {
   const data = run.data;
   const params = (data.params ?? {}) as Record<string, unknown>;
   const totals = totalsOf(data.counts);
-  const discovery = discoveryLine(totals);
+  const discovery = discoveryLine(totals, kind);
   const byStage = countsOf(data.counts);
   const stageRows = (STAGES as readonly string[]).filter((st) => st in byStage).map((st) => [st, byStage[st]!] as const);
   const outcomeColumns = ["advanced", "held", "failed", "waiting", "deferred", "suppressed", "skipped"].filter((o) => o === "advanced" || o === "held" || o === "failed" || stageRows.some(([, v]) => (v[o] ?? 0) > 0));
@@ -88,7 +93,7 @@ export function RunDetailPage() {
           subtitle={
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small">
               <StatusBadge status={describe(runStatus, data.status)} />
-              {data.phase && <span className="font-medium text-ink">{PHASE_LABEL[data.phase]}</span>}
+              {data.phase && <span className="font-medium text-ink">{phaseLabel(data.phase, kind)}</span>}
               <span>Started {when(data.started_at) || "not yet"}</span>
               {data.finished_at && <span>Finished {when(data.finished_at)}</span>}
               <span>Used {credits(data.credits_milli)}</span>
@@ -96,16 +101,17 @@ export function RunDetailPage() {
             </span>
           }
         />
+        <RunGuide run={data} checked={candidates.data?.length ?? 0} />
 
         <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5" data-tour="run-numbers">
           <Stat label="Took" value={data.started_at ? duration(data.started_at, data.finished_at) : "—"} hint={live ? "still going" : data.finished_at ? `finished ${ago(data.finished_at)}` : undefined} />
-          <Stat label="Steps completed" value={totals.moved} hint={`${totals.newLeads} new lead${totals.newLeads === 1 ? "" : "s"} found`} tone="good" />
+          <Stat label="Steps completed" value={totals.moved} hint={say(`${totals.newLeads} new lead${totals.newLeads === 1 ? "" : "s"} found`, `${totals.newLeads} ${totals.newLeads === 1 ? "company" : "companies"} added`)} tone="good" />
           <Stat label="Held" value={totals.held} hint={totals.held ? "waiting on you or a rule" : "none"} />
           <Stat label="Could not continue" value={totals.failed} hint={totals.failed ? "normal: no person or address found, or a step to try again" : "none"} />
-          <Stat label="AI credits" value={credits(data.credits_milli)} hint={chargedLine(data.leads_reached, data.leads_researched)} />
+          <Stat label="AI credits" value={credits(data.credits_milli)} hint={chargedLine(data.leads_reached, data.leads_researched, kind)} />
         </div>
         <p className="-mt-3 mb-5 text-small text-muted" data-testid="run-charges">
-          A lead costs 10 credits once it reaches an email or LinkedIn message, 4 if it was researched but could not be reached, each only once. Later work on these leads is counted separately:{" "}
+          {say("A lead costs 10 credits once it reaches an email or LinkedIn message, 4 if it was researched but could not be reached, each only once. Later work on these leads is counted separately:", "A company costs 10 credits once it reaches a note or LinkedIn message, 4 if it was researched but could not be reached, each only once. Later work on these companies is counted separately:")}{" "}
           <Link to="/settings" search={{ tab: "plan" }} className="text-primary hover:underline">
             see where your credits went
           </Link>
@@ -114,26 +120,26 @@ export function RunDetailPage() {
 
         {data.status === "failed" && (
           <Callout tone="error" title="This run failed" className="mb-5">
-            The run itself stopped. Leads it did not reach are picked up by the next run.
+            The run itself stopped. {say("Leads", "Companies")} it did not reach are picked up by the next run.
           </Callout>
         )}
         {totals.failed > 0 && data.status !== "failed" && (
           <Callout tone="info" title={`${totals.failed} step${totals.failed === 1 ? "" : "s"} could not continue`} className="mb-5">
-            This is normal: most companies drop out because nobody suitable or no provable address was found. Each lead is asked again a few times, a day apart; the reason is listed below.
+            This is normal: most companies drop out because nobody suitable or no provable address was found. Each {say("lead", "company")} is asked again a few times, a day apart; the reason is listed below.
           </Callout>
         )}
         {live && data.phase && data.phase !== "researching" && (
-          <Callout tone="info" title={PHASE_LABEL[data.phase]} className="mb-5">
-            Each source&apos;s companies are checked against your brief as they arrive and listed under Companies it found{candidates.data?.length ? ` (${candidates.data.length} so far)` : ""}. It stops looking once it has enough good fits.
+          <Callout tone="info" title={phaseLabel(data.phase, kind)} className="mb-5">
+            Each source&apos;s companies are checked against your {say("brief", "job search")} as they arrive and listed under Companies it found{candidates.data?.length ? ` (${candidates.data.length} so far)` : ""}. It stops looking once it has enough good fits.
           </Callout>
         )}
-        {discovery && (
+        {discovery && kind !== "job_seeker" && (
           <Callout tone={totals.newLeads === 0 ? "attention" : "good"} title="Discovery" className="mb-5">
             {discovery}
           </Callout>
         )}
 
-        <Card tour="run-summary" title="Step by step" subtitle={Object.keys(params).filter((k) => !HIDDEN_PARAMS.has(k)).length ? `Asked for: ${Object.entries(params).filter(([k]) => !HIDDEN_PARAMS.has(k)).map(([k, v]) => `${words(k)} ${Array.isArray(v) ? v.join(", ") || "all" : String(v)}`).join(" · ")}` : "Every step, over all the work that was due."} className="mb-5">
+        <Card tour="run-summary" title="Step by step" subtitle={say(Object.keys(params).filter((k) => !HIDDEN_PARAMS.has(k)).length ? `Asked for: ${Object.entries(params).filter(([k]) => !HIDDEN_PARAMS.has(k)).map(([k, v]) => `${words(k)} ${Array.isArray(v) ? v.join(", ") || "all" : String(v)}`).join(" · ")}` : "Every step, over all the work that was due.", "How far each step moved the companies.")} className="mb-5">
           {stageRows.length === 0 ? (
             <p className="text-small text-muted">{live ? "No step has finished yet." : "Nothing was due, so no step had anything to do."}</p>
           ) : (
@@ -151,7 +157,7 @@ export function RunDetailPage() {
               <tbody>
                 {stageRows.map(([stage, outcomes]) => (
                   <tr key={stage}>
-                    <Td className="font-medium">{STAGE_LABEL[stage] ?? words(stage)}</Td>
+                    <Td className="font-medium">{stageLabel(stage, kind) ?? words(stage)}</Td>
                     {outcomeColumns.map((o) => (
                       <Td key={o} className={cx("tnum text-right text-small", !outcomes[o] && "text-muted", o === "failed" && outcomes[o] ? "font-semibold text-error" : "")}>
                         {outcomes[o] ?? 0}
@@ -198,7 +204,7 @@ export function RunDetailPage() {
         )}
 
         {(candidates.data?.length ?? 0) > 0 && (
-          <Card collapsible defaultOpen={live} tour="run-candidates" title="Companies it found" subtitle="Every company found, best fit first, with why it was or was not added. Add one the screening left out with Make a lead." className="mb-5">
+          <Card collapsible defaultOpen={live} tour="run-candidates" title="Companies it found" subtitle={say("Every company found, best fit first, with why it was or was not added. Add one the screening left out with Make a lead.", "Every company found, best fit first, with why it was or was not added. Add one that was left out with Add company.")} className="mb-5">
             <Table>
               <thead>
                 <tr>
@@ -266,16 +272,16 @@ export function RunDetailPage() {
           </QueryState>
         </Card>
 
-        <Card tour="run-leads" title="Leads this run touched" subtitle="Each lead it moved on, held, failed or will retry, with every step. Click a lead to open it." className="p-0 [&>header]:px-4 [&>header]:pt-4">
+        <Card tour="run-leads" title={say("Leads this run touched", "Companies this run worked on")} subtitle={say("Each lead it moved on, held, failed or will retry, with every step. Click a lead to open it.", "Each company it moved on, held, failed or will retry, with every step. Click one to open it.")} className="p-0 [&>header]:px-4 [&>header]:pt-4">
           <QueryState query={leads} shape="table">
             {(rows) =>
               rows.length === 0 ? (
-                <Empty title={live ? "Nothing yet" : "No lead changed"}>{live ? "Leads appear here as the run moves them." : "This run found nothing due, or left every lead where it was."}</Empty>
+                <Empty title={live ? "Nothing yet" : say("No lead changed", "No company changed")}>{live ? say("Leads appear here as the run moves them.", "Companies appear here as the run moves them.") : say("This run found nothing due, or left every lead where it was.", "This run found nothing due, or left every company where it was.")}</Empty>
               ) : (
                 <Table>
                   <thead>
                     <tr>
-                      <Th>Lead</Th>
+                      <Th>{say("Lead", "Company")}</Th>
                       <Th>Result</Th>
                       <Th>What happened</Th>
                       <Th>Now</Th>
@@ -296,6 +302,7 @@ export function RunDetailPage() {
 }
 
 function LeadRow({ lead }: { lead: Lead }) {
+  const kind = useKind();
   const outcome = OUTCOME[lead.outcome] ?? OUTCOME.moved;
   return (
     <tr className="align-top hover:bg-surface-2">
@@ -316,9 +323,9 @@ function LeadRow({ lead }: { lead: Lead }) {
                 <span className="text-muted">put off</span>
               ) : (
                 <>
-                  <span>{describe(leadStatus, step.from_status ?? "").label}</span>
+                  <span>{describe(leadStatus, step.from_status ?? "", kind).label}</span>
                   <ArrowRight className="size-3 text-muted" aria-hidden />
-                  <span className="font-medium">{describe(leadStatus, step.to_status ?? "").label}</span>
+                  <span className="font-medium">{describe(leadStatus, step.to_status ?? "", kind).label}</span>
                 </>
               )}
               {step.detail && <span className="text-muted">· {step.detail}</span>}
@@ -327,7 +334,7 @@ function LeadRow({ lead }: { lead: Lead }) {
         </ol>
       </Td>
       <Td className="whitespace-nowrap">
-        <StatusBadge status={describe(leadStatus, lead.status)} />
+        <StatusBadge status={describe(leadStatus, lead.status, kind)} />
         <div className="mt-1">
           <Link to="/leads/$companyId/journey" params={{ companyId: lead.company_id }} className={buttonClass("ghost", "sm")}>
             Journey
@@ -348,6 +355,8 @@ function sourceHost(url: string): string {
 }
 
 function CandidateRow({ candidate: c, runId }: { candidate: Candidate; runId: string }) {
+  const kind = useKind();
+  const say = useSay();
   const queryClient = useQueryClient();
   const [domain, setDomain] = useState("");
   const promote = useMutation({
@@ -382,11 +391,11 @@ function CandidateRow({ candidate: c, runId }: { candidate: Candidate; runId: st
       </Td>
       <Td className="tnum text-right text-small">{c.screen_score ?? "–"}</Td>
       <Td>
-        <StatusBadge status={describe(candidateVerdict, c.verdict)} title={c.reason} />
+        <StatusBadge status={describe(candidateVerdict, c.verdict, kind)} title={c.reason} />
         {c.reason && <p className="mt-0.5 max-w-xs text-small text-muted">{c.reason}</p>}
         {c.lead_status && (
-          <p className="mt-0.5 max-w-xs text-small text-muted" title="The screen is a quick first read; research can judge the lead differently.">
-            Lead now: {describe(leadStatus, c.lead_status).label}
+          <p className="mt-0.5 max-w-xs text-small text-muted" title={say("The screen is a quick first read; research can judge the lead differently.", "The screen is a quick first read; research can judge the company differently.")}>
+            {say("Lead now", "Now")}: {describe(leadStatus, c.lead_status, kind).label}
             {c.lead_fit != null && `, fit ${c.lead_fit} after research`}
           </p>
         )}
@@ -396,7 +405,7 @@ function CandidateRow({ candidate: c, runId }: { candidate: Candidate; runId: st
           <div className="flex items-center justify-end gap-2">
             {!c.domain && <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="website.com" aria-label={`${c.name}'s website`} className="w-36" />}
             <Button size="sm" variant="secondary" busy={promote.isPending} disabled={!c.domain && !domain.trim()} onClick={() => promote.mutate()}>
-              Make a lead
+              {say("Make a lead", "Add company")}
             </Button>
           </div>
         )}

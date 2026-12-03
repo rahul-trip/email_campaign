@@ -3,24 +3,24 @@
  * Nothing is kept until they save, and saving is the confirmation. Setup and Settings share it.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleUser, Compass, FileSearch, Hammer, ListPlus, Sparkles } from "lucide-react";
+import { CircleUser, Compass, FileSearch, Hammer, ListPlus, PenLine, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { client, ok } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { lines, when } from "../../../lib/format";
-import { Button, Callout, Input, Problem, Skeleton, Textarea } from "../../../ui/core";
+import { Button, Callout, Input, Problem, Select, Skeleton, Textarea } from "../../../ui/core";
 import { Section } from "../../../ui/sections";
 import { FormField, TagInput, type FieldProps } from "./fields";
 
-type Text = "name" | "signature_title" | "years" | "narrative" | "case_studies" | "geographic_focus" | "notice_period" | "overlap_hours" | "outreach_goal" | "industry" | "mission" | "value_propositions";
-type Tags = "technologies" | "roles_sought" | "target_verticals";
+type Text = "name" | "signature_title" | "years" | "narrative" | "case_studies" | "location" | "geographic_focus" | "notice_period" | "overlap_hours" | "outreach_goal" | "industry" | "mission" | "value_propositions" | "greeting";
+type Tags = "technologies" | "roles_sought" | "target_verticals" | "style_examples";
 type Form = Record<Text, string> & Record<Tags, string[]>;
 
 const EMPTY: Form = {
-  name: "", signature_title: "", years: "", narrative: "", case_studies: "", geographic_focus: "", notice_period: "", overlap_hours: "", outreach_goal: "", industry: "", mission: "", value_propositions: "",
-  technologies: [], roles_sought: [], target_verticals: [],
+  name: "", signature_title: "", years: "", narrative: "", case_studies: "", location: "", geographic_focus: "", notice_period: "", overlap_hours: "", outreach_goal: "", industry: "", mission: "", value_propositions: "", greeting: "",
+  technologies: [], roles_sought: [], target_verticals: [], style_examples: [],
 }; // prettier-ignore
-const TAGS = ["technologies", "roles_sought", "target_verticals"] as const;
+const TAGS = ["technologies", "roles_sought", "target_verticals", "style_examples"] as const;
 const LINES = ["case_studies", "value_propositions"] as const;
 const KEYS = Object.keys(EMPTY) as (keyof Form)[];
 
@@ -50,7 +50,7 @@ const WHY: Record<string, string> = {
 /** Why there is no draft, in plain words, or null. */
 export const whyNot = (p: SeekerProfileState) => (p.draft.data && !p.draft.data.drafted ? (WHY[p.draft.data.reason ?? ""] ?? WHY.model_failed!) : null);
 
-type Errors = Partial<Record<"name" | "signature_title" | "narrative" | "years" | "case_studies" | "value_propositions" | "true", string>>;
+type Errors = Partial<Record<"name" | "narrative" | "years" | "case_studies" | "value_propositions" | "true", string>>;
 
 /** Keep this above the steps, so going back to add a source does not lose what was typed. */
 export function useSeekerProfile() {
@@ -91,9 +91,11 @@ export function useSeekerProfile() {
             company_name: text("name"), signature_name: text("name"), signature_title: text("signature_title"),
             years: text("years") ? Number(text("years")) : null,
             narrative: text("narrative"), case_studies: lines(form.case_studies), technologies: form.technologies,
-            roles_sought: form.roles_sought, geographic_focus: text("geographic_focus"), notice_period: text("notice_period"),
+            roles_sought: form.roles_sought, location: text("location"), geographic_focus: text("geographic_focus"), notice_period: text("notice_period"),
             overlap_hours: text("overlap_hours"), outreach_goal: text("outreach_goal"),
             industry: text("industry"), mission: text("mission"), value_propositions: lines(form.value_propositions), target_verticals: form.target_verticals,
+            style_examples: form.style_examples.map((e) => e.trim()).filter(Boolean),
+            ...(form.greeting ? { greeting: form.greeting as "Hi" | "Hello" | "Dear" } : {}),
           }, // prettier-ignore
         }),
       );
@@ -110,7 +112,6 @@ export function useSeekerProfile() {
   const check = (): boolean => {
     const found: Errors = {};
     if (!form.name.trim()) found.name = "Write your name.";
-    if (!form.signature_title.trim()) found.signature_title = "Write a headline. It goes under your name in each note.";
     if (!form.narrative.trim()) found.narrative = "Say what you do, in a few sentences.";
     if (form.years.trim() && !(/^\d{1,2}$/.test(form.years.trim()) && Number(form.years) <= 60)) found.years = "Use a whole number from 0 to 60.";
     for (const key of LINES) if (lines(form[key]).length > 30) found[key] = "At most 30 lines.";
@@ -126,8 +127,8 @@ export type SeekerProfileState = ReturnType<typeof useSeekerProfile>;
 
 const NotFound = () => <span className="inline-flex items-center gap-1.5 rounded-lg bg-attention-soft px-2 py-0.5 text-body font-medium text-attention">Not found in your sources</span>;
 
-/** The form and its confirmation. `footer` holds what sits beside the save button. */
-export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfileState; saveLabel: string; onSaved?: () => void; footer?: ReactNode }) {
+/** The form and its confirmation. `footer` holds what sits beside the save button; `voice` adds how the notes sound (Settings). */
+export function ProfileForm({ p, saveLabel, onSaved, footer, voice }: { p: SeekerProfileState; saveLabel: string; onSaved?: () => void; footer?: ReactNode; voice?: boolean }) {
   const box = useRef<HTMLFormElement>(null);
   const text = (key: Text, label: string, options: { hint?: string; rows?: number; max: number; placeholder?: string; className?: string; error?: string; numeric?: boolean; autoComplete?: string }) => (
     <FormField label={label} hint={options.hint} error={options.error} badge={key !== "outreach_goal" && p.notFound(key) ? <NotFound /> : undefined} className={options.className}>
@@ -163,8 +164,9 @@ export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfil
       <Section id="you" title="You" icon={<CircleUser className="size-5" />} defaultOpen>
         <div className={grid}>
           {text("name", "Name", { max: 200, error: p.errors.name, autoComplete: "name", hint: "Signs every note." })}
-          {text("signature_title", "Headline", { max: 200, error: p.errors.signature_title, placeholder: "Senior Backend Engineer", hint: "Goes under your name." })}
+          {text("signature_title", "Headline", { max: 200, placeholder: "Senior Backend Engineer", hint: "Optional. Goes under your name." })}
           {text("years", "Years of experience", { max: 2, error: p.errors.years, numeric: true })}
+          {text("location", "Where you live now", { max: 200, placeholder: "Pune, India", hint: "A note may say where you are only from this." })}
         </div>
       </Section>
       <Section id="work" title="Your work" icon={<Hammer className="size-5" />} defaultOpen>
@@ -177,7 +179,7 @@ export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfil
       <Section id="looking" title="What you are looking for" icon={<Compass className="size-5" />} defaultOpen>
         <div className={grid}>
           {tags("roles_sought", "Roles you want", { max: 10, placeholder: "Backend Engineer", hint: "Press Enter after each one.", className: "md:col-span-2" })}
-          {text("geographic_focus", "Where", { max: 500, placeholder: "Remote, or Bengaluru", className: "md:col-span-2" })}
+          {text("geographic_focus", "Where you want to work", { max: 500, placeholder: "Remote, or Bengaluru", className: "md:col-span-2" })}
           {text("notice_period", "Notice period", { max: 200, placeholder: "30 days" })}
           {text("overlap_hours", "Overlap hours", { max: 200, placeholder: "4 hours with Europe", hint: "Hours you can share with a team elsewhere." })}
           {text("outreach_goal", "What you want from the note", { max: 500, rows: 2, className: "md:col-span-2", placeholder: "A short call with the engineering team", hint: "The note ends by asking for this. Your sources cannot say it, so you do." })}
@@ -191,6 +193,7 @@ export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfil
           {text("value_propositions", "Strengths", { max: 6000, rows: 4, error: p.errors.value_propositions, className: "md:col-span-2", hint: "One per line." })}
         </div>
       </Section>
+      {voice && <Voice p={p} />}
       <div className="card space-y-4 p-5">
         <div>
           <label className="flex w-fit cursor-pointer items-start gap-3">
@@ -217,6 +220,44 @@ export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfil
         </div>
       </div>
     </form>
+  );
+}
+
+const PAST_NOTES = [0, 1, 2, 3];
+
+/** How the notes open, and notes the person has written before, read for tone. */
+function Voice({ p }: { p: SeekerProfileState }) {
+  const examples = p.form.style_examples;
+  return (
+    <Section id="voice" title="How you write" icon={<PenLine className="size-5" />} defaultOpen>
+      <div className="space-y-5">
+        <FormField label="Greeting" hint="Every note opens the same way." className="max-w-sm">
+          {(field) => (
+            <Select {...field} value={p.form.greeting || "Hi"} onChange={(event) => p.set("greeting", event.target.value)}>
+              <option value="Hi">Hi Jane,</option>
+              <option value="Hello">Hello Jane,</option>
+              <option value="Dear">Dear Jane,</option>
+            </Select>
+          )}
+        </FormField>
+        <fieldset className="min-w-0">
+          <legend className="text-body font-semibold text-ink">Notes you have written before</legend>
+          <p className="mt-0.5 text-body text-muted">Optional, up to four. They are read for tone and never copied. What you change in Notes ready teaches more.</p>
+          <div className="mt-2 grid gap-3 md:grid-cols-2">
+            {PAST_NOTES.map((i) => (
+              <Textarea
+                key={i}
+                rows={5}
+                aria-label={`Past note ${i + 1}`}
+                placeholder={`Past note ${i + 1}`}
+                value={examples[i] ?? ""}
+                onChange={(event) => p.set("style_examples", PAST_NOTES.map((j) => (j === i ? event.target.value : (examples[j] ?? ""))))}
+              />
+            ))}
+          </div>
+        </fieldset>
+      </div>
+    </Section>
   );
 }
 

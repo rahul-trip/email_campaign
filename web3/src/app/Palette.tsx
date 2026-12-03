@@ -71,7 +71,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       key: `lead:${c.id}`,
       group: words.leads,
       label: c.name || c.domain,
-      hint: describe(leadStatus, c.status).label,
+      hint: describe(leadStatus, c.status, kind).label,
       icon: <Avatar name={c.name || c.domain} className="size-6 rounded-md text-[0.625rem]" />,
       run: go(`/leads/${c.id}`),
     }));

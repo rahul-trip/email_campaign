@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { client, ok } from "../api/client";
+import { useSay } from "../lib/words";
 import { Button, Callout, Card, Checkbox, Problem, Select } from "../ui/compat";
 
 const FIELDS: [string, string][] = [
@@ -14,6 +15,7 @@ const FIELDS: [string, string][] = [
 
 /** What the shared directory knows about this lead's person: a badge, a way to report a wrong detail, and (when allowed) to use the vendors instead. */
 export function DirectoryCard({ companyId }: { companyId: string }) {
+  const say = useSay();
   const queryClient = useQueryClient();
   const path = { params: { path: { company_id: companyId } } };
   const badge = useQuery({ queryKey: ["directory", companyId], queryFn: () => ok(client.GET("/api/companies/{company_id}/directory", path)) });
@@ -30,7 +32,7 @@ export function DirectoryCard({ companyId }: { companyId: string }) {
   const data = badge.data;
   if (!data || (!data.in_directory && !data.can_skip)) return null;
   return (
-    <Card collapsible tour="lead-directory" title="Shared directory" subtitle="Addresses other customers' runs already verified are used first, at no cost.">
+    <Card collapsible tour="lead-directory" title="Shared directory" subtitle={say("Addresses other customers' runs already verified are used first, at no cost.", "Addresses other people's searches already verified are used first, at no cost.")}>
       {data.in_directory && (
         <p className="text-small text-muted">
           This person's address is in the directory, last verified in {data.verified_month}.
@@ -67,7 +69,7 @@ export function DirectoryCard({ companyId }: { companyId: string }) {
       {data.can_skip && (
         <div className="mt-3">
           <Checkbox
-            label="Find this lead's email with the vendors instead"
+            label={say("Find this lead's email with the vendors instead", "Find this person's address with the vendors instead")}
             hint="Costs credits at the vendors; what they find still updates the directory."
             checked={data.skipping}
             onChange={(value) => skip.mutate(value)}

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { words } from "../lib/format";
+import { useSay } from "../lib/words";
 import { Button, Confirm, Field, Problem, Textarea } from "../ui/compat";
 
 type Email = Schemas["EmailOut"];
@@ -14,6 +15,7 @@ const refreshKeys = ["lead", "journey", "timeline", "waterfall", "companies", "s
  * Approving an email to it then asks the operator to confirm the skip.
  */
 export function SkipCheck({ email, personName }: { email: Email; personName?: string | null }) {
+  const say = useSay();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -62,9 +64,9 @@ export function SkipCheck({ email, personName }: { email: Email; personName?: st
           onConfirm={() => reason.trim() && skip.mutate()}
         >
           <p>
-            The check said <strong>{words(email.status)}</strong>. If you know this address works{personName ? ` for ${personName}` : ""}, the lead goes on with it: no more checks are paid for, it becomes the address written to, and approving the email asks you to confirm.
+            The check said <strong>{words(email.status)}</strong>. If you know this address works{personName ? ` for ${personName}` : ""}, the {say("lead", "company")} goes on with it: no more checks are paid for, it becomes the address written to, and approving the {say("email", "note")} asks you to confirm.
           </p>
-          {email.status === "invalid" && <p className="mt-2 font-medium">An address the check called invalid will probably bounce, and bounces hurt your sending domain.</p>}
+          {email.status === "invalid" && <p className="mt-2 font-medium">An address the check called invalid will probably bounce, and bounces hurt your {say("sending domain", "mailbox's reputation")}.</p>}
           <p className="mt-2">The do-not-contact list still applies.</p>
           <div className="mt-3">
             <Field label="Why" hint="Kept with the record, with your name.">

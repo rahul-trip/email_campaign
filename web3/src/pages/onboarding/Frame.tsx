@@ -5,8 +5,8 @@ import { buttonClass } from "../../ui/core";
 import { LogoMark } from "../../ui/Logo";
 import { Ring } from "../../ui/viz";
 
-/** The full-screen frame: logo, progress ring with the step, and a way out. */
-export function Frame({ children, progress, stepLabel }: { children?: ReactNode; progress?: number; stepLabel?: string }) {
+/** The full-screen frame: logo, progress ring with the step, and a way out (`finished`: nothing is left to finish later). */
+export function Frame({ children, progress, stepLabel, finished }: { children?: ReactNode; progress?: number; stepLabel?: string; finished?: boolean }) {
   return (
     <div className="min-h-screen bg-bg">
       <header className="glass sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line px-4 sm:gap-4 sm:px-6">
@@ -21,10 +21,12 @@ export function Frame({ children, progress, stepLabel }: { children?: ReactNode;
             <span className="tnum hidden text-small text-muted sm:inline">{Math.round(progress * 100)}% done</span>
           </span>
         )}
-        <Link to="/" aria-label="Save and finish later" className={buttonClass("ghost", "sm", "ml-auto shrink-0")}>
-          <LogOut className="size-4" aria-hidden /> <span className="hidden sm:inline">Save and finish later</span>
-          <span className="sm:hidden">Later</span>
-        </Link>
+        {!finished && (
+          <Link to="/" aria-label="Save and finish later" className={buttonClass("ghost", "sm", "ml-auto shrink-0")}>
+            <LogOut className="size-4" aria-hidden /> <span className="hidden sm:inline">Save and finish later</span>
+            <span className="sm:hidden">Later</span>
+          </Link>
+        )}
       </header>
       {children}
     </div>

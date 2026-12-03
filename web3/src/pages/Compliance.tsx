@@ -5,6 +5,8 @@ import { client, ok, type Schemas } from "../api/client";
 import { Button, Callout, Card, Confirm, Empty, Field, Input, PageHeader, Problem, QueryState, SaveNote, Select, Table, Tabs, Td, Textarea, Th } from "../ui/compat";
 import { cx } from "../lib/cx";
 import { when, words } from "../lib/format";
+import { useSay } from "../lib/words";
+import { PrivacyGuide } from "./SeekerGuides";
 
 type Policy = Schemas["PolicyOut"];
 type Tab = "policies" | "suppressions" | "forget";
@@ -30,11 +32,13 @@ const RULE_TONE: Record<string, string> = {
 };
 
 export function CompliancePage() {
+  const say = useSay();
   const [tab, setTab] = useState<Tab>("policies");
   const suppressions = useQuery({ queryKey: ["suppressions"], queryFn: () => ok(client.GET("/api/settings/suppressions")) });
   return (
     <>
-      <PageHeader title="Policies and privacy" subtitle="Where cold email is allowed and with what footer, who must never be contacted, and erasure on request." />
+      <PageHeader title="Policies and privacy" subtitle={say("Where cold email is allowed and with what footer, who must never be contacted, and erasure on request.", "Where a first note is allowed and with what footer, who must never be contacted, and erasure on request.")} />
+      <PrivacyGuide listed={suppressions.data?.length} onAdd={() => setTab("suppressions")} />
       <Tabs
         label="Policies and privacy"
         tour="compliance-tabs"
@@ -78,6 +82,7 @@ export function CompliancePage() {
 
 /** The workspace-wide switch for country rules, and releasing the leads they were holding. */
 function RulesSwitch() {
+  const say = useSay();
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const [confirming, setConfirming] = useState(false);
@@ -103,10 +108,10 @@ function RulesSwitch() {
       title={on ? "Country rules are on" : byStaff ? "Country rules are not used" : "Country rules are switched off"}
       subtitle={
         on
-          ? "Every lead is checked against its country's rule at each step. You can also skip the rule for a single lead, from its page."
+          ? say("Every lead is checked against its country's rule at each step. You can also skip the rule for a single lead, from its page.", "Every company is checked against its country's rule at each step. You can also skip the rule for a single company, from its page.")
           : byStaff
-            ? "Outbound has them off for this workspace: no lead is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and emails still use each country's footer below. Ask Outbound if you want the rules on."
-            : "No lead is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and footers follow the setting under Settings, Limits."
+            ? say("Outbound has them off for this workspace: no lead is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and emails still use each country's footer below. Ask Outbound if you want the rules on.", "Outbound has them off for this workspace: no company is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and notes still use each country's footer below. Ask Outbound if you want the rules on.")
+            : say("No lead", "No company") + " is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and footers follow the setting under Settings, Limits."
       }
     >
       <div className="flex flex-wrap items-center gap-3">
@@ -120,15 +125,15 @@ function RulesSwitch() {
           </Button>
         )}
         <Button variant="secondary" busy={release.isPending} onClick={() => release.mutate()}>
-          Release leads the rules no longer hold
+          {say("Release leads the rules no longer hold", "Release companies the rules no longer hold")}
         </Button>
-        {release.data && <span className="text-small text-muted">{release.data.released === 1 ? "1 lead went on." : `${release.data.released} leads went on.`}</span>}
+        {release.data && <span className="text-small text-muted">{release.data.released === 1 ? say("1 lead went on.", "1 company went on.") : `${release.data.released} ${say("leads", "companies")} went on.`}</span>}
         <Problem error={flip.error ?? release.error} />
       </div>
       {confirming && (
         <Confirm title="Switch country rules off for the whole workspace?" confirmLabel="Switch off" busy={flip.isPending} error={flip.error} onClose={() => setConfirming(false)} onConfirm={() => flip.mutate(false)}>
-          <p>Leads in countries that require consent or forbid cold email will go ahead. You are responsible for that. The do-not-contact list still applies, and switching back on later holds leads again rather than ending them.</p>
-          <p className="mt-2">Leads already held stay held until you press <em>Release leads the rules no longer hold</em>.</p>
+          <p>{say("Leads in countries that require consent or forbid cold email", "Companies in countries that require consent or forbid such notes")} will go ahead. You are responsible for that. The do-not-contact list still applies, and switching back on later holds {say("leads", "companies")} again rather than ending them.</p>
+          <p className="mt-2">{say("Leads", "Companies")} already held stay held until you press <em>{say("Release leads the rules no longer hold", "Release companies the rules no longer hold")}</em>.</p>
         </Confirm>
       )}
     </Card>
@@ -136,6 +141,7 @@ function RulesSwitch() {
 }
 
 function Policies() {
+  const say = useSay();
   const queryClient = useQueryClient();
   const policies = useQuery({ queryKey: ["policies"], queryFn: () => ok(client.GET("/api/settings/policies")) });
   const [code, setCode] = useState("");
@@ -200,13 +206,14 @@ function Policies() {
         }
       </QueryState>
       <p className="px-4 py-3 text-label text-muted">
-        Footer fields: <code className="font-mono">{"{sender_legal_name}"}</code>, <code className="font-mono">{"{postal_address}"}</code>, <code className="font-mono">{"{registration_details}"}</code>, <code className="font-mono">{"{contact_info}"}</code> and <code className="font-mono">{"{data_source}"}</code> (where the address came from). Countries without a rule, and leads with no known country, are held for you. Removing a rule does the same for its leads.
+        Footer fields: <code className="font-mono">{"{sender_legal_name}"}</code>, <code className="font-mono">{"{postal_address}"}</code>, <code className="font-mono">{"{registration_details}"}</code>, <code className="font-mono">{"{contact_info}"}</code> and <code className="font-mono">{"{data_source}"}</code> (where the address came from). Countries without a rule, and {say("leads", "companies")} with no known country, are held for you. Removing a rule does the same for its {say("leads", "companies")}.
       </p>
     </Card>
   );
 }
 
 function PolicyRow({ policy }: { policy: Policy }) {
+  const say = useSay();
   const queryClient = useQueryClient();
   const [rule, setRule] = useState(policy.rule);
   const [corporate, setCorporate] = useState(policy.requires_corporate_subscriber);
@@ -292,7 +299,7 @@ function PolicyRow({ policy }: { policy: Policy }) {
         </div>
         {removing && (
           <Confirm title={`Remove the rule for ${policy.country_code}?`} confirmLabel="Remove" busy={remove.isPending} error={remove.error} onClose={() => setRemoving(false)} onConfirm={() => remove.mutate()}>
-            <p>Leads in {policy.country_code} will then be held for you at their next step, because there is no rule to decide by. The change is recorded.</p>
+            <p>{say("Leads", "Companies")} in {policy.country_code} will then be held for you at their next step, because there is no rule to decide by. The change is recorded.</p>
           </Confirm>
         )}
       </Cell>
@@ -313,6 +320,7 @@ function Cell({ label, className, children }: { label?: string; className?: stri
 // ------------------------------------------------------------------ do not contact
 
 function Suppressions() {
+  const say = useSay();
   const queryClient = useQueryClient();
   const entries = useQuery({ queryKey: ["suppressions"], queryFn: () => ok(client.GET("/api/settings/suppressions")) });
   const [kind, setKind] = useState<"email" | "domain">("email");
@@ -329,7 +337,7 @@ function Suppressions() {
   const valid = kind === "email" ? /.+@.+\..+/.test(value.trim()) : /^[^\s@]+\.[^\s@]+$/.test(value.trim());
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <Card title="Do not contact" subtitle="Anything on this list is never added and never emailed. Entries cannot be removed." className="p-0 [&>header]:px-4 [&>header]:pt-4">
+      <Card title="Do not contact" subtitle={say("Anything on this list is never added and never emailed. Entries cannot be removed.", "Anything on this list is never added and never written to. Entries cannot be removed.")} className="p-0 [&>header]:px-4 [&>header]:pt-4">
         <QueryState query={entries} shape="table">
           {(rows) =>
             rows.length === 0 ? (
@@ -389,6 +397,7 @@ function Suppressions() {
 
 /** Erase one person on request: suppress the address for good and remove what identifies them. */
 function Forget() {
+  const say = useSay();
   const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [asking, setAsking] = useState(false);
@@ -404,7 +413,7 @@ function Forget() {
     <Card title="Forget a person" subtitle="For someone who asks to be erased." className="max-w-3xl">
       <ul className="mb-4 list-disc space-y-1 pl-4 text-small text-muted">
         <li>Their address goes on the do-not-contact list for good.</li>
-        <li>Their unsent emails are cancelled, and drafts waiting in your mailbox are deleted.</li>
+        <li>Their unsent {say("emails", "notes")} are cancelled, and drafts waiting in your mailbox are deleted.</li>
         <li>Their name, title and address are removed from this system. Counts and costs are kept.</li>
       </ul>
       <div className="flex flex-wrap items-end gap-3">
@@ -417,7 +426,7 @@ function Forget() {
       </div>
       {result && (
         <Callout tone={result.drafts_left.length ? "attention" : "good"} className="mt-4">
-          {result.found ? "Done." : "That address was not in the system, but it is now on the do-not-contact list."} {result.messages_cancelled} unsent email(s) cancelled, {result.drafts_deleted} draft(s) deleted.
+          {result.found ? "Done." : "That address was not in the system, but it is now on the do-not-contact list."} {result.messages_cancelled} unsent {say("email(s)", "note(s)")} cancelled, {result.drafts_deleted} draft(s) deleted.
           {result.drafts_left.length > 0 && ` The mailbox could not delete ${result.drafts_left.length} draft(s): remove them from the Drafts folder by hand.`}
         </Callout>
       )}

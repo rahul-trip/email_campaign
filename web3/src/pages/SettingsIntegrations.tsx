@@ -6,10 +6,12 @@ import { useEffect, useState } from "react";
 import { client, ok } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
 import { ago } from "../lib/format";
-import { ConnectGuide, FIRST_QUESTIONS, type ChatApp } from "../ui/ConnectGuide";
+import { useSay } from "../lib/words";
+import { ConnectGuide, FIRST_QUESTIONS, SEEKER_QUESTIONS, type ChatApp } from "../ui/ConnectGuide";
 import { Button, Callout, Card, Checkbox, Confirm, Field, Input, Problem, QueryState, Select } from "../ui/compat";
 
 export function Integrations() {
+  const say = useSay();
   const { workspace } = useCurrent();
   const admin = workspace.role === "admin" && !isViewing(workspace);
   const info = useQuery({ queryKey: ["webhook"], queryFn: () => ok(client.GET("/api/integrations/webhook")), enabled: admin });
@@ -28,7 +30,7 @@ export function Integrations() {
   return (
     <div className="space-y-5">
     <ChatApps />
-    <Card tour="integrations-webhook" title="Intake webhook" subtitle="Let a CRM, a form or a script add targets here. Requests are signed, so nothing else can.">
+    <Card tour="integrations-webhook" title="Intake webhook" subtitle={say("Let a CRM, a form or a script add targets here. Requests are signed, so nothing else can.", "Let a form or a script add companies here. Requests are signed, so nothing else can.")}>
       <QueryState query={info}>
         {(data) => {
           const url = `${window.location.origin}${data.path}`;
@@ -83,6 +85,7 @@ const WAIT_MS = 10 * 60_000; // stop waiting for a chat app after ten minutes
 
 /** The MCP server: an address and personal tokens, so a chat app can read this workspace. */
 function ChatApps() {
+  const say = useSay();
   const [watch, setWatch] = useState<{ since: number; apps: string[] } | null>(null);
   const [connected, setConnected] = useState<string | null>(null);
   const [notSeen, setNotSeen] = useState(false);
@@ -141,7 +144,7 @@ function ChatApps() {
     <Card
       tour="integrations-mcp"
       title="Chat apps (MCP)"
-      subtitle="Ask about your leads, drafts, runs and credits from Claude, ChatGPT, Cursor or another chat app. It reaches only the workspaces you are an admin of. It can read everything here, add companies, retry a failed lead and mark a LinkedIn message sent, but it cannot approve or send an email."
+      subtitle={say("Ask about your leads, drafts, runs and credits from Claude, ChatGPT, Cursor or another chat app. It reaches only the workspaces you are an admin of. It can read everything here, add companies, retry a failed lead and mark a LinkedIn message sent, but it cannot approve or send an email.", "Ask about your companies, notes, runs and credits from Claude, ChatGPT, Cursor or another chat app. It reaches only the workspaces you are an admin of. It can read everything here, add companies, retry a failed company and mark a LinkedIn message sent, but it cannot approve or send a note.")}
     >
       <QueryState query={mcp}>
         {(data) => (
@@ -162,7 +165,7 @@ function ChatApps() {
             </div>
             {connected ? (
               <Callout tone="good" title={`Connected: ${connected}`}>
-                Ask it something, for example: {FIRST_QUESTIONS.map((q, i) => <span key={q}>{i ? " · " : ""}<em>“{q}”</em></span>)}. Claude and others also list ready-made starters such as <em>Daily briefing</em>.
+                Ask it something, for example: {say(FIRST_QUESTIONS, SEEKER_QUESTIONS).map((q, i) => <span key={q}>{i ? " · " : ""}<em>“{q}”</em></span>)}. Claude and others also list ready-made starters such as <em>Daily briefing</em>.
               </Callout>
             ) : watch ? (
               <Callout tone="info" title="Waiting for your chat app…">
@@ -238,7 +241,7 @@ function ChatApps() {
                 Make a token
               </Button>
               <div className="basis-full">
-                <Checkbox label="Read only" hint="The app can read everything but change nothing: no adding companies, retrying leads, marking LinkedIn messages sent or editing the profile and campaigns." checked={readOnly} onChange={setReadOnly} />
+                <Checkbox label="Read only" hint={say("The app can read everything but change nothing: no adding companies, retrying leads, marking LinkedIn messages sent or editing the profile and campaigns.", "The app can read everything but change nothing: no adding companies, retrying them, marking LinkedIn messages sent or editing your profile and job search.")} checked={readOnly} onChange={setReadOnly} />
               </div>
             </form>
             <Problem error={create.error} />
@@ -364,30 +367,32 @@ const MANY = `{
   ]
 }`;
 
-const FIELDS: [string, string, string][] = [
+/** The field, when it is needed, what it is, and what a job seeker reads instead. */
+const FIELDS: [string, string, string, string?][] = [
   ["event_id", "Always", "Any text, unique per event. Sending the same one again changes nothing, so a retry is safe."],
   ["website", "One of website, company or email", "The company's website or domain, for example acme.com."],
   ["company", "One of website, company or email", "The company's name. Without a website, it is looked up for you."],
   ["email", "Optional", "A person's work email. Its domain can stand in for the website."],
-  ["person", "Optional", "A full name. This person is tried first when the email is written."],
+  ["person", "Optional", "A full name. This person is tried first when the email is written.", "A full name. This person is tried first when the note is written."],
   ["title", "Optional", "Their job title."],
   ["linkedin", "Optional", "Their LinkedIn profile address."],
   ["country", "Optional", "Name or code, for example UK, GB or Germany. Decides the country rule."],
   ["notes", "Optional", "Context the writer may use."],
   ["priority", "Optional", "A number; higher goes first."],
-  ["targets", "Instead of the fields above", "A list of up to 200 leads, each with the same fields. One event_id covers the whole list."],
+  ["targets", "Instead of the fields above", "A list of up to 200 leads, each with the same fields. One event_id covers the whole list.", "A list of up to 200 companies, each with the same fields. One event_id covers the whole list."],
 ];
 
 function BodyFormat() {
+  const say = useSay();
   return (
     <Card tour="integrations-format" title="Request body" subtitle="The JSON your system sends. Copy either shape as a starting point.">
       <div className="space-y-4 text-body">
         <div>
-          <div className="mb-1 text-small font-medium">One target</div>
+          <div className="mb-1 text-small font-medium">{say("One target", "One company")}</div>
           <CodeBlock label="one-target body" text={SINGLE} />
         </div>
         <div>
-          <div className="mb-1 text-small font-medium">Several leads in one request</div>
+          <div className="mb-1 text-small font-medium">{say("Several leads in one request", "Several companies in one request")}</div>
           <CodeBlock label="several-targets body" text={MANY} />
         </div>
         <div className="relative overflow-x-auto rounded-lg border border-line">
@@ -400,17 +405,17 @@ function BodyFormat() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {FIELDS.map(([field, when, what]) => (
+              {FIELDS.map(([field, when, what, seekerWhat]) => (
                 <tr key={field} className="align-top">
                   <td className="px-3 py-1.5 font-mono">{field}</td>
                   <td className="px-3 py-1.5 text-muted">{when}</td>
-                  <td className="px-3 py-1.5">{what}</td>
+                  <td className="px-3 py-1.5">{say(what, seekerWhat ?? what)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="text-small text-muted">The answer lists each lead as accepted, merged into a lead you already have, or refused, with the reason.</p>
+        <p className="text-small text-muted">The answer lists each {say("lead as accepted, merged into a lead", "company as accepted, merged into one")} you already have, or refused, with the reason.</p>
       </div>
     </Card>
   );

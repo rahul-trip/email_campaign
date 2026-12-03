@@ -140,7 +140,7 @@ def build_actor_user_prompt(
                 *map(str, sender.get("case_studies", [])),
             ]
         ),
-        f"## Recipient\n{recipient}, {title or 'role unknown'}, at {company}",
+        "## Recipient\n" + untrusted_text(f"{recipient}, {title or 'role unknown'}, at {company}"),
         "## Research notes (from the web)\n" + research_notes(research),
         "## Answers to research questions (from the web)\n"
         + untrusted_text(_list([f"{q}: {a}" for q, a in answers.items() if a])),
@@ -184,11 +184,14 @@ def build_critic_user_prompt(
     # Who the sender is counts as supported too: the writer is told the same, so "I'm at
     # Quantra" or what the narrative says they do must not be flagged as invented.
     about = f"{sender.get('company_name', '')}\n{sender.get('narrative', '')}".strip()
+    # The url the writer opened with came from a search result, so it is fenced too.
+    opened = untrusted_text(based_on) if based_on else "(a fact from their own site)"
     return (
-        f"## Company\n{company}\n\n## Research notes (from the web)\n{research_notes(research)}"
+        f"## Company\n{untrusted_text(company)}\n\n"
+        f"## Research notes (from the web)\n{research_notes(research)}"
         f"\n\n## The sender\n{about or '(not given)'}"
         f"\n\n## Sender facts\n{facts}"
-        f"\n\n## Opened with (url the writer used)\n{based_on or '(a fact from their own site)'}"
+        f"\n\n## Opened with (url the writer used)\n{opened}"
         "\n\n## Notes about this lead\n"
         + (untrusted_text(notes) if notes.strip() else "(none)")
         + f"\n\n## The email to check\n{body}"

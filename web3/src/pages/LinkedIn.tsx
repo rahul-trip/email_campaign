@@ -15,6 +15,7 @@ import { isViewing, useCurrent } from "../app/session";
 import { LinkedInDraftCard } from "../components/LinkedInDraft";
 import { cx } from "../lib/cx";
 import { ago, words } from "../lib/format";
+import { useSay } from "../lib/words";
 import type { LinkedInSearch } from "../router";
 import { Button, buttonClass, Card, Chip, Empty, Kbd, Label, PageHeader, Problem, Segmented, Select, Skeleton } from "../ui/core";
 import { FilterBar, FilterChip, SearchBox, SortControl, useDebounced } from "../ui/filters";
@@ -22,6 +23,7 @@ import { EmailChip, LeadIcon } from "../ui/lead";
 import { Dialog } from "../ui/overlay";
 import { Section, SectionGroup } from "../ui/sections";
 import { FitRing } from "../ui/viz";
+import { LinkedInGuide } from "./SeekerGuides";
 
 type Row = Schemas["LinkedInDraftRowOut"];
 const PAGE = 200; // messages, the most the server gives at once; companies are kept whole within them
@@ -51,6 +53,7 @@ export function groupByCompany(rows: readonly Row[]): Group[] {
 }
 
 export function LinkedInPage() {
+  const say = useSay();
   const { workspace } = useCurrent();
   const queryClient = useQueryClient();
   const search = useSearch({ from: "/linkedin" });
@@ -113,14 +116,14 @@ export function LinkedInPage() {
     <>
       <PageHeader
         title="LinkedIn ready"
-        subtitle="Hot leads first. A connection note and a first message for each confirmed decision-maker, written before their email is found, so a lead with no email we could prove still has a way in. Everyone at a company is together. Copy the messages into LinkedIn yourself: nothing is sent from here."
+        subtitle={say("Hot leads first. A connection note and a first message for each confirmed decision-maker, written before their email is found, so a lead with no email we could prove still has a way in. Everyone at a company is together. Copy the messages into LinkedIn yourself: nothing is sent from here.", "Best matches first. A connection note and a first message for each confirmed person. Copy them into LinkedIn yourself: nothing is sent from here.")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Chip tone="primary">{toSend ?? "–"} to send</Chip>
             <Chip tone="attention">
-              <Flame className="size-3.5" aria-hidden /> {hot ?? "–"} hot
+              <Flame className="size-3.5" aria-hidden /> {hot ?? "–"} {say("hot", hot === 1 ? "best match" : "best matches")}
             </Chip>
-            <Chip>{noEmail ?? "–"} with no email we could prove</Chip>
+            <Chip>{noEmail ?? "–"} with no {say("email", "address")} we could prove</Chip>
             {groups.length > 0 && (
               <>
                 <span className="tnum text-small text-muted">
@@ -140,6 +143,7 @@ export function LinkedInPage() {
           </div>
         }
       />
+      <LinkedInGuide toSend={toSend} />
 
       <div className="mb-3" data-tour="linkedin-filter">
         <Segmented
@@ -162,13 +166,13 @@ export function LinkedInPage() {
             controls={
               <>
                 <FilterChip active={!!search.hot} onClick={() => set({ hot: search.hot ? undefined : true })}>
-                  <Flame className="size-3.5" aria-hidden /> Hot only
+                  <Flame className="size-3.5" aria-hidden /> {say("Hot only", "Best matches only")}
                 </FilterChip>
                 <FilterChip active={search.email === "none"} onClick={() => set({ email: search.email === "none" ? undefined : "none" })}>
-                  No email
+                  {say("No email", "No address")}
                 </FilterChip>
                 <FilterChip active={search.email === "has"} onClick={() => set({ email: search.email === "has" ? undefined : "has" })}>
-                  Has email
+                  {say("Has email", "Has address")}
                 </FilterChip>
                 <Select aria-label="Minimum fit" value={search.fit ?? ""} onChange={(e) => set({ fit: e.target.value ? Number(e.target.value) : undefined })}>
                   <option value="">Any fit</option>
@@ -213,9 +217,9 @@ export function LinkedInPage() {
           <Empty
             art={!filtered && state === "drafted" ? <CheckCircle2 className="size-12 text-good-dot" /> : undefined}
             title={filtered ? "No message matches" : state === "drafted" ? "Nothing to send yet" : "Nothing here"}
-            action={filtered ? <Button variant="secondary" size="sm" onClick={() => void navigate({ search: { state: search.state }, replace: true })}>Clear filters</Button> : <Link to="/leads" className={buttonClass("secondary", "sm")}>Browse leads</Link>}
+            action={filtered ? <Button variant="secondary" size="sm" onClick={() => void navigate({ search: { state: search.state }, replace: true })}>Clear filters</Button> : <Link to="/leads" className={buttonClass("secondary", "sm")}>{say("Browse leads", "Browse companies")}</Link>}
           >
-            {filtered ? "Try fewer filters." : state === "drafted" ? "Messages are written when a lead's people are found and a person with a LinkedIn profile is a confirmed decision-maker." : "Messages you mark here will be listed."}
+            {filtered ? "Try fewer filters." : state === "drafted" ? say("Messages are written when a lead's people are found and a person with a LinkedIn profile is a confirmed decision-maker.", "Messages are written when a company's people are found and the right person has a LinkedIn profile.") : "Messages you mark here will be listed."}
           </Empty>
         </Card>
       ) : (
@@ -263,6 +267,7 @@ const sentCount = (group: Group) => group.rows.filter((r) => r.item.state === "s
 
 /** One company as a card the person can pick, with the people written to there under its name. */
 function QueueCard({ group, active, onPick, className }: { group: Group; active: boolean; onPick: (id: string) => void; className?: string }) {
+  const say = useSay();
   const head = group.rows[0]!;
   const name = head.company_name ?? head.domain;
   const shown = group.rows.slice(0, 3);
@@ -278,13 +283,13 @@ function QueueCard({ group, active, onPick, className }: { group: Group; active:
         <LeadIcon domain={head.domain} name={name} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 truncate text-body font-semibold text-ink">
-            {head.hot && <Flame className="size-3.5 shrink-0 text-attention-dot" aria-label="Hot lead" />}
+            {head.hot && <Flame className="size-3.5 shrink-0 text-attention-dot" aria-label={say("Hot lead", "Best match")} />}
             <span className="truncate">{name}</span>
           </div>
           <ul className="mt-0.5 space-y-0.5">
             {shown.map((row) => (
               <li key={row.item.id} className="truncate text-small text-ink-2">
-                {row.person ?? "Decision-maker"}
+                {row.person ?? say("Decision-maker", "Name unknown")}
                 {row.title && <span className="text-muted"> · {row.title}</span>}
               </li>
             ))}
@@ -294,7 +299,7 @@ function QueueCard({ group, active, onPick, className }: { group: Group; active:
             <span>
               {group.rows.length} {group.rows.length === 1 ? "person" : "people"}
             </span>
-            {hasNoEmail(head) && <span title="No email address could be proven, so LinkedIn is the way in">no email</span>}
+            {hasNoEmail(head) && <span title="No email address could be proven, so LinkedIn is the way in">{say("no email", "no address")}</span>}
             {head.country_code && <span>{head.country_code}</span>}
             {sent > 0 && <span className="font-semibold text-good">{sent} sent</span>}
           </div>
@@ -352,6 +357,7 @@ const safeLink = (url?: string | null) => (url && /^https?:\/\//i.test(url) ? ur
 
 /** The company, what research found that helps write to them, and a message card for each person there. */
 function Reader({ group, readOnly, onChanged }: { group: Group; readOnly: boolean; onChanged: () => void }) {
+  const say = useSay();
   const head = group.rows[0]!;
   const name = head.company_name ?? head.domain;
   const companyId = head.item.company_id;
@@ -367,7 +373,7 @@ function Reader({ group, readOnly, onChanged }: { group: Group; readOnly: boolea
           <div className="flex min-w-0 items-start gap-3">
             <LeadIcon domain={head.domain} name={name} />
             <div className="min-w-0">
-              <Link to="/leads/$companyId" params={{ companyId }} className="break-words text-heading font-semibold text-ink hover:text-primary hover:underline" title="Open the lead">
+              <Link to="/leads/$companyId" params={{ companyId }} className="break-words text-heading font-semibold text-ink hover:text-primary hover:underline" title={say("Open the lead", "Open the company")}>
                 {name}
               </Link>
               <a href={`https://${head.domain}`} target="_blank" rel="noreferrer" className="mt-0.5 flex items-center gap-1 text-small text-muted hover:text-primary">
@@ -376,11 +382,11 @@ function Reader({ group, readOnly, onChanged }: { group: Group; readOnly: boolea
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 {head.hot && (
                   <Chip tone="attention" title="A fit score above 75">
-                    <Flame className="size-3.5" aria-hidden /> Hot
+                    <Flame className="size-3.5" aria-hidden /> {say("Hot", "Best match")}
                   </Chip>
                 )}
                 {sector && <Chip tone="primary">{sector}</Chip>}
-                {hasNoEmail(head) && <Chip title="No email address could be proven, so LinkedIn is the way in">No email we could prove</Chip>}
+                {hasNoEmail(head) && <Chip title="No email address could be proven, so LinkedIn is the way in">{say("No email we could prove", "No address we could prove")}</Chip>}
                 {head.country_code && <Chip>{head.country_code}</Chip>}
                 <Chip>
                   {group.rows.length} {group.rows.length === 1 ? "person" : "people"}
@@ -391,7 +397,7 @@ function Reader({ group, readOnly, onChanged }: { group: Group; readOnly: boolea
           <div className="flex items-center gap-3">
             <FitRing score={head.fit_score} size={44} />
             <Link to="/leads/$companyId" params={{ companyId }} className="inline-flex items-center gap-1 text-small font-semibold text-primary hover:underline">
-              Open lead <ExternalLink className="size-3.5" aria-hidden />
+              {say("Open lead", "Open company")} <ExternalLink className="size-3.5" aria-hidden />
             </Link>
           </div>
         </div>
@@ -416,7 +422,7 @@ function Reader({ group, readOnly, onChanged }: { group: Group; readOnly: boolea
             <Section
               key={draft.id}
               id={`person-${row.item.contact_id}`}
-              title={row.person ?? "Decision-maker"}
+              title={row.person ?? say("Decision-maker", "Name unknown")}
               summary={[draft.state === "sent" ? "Sent" : draft.state === "skipped" ? "Skipped" : draft.issues.length > 0 ? "Check wording" : "", row.title, `“${preview}”`].filter(Boolean).join(" · ")}
               chip={<PersonChip state={draft.state} issues={draft.issues.length} first={contact?.rank === 1} />}
               // The person to write to first stays open, and so does any whose draft needs a look; the rest wait folded.
@@ -441,6 +447,7 @@ function Reader({ group, readOnly, onChanged }: { group: Group; readOnly: boolea
 
 /** An email to someone here that is waiting or already sent: said above the sections, because it changes what to send. */
 function EmailNote({ lead }: { lead?: Lead }) {
+  const say = useSay();
   if (!lead) return null;
   const person = (id: string) => lead.contacts.find((c) => c.id === id)?.full_name ?? "someone here";
   const waiting = lead.messages.find((m) => m.state === "generated" || m.state === "approved");
@@ -450,18 +457,18 @@ function EmailNote({ lead }: { lead?: Lead }) {
     <div className="rounded-lg border border-attention-dot/40 bg-attention-soft p-3 text-small text-ink" role="note">
       {sent ? (
         <>
-          <span className="font-semibold">Already emailed:</span> {person(sent.contact_id)}
+          <span className="font-semibold">{say("Already emailed:", "Already written to:")}</span> {person(sent.contact_id)}
           {sent.sent_at && ` ${ago(sent.sent_at)}`}. Say so in your note, or write to someone else.
         </>
       ) : (
         <>
-          <span className="font-semibold">An email to {person(waiting!.contact_id)} is {waiting!.state === "approved" ? "approved and on its way to your drafts" : "waiting for you"}.</span>{" "}
+          <span className="font-semibold">{say("An email", "A note")} to {person(waiting!.contact_id)} is {waiting!.state === "approved" ? "approved and on its way to your drafts" : "waiting for you"}.</span>{" "}
           {waiting!.state === "generated" && (
             <Link to="/review" search={{ message: waiting!.id }} className="font-semibold text-primary hover:underline">
-              Open it in Emails ready
+              {say("Open it in Emails ready", "Open it in Notes ready")}
             </Link>
           )}{" "}
-          Marking a LinkedIn message as sent withdraws an email still waiting for review.
+          {say("Marking a LinkedIn message as sent withdraws an email still waiting for review.", "Marking a LinkedIn message as sent withdraws a note still waiting for you.")}
         </>
       )}
     </div>
@@ -476,13 +483,14 @@ const brief = (text: string, n = 110) => (text.length > n ? `${text.slice(0, n).
  * person opens or closes is remembered.
  */
 function CompanySections({ lead }: { lead: Lead }) {
+  const say = useSay();
   const research = (lead.company.research ?? {}) as Record<string, unknown>;
   const summary = String(research.summary ?? "").trim();
   const hiring = String(research.hiring ?? "").trim();
   const hooks = ((research.hooks as string[] | undefined) ?? []).filter(Boolean).slice(0, 6);
   const whyNow = String((research.qualification as { why_now?: string } | undefined)?.why_now ?? "").trim();
   const news = [...((research.triggers as NewsItem[] | undefined) ?? []), ...((research.news_items as NewsItem[] | undefined) ?? [])].filter((n) => n?.headline).slice(0, 4);
-  if (!summary && !hiring && !hooks.length && !whyNow && !news.length) return <p className="px-1 text-small text-muted">Research found nothing more to show. The lead page has everything that is known.</p>;
+  if (!summary && !hiring && !hooks.length && !whyNow && !news.length) return <p className="px-1 text-small text-muted">{say("Research found nothing more to show. The lead page has everything that is known.", "Research found nothing more to show. The company's page has everything that is known.")}</p>;
   const aboutText = [summary, hiring && `Hiring: ${hiring}`].filter(Boolean).join(" ");
   const points = hooks.length + (whyNow ? 1 : 0);
   return (
@@ -553,6 +561,7 @@ function PersonChip({ state, issues, first }: { state: string; issues: number; f
 
 /** One person: how senior, who found them, whether they are confirmed, their address and any email to them. */
 function PersonFacts({ contact, lead }: { contact: Contact; lead: Lead }) {
+  const say = useSay();
   const address = contact.emails.find((e) => e.is_primary) ?? contact.emails[0];
   const email = lead.messages.find((m) => m.contact_id === contact.id && m.state !== "rejected");
   const confirmed = WORKABLE.has(contact.status);
@@ -565,7 +574,7 @@ function PersonFacts({ contact, lead }: { contact: Contact; lead: Lead }) {
         {!confirmed && <Chip tone="attention">{contact.status === "not_here" ? "No longer here" : "Unconfirmed: check they work here"}</Chip>}
         {email && (
           <Chip tone={email.state === "sent" ? "good" : "attention"}>
-            {email.state === "sent" ? `Emailed ${ago(email.sent_at)}` : email.state === "approved" ? "Email approved" : email.state === "generated" ? "Email waiting for you" : `Email ${words(email.state)}`}
+            {email.state === "sent" ? `${say("Emailed", "Note sent")} ${ago(email.sent_at)}` : email.state === "approved" ? say("Email approved", "Note approved") : email.state === "generated" ? say("Email waiting for you", "Note waiting for you") : `${say("Email", "Note")} ${words(email.state)}`}
           </Chip>
         )}
       </div>

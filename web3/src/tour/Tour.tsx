@@ -3,7 +3,8 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { client, ok } from "../api/client";
 import { Button } from "../ui/compat";
-import { SECTIONS, type Place } from "./steps";
+import { useKind } from "../lib/words";
+import { SECTIONS, sectionsFor, type Place } from "./steps";
 import { Confetti } from "../pages/Onboarding";
 
 const STORAGE_KEY = "outbound.tour";
@@ -44,6 +45,7 @@ function findTarget(name: string): Element | null {
 }
 
 export function TourProvider({ children, autoStart }: { children: ReactNode; autoStart: boolean }) {
+  const kind = useKind();
   const [at, setAt] = useState<Position | null>(null);
   const [measured, setBox] = useState<Box | null>(null);
   const navigate = useNavigate();
@@ -69,7 +71,7 @@ export function TourProvider({ children, autoStart }: { children: ReactNode; aut
     if (autoStart && !tourSeen()) start();
   }, [autoStart, start]);
 
-  const section = at ? SECTIONS[at.section] : null;
+  const section = at ? sectionsFor(kind)[at.section] : null;
   const step = section && at ? section.steps[at.step] : null;
   // A measurement belongs to the step it was taken for; never show the last step's box on this one.
   const box = measured && measured.target === step?.target ? measured : null;

@@ -24,6 +24,7 @@ from outbound.domain.entities import (
     ProviderCall,
 )
 from outbound.domain.enums import CompanySource, CompanyStatus, EntityType, ImportSource
+from outbound.runner.failures import customer_error, readable_event_data
 
 S = CompanyStatus
 # Each stage is finished when the lead reaches the status named here.
@@ -286,7 +287,8 @@ def _next_step(company: Company) -> str:
             " country rule can also be skipped for this lead from the stage that held it."
         )
     if status is S.FAILED:
-        detail = f" ({company.last_error})" if company.last_error else ""
+        shown = customer_error(company.last_error)
+        detail = f" ({shown})" if shown else ""
         return f"A stage failed{detail}. Retry it from the lead page."
     if status is S.DISQUALIFIED:
         return "Not a fit by the campaign's score. You can override and qualify it."
@@ -382,7 +384,8 @@ def _default_summary(stage: StageView, company: Company) -> str:
                 else "Held."
             )
         case StageState.FAILED:
-            return f"Failed: {company.last_error}" if company.last_error else "Failed."
+            shown = customer_error(company.last_error)
+            return f"Failed: {shown}" if shown else "Failed."
         case StageState.STOPPED:
             return f"Stopped: the lead is {company.status.value.replace('_', ' ')}."
         case StageState.WAITING:
@@ -413,7 +416,8 @@ def _incidents(
         ):
             continue
         text = f"{str(event.data.get('from')).replace('_', ' ')} to {to.replace('_', ' ')}"
-        extra = event.data.get("hold_reason") or event.data.get("error") or event.data.get("reason")
+        shown = readable_event_data(event.data)
+        extra = shown.get("hold_reason") or shown.get("error") or shown.get("reason")
         if extra:
             text += f": {str(extra).replace('_', ' ')}"
         found.append(Incident(event.created_at, f"{text} ({event.actor})"))

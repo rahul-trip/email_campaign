@@ -13,13 +13,15 @@ import { cx } from "../lib/cx";
 import { ago, credits as aiCredits, plainError, words } from "../lib/format";
 import { planLabel } from "../lib/plan";
 import { HOLD_REASONS, describeHold } from "../lib/status";
-import { STEP_LABEL, day, useUsage } from "../lib/usage";
+import { day, stepLabel, useUsage } from "../lib/usage";
+import { useKind, useSay, type Kind } from "../lib/words";
 import { Avatar, Button, buttonClass, Card, Chip, Empty, Input, Mono, PageHeader, Problem, Select, Skeleton } from "../ui/core";
 import { FilterBar, FilterChip, SearchBox, SortControl } from "../ui/filters";
 import { FitBreakdown, qualificationOf } from "../ui/lead";
 import { FitRing } from "../ui/viz";
 import { Confirm, Tabs, useToast } from "../ui/overlay";
 import { Section, SectionGroup } from "../ui/sections";
+import { AttentionGuide } from "./SeekerGuides";
 
 type Company = Schemas["CompanyRowOut"];
 type Filter = "all" | "held" | "failed" | "confirm" | "credits";
@@ -57,6 +59,7 @@ const order = (a: Company, b: Company, f: Facets) => {
 
 const STEP_ORDER = ["research", "gate", "contacts", "email", "copy", "deliver"];
 const STEP_NAMES: Record<string, string> = { research: "research", gate: "qualification", contacts: "people", email: "the email address", copy: "writing the email", deliver: "the mailbox", other: "another step" };
+const stepName = (step: string, kind?: Kind) => (kind === "job_seeker" ? { gate: "the fit check", email: "the work address", copy: "writing the note" }[step] : undefined) ?? STEP_NAMES[step] ?? words(step);
 
 function useRefresh() {
   const queryClient = useQueryClient();
@@ -64,6 +67,8 @@ function useRefresh() {
 }
 
 export function AttentionPage() {
+  const kind = useKind();
+  const say = useSay();
   const [filter, setFilter] = useState<Filter>("all");
   const [facets, setFacets] = useState<Facets>(NO_FACETS);
   // Only what a person can unblock: holds the engine is not working on, and steps that broke on
@@ -100,18 +105,19 @@ export function AttentionPage() {
   return (
     <>
       <PageHeader
-        title="Failed leads"
-        subtitle={total ? `${total} lead${total === 1 ? "" : "s"} stopped for something only you can fix or decide. Retrying costs AI credits, so the engine retries on its own with longer and longer waits, and you can look first.` : "Holds, websites to confirm and leads waiting for AI credits land here. Companies that do not fit are not a problem: the engine screens most out."}
+        title={say("Failed leads", "Failed companies")}
+        subtitle={total ? `${total} ${say(total === 1 ? "lead" : "leads", total === 1 ? "company" : "companies")} stopped for something only you can fix or decide. Retrying costs AI credits, so the engine retries on its own with longer and longer waits, and you can look first.` : say("Holds, websites to confirm and leads waiting for AI credits land here. Companies that do not fit are not a problem: the engine screens most out.", "Holds, websites to confirm and companies waiting for AI credits land here. Companies that do not fit are not a problem: most are screened out.")}
         actions={
           filter !== "credits" &&
           failed.length > 1 &&
           byStage.length > 1 && (
             <span data-tour="attention-retry-all">
-              <BulkAction ids={failed.map((c) => c.id)} kind="retry" label="Retry every stopped lead" />
+              <BulkAction ids={failed.map((c) => c.id)} kind="retry" label={say("Retry every stopped lead", "Retry every stopped company")} />
             </span>
           )
         }
       />
+      <AttentionGuide total={loading ? undefined : everyone.length + confirm.length + (credits.data?.items.length ?? 0) + rows} />
       <div className="mb-5">
         <Tabs
           label="Show"
@@ -136,7 +142,7 @@ export function AttentionPage() {
             controls={
               <>
                 <FilterChip active={facets.hot} onClick={() => setFacets({ ...facets, hot: !facets.hot })}>
-                  <Flame className="size-3.5" aria-hidden /> Hot only
+                  <Flame className="size-3.5" aria-hidden /> {say("Hot only", "Best matches only")}
                 </FilterChip>
                 <Select aria-label="Minimum fit" value={facets.fit ?? ""} onChange={(e) => setFacets({ ...facets, fit: e.target.value ? Number(e.target.value) : null })}>
                   <option value="">Any fit</option>
@@ -150,7 +156,7 @@ export function AttentionPage() {
                   <option value="">Any step</option>
                   {STEP_ORDER.map((st) => (
                     <option key={st} value={st}>
-                      Stopped at {STEP_NAMES[st]}
+                      Stopped at {stepName(st, kind)}
                     </option>
                   ))}
                 </Select>
@@ -187,7 +193,7 @@ export function AttentionPage() {
           />
           {narrowed && (
             <p className="px-4 py-2 text-small text-muted">
-              Showing {held.length + failed.length + parked.length} of {everyone.length + (credits.data?.items.length ?? 0)} leads.
+              Showing {held.length + failed.length + parked.length} of {everyone.length + (credits.data?.items.length ?? 0)} {say("leads", "companies")}.
             </p>
           )}
         </Card>
@@ -197,7 +203,7 @@ export function AttentionPage() {
       <Problem error={lists.error ?? waiting.error} />
       {!loading && total === 0 && (
         <Card>
-          <Empty art={<CheckCircle2 className="size-12 text-good-dot" />} title="Nothing needs a decision ✨">
+          <Empty art={<CheckCircle2 className="size-12 text-good-dot" />} title={say("Nothing needs a decision ✨", "Nothing needs a decision")}>
             Holds, stopped steps and websites to confirm appear here the moment they need you.
           </Empty>
         </Card>
@@ -210,12 +216,12 @@ export function AttentionPage() {
               key={`f-${stage}`}
               id={`failed-${stage}`}
               tone="attention"
-              title={`Stopped at ${STEP_NAMES[stage] ?? words(stage)}`}
-              summary={`${list.length} lead${list.length === 1 ? "" : "s"} · ${plainError(list[0]?.last_error) || "a step failed"}`}
+              title={`Stopped at ${stepName(stage, kind)}`}
+              summary={`${list.length} ${say(list.length === 1 ? "lead" : "leads", list.length === 1 ? "company" : "companies")} · ${plainError(list[0]?.last_error) || "a step failed"}`}
               chip={<Chip tone="error">{list.length} stopped</Chip>}
               actions={<BulkAction ids={list.map((c) => c.id)} kind="retry" label="Retry all" />}
             >
-              <p className="mb-3 text-small text-muted">This step broke on every try (each lead is tried up to 5 times, waiting longer each time). Retry once the cause is fixed.</p>
+              <p className="mb-3 text-small text-muted">This step broke on every try (each {say("lead", "company")} is tried up to 5 times, waiting longer each time). Retry once the cause is fixed.</p>
               <ul className="divide-y divide-line">
                 {list.map((c) => (
                   <FailedRow key={c.id} company={c} />
@@ -225,13 +231,13 @@ export function AttentionPage() {
           ))}
         {show("held") &&
           groups.map(([reason, list]) => {
-            const hold = describeHold(reason);
+            const hold = describeHold(reason, kind);
             return (
               <Section
                 key={`h-${reason}`}
                 id={`held-${reason}`}
                 title={hold.label}
-                summary={`${list.length} lead${list.length === 1 ? "" : "s"} · ${hold.why}`}
+                summary={`${list.length} ${say(list.length === 1 ? "lead" : "leads", list.length === 1 ? "company" : "companies")} · ${hold.why}`}
                 chip={<Chip tone="attention">{list.length} held</Chip>}
                 actions={reason === "catch_all_unverified" ? <FindAgainAll ids={list.map((c) => c.id)} /> : reason === "linkedin_contacted" ? <BulkAction ids={list.map((c) => c.id)} kind="release" label="Release all" /> : undefined}
               >
@@ -263,6 +269,8 @@ export function AttentionPage() {
 }
 
 function Row({ company, detail, children }: { company: Company; detail: ReactNode; children: ReactNode }) {
+  const kind = useKind();
+  const say = useSay();
   const [open, setOpen] = useState(false);
   const fit = useQuery({ queryKey: ["fit"], queryFn: () => ok(client.GET("/api/reports/fit")) });
   const minFit = fit.data?.min_fit_score ?? 60;
@@ -275,7 +283,7 @@ function Row({ company, detail, children }: { company: Company; detail: ReactNod
       : company.fit_score < minFit
         ? { tone: "stopped" as const, text: `Fit ${company.fit_score} is below your minimum (${minFit}): probably not worth retrying` }
         : company.hot
-          ? { tone: "attention" as const, text: "A hot lead (fit above 75): worth a look before the others" }
+          ? { tone: "attention" as const, text: say("A hot lead (fit above 75): worth a look before the others", "A best match (fit above 75): worth a look before the others") }
           : null;
   return (
     <li className="py-3.5">
@@ -291,7 +299,7 @@ function Row({ company, detail, children }: { company: Company; detail: ReactNod
               {company.country_code && <Chip>{company.country_code}</Chip>}
               {company.plan && (
                 <Chip tone="primary" title={company.plan.note || undefined}>
-                  Plan: {planLabel(company.plan)}
+                  Plan: {planLabel(company.plan, kind)}
                 </Chip>
               )}
               {company.hot && (
@@ -309,7 +317,7 @@ function Row({ company, detail, children }: { company: Company; detail: ReactNod
                 </span>
               )}
               {failed && (company.max_tries ?? 0) > 0 && <span>Try {Math.min(company.attempts ?? 0, company.max_tries ?? 0)} of {company.max_tries}</span>}
-              {failed && company.failed_stage && <span>Stopped at {STEP_NAMES[company.failed_stage] ?? words(company.failed_stage)}</span>}
+              {failed && company.failed_stage && <span>Stopped at {stepName(company.failed_stage, kind)}</span>}
               <span>{company.source === "discovery" ? "Found by discovery" : company.source === "manual" ? "Added by you" : words(company.source)}</span>
               {company.summary && <span>{aiCredits(company.summary.credits_milli ?? 0)} used so far</span>}
             </div>
@@ -338,7 +346,7 @@ function Row({ company, detail, children }: { company: Company; detail: ReactNod
               {plainError(company.last_error)}
             </p>
           )}
-          {qualification ? <FitBreakdown data={qualification} compact /> : !company.fit_reason && <p className="text-small text-muted">No fit details were recorded for this lead.</p>}
+          {qualification ? <FitBreakdown data={qualification} compact /> : !company.fit_reason && <p className="text-small text-muted">No fit details were recorded for this {say("lead", "company")}.</p>}
         </div>
       )}
     </li>
@@ -374,8 +382,9 @@ function FailedRow({ company }: { company: Company }) {
 }
 
 function HeldRow({ company }: { company: Company }) {
+  const kind = useKind();
   const refresh = useRefresh();
-  const hold = describeHold(company.hold_reason ?? "");
+  const hold = describeHold(company.hold_reason ?? "", kind);
   const suggestion = (company.research as { country_suggestion?: { code: string; evidence: string } | null } | null)?.country_suggestion;
   const path = { params: { path: { company_id: company.id } } };
   const setCountry = useMutation({
@@ -405,7 +414,7 @@ function HeldRow({ company }: { company: Company }) {
       )}
       {company.hold_reason === "catch_all_unverified" && (
         <Button size="sm" busy={findAgain.isPending} onClick={() => findAgain.mutate()} title="Search for this person's email again, with fresh vendor answers">
-          <RefreshCw className="size-3.5" aria-hidden /> Find email again
+          <RefreshCw className="size-3.5" aria-hidden /> {kind === "job_seeker" ? "Find address again" : "Find email again"}
         </Button>
       )}
       {openLead(company.id)}
@@ -416,6 +425,8 @@ function HeldRow({ company }: { company: Company }) {
 }
 
 function CreditWait({ leads, rows, renews }: { leads: Company[]; rows: number; renews: string }) {
+  const kind = useKind();
+  const say = useSay();
   const refresh = useRefresh();
   const all = useMutation({ mutationFn: () => ok(client.POST("/api/companies/resume")), onSuccess: refresh });
   const one = useMutation({ mutationFn: (id: string) => ok(client.POST("/api/companies/{company_id}/resume", { params: { path: { company_id: id } } })), onSuccess: refresh });
@@ -436,16 +447,16 @@ function CreditWait({ leads, rows, renews }: { leads: Company[]; rows: number; r
       <Problem error={all.error ?? one.error} className="mb-3" />
       {rows > 0 && (
         <p className="mb-2 text-body text-ink-2">
-          {rows} compan{rows === 1 ? "y" : "ies"} you added {rows === 1 ? "is" : "are"} waiting to become leads. See them under{" "}
+          {rows} compan{rows === 1 ? "y" : "ies"} you added {rows === 1 ? "is" : "are"} waiting to {say("become leads", "be added")}. See them under{" "}
           <Link to="/targets" className="font-semibold text-primary hover:underline">
-            Add leads
+            {say("Add leads", "Add companies")}
           </Link>
           .
         </p>
       )}
       <ul className="divide-y divide-line">
         {leads.map((c) => (
-          <Row key={c.id} company={c} detail={`Waiting for AI credits before: ${(STEP_LABEL[c.credit_wait_step ?? ""] ?? c.credit_wait_step ?? "").toLowerCase()}`}>
+          <Row key={c.id} company={c} detail={`Waiting for AI credits before: ${stepLabel(c.credit_wait_step ?? "", kind).toLowerCase()}`}>
             <Button size="sm" variant="secondary" busy={one.isPending && one.variables === c.id} onClick={() => one.mutate(c.id)}>
               Resume
             </Button>
@@ -457,6 +468,7 @@ function CreditWait({ leads, rows, renews }: { leads: Company[]; rows: number; r
 }
 
 function BulkAction({ ids, kind, label }: { ids: string[]; kind: "retry" | "release"; label: string }) {
+  const say = useSay();
   const refresh = useRefresh();
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
@@ -478,11 +490,11 @@ function BulkAction({ ids, kind, label }: { ids: string[]; kind: "retry" | "rele
         <RefreshCw className="size-3.5" aria-hidden /> {label} ({n})
       </Button>
       {confirming && (
-        <Confirm title={kind === "retry" ? `Retry ${n} lead${n === 1 ? "" : "s"}?` : `Release ${n} lead${n === 1 ? "" : "s"}?`} confirm={kind === "retry" ? "Retry" : "Release"} busy={run.isPending} onClose={() => setConfirming(false)} onConfirm={() => run.mutate()}>
+        <Confirm title={`${kind === "retry" ? "Retry" : "Release"} ${n} ${say(n === 1 ? "lead" : "leads", n === 1 ? "company" : "companies")}?`} confirm={kind === "retry" ? "Retry" : "Release"} busy={run.isPending} onClose={() => setConfirming(false)} onConfirm={() => run.mutate()}>
           <p>
             {kind === "retry"
-              ? "Each lead goes back to the step that failed and runs again now, in one run. A step that calls vendors or the AI model (research, the email address, writing) uses AI credits again for every lead; anything already found is reused."
-              : "Each lead goes back to looking for its email and writing it, in one run started now; the email will say you already wrote on LinkedIn."}
+              ? `Each ${say("lead", "company")} goes back to the step that failed and runs again now, in one run. A step that calls vendors or the AI model (research, the email address, writing) uses AI credits again for every ${say("lead", "company")}; anything already found is reused.`
+              : say("Each lead goes back to looking for its email and writing it, in one run started now; the email will say you already wrote on LinkedIn.", "Each company goes back to looking for the work address and writing the note, in one run started now; the note will say you already wrote on LinkedIn.")}
           </p>
           <Problem error={run.error} className="mt-3" />
         </Confirm>
@@ -492,6 +504,7 @@ function BulkAction({ ids, kind, label }: { ids: string[]; kind: "retry" | "rele
 }
 
 function FindAgainAll({ ids }: { ids: string[] }) {
+  const say = useSay();
   const refresh = useRefresh();
   const [confirming, setConfirming] = useState(false);
   const run = useMutation({
@@ -507,8 +520,8 @@ function FindAgainAll({ ids }: { ids: string[] }) {
         <RefreshCw className="size-3.5" aria-hidden /> Find again for all ({ids.length})
       </Button>
       {confirming && (
-        <Confirm title={`Look for ${ids.length} email${ids.length === 1 ? "" : "s"} again?`} confirm="Find again" busy={run.isPending} onClose={() => setConfirming(false)} onConfirm={() => run.mutate()}>
-          <p>Each lead is checked once more with fresh answers from the vendors. This uses AI credits for every lead. They run in one run, started now.</p>
+        <Confirm title={`Look for ${ids.length} ${say(ids.length === 1 ? "email" : "emails", ids.length === 1 ? "address" : "addresses")} again?`} confirm="Find again" busy={run.isPending} onClose={() => setConfirming(false)} onConfirm={() => run.mutate()}>
+          <p>Each {say("lead", "company")} is checked once more with fresh answers from the vendors. This uses AI credits for every {say("lead", "company")}. They run in one run, started now.</p>
           <Problem error={run.error} className="mt-3" />
         </Confirm>
       )}

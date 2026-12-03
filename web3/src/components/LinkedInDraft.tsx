@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { cx } from "../lib/cx";
 import { ago, when } from "../lib/format";
+import { useSay } from "../lib/words";
 import { Button, Callout, Confirm, Field, Problem, Textarea } from "../ui/compat";
 
 type Draft = Schemas["LinkedInDraftOut"];
@@ -99,6 +100,7 @@ export function LinkedInDraftCard({
   readOnly?: boolean;
   onChanged: () => void;
 }) {
+  const say = useSay();
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(draft.note);
   const [message, setMessage] = useState(draft.message);
@@ -214,7 +216,7 @@ export function LinkedInDraftCard({
           onConfirm={() => sent.mutate()}
           onClose={() => setConfirming(false)}
         >
-          Say so only after you pasted it into LinkedIn and sent it. The email to this lead then waits, so the person is not contacted twice at once; an email waiting for review is withdrawn. Release the hold on the lead when you want the email written again.
+          {say("Say so only after you pasted it into LinkedIn and sent it. The email to this lead then waits, so the person is not contacted twice at once; an email waiting for review is withdrawn. Release the hold on the lead when you want the email written again.", "Say so only after you pasted it into LinkedIn and sent it. The note to this company then waits, so the person is not contacted twice at once; a note waiting for you is withdrawn. Release the hold on the company's page when you want the note written again.")}
         </Confirm>
       )}
     </div>

@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from outbound.prompts.brief import PROFILE_FIELDS
-from outbound.prompts.fence import UNTRUSTED_RULE, untrusted_text
+from outbound.prompts.fence import UNTRUSTED_RULE, safe_inline, untrusted_text
 
 PROFILE_SYSTEM_PROMPT = f"""\
 You read a seller's own website and fill in their company profile. {UNTRUSTED_RULE}
@@ -90,7 +90,8 @@ def profile_user_prompt(domain: str, pages: Mapping[str, str]) -> str:
             break
         parts.append(chunk)
         used += len(chunk)
-    return f"The website {domain}:\n{untrusted_text(chr(10).join(parts))}\n\nFill in the profile."
+    site = safe_inline(domain)
+    return f"The website {site}:\n{untrusted_text(chr(10).join(parts))}\n\nFill in the profile."
 
 
 def seeker_profile_user_prompt(sources: Mapping[str, str]) -> str:

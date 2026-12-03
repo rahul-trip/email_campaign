@@ -6,24 +6,28 @@ import { StatusBadge } from "../components/StatusBadge";
 import { Button, Callout, Card, Checkbox, Empty, Field, StartNow, Input, PageHeader, Problem, QueryState, Select, Table, Tabs, Td, Textarea, Th } from "../ui/compat";
 import { describe, importRowStatus } from "../lib/status";
 import { useUsage } from "../lib/usage";
+import { useSay } from "../lib/words";
 import { ConfirmRow } from "./Attention";
+import { AddGuide } from "./SeekerGuides";
 
 type Report = Schemas["IntakeOut"];
 type Tab = "add" | "upload" | "confirm";
 
 export function TargetsPage() {
+  const say = useSay();
   const campaigns = useQuery({ queryKey: ["campaigns"], queryFn: () => ok(client.GET("/api/settings/campaigns")) });
   const waiting = useQuery({ queryKey: ["waiting"], queryFn: () => ok(client.GET("/api/targets/waiting")) });
   const [tab, setTab] = useState<Tab>("add");
   const list = campaigns.data ?? [];
   return (
     <>
-      <PageHeader title="Add leads" subtitle="One company at a time from whatever you know, or a whole spreadsheet. They are researched within 15 minutes, or press Start now after adding." />
+      <PageHeader title={say("Add leads", "Add companies")} subtitle="One company at a time from whatever you know, or a whole spreadsheet. They are researched within 15 minutes, or press Start now after adding." />
+      <AddGuide toConfirm={waiting.data?.length ?? 0} onConfirm={() => setTab("confirm")} />
       <WaitingRows />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
           <Tabs
-            label="Ways to add leads"
+            label={say("Ways to add leads", "Ways to add companies")}
             tour="target-tabs"
             value={tab}
             onChange={setTab}
@@ -63,7 +67,7 @@ export function TargetsPage() {
               <strong className="text-ink">A name only</strong> uses one web search (a few AI credits) to find the website; if it is not sure, it asks you.
             </li>
             <li>
-              <strong className="text-ink">The same website</strong> is never added twice: your notes are added to the existing lead.
+              <strong className="text-ink">The same website</strong> is never added twice: your notes are added to the {say("existing lead", "company you have")}.
             </li>
             <li>
               <strong className="text-ink">The do-not-contact list</strong> always wins: those rows are refused.
@@ -127,6 +131,7 @@ function ReportTable({ report }: { report: Report }) {
 const FIELDS = ["company", "website", "email", "person", "title", "linkedin", "country", "notes", "campaign_id"] as const;
 
 function QuickAdd({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
+  const say = useSay();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<Record<string, string>>({});
   const [checkOnly, setCheckOnly] = useState(false);
@@ -164,7 +169,7 @@ function QuickAdd({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
         <Field label="LinkedIn profile URL" hint="Never opened; used only to find the person and company.">
           <Input value={form.linkedin ?? ""} onChange={set("linkedin")} />
         </Field>
-        <Field label="Person" hint="They are tried first when the email is written.">
+        <Field label="Person" hint={say("They are tried first when the email is written.", "They are tried first when the note is written.")}>
           <Input value={form.person ?? ""} onChange={set("person")} placeholder="First and last name" />
         </Field>
         <Field label="Job title">
@@ -177,7 +182,7 @@ function QuickAdd({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
           <Field label="Priority" hint="1 first, 9 last">
             <Input type="number" min={1} max={9} value={form.priority ?? ""} onChange={set("priority")} />
           </Field>
-          <Field label="Campaign">
+          <Field label={say("Campaign", "Job search")}>
             <Select value={form.campaign_id ?? ""} onChange={set("campaign_id")}>
               <option value="">Default</option>
               {campaigns.map((c) => (
@@ -188,7 +193,7 @@ function QuickAdd({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
             </Select>
           </Field>
         </div>
-        <Field label="Notes for the copywriter" hint={'Read by the writer and the fit check, for example "met at the expo".'} className="sm:col-span-2">
+        <Field label={say("Notes for the copywriter", "What to know about them")} hint={say('Read by the writer and the fit check, for example "met at the expo".', 'Read by the writer and the fit check, for example "I use their API at work".')} className="sm:col-span-2">
           <Textarea rows={2} value={form.notes ?? ""} onChange={set("notes")} />
         </Field>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 sm:col-span-2">
@@ -210,6 +215,7 @@ function QuickAdd({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
 }
 
 function UploadFile({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
+  const say = useSay();
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [campaign, setCampaign] = useState("");
@@ -247,7 +253,7 @@ function UploadFile({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
         />
       </label>
       <div className="mt-4 flex flex-wrap items-end gap-3">
-        <Field label="Campaign" className="min-w-48">
+        <Field label={say("Campaign", "Job search")} className="min-w-48">
           <Select value={campaign} onChange={(e) => setCampaign(e.target.value)}>
             <option value="">Default</option>
             {campaigns.map((c) => (
@@ -280,6 +286,7 @@ function UploadFile({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
 /** Companies you added that are good leads but over this month's allowance. They are kept, and
  * become leads as soon as AI credits are back. */
 function WaitingRows() {
+  const say = useSay();
   const queryClient = useQueryClient();
   const usage = useUsage();
   const resume = useMutation({
@@ -290,7 +297,7 @@ function WaitingRows() {
   if (waiting === 0) return null;
   return (
     <Callout tone="attention" title={`${waiting} compan${waiting === 1 ? "y is" : "ies are"} waiting for AI credits`} className="mb-5">
-      Your AI credits are used up this month. They are saved and become leads when credits are back, by themselves or when you press Resume.
+      Your AI credits are used up this month. They are saved and {say("become leads", "added")} when credits are back, by themselves or when you press Resume.
       <div className="mt-2 flex items-center gap-3">
         <Button size="sm" busy={resume.isPending} onClick={() => resume.mutate()}>
           Resume

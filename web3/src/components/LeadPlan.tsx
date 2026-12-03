@@ -3,12 +3,14 @@ import { ListChecks } from "lucide-react";
 import { useState } from "react";
 import { client, ok } from "../api/client";
 import { ago, when } from "../lib/format";
-import { PLAN_CHOICES, PLAN_LABELS, planText, type Plan, type PlanChoice } from "../lib/plan";
+import { PLAN_CHOICES, planChoice, planText, type Plan, type PlanChoice } from "../lib/plan";
+import { useKind } from "../lib/words";
 import { Button, Field, Input, Problem, Select } from "../ui/compat";
 
 /** The person's own next step for this lead: what, a note and an optional date. The engine
  * does not read it; it is there in the next chat, on this page and in the lists. */
 export function LeadPlan({ companyId, plan }: { companyId: string; plan: Plan | null | undefined }) {
+  const kind = useKind();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [choice, setChoice] = useState<PlanChoice>(plan?.choice ?? "approve");
@@ -35,7 +37,7 @@ export function LeadPlan({ companyId, plan }: { companyId: string; plan: Plan | 
         <span className="text-small font-semibold text-ink">Your plan</span>
         {plan && !editing ? (
           <span className="text-body text-ink" data-testid="lead-plan-text">
-            {planText(plan)}
+            {planText(plan, kind)}
             {plan.updated_at && (
               <span className="ml-2 text-small text-muted" title={when(plan.updated_at)}>
                 saved {ago(plan.updated_at)}
@@ -70,7 +72,7 @@ export function LeadPlan({ companyId, plan }: { companyId: string; plan: Plan | 
             <Select value={choice} onChange={(e) => setChoice(e.target.value as PlanChoice)} aria-label="Next step">
               {PLAN_CHOICES.map((c) => (
                 <option key={c} value={c}>
-                  {PLAN_LABELS[c]}
+                  {planChoice(c, kind)}
                 </option>
               ))}
             </Select>
