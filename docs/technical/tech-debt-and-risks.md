@@ -294,6 +294,14 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Read:** `outbound/api/mcp/server.py::mount`.
 - **Links:** [runbook: chat app errors](operations/runbooks/mcp-chat-app-errors.md), [deployment](operations/deployment.md), [MCP server LLD](lld/mcp-server.md).
 
+### R-65 · P2 · Compliance: cold email may go out without a postal address while country rules are off — open (accepted, decision 49)
+
+- **What:** since 2026-12-03 a missing legal name or postal address no longer stops an email while a workspace's country rules are off (the default since ADR 0044) or skipped: the footer falls back to the company name and the opt-out line. The US (CAN-SPAM), the EU and Canada expect a postal address in commercial email. Found when a first customer's 12 leads failed at the copy step for a blank address.
+- **Accepted because:** the alpha's customers send 1:1 drafts they approve, and a failed lead after paid research was worse for them; the setup check still asks for the address (as a warning).
+- **Revisit:** before wider launch (6f), with legal advice; staff switching a workspace's country rules on makes the country footer strict again.
+- **Read:** `outbound/domain/footer.py::default_footer`, `outbound/stages/copy/stage.py::CopyStage.handle`, `outbound/services/setup.py::SetupService.report`.
+- **Evidence:** `tests/db/test_copy_stage.py::test_without_country_rules_a_blank_legal_name_and_address_do_not_stop_the_email`, `tests/domain/test_footer.py`.
+
 ### R-64 · P3 · Vendor: the Tech.eu Funding Explorer is used on its open licence, unchecked live, with partial websites — open
 
 - **What:** discovery's European start-up index reads the Tech.eu Funding Explorer API (`funding.tech.eu/api/v1`), built from its OpenAPI spec, which has no example answers; it has not been called live. (1) **Terms:** the dataset is licensed CC BY 4.0 on the API page (keyless, programmatic use invited); Tech.eu's site terms (2017, written for its Premium Membership) say the site's material is for personal, non-commercial use and do not mention the Explorer. We rely on the dataset's licence and attribute it (evidence line and source link on the run page); a written confirmation from Tech.eu (sales@tech.eu handles "commercial data partnerships") would settle it before paying customers depend on it. (2) **Websites:** rounds carry no website; only `/companies/{id}` has `website` (nullable), and a search reads at most ten profiles, so later companies, and any whose profile has none, need discovery's website lookup and may end *unresolved*. (3) **Coverage:** Europe (with Türkiye and Israel) only; sectors come from a fixed word list (`techeu.py::_SECTOR_WORDS`), so a brief in words it does not know finds nothing here. (4) **Limits:** 2,000 requests a day per IP; a search makes at most 13, so about 150 searches a day across all workspaces, more than automatic discovery needs today.

@@ -255,6 +255,10 @@ From a production ledger check (a customer saw 20 credits on their run while abo
 - **Vendor prices and chain:** best guesses of 2026-12-02 in `providers/pricing.py` (Exa 40,000, MyEmailVerifier 3,000, OrbiSearch 600); default finder chain Hunter then Icypeas. No model price added: the configured default model has no known price in config.
 - **Open:** admin console provider/day reports still sum only per-call credits; check the live Plan page after a deploy; prices are guesses to confirm against invoices.
 
+## Postal address optional (2026-12-03, branch `phase-6/footer-address-optional`, decision 49, R-65)
+
+A first customer's 12 leads failed at the copy step with "the sender profile needs: legal_name, postal_address": country rules were off, but each lead still carried its country's footer (the US one needs an address). Now the default footer (`domain/footer.py::default_footer`: legal name else company name, the address if given, an opt-out line) is used whenever the country footer has a gap and the rule is not in force; with rules on, the gap still stops the email. The setup check shows the legal name and address as a warning while the rules are off, and the onboarding step no longer waits for them. The 12 failed leads need **Retry** after the deploy.
+
 ## After the alpha
 
 6e billing, 6f launch readiness, and the rest of Phase 4 and Phase 5.

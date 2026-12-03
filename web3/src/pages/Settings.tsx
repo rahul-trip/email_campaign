@@ -284,7 +284,7 @@ function Limits() {
               checked={footer}
               onChange={setFooter}
               label="Add a footer to every email (recommended)"
-              hint="Your company, postal address and a plain way to say no: the country's footer, or a short default where it has none. Kept when a country rule is skipped. The US, UK, EU and Canada expect an address and an opt-out even when no consent is needed."
+              hint="Your company, your postal address when given, and a plain way to say no: the country's footer, or a short default where it has none. Kept when a country rule is skipped. The US, UK, EU and Canada expect an address and an opt-out even when no consent is needed."
             />
           </div>
           <div className="mt-4" data-tour="settings-auto-discovery">

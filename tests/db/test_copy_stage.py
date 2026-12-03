@@ -312,6 +312,21 @@ def test_a_skipped_country_rule_still_gets_a_footer_the_default_one_if_the_count
     )
 
 
+def test_without_country_rules_a_blank_legal_name_and_address_do_not_stop_the_email(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    # Decision 49: the address is optional and the company name stands in for the legal name.
+    set_profile(factory, ws, legal_name="", postal_address="")
+    set_settings(factory, ws, country_policy_enabled=False)
+    cid = lead(factory, ws)
+    run_copy_stage(factory, ws, ScriptedLlm([GOOD_DRAFT], [FINE]))
+    assert company(factory, ws, cid).status is C.COPY_READY
+    with factory(ws) as uow:
+        [message] = uow.messages.for_company(cid)
+    footer = message.generated_body.split("\n--\n")[-1]
+    assert footer == "Quantra. If this is not relevant to you, reply and I will not write again."
+
+
 def test_with_footers_switched_off_no_footer_is_added(factory: UnitOfWorkFactory, ws: str) -> None:
     set_profile(factory, ws)
     set_settings(factory, ws, footer_enabled=False)

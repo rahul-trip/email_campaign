@@ -49,7 +49,7 @@ The domain holds the business rules as plain functions over plain data: lifecycl
 | `ranking.py` | `rank_contacts`, `RankedContact`, `seniority_of`, `wanted_index`, `normalise_title` | Orders people for the email step |
 | `names.py` | `employer_matches`, `mentions_company`, `same_person`, `read_profile_title`, `split_name`, `split_person`, `clean_person_name`, `company_tokens`, `domain_label`, `display_name` | Name and employer matching |
 | `copy_lint.py` | `lint`, `LintRules`, `LintReport`, `LintIssue`, `reading_grade`, `count_words`, `BANNED_PHRASES` | Deterministic copy checks |
-| `footer.py` | `render_footer`, `DEFAULT_FOOTER`, `DATA_SOURCE`, `MissingProfileField` | The legal footer from a template and the sender profile |
+| `footer.py` | `render_footer`, `default_footer`, `DATA_SOURCE`, `MissingProfileField` | The legal footer from a template and the sender profile |
 | `policy_seeds.py` | `DEFAULT_COUNTRY_POLICIES` | The seeded country rules (version 1) |
 | `editing.py` | `edit_distance` | How much the operator changed a draft, 0 to 1 |
 | `domains.py` | `registrable_domain`, `is_free_mail`, `is_platform`, `is_reserved` (placeholder addresses), `FREE_MAIL_DOMAINS`, `PLATFORM_DOMAINS` | Root domains, offline |
@@ -122,7 +122,7 @@ A report with any issue is *flagged*. The copy stage still hands the draft to th
 
 ### Footer
 
-`render_footer(template, sender, provenance)` fills `{placeholders}` from the sender profile, plus `{data_source}` from the address provenance (`DATA_SOURCE`). A blank field the template needs raises `MissingProfileField` with the list of missing fields, because a footer with a hole in it is not legal. `DEFAULT_FOOTER` is used when footers are on and the country has none.
+`render_footer(template, sender, provenance)` fills `{placeholders}` from the sender profile, plus `{data_source}` from the address provenance (`DATA_SOURCE`). A blank field the template needs raises `MissingProfileField` with the list of missing fields, because a footer with a hole in it is not legal. `default_footer(sender)` is used when footers are on and the country has none: the legal name (else the company name), the postal address only if given, and an opt-out line; it never raises (decision 49, 2026-12-03).
 
 ### Seeded country rules
 
