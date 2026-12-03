@@ -1240,6 +1240,7 @@ class CustomerRowOut(Out):
     period_end: datetime
     engine_stop: EngineStop | None = None  # who stopped its automatic work; null: it runs
     country_rules: CountryRulesOverride | None = None  # staff's choice; null: the platform's
+    review_limit: int  # no automatic search while this many drafts wait in Review
     credits: AdminCreditsOut
     credits_milli: int  # AI credits used this calendar month, in thousandths
     cost_micro_usd: int  # what those calls cost the platform (staff only)
@@ -1455,6 +1456,11 @@ class DefaultPlanIn(In):
 class CreditValueIn(In):
     credit_value_micro_usd: int = Field(ge=1, le=100_000_000)
     version: int
+
+
+class ReviewLimitIn(In):
+    limit: int = Field(ge=1, le=500)  # as the workspace's own setting
+    note: str = Field(default="", max_length=500)
 
 
 class CountryRulesIn(In):

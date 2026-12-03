@@ -73,6 +73,7 @@ from outbound.api.schemas import (
     PlatformSettingsIn,
     PlatformSettingsOut,
     RevealedKeyOut,
+    ReviewLimitIn,
     StatusChangeIn,
     VendorCapIn,
     VendorKeyIn,
@@ -101,6 +102,7 @@ from outbound.services.admin import (
     CustomerDetail,
     CustomerRow,
 )
+from outbound.services.autodiscovery import review_limit
 from outbound.services.directory import DirectoryService
 from outbound.services.identity import CurrentUser, IdentityError, IdentityService
 from outbound.services.vendors import VendorService
@@ -147,6 +149,7 @@ def _row(row: CustomerRow) -> CustomerRowOut:
         period_end=quota.period_end,
         engine_stop=row.workspace.engine_stop,
         country_rules=row.workspace.country_rules,
+        review_limit=review_limit(row.workspace.settings),
         credits=AdminCreditsOut(
             plan_monthly=row.plan.monthly_credits,
             monthly=quota.credits.monthly,
@@ -380,6 +383,15 @@ def set_engine(
 ) -> CustomerDetailOut:
     """Start or stop a customer's automatic work. A stop here can only be lifted here."""
     service.set_engine(workspace_id, running=body.running, by=staff.user.id, note=body.note)
+    return _detail(service.customer(workspace_id))
+
+
+@router.put("/customers/{workspace_id}/review-limit", response_model=CustomerDetailOut)
+def set_review_limit(
+    workspace_id: str, body: ReviewLimitIn, staff: Writer, service: Admin
+) -> CustomerDetailOut:
+    """Change how many drafts may wait in Review before a customer's discovery pauses."""
+    service.set_review_limit(workspace_id, body.limit, by=staff.user.id, note=body.note)
     return _detail(service.customer(workspace_id))
 
 

@@ -45,6 +45,7 @@ from outbound.domain.enums import (
 from outbound.domain.errors import InvalidInput
 from outbound.domain.platform_settings import PlatformSettings
 from outbound.logging import get_logger
+from outbound.services.autodiscovery import LIMIT_SETTING, review_limit
 from outbound.services.intake import IntakeService
 from outbound.services.resume import Released, ResumeService
 from outbound.services.setup import SetupService
@@ -429,6 +430,22 @@ class AdminService:
             )  # fmt: skip
             p.commit()
         log.info("country_rules_switched", to=choice.value if choice else "platform")
+
+    def set_review_limit(self, workspace_id: str, limit: int, *, by: str, note: str = "") -> None:
+        """Change a workspace's own "Stop while Review holds" setting. Its admins may still
+        change it: there is one value, whoever saved it last."""
+        with self._platform() as p:
+            before = p.workspaces.get(workspace_id)
+            if before is None:
+                raise NotFound(f"workspace {workspace_id}")
+            p.workspaces.set_settings(workspace_id, {**before.settings, LIMIT_SETTING: limit})
+            p.audit.record(
+                "review_limit_changed", actor_user_id=by, workspace_id=workspace_id,
+                target_type="workspace", target_id=workspace_id, note=note or None,
+                data={"from": review_limit(before.settings), "to": limit},
+            )  # fmt: skip
+            p.commit()
+        log.info("review_limit_changed", by="platform", limit=limit)
 
     def set_status(
         self, workspace_id: str, status: WorkspaceStatus, *, by: str, note: str = ""

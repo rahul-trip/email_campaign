@@ -104,6 +104,7 @@ See [mailboxes and OAuth](../lld/mailboxes-and-oauth.md).
 | `POST /api/engine/start` | login + CSRF | `SETTINGS_WRITE` (admins) | `EngineOut`; 409 `engine_stopped_by_platform` while the staff hold it |
 | `POST /api/admin/customers/{workspace_id}/engine` | login + CSRF | `ADMIN_WRITE` | `EngineIn {running, note}` → `CustomerDetailOut` (`row.engine_stop`); audited |
 | `PUT /api/admin/customers/{workspace_id}/country-rules` | login + CSRF | `ADMIN_WRITE` | `CountryRulesIn {choice: on, off or null, note}` → `CustomerDetailOut` (`row.country_rules`); audited. Null follows `country_rules_enabled` in `PATCH /api/admin/settings` (off by default). `GET /api/settings/workspace` says `country_rules`: `on`, `off_by_workspace` or `off_by_platform` |
+| `PUT /api/admin/customers/{workspace_id}/review-limit` | login + CSRF | `ADMIN_WRITE` | `ReviewLimitIn {limit 1–500, note}` → `CustomerDetailOut` (`row.review_limit`); writes the workspace's own `auto_discovery_review_limit`; audited |
 
 ## MCP server
 

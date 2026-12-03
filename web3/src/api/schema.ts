@@ -347,6 +347,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/customers/{workspace_id}/review-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Review Limit
+         * @description Change how many drafts may wait in Review before a customer's discovery pauses.
+         */
+        put: operations["set_review_limit_api_admin_customers__workspace_id__review_limit_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers/{workspace_id}/status": {
         parameters: {
             query?: never;
@@ -4380,6 +4400,8 @@ export interface components {
             plan_code: string;
             /** Plan Name */
             plan_name: string;
+            /** Review Limit */
+            review_limit: number;
             /** Seats */
             seats: number | null;
             /** Slug */
@@ -6216,6 +6238,16 @@ export interface components {
              */
             skips?: components["schemas"]["SkipOut"][];
         };
+        /** ReviewLimitIn */
+        ReviewLimitIn: {
+            /** Limit */
+            limit: number;
+            /**
+             * Note
+             * @default
+             */
+            note?: string;
+        };
         /** ReviseIn */
         ReviseIn: {
             /** Current Body */
@@ -7769,6 +7801,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_review_limit_api_admin_customers__workspace_id__review_limit_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewLimitIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

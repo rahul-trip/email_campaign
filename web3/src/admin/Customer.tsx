@@ -57,7 +57,7 @@ export function CustomerPage() {
 
 // ------------------------------------------------------------------ header and actions
 
-type Action = "grant" | "extend" | "plan" | "status" | "engine" | "country-rules" | "delete" | null;
+type Action = "grant" | "extend" | "plan" | "status" | "engine" | "country-rules" | "review-limit" | "delete" | null;
 
 function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
   const me = useMe();
@@ -106,6 +106,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
               button={<>More ▾</>}
               items={[
                 { label: "Change plan", onSelect: () => setAction("plan") },
+                { label: "Stop while Review holds", onSelect: () => setAction("review-limit") },
                 { label: "Country rules", onSelect: () => setAction("country-rules") },
                 ...(row.status === "active"
                   ? [
@@ -133,6 +134,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
       {d.requests.length > 0 && row.open_request && <RequestBanner d={d} onChange={onChange} />}
       {action === "grant" && <GrantDialog d={d} onClose={close} onDone={done} />}
       {action === "engine" && <EngineDialog d={d} onClose={close} onDone={done} />}
+      {action === "review-limit" && <ReviewLimitDialog d={d} onClose={close} onDone={done} />}
       {action === "country-rules" && <CountryRulesDialog d={d} onClose={close} onDone={done} />}
       {action === "extend" && <ExtendDialog d={d} onClose={close} onDone={done} />}
       {action === "plan" && <PlanDialog d={d} onClose={close} onDone={done} />}
@@ -420,6 +422,40 @@ function EngineDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; 
           ? "The engine does their work by itself again: research, writing, retries and discovery."
           : "Nothing moves by itself: no research, writing, retries or discovery. Runs they start still run, and their mailboxes are still looked after. Their admins cannot start it again; only staff can."}
       </p>
+      <Note value={note} onChange={setNote} />
+      <Problem error={change.error} />
+    </Dialog>
+  );
+}
+
+function ReviewLimitDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; onDone: () => void }) {
+  const [limit, setLimit] = useState(String(d.row.review_limit));
+  const [note, setNote] = useState("");
+  const value = Number(limit);
+  const valid = Number.isInteger(value) && value >= 1 && value <= 500;
+  const change = useMutation({
+    mutationFn: () => ok(client.PUT("/api/admin/customers/{workspace_id}/review-limit", { params: { path: { workspace_id: d.row.id } }, body: { limit: value, note } })),
+    onSuccess: onDone,
+  });
+  return (
+    <Dialog
+      title={`Stop while Review holds · ${d.row.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button busy={change.isPending} disabled={!valid || value === d.row.review_limit} onClick={() => change.mutate()}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <Field label="Stop while Review holds" hint="No automatic search while this many drafts wait for them; it resumes below. 1 to 500.">
+        <Input type="number" min={1} max={500} value={limit} onChange={(e) => setLimit(e.target.value)} className="w-full" />
+      </Field>
+      <p className="mt-2 text-small text-muted">This is the same setting their admins see under Settings, Limits and budget. They may change it again.</p>
       <Note value={note} onChange={setNote} />
       <Problem error={change.error} />
     </Dialog>
