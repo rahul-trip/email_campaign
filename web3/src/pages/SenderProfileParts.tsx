@@ -10,8 +10,8 @@ import { lines } from "../lib/format";
 export type Profile = Record<string, unknown>;
 
 export const LEGAL: [string, string, string?][] = [
-  ["legal_name", "Legal name", "Printed in every footer."],
-  ["postal_address", "Postal address", "Required by the US, EU and Canadian footers."],
+  ["legal_name", "Legal name", "Printed in the footer. Your company name is used when it is blank."],
+  ["postal_address", "Postal address", "Optional. Printed in the footer when given; the US, EU and Canada expect one in cold email."],
   ["registration_details", "Registration details", "Company number and where registered, for the UK footer."],
   ["contact_info", "Contact details", "A way to reach you, for the Canadian footer."],
 ];

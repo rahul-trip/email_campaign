@@ -107,8 +107,11 @@ class SetupService:
             _item("legal", "Legal name and postal address",
                   _has(profile, "legal_name") and _has(profile, "postal_address"),
                   "Filled in.",
-                  "Every country's footer prints them; a footer with a gap stops the email.",
-                  "settings:profile"),
+                  "Country footers print them; a footer with a gap stops the email."
+                  if rules_on
+                  else "Optional: printed in the footer when given (your company name is used"
+                  " without a legal name).",
+                  "settings:profile", required=rules_on),
             _item("signature", "Who signs the emails",
                   _has(sender, "signature_name") and _has(sender, "signature_title"),
                   "Set.", "A name and title end every email (set per mailbox, or for the company).",

@@ -47,7 +47,7 @@ You need the following in place once. [README.md](../README.md) has the commands
 | `SECRETS_KEYS` (encrypts the mailbox passwords and sign-ins; `uv run outbound secrets new-key`) | `.env` | A mailbox cannot be connected |
 | An account: `uv run outbound users create` (below), or an invitation from someone who has one | The command line, once | You cannot sign in |
 | Email for invitations and password resets: `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM`, `APP_BASE_URL` | `.env` | On your computer the links are printed in the `serve` terminal instead. On the server the app will not start |
-| Your **sender profile**: legal name, postal address, registration details, signature | Settings → Sender profile | The writer refuses to produce an email, because the legal footer would have a hole |
+| Your **sender profile**: who signs (name and title) | Settings → Sender profile | The writer refuses to produce an email. The legal name and postal address are optional: without them the footer uses your company name and the opt-out line (while country rules are on, a country footer that needs them does stop the email) |
 | A **campaign**: wanted job titles and a description of your ideal customer | Campaigns | Contacts cannot be ranked and fit cannot be scored well |
 
 Keep `.env` private. It is never committed to git.
@@ -131,7 +131,7 @@ step per screen that matters. Give the element `data-tour="name"` and use that n
 
 ## 4. A first email, start to finish
 
-1. **Settings → Sender profile:** fill in your legal name, postal address, registration details and signature. Press **Confirm and save**.
+1. **Settings → Sender profile:** fill in your signature, and your legal name, postal address and registration details if you have them (optional while country rules are off). Press **Confirm and save**.
 2. **Campaigns:** set the wanted job titles (best first) and describe your ideal customer.
 3. **Add leads:** add a company, for example just a website.
 4. **Runs:** press **Start run**. Watch the row until it says *Succeeded*.
@@ -399,7 +399,7 @@ Every Save shows what happened next to it: *Saving…*, then a green tick, or th
 
 | Tab | What it holds |
 |---|---|
-| **Setup check** | What is missing before the engine can work well: the confirmed sender profile, the legal name and address, the signature, a campaign with titles and an ideal customer, a mailbox with its DNS checked, and country rules with a named reviewer. Each item links to where it is fixed |
+| **Setup check** | What is missing before the engine can work well: the confirmed sender profile, the legal name and address (a warning, not a block, while country rules are off), the signature, a campaign with titles and an ideal customer, a mailbox with its DNS checked, and country rules with a named reviewer. Each item links to where it is fixed |
 | **Sender profile** | Who you are, in four parts: the legal identity printed in footers, your signature, what the writer may use (*About you*, value propositions, proof points), **so only put true statements there**, and *How you write*: the greeting (Hi, Hello or Dear), what you want from these emails (the closing ask follows it), and up to four emails you have sent before. Those are read for what you offer and how direct you are, never copied: their wording, greeting and bullet lists are not reused. A preview shows the footer for each country as your profile fills it, with any missing field marked. Until you press **Confirm and save**, no emails are written |
 | **Sender profile from a file** | At the top of the Sender profile tab: **Download empty file** gives a JSON file with every key (it keeps the format fixed), **Download my current profile** gives the same file filled with what is saved, and **Upload a file** fills the whole profile from a file you edited. Keep the keys exactly; a file with other keys, a wrong greeting (only Hi, Hello or Dear) or too-long text is refused with the reason. Lists are lists of text. An upload replaces what is saved and counts as confirming the profile, so read it afterwards |
 | **Mailboxes** | Connect Microsoft 365, Google or an IMAP mailbox, check it, pause it, choose the default and who signs from it (see 5.9) |

@@ -28,12 +28,21 @@ _SENDER_KEYS = {
 }
 
 
-# Used when the workspace keeps footers on and the country has none of its own (no row, or the
-# rule was skipped for a country without one): who is writing, where, and a plain way out.
-DEFAULT_FOOTER = (
-    "{sender_legal_name}, {postal_address}. If this is not relevant to you, reply and I will not"
-    " write again."
-)
+OPT_OUT = "If this is not relevant to you, reply and I will not write again."
+
+
+def default_footer(sender: Mapping[str, Any]) -> str:
+    """The footer when the country has none of its own (country rules off, or skipped): who is
+    writing, where if the profile says, and a plain way out. Never fails: the legal name falls
+    back to the company name and the postal address is optional (decision 49, 2026-12-03)."""
+
+    def value(key: str) -> str:
+        return str(sender.get(key) or "").strip()
+
+    who = value("legal_name") or value("company_name")
+    where = value("postal_address")
+    named = ", ".join(part for part in (who, where) if part)
+    return f"{named}. {OPT_OUT}" if named else OPT_OUT
 
 
 class MissingProfileField(ValueError):
