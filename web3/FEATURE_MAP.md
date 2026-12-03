@@ -77,6 +77,7 @@ Admin console  /admin — Overview · Customers · Users · Plans · Settings ·
 | Intake webhook info / rotate secret | `integrations/webhook*` | Add leads → Webhook · Settings → Integrations |
 | Chat apps (MCP): server address, personal tokens (make, list, revoke), connected apps (disconnect) | `integrations/mcp*` | Settings → Integrations, *Chat apps (MCP)* card (admins only) |
 | Start and stop the engine (automatic work) | `engine`, `engine/stop`, `engine/start` | Discovery runs header (admins); notice on Today and Discovery runs; admin console customer *More* menu (`admin/customers/{id}/engine`) |
+| Country rules on or off, set by staff | `admin/settings`, `admin/customers/{id}/country-rules` | Admin console: Platform settings card; customer *More* menu. Compliance says when Outbound has them off |
 | Connect a chat app: steps per app (incl. Gemini, Gemini CLI), install links, live connection check | `integrations/mcp` | Settings → Integrations, *Chat apps (MCP)* card (`src/ui/ConnectGuide.tsx`); suggestion on Today (`src/ui/ChatAppsNudge.tsx`); account menu; public `/help/chat-apps` |
 | Approve a chat app signing in (OAuth consent) | `oauth/sign-ins/{request_id}` | `/connect?request=…` (`src/app/Public.tsx::ConnectApp`, outside a workspace) |
 | Runs list, start run, cancel | `runs` GET/POST, `runs/{id}/cancel` | Discovery runs (live-run card with steps; *While it runs* shows `runs/auto-discovery` `waiting_for_review`) |

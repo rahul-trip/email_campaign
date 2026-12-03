@@ -81,7 +81,8 @@ function RulesSwitch() {
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const [confirming, setConfirming] = useState(false);
-  const on = settings.data?.country_policy_enabled !== false;
+  const on = settings.data?.country_rules !== "off_by_workspace" && settings.data?.country_rules !== "off_by_platform";
+  const byStaff = settings.data?.country_rules === "off_by_platform"; // only staff can change it
   const flip = useMutation({
     mutationFn: (enabled: boolean) => ok(client.PUT("/api/settings/workspace", { body: { country_policy_enabled: enabled } })),
     onSuccess: () => {
@@ -98,16 +99,18 @@ function RulesSwitch() {
   return (
     <Card
       tour="compliance-switch"
-      tone={on ? undefined : "attention"}
-      title={on ? "Country rules are on" : "Country rules are switched off"}
+      tone={on || byStaff ? undefined : "attention"}
+      title={on ? "Country rules are on" : byStaff ? "Country rules are not used" : "Country rules are switched off"}
       subtitle={
         on
           ? "Every lead is checked against its country's rule at each step. You can also skip the rule for a single lead, from its page."
-          : "No lead is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and footers follow the setting under Settings, Limits."
+          : byStaff
+            ? "Outbound has them off for this workspace: no lead is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and emails still use each country's footer below. Ask Outbound if you want the rules on."
+            : "No lead is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and footers follow the setting under Settings, Limits."
       }
     >
       <div className="flex flex-wrap items-center gap-3">
-        {on ? (
+        {byStaff ? null : on ? (
           <Button variant="danger-ghost" onClick={() => setConfirming(true)}>
             Switch country rules off…
           </Button>

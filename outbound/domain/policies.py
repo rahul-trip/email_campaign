@@ -16,6 +16,7 @@ from outbound.domain.enums import (
     WORKABLE_CONTACT_STATUSES,
     CompanySource,
     ContactStatus,
+    CountryRulesOverride,
     EmailStatus,
     HoldReason,
     LegalEntityType,
@@ -34,6 +35,25 @@ class PolicyOutcome(StrEnum):
     ALLOW = "allow"
     HOLD = "hold"  # wait for a person: consent, a reviewed rule, a confirmed legal entity
     BLOCK = "block"  # never contact
+
+
+class CountryRules(StrEnum):
+    """Whether country rules apply to a workspace, and who switched them off."""
+
+    ON = "on"
+    OFF_BY_WORKSPACE = "off_by_workspace"  # its admins chose it: approvals must acknowledge it
+    OFF_BY_PLATFORM = "off_by_platform"  # the staff's choice: nothing to acknowledge
+
+
+def country_rules_state(
+    *, platform_on: bool, override: CountryRulesOverride | None, workspace_on: bool
+) -> CountryRules:
+    """The staff's choice for the workspace, else for everyone. Where the staff have them on, the
+    workspace may still switch its own off."""
+    staff_on = platform_on if override is None else override is CountryRulesOverride.ON
+    if not staff_on:
+        return CountryRules.OFF_BY_PLATFORM
+    return CountryRules.ON if workspace_on else CountryRules.OFF_BY_WORKSPACE
 
 
 @dataclass(frozen=True)

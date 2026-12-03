@@ -11,6 +11,7 @@ from outbound.domain.enums import (
     CandidateVerdict,
     CompanyStatus,
     ConsentBasis,
+    CountryRulesOverride,
     EngineStop,
     FailureKind,
     HoldReason,
@@ -1224,6 +1225,7 @@ class CustomerRowOut(Out):
     period_start: datetime
     period_end: datetime
     engine_stop: EngineStop | None = None  # who stopped its automatic work; null: it runs
+    country_rules: CountryRulesOverride | None = None  # staff's choice; null: the platform's
     credits: AdminCreditsOut
     credits_milli: int  # AI credits used this calendar month, in thousandths
     cost_micro_usd: int  # what those calls cost the platform (staff only)
@@ -1441,10 +1443,16 @@ class CreditValueIn(In):
     version: int
 
 
+class CountryRulesIn(In):
+    choice: CountryRulesOverride | None  # null: follow the platform setting
+    note: str = Field(default="", max_length=500)
+
+
 class PlatformSettingsOut(Out):
     kill_runs: bool
     kill_drafts: bool
     superadmin_enabled: bool
+    country_rules_enabled: bool
     announcement: str
     version: int
 
@@ -1454,6 +1462,7 @@ class PlatformSettingsIn(In):
     kill_runs: bool | None = None
     kill_drafts: bool | None = None
     superadmin_enabled: bool | None = None
+    country_rules_enabled: bool | None = None
     announcement: str | None = Field(default=None, max_length=1000)
 
 

@@ -26,7 +26,7 @@ The *policy* (which countries allow what, and why) is in [PLAN.md §11](../../PL
 ```mermaid
 flowchart TD
     S{"Suppressed?<br/>email or domain"} -->|yes| X["Stop: suppressed<br/>(nothing overrides)"]
-    S -->|no| W{"Country rules switched off<br/>for the workspace,<br/>or skipped for this lead<br/>from this stage?"}
+    S -->|no| W{"Country rules off<br/>(platform or workspace),<br/>or skipped for this lead<br/>from this stage?"}
     W -->|yes| A1["Policy = ALLOW (skipped)<br/>recorded as a skip"]
     W -->|no| P{"Country policy<br/>for this recipient"}
     P -->|ALLOW| A2[Policy ALLOW]
@@ -83,6 +83,7 @@ flowchart TD
 | Copy, before writing | `outbound/stages/copy/stage.py::CopyStage.handle` | `held` (for example, the consent belongs to someone else) |
 | Deliver, before saving the draft | `outbound/stages/deliver.py::DeliverStage.handle` | `held`; the approved email is withdrawn (`cancelled`) |
 
+- **Platform switch.** Country rules apply only where the platform's staff have them on: `workspaces.country_rules`, else `country_rules_enabled` in the platform settings, off by default ([ADR 0044](../adr/0044-staff-switch-for-country-rules-off-by-default.md)). Off there, the decision is ALLOW with `skipped = True` and there is nothing to acknowledge. The switches below matter only while they are on.
 - **Operator switches.** Both make the decision ALLOW with `skipped = True`. Suppression still applies, and the country's footer still travels with the email. See [ADR 0020](../adr/0020-policy-skip-is-a-tail-from-a-stage.md).
   - **Workspace:** `workspaces.settings.country_policy_enabled = false` switches every country rule off. The app shows a red banner while it is off.
   - **One lead:** `companies.policy_skip_from` names a stage (`gate`, `contacts`, `email`, `copy` or `deliver`). The rule is skipped at that stage and every later one: always a tail, so no stage contradicts a later one. `LeadService.skip_policy` needs a reason and writes `policy_skip_granted`. `revoke_policy_skip` is allowed until approval.

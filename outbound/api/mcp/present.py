@@ -1509,7 +1509,7 @@ def money_blockers(credits_raw: dict[str, Any], renews: str | None) -> list[str]
 
 
 def country_blocker(settings: dict[str, Any]) -> list[str]:
-    if settings.get("country_policy_enabled") is False:
+    if settings.get("country_rules") == "off_by_workspace":
         return [
             "Country rules are switched off: emails are not checked against each country's "
             "rules before they are drafted (Compliance page)."
@@ -1758,6 +1758,8 @@ def workspace_settings(raw: dict[str, Any]) -> dict[str, Any]:
     for key, label in SETTING_WORDS.items():
         if key in raw:
             shown[label] = raw[key]
+    if raw.get("country_rules") == "off_by_platform":
+        shown[SETTING_WORDS["country_policy_enabled"]] = "No (Outbound has them off)"
     for key, value in raw.items():
         if key.endswith("_url"):
             shown[key.replace("_", " ").capitalize()] = "set" if value else "not set"

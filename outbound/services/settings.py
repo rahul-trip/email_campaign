@@ -29,6 +29,7 @@ from outbound.services.dns_check import (
     system_lookup,
     system_mx,
 )
+from outbound.stages.policy import country_rules
 
 SENDER_FIELDS = frozenset(
     {
@@ -143,9 +144,13 @@ class SettingsService:
         return merged
 
     def workspace_settings(self) -> dict[str, Any]:
+        """The saved settings, and ``country_rules``: whether the rules apply now (read-only;
+        the platform's staff may have them off whatever the workspace chose)."""
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
-        return dict(workspace.settings) if workspace else {}
+            if workspace is None:
+                return {}
+            return {**workspace.settings, "country_rules": country_rules(uow).value}
 
     def update_workspace_settings(self, changes: dict[str, Any]) -> dict[str, Any]:
         if changes.get("send_enabled"):
@@ -163,8 +168,9 @@ class SettingsService:
                 )
             uow.own_workspace.set_settings(merged)
             self._record_change(uow, "settings_changed", changes)
+            shown = {**merged, "country_rules": country_rules(uow).value}
             uow.commit()
-        return merged
+        return shown
 
     @staticmethod
     def _workspace(uow: UnitOfWork) -> Workspace:

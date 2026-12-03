@@ -19,9 +19,10 @@ def test_a_new_workspace_has_everything_to_do_and_the_next_step_is_the_profile(
 ) -> None:
     ws = create_workspace(factory, platform, "Globex Ltd").id
     report = SetupService(factory, ws).report()
+    # No "rules" item: country rules are off unless the staff switch them on (ADR 0044).
     assert {i.key: i.status for i in report.items} == {
         "profile": "missing", "legal": "missing", "signature": "missing", "campaign": "missing",
-        "mailbox": "missing", "dns": "warning", "rules": "warning", "leads": "warning",
+        "mailbox": "missing", "dns": "warning", "leads": "warning",
     }  # fmt: skip
     assert not report.done and report.next is not None and report.next.key == "profile"
     assert report.next.where == "settings:profile"

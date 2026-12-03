@@ -41,6 +41,7 @@ from outbound.domain.enums import (
     ConsentBasis,
     ContactSource,
     ContactStatus,
+    CountryRulesOverride,
     CredentialPurpose,
     DirectoryStatus,
     DirectoryTarget,
@@ -127,6 +128,10 @@ class WorkspaceRow(Identified, Base):
     engine_stop: Mapped[EngineStop | None] = mapped_column(enum_type(EngineStop, "engine_stop"))
     engine_stopped_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     engine_stopped_by: Mapped[str | None] = mapped_column(String(36))  # a user id
+    # The staff's choice for this workspace (ADR 0044); null: the platform setting applies.
+    country_rules: Mapped[CountryRulesOverride | None] = mapped_column(
+        enum_type(CountryRulesOverride, "country_rules")
+    )
 
 
 class CampaignRow(Mutable, Base):

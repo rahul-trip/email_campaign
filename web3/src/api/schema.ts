@@ -93,6 +93,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/customers/{workspace_id}/country-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Country Rules
+         * @description Switch a customer's country rules on or off; null follows the platform setting.
+         */
+        put: operations["set_country_rules_api_admin_customers__workspace_id__country_rules_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers/{workspace_id}/delete": {
         parameters: {
             query?: never;
@@ -4158,6 +4178,22 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** CountryRulesIn */
+        CountryRulesIn: {
+            choice: components["schemas"]["CountryRulesOverride"] | null;
+            /**
+             * Note
+             * @default
+             */
+            note?: string;
+        };
+        /**
+         * CountryRulesOverride
+         * @description What the platform's staff set for one workspace's country rules, over the setting for
+         *     every workspace; none means that setting applies.
+         * @enum {string}
+         */
+        CountryRulesOverride: "on" | "off";
         /** CreateWorkspaceIn */
         CreateWorkspaceIn: {
             /** Name */
@@ -4282,6 +4318,7 @@ export interface components {
             active_campaigns: number | null;
             /** Cost Micro Usd */
             cost_micro_usd: number;
+            country_rules?: components["schemas"]["CountryRulesOverride"] | null;
             credits: components["schemas"]["AdminCreditsOut"];
             /** Credits Milli */
             credits_milli: number;
@@ -5903,6 +5940,8 @@ export interface components {
         PlatformSettingsIn: {
             /** Announcement */
             announcement?: string | null;
+            /** Country Rules Enabled */
+            country_rules_enabled?: boolean | null;
             /** Kill Drafts */
             kill_drafts?: boolean | null;
             /** Kill Runs */
@@ -5916,6 +5955,8 @@ export interface components {
         PlatformSettingsOut: {
             /** Announcement */
             announcement: string;
+            /** Country Rules Enabled */
+            country_rules_enabled: boolean;
             /** Kill Drafts */
             kill_drafts: boolean;
             /** Kill Runs */
@@ -7204,6 +7245,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ExtendAccessIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_country_rules_api_admin_customers__workspace_id__country_rules_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountryRulesIn"];
             };
         };
         responses: {

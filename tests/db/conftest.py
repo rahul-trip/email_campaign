@@ -109,6 +109,7 @@ from outbound.db.crypto import Keyring  # noqa: E402
 from outbound.db.platform import PlatformUnitOfWorkFactory  # noqa: E402
 from outbound.db.session import make_session_factory  # noqa: E402
 from outbound.db.uow import UnitOfWorkFactory  # noqa: E402
+from outbound.domain.enums import CountryRulesOverride  # noqa: E402
 from tests.conftest import TEST_SECRETS_KEYS  # noqa: E402
 
 
@@ -134,6 +135,8 @@ def make_workspace(platform: PlatformUnitOfWorkFactory, name: str = "acme") -> s
             {"legal_name": name},
             {"safe_to_send_only": True, "guess_verified_addresses": False},
         )
+        # On for tests; the platform default is off (tests/db/test_country_rules_switch.py).
+        directory.workspaces.set_country_rules(workspace.id, CountryRulesOverride.ON)
         directory.commit()
     return workspace.id
 

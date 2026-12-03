@@ -26,6 +26,7 @@ from outbound.api.schemas import (
     AttentionOut,
     AuditOut,
     ChooseModelsIn,
+    CountryRulesIn,
     CreditValueIn,
     CustomerDetailOut,
     CustomerIn,
@@ -145,6 +146,7 @@ def _row(row: CustomerRow) -> CustomerRowOut:
         period_start=quota.period_start,
         period_end=quota.period_end,
         engine_stop=row.workspace.engine_stop,
+        country_rules=row.workspace.country_rules,
         credits=AdminCreditsOut(
             plan_monthly=row.plan.monthly_credits,
             monthly=quota.credits.monthly,
@@ -248,6 +250,7 @@ def _settings(settings: PlatformSettings, version: int) -> PlatformSettingsOut:
         kill_runs=settings.kill_runs,
         kill_drafts=settings.kill_drafts,
         superadmin_enabled=settings.superadmin_enabled,
+        country_rules_enabled=settings.country_rules_enabled,
         announcement=settings.announcement,
         version=version,
     )
@@ -377,6 +380,15 @@ def set_engine(
 ) -> CustomerDetailOut:
     """Start or stop a customer's automatic work. A stop here can only be lifted here."""
     service.set_engine(workspace_id, running=body.running, by=staff.user.id, note=body.note)
+    return _detail(service.customer(workspace_id))
+
+
+@router.put("/customers/{workspace_id}/country-rules", response_model=CustomerDetailOut)
+def set_country_rules(
+    workspace_id: str, body: CountryRulesIn, staff: Writer, service: Admin
+) -> CustomerDetailOut:
+    """Switch a customer's country rules on or off; null follows the platform setting."""
+    service.set_country_rules(workspace_id, body.choice, by=staff.user.id, note=body.note)
     return _detail(service.customer(workspace_id))
 
 

@@ -49,6 +49,9 @@ class PlatformSettings:
     kill_runs: bool = False  # nothing runs for anyone
     kill_drafts: bool = False  # nothing is saved to a mailbox for anyone
     superadmin_enabled: bool = True  # alpha only
+    # Country rules for every workspace without a choice of its own (``workspaces.country_rules``).
+    # Off by default: no lead is held or blocked by its country (ADR 0044).
+    country_rules_enabled: bool = False
     announcement: str = ""  # shown in every workspace
     paused_vendors: frozenset[str] = frozenset()  # their keys are ignored until resumed
     # Finders paused because their account ran out of credit (a subset of ``paused_vendors``):
@@ -136,6 +139,7 @@ def to_json(settings: PlatformSettings) -> dict[str, Any]:
         "kill_runs": settings.kill_runs,
         "kill_drafts": settings.kill_drafts,
         "superadmin_enabled": settings.superadmin_enabled,
+        "country_rules_enabled": settings.country_rules_enabled,
         "announcement": settings.announcement,
         "paused_vendors": sorted(settings.paused_vendors),
         "paused_for_credit": sorted(settings.paused_for_credit),
@@ -164,6 +168,7 @@ def from_json(data: dict[str, Any]) -> PlatformSettings:
         kill_runs=bool(data.get("kill_runs", False)),
         kill_drafts=bool(data.get("kill_drafts", False)),
         superadmin_enabled=bool(data.get("superadmin_enabled", True)),
+        country_rules_enabled=bool(data.get("country_rules_enabled", False)),
         announcement=str(data.get("announcement") or ""),
         paused_vendors=frozenset(str(v) for v in data.get("paused_vendors", [])),
         paused_for_credit=frozenset(str(v) for v in data.get("paused_for_credit", [])),

@@ -2072,6 +2072,41 @@
         "title": "CostOut",
         "type": "object"
       },
+      "CountryRulesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CountryRulesOverride"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "CountryRulesIn",
+        "type": "object"
+      },
+      "CountryRulesOverride": {
+        "description": "What the platform's staff set for one workspace's country rules, over the setting for\nevery workspace; none means that setting applies.",
+        "enum": [
+          "on",
+          "off"
+        ],
+        "title": "CountryRulesOverride",
+        "type": "string"
+      },
       "CreateWorkspaceIn": {
         "additionalProperties": false,
         "properties": {
@@ -2459,6 +2494,16 @@
           "cost_micro_usd": {
             "title": "Cost Micro Usd",
             "type": "integer"
+          },
+          "country_rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CountryRulesOverride"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "credits": {
             "$ref": "#/components/schemas/AdminCreditsOut"
@@ -7373,6 +7418,17 @@
             ],
             "title": "Announcement"
           },
+          "country_rules_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country Rules Enabled"
+          },
           "kill_drafts": {
             "anyOf": [
               {
@@ -7423,6 +7479,10 @@
             "title": "Announcement",
             "type": "string"
           },
+          "country_rules_enabled": {
+            "title": "Country Rules Enabled",
+            "type": "boolean"
+          },
           "kill_drafts": {
             "title": "Kill Drafts",
             "type": "boolean"
@@ -7444,6 +7504,7 @@
           "kill_runs",
           "kill_drafts",
           "superadmin_enabled",
+          "country_rules_enabled",
           "announcement",
           "version"
         ],
@@ -11355,6 +11416,59 @@
           }
         },
         "summary": "Extend Access",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/country-rules": {
+      "put": {
+        "description": "Switch a customer's country rules on or off; null follows the platform setting.",
+        "operationId": "set_country_rules_api_admin_customers__workspace_id__country_rules_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountryRulesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Country Rules",
         "tags": [
           "admin"
         ]

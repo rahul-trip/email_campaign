@@ -102,7 +102,7 @@ def _enum_columns() -> list[tuple[str, sa.Enum, str]]:
 
 
 def test_there_is_a_check_constraint_for_every_enum_column() -> None:
-    assert len(_enum_columns()) == 52  # 0037: workspaces.engine_stop; 0039: lead_plans.choice
+    assert len(_enum_columns()) == 53  # 0039: lead_plans.choice; 0041: workspaces.country_rules
 
 
 @pytest.fixture(scope="module")

@@ -67,3 +67,4 @@ An ADR records one architecturally significant decision: the context, what was d
 | [0041](0041-a-persons-plan-for-each-lead.md) | A person's plan for each lead, saved from the web app or a chat app | Accepted | 2026-12-02 |
 | [0042](0042-emails-open-with-the-companys-own-facts.md) | Emails open with the company's own facts; a flagged email is never approved by itself | Accepted; the auto-approval rule of 0033 amended | 2026-12-02 |
 | [0043](0043-hot-needs-every-must-have.md) | A lead is hot only when every must-have is met, and discovery's screen must see what a company does | Accepted | 2026-12-02 |
+| [0044](0044-staff-switch-for-country-rules-off-by-default.md) | Platform staff switch the country rules, and they are off by default | Accepted; 0020 and 0021 amended | 2026-12-02 |

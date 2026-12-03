@@ -21,6 +21,7 @@ from outbound.db.types import utcnow
 from outbound.domain.entities import Campaign, Workspace
 from outbound.domain.enums import (
     CampaignStatus,
+    CountryRulesOverride,
     CredentialPurpose,
     EngineStop,
     MailboxGateway,
@@ -142,6 +143,17 @@ class WorkspaceRepository:
         if row is None:
             raise LookupError(workspace_id)
         return _set_engine(self._session, row, stop, by)
+
+    def set_country_rules(
+        self, workspace_id: str, choice: CountryRulesOverride | None
+    ) -> Workspace:
+        """The staff's choice for one workspace's country rules; None: the platform setting."""
+        row = self._session.get(WorkspaceRow, workspace_id)
+        if row is None:
+            raise LookupError(workspace_id)
+        row.country_rules = choice
+        self._session.flush()
+        return snapshot(row, Workspace)
 
     def set_sender_profile(self, workspace_id: str, profile: dict[str, Any]) -> Workspace:
         row = self._session.get(WorkspaceRow, workspace_id)

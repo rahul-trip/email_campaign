@@ -95,7 +95,7 @@ function Frame({ children }: { children: ReactNode }) {
     ...(stuck
       ? [{ key: "stuck", tone: "error" as const, node: <>A run has waited {ago(active?.created_at)} and nothing picked it up. The worker is probably not running: start it with <code className="font-mono">uv run outbound worker</code>.</> }]
       : []),
-    ...(settings.data?.country_policy_enabled === false
+    ...(settings.data?.country_rules === "off_by_workspace"
       ? [{ key: "rules", tone: "error" as const, node: <>Country rules are switched off for this workspace: no lead is held or blocked by its country. The do-not-contact list still applies. <Link to="/compliance" className="font-semibold underline">Switch them back on</Link>.</> }]
       : []),
     ...(unconfirmed
