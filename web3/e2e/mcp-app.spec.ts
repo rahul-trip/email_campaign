@@ -12,6 +12,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 const APP = readFileSync(fileURLToPath(new URL("../../outbound/api/mcp/app.html", import.meta.url)), "utf8");
 
+const HOST_URL = "http://chat-app.test/";
+
 type Sent = { method: string; params?: Record<string, unknown> };
 
 const HOST = `<!doctype html><html><body style="margin:0"><iframe id="app" sandbox="allow-scripts" style="width:640px;height:900px;border:0"></iframe>
@@ -41,7 +43,10 @@ const HOST = `<!doctype html><html><body style="margin:0"><iframe id="app" sandb
 </script></body></html>`;
 
 async function open(page: Page, tool: string, structured: unknown, opts: { args?: object; pages?: Record<number, unknown>; capabilities?: object; isError?: boolean; text?: string; replies?: Record<string, unknown> } = {}) {
-  await page.setContent(HOST);
+  // From a (stubbed) web address, as a real chat app is: Chrome 158 itself crashes on a sandboxed
+  // srcdoc frame inside an about:blank page, which is what page.setContent makes.
+  await page.route(HOST_URL, (route) => route.fulfill({ contentType: "text/html", body: HOST }));
+  await page.goto(HOST_URL);
   const result = opts.isError ? { isError: true, content: [{ type: "text", text: opts.text }] } : { content: [{ type: "text", text: "{}" }], structuredContent: structured };
   await page.evaluate(
     ([html, name, args, res, pages, caps, replies]) => (window as unknown as { start: (...a: unknown[]) => void }).start(html, name, args, res, pages, caps, replies),

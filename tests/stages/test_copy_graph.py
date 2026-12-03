@@ -8,7 +8,14 @@ import pytest
 
 from outbound.domain.copy_lint import LintRules
 from outbound.providers.errors import ProviderError
-from outbound.stages.copy.graph import MAX_REWRITES, CopyInput, Draft, assemble_email, run_copy
+from outbound.stages.copy.graph import (
+    MAX_REWRITES,
+    CopyInput,
+    Draft,
+    assemble_email,
+    check_opening,
+    run_copy,
+)
 from tests.stages.fakes import GOOD_BODY, GOOD_DRAFT, ScriptedLlm
 
 FOOTER = "Quantra Ltd, 1 High St, Leeds. Reply unsubscribe and we will stop."
@@ -343,3 +350,17 @@ def test_the_critic_sees_what_the_writer_opened_with() -> None:
     llm = ScriptedLlm([{**GOOD_DRAFT, "based_on": NEWS["url"]}], [FINE])
     run_copy(llm, inp(research=with_news()))
     assert NEWS["url"] in llm.prompts["critic"][0] and "Opened with" in llm.prompts["critic"][0]
+
+
+def test_their_own_news_is_not_flagged_for_a_word_the_background_also_uses() -> None:
+    research = {
+        "news_items": [
+            {"headline": "Terralayr and Vattenfall debut a virtual battery",
+             "detail": "55 MW of BESS pooled through LAYR into one block went live in August"}
+        ],
+        "triggers": [{"headline": "Return raises money", "detail": "to expand German storage"}],
+    }  # fmt: skip
+    own = "Vattenfall's 55 MW virtual battery went live: eight German BESS pooled through LAYR."
+    assert check_opening(own, company_name="terralayr", research=research) == []
+    theirs = "Return raised money to expand German storage this month."
+    assert check_opening(theirs, company_name="terralayr", research=research)

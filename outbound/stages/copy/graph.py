@@ -22,7 +22,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from outbound.domain.copy_lint import LintIssue, LintReport, LintRules, lint
-from outbound.domain.opener import borrowed_names, opening_sentence, retells
+from outbound.domain.opener import borrowed_names, opening_sentence, retells, tells_own_news
 from outbound.prompts import copy as prompts
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
@@ -169,7 +169,7 @@ def check_opening(
 ) -> list[LintIssue]:
     """The opening sentence must be about this company. It borrows when it names a company that
     only the industry background or another lead's email mentions, not this lead's own
-    research (rule ``borrowed_opener``)."""
+    research (rule ``borrowed_opener``), unless the sentence plainly tells the lead's own news."""
     own = [
         company_name,
         str(research.get("summary") or ""),
@@ -183,6 +183,8 @@ def check_opening(
         *(opening_sentence(text) for pair in examples for text in pair),
     ]
     named = borrowed_names(opening, own=own, elsewhere=elsewhere)
+    if named and tells_own_news(opening, own=own, elsewhere=elsewhere):
+        return []
     if not named:
         items = [
             " ".join(str(t.get(k) or "") for k in ("headline", "detail"))
