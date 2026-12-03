@@ -23,6 +23,7 @@ import {
   type SetStateAction,
   type TextareaHTMLAttributes,
 } from "react";
+import { createPortal } from "react-dom";
 import { ApiProblem, client, ok } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
 import { cx } from "../lib/cx";
@@ -536,7 +537,8 @@ export function Dialog({ title, children, onClose, footer, tone }: { title: Reac
       before?.focus();
     };
   }, [onClose]);
-  return (
+  // At the top of the page, so no layer of the page it was opened from can cover or clip it.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col rounded-xl border border-line bg-surface shadow-xl outline-none">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-3.5">
@@ -550,7 +552,8 @@ export function Dialog({ title, children, onClose, footer, tone }: { title: Reac
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 text-body">{children}</div>
         {footer && <div className="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
