@@ -56,6 +56,8 @@ export class ApiProblem extends Error {
     readonly code: string,
     message: string,
     readonly fields: { field: string; message: string }[] = [],
+    /** The one field a refusal is about, when the server names it ("done[0].title"). */
+    readonly field?: string,
   ) {
     super(message);
   }
@@ -72,12 +74,14 @@ export async function ok<T>(request: Promise<Answer<T>>): Promise<T> {
       code?: string;
       detail?: string;
       errors?: { field: string; message: string }[];
+      field?: string;
     };
     throw new ApiProblem(
       answer.response.status,
       body.code ?? "unknown",
       body.detail ?? `Request failed (${answer.response.status})`,
       body.errors ?? [],
+      body.field,
     );
   }
   return answer.data as T;

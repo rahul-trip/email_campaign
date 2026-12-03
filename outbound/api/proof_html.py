@@ -1,11 +1,18 @@
-"""The public proof-of-work page, as plain server-made HTML: no script, no image, no font
-download, no form. One module holds the template and its style, so the page's content security
-policy can name the style by hash and allow nothing else.
+"""The public proof-of-work page ("Thread"), as plain server-made HTML: no script, no image, no
+form. One module holds the template and its style, so the page's content security policy can name
+the style by hash; the page's one other request is its font, from this server (``FONT_PATH``).
+
+The design pairs what the company is building (left, teal) with what the person has built (right,
+indigo). One column on a phone, where the third and fourth piece of work and the public record
+fold; three columns from 48rem, where the folds stand open. Every part but the observation and one
+piece of work is optional and leaves no gap. Light and dark follow ``prefers-color-scheme``.
 
 Everything printed is escaped. A link is printed only when it is an http(s) address, as an anchor
-with ``rel="nofollow noopener noreferrer"``. Colours are the app's tokens (``web3/src/styles.css``)
-in light and dark, chosen by ``prefers-color-scheme``; the type is the system font stack. The
-design is one column of about 70 characters a line, 16px text, and works at phone width.
+with ``rel="nofollow noopener noreferrer"``.
+
+The app's own preview (``web3/src/components/ProofSheet.tsx``) prints the same structure with the
+same style: ``scripts/proof_css.py`` makes its stylesheet from ``STYLE``. Change the markup in
+both.
 """
 
 # ruff: noqa: E501  (the stylesheet is hashed into the CSP, so it stays as written, line by line)
@@ -13,54 +20,168 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import re
+from dataclasses import dataclass
 from html import escape
+from pathlib import Path
 
 from outbound.domain.proof_grounding import real_host as real
-from outbound.domain.proof_page import Done, Link, ProofPageContent, safe_url
+from outbound.domain.proof_page import (
+    ASK_DEFAULT,
+    Done,
+    Fact,
+    Figure,
+    Link,
+    OpenRole,
+    ProofPageContent,
+    safe_url,
+)
 
-STYLE = """\
-:root{color-scheme:light dark;--bg:#faf9f7;--surface:#ffffff;--surface-2:#f7f6fb;--line:rgb(24 24 27 / .14);--ink:#18181b;--ink-2:#3f3f46;--muted:#5b5b66;--faint:#5b5b66;--primary:#4f46e5;--primary-ink:#ffffff}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1117;--surface:#171a23;--surface-2:#1c202b;--line:rgb(255 255 255 / .13);--ink:#e9ebf0;--ink-2:#c9ccd6;--muted:#a0a6b4;--faint:#a0a6b4;--primary:#818cf8;--primary-ink:#0f1117}}
+# The page's one font, a renamed subset of Source Serif 4 (SIL OFL 1.1, static/OFL.txt beside it).
+# The address names a version and is cached for good: a changed file gets a new name.
+FONT_PATH = "/fonts/outbound-page-serif.v1.woff2"
+FONT = (Path(__file__).parent / "static" / "outbound-page-serif.v1.woff2").read_bytes()
+FONT_HEADERS = {
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "X-Content-Type-Options": "nosniff",
+}
+
+STYLE = r"""@font-face{font-family:"Outbound Page Serif";src:url(/fonts/outbound-page-serif.v1.woff2) format("woff2");font-weight:400 600;font-style:normal;font-display:swap}
+@font-face{font-family:"Page Serif Fallback";src:local("Georgia");size-adjust:100.8%;ascent-override:102.7%;descent-override:33.2%;line-gap-override:0%}
+:root{color-scheme:light dark;--bg:#faf9f7;--ink:#1b1a1f;--ink-2:#3f3e47;--muted:#5f5e68;--line:rgb(27 26 31 / .16);--me:#4338ca;--them:#0f766e;--chip:#e6e9f3;--serif:"Outbound Page Serif","Page Serif Fallback",Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1117;--ink:#eceef3;--ink-2:#c9ccd6;--muted:#a0a6b4;--line:rgb(255 255 255 / .15);--me:#a5b4fc;--them:#5eead4;--chip:#232838}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-wrap:anywhere}
-main{max-width:38rem;margin:0 auto;padding:3rem 1rem 2rem}
-.for{display:flex;align-items:center;gap:.5rem;margin:0 0 .75rem;color:var(--primary);font-size:.8125rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
-.for::before{content:"";width:.5rem;height:.5rem;border-radius:50%;background:var(--primary);flex:none}
-h1{margin:0;font-size:2.25rem;line-height:1.15;font-weight:700;letter-spacing:-.01em}
-.headline{margin:.5rem 0 0;color:var(--muted);font-size:1.0625rem}
-h2{margin:0 0 .75rem;color:var(--muted);font-size:.8125rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
-section{margin:2.25rem 0 0}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:.875rem;padding:1.25rem}
-.card p{margin:0;max-width:62ch;font-size:1.0625rem}
-.item{background:var(--surface-2);border:1px solid var(--line);border-radius:.875rem;padding:1.125rem 1.25rem;margin:0 0 .75rem}
-.item h3{margin:0;font-size:1.0625rem;line-height:1.35;font-weight:600}
-.item p{margin:.375rem 0 0;max-width:62ch;color:var(--ink-2)}
-a{color:var(--primary);text-underline-offset:.2em}
-a:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:.25rem}
-.src{display:inline-block;margin-top:.5rem;font-size:.9375rem}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.5rem;list-style:none;margin:0;padding:0}
-.facts li{background:var(--surface);border:1px solid var(--line);border-radius:.625rem;padding:.625rem .875rem;font-size:.9375rem;color:var(--ink-2)}
-.links{display:flex;flex-wrap:wrap;gap:.625rem}
-.links a{display:inline-block;padding:.5rem 1rem;border:1px solid var(--line);border-radius:.625rem;background:var(--surface);color:var(--ink);font-weight:600;text-decoration:none}
-.links a:first-child{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
-.meta{margin:.375rem 0 0;color:var(--muted);font-size:.9375rem}
-.how{margin:.5rem 0 0;padding:0;list-style:none;color:var(--ink-2);font-size:.9375rem}
-.metric{display:inline-block;margin-top:.5rem;font-weight:600}
-.chips{display:flex;flex-wrap:wrap;gap:.375rem;list-style:none;margin:0;padding:0}
-.chips li{border:1px solid var(--line);border-radius:.625rem;padding:.25rem .625rem;font-size:.9375rem}
-.figs{display:flex;flex-wrap:wrap;gap:1rem;list-style:none;margin:1.25rem 0 0;padding:0}
-.figs b{display:block;font-size:1.5rem;line-height:1.2}
-.small{color:var(--muted);font-size:.875rem}
-footer{margin:3rem 0 0;color:var(--faint);font-size:.8125rem}
-.none{padding-top:6rem;text-align:center;color:var(--muted)}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 var(--sans);font-synthesis:none;overflow-wrap:anywhere}
+.page{max-width:62rem;margin:0 auto;padding:1.5rem 1.25rem 1.25rem}
+.n1,.n2,.n3,p,ol,dl,dd,dt,ul{margin:0;padding:0}
+ol,ul{list-style:none}
+.lab,.n2{color:var(--muted);font:600 .75rem/1.4 var(--sans);letter-spacing:.09em;text-transform:uppercase}
+a{color:var(--me);text-underline-offset:.2em;text-decoration-thickness:1px}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--me);outline-offset:3px;border-radius:.25rem}
+.src{font:400 .8125rem/1.5 var(--mono)}
+.for{color:var(--muted);font-size:.9375rem;line-height:1.45}
+.for b{color:var(--them);font-weight:600}
+.for::before{content:"";display:inline-block;width:1.5rem;height:1px;margin-right:.5rem;vertical-align:middle;background:var(--them)}
+.n1{margin-top:.625rem;font:500 2.25rem/1.1 var(--serif);letter-spacing:-.015em;text-wrap:balance}
+.role{margin-top:.5rem;color:var(--ink-2);font-size:1.0625rem;line-height:1.4}
+.want{margin-top:.25rem;font-size:1.0625rem;line-height:1.4}
+.want b{font-weight:600}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem 1.5rem;margin-top:.875rem}
+.figs div{display:flex;flex-direction:column-reverse;justify-content:flex-end;max-width:11rem}
+.figs dd{font:500 1.625rem/1.1 var(--serif);font-variant-numeric:lining-nums tabular-nums}
+.figs dt{margin-top:.125rem;color:var(--muted);font-size:.8125rem;line-height:1.35}
+.band{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}
+.band>.n2{margin-bottom:.5rem}
+.lede{max-width:40rem;font:400 1.125rem/1.5 var(--serif);text-wrap:pretty}
+.read{display:flex;flex-wrap:wrap;gap:.125rem 1rem;margin-top:.5rem;color:var(--muted);font-size:.8125rem}
+.thread{margin-top:1.25rem}
+.heads{display:none}
+.item{padding:1rem 0;border-top:1px solid var(--line)}
+.row{position:relative;padding-left:1.5rem}
+.wire{display:none}
+.theirs,.mine{position:relative}
+.theirs p{margin-top:.125rem;color:var(--them);font:400 1.0625rem/1.4 var(--serif)}
+.theirs::before,.mine::before{content:"";position:absolute;left:-1.5rem;top:.25rem;width:.5625rem;height:.5625rem;border-radius:50%;background:var(--them)}
+.mine::before{background:var(--me)}
+.theirs::after{content:"";position:absolute;left:-1.25rem;top:.8125rem;bottom:-1rem;width:1px;background:linear-gradient(var(--them),var(--me))}
+.theirs+.wire+.mine{margin-top:.75rem}
+.n3{margin-top:.125rem;font:600 1.25rem/1.25 var(--serif);letter-spacing:-.005em;text-wrap:balance}
+.metric{display:flex;align-items:baseline;gap:.625rem;margin-top:.5rem}
+.metric b{flex:none;color:var(--me);font:500 2.125rem/1 var(--serif);font-variant-numeric:lining-nums;letter-spacing:-.02em}
+.metric span{max-width:22rem;color:var(--ink-2);font-size:.875rem;line-height:1.4}
+.say{margin-top:.5rem;max-width:38rem;color:var(--ink-2)}
+.ev{display:inline-flex;align-items:center;gap:.5rem;max-width:100%;margin-top:.75rem;padding:.3125rem .75rem;border:1px solid var(--me);border-radius:1.125rem;font:500 .8125rem/1.4 var(--mono);text-decoration:none}
+.ev:hover{background:var(--me);color:var(--bg)}
+.ev b{flex:none;white-space:nowrap;font:600 .6875rem/1 var(--sans);letter-spacing:.09em;text-transform:uppercase}
+.ar{width:.625rem;height:.625rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.once{padding:.75rem 0 0;border-top:1px solid var(--line);color:var(--muted);font-size:.8125rem}
+details{max-width:38rem}
+.how{margin-top:.625rem}
+summary{display:flex;width:fit-content;max-width:100%;align-items:baseline;gap:.5rem;cursor:pointer;color:var(--me);font:600 .875rem/1.45 var(--sans);list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";flex:none;display:inline-grid;place-items:center;width:1.125rem;height:1.125rem;border:1px solid currentColor;border-radius:50%;font:500 .875rem/1 var(--mono)}
+details[open]>summary::before{content:"\2212"}
+.steps{display:grid;gap:.625rem;margin-top:.75rem;padding-left:1rem;border-left:1px solid var(--line)}
+.steps dt{color:var(--muted);font:600 .6875rem/1.4 var(--sans);letter-spacing:.09em;text-transform:uppercase}
+.steps dd{margin-top:.125rem;color:var(--ink-2);font-size:.9375rem;line-height:1.5}
+.fold{max-width:none}
+.fold>summary{color:var(--ink);font:600 1.0625rem/1.3 var(--serif)}
+.fold>summary::before{color:var(--me)}
+.fold>summary small{display:block;color:var(--muted);font:400 .8125rem/1.4 var(--sans)}
+.fold>.row,.fold>dl,.fold>ul{margin-top:.875rem}
+.fold .n3{display:none}
+.tech{display:flex;flex-wrap:wrap;gap:.375rem .5rem}
+.tech li{padding:.125rem .625rem;border-radius:.25rem;background:var(--chip);font:500 .875rem/1.5 var(--mono)}
+.note{margin-top:.5rem;color:var(--muted);font-size:.8125rem}
+.rec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem 1.5rem}
+.rec div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.rec dd{font:500 1.5rem/1.1 var(--serif);font-variant-numeric:lining-nums tabular-nums}
+.rec dt{margin-top:.125rem;color:var(--ink-2);font-size:.875rem;line-height:1.35}
+.ask{display:grid;gap:.625rem}
+.ask dt{color:var(--muted);font-size:.8125rem}
+.ask dd{font:400 1.0625rem/1.45 var(--serif)}
+.ask .src{margin-left:.25rem}
+.links{display:grid;gap:.5rem}
+.links li{display:grid;grid-template-columns:4.75rem minmax(0,1fr);gap:.75rem;align-items:baseline}
+.links a{font:400 .875rem/1.5 var(--mono)}
+.links small{display:block;color:var(--muted);font-size:.8125rem;line-height:1.4}
+.links+.fold{margin-top:.75rem}
+.fold>summary.plain{color:var(--me);font:600 .875rem/1.45 var(--sans)}
+.none{min-height:100vh;display:grid;place-content:center;text-align:center}
+.none .want{color:var(--ink-2)}
+footer{margin-top:1.125rem;padding-top:.875rem;border-top:1px solid var(--line);color:var(--muted);font-size:.8125rem}
+@media (min-width:48rem){
+.page{padding:2.5rem 2.5rem 1.75rem}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1.5rem 3rem;align-items:end}
+.n1{font-size:3rem}
+.figs{display:flex;margin:0 0 .25rem;gap:1rem 2.25rem;justify-content:flex-end}
+.figs dd{font-size:2rem}
+.band,.heads,.row,.once{display:grid;grid-template-columns:minmax(0,16rem) 3.5rem minmax(0,1fr)}
+.band{margin-top:1.125rem;padding-top:1.125rem}
+.band>.n2{margin:0;padding-top:.25rem}
+.band>div,.once>span{grid-column:3}
+.lede{font-size:1.25rem}
+.thread{margin-top:1.5rem}
+.heads{padding-bottom:.625rem}
+.heads .c{color:var(--them)}
+.heads .m{grid-column:3;color:var(--me)}
+.item{padding:1.125rem 0}
+.row{padding-left:0}
+.row .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.theirs::before,.theirs::after,.mine::before{content:none}
+.theirs p{margin:.125rem 0 0;font-size:1.0625rem;text-wrap:balance}
+.wire{display:block;position:relative;height:1px;margin:.8125rem .625rem 0;background:linear-gradient(90deg,var(--them),var(--me))}
+.wire::before{content:"";position:absolute;left:-.25rem;top:-.25rem;width:.5625rem;height:.5625rem;border-radius:50%;background:var(--them)}
+.wire::after{content:"";position:absolute;right:0;top:-.25rem;width:.5625rem;height:.5625rem;border-top:1px solid var(--me);border-right:1px solid var(--me);transform:rotate(45deg)}
+.mine,.theirs+.wire+.mine{grid-column:3;margin:0}
+.n3{margin:0;font-size:1.375rem}
+.rec{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ask{grid-template-columns:repeat(2,minmax(0,1fr));gap:.625rem 2rem}
+.ask .wide{grid-column:1 / -1}
+}
+@supports selector(::details-content){@media (min-width:48rem){
+.wide::details-content{display:block;content-visibility:visible}
+.wide>summary{display:none}
+.fold .n3{display:block}
+.wide>.row{display:grid;margin-top:0}
+.wide>dl{margin-top:0}
+}}
+@media print{
+:root{--bg:#fff;--ink:#000;--ink-2:#222;--muted:#444;--line:#999;--me:#1e1b8f;--them:#0b5c56;--chip:#eee}
+.page{padding:0;max-width:none}
+.item,.band{break-inside:avoid}
+details::details-content{display:block;content-visibility:visible}
+summary{display:none}
+.fold .n3{display:block}
+}
 """
 
 STYLE_HASH = "sha256-" + base64.b64encode(hashlib.sha256(STYLE.encode()).digest()).decode()
 
 CSP = (
-    f"default-src 'none'; style-src '{STYLE_HASH}'; img-src 'none'; frame-ancestors 'none'; "
-    "base-uri 'none'; form-action 'none'"
+    f"default-src 'none'; style-src '{STYLE_HASH}'; font-src 'self'; img-src 'none'; "
+    "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 )
 
 HEADERS = {
@@ -72,6 +193,12 @@ HEADERS = {
 }
 
 _REL = 'rel="nofollow noopener noreferrer"'
+_ARROW = '<svg class="ar" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 9l6-6M4 3h5v5"/></svg>'
+_ORDER = ("first", "second", "third", "fourth")
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_LONG_COMPANY = 28  # a longer name would not fit the column headings
+_LONG_ADDRESS = 48  # a longer address is shown as its host
+_YEARS_OF = re.compile(r",? ?[\d.+]+ years? of experience$")
 
 
 def _e(value: str) -> str:
@@ -79,16 +206,19 @@ def _e(value: str) -> str:
 
 
 def _shown(url: str) -> str:
-    """An address as it reads on the page: no scheme, no trailing slash."""
-    return url.split("://", 1)[-1].rstrip("/")
+    """An address as it reads on the page: no scheme, no www, no trailing slash; a long one is
+    its host."""
+    said = url.split("://", 1)[-1].removeprefix("www.").rstrip("/")
+    return said if len(said) <= _LONG_ADDRESS else f"{said.split('/')[0]}/…"
 
 
-def _anchor(link: Link, text: str | None = None, css: str = "") -> str:
-    url = safe_url(link.url)
-    if url is None:  # never print a link that is not http(s)
-        return _e(text or link.label)
+def _anchor(url: str, text: str | None = None, css: str = "") -> str:
+    """A link, or only its words when the address is not http(s)."""
+    safe = safe_url(url)
+    if safe is None:
+        return _e(text or "")
     klass = f' class="{css}"' if css else ""
-    return f'<a{klass} href="{_e(url)}" {_REL}>{_e(text or link.label)}</a>'
+    return f'<a{klass} href="{_e(safe)}" {_REL}>{_e(text or _shown(safe))}</a>'
 
 
 def _document(title: str, body: str) -> str:
@@ -106,100 +236,271 @@ def render_not_found() -> str:
     address, a draft, a withdrawn page and a closed workspace."""
     return _document(
         "Page not available",
-        '<main class="none"><h1>This page is not available</h1>'
-        "<p>The address may be wrong, or the page may have been taken down.</p></main>",
+        '<main class="page none"><h1 class="n1">This page is not available</h1>'
+        '<p class="want">The address may be wrong, or the page may have been taken down.</p>'
+        "</main>",
     )
 
 
-def _notice(content: ProofPageContent) -> str:
-    cites = " · ".join(_anchor(Link(n.text, n.url)) for n in content.noticed_sources)
-    return f'<p class="small">Source: {cites}</p>' if cites else ""
+# ------------------------------------------------------------------ what goes where
 
 
-def _item(d: Done) -> str:
-    how = "".join(
-        f"<li><b>{_e(label)}:</b> {_e(text)}</li>"
+@dataclass(frozen=True)
+class _Plan:
+    """The content's parts that are not printed as stored (``ProofSheet.tsx::plan`` is the same)."""
+
+    role: str
+    figures: tuple[Figure, ...]
+    notes: tuple[tuple[str, str], ...]  # "Overlap hours", "Notice period": beside the ask
+    github: str  # the account's plain facts, for a page whose links do not say them
+    ask: str
+
+
+def _plan(c: ProofPageContent) -> _Plan:
+    facts = {f.key: f for f in c.shown_facts}
+    figures = c.figures
+    said_years = any("year" in f.label.lower() for f in figures)
+    years = facts.get("years")
+    # A page written before there were figures: its years fact takes the figure's place.
+    if years and not figures and "figures" not in c.edited and years.text not in c.headline:
+        value, _, label = years.text.partition(" ")
+        if label and len(value) <= 6:
+            figures = (Figure(value, label),)
+    # The years are said once: as a figure, or in the role line.
+    role = _YEARS_OF.sub("", c.headline) if said_years or "figures" in c.edited else c.headline
+    detailed = any("github" in real(x.url) and x.detail for x in c.links)
+    github = [facts[k].text for k in ("github_since", "github_repos") if k in facts]
+    return _Plan(
+        role=role,
+        figures=figures,
+        notes=tuple(_note(facts[k]) for k in ("overlap_hours", "notice_period") if k in facts),
+        github="" if detailed else ", ".join(github),
+        # An old page has no ask, and gets the plain one. A person who emptied it gets none.
+        ask=c.ask or ("" if "ask" in c.edited else ASK_DEFAULT),
+    )
+
+
+def _note(fact: Fact) -> tuple[str, str]:
+    label, _, text = fact.text.partition(": ")
+    return (label, text) if text else ("Also", label)
+
+
+def _date(value: str) -> str:
+    """ "2026-10-02" as "2 Oct 2026"; anything else as it is."""
+    parts = value.split("-")
+    if (
+        not all(p.isdigit() for p in parts)
+        or not 2 <= len(parts) <= 3
+        or not 1 <= int(parts[1]) <= 12
+    ):
+        return value
+    month = f"{_MONTHS[int(parts[1]) - 1]} {parts[0]}"
+    return f"{int(parts[2])} {month}" if len(parts) == 3 else month
+
+
+def _label(link: Link) -> str:
+    """The small word beside an address: "GitHub (github.com/x)" is "GitHub", and an address the
+    person typed (its label is its host) is "Link", so nothing is said twice."""
+    said = link.label.split(" (")[0]
+    return "Link" if said.lower().removeprefix("www.") in (real(link.url), link.url) else said
+
+
+def _split_links(c: ProofPageContent) -> tuple[list[Link], list[Link]]:
+    """Up to three links are all shown. Of more, the person's site and GitHub accounts are shown
+    and the rest fold; a list the person put in order shows its first three."""
+    links = list(c.links)
+    if len(links) <= 3:
+        return links, []
+    main = [x for x in links if _label(x) in ("Website", "GitHub")][:3]
+    if "links" in c.edited or not main:
+        main = links[:3]
+    return main, [x for x in links if x not in main]
+
+
+# ------------------------------------------------------------------ the parts
+
+
+def _band(title: str, inner: str) -> str:
+    return f'<section class="band"><h2 class="n2">{title}</h2><div>{inner}</div></section>'
+
+
+def _top(c: ProofPageContent, plan: _Plan) -> str:
+    figures = "".join(
+        f"<div><dt>{_e(f.label)}</dt><dd>{_e(f.value)}</dd></div>" for f in plan.figures
+    )
+    return (
+        f'<header class="top"><div><p class="for">Written for <b>{_e(c.company)}</b></p>'
+        f'<h1 class="n1">{_e(c.person)}</h1>'
+        + (f'<p class="role">{_e(plan.role)}</p>' if plan.role else "")
+        + (f'<p class="want"><b>Looking for:</b> {_e(c.looking_for)}</p>' if c.looking_for else "")
+        + "</div>"
+        + (f'<dl class="figs">{figures}</dl>' if figures else "")
+        + "</header>"
+    )
+
+
+def _noticed(c: ProofPageContent) -> str:
+    cites = " ".join(
+        _anchor(n.url, f"{n.host}, {_date(n.date)}" if n.date else n.host, "src")
+        for n in c.noticed_sources
+    )
+    read = f'<p class="read">Read at {cites}</p>' if cites else ""
+    return _band("What I noticed", f'<p class="lede">{_e(c.noticed)}</p>{read}')
+
+
+def _work(d: Done, head: str, repeated: set[str]) -> str:
+    theirs = (
+        f'<div class="theirs"><span class="lab">{head}</span><p>{_e(d.match)}</p></div>'
+        '<span class="wire" aria-hidden="true"></span>'
+        if d.match
+        else ""
+    )
+    metric = (
+        f'<p class="metric"><b>{_e(d.metric.value)}</b><span>{_e(d.metric.label)}</span></p>'
+        if d.metric
+        else ""
+    )
+    steps = "".join(
+        f"<div><dt>{label}</dt><dd>{_e(text)}</dd></div>"
         for label, text in (
-            ("Problem", d.how.problem if d.how else ""),
+            ("The problem", d.how.problem if d.how else ""),
             ("What I did", d.how.did if d.how else ""),
-            ("Trade-off", d.how.tradeoff if d.how else ""),
+            ("The trade-off", d.how.tradeoff if d.how else ""),
         )
         if text
     )
+    how = (
+        f'<details class="how"><summary>How it was built</summary><dl class="steps">{steps}</dl>'
+        "</details>"
+        if steps
+        else ""
+    )
+    # An achievement of one line is its own title and text: it is said once.
+    say = f'<p class="say">{_e(d.text)}</p>' if d.text != d.title else ""
+    evidence = ""
+    if d.source and d.source.url not in repeated and (url := safe_url(d.source.url)):
+        kind = "Code" if d.source_kind == "code" else "Write-up"
+        evidence = f'<p><a class="ev" href="{_e(url)}" {_REL}><b>{kind}</b>{_e(_shown(url))}{_ARROW}</a></p>'
     return (
-        '<div class="item"><h3>'
-        + _e(d.title)
-        + "</h3>"
-        + (f'<p class="meta">Relates to: {_e(d.match)}</p>' if d.match else "")
-        + "<p>"
-        + _e(d.text)
-        + "</p>"
-        + (
-            f'<span class="metric">{_e(d.metric.value)} {_e(d.metric.label)}</span>'
-            if d.metric
-            else ""
-        )
-        + (f'<ul class="how">{how}</ul>' if how else "")
-        + (_anchor(d.source, _shown(d.source.url), "src") if d.source else "")
-        + "</div>"
+        f'<div class="row">{theirs}<div class="mine"><span class="lab">I have built</span>'
+        f'<h3 class="n3">{_e(d.title)}</h3>{metric}{say}{how}{evidence}'
+        "</div></div>"
     )
 
 
-def _record(content: ProofPageContent) -> str:
-    record = content.record
-    if record is None:
+def _once(url: str, c: ProofPageContent) -> str:
+    """An address two or more pieces of work share is said once, under them."""
+    at = [n for n, d in enumerate(c.done) if d.source and d.source.url == url]
+    if len(at) == len(c.done):
+        lead = {2: "Both are", 3: "All three are"}.get(len(at), "All four are")
+    else:
+        names = [_ORDER[n] for n in at]
+        lead = f"The {', '.join(names[:-1])} and {names[-1]} are"
+    source = c.done[at[0]]
+    where = "in the code at" if source.source_kind == "code" else "written up at"
+    return f'<p class="once"><span>{lead} {where} {_anchor(url)}.</span></p>'
+
+
+def _thread(c: ProofPageContent) -> str:
+    head = f"{_e(c.company)} is building" if len(c.company) <= _LONG_COMPANY else "You are building"
+    urls = [d.source.url for d in c.done if d.source]
+    repeated = {u for u in urls if urls.count(u) > 1}
+    items = ""
+    for n, d in enumerate(c.done):
+        inner = _work(d, head, repeated)
+        if n >= 2:  # these fold on a phone; the title is the summary
+            inner = (
+                f'<details class="fold wide"><summary><span>{_e(d.title)}'
+                f"<small>One more piece of work</small></span></summary>{inner}</details>"
+            )
+        items += f'<li class="item">{inner}</li>'
+    theirs = f'<h2 class="n2 c">{head}</h2>' if any(d.match for d in c.done) else ""
+    once = "".join(_once(u, c) for u in dict.fromkeys(urls) if u in repeated)
+    return (
+        f'<section class="thread"><div class="heads" aria-hidden="true">{theirs}'
+        f'<h2 class="n2 m">I have built</h2></div><ol>{items}</ol>{once}</section>'
+    )
+
+
+def _record(c: ProofPageContent) -> str:
+    r = c.record
+    if r is None:
         return ""
-    rows = "".join(f"<li>{_e(i.label)}: {_e(i.value)}</li>" for i in record.items)
-    cite = _anchor(record.source, _shown(record.source.url), "src") if record.source else ""
-    return f'<section><h2>{_e(record.unit)}</h2><ul class="facts">{rows}</ul>{cite}</section>'
+    projects = "1 project" if len(r.items) == 1 else f"{len(r.items)} projects"
+    rows = "".join(f"<div><dt>{_e(i.label)}</dt><dd>{_e(i.value)}</dd></div>" for i in r.items)
+    counted = f", as counted on {_anchor(r.source.url)}" if r.source else ""
+    return _band(
+        "Public record",
+        f'<details class="fold wide"><summary class="plain">{_e(r.unit)} in {projects}</summary>'
+        f'<dl class="rec">{rows}</dl><p class="note">{_e(r.unit)}{counted}.</p></details>',
+    )
+
+
+def _roles(roles: tuple[OpenRole, ...]) -> str:
+    """Roles with one address share it; otherwise each carries its own."""
+    if len({r.url for r in roles}) == 1:
+        return f"{_e(', '.join(r.title for r in roles))} {_anchor(roles[0].url, None, 'src')}"
+    return "<br>".join(f"{_e(r.title)} {_anchor(r.url, None, 'src')}" for r in roles)
+
+
+def _next(c: ProofPageContent, plan: _Plan) -> str:
+    rows = [(_e(label), _e(text)) for label, text in plan.notes]
+    if plan.ask:
+        rows.insert(0, ("Reply", _e(plan.ask)))
+    if c.open_roles:
+        where = _e(c.company) if len(c.company) <= _LONG_COMPANY else "your company"
+        rows.insert(0, (f"Open at {where}", _roles(c.open_roles)))
+    if not rows:
+        return ""
+    wide = ' class="wide"' if len(rows) == 1 else ""
+    inner = "".join(f"<div{wide}><dt>{label}</dt><dd>{x}</dd></div>" for label, x in rows)
+    return _band("Next", f'<dl class="ask">{inner}</dl>')
+
+
+def _elsewhere(c: ProofPageContent, plan: _Plan) -> str:
+    def item(link: Link) -> str:
+        detail = f"<small>{_e(link.detail)}</small>" if link.detail else ""
+        return (
+            f'<li><span class="lab">{_e(_label(link))}</span>'
+            f"<span>{_anchor(link.url)}{detail}</span></li>"
+        )
+
+    main, rest = _split_links(c)
+    inner = f'<ul class="links">{"".join(map(item, main))}</ul>' if main else ""
+    if rest:
+        names = ", ".join(
+            dict.fromkeys(_shown(x.url) if _label(x) == "Link" else _label(x) for x in rest)
+        )
+        inner += (
+            f'<details class="fold"><summary class="plain">{len(rest)} more: {_e(names)}</summary>'
+            f'<ul class="links">{"".join(map(item, rest))}</ul></details>'
+        )
+    if plan.github:
+        inner += f'<p class="note">{_e(plan.github)}.</p>'
+    return _band("Elsewhere", inner) if inner else ""
 
 
 def render_page(content: ProofPageContent) -> str:
-    first = content.person.split(" ")[0] if content.person else "The author"
-    done = "".join(_item(d) for d in content.done)
-    inline = {d.source.url for d in content.done if d.source}  # already shown with their item
-    github_links = any("github" in real(link.url) and link.detail for link in content.links)
-    facts = "".join(
-        f"<li>{_e(f.text)}</li>"
-        for f in content.shown_facts
-        if not (github_links and f.key in ("github_since", "github_repos"))
-    )
-    links = "".join(
-        _anchor(link) + (f'<span class="small"> {_e(link.detail)}</span>' if link.detail else "")
-        for link in content.links
-        if link.url not in inline
-    )
-    figures = "".join(f"<li><b>{_e(f.value)}</b>{_e(f.label)}</li>" for f in content.figures)
+    plan = _plan(content)
     tech = "".join(f"<li>{_e(t)}</li>" for t in content.shared_tech)
-    roles = "".join(f"<li>{_anchor(Link(r.title, r.url))}</li>" for r in content.open_roles)
+    first = content.person.split(" ")[0] if content.person else "The author"
     body = (
-        "<main>"
-        f'<p class="for">Written for {_e(content.company)}</p>'
-        f"<h1>{_e(content.person)}</h1>"
-        + (f'<p class="headline">{_e(content.headline)}</p>' if content.headline else "")
-        + (f'<ul class="figs">{figures}</ul>' if figures else "")
+        '<main class="page">'
+        + _top(content, plan)
+        + _noticed(content)
+        + _thread(content)
         + (
-            f'<p class="headline">Looking for: {_e(content.looking_for)}</p>'
-            if content.looking_for
-            else ""
-        )
-        + f'<section><h2>What I noticed</h2><div class="card"><p>{_e(content.noticed)}</p>'
-        f"{_notice(content)}</div></section>"
-        + (
-            f'<section><h2>Technology we share</h2><ul class="chips">{tech}</ul></section>'
+            _band(
+                "On both sides",
+                f'<ul class="tech">{tech}</ul>'
+                '<p class="note">Named in their stack and in my own work.</p>',
+            )
             if tech
             else ""
         )
-        + f"<section><h2>Where I have done this</h2>{done}</section>"
         + _record(content)
-        + (f'<section><h2>Open roles</h2><ul class="chips">{roles}</ul></section>' if roles else "")
-        + (
-            f'<section><h2>Ask</h2><div class="card"><p>{_e(content.ask)}</p></div></section>'
-            if content.ask
-            else ""
-        )
-        + (f'<section><ul class="facts">{facts}</ul></section>' if facts else "")
-        + (f'<section><div class="links">{links}</div></section>' if links else "")
+        + _next(content, plan)
+        + _elsewhere(content, plan)
         + f"<footer>Made with Outbound. {_e(first)} reviewed this page before sharing it."
         "</footer></main>"
     )

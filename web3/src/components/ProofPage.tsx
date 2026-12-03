@@ -1,87 +1,22 @@
 /**
- * A job seeker's proof-of-work page: the panel beside a note that waits for them (read, edit,
- * preview), and the section on the company's page (state, address, views, take it down). Only a
- * job seeker's screens render these. Its links and facts are made by the server; here the person
- * changes the words and leaves facts out.
+ * A job seeker's proof-of-work page: the panel beside a note that waits for them, and the section
+ * on the company's page (state, address, views, take it down). Both show the page as its reader
+ * sees it (ProofSheet) and open the same editor (ProofEditor). Only a job seeker's screens render
+ * these.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Check, Copy, ExternalLink, Eye, Pencil, Trash2 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ApiProblem, client, isConflict, ok, type Schemas } from "../api/client";
-import { cx } from "../lib/cx";
+import { Check, Copy, ExternalLink, Eye, Pencil } from "lucide-react";
+import { useState } from "react";
+import { ApiProblem, client, ok, type Schemas } from "../api/client";
 import { day } from "../lib/usage";
 import { Card, Confirm } from "../ui/compat";
-import { Button, buttonClass, Callout, Checkbox, Chip, Input, Problem, Skeleton, Textarea } from "../ui/core";
-import { Dialog } from "../ui/overlay";
+import { Button, buttonClass, Callout, Chip, Problem, Skeleton } from "../ui/core";
+import { FullSheet, ProofEditor } from "./ProofEditor";
+import { ProofSheet } from "./ProofSheet";
 
 type Item = Schemas["ReviewItemOut"];
 type Page = Schemas["ProofPageOut"];
-type Content = Schemas["ProofContentOut"];
-
-/** The server's limits (outbound/domain/proof_page.py); the server decides, these only count. */
-const LIMIT = { noticed: 400, title: 80, text: 300 };
-
-// ------------------------------------------------------------------ what the person is changing
-
-type Words = { index: number; title: string; text: string };
-/** Changes not saved yet. `base` is the page they were made on, so each text stays with its own link. */
-export type PageDraft = { noticed: string; done: Words[]; hidden: string[]; base: Content; version: number; editing: boolean };
-
-const draftOf = (page: Page, editing: boolean): PageDraft => ({
-  noticed: page.content.noticed,
-  done: page.content.done.map((d, index) => ({ index, title: d.title, text: d.text })),
-  hidden: page.content.facts_hidden,
-  base: page.content,
-  version: page.row_version,
-  editing,
-});
-
-const changed = ({ base, ...d }: PageDraft) =>
-  d.noticed !== base.noticed || d.done.length !== base.done.length || d.done.some((x) => x.title !== base.done[x.index]?.title || x.text !== base.done[x.index]?.text) || [...d.hidden].sort().join() !== [...base.facts_hidden].sort().join();
-
-/** The page as it would be with these changes. */
-const applied = (draft: PageDraft): Content => ({
-  ...draft.base,
-  noticed: draft.noticed,
-  done: draft.done.map((d) => ({ ...draft.base.done[d.index]!, title: d.title, text: d.text })),
-  facts_hidden: draft.hidden,
-});
-
-/** The same words on a newer version of the page: each item goes to the one it came from, by its text or its link. */
-function moveTo(page: Page, draft: PageDraft): PageDraft {
-  const free = new Set(page.content.done.keys());
-  const take = (index: number | undefined) => (index !== undefined && free.delete(index) ? index : undefined);
-  const done = draft.done.flatMap((mine) => {
-    const was = draft.base.done[mine.index];
-    const find = (same: (d: Content["done"][number]) => boolean) => take([...free].find((i) => same(page.content.done[i]!)));
-    const index = find((d) => d.title === was?.title && d.source?.url === was?.source?.url) ?? find((d) => d.source?.url === was?.source?.url) ?? take([...free][0]);
-    return index === undefined ? [] : [{ ...mine, index }];
-  });
-  return { ...draft, done, hidden: draft.hidden.filter((key) => page.content.facts.some((f) => f.key === key)), base: page.content, version: page.row_version, editing: true };
-}
-
-// Kept outside the page's state, so leaving Notes ready and coming back does not lose the words.
-let kept: Record<string, PageDraft> = {};
-
-/** The unsaved page changes of every waiting note, by message. They outlive moving to another note. */
-export function usePageDrafts(waiting: string[]) {
-  const [drafts, setDrafts] = useState(kept);
-  const set = (message: string, draft: PageDraft | null) => {
-    kept = { ...kept };
-    if (draft) kept[message] = draft;
-    else delete kept[message];
-    setDrafts(kept);
-  };
-  const unsaved = waiting.some((id) => drafts[id] && changed(drafts[id]));
-  useEffect(() => {
-    if (!unsaved) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [unsaved]);
-  return { drafts, set };
-}
 
 /** Is the page's address in the note? The server looks for its last part, the secret one. */
 const inNote = (page: Page, text: string) => Boolean(page.address && text.includes(page.address.split("/").pop()!));
@@ -93,58 +28,24 @@ function putBack(address: string, written: string, text: string): string | null 
   return at < 0 ? null : `${text.slice(0, at).trimEnd()}\n\n${address}\n\n${text.slice(at + 1)}`;
 }
 
-/** Everything the note's screen needs to know about its page. Null for a seller. */
-export function usePageEdit({ item, text, draft, setDraft }: { item: Item; text: string; draft?: PageDraft; setDraft: (draft: PageDraft | null) => void }) {
-  const queryClient = useQueryClient();
-  const messageId = item.message.id;
+/** What the note's screen needs to know about its page. No page for a seller. */
+export function pageOf(item: Item, text: string) {
   const page = item.proof_page ?? null;
-  const dirty = Boolean(page?.state === "draft" && draft && changed(draft));
-  const store = (fresh: Item) => queryClient.setQueryData<Item[]>(["review"], (all) => all?.map((x) => (x.message.id === messageId ? fresh : x)));
-  const [note, setNote] = useState("");
-  const save = useMutation({
-    mutationFn: (d: PageDraft) =>
-      ok(client.PUT("/api/review/{message_id}/page", { params: { path: { message_id: messageId } }, body: { noticed: d.noticed, done: d.done, facts_hidden: d.hidden, row_version: d.version } })),
-    onMutate: () => setNote(""),
-    onSuccess: (fresh) => {
-      store(fresh);
-      setDraft(null);
-      setNote("Page saved.");
-    },
-    // A sentence about one field is shown beside it, so the fields must be open.
-    onError: (error, d) => fieldOf(error) && setDraft({ ...d, editing: true }),
-  });
-  const reload = useMutation({
-    mutationFn: () => ok(client.GET("/api/review/{message_id}", { params: { path: { message_id: messageId } } })),
-    onSuccess: ({ item: fresh }) => {
-      store(fresh);
-      if (draft && fresh.proof_page) setDraft(moveTo(fresh.proof_page, draft));
-      save.reset();
-      setNote("Loaded again. Your words are kept. Save the page to use them.");
-    },
-  });
   const linked = Boolean(page && inNote(page, text));
-  return { page, draft, setDraft, dirty, save, reload, linked, note, setNote, publishes: page?.state === "draft" && linked };
+  return { page, linked, publishes: page?.state === "draft" && linked, companyId: item.company.id };
 }
-export type PageEdit = ReturnType<typeof usePageEdit>;
+export type NotePage = ReturnType<typeof pageOf>;
 
 /** What pressing Approve does, in the Approve button's hint. */
-export function approveHint({ page, linked, dirty }: Pick<PageEdit, "page" | "linked" | "dirty">): string {
-  if (page?.state === "draft" && linked) return `Saves a draft in your mailbox and makes the page public.${dirty ? " Your page changes are saved first." : ""}`;
+export function approveHint({ page, linked }: Pick<NotePage, "page" | "linked">): string {
+  if (page?.state === "draft" && linked) return "Saves a draft in your mailbox and makes the page public.";
   if (page?.state === "draft") return "Saves a draft in your mailbox. The page stays private: its address is not in the note.";
   if (page?.state === "published") return "Saves a draft in your mailbox. The page is live already.";
   return "Saves a draft in your mailbox. Nothing is sent.";
 }
 
-/** The field a 422 is about, from how its sentence starts ("Title 2 is empty."). */
-function fieldOf(error: unknown): string | null {
-  if (!(error instanceof ApiProblem) || error.status !== 422) return null;
-  const m = /^(What you noticed|Title (\d)|Text (\d))/.exec(error.message);
-  return m ? (m[2] ? `title-${Number(m[2]) - 1}` : m[3] ? `text-${Number(m[3]) - 1}` : "noticed") : null;
-}
-
 // ------------------------------------------------------------------ small parts
 
-const heading = "text-body font-semibold text-ink";
 const quietLink = "inline-flex max-w-full items-center gap-1.5 text-body font-medium text-primary underline underline-offset-4 [overflow-wrap:anywhere] hover:decoration-2";
 const shown = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
@@ -201,30 +102,6 @@ function Address({ page }: { page: Page }) {
   );
 }
 
-/** A labelled field that says how many characters are left, with the server's sentence beside it. */
-function Limited({ label, value, limit, onChange, error, rows, disabled, autoFocus }: { label: string; value: string; limit: number; onChange: (value: string) => void; error?: string; rows?: number; disabled?: boolean; autoFocus?: boolean }) {
-  const id = useId();
-  const left = limit - [...value.replace(/\s+/g, " ").trim()].length;
-  const props = { id, value, disabled, "data-first": autoFocus || undefined, "aria-invalid": Boolean(error) || left < 0 || undefined, "aria-describedby": error ? `${id}-error ${id}-left` : `${id}-left` };
-  const look = cx("text-body", (error || left < 0) && "!border-error");
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-body font-semibold text-ink-2">
-        {label}
-      </label>
-      {rows ? <Textarea {...props} rows={rows} maxLength={limit + 600} className={look} onChange={(e) => onChange(e.target.value)} /> : <Input {...props} maxLength={limit + 100} className={look} onChange={(e) => onChange(e.target.value)} />}
-      <p id={`${id}-left`} className={cx("tnum mt-1 text-body", left < 0 ? "font-semibold text-error" : "text-muted")}>
-        {left < 0 ? `${-left} too many` : `${left} characters left`}
-      </p>
-      {error && (
-        <p id={`${id}-error`} className="mt-0.5 text-body text-error">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /** When nothing was strong enough for a page. Calm: the note is fine without one. */
 function NoPage() {
   return (
@@ -240,142 +117,48 @@ function NoPage() {
 
 // ------------------------------------------------------------------ beside the note
 
-export function ProofPanel({ edit, readOnly }: { edit: PageEdit; readOnly: boolean }) {
-  const { page, draft, setDraft, dirty, save, reload, linked, note, setNote } = edit;
-  const [preview, setPreview] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const editing = Boolean(draft?.editing);
-  const wasEditing = useRef(editing);
-  // The keyboard follows: into the first field when editing starts, back to the button when it ends.
-  useEffect(() => {
-    if (editing === wasEditing.current) return;
-    wasEditing.current = editing;
-    box.current?.querySelector<HTMLElement>(editing ? "[data-first]" : "[data-edit]")?.focus();
-  }, [editing]);
-  const field = fieldOf(save.error);
-  useEffect(() => {
-    if (field) box.current?.querySelector<HTMLElement>(`[data-field="${field}"] :is(input, textarea)`)?.focus();
-  }, [field, save.submittedAt]);
-
-  if (!page) return <NoPage />;
-  const open = page.state === "draft" && !readOnly;
-  const content = draft && page.state === "draft" ? applied(draft) : page.content;
-  const busy = save.isPending || reload.isPending;
-  const change = (part: Partial<PageDraft>) => {
-    setNote("");
-    const next = { ...(draft ?? draftOf(page, false)), ...part };
-    setDraft(next.editing || changed(next) ? next : null);
-  };
-  const said = (name: string) => (field === name ? (save.error as Error).message : undefined);
-  const conflict = isConflict(save.error) && (save.error as ApiProblem).code === "version_conflict";
-  const undo = () => {
-    save.reset();
-    setNote(dirty ? "Your changes are undone." : "");
-    setDraft(null);
-  };
-
+/** See the page full size, and change it: the same two buttons wherever the page is. */
+function PageButtons({ page, companyId, readOnly }: { page: Page; companyId: string; readOnly: boolean }) {
+  const [open, setOpen] = useState<"preview" | "edit" | null>(null);
   return (
-    <div ref={box} className="space-y-5">
-      <div className="space-y-2">
-        <State page={page} linked={linked} />
-        <Address page={page} />
-        {page.state === "draft" && !linked && page.address && <p className="text-body text-ink-2">Its address is not in the note, so approving will not publish the page.</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setPreview(true)}>
-            <Eye className="size-4" aria-hidden /> Preview
-          </Button>
-          {open && !editing && (
-            <Button variant="secondary" data-edit onClick={() => change({ editing: true })}>
-              <Pencil className="size-4" aria-hidden /> Edit the words
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {editing && draft && open ? (
-        <>
-          <div data-field="noticed">
-            <Limited label="What I noticed" value={draft.noticed} limit={LIMIT.noticed} rows={6} disabled={busy} autoFocus error={said("noticed")} onChange={(noticed) => change({ noticed })} />
+    <div className="flex flex-wrap gap-2">
+      {!readOnly && (
+        <Button variant="secondary" onClick={() => setOpen("edit")}>
+          <Pencil className="size-4" aria-hidden /> Edit this page
+        </Button>
+      )}
+      <Button variant="ghost" onClick={() => setOpen("preview")}>
+        <Eye className="size-4" aria-hidden /> Preview
+      </Button>
+      {open === "edit" && <ProofEditor companyId={companyId} page={page} onClose={() => setOpen(null)} />}
+      {open === "preview" && (
+        <FullSheet title="Preview" subtitle={page.state === "published" ? "This page is live." : page.state === "withdrawn" ? "This page is down." : "Not public yet."} onClose={() => setOpen(null)}>
+          <div tabIndex={0} role="group" aria-label="The whole page" className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-bg">
+            <ProofSheet content={page.content} />
           </div>
-          <div role="group" aria-label="Where I have done this" className="space-y-3">
-            <h3 className={heading}>Where I have done this</h3>
-            <p className="text-body text-muted">You can change the words. Each link stays as it is.</p>
-            {draft.done.map((d, n) => {
-              const put = (part: Partial<Words>) => change({ done: draft.done.map((x) => (x.index === d.index ? { ...x, ...part } : x)) });
-              const source = draft.base.done[d.index]?.source;
-              return (
-                <div key={d.index} className="space-y-3 rounded-xl border border-line bg-surface-2 p-3">
-                  <div data-field={`title-${n}`}>
-                    <Limited label={`Title ${n + 1}`} value={d.title} limit={LIMIT.title} disabled={busy} error={said(`title-${n}`)} onChange={(title) => put({ title })} />
-                  </div>
-                  <div data-field={`text-${n}`}>
-                    <Limited label={`Text ${n + 1}`} value={d.text} limit={LIMIT.text} rows={5} disabled={busy} error={said(`text-${n}`)} onChange={(text) => put({ text })} />
-                  </div>
-                  {source && (
-                    <div>
-                      <a href={source.url} target="_blank" rel="noreferrer" className={quietLink}>
-                        {shown(source.url)} <ExternalLink className="size-4 shrink-0" aria-label="(opens in a new tab)" />
-                      </a>
-                    </div>
-                  )}
-                  {draft.done.length > 1 && (
-                    <Button variant="ghost" className="-ml-2 px-2" disabled={busy} aria-label={`Remove ${d.title || `item ${n + 1}`}`} onClick={() => change({ done: draft.done.filter((x) => x.index !== d.index) })}>
-                      <Trash2 className="size-4" aria-hidden /> Remove this one
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </>
-      ) : (
-        <ProofSheet content={content} small />
+        </FullSheet>
       )}
+    </div>
+  );
+}
 
-      {editing && open && content.facts.length > 0 && (
-        <fieldset disabled={!open || busy}>
-          <legend className={heading}>Plain facts</legend>
-          <p className="mt-0.5 mb-2 text-body text-muted">From your profile and GitHub. Show on the page:</p>
-          <div className="space-y-2">
-            {content.facts.map((f) => (
-              <Checkbox key={f.key} label={f.text} checked={!content.facts_hidden.includes(f.key)} disabled={!open || busy} onChange={(on) => change({ hidden: on ? content.facts_hidden.filter((k) => k !== f.key) : [...content.facts_hidden, f.key] })} />
-            ))}
-          </div>
-        </fieldset>
-      )}
-
-      {draft && open && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-          <Button variant="soft" busy={save.isPending} disabled={!dirty || busy} onClick={() => save.mutate(draft)}>
-            Save page
-          </Button>
-          <Button variant="ghost" disabled={busy} onClick={undo}>
-            {dirty ? "Undo changes" : "Stop editing"}
-          </Button>
-        </div>
-      )}
-      <p role="status" className="text-body text-muted empty:hidden">
-        {save.isPending ? "Saving…" : reload.isPending ? "Loading…" : note || (dirty && !save.error ? "Not saved yet. Your changes stay here if you open another note." : "")}
-      </p>
-      {conflict ? (
-        <Callout tone="attention" title="The page was changed elsewhere">
-          <p role="alert">Nothing was saved. Load it again: your words stay in the fields.</p>
-          <Button variant="secondary" className="mt-3" busy={reload.isPending} onClick={() => reload.mutate()}>
-            Load it again
-          </Button>
-        </Callout>
-      ) : (
-        save.error && <p role="alert" className="text-body font-medium text-error">{field ? "The page is not saved. Fix the field marked above." : save.error.message}</p>
-      )}
-      <Problem error={reload.error} />
-      {preview && <ProofPreview content={content} live={page.state === "published"} unsaved={dirty} onClose={() => setPreview(false)} />}
+export function ProofPanel({ note, readOnly }: { note: NotePage; readOnly: boolean }) {
+  const { page, linked, companyId } = note;
+  if (!page) return <NoPage />;
+  return (
+    <div className="space-y-3">
+      <State page={page} linked={linked} />
+      <Address page={page} />
+      {page.state === "draft" && !linked && page.address && <p className="text-body text-ink-2">Its address is not in the note, so approving will not publish the page.</p>}
+      <PageButtons page={page} companyId={companyId} readOnly={readOnly} />
+      <ProofSheet content={page.content} className="overflow-hidden rounded-xl border border-line-strong" />
     </div>
   );
 }
 
 /** Said under the note the moment the page's address leaves it, or when it carries a dead one. */
-export function AddressGone({ edit, item, text, setText }: { edit: PageEdit; item: Item; text: string; setText: (text: string) => void }) {
-  const { page, linked } = edit;
+export function AddressGone({ note, item, text, setText }: { note: NotePage; item: Item; text: string; setText: (text: string) => void }) {
+  const { page, linked } = note;
   const back = page?.address ? putBack(page.address, item.message.generated_body, text) : null;
   const gone = page?.state === "draft" && page.address && !linked;
   const dead = page?.state === "withdrawn" && page.address && linked;
@@ -412,86 +195,6 @@ export function AddressGone({ edit, item, text, setText }: { edit: PageEdit; ite
         </Callout>
       )}
     </div>
-  );
-}
-
-// ------------------------------------------------------------------ as the reader will see it
-
-/**
- * The public page, from the same content: the same parts, order, sizes and colours as
- * outbound/api/proof_html.py. Change one with the other.
- */
-function ProofPreview({ content, live, unsaved, onClose }: { content: Content; live: boolean; unsaved: boolean; onClose: () => void }) {
-  return (
-    <Dialog wide title="Preview" onClose={onClose} footer={<Button onClick={onClose}>Close the preview</Button>}>
-      <p className="mb-3 text-small text-muted">
-        {live ? "This page is live." : "Not public yet."}
-        {unsaved && " It shows your unsaved changes."}
-      </p>
-      <ProofSheet content={content} />
-    </Dialog>
-  );
-}
-
-/** `small` is the same page beside the note, in this app's text sizes. */
-function ProofSheet({ content, small }: { content: Content; small?: boolean }) {
-  const inline = new Set(content.done.map((d) => d.source?.url));
-  const facts = content.facts.filter((f) => !content.facts_hidden.includes(f.key));
-  const links = content.links.filter((l) => !inline.has(l.url));
-  const label = cx("font-semibold tracking-[0.06em] uppercase", small ? "text-label" : "text-[0.8125rem]");
-  const text = small ? "text-body" : "text-[1.0625rem]";
-  const minor = small ? "text-small" : "text-[0.9375rem]";
-  const Part = ({ children }: { children: ReactNode }) => <div className={small ? "mt-4" : "mt-9"}>{children}</div>;
-  const out = { target: "_blank", rel: "nofollow noopener noreferrer" };
-  return (
-      <div role="region" aria-label="The page as the reader sees it" data-true-size={small ? undefined : ""} tabIndex={0} className={cx("rounded-xl border border-line-strong bg-bg text-ink [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-primary", small ? "p-4 text-body" : "px-4 py-8 text-[1rem] leading-[1.6] sm:px-6", "[font-family:system-ui,-apple-system,'Segoe_UI',Roboto,'Helvetica_Neue',Arial,sans-serif]")}>
-        <p className={cx(label, small ? "mb-1" : "mb-3", "flex items-center gap-2 text-primary")}>
-          <span aria-hidden className="size-2 shrink-0 rounded-full bg-primary" /> Written for {content.company}
-        </p>
-        <h3 className={cx("font-bold tracking-[-0.01em]", small ? "text-title" : "text-[2.25rem] leading-[1.15]")}>{content.person}</h3>
-        {content.headline && <p className={cx("text-muted", small ? "text-small" : "mt-2 text-[1.0625rem]")}>{content.headline}</p>}
-        <Part>
-          <h4 className={cx(label, "text-muted", small ? "mb-1.5" : "mb-3")}>What I noticed</h4>
-          <p className={cx("rounded-[0.875rem] border border-line-strong bg-surface", text, small ? "p-3" : "p-5")}>{content.noticed}</p>
-        </Part>
-        <Part>
-          <h4 className={cx(label, "text-muted", small ? "mb-1.5" : "mb-3")}>Where I have done this</h4>
-          {content.done.map((d, n) => (
-            <div key={n} className={cx("rounded-[0.875rem] border border-line-strong bg-surface-2", small ? "mb-2 p-3" : "mb-3 px-5 py-[1.125rem]")}>
-              <h5 className={cx("leading-[1.35] font-semibold", text)}>{d.title}</h5>
-              <p className={cx("text-ink-2", small ? "mt-1" : "mt-1.5")}>{d.text}</p>
-              {d.source && (
-                <a href={d.source.url} {...out} className={cx("inline-block text-primary underline underline-offset-[0.2em]", minor, small ? "mt-1" : "mt-2")}>
-                  {shown(d.source.url)}
-                </a>
-              )}
-            </div>
-          ))}
-        </Part>
-        {facts.length > 0 && (
-          <Part>
-            <ul className={small ? "flex flex-wrap gap-1.5" : "grid grid-cols-[repeat(auto-fit,minmax(min(14rem,100%),1fr))] gap-2"}>
-              {facts.map((f) => (
-                <li key={f.key} className={cx("rounded-[0.625rem] border border-line-strong bg-surface text-ink-2", minor, small ? "px-2 py-0.5" : "px-3.5 py-2.5")}>
-                  {f.text}
-                </li>
-              ))}
-            </ul>
-          </Part>
-        )}
-        {links.length > 0 && (
-          <Part>
-            <div className="flex flex-wrap gap-2.5">
-              {links.map((l, n) => (
-                <a key={l.url} href={l.url} {...out} className={cx("rounded-[0.625rem] border font-semibold", small ? "px-3 py-1 text-small" : "px-4 py-2", n === 0 && !small ? "border-primary bg-primary text-primary-ink" : "border-line-strong bg-surface text-ink")}>
-                  {l.label}
-                </a>
-              ))}
-            </div>
-          </Part>
-        )}
-        <p className={cx("text-muted", small ? "mt-4 text-label" : "mt-12 text-[0.8125rem]")}>Made with Outbound. {content.person.split(" ")[0] || "The author"} reviewed this page before sharing it.</p>
-      </div>
   );
 }
 
@@ -534,9 +237,10 @@ export function ProofSection({ companyId, noteId, written, readOnly }: { company
         <div className="space-y-4 text-body">
           {page.state === "draft" && !noteId ? <Chip tone="stopped" dot>Not public</Chip> : <State page={page} />}
           <Address page={page} />
+          <PageButtons page={page} companyId={companyId} readOnly={readOnly} />
           {page.state === "draft" && noteId && (
             <p className="text-ink-2">
-              Read and change it beside its note.{" "}
+              Its note waits for you.{" "}
               <Link to="/review" search={{ message: noteId }} className="font-semibold text-primary underline underline-offset-4">
                 Open the note
               </Link>

@@ -388,6 +388,9 @@ def apply_edit(
             raise ProofPageError(f"Unknown fact(s): {', '.join(unknown)}.", "facts_hidden")
         new = replace(new, facts_hidden=tuple(sorted(set(hidden))))
     changed = [p for p in PARTS if _part(new, p) != _part(current, p)]
+    # A page with no ask of its own shows a plain one, so emptying it is a change all the same.
+    if "ask" in edit and not new.ask and "ask" not in (*changed, *current.edited):
+        changed.append("ask")
     new = replace(new, edited=tuple(p for p in PARTS if p in {*current.edited, *changed}))
     return new, _claim_warnings(new, changed, profile)
 

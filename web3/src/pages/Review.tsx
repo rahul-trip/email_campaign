@@ -16,7 +16,7 @@ import { ago, words } from "../lib/format";
 import { useNoCountryRules } from "../lib/setup";
 import { useKind, useSay, useWhen } from "../lib/words";
 import { Button, Callout, Card, Checkbox, Chip, Empty, Field, Input, Kbd, Label, Mono, PageHeader, Problem, Skeleton, Textarea } from "../ui/core";
-import { AddressGone, approveHint, ProofPanel, usePageDrafts, usePageEdit, type PageDraft, type PageEdit } from "../components/ProofPage";
+import { AddressGone, approveHint, pageOf, ProofPanel, type NotePage } from "../components/ProofPage";
 import { BestRole } from "../components/OpenRoles";
 import { EmailChip, FitBreakdown, LeadIcon, qualificationOf } from "../ui/lead";
 import { Dialog, Tabs, useToast } from "../ui/overlay";
@@ -64,7 +64,6 @@ export function ReviewPage() {
   const approved = status.data?.by_status?.approved ?? 0;
   // Hot leads first, so the emails that always need you are not buried; the rest keep their order.
   const items = [...(queue.data ?? [])].sort((a, b) => Number(b.company.hot) - Number(a.company.hot));
-  const pages = usePageDrafts(items.map((item) => item.message.id)); // a job seeker's unsaved page changes
   const index = Math.max(0, items.findIndex((item) => item.message.id === selected));
   const current = items[index] as Item | undefined;
   const reviewedToday = daily.data?.days.at(-1)?.reviewed ?? 0;
@@ -141,8 +140,6 @@ export function ReviewPage() {
           <Reader
             key={current.message.id}
             item={current}
-            draft={pages.drafts[current.message.id]}
-            setDraft={(draft) => pages.set(current.message.id, draft)}
             onDone={(company) => {
               const next = items[index + 1] ?? items[index - 1];
               setSelected(next ? next.message.id : null);
@@ -282,9 +279,6 @@ function QueueStrip({ items, current, onPick }: { items: Item[]; current: string
   );
 }
 
-/** Approving stopped because the page's changes were refused; its panel says why. */
-class PageNotSaved extends Error {}
-
 /** Notes whose page was opened on a screen too narrow to show both. Kept while the app is open. */
 const pagesSeen = new Set<string>();
 
@@ -301,7 +295,7 @@ function useSideBySide() {
   return wide;
 }
 
-function Reader({ item, draft, setDraft, onDone }: { item: Item; draft?: PageDraft; setDraft: (draft: PageDraft | null) => void; onDone: (company: string) => string }) {
+function Reader({ item, onDone }: { item: Item; onDone: (company: string) => string }) {
   const say = useSay();
   const seeker = useKind() === "job_seeker";
   const queryClient = useQueryClient();
@@ -314,7 +308,7 @@ function Reader({ item, draft, setDraft, onDone }: { item: Item; draft?: PageDra
   const [flagRead, setFlagRead] = useState(false);
   const edited = text !== item.message.generated_body;
   const hasFooter = item.message.generated_body.includes("\n\n--\n"); // the server's mark (stages/copy/graph.py)
-  const page = usePageEdit({ item, text, draft, setDraft });
+  const page = pageOf(item, text);
   // A job seeker sees the page before approving makes it public: beside the note, or under its tab.
   const wide = useSideBySide();
   const [view, setView] = useState<"note" | "page">("note");
@@ -339,7 +333,6 @@ function Reader({ item, draft, setDraft, onDone }: { item: Item; draft?: PageDra
   const name = company.name ?? company.domain;
 
   const finished = (what: string) => {
-    if (draft) setDraft(null);
     for (const key of ["review", "status", "companies", "lead", "daily"]) void queryClient.invalidateQueries({ queryKey: [key] });
     const next = onDone(name);
     toast({ tone: "good", title: `${what} · ${name}`, body: next !== name ? `Next: ${next}` : "That was the last one." });
@@ -356,11 +349,8 @@ function Reader({ item, draft, setDraft, onDone }: { item: Item; draft?: PageDra
   });
   const rewrite = useMutation({ mutationFn: () => ok(client.POST("/api/review/{message_id}/rewrite", { params: { path: { message_id: messageId } } })), onSuccess: () => finished("Sent back to be written again") });
   const approve = useMutation({
-    mutationFn: async () => {
-      // Page changes are saved first; when they cannot be, nothing is approved and the panel says why.
-      if (page.publishes && page.dirty && draft) await page.save.mutateAsync(draft).catch(() => Promise.reject(new PageNotSaved()));
-      return ok(client.POST("/api/review/{message_id}/approve", { params: { path: { message_id: messageId } }, body: { edited_body: edited ? text : null, row_version: item.message.row_version, acknowledge_skips: acknowledged, acknowledge_flag: flagRead } }));
-    },
+    mutationFn: () =>
+      ok(client.POST("/api/review/{message_id}/approve", { params: { path: { message_id: messageId } }, body: { edited_body: edited ? text : null, row_version: item.message.row_version, acknowledge_skips: acknowledged, acknowledge_flag: flagRead } })),
     onSuccess: () => finished(page.publishes ? "Approved, and its page is live" : edited ? "Approved with your edit" : "Approved"),
   });
 
@@ -413,7 +403,7 @@ function Reader({ item, draft, setDraft, onDone }: { item: Item; draft?: PageDra
         )}
         <Card className={say("overflow-hidden", "overflow-clip")} data-tour="review-editor">
           {/* Below 1280 px the page takes the note's place; the bar with Approve stays under both. */}
-          {onPage && <PagePane edit={page} bare />}
+          {onPage && <PagePane note={page} bare />}
           <div hidden={onPage} className="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-surface-2 px-6 py-4 seeker:px-4 seeker:py-3">
             <div className="flex min-w-0 items-start gap-3">
               <LeadIcon domain={item.company.domain} name={name} />
@@ -487,7 +477,7 @@ function Reader({ item, draft, setDraft, onDone }: { item: Item; draft?: PageDra
             <p className="mt-1.5 text-small text-muted">
               {lint.word_count != null ? `${lint.word_count} words as written · reading grade ${lint.reading_grade}. ` : ""}{say("The legal footer for the country is part of the text; an edit that removes it is refused.", hasFooter ? "The last line lets the reader ask you not to write again; an edit that removes it is refused." : "")}
             </p>
-            {seeker && <AddressGone edit={page} item={item} text={text} setText={setText} />}
+            {seeker && <AddressGone note={page} item={item} text={text} setText={setText} />}
 
             {edited && (
               <div className="mt-4 animate-rise">
@@ -595,15 +585,7 @@ function Reader({ item, draft, setDraft, onDone }: { item: Item; draft?: PageDra
             ) : (
               <p className="hidden basis-full text-small text-muted sm:block">Approving sends nothing: within 15 minutes it is saved as a draft in your mailbox.</p>
             )}
-            {approve.error instanceof PageNotSaved ? (
-              page.save.error && (
-                <p role="alert" className="basis-full text-body font-medium text-error">
-                  Nothing was approved, because the page could not be saved. See Your page.
-                </p>
-              )
-            ) : (
-              <Problem error={approve.error ?? rewrite.error} className="basis-full" />
-            )}
+            <Problem error={approve.error ?? rewrite.error} className="basis-full" />
           </div>
         </Card>
         <div className="xl:hidden">
@@ -611,7 +593,7 @@ function Reader({ item, draft, setDraft, onDone }: { item: Item; draft?: PageDra
         </div>
       </div>
       <div className="hidden xl:block">
-        {seeker ? wide && <PagePane edit={page} /> : <Context item={item} detail={detail.data} lint={lint} />}
+        {seeker ? wide && <PagePane note={page} /> : <Context item={item} detail={detail.data} lint={lint} />}
       </div>
       {seeker && (
         <div className="hidden xl:col-span-2 xl:col-start-2 xl:block">
@@ -624,12 +606,12 @@ function Reader({ item, draft, setDraft, onDone }: { item: Item; draft?: PageDra
 }
 
 /** The proof-of-work page, as its reader will see it. */
-function PagePane({ edit, bare }: { edit: PageEdit; /** Inside the note's card, so without one of its own. */ bare?: boolean }) {
+function PagePane({ note, bare }: { note: NotePage; /** Inside the note's card, so without one of its own. */ bare?: boolean }) {
   const { workspace } = useCurrent();
   return (
     <Card as="section" className={cx("p-4", bare && "!rounded-none !border-0")} data-tour="review-page" aria-label="Your proof-of-work page">
       <h2 className="mb-2 text-heading font-semibold text-ink">Your page</h2>
-      <ProofPanel edit={edit} readOnly={isViewing(workspace)} />
+      <ProofPanel note={note} readOnly={isViewing(workspace)} />
     </Card>
   );
 }

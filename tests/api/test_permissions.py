@@ -27,6 +27,7 @@ OPEN = {
     "/api/health",
     # A job seeker's proof page, public by its unguessable address; it reads only its own page.
     "/p/{workspace_slug}/{token}",
+    "/fonts/outbound-page-serif.v1.woff2",  # that page's one font, a fixed file
     "/api/intake/webhook/{workspace_id}",
     "/api/auth/login",
     "/api/auth/logout",
