@@ -1277,6 +1277,25 @@ class CustomerDetailOut(Out):
     plan_note: str
 
 
+class CustomerProgressOut(Out):
+    """How a new customer is getting on (staff only): counts and times, never lead content."""
+
+    workspace_id: str
+    slug: str
+    created_at: datetime | None
+    setup_done: int
+    setup_total: int
+    first_run_at: datetime | None
+    first_run_status: str | None
+    candidates: int  # companies discovery found
+    leads: int
+    in_review: int  # emails waiting in Review
+    approved: int  # emails a person approved, ever
+    last_active: datetime | None
+    credits_remaining_milli: int | None  # None: no limit
+    stage: Literal["day0", "day1", "day3", "day5"]  # which playbook message fits now
+
+
 class AttentionOut(Out):
     kind: Literal["credit_request", "access_ending", "mailbox", "deletion_due", "workspace_request"]
     workspace_id: str

@@ -11,7 +11,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event
 
 from outbound.api.deps import Services
-from outbound.domain.enums import CallOutcome, MembershipRole, PlatformRole, RunKind
+from outbound.domain.enums import (
+    CallOutcome,
+    CandidateVerdict,
+    MembershipRole,
+    PlatformRole,
+    RunKind,
+)
+from outbound.services.admin import playbook_stage
 from tests.api.conftest import ADMIN, Api, add_user, sign_in
 
 STAFF = "ops@platform.example"
@@ -624,3 +631,55 @@ def test_the_overview_says_whether_the_worker_is_alive_and_how_long_work_has_wai
         p.settings.beat_worker({"threads": 6, "busy": 0, "overdue_ticks": 0})
         p.commit()
     assert staff.get("/api/admin/settings").json()["version"] == version
+
+
+# ------------------------------------------------------------------ getting started (progress)
+
+
+def test_staff_see_how_a_new_customer_is_getting_on_as_counts_only(
+    api: Api, staff: Api, free: Services
+) -> None:
+    url = f"/api/admin/customers/{free.workspace_id}/progress"
+    assert api.get(url).status_code == 403  # a workspace admin is not platform staff
+    assert staff.get("/api/admin/customers/missing/progress").status_code == 404
+
+    before = staff.get(url).json()
+    assert before["first_run_at"] is None and before["first_run_status"] is None
+    assert (before["candidates"], before["leads"], before["in_review"], before["approved"]) == (
+        0, 0, 0, 0,
+    )  # fmt: skip
+    assert 0 <= before["setup_done"] <= before["setup_total"] and before["setup_total"] >= 5
+    assert before["credits_remaining_milli"] == 100_000  # the free plan's 100, none used
+    assert before["stage"] in ("day0", "day1", "day3", "day5")
+    assert before["last_active"]  # the workspace admin signed in
+
+    for n in range(3):
+        api.post("/api/targets", json={"website": f"lead{n}.com", "country": "UK"})
+    with free.container.uow(free.workspace_id) as uow:
+        uow.runs.queue(RunKind.PIPELINE, {})
+        campaign = uow.campaigns.active() or uow.campaigns.create("Founders", ["CEO"])
+        uow.candidates.add(
+            campaign_id=campaign.id, run_id=None, name="Found Ltd", name_key="found ltd",
+            verdict=CandidateVerdict.REJECTED, domain="found.example",
+        )  # fmt: skip
+        uow.commit()
+    use(free, 10)
+    after = staff.get(url).json()
+    assert after["leads"] == 3 and after["candidates"] == 1
+    assert after["first_run_at"] and after["first_run_status"] in ("queued", "running")
+    assert after["credits_remaining_milli"] == 90_000
+    text = str(after)
+    for secret in ("lead0.com", "found.example", "Found Ltd", ADMIN):
+        assert secret not in text  # counts and times, never names, addresses or websites
+    assert set(after) == {
+        "workspace_id", "slug", "created_at", "setup_done", "setup_total", "first_run_at",
+        "first_run_status", "candidates", "leads", "in_review", "approved", "last_active",
+        "credits_remaining_milli", "stage",
+    }  # fmt: skip
+
+
+def test_the_playbook_stage_follows_the_days_since_the_workspace_was_made() -> None:
+    now = datetime(2026, 12, 3, 12, tzinfo=UTC)
+    stage = [playbook_stage(now - timedelta(days=d, hours=1), now) for d in (0, 1, 2, 3, 4, 5, 30)]
+    assert stage == ["day0", "day1", "day1", "day3", "day3", "day5", "day5"]
+    assert playbook_stage(None, now) == "day0"

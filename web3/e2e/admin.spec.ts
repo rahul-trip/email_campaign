@@ -14,6 +14,14 @@ test("a platform admin opens the console, finds a customer and grants credits", 
   await expect(page.getByRole("heading", { name: "Customers" })).toBeVisible();
   await page.getByRole("link", { name: /default/i }).first().click();
 
+  // Getting started: counts only, and a playbook message to copy and send by hand.
+  await expect(page.getByRole("heading", { name: "Getting started" })).toBeVisible();
+  await expect(page.getByText("Setup steps done")).toBeVisible();
+  await page.getByRole("button", { name: "Day 5: offer a call" }).click();
+  await expect(page.getByLabel("Message to send")).toHaveValue(/Would a 15-minute call help\?/);
+  await page.getByRole("button", { name: "Copy message" }).click();
+  await expect(page.getByText(/Copied\. Send it yourself/)).toBeVisible();
+
   await page.getByRole("button", { name: "Grant AI credits" }).click();
   await page.getByLabel("Note").fill("e2e pilot extension");
   await page.getByRole("button", { name: /^Grant \d+/ }).click();

@@ -30,6 +30,7 @@ from outbound.api.schemas import (
     CustomerDetailOut,
     CustomerIn,
     CustomerOut,
+    CustomerProgressOut,
     CustomerRowOut,
     DefaultPlanIn,
     DeleteCustomerIn,
@@ -319,6 +320,29 @@ def create_customer(
 @router.get("/customers/{workspace_id}", response_model=CustomerDetailOut)
 def customer(workspace_id: str, _: Reader, service: Admin) -> CustomerDetailOut:
     return _detail(service.customer(workspace_id))
+
+
+@router.get("/customers/{workspace_id}/progress", response_model=CustomerProgressOut)
+def customer_progress(workspace_id: str, _: Reader, service: Admin) -> CustomerProgressOut:
+    """How a new customer is getting on, for the console's Getting started card."""
+    found = service.progress(workspace_id)
+    f = found.figures
+    return CustomerProgressOut(
+        workspace_id=found.workspace.id,
+        slug=found.workspace.slug,
+        created_at=found.workspace.created_at,
+        setup_done=found.setup_done,
+        setup_total=found.setup_total,
+        first_run_at=f.first_run_at,
+        first_run_status=f.first_run_status.value if f.first_run_status else None,
+        candidates=f.candidates,
+        leads=f.leads,
+        in_review=f.in_review,
+        approved=f.approved,
+        last_active=f.last_active,
+        credits_remaining_milli=found.credits_remaining_milli,
+        stage=found.stage,
+    )
 
 
 @router.patch("/customers/{workspace_id}/plan", response_model=CustomerDetailOut)
