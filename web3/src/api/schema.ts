@@ -1633,6 +1633,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{company_id}/open-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Open Roles
+         * @description Read a job seeker's company's open roles again now, from the job board research found
+         *     (refused within ten minutes of the last read). A seller's company is "not found".
+         */
+        post: operations["read_open_roles_api_companies__company_id__open_roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{company_id}/people": {
         parameters: {
             query?: never;
@@ -3853,6 +3874,18 @@ export interface components {
             /** Waiting For Review */
             waiting_for_review: number;
         };
+        /**
+         * BestRoleOut
+         * @description The open role that best matches the person, for the line above a note.
+         */
+        BestRoleOut: {
+            /** Place */
+            place: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /** Body_upload_source_api_candidate_sources__kind__upload_post */
         Body_upload_source_api_candidate_sources__kind__upload_post: {
             /** File */
@@ -4137,6 +4170,8 @@ export interface components {
             legal_entity_type: string;
             /** Manual Fields */
             manual_fields: string[];
+            /** Matching Roles */
+            matching_roles?: number | null;
             /**
              * Max Tries
              * @description How many tries a failed lead gets in all (shown as "try 2 of 5").
@@ -4235,6 +4270,8 @@ export interface components {
             legal_entity_type: string;
             /** Manual Fields */
             manual_fields: string[];
+            /** Matching Roles */
+            matching_roles?: number | null;
             /**
              * Max Tries
              * @description How many tries a failed lead gets in all (shown as "try 2 of 5").
@@ -6489,6 +6526,7 @@ export interface components {
         };
         /** ReviewItemOut */
         ReviewItemOut: {
+            best_role?: components["schemas"]["BestRoleOut"] | null;
             company: components["schemas"]["CompanyOut"];
             contact: components["schemas"]["ContactOut"];
             /** Flagged */
@@ -10020,6 +10058,7 @@ export interface operations {
                 bucket?: components["schemas"]["Bucket"] | null;
                 plan?: ("any" | "approve" | "linkedin" | "add_person" | "retry" | "wait" | "skip") | null;
                 plan_due?: boolean | null;
+                matching_roles?: boolean | null;
                 sort?: "newest" | "fit" | "updated" | "name" | "status" | "country" | "source" | "priority";
                 direction?: ("asc" | "desc") | null;
                 include?: "summary" | null;
@@ -10576,6 +10615,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkedInDraftOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_open_roles_api_companies__company_id__open_roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOut"];
                 };
             };
             /** @description Validation Error */

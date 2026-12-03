@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable
 
 
 def split_person(cell: str) -> tuple[str, str]:
@@ -119,6 +120,26 @@ def collapse_repeated_name(name: str) -> str:
     ):
         return " ".join(words[:half])
     return name
+
+
+def merges_another_name(name: str, others: Iterable[str]) -> bool:
+    """Whether a name of four or more words holds, as whole consecutive words, the full name
+    (two words or more) of one of ``others``, and is more than that name with one extra word.
+
+    A search result's heading can run two people together ("Alan West Amit Abram" when
+    "Amit Abram" is also found at the company). Nothing says which one it is, so the caller
+    treats it as unconfirmed. One extra word ("Anna Maria Louise Doe" holding "Maria Louise
+    Doe") is a middle or second name, not a merge."""
+    words = [w.casefold() for w in name.split()]
+    if len(words) < 4:
+        return False
+    for other in others:
+        small = [w.casefold() for w in other.split()]
+        if len(small) < 2 or len(small) >= len(words) - 1 or small == words:
+            continue
+        if any(words[i : i + len(small)] == small for i in range(len(words) - len(small) + 1)):
+            return True
+    return False
 
 
 def split_listed_name(raw: str) -> tuple[str, str]:

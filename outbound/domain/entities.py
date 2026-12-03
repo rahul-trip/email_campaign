@@ -95,6 +95,7 @@ class Company:
     policy_decision: dict[str, Any] | None = None
     policy_skip_from: PolicyStage | None = None  # the operator skipped the country rule from here
     skip_directory: bool = False  # find emails with the vendors, not the shared directory
+    matching_roles: int | None = None  # open roles that match a job seeker; None: never read
     manual_fields: tuple[str, ...] = field(default=())
     created_at: datetime | None = None
     updated_at: datetime | None = None

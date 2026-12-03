@@ -39,7 +39,7 @@ from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import CountryRulesOverride, PlatformRole
 from outbound.pipeline import assemble
 from outbound.providers.adapters.transactional_email import LogEmail
-from outbound.providers.ports import CodeHost
+from outbound.providers.ports import CodeHost, JobBoard
 from outbound.services.activity_notices import ActivityNotifier
 from outbound.services.seed import seed_defaults
 from outbound.worker import Worker, workspace_names
@@ -99,6 +99,7 @@ def build() -> tuple[FastAPI, Worker]:
         return cast(CodeHost, world.github)  # GitHub is a fake: no network
 
     pipelines.code_host = fake_code_host
+    pipelines.job_board = lambda: cast(JobBoard, world.job_board)  # the job boards are fakes
     web_dist = Path(os.environ["E2E_WEB_DIST"]) if os.environ.get("E2E_WEB_DIST") else WEB_DIST
     outbox = LogEmail()
     # Like a real run: services are built per request for whichever workspace is asked for, so a

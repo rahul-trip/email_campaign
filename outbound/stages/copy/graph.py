@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from outbound.domain.copy_lint import LintIssue, LintReport, LintRules, lint
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import WorkspaceKind
+from outbound.domain.job_roles import role_issues, roles_for_note
 from outbound.domain.opener import borrowed_names, opening_sentence, retells, tells_own_news
 from outbound.domain.proof_page import (
     ProofPageContent,
@@ -430,6 +431,10 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                     *claim_issues(draft.body, inp.sender),
                     *claim_issues(draft.subject, inp.sender, subject=True),
                 )
+            ]
+            extra += [
+                LintIssue("open_role", why)
+                for why in role_issues(draft.body, roles_for_note(inp.research))
             ]
         if extra:
             report = LintReport((*report.issues, *extra), report.word_count, report.reading_grade)

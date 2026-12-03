@@ -34,6 +34,7 @@ from outbound.metering.metered import (
     Meter,
     MeteredCodeHost,
     MeteredFinder,
+    MeteredJobBoard,
     MeteredLeadSource,
     MeteredLlm,
     MeteredRegistry,
@@ -49,6 +50,7 @@ from outbound.providers.ports import (
     CompanyRegistry,
     EmailFinder,
     EmailVerifier,
+    JobBoard,
     LeadSource,
     LlmClient,
     Mailbox,
@@ -60,6 +62,7 @@ from outbound.providers.registry import (
     build_company_registry,
     build_company_sources,
     build_finder_chain,
+    build_job_board,
     build_llm,
     build_oauth_apps,
     build_resolver,
@@ -117,6 +120,9 @@ class Providers:
     # Backups, tried in order when ``verifier`` or ``resolver`` fails (a refused key, an outage).
     backup_verifiers: list[EmailVerifier] = field(default_factory=list)
     backup_resolvers: list[CatchAllResolver] = field(default_factory=list)
+    # A job seeker's open roles from a company's public job board (no key, no cost); None reads
+    # the roles from the careers page only.
+    job_board: JobBoard | None = None
 
 
 @dataclass(frozen=True)
@@ -174,6 +180,7 @@ def real_providers(settings: Settings) -> Providers:
             if settings.llm_extract_model
             else None,
             company_sources=build_company_sources(settings),
+            job_board=build_job_board(),
         )
     except ProviderError as error:
         raise NotConfigured(str(error)) from None
@@ -225,6 +232,7 @@ def assemble(
         else llm
     )
     registry = MeteredRegistry(providers.registry, meter) if providers.registry else None
+    job_board = MeteredJobBoard(providers.job_board, meter) if providers.job_board else None
     # The shared directory goes first and is never cached: every lookup is a ledger row, so the
     # hit rate and what it saved can be read back.
     finders = [MeteredFinder(DirectoryFinder(uow, workspace_id), meter, ttl=None)] + [
@@ -244,7 +252,7 @@ def assemble(
             )
 
     stages: list[Stage] = [
-        ResearchStage(ResearchDeps(search, reader, registry)),
+        ResearchStage(ResearchDeps(search, reader, registry, job_board)),
         GateStage(),
         ContactsStage(writer),
         EmailStage(EmailDeps(finders, verifier, resolver)),
@@ -527,6 +535,21 @@ def metered_search_or_none(container: Container, workspace_id: str) -> SearchPro
     """Tavily behind the meter, or None when no key is set (name targets then wait for you)."""
     search = search_or_none(container.settings)
     return meter_search(container, workspace_id, search) if search else None
+
+
+_job_boards: list[JobBoard] = []
+
+
+def job_board() -> JobBoard:
+    """The public job-board client, built once per process (it keeps one HTTP connection)."""
+    if not _job_boards:
+        _job_boards.append(build_job_board())
+    return _job_boards[0]
+
+
+def meter_job_board(container: Container, workspace_id: str) -> JobBoard:
+    """Job boards behind this workspace's meter (a job seeker's open roles)."""
+    return MeteredJobBoard(job_board(), build_meter(container, workspace_id))
 
 
 _code_hosts: dict[str, CodeHost] = {}

@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
+from outbound.domain.candidate import cut_clean, split_line
 from outbound.domain.domains import registrable_domain
 from outbound.domain.enums import CandidateSourceKind, EntityType, WorkspaceKind
 from outbound.domain.errors import InvalidInput
@@ -136,6 +137,16 @@ def _items(values: list[str], limit: int) -> list[str]:
         text = str(value).strip()[:ITEM_CHARS]
         if text:
             seen.setdefault(text)
+    return list(seen)[:limit]
+
+
+def _seeker_items(values: list[str], limit: int) -> list[str]:
+    """A job seeker's drafted list: lines cut at a clause or sentence, never inside a word, a
+    long line split into facts rather than lost (``domain.candidate.split_line``)."""
+    seen: dict[str, None] = {}
+    for value in values:
+        for line in split_line(str(value), ITEM_CHARS):
+            seen.setdefault(line)
     return list(seen)[:limit]
 
 
@@ -258,11 +269,11 @@ class SetupDrafts:
 
         fields: dict[str, Any] = {}
         for key, limit in _SEEKER_TEXT.items():
-            value = str(getattr(reply, key)).strip()[:limit]
+            value = cut_clean(str(getattr(reply, key)).strip(), limit)
             if value:
                 fields[key] = value
         for key, limit in _SEEKER_LISTS.items():
-            items = _items(getattr(reply, key), limit)
+            items = _seeker_items(getattr(reply, key), limit)
             if items:
                 fields[key] = items
         years = _years(reply.years)

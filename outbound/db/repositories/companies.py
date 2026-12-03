@@ -56,6 +56,7 @@ EDITABLE_FIELDS = frozenset(
         "email_pattern",
         "research",
         "research_answers",
+        "matching_roles",
         "policy_decision",
         "policy_skip_from",
         "next_action_at",
@@ -275,6 +276,7 @@ class CompanyRepository(ScopedRepository):
         bucket: Bucket | None = None,
         plan: str | None = None,
         plan_due: bool | None = None,
+        matching_roles: bool | None = None,
         sort: str = "newest",
         direction: str | None = None,
         limit: int = 50,
@@ -300,6 +302,8 @@ class CompanyRepository(ScopedRepository):
                 due = LeadPlanRow.until <= (now or utcnow())
                 planned = planned.where(due if plan_due else ~due | LeadPlanRow.until.is_(None))
             filters.append(planned.exists())
+        if matching_roles:  # a job seeker's companies with at least one matching open role
+            filters.append(CompanyRow.matching_roles > 0)
         if min_fit is not None:
             filters.append(CompanyRow.fit_score >= min_fit)
         if hot is not None:

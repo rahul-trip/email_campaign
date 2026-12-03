@@ -332,3 +332,28 @@ def test_ai_credits_convert_old_settings_and_grants_but_not_past_calls(fresh_url
         assert loaded(back) == {"budget_per_prospect_micro_usd": 500_000}
     finally:
         engine.dispose()
+
+
+def test_matching_roles_is_a_nullable_column_that_downgrade_takes_away_again(
+    fresh_url: str,
+) -> None:
+    """Migration 0047: ``companies.matching_roles`` is nullable with no default, so code from
+    before it keeps working, and a company that existed before has NULL (never read)."""
+
+    def columns() -> dict[str, bool]:
+        engine = create_engine(fresh_url)
+        try:
+            return {
+                c["name"]: bool(c["nullable"]) for c in inspect(engine).get_columns("companies")
+            }
+        finally:
+            engine.dispose()
+
+    migrate.upgrade(fresh_url, "0046")
+    assert "matching_roles" not in columns()
+    migrate.upgrade(fresh_url)
+    assert columns()["matching_roles"] is True
+    migrate.downgrade(fresh_url, "0046")
+    assert "matching_roles" not in columns()
+    migrate.upgrade(fresh_url)
+    assert columns()["matching_roles"] is True

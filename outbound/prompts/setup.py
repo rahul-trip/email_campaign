@@ -45,6 +45,11 @@ under their name. So:
 - "years" is the number of years of work experience only if the sources state it or its dates
   make it plain; otherwise null.
 - Achievements are things the sources themselves show (a result, a project, a number).
+- One achievement per line, each with ONE proof (a number or a public record), at most about
+  160 characters, a complete thought: never a line that stops mid-phrase. Two proofs are two
+  lines. Keep a count in the source's own words and scope ("32 merged PRs in projects A and B"):
+  say what it covers, never add counts together and never widen or move a count to another
+  project or employer.
 - Never infer where they live, their nationality, languages, work permit, age or gender from
   their name, school, employer or the language of the text. "location" only when a source states
   where they live; the narrative and every other field never say where the person is unless a
@@ -61,7 +66,7 @@ Return one JSON object and nothing else:
 "location": "<where they live now (city and country), only if a source states it, or empty>",
 "narrative": "<three to five sentences: who they are, what they do best, what they look for>",
 "value_propositions": ["<a strength, one short line each, at most 6>"],
-"case_studies": ["<an achievement a source shows, at most 6>"],
+"case_studies": ["<one achievement a source shows, with its one proof, at most 6>"],
 "technologies": ["<skills and tools the sources name, at most 8>"],
 "target_verticals": ["<industries they have worked in or want, at most 8>"],
 "roles_sought": ["<job titles a source says they want, at most 10>"],

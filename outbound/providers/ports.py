@@ -19,6 +19,8 @@ from typing import Protocol
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from outbound.domain.job_boards import BoardRef
+
 
 class _Model(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -237,6 +239,29 @@ class CodeHost(Protocol):
     def profile(self, username: str) -> CodeProfile | None:
         """The public profile and up to 30 recently pushed non-fork repositories, or ``None``
         when there is no such user."""
+        ...
+
+
+# --------------------------------------------------------------------------- job board
+
+
+class JobPosting(_Model):
+    """One open role as a public job board lists it (title and where, never the posting text)."""
+
+    title: str
+    place: str = ""
+    remote: str = "unknown"  # "yes", "no" or "unknown"
+    team: str = ""
+    published: str = ""  # YYYY-MM-DD, or empty
+    url: str = ""
+
+
+class JobBoard(Protocol):
+    name: str
+
+    def postings(self, board: BoardRef) -> list[JobPosting]:
+        """The board's listed open roles (at most a thousand). A board that does not exist or
+        cannot be read is a ``ProviderError``; a board with no open roles is an empty list."""
         ...
 
 

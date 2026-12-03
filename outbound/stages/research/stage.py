@@ -14,7 +14,9 @@ from outbound.domain.enums import (
     ContactStatus,
     LeadChargePart,
     LegalEntityType,
+    WorkspaceKind,
 )
+from outbound.domain.job_roles import Wish
 from outbound.domain.names import display_name, same_person
 from outbound.domain.placement import Placement
 from outbound.domain.policies import OPERATOR_CHOSEN
@@ -63,6 +65,9 @@ class ResearchStage:
                 else None,
                 operator_chosen=company.source in OPERATOR_CHOSEN,
                 kind=ctx.workspace.kind,
+                wish=Wish.from_profile(ctx.workspace.sender_profile)
+                if ctx.workspace.kind is WorkspaceKind.JOB_SEEKER
+                else Wish(),
             ),
         )
 
@@ -72,6 +77,8 @@ class ResearchStage:
             "fit_score": output.fit_score,
             "fit_reason": output.fit_reason,
         }
+        if output.matching_roles is not None:  # a job seeker's open roles were read
+            updates["matching_roles"] = output.matching_roles
         # The name the company's own site uses. A name you typed is kept (manual_fields), and a
         # discovered lead arrives with none, or with an article's headline from older runs.
         if output.company_name and output.company_name != company.name:

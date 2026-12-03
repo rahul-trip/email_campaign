@@ -282,6 +282,9 @@ class CompanyOut(Out):
     # A LinkedIn message is written (or sent) for someone here, so a stopped lead still has a way
     # in. Filled by the routes that list leads and open one; false elsewhere.
     has_linkedin: bool = False
+    # A job seeker's open roles that match what they look for (0: read, none match). Left out
+    # when the roles were never read, so a seller's answers are what they were.
+    matching_roles: int | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @field_validator("last_error")
     @classmethod
@@ -671,6 +674,14 @@ class ProofPageEditIn(In):
     row_version: int | None = None
 
 
+class BestRoleOut(Out):
+    """The open role that best matches the person, for the line above a note."""
+
+    title: str
+    place: str
+    url: str
+
+
 class ReviewItemOut(Out):
     message: MessageOut
     company: CompanyOut
@@ -684,6 +695,8 @@ class ReviewItemOut(Out):
     proof_page_reason: (
         Literal["no_https", "nothing_to_show", "not_supported", "failed_check", "removed"] | None
     ) = Field(default=None, exclude_if=lambda v: v is None)
+    # A job seeker's best matching open role at this company; left out when there is none.
+    best_role: BestRoleOut | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class HistoryOut(Out):

@@ -16,6 +16,7 @@ from typing import Any
 
 from outbound.domain.brief import Brief
 from outbound.domain.entities import Campaign
+from outbound.domain.job_roles import roles_for_note
 from outbound.domain.linkedin import MESSAGE_WORDS, NOTE_MAX_CHARS
 from outbound.prompts.copy import _dated, _list
 from outbound.prompts.fence import UNTRUSTED_RULE, untrusted_text
@@ -351,7 +352,13 @@ text only>"}}, ...],
 "answers": {{"<question exactly as asked>": "<short answer, or empty string>"}},
 "hiring": "<which engineering roles the careers text or search results show are open, or
 empty>",
-"tech": ["<technology or tool the company is shown to use>", ...]}}
+"tech": ["<technology or tool the company is shown to use>", ...],
+"roles": [{{"title": "<a role exactly as the careers text titles it>", "place": "<where, as
+written, or empty>", "remote": "yes|no|unknown"}}, ...]}}
+- "roles": every open engineering or technical role the PAGES (not the search results) list, at
+  most 20, each title copied exactly as the page writes it; "remote" is "yes" or "no" only when
+  the page says so for that role, else "unknown". A role the pages do not list is never given.
+  An empty list is a good answer.
 - "company": only results that are about THIS company (it is named, or clearly the subject).
   Leave out results that merely mention it in a list, and anything that is a press-release
   boilerplate, a stock price or a directory listing. Every one that qualifies, best first.
@@ -414,6 +421,11 @@ the rule names. If the words deny it ("we do not hire out developers and we do n
 consultancy", "no longer"), the evidence is against the rule: answer "not_met", or "unknown" if it
 says nothing clear. Never answer "met" on a sentence that says the opposite of the rule.
 
+Open roles the company lists (under "What research found") are real postings: use them as
+evidence, for example that it hires engineers, and whether remotely. A company with no open role
+listed is never ruled out by that: answer "unknown" for a signal and never "met" for a
+disqualifier on the strength of an empty list.
+
 Return: {{"criteria": [{{"id": "<M1, S1, D1...>", "verdict": "met|not_met|unknown",
 "evidence": "<the words that show it, empty when unknown>",
 "source": "<the URL the evidence is from, if the research gives one, else empty>"}}, ...],
@@ -465,6 +477,19 @@ SEEKER_STYLE_EXAMPLES_NOTE = (
 )
 
 
+def _open_roles(research: Mapping[str, Any]) -> str:
+    """The open roles that suit the engineer (at most three), when this company's were read."""
+    shown = roles_for_note(research)
+    if shown is None:
+        return ""
+    if not shown:
+        return "\nOpen roles that match the engineer: none listed."
+    lines = "\n".join(
+        f"- {r.get('title', '')}" + (f" ({r['place']})" if r.get("place") else "") for r in shown
+    )
+    return f"\nOpen roles that match the engineer (the ONLY roles that may be named):\n{lines}"
+
+
 def seeker_notes(research: Mapping[str, Any]) -> str:
     """What research found about the employer, as the writer and the checker read it (fenced)."""
     tech = research.get("tech") or []
@@ -477,7 +502,7 @@ def seeker_notes(research: Mapping[str, Any]) -> str:
         f"From their own site (not news):\n{_list(research.get('news', []))}\n"
         f"Hook ideas from their site:\n{_list(research.get('hooks', []))}\n"
         f"Hiring: {research.get('hiring', '')}\n"
-        f"Technology they use: {', '.join(map(str, tech))}"
+        f"Technology they use: {', '.join(map(str, tech))}" + _open_roles(research)
     )
 
 
@@ -496,7 +521,10 @@ body: the paragraphs only, with a blank line between them. Do not write a greeti
 signature or footer: a program adds those.
 
 How to write the body
-1. Open with ONE true, specific thing about what THEY build: from "From their own site",
+1. Open with ONE true, specific thing about what THEY build that the sender's work connects to
+   (a problem they take on, a choice they made, a kind of user they serve), not their product
+   description read back to them: never an opening that only lists what the product does or
+   its features. Take it from "From their own site",
    "Products", "Hook ideas" or the news. State it as a plain fact, the way their pages say it,
    in your own words. A fact is not an opinion: no verdict on the product, no claim about what it
    is good for or what others do with it, no "is a neat way to". If you open with recent news
@@ -505,7 +533,13 @@ How to write the body
 2. Then the sender's closest ONE or TWO pieces of work, from "What the sender has done" and the
    sender facts only, stated plainly, with a clause on how they relate to what the company
    builds. Concrete things beat a list. No sentence whose only job is to say why it matters: the
-   reader can tell.
+   reader can tell. Among work that is close to what the company does, prefer the one with a
+   number or a public record the reader can check (merged pull requests, users, a measured
+   result). Use that count with exactly the scope the profile gives ("14 merged PRs in X"):
+   never wider ("14 PRs" for all their work), never moved to another project or employer, never
+   added to another count. At most two pieces of work and one or two numbers in all, no lists.
+   Relevance comes first: a big number about work unrelated to what the company builds is not
+   used.
 3. Say where the sender is only from "Where they live now", never from where they want to work,
    and the overlap hours or the notice period only when the sender facts give them. Say the
    years of experience only when they are given and it helps. If "Where they live now" is not
@@ -517,6 +551,11 @@ How to write the body
    question they can answer in a line, about whether the company is hiring for that kind of work
    or whether a short call would make sense. Word the sentence and the question your own way, so
    that notes do not all end alike. Exactly one question mark in the whole note.
+
+5. "Open roles that match the engineer" in the research notes, when it lists some: you may name
+   ONE of them, exactly as titled, as a role you saw open. Never name a role as open that is not
+   in that list, never reword its title, and never say a role is open when the list says none.
+   When none is listed, ask as above, without naming any role.
 
 Never
 - flattery ("impressive", "admire", "love what you are doing") or "passionate";
@@ -567,6 +606,20 @@ number in the research notes? Is there any invented metric
 or employer, any criticism of their product? Does the note open with one true thing about what
 THEY build, stated correctly? The "Opened with" line says which item the writer used. An
 opening about another company is a problem.
+
+open_role: if the note names a role as open at the company, is it exactly one of those under
+"Open roles that match the engineer" in the research notes? A role named as open that is not
+in that list (or any open role when the list says none) is a problem: grounded is false.
+
+work_claims: does the note use a number about the sender's work (merged pull requests, users,
+a result)? Its count and its scope must be exactly what the profile line gives: "14 merged PRs
+in X" may not become "14 PRs", be moved to another project, or be added to another count. A
+count that is wider, moved or summed is a problem: grounded is false, naming the phrase. More
+than two pieces of work or two numbers, or a list of work, is a problem too.
+
+opening: does the opening say something specific about the company that the sender's work
+connects to? An opening that only restates the company's product description or lists its
+features is a problem: grounded is false, naming the phrase.
 
 wants_role: does the note say plainly that the sender is looking for a role, and which kind?
 It does not if it only asks a question (about a call, say) without saying so. Is the kind of

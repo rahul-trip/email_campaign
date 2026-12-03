@@ -22,6 +22,7 @@ from typing import Any
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import CallOutcome
+from outbound.domain.job_boards import BoardRef
 from outbound.logging import get_logger
 from outbound.metering.budget import PLATFORM_CAP, BudgetPolicy, check_budget, next_month
 from outbound.providers.errors import BudgetExceeded, ProviderError, VendorLimitReached
@@ -34,6 +35,8 @@ from outbound.providers.ports import (
     EmailFinder,
     EmailVerifier,
     FinderResult,
+    JobBoard,
+    JobPosting,
     LeadSource,
     LlmClient,
     LlmResult,
@@ -56,6 +59,7 @@ VERIFIER_TTL = timedelta(days=90)
 RESOLVER_TTL = timedelta(days=90)
 SEARCH_TTL = timedelta(days=30)
 CODE_HOST_TTL = timedelta(days=1)
+JOB_BOARD_TTL = timedelta(hours=6)  # open roles change daily; a re-check asks fresh
 NEWS_TTL = timedelta(days=7)  # "recent" must stay recent when a lead is researched again
 
 log = get_logger(__name__)
@@ -573,6 +577,30 @@ class MeteredCodeHost:
             ttl=self._ttl,
             asked=_quote(username),
             got=lambda p: f"{len(p.repos)} repositories" if p else "no such user",
+        )
+
+
+class MeteredJobBoard:
+    """A company's open roles from a public job board, cached for six hours (a re-check made
+    inside ``call_scope(fresh=True)`` asks again). Free, but on the ledger."""
+
+    def __init__(self, inner: JobBoard, meter: Meter, *, ttl: timedelta = JOB_BOARD_TTL) -> None:
+        self._inner = inner
+        self._meter = meter
+        self._ttl = ttl
+        self.name = inner.name
+
+    def postings(self, board: BoardRef) -> list[JobPosting]:
+        return self._meter.call(
+            provider=self.name,
+            operation="postings",
+            request={"vendor": board.vendor, "board": board.name, "eu": board.eu},
+            run=lambda: self._inner.postings(board),
+            encode=lambda found: {"items": [p.model_dump(mode="json") for p in found]},
+            decode=lambda stored: [JobPosting.model_validate(i) for i in stored["items"]],
+            ttl=self._ttl,
+            asked=_quote(f"{board.vendor}: {board.name}"),
+            got=lambda found: f"{len(found)} open roles",
         )
 
 

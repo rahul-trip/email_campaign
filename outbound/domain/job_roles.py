@@ -1,0 +1,341 @@
+"""A company's open roles, matched against what a job seeker looks for (no I/O).
+
+Research keeps a list of real open roles (from the company's public job board, else read off
+its careers page) so the fit can be judged from them and a note may name one. Everything here is
+plain code with tests:
+
+- ``matches`` decides whether one title suits the person: by the words of the roles they look
+  for, else the words of what they want, else a skill in the title; a sales, marketing,
+  recruiting or customer-side title never suits an engineer;
+- ``build_roles`` turns what a feed gave into the stored list: matches first, at most
+  ``MAX_ROLES``, links only on https and on the board's host or the company's own domain;
+- ``page_roles`` keeps a model's reading of a careers page only for titles the page really has;
+- ``role_issues`` finds a note that names an open role the list does not hold.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from typing import Any
+from urllib.parse import urlsplit
+
+from outbound.domain.domains import registrable_domain
+from outbound.domain.ranking import is_commercial, is_hiring_role, normalise_title
+
+MAX_ROLES = 50
+MAX_NOTE_ROLES = 3  # what the note's writer is shown
+MIN_AGAIN_SECONDS = 600  # a re-read within ten minutes of the last is refused
+REMOTE = ("yes", "no", "unknown")
+
+_SPELLINGS = (
+    (re.compile(r"\bfront end\b"), "frontend"),
+    (re.compile(r"\bback end\b"), "backend"),
+    (re.compile(r"\bfull stack\b"), "fullstack"),
+    (re.compile(r"\bdev ops\b"), "devops"),
+    (re.compile(r"\bsite reliability\b"), "sre"),
+    (re.compile(r"\bmachine learning\b"), "ml"),
+)
+# Words that say a title is an engineering one.
+_ENGINEERING = frozenset(
+    [
+        "engineer",
+        "engineers",
+        "engineering",
+        "developer",
+        "developers",
+        "programmer",
+        "sre",
+        "swe",
+        "devops",
+        "architect",
+        "scientist",
+    ]
+)
+# Words that carry no kind of work: seniority, joining words and the engineering nouns above.
+_GENERIC = _ENGINEERING | frozenset(
+    [
+        "senior",
+        "sr",
+        "staff",
+        "principal",
+        "junior",
+        "jr",
+        "lead",
+        "i",
+        "ii",
+        "iii",
+        "iv",
+        "the",
+        "of",
+        "and",
+        "for",
+        "a",
+        "an",
+        "in",
+        "at",
+        "to",
+        "with",
+        "&",
+        "software",
+        "remote",
+    ]
+)
+
+
+def _canon(text: str) -> str:
+    out = normalise_title(text)
+    for pattern, spelling in _SPELLINGS:
+        out = pattern.sub(spelling, out)
+    return out
+
+
+def _stem(word: str) -> str:
+    return word[:-1] if len(word) > 3 and word.endswith("s") else word
+
+
+def _words(text: str) -> set[str]:
+    return {_stem(w) for w in _canon(text).split()}
+
+
+def _distinct(text: str) -> set[str]:
+    return {w for w in _words(text) if w not in _GENERIC and w not in {_stem(g) for g in _GENERIC}}
+
+
+def _is_engineering(words: set[str]) -> bool:
+    return bool(words & {_stem(w) for w in _ENGINEERING})
+
+
+@dataclass(frozen=True)
+class Wish:
+    """What a job seeker looks for: roles, the words of what they want, and their skills."""
+
+    roles: tuple[str, ...] = ()
+    themes: tuple[str, ...] = ()
+    skills: tuple[str, ...] = ()
+
+    @classmethod
+    def from_profile(cls, profile: Mapping[str, Any]) -> Wish:
+        def items(value: Any) -> tuple[str, ...]:
+            if isinstance(value, str):
+                parts: Iterable[Any] = re.split(r"[;,\n]", value)
+            elif isinstance(value, (list, tuple)):
+                parts = value
+            else:
+                return ()
+            return tuple(t for p in parts if (t := " ".join(str(p).split())))[:30]
+
+        return cls(
+            roles=items(profile.get("roles_sought")),
+            themes=items(profile.get("mission")),
+            skills=items(profile.get("technologies")),
+        )
+
+
+def match_strength(title: str, wish: Wish) -> int:
+    """0 for no match, else 3 (a role they look for), 2 (what they want) or 1 (a skill)."""
+    if is_commercial(title) or is_hiring_role(normalise_title(title)):
+        return 0
+    words = _words(title)
+    engineering = _is_engineering(words)
+    for role in wish.roles:
+        distinct = _distinct(role)
+        if distinct and distinct <= words:
+            return 3
+        if not distinct and engineering and _is_engineering(_words(role)):
+            return 3
+    if engineering:
+        themed = {w for text in wish.themes for w in _distinct(text) if len(w) >= 4}
+        if themed & words:
+            return 2
+    canon = f" {_canon(title)} "
+    for skill in wish.skills:
+        tool = _canon(skill)
+        if engineering and len(tool) >= 2 and f" {tool} " in canon:
+            return 1
+    return 0
+
+
+def matches(title: str, wish: Wish) -> bool:
+    return match_strength(title, wish) > 0
+
+
+@dataclass(frozen=True)
+class Posting:
+    """One open role as a feed gives it (before matching)."""
+
+    title: str
+    place: str = ""
+    remote: str = "unknown"
+    team: str = ""
+    published: str = ""
+    url: str = ""
+
+
+def _clean(text: object, limit: int) -> str:
+    return " ".join(str(text or "").split())[:limit]
+
+
+def iso_date(value: object) -> str:
+    """YYYY-MM-DD from an ISO date or time, else an empty string."""
+    text = str(value or "").strip()[:10]
+    try:
+        return date.fromisoformat(text).isoformat()
+    except ValueError:
+        return ""
+
+
+def safe_url(url: str, hosts: Iterable[str], company_domain: str) -> str:
+    """The link only if it is https and on one of ``hosts`` or the company's own domain."""
+    try:
+        parts = urlsplit(url.strip())
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return ""
+    if parts.scheme != "https" or not host or parts.username or parts.password:
+        return ""
+    own = registrable_domain(company_domain)
+    if host in {h.lower() for h in hosts} or (own and registrable_domain(host) == own):
+        return url.strip()[:500]
+    return ""
+
+
+def build_roles(
+    postings: Sequence[Posting],
+    wish: Wish,
+    *,
+    source: str,
+    hosts: Iterable[str],
+    company_domain: str,
+) -> list[dict[str, Any]]:
+    """The stored list: matches first (the strongest first, a feed's order within a strength),
+    at most ``MAX_ROLES``. A title is kept once per place."""
+    rows: list[tuple[int, dict[str, Any]]] = []
+    seen: set[tuple[str, str]] = set()
+    for posting in postings:
+        title = _clean(posting.title, 200)
+        place = _clean(posting.place, 120)
+        key = (title.casefold(), place.casefold())
+        if not title or key in seen:
+            continue
+        seen.add(key)
+        strength = match_strength(title, wish)
+        rows.append(
+            (
+                strength,
+                {
+                    "title": title,
+                    "place": place,
+                    "remote": posting.remote if posting.remote in REMOTE else "unknown",
+                    "team": _clean(posting.team, 100),
+                    "published": iso_date(posting.published),
+                    "url": safe_url(posting.url, hosts, company_domain),
+                    "source": source,
+                    "match": strength > 0,
+                },
+            )
+        )
+    rows.sort(key=lambda r: -r[0])  # stable: the feed's order within a strength
+    return [row for _, row in rows[:MAX_ROLES]]
+
+
+def page_roles(
+    claimed: Iterable[Mapping[str, Any]],
+    pages: Mapping[str, str],
+    wish: Wish,
+    company_domain: str,
+) -> list[dict[str, Any]]:
+    """Roles a model read off the careers text, kept only when the title really occurs in a
+    page's text (so a made-up role is dropped). The link is the page it was found on."""
+    flat = {url: _clean(text, 200_000).casefold() for url, text in pages.items()}
+    postings: list[Posting] = []
+    for item in claimed:
+        title = _clean(item.get("title"), 200)
+        if len(title) < 3:
+            continue
+        found = next((u for u, text in flat.items() if title.casefold() in text), None)
+        if found is None:
+            continue
+        remote = str(item.get("remote") or "unknown").lower()
+        postings.append(
+            Posting(
+                title,
+                _clean(item.get("place"), 120),
+                remote if remote in REMOTE else "unknown",
+                url=found,
+            )
+        )
+    host = urlsplit(company_domain if "//" in company_domain else f"//{company_domain}").hostname
+    return build_roles(
+        postings, wish, source="page", hosts=[host or company_domain], company_domain=company_domain
+    )
+
+
+def matching(roles: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    return [r for r in roles if r.get("match")]
+
+
+def roles_for_note(research: Mapping[str, Any]) -> list[Mapping[str, Any]] | None:
+    """The matching roles a note's writer is shown (at most three), or None when this company's
+    roles were never read (a seller's, or an older lead)."""
+    roles = research.get("open_roles")
+    if not isinstance(roles, list):
+        return None
+    return matching([r for r in roles if isinstance(r, Mapping)])[:MAX_NOTE_ROLES]
+
+
+def best_role(research: Mapping[str, Any] | None) -> dict[str, str] | None:
+    """The first matching role as {title, place, url}, for the Review screen."""
+    shown = roles_for_note(research or {})
+    if not shown:
+        return None
+    first = shown[0]
+    return {
+        "title": str(first.get("title") or ""),
+        "place": str(first.get("place") or ""),
+        "url": str(first.get("url") or ""),
+    }
+
+
+def roles_evidence(research_roles: object, limit: int = 15) -> str:
+    """The roles as the fit judgement reads them: one line each, matches first."""
+    if not isinstance(research_roles, list):
+        return ""
+    lines = []
+    for role in research_roles[:limit]:
+        if not isinstance(role, Mapping):
+            continue
+        place = role.get("place") or "place not given"
+        remote = role.get("remote") or "unknown"
+        mark = "suits the person" if role.get("match") else "does not obviously suit"
+        lines.append(f"- {role.get('title', '')} ({place}; remote: {remote}; {mark})")
+    return "\n".join(lines)
+
+
+# A note that calls a role open: "your open Staff Backend role", "the advertised X position".
+_NAMED = re.compile(
+    r"\b(?:open|advertised|listed|posted|vacant)\s+(?P<a>[A-Z][\w/&+.#-]*(?:\s+[\w/&+.#-]+){0,5}?)"
+    r"\s+(?:role|position|opening|vacancy|job)\b"
+    r"|\byour\s+(?P<b>[A-Z][\w/&+.#-]*(?:\s+[\w/&+.#-]+){0,5}?)\s+(?:role|position|opening|vacancy)\b"
+)
+
+
+def role_issues(body: str, roles: Sequence[Mapping[str, Any]] | None) -> list[str]:
+    """Plain sentences for each open role the note names that is not in ``roles`` (the matching
+    roles it was shown). ``roles`` None means the roles were never read: nothing is checked."""
+    if roles is None:
+        return []
+    shown = [_words(str(r.get("title") or "")) for r in roles]
+    problems: list[str] = []
+    for found in _NAMED.finditer(body):
+        named = (found.group("a") or found.group("b") or "").strip()
+        words = _words(named)
+        if not words or any(words <= title for title in shown):
+            continue
+        problems.append(
+            f'The note names "{named}" as an open role, but that is not in the open roles list. '
+            "Name only a listed role, exactly as titled, or none."
+        )
+    return problems

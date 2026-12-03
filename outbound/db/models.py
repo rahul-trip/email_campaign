@@ -469,6 +469,8 @@ class CompanyRow(Mutable, Base):
     )
     # Find emails with the vendors, not the shared directory (6g; needs `directory_bypass`).
     skip_directory: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # A job seeker's open roles that match what they look for; NULL: never read (a seller's).
+    matching_roles: Mapped[int | None] = mapped_column(Integer)
     manual_fields: Mapped[list[str]] = mapped_column(Json, default=list)
     row_version: Mapped[int] = mapped_column(Integer, default=1)
 

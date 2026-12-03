@@ -26,7 +26,7 @@ from outbound.domain.entitlements import AccessLevel
 from outbound.domain.enums import PlatformRole, WorkspaceStatus
 from outbound.domain.permissions import READ, Permission, Principal, can
 from outbound.logging import bind, get_logger
-from outbound.providers.ports import CodeHost, LlmClient, SearchProvider
+from outbound.providers.ports import CodeHost, JobBoard, LlmClient, SearchProvider
 from outbound.providers.registry import build_oauth_apps
 from outbound.services.autodiscovery import AutoDiscovery
 from outbound.services.candidate import CandidateProfile
@@ -38,6 +38,7 @@ from outbound.services.intake import IntakeService
 from outbound.services.leads import LeadService
 from outbound.services.linkedin import LinkedInService
 from outbound.services.mailboxes import MailboxService
+from outbound.services.open_roles import OpenRoles
 from outbound.services.people import PeopleSearch
 from outbound.services.privacy import PrivacyService
 from outbound.services.quota import QuotaService
@@ -81,6 +82,7 @@ class Services:
     directory: LeadDirectory
     discovery: AutoDiscovery
     engine: EngineService
+    open_roles: OpenRoles
 
 
 def build_services(
@@ -91,6 +93,7 @@ def build_services(
     mailboxes: Mailboxes | None = None,
     writer: LlmClient | None = None,
     code_host: CodeHost | None = None,
+    job_board: JobBoard | None = None,
     settings_service: SettingsService | None = None,
     actor: str = OPERATOR,
     read_only: bool = False,
@@ -130,6 +133,7 @@ def build_services(
         directory=LeadDirectory(uow, workspace_id),
         discovery=AutoDiscovery(uow, workspace_id, RunService(uow, workspace_id)),
         engine=EngineService(uow, workspace_id),
+        open_roles=OpenRoles(uow, workspace_id, job_board),
         mailboxes=MailboxService(
             uow, container.identity, workspace_id,
             apps=build_oauth_apps(container.settings), base_url=container.settings.app_base_url,
@@ -161,7 +165,13 @@ class ServicesFactory:
     def for_tenant(
         self, workspace_id: str, *, actor: str = OPERATOR, read_only: bool = False
     ) -> Services:
-        from outbound.pipeline import mailboxes_for, meter_code_host, meter_search, meter_writer
+        from outbound.pipeline import (
+            mailboxes_for,
+            meter_code_host,
+            meter_job_board,
+            meter_search,
+            meter_writer,
+        )
 
         container = self.container
         search, writer = self.live() if self.live else (self.search, self.writer)
@@ -172,6 +182,7 @@ class ServicesFactory:
             mailboxes=mailboxes_for(container, workspace_id),
             writer=meter_writer(container, workspace_id, writer) if writer else None,
             code_host=meter_code_host(container, workspace_id),
+            job_board=meter_job_board(container, workspace_id),
             actor=actor,
             read_only=read_only,
         )

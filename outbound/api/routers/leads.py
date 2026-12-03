@@ -90,6 +90,7 @@ def companies(
     plan: Literal["any", "approve", "linkedin", "add_person", "retry", "wait", "skip"]
     | None = None,
     plan_due: bool | None = None,
+    matching_roles: bool | None = None,
     sort: Literal[
         "newest", "fit", "updated", "name", "status", "country", "source", "priority"
     ] = "newest",
@@ -111,6 +112,7 @@ def companies(
         bucket=bucket,
         plan=plan,
         plan_due=plan_due,
+        matching_roles=matching_roles,
         sort=sort,
         direction=direction,
         limit=limit,
@@ -207,6 +209,17 @@ def release_hold(
 )
 def research_again(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
     return CompanyOut.model_validate(svc.leads.research_again(company_id))
+
+
+@router.post(
+    "/companies/{company_id}/open-roles",
+    response_model=CompanyOut,
+    dependencies=[Depends(require(P.LEADS_WRITE))],
+)
+def read_open_roles(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
+    """Read a job seeker's company's open roles again now, from the job board research found
+    (refused within ten minutes of the last read). A seller's company is "not found"."""
+    return CompanyOut.model_validate(svc.open_roles.refresh(company_id))
 
 
 @router.post(

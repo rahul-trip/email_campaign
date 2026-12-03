@@ -28,6 +28,7 @@ from outbound.providers.adapters.generect import GenerectFinder
 from outbound.providers.adapters.github import GitHub
 from outbound.providers.adapters.hunter import HunterFinder, HunterVerifier
 from outbound.providers.adapters.icypeas import IcypeasFinder
+from outbound.providers.adapters.jobboards import JobBoards
 from outbound.providers.adapters.llm import OpenAiCompatibleLlm
 from outbound.providers.adapters.millionverifier import MillionVerifierVerifier
 from outbound.providers.adapters.myemailverifier import MyEmailVerifierVerifier
@@ -47,6 +48,7 @@ from outbound.providers.ports import (
     CompanyRegistry,
     EmailFinder,
     EmailVerifier,
+    JobBoard,
     LeadSource,
     LlmClient,
     SearchProvider,
@@ -300,6 +302,11 @@ def build_company_sources(
 def build_code_host(settings: Settings, client: httpx.Client | None = None) -> CodeHost:
     """GitHub's public API. It works without a key; ``GITHUB_TOKEN`` only raises its limit."""
     return GitHub(_key(settings.github_token), client=client)
+
+
+def build_job_board(client: httpx.Client | None = None) -> JobBoard:
+    """The public Ashby, Greenhouse and Lever feeds: no key, no cost."""
+    return JobBoards(client=client)
 
 
 def build_oauth_apps(settings: Settings) -> dict[MailboxGateway, OAuthApp]:

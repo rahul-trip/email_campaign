@@ -21,6 +21,7 @@ from outbound.api.schemas import (
     RevisionOut,
     SkipOut,
 )
+from outbound.domain.job_roles import best_role
 from outbound.domain.permissions import Permission as P
 from outbound.services.review import QueueItem
 
@@ -54,6 +55,7 @@ def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
         skips=[SkipOut.model_validate(s) for s in item.skips],
         proof_page=page_out(item.proof_page, item.proof_address),
         proof_page_reason=_page_reason(item),
+        best_role=best_role(item.company.research),
     )
 
 
