@@ -9063,6 +9063,18 @@
             ],
             "title": "Legal Name"
           },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
           "mission": {
             "anyOf": [
               {

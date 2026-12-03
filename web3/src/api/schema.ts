@@ -6576,6 +6576,8 @@ export interface components {
             industry?: string | null;
             /** Legal Name */
             legal_name?: string | null;
+            /** Location */
+            location?: string | null;
             /** Mission */
             mission?: string | null;
             /** Narrative */
