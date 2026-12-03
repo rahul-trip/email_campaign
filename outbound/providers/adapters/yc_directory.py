@@ -144,12 +144,23 @@ def _newest(company: dict[str, Any]) -> tuple[int, int]:
     return (-year, -season)
 
 
+_NCR = ("new delhi", "gurugram", "gurgaon", "noida", "faridabad", "ghaziabad")
+_INDIA = ("bengaluru", "bangalore", "mumbai", "bombay", "delhi", *_NCR, "hyderabad", "pune",
+          "chennai")  # fmt: skip
 # What a brief may call a place, and what the directory calls it.
 _PLACE_NAMES = {
     "uk": ("united kingdom",), "gb": ("united kingdom",), "great britain": ("united kingdom",),
     "britain": ("united kingdom",), "england": ("united kingdom",),
     "us": ("united states",), "usa": ("united states",), "u.s.": ("united states",),
     "america": ("united states",), "eu": ("europe",),
+    # India, by its main start-up cities as well, in either spelling, so a company the
+    # directory places only in "Gurugram, HR" still counts for an India brief.
+    "india": _INDIA, "bharat": ("india", *_INDIA),
+    "bengaluru": ("bangalore",), "bangalore": ("bengaluru",),
+    "gurugram": ("gurgaon",), "gurgaon": ("gurugram",), "bombay": ("mumbai",),
+    "mumbai": ("bombay",), "madras": ("chennai",),
+    "delhi": _NCR, "new delhi": _NCR, "ncr": ("delhi", *_NCR), "delhi ncr": ("delhi", *_NCR),
+    "delhi-ncr": ("delhi", *_NCR),
 }  # fmt: skip
 
 

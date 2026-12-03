@@ -1,0 +1,101 @@
+{
+  "data": [
+    {
+      "id": "r-0c1d2e3f",
+      "url": "/deals/r-0c1d2e3f",
+      "date": "2026-11-20",
+      "stage": "Seed",
+      "rawRoundType": "Seed",
+      "amountEur": 2500000,
+      "amountEurStored": 2500000,
+      "amountNative": 2500000,
+      "currency": "EUR",
+      "fx": {"rate": 1, "asOf": "2026-11-20", "source": "ECB"},
+      "company": {
+        "id": "a1b2c3d4-0000-4000-8000-000000000001",
+        "name": "Gridwise",
+        "country": "Germany",
+        "city": "Berlin",
+        "founded": 2023,
+        "sectors": ["Energy", "AI"]
+      },
+      "investors": ["Example Ventures", "Second Fund"],
+      "source": {"domain": "tech.eu", "tier": "own"},
+      "confidence": "high"
+    },
+    {
+      "id": "r-1d2e3f40",
+      "url": "/deals/r-1d2e3f40",
+      "date": "2026-10-02",
+      "stage": "Series A",
+      "rawRoundType": "Series A",
+      "amountEur": 12000000,
+      "amountEurStored": 12000000,
+      "amountNative": 10000000,
+      "currency": "GBP",
+      "fx": {"rate": 1.2, "asOf": "2026-10-02", "source": "ECB"},
+      "company": {
+        "id": "a1b2c3d4-0000-4000-8000-000000000002",
+        "name": "Voltcast",
+        "country": "UK",
+        "city": "London",
+        "founded": 2021,
+        "sectors": ["Energy"]
+      },
+      "investors": ["Example Capital"],
+      "source": {"domain": "tech.eu", "tier": "own"},
+      "confidence": "medium"
+    },
+    {
+      "id": "r-2e3f4051",
+      "url": "/deals/r-2e3f4051",
+      "date": "2026-09-15",
+      "stage": "Seed",
+      "rawRoundType": "Pre-seed",
+      "amountEur": null,
+      "amountEurStored": null,
+      "amountNative": null,
+      "currency": null,
+      "fx": null,
+      "company": {
+        "id": "a1b2c3d4-0000-4000-8000-000000000001",
+        "name": "Gridwise",
+        "country": "Germany",
+        "city": "Berlin",
+        "founded": 2023,
+        "sectors": ["Energy", "AI"]
+      },
+      "investors": [],
+      "source": null,
+      "confidence": "low"
+    },
+    {
+      "id": "r-3f405162",
+      "url": "/deals/r-3f405162",
+      "date": "2026-08-01",
+      "stage": "Series B",
+      "rawRoundType": "Series B",
+      "amountEur": 30000000,
+      "amountEurStored": 30000000,
+      "amountNative": 30000000,
+      "currency": "EUR",
+      "fx": {"rate": 1, "asOf": "2026-08-01", "source": "ECB"},
+      "company": {
+        "id": "a1b2c3d4-0000-4000-8000-000000000003",
+        "name": "Old Power Co",
+        "country": "France",
+        "city": "Paris",
+        "founded": 2012,
+        "sectors": ["Energy"]
+      },
+      "investors": ["Late Stage Partners"],
+      "source": {"domain": "example-news.com", "tier": "established"},
+      "confidence": "high"
+    }
+  ],
+  "nextCursor": "2026-08-01__r-3f405162",
+  "count": 4,
+  "appliedFilters": {"sector": "Energy", "from": "2024-12-02"},
+  "source": "Tech.eu Funding Explorer",
+  "methodology": "https://funding.tech.eu/methodology"
+}

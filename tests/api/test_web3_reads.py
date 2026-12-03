@@ -164,9 +164,11 @@ def test_fit_bands_cover_the_active_campaign_in_tens(
 def test_the_discovery_plan_lists_every_source_and_says_why_one_is_skipped(api: Api) -> None:
     body = api.get("/api/runs/plan").json()
     names = [s["source"] for s in body["sources"]]
-    assert sorted(names) == sorted(["yc_directory", "companies_house", "exa", "articles"])
+    assert sorted(names) == sorted(["yc_directory", "techeu", "companies_house", "exa", "articles"])
     house = next(s for s in body["sources"] if s["source"] == "companies_house")
     assert house["suited"] is False and "SIC" in house["why_not"]
+    techeu = next(s for s in body["sources"] if s["source"] == "techeu")
+    assert techeu["suited"] is False and "Europe" in techeu["why_not"]
     # A plan never queues a run.
     assert api.get("/api/runs").json() == []
 

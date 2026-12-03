@@ -1,0 +1,24 @@
+{
+  "id": "a1b2c3d4-0000-4000-8000-000000000001",
+  "url": "/companies/a1b2c3d4-0000-4000-8000-000000000001",
+  "canonicalUrl": "/companies/gridwise-a1b2c3d4",
+  "name": "Gridwise",
+  "description": "Gridwise forecasts load and congestion for European distribution grid operators.",
+  "website": "https://www.gridwise.energy/",
+  "country": "Germany",
+  "city": "Berlin",
+  "founded": 2023,
+  "sectors": ["Energy", "AI"],
+  "totalEur": 2500000,
+  "roundsCount": 2,
+  "rounds": [
+    {"id": "r-0c1d2e3f", "url": "/deals/r-0c1d2e3f", "date": "2026-11-20", "stage": "Seed", "rawRoundType": "Seed", "amountEur": 2500000, "investors": ["Example Ventures", "Second Fund"]},
+    {"id": "r-2e3f4051", "url": "/deals/r-2e3f4051", "date": "2026-09-15", "stage": "Seed", "rawRoundType": "Pre-seed", "amountEur": null, "investors": []}
+  ],
+  "investors": ["Example Ventures", "Second Fund"],
+  "founders": [{"name": "Founder One"}],
+  "exit": null,
+  "signals": null,
+  "source": "Tech.eu Funding Explorer",
+  "methodology": "https://funding.tech.eu/methodology"
+}

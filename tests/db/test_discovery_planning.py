@@ -60,11 +60,14 @@ def test_the_model_plans_searches_with_their_angle_and_never_repeats_one() -> No
     first = plan_queries(llm=llm, brief=BRIEF, used=[], count=2)
     assert first == [
         PlannedQuery("UK utility association members", "members list"),
-        PlannedQuery("grid forecasting start-ups funding 2026", "round-up"),
+        # The model aimed no search at Germany: a German list takes the last one's place.
+        PlannedQuery(
+            "German grid forecasting utilities list", "a list for one of the brief's regions"
+        ),
     ]
     second = plan_queries(llm=llm, brief=BRIEF, used=[p.q for p in first], count=2)
     assert not {p.q for p in second} & {p.q for p in first}  # the brief's words fill the gap
-    assert all(p.angle == "from the brief" for p in second)
+    assert any(p.angle == "from the brief" for p in second)
 
 
 def test_without_a_model_or_with_nonsense_the_brief_still_gives_searches() -> None:
@@ -111,3 +114,26 @@ def test_the_briefs_searches_never_repeat_one_the_model_just_planned() -> None:
     llm = FakeLlm({"discovery": {"queries": [{"q": "grid forecasting utilities in UK"}]}})
     planned = [p.q for p in plan_queries(llm=llm, brief=BRIEF, used=[], count=2)]
     assert planned == ["grid forecasting utilities in UK", "grid forecasting utilities in Germany"]
+
+
+def test_a_brief_for_the_us_and_india_always_searches_india_too() -> None:
+    brief = Brief.from_json(
+        {"company_type": "startup", "keywords": ["fintech"], "regions": ["US", "India"]}
+    )
+    llm = FakeLlm(
+        {
+            "discovery": {
+                "queries": [
+                    {"q": "fintech startups in the US funding 2026", "angle": "round-up"},
+                    {"q": "top fintech companies to watch", "angle": "ranking"},
+                    {"q": "US fintech accelerator cohort", "angle": "cohort"},
+                ]
+            }
+        }
+    )
+    planned = [p.q for p in plan_queries(llm=llm, brief=brief, used=[], count=3)]
+    assert planned[0] == "fintech startups in the US funding 2026"
+    assert "Indian fintech start-ups list" in planned and len(planned) == 3
+    # Without a model the brief's own searches name both places.
+    plain = [p.q for p in plan_queries(llm=None, brief=brief, used=[], count=2)]
+    assert plain == ["fintech companies in US", "fintech companies in India"]

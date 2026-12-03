@@ -323,6 +323,15 @@ function LeadRow({ lead }: { lead: Lead }) {
   );
 }
 
+/** A source page's site, as its link reads ("funding.tech.eu"). */
+function sourceHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
 function CandidateRow({ candidate: c, runId }: { candidate: Candidate; runId: string }) {
   const queryClient = useQueryClient();
   const [domain, setDomain] = useState("");
@@ -347,7 +356,15 @@ function CandidateRow({ candidate: c, runId }: { candidate: Candidate; runId: st
         </div>
         {(c.evidence || c.description) && <p className="mt-0.5 line-clamp-2 max-w-xl text-small text-muted">{c.evidence || c.description}</p>}
       </Td>
-      <Td className="text-small text-muted">{c.sources.map((src) => discoverySource[src] ?? words(src)).join(", ")}</Td>
+      <Td className="text-small text-muted">
+        {c.sources.map((src) => discoverySource[src] ?? words(src)).join(", ")}
+        {/* The page each source has on the company (Tech.eu's licence asks for this link). */}
+        {c.source_urls.slice(0, 2).map((url) => (
+          <a key={url} href={url} target="_blank" rel="noreferrer" className="block truncate text-label hover:underline">
+            {sourceHost(url)}
+          </a>
+        ))}
+      </Td>
       <Td className="tnum text-right text-small">{c.screen_score ?? "–"}</Td>
       <Td>
         <StatusBadge status={describe(candidateVerdict, c.verdict)} title={c.reason} />

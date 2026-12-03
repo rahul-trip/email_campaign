@@ -87,6 +87,25 @@ def test_regions_match_whole_places_and_their_common_names() -> None:
     assert where("Europe") == ["Londonco"]
 
 
+def test_an_india_brief_finds_companies_placed_in_indias_start_up_cities() -> None:
+    directory = custom(
+        _company("Blrco", "grid", "Bengaluru, KA", ["South Asia"]),
+        _company("Ggnco", "grid", "Gurugram, HR", []),
+        _company("Bomco", "grid", "Mumbai, MH, India", ["India", "South Asia"]),
+        _company("Sfco", "grid", "San Francisco, CA, USA", ["United States of America"]),
+    )
+
+    def where(*regions: str) -> list[str]:
+        query = SourceQuery(keywords=("grid",), regions=regions)
+        return sorted(m.name for m in directory.find(query, limit=5))
+
+    assert where("India") == ["Blrco", "Bomco", "Ggnco"]
+    assert where("US", "India") == ["Blrco", "Bomco", "Ggnco", "Sfco"]
+    assert where("Bangalore") == ["Blrco"]  # the old name finds the new
+    assert where("Gurgaon") == ["Ggnco"]
+    assert where("Delhi NCR") == ["Ggnco"]
+
+
 # Entries cut unchanged from the real directory (yc-oss), with a decoy that only says "power".
 REAL = json.loads((FIXTURES / "yc/real_energy.json").read_text())
 # The brief that found nothing in production: no keywords, a one-word summary, whole segments.
