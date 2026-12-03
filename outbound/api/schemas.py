@@ -112,6 +112,8 @@ class InvitationOut(Out):
     workspace_name: str | None  # None: an invitation to Outbound itself, not to a workspace
     role: Literal["admin", "member"] | None
     has_account: bool
+    workspace_kind: WorkspaceKind | None = None  # None: an invitation to Outbound itself
+    first_person: bool = False  # the workspace has no member yet, so this person opens it
 
 
 class AcceptIn(In):
@@ -168,11 +170,13 @@ class WorkspaceRequestIn(In):
     name: str = Field(min_length=1, max_length=200)
     website: str = Field(default="", max_length=255)
     note: str = Field(default="", max_length=1000)
+    kind: WorkspaceKind | None = None  # seller or job seeker; None: the staff decide
 
 
 class MyWorkspaceRequestOut(Out):
     name: str
     created_at: datetime
+    kind: WorkspaceKind | None = None
 
 
 class JoinIn(In):
@@ -1567,6 +1571,8 @@ class CustomerProgressOut(Out):
     last_active: datetime | None
     credits_remaining_milli: int | None  # None: no limit
     stage: Literal["day0", "day1", "day3", "day5"]  # which playbook message fits now
+    pages_live: int | None = None  # public proof pages standing now; None for a seller
+    next_step: str | None = None  # title of the next missing setup step; None: nothing missing
 
 
 class AttentionOut(Out):
@@ -1590,12 +1596,14 @@ class WorkspaceRequestOut(Out):
     website: str
     note: str
     created_at: datetime
+    # What the person chose; else the kind of their last deleted workspace; else None.
+    kind: WorkspaceKind | None = None
 
 
 class ApproveWorkspaceIn(In):
     name: str = Field(min_length=1, max_length=200)
     website: str = Field(default="", max_length=255)
-    kind: WorkspaceKind = WorkspaceKind.SELLER
+    kind: WorkspaceKind = WorkspaceKind.SELLER  # the kind the staff choose
 
 
 class WorkerOut(Out):
@@ -1610,6 +1618,8 @@ class WorkerOut(Out):
 
 class OverviewOut(Out):
     customers: int
+    sellers: int = 0  # of the active customers
+    job_seekers: int = 0
     expiring: int
     leads_added: int
     drafts_made: int
@@ -1632,6 +1642,7 @@ class AdminUserOut(Out):
     status: Literal["active", "disabled"]
     last_login_at: datetime | None
     workspaces: list[str]  # "Acme (admin)"
+    workspace_kinds: list[WorkspaceKind] = []  # each workspace's kind, in the same order
 
 
 class PlanChangeIn(In):
@@ -1648,6 +1659,16 @@ class ExtendAccessIn(In):
 class StatusChangeIn(In):
     status: Literal["active", "paused", "suspended"]
     note: str = Field(default="", max_length=500)
+
+
+class TakeDownIn(In):
+    address: str = Field(min_length=1, max_length=600)  # the page's link, its path or its token
+
+
+class TakenDownOut(Out):
+    company_id: str
+    company_name: str | None
+    state: Literal["draft", "published", "withdrawn"]
 
 
 class OverrideIn(In):
@@ -1830,8 +1851,17 @@ class ChooseModelsIn(In):
     extract_model: str = Field(default="", max_length=60)  # "": the default reads sites and news
 
 
+class FreeServiceOut(Out):
+    """A service that costs nothing and has no key to manage here, with its last day's calls."""
+
+    name: str  # its name on the cost ledger: github, job_boards, yc_directory, techeu, directory
+    calls_24h: int
+    errors_24h: int
+
+
 class VendorsOut(Out):
     vendors: list[VendorOut]
+    free_services: list[FreeServiceOut] = []
     llm: dict[str, str | int | float]
     llm_charges: list[LlmChargeOut]  # what each model's calls use, in AI credits
     models: list[LlmModelOut]

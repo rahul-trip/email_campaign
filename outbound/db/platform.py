@@ -14,7 +14,7 @@ from datetime import datetime
 from types import TracebackType
 from typing import Any, Self
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -29,6 +29,7 @@ from outbound.db.models import (
     MembershipRow,
     MessageRow,
     PlatformCredentialRow,
+    ProofPageRow,
     ProviderCallRow,
     RunRow,
     SessionRow,
@@ -45,11 +46,12 @@ from outbound.domain.enums import (
     CallOutcome,
     MailboxStatus,
     MessageState,
+    ProofPageState,
     RunStatus,
     UsageStep,
     WorkspaceStatus,
 )
-from outbound.domain.vendors import BY_CODE
+from outbound.domain.vendors import BY_CODE, FREE_SERVICES
 
 
 class SchedulerQueries:
@@ -132,6 +134,7 @@ class WorkspaceProgress:
     in_review: int  # emails written and waiting for a person
     approved: int  # emails a person approved, ever
     last_active: datetime | None  # a member's last request, or the last thing that happened
+    pages_live: int = 0  # public proof pages standing now (a job seeker's workspace)
 
 
 def _spend() -> ColumnElement[int]:
@@ -227,11 +230,28 @@ class AdminQueries:
         )
         out: dict[str, int] = {}
         for provider, at in self._session.execute(stmt):
+            if provider in FREE_SERVICES and provider != "github":
+                continue  # not the model's, and no key of ours to be refused
             set_at = key_set_at.get(provider if provider in BY_CODE else "llm")
             if set_at is not None and at < set_at:
                 continue
             out[provider] = out.get(provider, 0) + 1
         return out
+
+    def free_service_calls(self, since: datetime) -> dict[str, tuple[int, int]]:
+        """Calls and failed calls of each free service since ``since`` (all workspaces)."""
+        failed = func.coalesce(
+            func.sum(case((ProviderCallRow.outcome == CallOutcome.ERROR, 1), else_=0)), 0
+        )
+        stmt = (
+            select(ProviderCallRow.provider, func.count(), failed)
+            .where(
+                ProviderCallRow.created_at >= since,
+                ProviderCallRow.provider.in_(FREE_SERVICES),
+            )
+            .group_by(ProviderCallRow.provider)
+        )
+        return {name: (int(n), int(bad)) for name, n, bad in self._session.execute(stmt)}
 
     def leads_added(self, start: datetime, end: datetime) -> int:
         """New leads (manual and discovered) charged in ``[start, end)``, all workspaces."""
@@ -327,6 +347,11 @@ class AdminQueries:
                 MessageRow.state.in_(_APPROVED),
             ),
             last_active=max(times) if times else None,
+            pages_live=count(
+                ProofPageRow,
+                ProofPageRow.workspace_id == workspace_id,
+                ProofPageRow.state == ProofPageState.PUBLISHED,
+            ),
         )
 
 

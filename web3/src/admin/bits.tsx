@@ -2,8 +2,17 @@ import type { ReactNode } from "react";
 import type { Schemas } from "../api/client";
 import { cx } from "../lib/cx";
 import { STEP_LABEL } from "../lib/usage";
+import { KIND_NAME } from "../lib/words";
 
 export type Row = Schemas["CustomerRowOut"];
+
+/** The two kinds of customer, as options of a select. */
+export const KindOptions = () =>
+  Object.entries(KIND_NAME).map(([value, name]) => (
+    <option key={value} value={value}>
+      {name}
+    </option>
+  ));
 
 /** A local date, with the exact UTC time on hover. */
 export function When({ iso, time }: { iso?: string | null; time?: boolean }) {

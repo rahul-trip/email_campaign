@@ -148,6 +148,8 @@ def invitation(token: str, ids: Ids) -> InvitationOut:
         workspace_name=found.workspace_name,
         role=found.role.value if found.role else None,
         has_account=found.has_account,
+        workspace_kind=found.workspace_kind,
+        first_person=found.first_person,
     )
 
 

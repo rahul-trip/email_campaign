@@ -88,6 +88,7 @@ details[open]>summary::before{content:"\2212"}
 .none{min-height:100vh;display:grid;place-content:center;text-align:center}
 .none .want{color:var(--ink-2)}
 footer{margin-top:1.125rem;padding-top:.875rem;border-top:1px solid var(--line);color:var(--muted);font-size:.8125rem}
+footer a{color:inherit;margin-left:.5rem}
 @container proof-page (min-width:48rem){
 .page{padding:2.5rem 2.5rem 1.75rem}
 .top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1.5rem 3rem;align-items:end}

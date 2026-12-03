@@ -284,16 +284,20 @@ function Invitation({ token }: { token: string }) {
     );
   const found = invitation.data;
   // No workspace named: an invitation to Outbound itself. They make a workspace or ask to join one next.
-  const title = found.workspace_name ? `Join ${found.workspace_name}` : "Welcome to Outbound";
-  const subtitle = found.workspace_name
+  // A job seeker's own new workspace carries their name: they are not joining anyone.
+  const own = found.workspace_kind === "job_seeker" && Boolean(found.first_person);
+  const title = own ? "Your workspace is ready" : found.workspace_name ? `Join ${found.workspace_name}` : "Welcome to Outbound";
+  const subtitle = own
+    ? found.has_account ? "It is yours alone. Open it to start your job search." : "Set up your account to start your job search."
+    : found.workspace_name
     ? `You are invited as ${found.role === "admin" ? "an admin" : "a member"}.`
     : "Set up your account. Next you can start your own workspace or ask to join your team's.";
-  if (!found.has_account) return <NewAccount token={token} email={found.email} title={title} subtitle={subtitle} workspace={found.workspace_name} />;
+  if (!found.has_account) return <NewAccount token={token} email={found.email} title={title} subtitle={subtitle} workspace={found.workspace_name} side={own ? null : undefined} />;
   const signedInAs = me.data?.user.email;
   return (
-    <Frame title={title} subtitle={subtitle}>
+    <Frame title={title} subtitle={subtitle} side={own ? null : undefined}>
       {signedInAs === found.email ? (
-        <JoinAsYou token={token} workspace={found.workspace_name} />
+        <JoinAsYou token={token} workspace={found.workspace_name} own={own} />
       ) : (
         <SignInFirst token={token} email={found.email} signedInAs={signedInAs} />
       )}
@@ -310,7 +314,7 @@ function joined(me: Me, name: string | null): string {
   return found ? inWorkspace(found.slug, found.role === "admin" ? "/onboarding" : "/") : "/";
 }
 
-function NewAccount({ token, email, title, subtitle, workspace }: { token: string; email: string; title: string; subtitle: string; workspace: string | null }) {
+function NewAccount({ token, email, title, subtitle, workspace, side }: { token: string; email: string; title: string; subtitle: string; workspace: string | null; side?: null }) {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [terms, setTerms] = useState(false);
@@ -319,7 +323,7 @@ function NewAccount({ token, email, title, subtitle, workspace }: { token: strin
     onSuccess: (me) => go(joined(me, workspace)),
   });
   return (
-    <Frame title={title} subtitle={subtitle}>
+    <Frame title={title} subtitle={subtitle} side={side}>
       <form
         className="space-y-4"
         onSubmit={(event) => {
@@ -345,7 +349,7 @@ function NewAccount({ token, email, title, subtitle, workspace }: { token: strin
   );
 }
 
-function JoinAsYou({ token, workspace }: { token: string; workspace: string | null }) {
+function JoinAsYou({ token, workspace, own }: { token: string; workspace: string | null; own: boolean }) {
   const accept = useMutation({
     mutationFn: () => ok(client.POST("/api/auth/invitations/{token}/accept", { params: { path: { token } }, body: {} })),
     onSuccess: (me) => go(joined(me, workspace)),
@@ -354,7 +358,7 @@ function JoinAsYou({ token, workspace }: { token: string; workspace: string | nu
     <div className="space-y-4">
       <Problem error={accept.error} />
       <Button busy={accept.isPending} onClick={() => accept.mutate()} className="h-9 w-full">
-        {workspace ? `Join ${workspace}` : "Continue"}
+        {own ? "Open my workspace" : workspace ? `Join ${workspace}` : "Continue"}
       </Button>
     </div>
   );

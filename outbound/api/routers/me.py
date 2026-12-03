@@ -61,18 +61,21 @@ def my_workspace_request(user: User, ids: Ids) -> MyWorkspaceRequestOut | None:
     found = ids.my_workspace_request(user)
     if found is None:
         return None
-    return MyWorkspaceRequestOut(name=(found["data"] or {}).get("name", ""), created_at=found["at"])
+    data = found["data"] or {}
+    return MyWorkspaceRequestOut(
+        name=data.get("name", ""), created_at=found["at"], kind=data.get("kind") or None
+    )
 
 
 @router.post("/workspace-request", response_model=MyWorkspaceRequestOut, status_code=201)
 def request_workspace(body: WorkspaceRequestIn, user: User, ids: Ids) -> MyWorkspaceRequestOut:
     """Ask the platform staff for a new workspace, after one was deleted."""
     try:
-        ids.request_workspace(user, body.name, website=body.website, note=body.note)
+        ids.request_workspace(user, body.name, website=body.website, note=body.note, kind=body.kind)
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
     return my_workspace_request(user, ids) or MyWorkspaceRequestOut(
-        name=body.name, created_at=utcnow()
+        name=body.name, created_at=utcnow(), kind=body.kind
     )
 
 

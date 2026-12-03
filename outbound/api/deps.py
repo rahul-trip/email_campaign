@@ -324,8 +324,12 @@ def _audit_view(request: Request, user: CurrentUser, workspace_id: str) -> None:
 Check = Callable[..., object]
 
 
-def require(permission: Permission) -> Check:
-    """A route's permission. As a dependency it returns the request's tenant, checked."""
+def require(permission: Permission, *, even_when_access_ended: bool = False) -> Check:
+    """A route's permission. As a dependency it returns the request's tenant, checked.
+
+    A workspace past its access date is read-only, so a writing route is refused with
+    ``access_ended``. ``even_when_access_ended`` is for the one thing a person must always be
+    able to do: take their own public page down."""
 
     def check(request: Request, context: Annotated[Tenant, Depends(tenant)]) -> Tenant:
         if not can(context.principal, permission):
@@ -335,7 +339,7 @@ def require(permission: Permission) -> Check:
                 else "Your role does not allow this. Ask a workspace admin."
             )
             raise ApiError(403, "forbidden", refusal)
-        if permission not in READ:
+        if permission not in READ and not even_when_access_ended:
             _refuse_if_access_ended(request, context.workspace_id)
         return context
 

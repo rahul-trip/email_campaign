@@ -91,6 +91,14 @@ def test_a_refusal_because_the_hourly_limit_is_used_up_says_so() -> None:
     assert info.value.retryable is False
 
 
+def test_a_refused_token_is_told_apart_from_the_hourly_limit() -> None:
+    handler, _ = answering(user=httpx.Response(401, json={"message": "Bad credentials"}))
+    with pytest.raises(ProviderAuthError) as info:
+        adapter(handler, token="bad-token-for-tests").profile("octocat")
+    assert info.value.status_code == 401 and "refused the token" in str(info.value)
+    assert "hourly" not in str(info.value)
+
+
 def test_a_server_error_raises_a_provider_error() -> None:
     handler, _ = answering(user=httpx.Response(500))
     with pytest.raises(ProviderError) as info:

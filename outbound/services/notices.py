@@ -129,10 +129,23 @@ class NoticeService:
         since = now - timedelta(days=1)
         for vendor, refused in self._admin.key_refusals(since).items():
             if refused >= FAILING_AT and self._once(None, f"keyfail:{vendor}:{day}"):
+                if vendor == "github":  # a token from the environment, not a managed key
+                    title = "GitHub is refusing our token"
+                    what = (
+                        f"{refused} GitHub lookups in the last day were rejected (401). Set a "
+                        "valid GITHUB_TOKEN in the environment and restart. Job seekers cannot "
+                        f"read a GitHub profile meanwhile. See {self._base}/admin/vendors"
+                    )
+                else:
+                    title = f"The {vendor} key is being refused"
+                    what = (
+                        f"{refused} calls in the last day were rejected for a bad key. Replace "
+                        f"it in the admin console, under Vendors and keys: "
+                        f"{self._base}/admin/vendors"
+                    )
                 count += self.to_staff(
-                    f"The {vendor} key is being refused",
-                    f"{refused} calls in the last day were rejected for a bad key. Replace it in "
-                    f"the admin console, under Vendors and keys: {self._base}/admin/vendors",
+                    title,
+                    what,
                     key=f"keyfail:{vendor}:{day}",
                     link="/admin/vendors",
                 )

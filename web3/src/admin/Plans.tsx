@@ -110,7 +110,7 @@ function CreditValue({ catalog, onDone }: { catalog: Catalog; onDone: () => void
     onSuccess: onDone,
   });
   return (
-    <Card title="What an AI credit stands for" subtitle="Each vendor call is converted into AI credits at this rate when it is made; calls made before a change keep their credits. Model calls use the charges set on the Vendors page instead.">
+    <Card title="What an AI credit stands for" subtitle="Customers pay per lead, not per call: 4 AI credits when it is researched and 6 more when it is reached. This rate only turns what vendors billed for a lead into AI credits, to hold it to the budget per lead.">
       <div className="flex flex-wrap items-end gap-3">
         <Field label="One AI credit equals this much vendor cost, in US cents">
           <Input type="number" min={0.0001} step="0.1" value={cents} disabled={!catalog.can_edit} onChange={(e) => setCents(e.target.value)} className="w-32" />
@@ -185,7 +185,7 @@ function EditPlan({ plan, version, customers, onClose, onDone }: { plan: Plan | 
       </div>
       <p className="text-small text-muted">Leave a number empty for no limit.</p>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="AI credits a month" hint="Every vendor and model call uses them.">
+        <Field label="AI credits a month" hint="A lead or company uses 4 when researched, 6 more when reached.">
           <Input type="number" min={0} step="100" value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="No limit" className="w-full" />
         </Field>
         <Field label="Budget per lead, at most" hint="The most a customer may set, in AI credits.">

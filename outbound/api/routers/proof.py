@@ -81,7 +81,8 @@ def read_page(company_id: str, svc: Annotated[Services, Depends(services)]) -> P
 @router.post(
     "/{company_id}/proof-page/withdraw",
     response_model=ProofPageOut,
-    dependencies=[Depends(require(P.REVIEW_WRITE))],
+    # Open after the access date too: a person can always take their own page down.
+    dependencies=[Depends(require(P.REVIEW_WRITE, even_when_access_ended=True))],
 )
 def withdraw_page(company_id: str, svc: Annotated[Services, Depends(services)]) -> ProofPageOut:
     """Take the page down. Safe to repeat. Its address stops working and cannot come back."""
