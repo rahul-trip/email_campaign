@@ -27,6 +27,8 @@ from outbound.metering.budget import PLATFORM_CAP, BudgetPolicy, check_budget, n
 from outbound.providers.errors import BudgetExceeded, ProviderError, VendorLimitReached
 from outbound.providers.ports import (
     CatchAllResolver,
+    CodeHost,
+    CodeProfile,
     CompanyMention,
     CompanyRegistry,
     EmailFinder,
@@ -53,6 +55,7 @@ FINDER_TTL = timedelta(days=90)
 VERIFIER_TTL = timedelta(days=90)
 RESOLVER_TTL = timedelta(days=90)
 SEARCH_TTL = timedelta(days=30)
+CODE_HOST_TTL = timedelta(days=1)
 NEWS_TTL = timedelta(days=7)  # "recent" must stay recent when a lead is researched again
 
 log = get_logger(__name__)
@@ -540,6 +543,33 @@ class MeteredLeadSource:
             ttl=self._ttl,
             asked=_quote(", ".join([*query.keywords, *query.regions]) or "the brief"),
             got=lambda found: f"{len(found)} companies",
+        )
+
+
+class MeteredCodeHost:
+    """A person's public code profile, cached for a day (a profile changes slowly, and the
+    same person is read again when they confirm or redraft). Free, but on the ledger."""
+
+    def __init__(self, inner: CodeHost, meter: Meter, *, ttl: timedelta = CODE_HOST_TTL) -> None:
+        self._inner = inner
+        self._meter = meter
+        self._ttl = ttl
+        self.name = inner.name
+
+    def profile(self, username: str) -> CodeProfile | None:
+        return self._meter.call(
+            provider=self.name,
+            operation="profile",
+            request={"username": username.lower()},
+            run=lambda: self._inner.profile(username),
+            encode=lambda p: {"profile": p.model_dump(mode="json") if p else None},
+            decode=lambda stored: (
+                CodeProfile.model_validate(stored["profile"]) if stored.get("profile") else None
+            ),
+            found=lambda p: p is not None,
+            ttl=self._ttl,
+            asked=_quote(username),
+            got=lambda p: f"{len(p.repos)} repositories" if p else "no such user",
         )
 
 

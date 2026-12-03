@@ -36,7 +36,7 @@ EXPECTED_TABLES = {
     "linkedin_messages",
     "api_tokens",
     "oauth_clients", "oauth_grants",
-    "lead_plans",
+    "candidate_sources", "lead_plans",
     "lead_charges",
 }  # fmt: skip
 
@@ -52,7 +52,7 @@ def table_names(url: str) -> set[str]:
 def test_the_models_describe_exactly_the_tables_of_the_spec() -> None:
     assert set(Base.metadata.tables) == EXPECTED_TABLES
     assert (
-        len(EXPECTED_TABLES) == 44
+        len(EXPECTED_TABLES) == 45
     )  # schema v1's 17, 6b's five identity tables, 6c's one, 6d's six, 6g's six, 6h's two,
     # discovery's one (0019), LinkedIn messages' one (0026), MCP tokens' one (0032), OAuth's
     # two (0033), lead plans' one (0039), lead charges' one (0042)
@@ -104,8 +104,8 @@ def _enum_columns() -> list[tuple[str, sa.Enum, str]]:
 
 def test_there_is_a_check_constraint_for_every_enum_column() -> None:
     # 0039: lead_plans.choice; 0041: workspaces.country_rules; 0042: lead_charges.part
-    # 0044: workspaces.kind
-    assert len(_enum_columns()) == 55
+    # 0044: workspaces.kind; 0045: candidate_sources.kind
+    assert len(_enum_columns()) == 56
 
 
 @pytest.fixture(scope="module")

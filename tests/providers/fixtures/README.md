@@ -27,3 +27,8 @@ Fixtures added on 2026-11-20, hand-built from documentation:
 Fixtures added on 2026-12-02, hand-built from documentation:
 
 - `techeu/`: `rounds.json` and `rounds_last.json` (two pages of `/api/v1/rounds`, the second with `nextCursor: null`) and `company.json` (`/api/v1/companies/{id}`), built from the schemas in the Tech.eu Funding Explorer's OpenAPI spec (`https://funding.tech.eu/api/v1/openapi.json`), which gives field lists but no example answers. Company names, ids and websites are invented. Sector and country names are the Explorer's own (`/api/v1/aggregates/sectors`, `/countries`).
+
+Fixtures added on 2026-12-03, hand-built from GitHub's REST documentation (`GET /users/{username}` and `GET /users/{username}/repos`):
+
+- `github/user.json`: one user object, with the fields the adapter reads. The person is invented.
+- `github/repos.json`: 35 repositories, five of them forks, in the order the listing returns them (most recently pushed first). Names and descriptions are invented.

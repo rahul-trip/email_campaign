@@ -75,6 +75,7 @@ class Settings(BaseSettings):
     tavily_api_key: SecretStr = SecretStr("")
     companies_house_api_key: SecretStr = SecretStr("")  # free key from Companies House
     exa_api_key: SecretStr = SecretStr("")  # optional: company search and lookalikes
+    github_token: SecretStr = SecretStr("")  # optional: raises GitHub's hourly limit (job seekers)
 
     # --- mailboxes (Phase 6c): each workspace connects its own in Settings. These are the
     # platform's OAuth apps that let customers sign in to Microsoft 365 and Google. ---

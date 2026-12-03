@@ -1,0 +1,11 @@
+{
+  "login": "octocat",
+  "id": 1,
+  "type": "User",
+  "name": "Ada Example",
+  "blog": "https://example.dev",
+  "bio": "Builds small tools for grid operators.",
+  "public_repos": 42,
+  "created_at": "2011-01-25T18:44:36Z",
+  "updated_at": "2026-11-02T09:12:00Z"
+}

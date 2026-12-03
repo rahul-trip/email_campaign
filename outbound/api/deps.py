@@ -26,9 +26,10 @@ from outbound.domain.entitlements import AccessLevel
 from outbound.domain.enums import PlatformRole, WorkspaceStatus
 from outbound.domain.permissions import READ, Permission, Principal, can
 from outbound.logging import bind, get_logger
-from outbound.providers.ports import LlmClient, SearchProvider
+from outbound.providers.ports import CodeHost, LlmClient, SearchProvider
 from outbound.providers.registry import build_oauth_apps
 from outbound.services.autodiscovery import AutoDiscovery
+from outbound.services.candidate import CandidateProfile
 from outbound.services.candidates import CandidateService
 from outbound.services.directory import LeadDirectory
 from outbound.services.engine import EngineService
@@ -73,6 +74,7 @@ class Services:
     mailboxes: MailboxService
     setup: SetupService
     drafts: SetupDrafts
+    seeker: CandidateProfile
     quota: QuotaService
     resume: ResumeService
     usage: UsageService
@@ -88,6 +90,7 @@ def build_services(
     search: SearchProvider | None = None,
     mailboxes: Mailboxes | None = None,
     writer: LlmClient | None = None,
+    code_host: CodeHost | None = None,
     settings_service: SettingsService | None = None,
     actor: str = OPERATOR,
     read_only: bool = False,
@@ -114,6 +117,7 @@ def build_services(
         privacy=PrivacyService(uow, workspace_id, mailboxes, actor=actor),
         setup=SetupService(uow, workspace_id),
         drafts=SetupDrafts(uow, workspace_id, search=search, llm=writer, actor=actor),
+        seeker=CandidateProfile(uow, workspace_id, search=search, code_host=code_host, actor=actor),
         quota=quota,
         resume=resume,
         usage=UsageService(uow, container.identity, workspace_id, quota, resume),
@@ -151,7 +155,7 @@ class ServicesFactory:
     def for_tenant(
         self, workspace_id: str, *, actor: str = OPERATOR, read_only: bool = False
     ) -> Services:
-        from outbound.pipeline import mailboxes_for, meter_search, meter_writer
+        from outbound.pipeline import mailboxes_for, meter_code_host, meter_search, meter_writer
 
         container = self.container
         search, writer = self.live() if self.live else (self.search, self.writer)
@@ -161,6 +165,7 @@ class ServicesFactory:
             search=meter_search(container, workspace_id, search) if search else None,
             mailboxes=mailboxes_for(container, workspace_id),
             writer=meter_writer(container, workspace_id, writer) if writer else None,
+            code_host=meter_code_host(container, workspace_id),
             actor=actor,
             read_only=read_only,
         )

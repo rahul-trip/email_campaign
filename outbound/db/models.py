@@ -35,6 +35,7 @@ from outbound.domain.enums import (
     AuthTokenPurpose,
     CallOutcome,
     CampaignStatus,
+    CandidateSourceKind,
     CandidateVerdict,
     CompanySource,
     CompanyStatus,
@@ -1028,6 +1029,25 @@ class LeadPlanRow(Mutable, Base):
     note: Mapped[str] = mapped_column(Text, default="", server_default="")
     until: Mapped[datetime | None] = mapped_column(UtcDateTime)
     set_by: Mapped[str] = mapped_column(String(100), default="")
+
+
+class CandidateSourceRow(Mutable, Base):
+    """One thing a job seeker gave to describe themselves (migration 0045, phase 6j): a résumé,
+    a website, a LinkedIn address or export, a GitHub profile. One per kind per workspace. Holds
+    the text read from it (never the uploaded file) and GitHub's structured facts."""
+
+    __tablename__ = "candidate_sources"
+    __table_args__ = (UniqueConstraint("workspace_id", "kind"),)
+
+    kind: Mapped[CandidateSourceKind] = mapped_column(
+        enum_type(CandidateSourceKind, "candidate_source_kind")
+    )
+    url: Mapped[str | None] = mapped_column(String(500))
+    filename: Mapped[str | None] = mapped_column(String(300))
+    text: Mapped[str | None] = mapped_column(Text)
+    facts: Mapped[dict[str, Any]] = mapped_column(Json, default=dict)
+    read_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    error: Mapped[str | None] = mapped_column(String(300))
 
 
 class LeadChargeRow(AppendOnly, Base):

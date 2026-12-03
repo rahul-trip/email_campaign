@@ -20,6 +20,7 @@ from outbound.db.crypto import Keyring
 from outbound.db.errors import ConcurrencyConflict
 from outbound.db.repositories.audit import ProviderCallRepository, RunRepository
 from outbound.db.repositories.base import EventRepository
+from outbound.db.repositories.candidate_sources import CandidateSourceRepository
 from outbound.db.repositories.candidates import CandidateRepository
 from outbound.db.repositories.companies import CompanyRepository
 from outbound.db.repositories.contacts import (
@@ -79,6 +80,7 @@ class UnitOfWork:
         self.messages = MessageRepository(*args)
         self.linkedin = LinkedInRepository(*args)
         self.lead_plans = LeadPlanRepository(*args)
+        self.candidate_sources = CandidateSourceRepository(*args)
         self.inbound = InboundRepository(*args)
         self.directory = DirectoryRepository(self.session, self.workspace_id)
         self.imports = ImportRepository(*args)

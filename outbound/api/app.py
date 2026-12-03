@@ -31,6 +31,7 @@ from outbound.api.request_log import log_requests
 from outbound.api.routers import (
     admin,
     auth,
+    candidate,
     integrations,
     leads,
     linkedin,
@@ -166,6 +167,7 @@ def create_app(
         mailboxes,
         integrations,
         setup,
+        candidate,
         usage,
         targets,
         review,

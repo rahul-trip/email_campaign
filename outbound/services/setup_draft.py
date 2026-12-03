@@ -21,13 +21,16 @@ from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
 from outbound.domain.domains import registrable_domain
-from outbound.domain.enums import EntityType
+from outbound.domain.enums import CandidateSourceKind, EntityType, WorkspaceKind
+from outbound.domain.errors import InvalidInput
 from outbound.logging import get_logger
 from outbound.prompts.setup import (
     CAMPAIGN_SYSTEM_PROMPT,
     PROFILE_SYSTEM_PROMPT,
+    SEEKER_PROFILE_SYSTEM_PROMPT,
     campaign_user_prompt,
     profile_user_prompt,
+    seeker_profile_user_prompt,
 )
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_json
@@ -46,6 +49,19 @@ _TEXT = {
     "contact_info": 500,
 }  # fmt: skip
 _LISTS = {"value_propositions": 6, "case_studies": 6, "technologies": 8, "target_verticals": 8}
+# A job seeker's profile: the same keys, read from their sources (``CandidateProfile``).
+_SEEKER_TEXT = {
+    "company_name": 200, "signature_name": 200, "signature_title": 200, "industry": 200,
+    "mission": 1000, "geographic_focus": 500, "narrative": 8000, "notice_period": 200,
+    "overlap_hours": 200,
+}  # fmt: skip
+_SEEKER_LISTS = {**_LISTS, "roles_sought": 10}
+_SOURCE_LABELS = {
+    CandidateSourceKind.RESUME: "Résumé",
+    CandidateSourceKind.WEBSITE: "Website",
+    CandidateSourceKind.LINKEDIN: "LinkedIn export",
+    CandidateSourceKind.GITHUB: "GitHub",
+}
 
 
 class _Reply(BaseModel):
@@ -66,6 +82,24 @@ class ProfileReply(_Reply):
     case_studies: list[str] = Field(default_factory=list)
     technologies: list[str] = Field(default_factory=list)
     target_verticals: list[str] = Field(default_factory=list)
+
+
+class SeekerReply(_Reply):
+    company_name: str = ""
+    signature_name: str = ""
+    signature_title: str = ""
+    industry: str = ""
+    mission: str = ""
+    geographic_focus: str = ""
+    narrative: str = ""
+    notice_period: str = ""
+    overlap_hours: str = ""
+    value_propositions: list[str] = Field(default_factory=list)
+    case_studies: list[str] = Field(default_factory=list)
+    technologies: list[str] = Field(default_factory=list)
+    target_verticals: list[str] = Field(default_factory=list)
+    roles_sought: list[str] = Field(default_factory=list)
+    years: Any = None
 
 
 class CampaignReply(_Reply):
@@ -181,6 +215,69 @@ class SetupDrafts:
         log.info("profile_drafted", pages=len(pages), fields=len(fields))
         return ProfileDraft(True, None, fields, tuple(pages))
 
+    def seeker_profile(self) -> ProfileDraft:
+        """A job seeker's profile, drafted from the sources they gave (read earlier, so no
+        page is fetched here). Needs at least one source with text or GitHub facts."""
+
+        def no(reason: str) -> ProfileDraft:
+            return ProfileDraft(False, reason, {}, ())
+
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+            sources = uow.candidate_sources.all()
+            recent = uow.events.latest(EntityType.WORKSPACE, self._workspace_id, EVENT, DAILY_LIMIT)
+        if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
+            raise InvalidInput("This is only for a job-seeker workspace.")
+        material = {
+            _SOURCE_LABELS[s.kind]: s.text or _github_text(s.facts)
+            for s in sources
+            if s.counted and (s.text or s.facts)
+        }
+        if not material:
+            raise InvalidInput(
+                "Add your résumé, website or GitHub first: there is nothing to read yet."
+            )
+        if self._llm is None:
+            return no("no_model")
+        if len(recent) >= DAILY_LIMIT and self._now() - recent[0].created_at < timedelta(hours=24):
+            return no("daily_limit")
+        try:  # no transaction is open while the model is asked
+            reply = ask_json(
+                self._llm,
+                SEEKER_PROFILE_SYSTEM_PROMPT,
+                seeker_profile_user_prompt(material),
+                SeekerReply,
+                temperature=0.2,
+            )
+        except ProviderError as error:
+            log.warning("profile_draft_failed", step="model", reason=str(error)[:200])
+            return no("model_failed")
+
+        fields: dict[str, Any] = {}
+        for key, limit in _SEEKER_TEXT.items():
+            value = str(getattr(reply, key)).strip()[:limit]
+            if value:
+                fields[key] = value
+        for key, limit in _SEEKER_LISTS.items():
+            items = _items(getattr(reply, key), limit)
+            if items:
+                fields[key] = items
+        years = _years(reply.years)
+        if years is not None:
+            fields["years"] = years
+        used = sorted(s.kind.value for s in sources if s.counted and (s.text or s.facts))
+        with self._uow(self._workspace_id) as uow:
+            uow.events.append(
+                EntityType.WORKSPACE,
+                self._workspace_id,
+                EVENT,
+                self._actor,
+                {"sources": used, "fields": sorted(fields)},
+            )  # fmt: skip
+            uow.commit()
+        log.info("profile_drafted", sources=len(material), fields=len(fields))
+        return ProfileDraft(True, None, fields, ())
+
     def campaign(self) -> CampaignDraft:
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
@@ -209,3 +306,34 @@ class SetupDrafts:
             reply.icp_description.strip()[:1000],
             tuple(_items(reply.research_questions, 3)),
         )
+
+
+def _years(value: Any) -> int | None:
+    """A whole number of years from 0 to 60, or None (the model may say anything)."""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        years = int(float(str(value).strip()))
+    except ValueError:
+        return None
+    return years if 0 <= years <= 60 else None
+
+
+def _github_text(facts: dict[str, Any]) -> str:
+    """GitHub's facts as lines a model can read."""
+    if not facts:
+        return ""
+    lines = [
+        f"GitHub user {facts.get('username', '')}, "
+        f"{facts.get('public_repos', 0)} public repositories"
+    ]
+    for key, label in (("created_at", "joined"), ("bio", "bio"), ("blog", "website")):
+        if facts.get(key):
+            lines.append(f"{label}: {facts[key]}")
+    for repo in facts.get("repos", []):
+        lines.append(
+            f"repository {repo.get('name', '')} ({repo.get('language') or 'no language'}, "
+            f"{repo.get('stars', 0)} stars, last pushed {repo.get('pushed_at') or 'unknown'}): "
+            f"{repo.get('description', '')}"
+        )
+    return "\n".join(lines)

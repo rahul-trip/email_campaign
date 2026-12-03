@@ -15,6 +15,7 @@ from outbound.domain.enums import (
     AuthTokenPurpose,
     CallOutcome,
     CampaignStatus,
+    CandidateSourceKind,
     CandidateVerdict,
     CompanySource,
     CompanyStatus,
@@ -111,6 +112,25 @@ class LeadPlan:
     until: datetime | None = None  # e.g. "skip until 1 March"
     set_by: str = ""  # the actor who set it
     updated_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class CandidateSource:
+    """One thing a job seeker gave to describe themselves (``candidate_sources``). ``text`` is
+    what was read from it, never the file itself."""
+
+    kind: CandidateSourceKind
+    url: str | None = None
+    filename: str | None = None
+    text: str | None = None
+    facts: dict[str, Any] = field(default_factory=dict)  # GitHub's structured facts
+    read_at: datetime | None = None
+    error: str | None = None  # a short plain-English reason it could not be read
+
+    @property
+    def counted(self) -> bool:
+        """It counts toward the two a profile needs: a link or a file, and no error."""
+        return bool(self.url or self.filename) and not self.error
 
 
 @dataclass(frozen=True)

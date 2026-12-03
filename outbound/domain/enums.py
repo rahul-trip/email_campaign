@@ -396,6 +396,15 @@ class WorkspaceKind(StrEnum):
     JOB_SEEKER = "job_seeker"  # a person writing to employers about a job
 
 
+class CandidateSourceKind(StrEnum):
+    """Where a job seeker's profile is read from (``candidate_sources``, phase 6j)."""
+
+    RESUME = "resume"  # an uploaded PDF or DOCX
+    WEBSITE = "website"  # their own site or portfolio
+    LINKEDIN = "linkedin"  # a profile address, or LinkedIn's "Save to PDF" export; never fetched
+    GITHUB = "github"  # a public GitHub profile
+
+
 class CountryRulesOverride(StrEnum):
     """What the platform's staff set for one workspace's country rules, over the setting for
     every workspace; none means that setting applies."""

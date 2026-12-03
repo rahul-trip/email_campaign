@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from outbound.domain.enums import (
+    CandidateSourceKind,
     CandidateVerdict,
     CompanyStatus,
     ConsentBasis,
@@ -686,6 +687,11 @@ class SenderProfileIn(In):
     outreach_goal: str | None = Field(default=None, max_length=500)
     # Emails the operator has sent: reference for voice and substance, not a template.
     style_examples: list[str] | None = Field(default=None, max_length=6)
+    # A job seeker's profile only: a seller sending one is refused as an unknown field.
+    years: int | None = Field(default=None, ge=0, le=60)
+    notice_period: str | None = Field(default=None, max_length=200)
+    overlap_hours: str | None = Field(default=None, max_length=200)
+    roles_sought: list[str] | None = Field(default=None, max_length=10)
     reviewed_at: str | None = None
 
 
@@ -1128,6 +1134,28 @@ class SetupOut(Out):
 
 class ProfileDraftIn(In):
     website: str = Field(default="", max_length=300)
+
+
+class CandidateSourceIn(In):
+    url: str = Field(max_length=500)  # a website or LinkedIn address, or a GitHub username
+
+
+class CandidateSourceOut(Out):
+    kind: CandidateSourceKind
+    url: str | None
+    filename: str | None
+    characters: int  # how much text was read; the text itself is never returned
+    facts: dict[str, Any]  # GitHub's public facts
+    read_at: datetime | None
+    error: str | None  # a short reason it could not be read
+    counted: bool
+
+
+class CandidateSourcesOut(Out):
+    sources: list[CandidateSourceOut]
+    counted: int
+    needed: int
+    ready: bool
 
 
 class ProfileDraftOut(Out):

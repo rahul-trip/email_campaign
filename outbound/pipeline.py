@@ -30,6 +30,7 @@ from outbound.logging import get_logger
 from outbound.metering.budget import BudgetPolicy
 from outbound.metering.metered import (
     Meter,
+    MeteredCodeHost,
     MeteredFinder,
     MeteredLeadSource,
     MeteredLlm,
@@ -42,6 +43,7 @@ from outbound.metering.metered import (
 from outbound.metering.quota import quota_in
 from outbound.providers.ports import (
     CatchAllResolver,
+    CodeHost,
     CompanyRegistry,
     EmailFinder,
     EmailVerifier,
@@ -52,6 +54,7 @@ from outbound.providers.ports import (
 )
 from outbound.providers.pricing import DEFAULT_LLM_PRICES, DEFAULT_PRICES
 from outbound.providers.registry import (
+    build_code_host,
     build_company_registry,
     build_company_sources,
     build_finder_chain,
@@ -500,3 +503,19 @@ def metered_search_or_none(container: Container, workspace_id: str) -> SearchPro
     """Tavily behind the meter, or None when no key is set (name targets then wait for you)."""
     search = search_or_none(container.settings)
     return meter_search(container, workspace_id, search) if search else None
+
+
+_code_hosts: dict[str, CodeHost] = {}
+
+
+def code_host(settings: Settings) -> CodeHost:
+    """GitHub's raw client, built once per process and token (it keeps one HTTP connection)."""
+    token = settings.github_token.get_secret_value()
+    if token not in _code_hosts:
+        _code_hosts[token] = build_code_host(settings)
+    return _code_hosts[token]
+
+
+def meter_code_host(container: Container, workspace_id: str) -> CodeHost:
+    """GitHub behind this workspace's meter (a job seeker's profile)."""
+    return MeteredCodeHost(code_host(container.settings), build_meter(container, workspace_id))

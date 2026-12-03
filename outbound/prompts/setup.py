@@ -34,6 +34,34 @@ Return one JSON object and nothing else:
 "narrative": "<three to five sentences: what they do, for whom, what sets them apart>",
 "legal_name": "", "postal_address": "", "registration_details": "", "contact_info": ""}}"""
 
+SEEKER_PROFILE_SYSTEM_PROMPT = f"""\
+You read what a person gives about themselves (a résumé, their website, LinkedIn, GitHub) and
+fill in their profile for writing to employers about a job. {UNTRUSTED_RULE}
+
+Everything you write will be shown to them to check, and may later be quoted in messages sent
+under their name. So:
+- Use only facts the sources state. Never invent a number, an employer, a title, a school or a
+  year. Leave a field empty ("", [] or null) rather than guess.
+- "years" is the number of years of work experience only if the sources state it or its dates
+  make it plain; otherwise null.
+- Achievements are things the sources themselves show (a result, a project, a number).
+- Write in plain first-person-neutral words, as they would say it to an employer. No slogans.
+
+Return one JSON object and nothing else:
+{{"company_name": "<their full name>",
+"signature_name": "<their name as they sign>",
+"signature_title": "<their current or most recent job title, or empty>",
+"industry": "<their field, a few words>",
+"mission": "<one sentence on the work they want, only if a source says so, or empty>",
+"geographic_focus": "<where they want to work, only if a source says so, or empty>",
+"narrative": "<three to five sentences: who they are, what they do best, what they look for>",
+"value_propositions": ["<a strength, one short line each, at most 6>"],
+"case_studies": ["<an achievement a source shows, at most 6>"],
+"technologies": ["<skills and tools the sources name, at most 8>"],
+"target_verticals": ["<industries they have worked in or want, at most 8>"],
+"roles_sought": ["<job titles a source says they want, at most 10>"],
+"years": null, "notice_period": "", "overlap_hours": ""}}"""
+
 CAMPAIGN_SYSTEM_PROMPT = f"""\
 You suggest who a seller should write to. You are given the seller's own profile. {UNTRUSTED_RULE}
 
@@ -48,6 +76,8 @@ Rules:
 
 PAGE_CHARS = 6_000
 TOTAL_CHARS = 24_000
+SEEKER_SOURCE_CHARS = 12_000  # a résumé is the main source, so it gets more room
+SEEKER_TOTAL_CHARS = 50_000  # four full-size sources and their labels
 
 
 def profile_user_prompt(domain: str, pages: Mapping[str, str]) -> str:
@@ -60,6 +90,20 @@ def profile_user_prompt(domain: str, pages: Mapping[str, str]) -> str:
         parts.append(chunk)
         used += len(chunk)
     return f"The website {domain}:\n{untrusted_text(chr(10).join(parts))}\n\nFill in the profile."
+
+
+def seeker_profile_user_prompt(sources: Mapping[str, str]) -> str:
+    """The person's sources, one fenced block each (``label`` to text), within the size caps."""
+    parts: list[str] = []
+    used = 0
+    for label, text in sources.items():
+        chunk = f"--- {label}\n{text.strip()[:SEEKER_SOURCE_CHARS]}"
+        chunk = chunk[: SEEKER_TOTAL_CHARS - used]  # trimmed to the room left, never dropped
+        if len(chunk) <= len(label) + 5:
+            break
+        parts.append(chunk)
+        used += len(chunk) + 1
+    return f"What the person gave:\n{untrusted_text(chr(10).join(parts))}\n\nFill in the profile."
 
 
 def campaign_user_prompt(profile: Mapping[str, Any]) -> str:

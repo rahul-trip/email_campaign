@@ -11,6 +11,7 @@ from outbound.db.errors import NotFound
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
 from outbound.domain.brief import Brief
+from outbound.domain.candidate import NEEDED
 from outbound.domain.entities import Campaign, CountryPolicy, Workspace
 from outbound.domain.enums import (
     EntityType,
@@ -18,9 +19,11 @@ from outbound.domain.enums import (
     Provenance,
     SuppressionKind,
     SuppressionReason,
+    WorkspaceKind,
 )
 from outbound.providers.ports import LlmClient
 from outbound.services.brief import draft
+from outbound.services.candidate import counted_sources, is_job_seeker
 from outbound.services.dns_check import (
     COMMON_DKIM_SELECTORS,
     MxLookup,
@@ -39,6 +42,12 @@ SENDER_FIELDS = frozenset(
         "contact_info", "narrative", "greeting", "outreach_goal", "style_examples",
     }
 )  # fmt: skip
+# Only a job seeker's profile has these (phase 6j); a seller sending one is refused as unknown.
+SEEKER_FIELDS = frozenset({"years", "notice_period", "overlap_hours", "roles_sought"})
+SEEKER_TEMPLATE_FIELDS: dict[str, Any] = {
+    "years": None, "notice_period": "", "overlap_hours": "", "roles_sought": [],
+}  # fmt: skip
+NEEDS_SOURCES = "Add at least two of résumé, website, LinkedIn and GitHub first."
 REVIEWED_KEY = "reviewed_at"
 # The fixed format of the downloadable profile file: every key, in the order the screen asks them,
 # with what an empty one looks like. A file with other keys is refused when it is uploaded.
@@ -51,10 +60,14 @@ TEMPLATE_FIELDS: dict[str, Any] = {
 }  # fmt: skip
 
 
-def profile_template(current: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """The profile file: all the keys, empty (or filled from ``current``)."""
+def profile_template(
+    current: Mapping[str, Any] | None = None, *, job_seeker: bool = False
+) -> dict[str, Any]:
+    """The profile file: all the keys, empty (or filled from ``current``). A job seeker's has
+    four more keys at the end; a seller's is unchanged."""
     have = current or {}
-    return {key: have.get(key, empty) for key, empty in TEMPLATE_FIELDS.items()}
+    keys = {**TEMPLATE_FIELDS, **SEEKER_TEMPLATE_FIELDS} if job_seeker else TEMPLATE_FIELDS
+    return {key: have.get(key, empty) for key, empty in keys.items()}
 
 
 SETTING_FIELDS = frozenset(
@@ -118,6 +131,10 @@ class SettingsService:
             workspace = uow.workspace()
         return dict(workspace.sender_profile) if workspace else {}
 
+    def is_job_seeker(self) -> bool:
+        with self._uow(self._workspace_id) as uow:
+            return is_job_seeker(uow)
+
     def update_sender_profile(self, changes: dict[str, Any]) -> dict[str, Any]:
         """Merge ``changes`` into the profile and record that the operator has reviewed it.
 
@@ -125,11 +142,14 @@ class SettingsService:
         confirm that each statement is true. ``reviewed_at`` is ours to set, never the client's.
         """
         changes = {k: v for k, v in changes.items() if k != REVIEWED_KEY}
-        unknown = set(changes) - SENDER_FIELDS
-        if unknown:
-            raise SettingsError(f"unknown sender profile field(s): {sorted(unknown)}")
         with self._uow(self._workspace_id) as uow:
             workspace = self._workspace(uow)
+            seeker = workspace.kind is WorkspaceKind.JOB_SEEKER
+            unknown = set(changes) - (SENDER_FIELDS | SEEKER_FIELDS if seeker else SENDER_FIELDS)
+            if unknown:
+                raise SettingsError(f"unknown sender profile field(s): {sorted(unknown)}")
+            if seeker and counted_sources(uow.candidate_sources.all()) < NEEDED:
+                raise SettingsError(NEEDS_SOURCES)
             merged = {
                 **workspace.sender_profile,
                 **changes,

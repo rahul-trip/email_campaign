@@ -561,6 +561,7 @@ ROUTE_TOOLS: dict[str, str] = {
 NO_TOOL = {
     "/api/settings/sender-profile/template": "an empty form to fill in, not workspace data",
     "/api/mailboxes/options": "the choices for connecting a mailbox, which happens in the web app",
+    "/api/candidate/sources": "a job seeker's own résumé and links, added during onboarding",
 }
 
 

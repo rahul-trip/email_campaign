@@ -13,9 +13,11 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from outbound.db.uow import UnitOfWorkFactory
-from outbound.domain.enums import CampaignStatus, MailboxStatus, PolicyRule
+from outbound.domain.candidate import NEEDED
+from outbound.domain.enums import CampaignStatus, MailboxStatus, PolicyRule, WorkspaceKind
 from outbound.domain.policies import CountryRules
 from outbound.domain.sender import sender_for
+from outbound.services.candidate import counted_sources
 from outbound.stages.policy import country_rules
 
 Status = Literal["ok", "warning", "missing"]
@@ -70,6 +72,8 @@ class SetupService:
             policies = uow.policies.all()
             leads = uow.companies.search()[1]
             rules_on = country_rules(uow) is not CountryRules.OFF_BY_PLATFORM
+            seeker = workspace is not None and workspace.kind is WorkspaceKind.JOB_SEEKER
+            sources = uow.candidate_sources.all() if seeker else []
 
         default = next((m for m in mailboxes if m.is_default), None) or next(iter(mailboxes), None)
         sender = sender_for(profile, default.sender if default else None)
@@ -98,6 +102,29 @@ class SetupService:
                 "Drafts are saved in a mailbox you connect; until then approved emails wait.",
                 "settings:mailboxes",
             )  # fmt: skip
+
+        if seeker:  # a job seeker's list: no legal, country-rule or DNS items
+            given = counted_sources(sources)
+            return SetupReport([
+                _item("sources", "Tell us about you", given >= NEEDED,
+                      f"{given} of résumé, website, LinkedIn and GitHub added.",
+                      "Add at least two of résumé, website, LinkedIn and GitHub.",
+                      "settings:profile"),
+                _item("profile", "Your profile confirmed", bool(profile.get("reviewed_at")),
+                      "Confirmed.",
+                      "Check what we read from your sources and confirm it: no message is"
+                      " written until you do.",
+                      "settings:profile"),
+                _item("campaign", "Your search", ready is not None,
+                      f'"{ready.name}" is ready.' if ready else "",
+                      "Say which roles you want, so the right people can be found.", "campaigns"),
+                mailbox_state,
+                _item("leads", "First leads added", leads > 0, f"{leads} lead(s).",
+                      "Add a few companies to start.", "targets", required=False),
+                _item("signature", "Who signs the emails",
+                      _has(sender, "signature_name") and _has(sender, "signature_title"),
+                      "Set.", "Your name and title end every email.", "settings:profile"),
+            ])  # fmt: skip
 
         return SetupReport([
             _item("profile", "Company profile confirmed", bool(profile.get("reviewed_at")),

@@ -1,0 +1,114 @@
+"""What a job seeker gives to describe themselves (phase 6j): résumé, website, LinkedIn, GitHub.
+
+Only a job-seeker workspace has these; in a seller workspace every route answers 409. The text
+read from a source is never returned, only how much of it was read."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, UploadFile
+from starlette.concurrency import run_in_threadpool
+
+from outbound.api.deps import Services, require, services
+from outbound.api.errors import ApiError
+from outbound.api.schemas import CandidateSourceIn, CandidateSourceOut, CandidateSourcesOut
+from outbound.domain.enums import CandidateSourceKind
+from outbound.domain.errors import InvalidInput
+from outbound.domain.permissions import Permission as P
+from outbound.services.candidate import SourcesView
+from outbound.services.documents import MAX_UPLOAD_BYTES
+
+router = APIRouter(prefix="/api/candidate", tags=["candidate"])
+
+
+def _job_seeker(svc: Services) -> None:
+    if not svc.seeker.job_seeker():
+        raise ApiError(409, "not_job_seeker", "This is only for a job-seeker workspace.")
+
+
+def _out(view: SourcesView) -> CandidateSourcesOut:
+    return CandidateSourcesOut(
+        sources=[
+            CandidateSourceOut(
+                kind=s.kind,
+                url=s.url,
+                filename=s.filename,
+                characters=len(s.text or ""),
+                facts=s.facts,
+                read_at=s.read_at,
+                error=s.error,
+                counted=s.counted,
+            )
+            for s in view.sources
+        ],
+        counted=view.counted,
+        needed=view.needed,
+        ready=view.ready,
+    )
+
+
+@router.get(
+    "/sources", response_model=CandidateSourcesOut, dependencies=[Depends(require(P.SETTINGS_READ))]
+)
+def sources(svc: Annotated[Services, Depends(services)]) -> CandidateSourcesOut:
+    _job_seeker(svc)
+    return _out(svc.seeker.view())
+
+
+@router.put(
+    "/sources/{kind}",
+    response_model=CandidateSourcesOut,
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def set_source(
+    kind: CandidateSourceKind,
+    body: CandidateSourceIn,
+    svc: Annotated[Services, Depends(services)],
+) -> CandidateSourcesOut:
+    """Set the link of a website, LinkedIn or GitHub source. A website and GitHub are read now;
+    LinkedIn's address is only checked."""
+    _job_seeker(svc)
+    # A plain ``def``: FastAPI runs it in a worker thread, where the database check and the
+    # network reads of a site or GitHub may block.
+    return _out(svc.seeker.set_link(kind, body.url))
+
+
+@router.post(
+    "/sources/{kind}/upload",
+    response_model=CandidateSourcesOut,
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+async def upload_source(
+    kind: CandidateSourceKind,
+    svc: Annotated[Services, Depends(services)],
+    file: Annotated[UploadFile, File()],
+) -> CandidateSourcesOut:
+    """Read a résumé, or LinkedIn's "Save to PDF" export (PDF or Word). Only the text is kept."""
+    if kind not in (CandidateSourceKind.RESUME, CandidateSourceKind.LINKEDIN):
+        raise InvalidInput("Only a résumé or a LinkedIn export can be uploaded.")
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise InvalidInput("The file is larger than 5 MB.")
+    # The workspace check queries the database and parsing is blocking, so both run in a worker
+    # thread, the check first: a seller's file is never parsed.
+    return _out(await run_in_threadpool(_upload, svc, kind, data, file.filename))
+
+
+def _upload(
+    svc: Services, kind: CandidateSourceKind, data: bytes, filename: str | None
+) -> SourcesView:
+    _job_seeker(svc)
+    return svc.seeker.upload(kind, data, filename)
+
+
+@router.delete(
+    "/sources/{kind}",
+    response_model=CandidateSourcesOut,
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def remove_source(
+    kind: CandidateSourceKind, svc: Annotated[Services, Depends(services)]
+) -> CandidateSourcesOut:
+    _job_seeker(svc)
+    return _out(svc.seeker.remove(kind))

@@ -205,6 +205,38 @@ class LeadSource(Protocol):
         ...
 
 
+# --------------------------------------------------------------------------- code host
+
+
+class CodeRepo(_Model):
+    name: str
+    description: str = ""
+    language: str = ""
+    stars: int = 0
+    pushed_at: AwareDatetime | None = None
+    url: str = ""
+
+
+class CodeProfile(_Model):
+    """A person's public profile on a code host and their most recently pushed own repositories."""
+
+    username: str
+    created_at: AwareDatetime | None = None
+    public_repos: int = 0
+    bio: str = ""
+    blog: str = ""
+    repos: tuple[CodeRepo, ...] = ()
+
+
+class CodeHost(Protocol):
+    name: str
+
+    def profile(self, username: str) -> CodeProfile | None:
+        """The public profile and up to 30 recently pushed non-fork repositories, or ``None``
+        when there is no such user."""
+        ...
+
+
 # --------------------------------------------------------------------------- language model
 
 

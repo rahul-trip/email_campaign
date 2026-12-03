@@ -14,6 +14,7 @@ from sqlalchemy import cast as sql_cast
 
 from outbound.db.models import (
     CampaignRow,
+    CandidateSourceRow,
     CompanyRow,
     ConsentRow,
     ContactEmailRow,
@@ -73,8 +74,9 @@ def redact(value: Any, needles: list[str]) -> Any:
 # A deleted customer's own data, children before parents. What is not here is kept on purpose:
 # the cost ledger (provider_calls, scrubbed below), usage, plan, grants and the audit log.
 _PURGED = (
-    InboundMessageRow, LeadPlanRow, LinkedInMessageRow, MessageRow, ConsentRow, ContactEmailRow,
-    NoteRow, ImportRowRow, ImportBatchRow, ContactRow, DiscoveryCandidateRow, CompanyRow, RunRow,
+    InboundMessageRow, CandidateSourceRow, LeadPlanRow, LinkedInMessageRow, MessageRow,
+    ConsentRow, ContactEmailRow, NoteRow, ImportRowRow, ImportBatchRow, ContactRow,
+    DiscoveryCandidateRow, CompanyRow, RunRow,
     EventRow, CampaignRow, CredentialRow, MailboxRow, SuppressionRow, CountryPolicyRow,
 )  # fmt: skip
 

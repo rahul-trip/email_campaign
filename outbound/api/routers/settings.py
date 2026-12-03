@@ -68,7 +68,10 @@ def sender_profile_template(
 ) -> JSONResponse:
     """A file with every key of the sender profile: empty, or with today's values to edit.
     Upload it back with PUT /sender-profile."""
-    body = profile_template(svc.settings.sender_profile() if current else None)
+    body = profile_template(
+        svc.settings.sender_profile() if current else None,
+        job_seeker=svc.settings.is_job_seeker(),
+    )
     name = "sender-profile.json" if current else "sender-profile-template.json"
     return JSONResponse(body, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
