@@ -49,8 +49,8 @@ def test_a_cold_lead_is_approved_and_a_hot_one_or_one_without_a_score_waits(
 ) -> None:
     switch(factory, ws, True)
     cold = waiting(factory, ws, "cold.com", 70)
-    edge = waiting(factory, ws, "edge.com", 80)  # 80 is still cold
-    hot = waiting(factory, ws, "hot.com", 81)
+    edge = waiting(factory, ws, "edge.com", 75)  # 75 is still cold
+    hot = waiting(factory, ws, "hot.com", 76)
     unscored = waiting(factory, ws, "none.com", None)
     assert approver(factory, ws).run() == {"approved": 2, "left": 2}
     assert state(factory, ws, cold) is MessageState.APPROVED

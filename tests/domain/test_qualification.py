@@ -124,7 +124,7 @@ def test_a_brief_with_nothing_to_judge_by_still_scores_60() -> None:
     assert qualify(Brief(), {}).score == 60
 
 
-def test_a_lead_is_hot_only_above_eighty() -> None:
+def test_a_lead_is_hot_only_above_seventy_five() -> None:
     from outbound.domain.qualification import is_hot
 
-    assert [is_hot(s) for s in (None, 0, 80, 81, 100)] == [False, False, False, True, True]
+    assert [is_hot(s) for s in (None, 0, 75, 76, 100)] == [False, False, False, True, True]

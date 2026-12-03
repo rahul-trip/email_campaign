@@ -433,7 +433,7 @@ function Celebration({ name, onBack }: { name: string; onBack: () => void }) {
             {[
               ["Discovery finds companies that fit", "Each one is screened against your brief; only fits become leads."],
               ["Research, people and verified addresses", "Within minutes of a lead arriving, the next steps run on their own."],
-              ["First drafts arrive in Review", "You read, edit or approve. Hot leads (fit above 80) come first."],
+              ["First drafts arrive in Review", "You read, edit or approve. Hot leads (fit above 75) come first."],
               ["Approved emails land in your Drafts", "Saved to your mailbox within 15 minutes. You press send."],
             ].map(([head, body], i) => (
               <li key={head} className="flex gap-4">

@@ -212,6 +212,8 @@ Chat apps (Claude, ChatGPT, Cursor, Claude Code) read a workspace admin's worksp
 
 **Easier setup (branch `phase-6/mcp-easier-setup`, no migration):** a tab per chat app with steps and install links (Cursor, VS Code), a live connection check, six starters as MCP prompts (`outbound/api/mcp/prompts.py`), a one-time suggestion on Today, an account-menu link and a public page `/help/chat-apps`. Tests: starters in `tests/api/test_mcp.py`; three browser tests in `web3/e2e/screens.spec.ts`. The steps were checked against each app's documentation on 2026-12-01 (Claude: Customize → Connectors; ChatGPT: chatgpt.com/plugins → Add custom MCP server; Cursor and VS Code install-link formats match; Claude Code /mcp sign-in). Gemini added: the Gemini app (Settings → Connected Apps → Add a custom app; US, 18+, personal accounts, History on) and Gemini CLI (`gemini mcp add --transport http`, `/mcp auth`) with Antigravity CLI (`serverUrl` in `~/.gemini/config/mcp_config.json`). Not supported: Gemini Enterprise (needs a hand-made OAuth client).
 
+**Hot above 75, no must-have cap, dark by default (branch `phase-6/dark-by-default`, migration 0043, [ADR 0046](../technical/adr/0046-open-must-haves-do-not-cap-the-score.md), decision 50).**
+
 **Staff may change "Stop while Review holds" (branch `phase-6/staff-review-limit`, no migration):** customer page, *More*; the workspace's own setting, audited.
 
 **Staff switch for country rules (branch `phase-6/country-rules-switch`, migration 0041, [ADR 0044](../technical/adr/0044-staff-switch-for-country-rules-off-by-default.md), decision 47):** off for every customer by default; staff switch them for everyone (Platform settings) or one customer (More → Country rules). Replaces the closed PR #121 (stricter-only rules).

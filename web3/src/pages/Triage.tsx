@@ -57,7 +57,7 @@ export function TriagePage() {
     <div className="space-y-5">
       <PageHeader
         title="Hot leads: what to do"
-        subtitle="Every lead that fits above 80, best first, with the one thing to do next and where to do it. A plan you saved (skip, or wait until a date) is respected. Nothing changes until you act on the page it opens."
+        subtitle="Every lead that fits above 75, best first, with the one thing to do next and where to do it. A plan you saved (skip, or wait until a date) is respected. Nothing changes until you act on the page it opens."
         actions={<Chip tone="primary">{items.length} hot</Chip>}
       />
       <Problem error={triage.error} />
@@ -79,7 +79,7 @@ export function TriagePage() {
         </Card>
       ) : shown.length === 0 ? (
         <Empty art={<Crosshair className="size-10 text-faint" />} title="No hot leads yet">
-          Leads that fit above 80 show up here with what to do next.
+          Leads that fit above 75 show up here with what to do next.
         </Empty>
       ) : (
         <Card className="divide-y divide-line" data-testid="triage-list">

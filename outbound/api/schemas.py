@@ -274,7 +274,7 @@ class CompanyOut(Out):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def hot(self) -> bool:
-        """A fit score above 80: shown with a flame, and never approved automatically."""
+        """A fit score above 75: shown with a flame, and never approved automatically."""
         return is_hot(self.fit_score)
 
     @computed_field  # type: ignore[prop-decorator]
@@ -847,7 +847,7 @@ class StatusOut(Out):
     by_status: dict[str, int]
     held: dict[str, int]
     waiting_for_review: int
-    waiting_hot: int  # of those, the ones whose lead scores above 80
+    waiting_hot: int  # of those, the ones whose lead scores above 75
     buckets: dict[str, int]  # ready, working, decision, screened_out, done
 
 

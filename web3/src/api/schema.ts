@@ -3959,7 +3959,7 @@ export interface components {
             hold_reason: components["schemas"]["HoldReason"] | null;
             /**
              * Hot
-             * @description A fit score above 80: shown with a flame, and never approved automatically.
+             * @description A fit score above 75: shown with a flame, and never approved automatically.
              */
             readonly hot: boolean;
             /** Id */
@@ -4057,7 +4057,7 @@ export interface components {
             hold_reason: components["schemas"]["HoldReason"] | null;
             /**
              * Hot
-             * @description A fit score above 80: shown with a flame, and never approved automatically.
+             * @description A fit score above 75: shown with a flame, and never approved automatically.
              */
             readonly hot: boolean;
             /** Id */

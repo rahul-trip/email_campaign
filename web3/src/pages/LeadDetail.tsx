@@ -1257,7 +1257,7 @@ function Research({ company }: { company: Company }) {
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-title font-semibold text-ink">Research</h2>
             {company.hot && (
-              <Chip tone="attention" title="A fit score above 80">
+              <Chip tone="attention" title="A fit score above 75">
                 <Flame className="size-3.5" aria-hidden /> Hot
               </Chip>
             )}

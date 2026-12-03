@@ -69,3 +69,4 @@ An ADR records one architecturally significant decision: the context, what was d
 | [0043](0043-hot-needs-every-must-have.md) | A lead is hot only when every must-have is met, and discovery's screen must see what a company does | Accepted | 2026-12-02 |
 | [0044](0044-staff-switch-for-country-rules-off-by-default.md) | Platform staff switch the country rules, and they are off by default | Accepted; 0020 and 0021 amended | 2026-12-02 |
 | [0045](0045-a-flat-price-per-lead.md) | A customer pays a flat price per lead, not per call | Accepted; supersedes the charging part of 0034 | 2026-12-02 |
+| [0046](0046-open-must-haves-do-not-cap-the-score.md) | An open must-have does not cap the fit score, and hot starts above 75 | Accepted; the hot rule of 0043 superseded | 2026-12-03 |

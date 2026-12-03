@@ -87,7 +87,7 @@ class StatusReport:
     by_status: dict[CompanyStatus, int]
     held: dict[HoldReason, int]
     waiting_for_review: int
-    waiting_hot: int  # of those, the ones whose lead scores above 80
+    waiting_hot: int  # of those, the ones whose lead scores above 75
     buckets: dict[Bucket, int]
 
 

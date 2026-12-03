@@ -10,10 +10,10 @@ it found it. ``qualify`` turns those answers into the fit score and a reason a p
   (``implied_must_haves``), so a company nothing says is a fit no longer scores 60 for nothing.
   Only a brief with none of those (rule-outs only) scores 60 when none is met;
 - each buying signal that is met adds 10, up to 20;
-- a company is **hot** (above 80) only when every must-have is met: while any must-have is not met
-  or not known, the score stops at 80 however many signals it has, so a Series C company is not
-  hot against a "seed to Series B" must-have. The cap is above the gate's minimum, so no company
-  that passed fails because of it.
+- a must-have that is not met or not known costs its share of those points and nothing more: few
+  companies match everything, so there is no cap, and the reason names what is missing or unknown
+  for a person to decide (ADR 0046);
+- a company is **hot** above 75 (``HOT_ABOVE``).
 
 The scale meets the gate's default minimum of 60: every must-have met passes, and a company
 nothing is known about fails.
@@ -33,11 +33,11 @@ NO_MUST_HAVES = 60
 SIGNAL_POINTS = 10
 MAX_SIGNAL_POINTS = 20
 MAX_TEXT = 300
-HOT_ABOVE = 80  # a fit score above this is a hot lead; 80 itself and below is cold
+HOT_ABOVE = 75  # a fit score above this is a hot lead; 75 itself and below is cold
 
 
 def is_hot(score: int | None) -> bool:
-    """A hot lead scores above 80. A lead with no score yet is neither hot nor cold."""
+    """A hot lead scores above 75. A lead with no score yet is neither hot nor cold."""
     return score is not None and score > HOT_ABOVE
 
 
@@ -157,10 +157,6 @@ def qualify(brief: Brief, answers: Mapping[str, object]) -> Qualification:
     else:
         base = NO_MUST_HAVES
     score = min(100, base + min(MAX_SIGNAL_POINTS, SIGNAL_POINTS * len(signals)))
-    unmet_musts = [i for i in musts if i.verdict is not Verdict.MET]
-    capped = bool(unmet_musts) and score > HOT_ABOVE
-    if capped:
-        score = HOT_ABOVE
 
     parts: list[str] = []
     if musts:
@@ -176,6 +172,4 @@ def qualify(brief: Brief, answers: Mapping[str, object]) -> Qualification:
         parts.append("No must-haves set")
     if signals:
         parts.append("signs they may buy now: " + ", ".join(signals))
-    if capped:
-        parts.append("not hot until every must-have is met")
     return Qualification(score, "; ".join(parts), False, items)

@@ -37,8 +37,8 @@ def test_a_hot_lead_nobody_could_email_is_ready_for_linkedin() -> None:
     def at(fit: int | None) -> Bucket:
         return bucket_of(S.FAILED, failure_kind=K.NO_EMAIL, attempts=OUTCOME_TRIES, fit_score=fit)
 
-    assert at(81) is Bucket.READY
-    assert at(80) is Bucket.SCREENED_OUT
+    assert at(76) is Bucket.READY
+    assert at(75) is Bucket.SCREENED_OUT
     assert at(None) is Bucket.SCREENED_OUT
 
 

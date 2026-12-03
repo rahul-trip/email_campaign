@@ -275,7 +275,7 @@ function Row({ company, detail, children }: { company: Company; detail: ReactNod
       : company.fit_score < minFit
         ? { tone: "stopped" as const, text: `Fit ${company.fit_score} is below your minimum (${minFit}): probably not worth retrying` }
         : company.hot
-          ? { tone: "attention" as const, text: "A hot lead (fit above 80): worth a look before the others" }
+          ? { tone: "attention" as const, text: "A hot lead (fit above 75): worth a look before the others" }
           : null;
   return (
     <li className="py-3.5">
@@ -295,7 +295,7 @@ function Row({ company, detail, children }: { company: Company; detail: ReactNod
                 </Chip>
               )}
               {company.hot && (
-                <Chip tone="attention" title="A fit score above 80: a strong match, so look at this one before the others">
+                <Chip tone="attention" title="A fit score above 75: a strong match, so look at this one before the others">
                   <Flame className="size-3.5" aria-hidden /> Worth checking
                 </Chip>
               )}

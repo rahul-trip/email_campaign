@@ -375,7 +375,7 @@ function Reader({ group, readOnly, onChanged }: { group: Group; readOnly: boolea
               </a>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 {head.hot && (
-                  <Chip tone="attention" title="A fit score above 80">
+                  <Chip tone="attention" title="A fit score above 75">
                     <Flame className="size-3.5" aria-hidden /> Hot
                   </Chip>
                 )}

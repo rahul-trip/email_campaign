@@ -71,7 +71,7 @@ def test_hot_leads_missing_a_must_have_come_down_to_eighty(fresh_url: str) -> No
                         "now": NOW,
                     },
                 )
-        migrate.upgrade(fresh_url)
+        migrate.upgrade(fresh_url, "0040")
         with engine.connect() as connection:
             found = {
                 row[0]: (row[1], row[2], row[3])

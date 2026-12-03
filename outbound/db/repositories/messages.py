@@ -187,7 +187,7 @@ class MessageRepository(ScopedRepository):
         return [snapshot(row, Message) for row in self._session.scalars(stmt)]
 
     def count_waiting_hot(self) -> int:
-        """Emails waiting for review whose lead scores above 80."""
+        """Emails waiting for review whose lead scores above 75."""
         stmt = (
             select(func.count())
             .select_from(MessageRow)

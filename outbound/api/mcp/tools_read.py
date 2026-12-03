@@ -570,7 +570,7 @@ def register(server: MCPServer, access: Access) -> None:
                 "engine is on it; decision: it failed or needs you."
             ),
         ] = None,
-        hot: Annotated[bool | None, Field(description="Only leads that fit above 80.")] = None,
+        hot: Annotated[bool | None, Field(description="Only leads that fit above 75.")] = None,
         min_fit: Annotated[
             int | None, Field(ge=0, le=100, description="Only leads that fit at least this.")
         ] = None,
@@ -652,7 +652,7 @@ def register(server: MCPServer, access: Access) -> None:
         limit: Limit = PAGE,
         offset: Offset = 0,
     ) -> TriagePage:
-        """Every hot lead (fit above 80), best first, each with the one thing to do next and
+        """Every hot lead (fit above 75), best first, each with the one thing to do next and
         where to do it: approve its email, fix a flagged email, send its LinkedIn message, add a
         person, retry, wait, or done. Each row says who to contact, whether an email waits in
         Review and whether a LinkedIn message is ready (never both for one person), with the
@@ -743,7 +743,7 @@ def register(server: MCPServer, access: Access) -> None:
         best_first: Annotated[
             bool, Field(description="Best-fitting leads first; otherwise the oldest first.")
         ] = True,
-        hot: Annotated[bool | None, Field(description="Only leads that fit above 80.")] = None,
+        hot: Annotated[bool | None, Field(description="Only leads that fit above 75.")] = None,
         flagged: Annotated[
             bool | None, Field(description="Only emails the checker flagged, with why.")
         ] = None,
@@ -807,7 +807,7 @@ def register(server: MCPServer, access: Access) -> None:
             ),
         ] = LinkedInState.DRAFTED,
         query: Annotated[str | None, Field(description="Words in the name or company.")] = None,
-        hot: Annotated[bool | None, Field(description="Only leads that fit above 80.")] = None,
+        hot: Annotated[bool | None, Field(description="Only leads that fit above 75.")] = None,
         min_fit: Annotated[
             int | None, Field(ge=0, le=100, description="Only leads that fit at least this.")
         ] = None,

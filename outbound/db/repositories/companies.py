@@ -302,7 +302,7 @@ class CompanyRepository(ScopedRepository):
         if min_fit is not None:
             filters.append(CompanyRow.fit_score >= min_fit)
         if hot is not None:
-            # A hot lead scores above 80 (domain.qualification.HOT_ABOVE); unscored is neither.
+            # A hot lead scores above 75 (domain.qualification.HOT_ABOVE); unscored is neither.
             filters.append(
                 CompanyRow.fit_score > HOT_ABOVE if hot else CompanyRow.fit_score <= HOT_ABOVE
             )
