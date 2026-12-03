@@ -63,8 +63,12 @@ def hot_lead_triage(
             linkedin[key] = shown  # the lead's own contact, else not a recruiter
     credits = present.credits_left(_dump(usage_routes.usage(svc))["credits"])
     now = present.now()
+    workspace_kind = svc.leads.workspace_kind()
     rows = [
-        present.triage_row(r, emails.get(r["id"]), linkedin.get(r["id"]), now, credits) for r in hot
+        present.triage_row(
+            r, emails.get(r["id"]), linkedin.get(r["id"]), now, credits, workspace_kind
+        )
+        for r in hot
     ]
     numbered = [
         {"n": i + 1, "kind": present.ACTION_KINDS.get(r["action"], "wait"), **r}

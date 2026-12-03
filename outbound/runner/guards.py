@@ -22,6 +22,7 @@ from outbound.domain.entities import Company
 from outbound.domain.entitlements import AccessLevel, Quota
 from outbound.domain.enums import HoldReason, UsageStep
 from outbound.domain.policies import PolicyOutcome
+from outbound.domain.words import say
 from outbound.metering.budget import BudgetPolicy
 from outbound.metering.quota import WAIT_STEP, quota_in
 from outbound.stages.base import Stage
@@ -52,8 +53,17 @@ class Guards:
         self._now = now
 
     def check(self, uow: UnitOfWork, company: Company, stage: Stage) -> Refusal | None:
+        workspace = uow.workspace()
+        kind = workspace.kind if workspace else None
         if uow.suppressions.is_domain_suppressed(company.domain):
-            return Refusal(RefusalKind.SUPPRESSED, f"{company.domain} is on the suppression list")
+            return Refusal(
+                RefusalKind.SUPPRESSED,
+                say(
+                    kind,
+                    f"{company.domain} is on the suppression list",
+                    f"{company.domain} is on your do-not-contact list",
+                ),
+            )
 
         quota, _ = quota_in(uow, self._now())
         if not quota.engine:
@@ -66,7 +76,9 @@ class Guards:
             return Refusal(
                 RefusalKind.CREDITS,
                 f"not enough AI credits left until {quota.period_end:%d %b}"
-                f" ({need // 1000} needed for this lead's next step)",
+                f" ({need // 1000} needed for "
+                + say(kind, "this lead's next step", "this company's next step")
+                + ")",
                 step=WAIT_STEP.get(stage.name, UsageStep.RESEARCH),
             )
 
@@ -89,7 +101,8 @@ class Guards:
             if spent >= milli(ceiling):
                 return Refusal(
                     RefusalKind.BUDGET,
-                    f"budget per prospect used up ({spent / 1000:g} of {ceiling} AI credits)",
+                    say(kind, "budget per prospect", "budget per company")
+                    + f" used up ({spent / 1000:g} of {ceiling} AI credits)",
                 )
         return None
 

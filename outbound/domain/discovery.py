@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -65,6 +65,22 @@ EXA = "exa"  # neural company search and lookalikes of example customers
 ARTICLES = "articles"  # lists, rankings and round-ups found by web search, read by a model
 # Structured indexes first: cheaper, and their data is cleaner.
 SOURCE_ORDER = (YC, TECHEU, CH, EXA, ARTICLES)
+# A source as a person reads it ("Found in the Y Combinator directory"), for a job seeker's notes.
+SOURCE_NAMES = {
+    YC: "the Y Combinator directory",
+    TECHEU: "the Tech.eu funding explorer",
+    CH: "Companies House",
+    EXA: "a web search",
+    ARTICLES: "a list found on the web",
+}
+
+
+def sources_found_in(sources: Sequence[str]) -> str:
+    """ "the Y Combinator directory and Companies House": where a company was found."""
+    names = [SOURCE_NAMES.get(s, s) for s in sources] or ["a search"]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
 STARTUP_SOURCES = frozenset({YC, TECHEU})
 UK_PLACES = frozenset(
     {"uk", "gb", "united kingdom", "great britain", "britain", "england", "scotland", "wales",

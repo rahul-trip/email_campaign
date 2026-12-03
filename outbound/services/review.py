@@ -43,8 +43,10 @@ from outbound.domain.proof_page import (
 from outbound.domain.proof_page import (
     edited as edited_content,
 )
+from outbound.domain.words import say
 from outbound.metering.metered import call_scope
 from outbound.providers.ports import LlmClient
+from outbound.services.voice import kind_in, say_in
 from outbound.stages.copy.graph import Revision, revise_email
 from outbound.stages.policy import country_rules
 
@@ -104,7 +106,7 @@ _STATE_WORDS = {
 }
 
 
-def _history_line(event: Event) -> HistoryLine:
+def _history_line(event: Event, kind: WorkspaceKind | None = None) -> HistoryLine:
     """One line of an email's life, in words: written, edited, approved, drafted, sent."""
     data = event.data
     if event.type == "created":
@@ -115,7 +117,7 @@ def _history_line(event: Event) -> HistoryLine:
         what = event.type.replace("_", " ").capitalize()
     detail = data.get("reason") or data.get("detail")
     if event.actor == AUTO and what == "Approved":
-        what = "Approved automatically (cold lead)"
+        what = say(kind, "Approved automatically (cold lead)", "Approved automatically")
     return HistoryLine(event.created_at, what, event.actor, str(detail) if detail else None)
 
 
@@ -204,7 +206,8 @@ class ReviewService:
             item = self._item(uow, self._message(uow, message_id))
             notes = [n.body for n in uow.notes.for_company(item.company.id)]
             history = [
-                _history_line(e) for e in uow.events.for_entity(EntityType.MESSAGE, message_id)
+                _history_line(e, kind_in(uow))
+                for e in uow.events.for_entity(EntityType.MESSAGE, message_id)
             ]
         return ReviewDetail(item, notes, history)
 
@@ -233,7 +236,11 @@ class ReviewService:
                 raise ReviewError("that address or its domain is now on the do-not-contact list")
             if item.skips and not acknowledge_skips:
                 raise ReviewError(
-                    "This email relies on checks you skipped: "
+                    say_in(
+                        uow,
+                        "This email relies on checks you skipped: ",
+                        "This note relies on checks you skipped: ",
+                    )
                     + "; ".join(s.text for s in item.skips)
                     + ". Confirm that you know before approving."
                 )
@@ -242,7 +249,9 @@ class ReviewService:
             changed = edited is not None and edited != message.generated_body.strip()
             if item.flagged and not (acknowledge_flag or changed):
                 raise ReviewError(
-                    "The checker flagged this email: "
+                    say_in(
+                        uow, "The checker flagged this email: ", "The checker flagged this note: "
+                    )
                     + "; ".join(flag_texts(message))
                     + ". Read it, then confirm you know before approving (or edit it)."
                 )
@@ -355,9 +364,15 @@ class ReviewService:
 
     def reject(self, message_id: str, reason: str, *, actor: str | None = None) -> Message:
         actor = actor or self._actor
-        if not reason.strip():
-            raise ReviewError("say why it is rejected: the reason is kept with the lead")
         with self._uow(self._workspace_id) as uow:
+            if not reason.strip():
+                raise ReviewError(
+                    say_in(
+                        uow,
+                        "say why it is rejected: the reason is kept with the lead",
+                        "say why it is rejected: the reason is kept with the company",
+                    )
+                )
             message = self._pending(uow, message_id)
             rejected = uow.messages.transition(
                 message.id,
@@ -459,7 +474,9 @@ class ReviewService:
             ):
                 page = uow.proof_pages.get(company_id)
                 if page is None:
-                    raise ReviewError("this lead has no page")
+                    raise ReviewError(
+                        say_in(uow, "this lead has no page", "this company has no page")
+                    )
             uow.commit()
         return self.proof_page(company_id)
 
@@ -473,7 +490,13 @@ class ReviewService:
     def _pending(self, uow: UnitOfWork, message_id: str) -> Message:
         message = self._message(uow, message_id)
         if message.state is not MessageState.GENERATED:
-            raise ReviewError(f"the message is {message.state.value}, not waiting for review")
+            raise ReviewError(
+                say_in(
+                    uow,
+                    f"the message is {message.state.value}, not waiting for review",
+                    f"the note is {message.state.value}, not waiting for review",
+                )
+            )
         return message
 
     @staticmethod
@@ -496,7 +519,13 @@ class ReviewService:
                 company_id, to, expected_version=company.row_version, actor=actor, reason=reason
             )
         except ConcurrencyConflict:
-            raise ReviewError("the lead changed while you were reviewing it; try again") from None
+            raise ReviewError(
+                say_in(
+                    uow,
+                    "the lead changed while you were reviewing it; try again",
+                    "the company changed while you were reviewing it; try again",
+                )
+            ) from None
 
     def _item(self, uow: UnitOfWork, message: Message) -> QueueItem:
         company = uow.companies.get(message.company_id)

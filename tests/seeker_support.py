@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from outbound.domain.copy_lint import count_words
+from outbound.prompts import proof as proof_prompts
 from outbound.prompts import seeker as seeker_prompts
 from outbound.providers.ports import LlmResult
 from tests.stages.fakes import GOOD_DRAFT, FakeLlm
@@ -81,8 +82,10 @@ assert 50 <= count_words(SEEKER_BODY) <= 125
 
 _SEEKER_CONSTANTS = {
     value
-    for name, value in vars(seeker_prompts).items()
-    if name.startswith("SEEKER_") and name.endswith("_PROMPT") and isinstance(value, str)
+    for name, value in {**vars(seeker_prompts), **vars(proof_prompts)}.items()
+    if name.startswith(("SEEKER_", "PROOF_"))
+    and name.endswith("_PROMPT")
+    and isinstance(value, str)
 }
 _SEEKER_ACTOR = "You write the first note from one engineer"
 

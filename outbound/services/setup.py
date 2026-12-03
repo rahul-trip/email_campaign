@@ -17,6 +17,7 @@ from outbound.domain.candidate import NEEDED
 from outbound.domain.enums import CampaignStatus, MailboxStatus, PolicyRule, WorkspaceKind
 from outbound.domain.policies import CountryRules
 from outbound.domain.sender import sender_for
+from outbound.domain.words import say
 from outbound.services.candidate import counted_sources
 from outbound.stages.policy import country_rules
 
@@ -72,7 +73,8 @@ class SetupService:
             policies = uow.policies.all()
             leads = uow.companies.search()[1]
             rules_on = country_rules(uow) is not CountryRules.OFF_BY_PLATFORM
-            seeker = workspace is not None and workspace.kind is WorkspaceKind.JOB_SEEKER
+            kind = workspace.kind if workspace else None
+            seeker = kind is WorkspaceKind.JOB_SEEKER
             sources = uow.candidate_sources.all() if seeker else []
 
         default = next((m for m in mailboxes if m.is_default), None) or next(iter(mailboxes), None)
@@ -99,7 +101,11 @@ class SetupService:
         else:
             mailbox_state = _item(
                 "mailbox", MAILBOX, False, "",
-                "Drafts are saved in a mailbox you connect; until then approved emails wait.",
+                say(
+                    kind,
+                    "Drafts are saved in a mailbox you connect; until then approved emails wait.",
+                    "Drafts are saved in a mailbox you connect; until then approved notes wait.",
+                ),
                 "settings:mailboxes",
             )  # fmt: skip
 
@@ -119,9 +125,10 @@ class SetupService:
                       f'"{ready.name}" is ready.' if ready else "",
                       "Say which roles you want, so the right people can be found.", "campaigns"),
                 mailbox_state,
-                _item("leads", "First leads added", leads > 0, f"{leads} lead(s).",
+                _item("leads", "First companies added", leads > 0,
+                      f"{leads} {'company' if leads == 1 else 'companies'}.",
                       "Add a few companies to start.", "targets", required=False),
-                _item("signature", "Who signs the emails", _has(sender, "signature_name"),
+                _item("signature", "Who signs the notes", _has(sender, "signature_name"),
                       "Set.", "Your name ends every message.", "settings:profile"),
             ])  # fmt: skip
 

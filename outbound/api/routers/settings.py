@@ -20,18 +20,22 @@ from outbound.api.schemas import (
 from outbound.domain.brief import Brief, contradictions
 from outbound.domain.brief import gaps as brief_gaps
 from outbound.domain.entities import Campaign
+from outbound.domain.enums import WorkspaceKind
 from outbound.domain.permissions import Permission as P
 from outbound.domain.ranking import is_hiring_role, is_role
+from outbound.domain.words import say
 from outbound.services.settings import profile_template
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
 
-def campaign_warnings(icp_brief: object, target_titles: list[str]) -> tuple[list[str], list[str]]:
+def campaign_warnings(
+    icp_brief: object, target_titles: list[str], kind: WorkspaceKind | None = None
+) -> tuple[list[str], list[str]]:
     """What is weak in a campaign: gaps and contradictions in its brief, and wanted job titles
     that are not jobs or that find recruiting staff. Also used to preview a change."""
     brief = Brief.from_json(icp_brief)
-    gaps = [*brief_gaps(brief), *contradictions(brief, target_titles)]
+    gaps = [*brief_gaps(brief, kind), *contradictions(brief, target_titles, kind)]
     titles: list[str] = []
     for t in target_titles:
         if not is_role(t):
@@ -41,18 +45,25 @@ def campaign_warnings(icp_brief: object, target_titles: list[str]) -> tuple[list
             )
         elif is_hiring_role(t):
             titles.append(
-                f'"{t}" finds recruiters, talent or HR staff: they rarely buy, and the emails '
-                "and LinkedIn messages would go to them. Use the role that decides instead."
+                say(
+                    kind,
+                    f'"{t}" finds recruiters, talent or HR staff: they rarely buy, and the '
+                    "emails and LinkedIn messages would go to them. Use the role that decides "
+                    "instead.",
+                    f'"{t}" finds recruiters, talent or HR staff: they rarely decide who is hired '
+                    "for the work, and your notes and LinkedIn messages would go to them. Use "
+                    "the role that decides instead.",
+                )
             )
     return gaps, titles
 
 
-def _campaign(campaign: Campaign) -> CampaignOut:
+def _campaign(campaign: Campaign, kind: WorkspaceKind | None = None) -> CampaignOut:
     """The campaign with what is weak in it: gaps in its brief, entries in its job titles
     that are not job titles or that find recruiting staff."""
     out = CampaignOut.model_validate(campaign)
     out.brief_gaps, out.title_warnings = campaign_warnings(
-        campaign.icp_brief, list(campaign.target_titles)
+        campaign.icp_brief, list(campaign.target_titles), kind
     )
     return out
 
@@ -118,7 +129,8 @@ def update_workspace_settings(
     "/campaigns", response_model=list[CampaignOut], dependencies=[Depends(require(P.SETTINGS_READ))]
 )
 def campaigns(svc: Annotated[Services, Depends(services)]) -> list[CampaignOut]:
-    return [_campaign(c) for c in svc.settings.campaigns()]
+    kind = svc.leads.workspace_kind()
+    return [_campaign(c, kind) for c in svc.settings.campaigns()]
 
 
 @router.post(
@@ -129,7 +141,10 @@ def campaigns(svc: Annotated[Services, Depends(services)]) -> list[CampaignOut]:
 )
 def create_campaign(body: CampaignIn, svc: Annotated[Services, Depends(services)]) -> CampaignOut:
     fields = body.model_dump(exclude={"name", "target_titles"})
-    return _campaign(svc.settings.create_campaign(body.name, body.target_titles, **fields))
+    return _campaign(
+        svc.settings.create_campaign(body.name, body.target_titles, **fields),
+        svc.leads.workspace_kind(),
+    )
 
 
 @router.patch(
@@ -141,7 +156,7 @@ def update_campaign(
     campaign_id: str, body: CampaignPatch, svc: Annotated[Services, Depends(services)]
 ) -> CampaignOut:
     changes = body.model_dump(exclude_unset=True)
-    return _campaign(svc.settings.update_campaign(campaign_id, changes))
+    return _campaign(svc.settings.update_campaign(campaign_id, changes), svc.leads.workspace_kind())
 
 
 @router.post(
@@ -151,7 +166,7 @@ def update_campaign(
 )
 def activate_campaign(campaign_id: str, svc: Annotated[Services, Depends(services)]) -> CampaignOut:
     """Switch this campaign on; the active one is paused and its leads wait."""
-    return _campaign(svc.settings.activate_campaign(campaign_id))
+    return _campaign(svc.settings.activate_campaign(campaign_id), svc.leads.workspace_kind())
 
 
 @router.post(
@@ -160,7 +175,7 @@ def activate_campaign(campaign_id: str, svc: Annotated[Services, Depends(service
     dependencies=[Depends(require(P.CAMPAIGNS_WRITE))],
 )
 def pause_campaign(campaign_id: str, svc: Annotated[Services, Depends(services)]) -> CampaignOut:
-    return _campaign(svc.settings.pause_campaign(campaign_id))
+    return _campaign(svc.settings.pause_campaign(campaign_id), svc.leads.workspace_kind())
 
 
 @router.post(
@@ -171,7 +186,7 @@ def pause_campaign(campaign_id: str, svc: Annotated[Services, Depends(services)]
 def regenerate_campaign_brief(
     campaign_id: str, svc: Annotated[Services, Depends(services)]
 ) -> CampaignOut:
-    return _campaign(svc.settings.regenerate_brief(campaign_id))
+    return _campaign(svc.settings.regenerate_brief(campaign_id), svc.leads.workspace_kind())
 
 
 @router.get(

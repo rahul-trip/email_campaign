@@ -17,6 +17,7 @@ from outbound.api.schemas import ProofContentOut, ProofPageOut
 from outbound.domain.entities import ProofPage
 from outbound.domain.permissions import Permission as P
 from outbound.domain.proof_page import ProofPageContent
+from outbound.domain.words import say
 
 router = APIRouter(prefix="/api/companies", tags=["proof pages"])
 
@@ -44,7 +45,15 @@ def read_page(company_id: str, svc: Annotated[Services, Depends(services)]) -> P
     page, address = svc.review.proof_page(company_id)
     found = page_out(page, address)
     if found is None:
-        raise ApiError(404, "not_found", "This lead has no proof page.")
+        raise ApiError(
+            404,
+            "not_found",
+            say(
+                svc.leads.workspace_kind(),
+                "This lead has no proof page.",
+                "This company has no proof page.",
+            ),
+        )
     return found
 
 
@@ -58,5 +67,13 @@ def withdraw_page(company_id: str, svc: Annotated[Services, Depends(services)]) 
     page, address = svc.review.withdraw_page(company_id)
     found = page_out(page, address)
     if found is None:  # withdraw_page refuses a lead with no page first
-        raise ApiError(404, "not_found", "This lead has no proof page.")
+        raise ApiError(
+            404,
+            "not_found",
+            say(
+                svc.leads.workspace_kind(),
+                "This lead has no proof page.",
+                "This company has no proof page.",
+            ),
+        )
     return found

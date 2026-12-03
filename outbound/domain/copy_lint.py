@@ -86,6 +86,8 @@ class LintRules:
     # The one address a job seeker's note may carry (its proof-of-work page): exempt from the
     # no-link rule and not counted as words. Any other address is still flagged.
     allowed_url: str | None = None
+    # What the message is called in the issues: a job seeker writes a note, not an email.
+    noun: str = "email"
 
     @classmethod
     def with_length(
@@ -97,6 +99,7 @@ class LintRules:
             return cls(
                 first_touch_words=(low, high),
                 questions=(1, 1),  # the note asks exactly one thing
+                noun="note",
                 banned_phrases=BANNED_PHRASES
                 + tuple(p for p in JOB_SEEKER_PHRASES if p not in BANNED_PHRASES),
             )
@@ -192,7 +195,9 @@ def lint(
     words = count_words(main)
     if not low <= words <= high:
         issues.append(
-            LintIssue("length", f"The email is {words} words; it must be {low} to {high} words.")
+            LintIssue(
+                "length", f"The {rules.noun} is {words} words; it must be {low} to {high} words."
+            )
         )
 
     subject_words = count_words(subject)
@@ -221,8 +226,8 @@ def lint(
         issues.append(
             LintIssue(
                 "call_to_action",
-                f"The email has {questions} question marks; it needs {low_q} to {high_q}, with"
-                " a clear ask at the end.",
+                f"The {rules.noun} has {questions} question marks; it needs {low_q} to {high_q},"
+                " with a clear ask at the end.",
             )
         )
 
@@ -240,7 +245,7 @@ def lint(
         )
 
     if step == 0 and _URL.search(main):
-        issues.append(LintIssue("links", "The first email must not contain a link."))
+        issues.append(LintIssue("links", f"The first {rules.noun} must not contain a link."))
 
     if _EMAIL_ADDRESS.search(main):
         issues.append(

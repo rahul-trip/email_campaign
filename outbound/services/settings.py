@@ -21,6 +21,7 @@ from outbound.domain.enums import (
     SuppressionReason,
     WorkspaceKind,
 )
+from outbound.domain.words import say
 from outbound.providers.ports import LlmClient
 from outbound.services.brief import draft
 from outbound.services.candidate import counted_sources, is_job_seeker
@@ -32,6 +33,7 @@ from outbound.services.dns_check import (
     system_lookup,
     system_mx,
 )
+from outbound.services.voice import say_in
 from outbound.stages.policy import country_rules
 
 SENDER_FIELDS = frozenset(
@@ -131,6 +133,11 @@ class SettingsService:
             workspace = uow.workspace()
         return dict(workspace.sender_profile) if workspace else {}
 
+    def kind(self) -> WorkspaceKind | None:
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+            return workspace.kind if workspace else None
+
     def is_job_seeker(self) -> bool:
         with self._uow(self._workspace_id) as uow:
             return is_job_seeker(uow)
@@ -193,7 +200,13 @@ class SettingsService:
             low, high = merged.get("email_min_words", 120), merged.get("email_max_words", 200)
             if low > high:
                 raise SettingsError(
-                    f"the shortest email ({low} words) cannot be longer than the longest ({high})"
+                    say(
+                        workspace.kind,
+                        f"the shortest email ({low} words) cannot be longer than the longest"
+                        f" ({high})",
+                        f"the shortest note ({low} words) cannot be longer than the longest"
+                        f" ({high})",
+                    )
                 )
             uow.own_workspace.set_settings(merged)
             self._record_change(uow, "settings_changed", changes)
@@ -223,11 +236,23 @@ class SettingsService:
             return uow.campaigns.all()
 
     def create_campaign(self, name: str, target_titles: list[str], **fields: Any) -> Campaign:
-        if not name.strip() or not target_titles:
-            raise SettingsError("a campaign needs a name and at least one wanted job title")
         with self._uow(self._workspace_id) as uow:
+            if not name.strip() or not target_titles:
+                raise SettingsError(
+                    say_in(
+                        uow,
+                        "a campaign needs a name and at least one wanted job title",
+                        "a job search needs a name and at least one wanted job title",
+                    )
+                )
             if uow.campaigns.by_name(name.strip()):
-                raise SettingsError(f"a campaign named {name.strip()!r} already exists")
+                raise SettingsError(
+                    say_in(
+                        uow,
+                        f"a campaign named {name.strip()!r} already exists",
+                        f"a job search named {name.strip()!r} already exists",
+                    )
+                )
             created = uow.campaigns.create(name.strip(), target_titles, **fields)
             uow.commit()
             return created
@@ -368,7 +393,13 @@ class SettingsService:
         """Add a value to the do-not-contact list. It is hashed here and never stored."""
         actor = actor or self._actor
         if not value.strip():
-            raise SettingsError("give the address or domain to suppress")
+            raise SettingsError(
+                say(
+                    self.kind(),
+                    "give the address or domain to suppress",
+                    "give the address or domain to add to your do-not-contact list",
+                )
+            )
         with self._uow(self._workspace_id) as uow:
             added = uow.suppressions.add(kind, value, reason, actor=actor)
             uow.commit()

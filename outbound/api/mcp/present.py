@@ -17,7 +17,9 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
+from outbound.domain.enums import WorkspaceKind
 from outbound.domain.ranking import is_hiring_role
+from outbound.domain.words import say
 
 # The step a lead stopped at, as the Failed leads page names it.
 STEPS = {
@@ -28,6 +30,7 @@ STEPS = {
     "copy": "writing the email",
     "deliver": "the mailbox",
 }
+STEPS_SEEKER = {"copy": "writing the note"}  # the same, where a job seeker's word differs
 
 # What each status means to a person (``leadStatus`` in the web app).
 STATUSES = {
@@ -46,6 +49,16 @@ STATUSES = {
     "rejected": "Rejected",
     "suppressed": "Opted out",
     "failed": "Stopped",
+}
+
+# A job seeker's words for the statuses that differ (the web app's ``SEEKER_LABEL``).
+STATUSES_SEEKER = {
+    "qualified": "Fits",
+    "email_ready": "Address found",
+    "copy_ready": "Note ready",
+    "in_sequence": "Draft in your mailbox",
+    "disqualified": "Does not fit",
+    "suppressed": "Do not contact",
 }
 
 BUCKETS = {
@@ -95,6 +108,49 @@ HOLDS: dict[str, tuple[str, str, str]] = {
         "Needs you",
         "The rules for this country are missing or incomplete.",
         "Review the country's rules in Settings, then choose where to resume on the lead page.",
+    ),
+}
+
+# A hold as a job seeker reads it, where it differs: (name, why, fix).
+HOLDS_SEEKER: dict[str, tuple[str, str, str]] = {
+    "country_unknown": (
+        "Country unknown",
+        "The country could not be worked out, and the rules depend on it.",
+        "Set the country on the company page, then release the hold.",
+    ),
+    "entity_unknown": (
+        "Company type unknown",
+        "UK rules allow a first note only to incorporated companies, and nothing proved this "
+        "one is.",
+        "Add a person who agreed to be contacted, or release it in the web app if you know "
+        "it is a company.",
+    ),
+    "consent_required": (
+        "Consent required",
+        "The country or company type needs the person's consent before any note.",
+        "Add the person who agreed to be contacted, with where their consent came from.",
+    ),
+    "catch_all_resolving": (
+        "Checking the address",
+        "The address is on a server that accepts anything; it is being checked (1 to 3 days).",
+        "Nothing to do: the company goes on by itself when the check answers.",
+    ),
+    "catch_all_unverified": (
+        "Address not proven",
+        "The address is on a server that accepts anything, and it could not be proven; an "
+        "unproven address risks a bounce.",
+        "Use Find email again on the company page, add another person, or leave it held.",
+    ),
+    "linkedin_contacted": (
+        "Messaged on LinkedIn",
+        "You messaged this person on LinkedIn, so the note waits instead of reaching them at "
+        "the same time.",
+        "Release the hold on the company page when you want the note written as well.",
+    ),
+    "needs_operator": (
+        "Needs you",
+        "The rules for this country are missing or incomplete.",
+        "Review the country's rules in Settings, then choose where to resume on the company page.",
     ),
 }
 
@@ -187,13 +243,20 @@ def tries(row: dict[str, Any]) -> str | None:
 NO_CREDITS = " (Not until AI credits renew: none are left now, so a retry would only wait.)"
 
 
-def outcome(row: dict[str, Any], now: datetime, credits_left: int | None = None) -> dict[str, Any]:
+def outcome(
+    row: dict[str, Any],
+    now: datetime,
+    credits_left: int | None = None,
+    workspace_kind: WorkspaceKind | None = None,
+) -> dict[str, Any]:
     """Where a lead stands, why, and what happens next, in the web app's words.
     ``credits_left`` (whole credits, None: unlimited or unknown) tells whether a retry could
     run now."""
     status = row.get("status") or ""
     bucket = row.get("bucket") or ""
-    step = STEPS.get(row.get("failed_stage") or "", "a step")
+    seeker = workspace_kind is WorkspaceKind.JOB_SEEKER
+    stage = row.get("failed_stage") or ""
+    step = (STEPS_SEEKER if seeker else {}).get(stage) or STEPS.get(stage, "a step")
     retry_at = _future(row.get("next_action_at"), now)
     kind = row.get("failure_kind")
     if row.get("credit_wait_step"):
@@ -203,12 +266,25 @@ def outcome(row: dict[str, Any], now: datetime, credits_left: int | None = None)
             "next_step": "It goes on by itself when credits renew or more are added.",
         }
     if status == "held":
-        label, why, fix = HOLDS.get(
-            row.get("hold_reason") or "", ("Held", "", "Open the lead page and decide.")
+        reason = row.get("hold_reason") or ""
+        label, why, fix = (HOLDS_SEEKER.get(reason) if seeker else None) or HOLDS.get(
+            reason,
+            (
+                "Held",
+                "",
+                say(
+                    workspace_kind,
+                    "Open the lead page and decide.",
+                    "Open the company page and decide.",
+                ),
+            ),
         )
         return {"state": f"Held: {label}", "why": why or None, "next_step": fix}
     if status != "failed":
-        return {"state": STATUSES.get(status, status.replace("_", " ").capitalize())}
+        said_status = (STATUSES_SEEKER if seeker else {}).get(status) or STATUSES.get(
+            status, status.replace("_", " ").capitalize()
+        )
+        return {"state": said_status}
     if bucket == "ready":  # stopped, but a LinkedIn message is written for someone here
         return {
             "state": "LinkedIn message ready",
@@ -218,25 +294,42 @@ def outcome(row: dict[str, Any], now: datetime, credits_left: int | None = None)
     raw = row.get("last_error") or ""
     retry_helps = True
     if kind == "no_person":
-        why = "No decision-maker could be found or confirmed at this company."
-        fix = (
-            "A retry alone will not help: add a person you know on the lead page, or use "
-            "Find more people there."
+        why = say(
+            workspace_kind,
+            "No decision-maker could be found or confirmed at this company.",
+            "Nobody right to write to could be found or confirmed at this company.",
         )
-        state, retry_helps = "No decision-maker found", False
+        fix = (
+            "A retry alone will not help: add a person you know on the "
+            + say(workspace_kind, "lead", "company")
+            + " page, or use Find more people there."
+        )
+        state = say(workspace_kind, "No decision-maker found", "Nobody right to write to")
+        retry_helps = False
     elif kind == "no_email":
         why = "People were found, but none of their addresses could be proven."
-        fix = "Use Find email again on the lead page, or add a person you know."
-        state, retry_helps = "No email we could prove", False
+        fix = (
+            "Use Find email again on the "
+            + say(workspace_kind, "lead", "company")
+            + " page, or add a person you know."
+        )
+        state = say(workspace_kind, "No email we could prove", "No address we could prove")
+        retry_helps = False
     elif "add a person" in raw.lower() or "works at another company" in raw.lower():
         why = plain_reason(raw) or "The people found could not be confirmed to work here."
-        fix = "A retry alone will not help: add a person you know on the lead page."
+        fix = (
+            "A retry alone will not help: add a person you know on the "
+            + say(workspace_kind, "lead", "company")
+            + " page."
+        )
         state, retry_helps = f"Stopped at {step}", False
     else:
         why = plain_reason(raw) or f"The step {step} broke."
         state = f"Stopped at {step}"
         fix = (
-            "Nothing is wrong with the lead. It can be retried once the provider's limit "
+            "Nothing is wrong with the "
+            + say(workspace_kind, "lead", "company")
+            + ". It can be retried once the provider's limit "
             + (
                 f"lifts on {limit_resets(raw)}"
                 if limit_resets(raw)
@@ -1622,11 +1715,15 @@ PLAN_LABELS = {
 }
 
 
-def plan_text(plan: dict[str, Any] | None) -> str | None:
+def plan_text(
+    plan: dict[str, Any] | None, workspace_kind: WorkspaceKind | None = None
+) -> str | None:
     """A person's plan for a lead in one line: "Skip until 2027-03-01: call back in March"."""
     if not plan:
         return None
     said = PLAN_LABELS.get(str(plan.get("choice")), str(plan.get("choice")))
+    if plan.get("choice") == "approve":
+        said = say(workspace_kind, said, "Approve the note")
     if plan.get("until"):
         said += f" until {str(plan['until'])[:10]}"
     if plan.get("note"):
@@ -1657,11 +1754,12 @@ def triage_row(
     linkedin: dict[str, Any] | None,
     now: datetime,
     credits: int | None,
+    workspace_kind: WorkspaceKind | None = None,
 ) -> dict[str, Any]:
     """One hot lead: who, what is ready, and the one thing to do next with where to do it.
     ``email`` is its draft waiting in Review (a review row), ``linkedin`` its best LinkedIn
     message still to send (a LinkedIn row)."""
-    said = outcome(lead, now, credits)
+    said = outcome(lead, now, credits, workspace_kind)
     status = lead.get("status") or ""
     plan = lead.get("plan") or {}
     held = _plan_holds(plan, now)
@@ -1670,7 +1768,7 @@ def triage_row(
     if held:
         action, why, where = (
             held,
-            plan_text(lead.get("plan")),
+            plan_text(lead.get("plan"), workspace_kind),
             lead.get("lead_url") or lead.get("web_url"),
         )
     elif prefer_linkedin and linkedin is not None:
@@ -1708,8 +1806,13 @@ def triage_row(
         "name": lead.get("name") or lead.get("domain"),
         "fit_score": lead.get("fit_score"),
         "action": action,
-        "one_channel": "An email and a LinkedIn note are both ready for the same person: send "
-        "one, not both (save your choice as a plan)."
+        "one_channel": say(
+            workspace_kind,
+            "An email and a LinkedIn note are both ready for the same person: send "
+            "one, not both (save your choice as a plan).",
+            "A note and a LinkedIn message are both ready for the same person: send "
+            "one, not both (save your choice as a plan).",
+        )
         if same_person
         else None,
         "why": why,
@@ -1722,7 +1825,7 @@ def triage_row(
         "message_id": email.get("message_id") if email else None,
         "linkedin_id": linkedin.get("linkedin_id") if linkedin else None,
         "do_it_at": where,
-        "your_plan": plan_text(lead.get("plan")),
+        "your_plan": plan_text(lead.get("plan"), workspace_kind),
         "plan_due": plan_is_due(lead.get("plan"), now) or None,
         "lead_url": lead.get("web_url"),
     }

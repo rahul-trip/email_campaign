@@ -20,6 +20,7 @@ from outbound.domain.enums import (
 )
 from outbound.domain.ranking import RankedContact, can_be_written_to, rank_contacts
 from outbound.domain.sender import sender_for
+from outbound.domain.words import say
 from outbound.logging import get_logger
 from outbound.providers.errors import BudgetExceeded, ProviderError
 from outbound.providers.ports import LlmClient
@@ -42,6 +43,7 @@ class ContactsStage:
 
     def handle(self, ctx: StageContext) -> StageResult:
         company_id = ctx.company.id
+        kind = ctx.workspace.kind
         usable = [
             c
             for c in ctx.read(lambda uow: uow.contacts.for_company(company_id))
@@ -51,27 +53,47 @@ class ContactsStage:
             everyone = ctx.read(lambda uow: uow.contacts.for_company(company_id))
             if everyone and all(c.status is ContactStatus.NOT_HERE for c in everyone):
                 raise StageFailure(
-                    "everyone a search found works at another company: add a person you know"
-                    " on the lead page",
+                    say(
+                        kind,
+                        "everyone a search found works at another company: add a person you"
+                        " know on the lead page",
+                        "everyone a search found works at another company: add a person you"
+                        " know on the company page",
+                    ),
                     FailureKind.NO_PERSON,
                 )
             if any(c.status is ContactStatus.UNCONFIRMED for c in everyone):
                 raise StageFailure(
-                    "the only people found could not be confirmed to work here: confirm one on"
-                    " the lead page, or add a person you know",
+                    say(
+                        kind,
+                        "the only people found could not be confirmed to work here: confirm one"
+                        " on the lead page, or add a person you know",
+                        "the only people found could not be confirmed to work here: confirm one"
+                        " on the company page, or add a person you know",
+                    ),
                     FailureKind.NO_PERSON,
                 )
             raise StageFailure(
-                "no decision-maker was found on the site or in a public search",
+                say(
+                    kind,
+                    "no decision-maker was found on the site or in a public search",
+                    "nobody who could read your note was found on the site or in a public search",
+                ),
                 FailureKind.NO_PERSON,
             )
         wanted = ctx.campaign.target_titles if ctx.campaign else ()
         chosen = ctx.read(lambda uow: operator_chosen(uow, usable))
         if not any(can_be_written_to(c, wanted, chosen) for c in usable):
             raise StageFailure(
-                "people were found, but none is a decision-maker (a founder, C-level, vice"
-                " president, director or one of the campaign's job titles): add the person you"
-                " want to write to on the lead page, then retry",
+                say(
+                    kind,
+                    "people were found, but none is a decision-maker (a founder, C-level, vice"
+                    " president, director or one of the campaign's job titles): add the person"
+                    " you want to write to on the lead page, then retry",
+                    "people were found, but none is the right person (a founder, C-level, vice"
+                    " president, director or one of your job search's job titles): add the person"
+                    " you want to write to on the company page, then retry",
+                ),
                 FailureKind.NO_PERSON,
             )
         ranked = rank_contacts(usable, wanted, chosen)

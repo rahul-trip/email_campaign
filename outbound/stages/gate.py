@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from outbound.domain.enums import CompanyStatus
 from outbound.domain.policies import PolicyOutcome, passes_fit_gate
+from outbound.domain.words import say
 from outbound.stages.base import StageContext, StageResult
 from outbound.stages.policy import policy_decision_for
 
@@ -30,9 +31,12 @@ class GateStage:
             source=company.source, fit_score=company.fit_score, min_fit_score=minimum
         ):
             score = "no score" if company.fit_score is None else f"score {company.fit_score}"
-            return StageResult(
-                CompanyStatus.DISQUALIFIED, reason=f"fit: {score}, the campaign needs {minimum}"
+            needs = say(
+                ctx.workspace.kind,
+                f"the campaign needs {minimum}",
+                f"your job search needs {minimum}",
             )
+            return StageResult(CompanyStatus.DISQUALIFIED, reason=f"fit: {score}, {needs}")
 
         decision = ctx.read(lambda uow: policy_decision_for(uow, company, stage=self.name))
         recorded = {"policy_decision": decision.to_json()}

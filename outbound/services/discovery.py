@@ -42,6 +42,7 @@ from outbound.domain.discovery import (
     plan_sources,
     search_terms,
     share,
+    sources_found_in,
     website_from_links,
     with_india,
 )
@@ -85,6 +86,7 @@ from outbound.providers.ports import (
 )
 from outbound.services.brief import draft
 from outbound.services.intake import DomainResolver, IntakeService, SiteCandidate
+from outbound.services.voice import kind_in, say_in
 
 log = get_logger(__name__)
 
@@ -713,7 +715,12 @@ class Discoverer:
         fresh = [f for f in merged if not (f.domain and f.domain in known_domains)]
         for item in already:
             self._keep(
-                campaign, run_id, item, None, CandidateVerdict.ALREADY_LEAD, "a lead already"
+                campaign,
+                run_id,
+                item,
+                None,
+                CandidateVerdict.ALREADY_LEAD,
+                self._said("a lead already", "a company already"),
             )
             self._settled(tally, item)
         tally.already += len(already)
@@ -846,12 +853,20 @@ class Discoverer:
         if not item.domain:
             return CandidateVerdict.UNRESOLVED, "fits, but its website could not be confirmed", None
         if item.domain in known_domains:
-            return CandidateVerdict.ALREADY_LEAD, "a lead already", None
+            return (
+                CandidateVerdict.ALREADY_LEAD,
+                self._said("a lead already", "a company already"),
+                None,
+            )
         company_id, why = self._add(campaign, item)
         if company_id is None:
             return CandidateVerdict.REJECTED, why, None
         known_domains.add(item.domain)
         return CandidateVerdict.ACCEPTED, "", company_id
+
+    def _said(self, seller_text: str, seeker_text: str) -> str:
+        with self.uow(self.workspace_id) as uow:
+            return say_in(uow, seller_text, seeker_text)
 
     def _website(self, item: Found) -> str | None:
         """The company's own website: the search result whose domain is its name; else the one
@@ -891,8 +906,13 @@ class Discoverer:
         return None
 
     def _add(self, campaign: Campaign, item: Found) -> tuple[str | None, str]:
-        note = "Found by discovery ({}): {}".format(
-            ", ".join(item.sources), " | ".join([*item.evidence[:2], *item.source_urls[:2]])
+        seen = " | ".join([*item.evidence[:2], *item.source_urls[:2]])
+        with self.uow(self.workspace_id) as uow:
+            seeker = kind_in(uow) is WorkspaceKind.JOB_SEEKER
+        note = (
+            f"Found in {sources_found_in(item.sources)}: {seen}"
+            if seeker
+            else "Found by discovery ({}): {}".format(", ".join(item.sources), seen)
         )
         report = self.intake.run(
             [{"website": item.domain, "company": item.name, "notes": note[:1_000]}],

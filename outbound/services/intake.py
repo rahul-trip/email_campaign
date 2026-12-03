@@ -57,6 +57,7 @@ from outbound.logging import get_logger
 from outbound.metering.quota import quota_in
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import SearchHit, SearchProvider
+from outbound.services.voice import say_in
 
 log = get_logger(__name__)
 
@@ -580,10 +581,22 @@ class IntakeService:
                 ImportRowStatus.REJECTED, domain, reason=f"{domain} is a platform, not a company"
             )
         if uow.suppressions.is_domain_suppressed(domain):
-            return _Decision(ImportRowStatus.REJECTED, domain, reason="domain is suppressed")
+            return _Decision(
+                ImportRowStatus.REJECTED,
+                domain,
+                reason=say_in(
+                    uow, "domain is suppressed", "company is on your do-not-contact list"
+                ),
+            )
         email = target.email.lower()
         if email and uow.suppressions.is_email_suppressed(email):
-            return _Decision(ImportRowStatus.REJECTED, domain, reason="email address is suppressed")
+            return _Decision(
+                ImportRowStatus.REJECTED,
+                domain,
+                reason=say_in(
+                    uow, "email address is suppressed", "address is on your do-not-contact list"
+                ),
+            )
 
         confidence = resolution.confidence
         if not confirmed and confidence is not None and confidence < CONFIDENCE_THRESHOLD:

@@ -38,7 +38,9 @@ _TAG = re.compile(r"<[^>]*>")
 _ADDRESS = re.compile(
     r"https?://|www\.|\b[a-z0-9-]+\.(?:com|io|co|net|org|ai|dev|app|uk|de)/", re.I
 )
-_VERIFIED = re.compile(r"\bverif", re.I)
+# Only a claim about the person or the page: "verified" ("verified by"). Words such as "verify",
+# "verification" and "verifier" describe work, and an engineer may say they built one.
+_VERIFIED = re.compile(r"\bverified\b", re.I)
 
 
 class ProofPageError(ValueError):
@@ -233,14 +235,22 @@ def build_facts(profile: Mapping[str, Any], sources: Sequence[CandidateSource]) 
     if isinstance(years, int | float | str) and str(years).strip() != "":
         label = one_line(years, 20)
         if label:
-            facts.append(Fact("years", f"{label} years of experience"))
+            one = label == "1" or label == "1.0"
+            facts.append(
+                Fact(
+                    "years",
+                    f"{label} year of experience" if one else f"{label} years of experience",
+                )
+            )
     github = _github(sources)
     since = str(github.get("created_at") or "")[:4]
     if since.isdigit() and 1990 <= int(since) <= datetime.now(UTC).year:
         facts.append(Fact("github_since", f"GitHub account since {since}"))
     repos = github.get("public_repos")
     if isinstance(repos, int) and repos > 0:
-        facts.append(Fact("github_repos", f"{repos} public repositories"))
+        facts.append(
+            Fact("github_repos", f"{repos} public {'repository' if repos == 1 else 'repositories'}")
+        )
     for key, label in (("overlap_hours", "Overlap hours"), ("notice_period", "Notice period")):
         said = one_line(profile.get(key), 80)
         if said and not _ADDRESS.search(said) and not _TAG.search(said):
@@ -251,7 +261,14 @@ def build_facts(profile: Mapping[str, Any], sources: Sequence[CandidateSource]) 
 def headline_of(profile: Mapping[str, Any]) -> str:
     title = one_line(profile.get("signature_title"), 100)
     years = one_line(profile.get("years"), 10)
-    return ", ".join(x for x in (title, f"{years} years" if years else "") if x)
+    return ", ".join(
+        x
+        for x in (
+            title,
+            (f"{years} year" if years in ("1", "1.0") else f"{years} years") if years else "",
+        )
+        if x
+    )
 
 
 def can_write_page(options: Sequence[Option], profile: Mapping[str, Any]) -> bool:

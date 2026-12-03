@@ -23,6 +23,7 @@ from outbound.domain.footer import MissingProfileField, default_footer, render_f
 from outbound.domain.policies import PolicyOutcome, is_sendable
 from outbound.domain.proof_page import proof_address
 from outbound.domain.sender import sender_for
+from outbound.domain.words import say
 from outbound.providers.ports import LlmClient
 from outbound.stages.base import StageContext, StageFailure, StageResult
 from outbound.stages.copy.graph import CopyInput, CopyOutput, ProofSeed, run_copy
@@ -58,8 +59,13 @@ class CopyStage:
         )
         if not profile.get("reviewed_at"):
             raise StageFailure(
-                "review and save your sender profile first (Settings → Sender profile, or "
-                "`outbound sender-profile review`): its statements are quoted in every email"
+                say(
+                    ctx.workspace.kind,
+                    "review and save your sender profile first (Settings → Sender profile, or "
+                    "`outbound sender-profile review`): its statements are quoted in every email",
+                    "review and save your sender profile first (Settings → Profile): its "
+                    "statements are quoted in every note",
+                )
             )
 
         def load(uow: UnitOfWork):  # type: ignore[no-untyped-def]

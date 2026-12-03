@@ -25,6 +25,8 @@ from tests.api.conftest import ADMIN, PASSWORD, Api, add_user, sign_in
 # Routes anyone may call, or that check something else (a signature, the session alone).
 OPEN = {
     "/api/health",
+    # A job seeker's proof page, public by its unguessable address; it reads only its own page.
+    "/p/{workspace_slug}/{token}",
     "/api/intake/webhook/{workspace_id}",
     "/api/auth/login",
     "/api/auth/logout",

@@ -27,6 +27,7 @@ from outbound.domain.enums import (
     WorkspaceKind,
 )
 from outbound.domain.errors import ConfigurationError, InvalidInput, UnknownCampaign
+from outbound.domain.words import say
 from outbound.logging import get_logger
 from outbound.metering.budget import BudgetPolicy
 from outbound.metering.metered import (
@@ -417,16 +418,32 @@ def discover_companies(
             uow.campaigns.active() if campaign_name == defaults.DEFAULT_CAMPAIGN_NAME else None
         ) or uow.campaigns.by_name(campaign_name)
         workspace = uow.workspace()
+    kind = workspace.kind if workspace is not None else None
     if campaign is None:
-        raise UnknownCampaign(f"no campaign named {campaign_name!r}")
+        raise UnknownCampaign(
+            say(
+                kind,
+                f"no campaign named {campaign_name!r}",
+                f"no job search named {campaign_name!r}",
+            )
+        )
     if campaign.status is not CampaignStatus.ACTIVE:
         raise InvalidInput(
-            f"the {campaign.name!r} campaign is paused: switch it on under Campaigns first"
+            say(
+                kind,
+                f"the {campaign.name!r} campaign is paused: switch it on under Campaigns first",
+                f"the {campaign.name!r} job search is paused: switch it on under Job search first",
+            )
         )
     if not (campaign.icp_description or "").strip() and not campaign.icp_brief:
         raise InvalidInput(
-            f"describe the ideal customer on the {campaign_name!r} campaign first: "
-            "discovery searches for companies that fit it"
+            say(
+                kind,
+                f"describe the ideal customer on the {campaign_name!r} campaign first: "
+                "discovery searches for companies that fit it",
+                f"describe the companies you want on the {campaign_name!r} job search first: "
+                "discovery searches for companies that fit it",
+            )
         )
     profile = dict(workspace.sender_profile) if workspace is not None else {}
     with container.uow(workspace_id) as uow:

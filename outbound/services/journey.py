@@ -23,7 +23,14 @@ from outbound.domain.entities import (
     Message,
     ProviderCall,
 )
-from outbound.domain.enums import CompanySource, CompanyStatus, EntityType, ImportSource
+from outbound.domain.enums import (
+    CompanySource,
+    CompanyStatus,
+    EntityType,
+    ImportSource,
+    WorkspaceKind,
+)
+from outbound.domain.words import hold_words, say
 from outbound.runner.failures import customer_error, readable_event_data
 
 S = CompanyStatus
@@ -53,6 +60,14 @@ _WAITING_FOR = {
     S.COMPLETED: "The sequence is finished.",
     S.REJECTED: "You rejected the email. Nothing more will happen unless you intervene.",
     S.SUPPRESSED: "On the do-not-contact list. Nothing more will happen.",
+}
+# The same sentences for a job seeker, where they differ: a note, not an email.
+_WAITING_FOR_SEEKER = {
+    S.EMAIL_READY: "The engine will write the note on the next run.",
+    S.COPY_READY: "Waiting for you: review the note and approve or reject it.",
+    S.APPROVED: "Approved. The engine will place the note as a draft in the mailbox.",
+    S.IN_SEQUENCE: "The first note is out. Follow-ups are not automatic yet.",
+    S.REJECTED: "You rejected the note. Nothing more will happen unless you intervene.",
 }
 
 
@@ -129,6 +144,7 @@ class JourneyData:
     messages: Sequence[Message]
     events: Sequence[Event]
     calls: Sequence[ProviderCall]
+    kind: WorkspaceKind | None = None
 
 
 def build_journey(data: JourneyData) -> Journey:
@@ -168,8 +184,8 @@ def build_journey(data: JourneyData) -> Journey:
     total = sum(c.credits_milli for c in data.calls)
     return Journey(
         company_id=company.id,
-        headline=_headline(company),
-        next_step=_next_step(company),
+        headline=_headline(company, data.kind),
+        next_step=_next_step(company, data.kind),
         origin=_origin(data),
         stages=stages,
         total_credits_milli=total,
@@ -270,28 +286,38 @@ def _name(company: Company) -> str:
     return company.name or company.domain
 
 
-def _headline(company: Company) -> str:
+def _headline(company: Company, kind: WorkspaceKind | None) -> str:
     status = company.status
     if status is S.HELD and company.hold_reason:
-        return f"Held: {company.hold_reason.value.replace('_', ' ')}"
+        return f"Held: {hold_words(company.hold_reason.value, kind)}"
     if status is S.FAILED:
         return f"Failed at {company.failed_stage or 'an unknown stage'}"
     return status.value.replace("_", " ").capitalize()
 
 
-def _next_step(company: Company) -> str:
+def _next_step(company: Company, kind: WorkspaceKind | None) -> str:
     status = company.status
     if status is S.HELD:
-        return (
+        return say(
+            kind,
             "Held for you: open the lead, read why, and release it or leave it. A hold by a"
-            " country rule can also be skipped for this lead from the stage that held it."
+            " country rule can also be skipped for this lead from the stage that held it.",
+            "Held for you: open the company, read why, and release it or leave it. A hold by a"
+            " country rule can also be skipped for this company from the stage that held it.",
         )
     if status is S.FAILED:
         shown = customer_error(company.last_error)
         detail = f" ({shown})" if shown else ""
-        return f"A stage failed{detail}. Retry it from the lead page."
+        page = say(kind, "lead", "company")
+        return f"A stage failed{detail}. Retry it from the {page} page."
     if status is S.DISQUALIFIED:
-        return "Not a fit by the campaign's score. You can override and qualify it."
+        return say(
+            kind,
+            "Not a fit by the campaign's score. You can override and qualify it.",
+            "Not a fit by your job search's score. You can override and qualify it.",
+        )
+    if kind is WorkspaceKind.JOB_SEEKER and status in _WAITING_FOR_SEEKER:
+        return _WAITING_FOR_SEEKER[status]
     return _WAITING_FOR.get(status, "")
 
 
@@ -318,13 +344,20 @@ def _origin(data: JourneyData) -> Origin:
         None,
     )
     how = _HOW[company.source]
+    if data.kind is WorkspaceKind.JOB_SEEKER and company.source is CompanySource.MANUAL:
+        how = "Added by you"
     if data.origins:
         how += f" via {_VIA[data.origins[0].source]}"
     facts = [Fact("Source", company.source.value)]
     if data.campaign:
-        facts.append(Fact("Campaign", data.campaign.name))
+        facts.append(Fact(say(data.kind, "Campaign", "Job search"), data.campaign.name))
     if company.manual_fields:
-        facts.append(Fact("Set by an operator", _words(", ".join(company.manual_fields))))
+        facts.append(
+            Fact(
+                say(data.kind, "Set by an operator", "Set by you"),
+                _words(", ".join(company.manual_fields)),
+            )
+        )
     for origin in data.origins:
         row = origin.row
         place = origin.filename or _VIA[origin.source]
@@ -365,21 +398,21 @@ def _describe(stage: StageView, data: JourneyData, since: datetime | None) -> St
         label=stage.label,
         state=stage.state,
         reached_at=stage.reached_at,
-        summary=summary or _default_summary(stage, data.company),
+        summary=summary or _default_summary(stage, data.company, data.kind),
         facts=facts,
-        incidents=_incidents(data, since, stage.reached_at, stage.state),
+        incidents=_incidents(data, since, stage.reached_at, stage.state, data.kind),
         calls=stage.calls,
         credits_milli=stage.credits_milli,
     )
 
 
-def _default_summary(stage: StageView, company: Company) -> str:
+def _default_summary(stage: StageView, company: Company, kind: WorkspaceKind | None) -> str:
     match stage.state:
         case StageState.DONE:
             return "Done."
         case StageState.HELD:
             return (
-                f"Held: {company.hold_reason.value.replace('_', ' ')}"
+                f"Held: {hold_words(company.hold_reason.value, kind)}"
                 if company.hold_reason
                 else "Held."
             )
@@ -387,7 +420,8 @@ def _default_summary(stage: StageView, company: Company) -> str:
             shown = customer_error(company.last_error)
             return f"Failed: {shown}" if shown else "Failed."
         case StageState.STOPPED:
-            return f"Stopped: the lead is {company.status.value.replace('_', ' ')}."
+            what = say(kind, "lead", "company")
+            return f"Stopped: the {what} is {company.status.value.replace('_', ' ')}."
         case StageState.WAITING:
             return "Waiting for you."
         case StageState.CURRENT:
@@ -397,7 +431,11 @@ def _default_summary(stage: StageView, company: Company) -> str:
 
 
 def _incidents(
-    data: JourneyData, start: datetime | None, end: datetime | None, state: StageState
+    data: JourneyData,
+    start: datetime | None,
+    end: datetime | None,
+    state: StageState,
+    kind: WorkspaceKind | None,
 ) -> list[Incident]:
     """Holds, failures and overrides during the stage, from the company's history."""
     if state is StageState.PENDING:
@@ -419,7 +457,7 @@ def _incidents(
         shown = readable_event_data(event.data)
         extra = shown.get("hold_reason") or shown.get("error") or shown.get("reason")
         if extra:
-            text += f": {str(extra).replace('_', ' ')}"
+            text += f": {hold_words(str(extra), kind)}"
         found.append(Incident(event.created_at, f"{text} ({event.actor})"))
     return found
 
@@ -544,7 +582,7 @@ def _email(data: JourneyData, stage: StageView) -> tuple[list[Fact], str]:
 def _copy(data: JourneyData, stage: StageView) -> tuple[list[Fact], str]:
     facts: list[Fact] = []
     for message in data.messages:
-        label = f"Touch {message.step + 1}"
+        label = f"{say(data.kind, 'Touch', 'Note')} {message.step + 1}"
         facts.append(Fact(label, f"{message.subject} ({message.state.value})"))
         report = message.lint_report or {}
         if report:
@@ -564,7 +602,7 @@ def _copy(data: JourneyData, stage: StageView) -> tuple[list[Fact], str]:
 def _review(data: JourneyData, stage: StageView) -> tuple[list[Fact], str]:
     facts: list[Fact] = []
     for message in data.messages:
-        label = f"Touch {message.step + 1}"
+        label = f"{say(data.kind, 'Touch', 'Note')} {message.step + 1}"
         facts.append(Fact(label, message.state.value))
         if message.edit_distance is not None:
             facts.append(
@@ -583,7 +621,7 @@ def _review(data: JourneyData, stage: StageView) -> tuple[list[Fact], str]:
 def _outreach(data: JourneyData, stage: StageView) -> tuple[list[Fact], str]:
     facts: list[Fact] = []
     for message in data.messages:
-        label = f"Touch {message.step + 1}"
+        label = f"{say(data.kind, 'Touch', 'Note')} {message.step + 1}"
         if message.state.value in {"drafted", "sent", "bounced"}:
             facts.append(Fact(label, message.state.value))
         if message.remote_draft_id:
