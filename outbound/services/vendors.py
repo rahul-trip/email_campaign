@@ -28,7 +28,14 @@ from outbound.domain.platform_settings import (
     LlmModel,
     PlatformSettings,
 )
-from outbound.domain.vendors import BY_CODE, LLM_FIELDS, MAX_KEYS_PER_ADD, VENDORS, mask
+from outbound.domain.vendors import (
+    BY_CODE,
+    FREE_SERVICES,
+    LLM_FIELDS,
+    MAX_KEYS_PER_ADD,
+    VENDORS,
+    mask,
+)
 from outbound.logging import get_logger
 from outbound.providers.adapters.llm import PRESETS
 from outbound.providers.balances import HAS_BALANCE, Balance, balance
@@ -244,6 +251,13 @@ class VendorService:
             )  # fmt: skip
         return out
 
+    def free_services(self) -> list[tuple[str, int, int]]:
+        """``(name, calls, failed calls)`` in the last day for each free service (no key to
+        manage, no charge): so staff can see that GitHub or the job boards are failing."""
+        with self._platform() as p:
+            found = p.figures.free_service_calls(self._now() - timedelta(days=1))
+        return [(name, *found.get(name, (0, 0))) for name in FREE_SERVICES]
+
     def set_cap(self, vendor: str, cap_credits: int | None, *, by: str | None) -> None:
         """A monthly cap for a vendor in AI credits; ``None`` removes it. See ``enforce_caps``."""
         _known(vendor)
@@ -295,7 +309,9 @@ class VendorService:
         its provider preset, so it is whatever no other vendor claims)."""
         found = p.figures.key_failures(self._now() - timedelta(days=1))
         out = {code: n for code, n in found.items() if code in BY_CODE}
-        out["llm"] = sum(n for name, n in found.items() if name not in BY_CODE)
+        out["llm"] = sum(
+            n for name, n in found.items() if name not in BY_CODE and name not in FREE_SERVICES
+        )
         return out
 
     def test_key(
@@ -343,7 +359,7 @@ class VendorService:
         ledger = sums(start, start + timedelta(days=32))
         spent = {code: total for code, total in ledger.items() if code in BY_CODE}
         spent["llm"] = sum(
-            t for name, t in ledger.items() if name not in BY_CODE and name != "directory"
+            t for name, t in ledger.items() if name not in BY_CODE and name not in FREE_SERVICES
         )
         return spent
 

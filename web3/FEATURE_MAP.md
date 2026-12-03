@@ -113,10 +113,17 @@ Same pages and paths, other words (`src/lib/words.ts`). Only in a job-seeker wor
 
 ## Admin console → web3 home
 
-Overview; Customers (plan, access, status, overrides, grants, resume, dismiss request, members,
-mailbox reconnect; *Getting started* card on the Overview tab: setup, first run and counts from
-`admin/customers/{id}/progress`, with a playbook message to copy, `docs/CUSTOMER_PLAYBOOK.md`); Users (disable/enable, sign out, delete, platform role); Plans (default,
-edit, credit rate; superadmins only); Settings; Vendors & keys (up to three keys, test, reveal,
-rollback, pause, cap in AI credits, LLM settings and model charges in AI credits); Lead directory (flags, history, entries, companies); Audit log + CSV; Invitations.
+Overview (counts, sellers and job seekers; requests for a new workspace, approved with a chosen
+kind); Customers (kind column, filter and invite; plan, access, status, engine, country rules,
+review limit, deletion, overrides, grants, resume, dismiss request, members, mailbox reconnect;
+*Getting started* card on the Overview tab: setup, first run and counts from
+`admin/customers/{id}/progress`, with a playbook message to copy in the customer's words,
+`docs/CUSTOMER_PLAYBOOK.md`; job seekers only: More → *Take down a public page*,
+`admin/customers/{id}/pages/withdraw`); Users (disable/enable, sign out, delete, platform role);
+Plans (default, edit, credit rate; superadmins only); Settings; Vendors & keys (any number of keys,
+test, reveal, rollback, pause, cap, LLM settings and model charges, AI models, *Free services*
+with their calls and errors); Lead directory (flags, history, entries, companies); Audit log + CSV;
+Invitations. The invitation page (`/invite/…`) says "Your workspace is ready" to a job seeker whose
+own new workspace it is.
 web3 keeps the same eight pages under `/admin`, in the same visual system, with a distinct
 header colour so staff always know they are in the console.

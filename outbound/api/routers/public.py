@@ -17,6 +17,7 @@ from outbound.api.proof_html import (
     render_not_found,
     render_page,
 )
+from outbound.domain.proof_page import proof_address
 
 router = APIRouter(tags=["public"])
 
@@ -31,7 +32,12 @@ async def proof_page(workspace_slug: str, token: str, request: Request) -> Respo
     )
     if found is None:
         return Response(render_not_found(), 404, HEADERS, media_type="text/html")
-    return Response(render_page(found), 200, HEADERS, media_type="text/html")
+    settings = request.app.state.container.settings
+    address = proof_address(settings.app_base_url, workspace_slug, token) or (
+        f"{request.url.scheme}://{request.url.netloc}{request.url.path}"
+    )
+    page = render_page(found, support_email=settings.support_email, address=address)
+    return Response(page, 200, HEADERS, media_type="text/html")
 
 
 @router.api_route("/p", methods=["GET", "HEAD"], include_in_schema=False)

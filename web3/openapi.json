@@ -217,6 +217,14 @@
             "title": "Status",
             "type": "string"
           },
+          "workspace_kinds": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceKind"
+            },
+            "title": "Workspace Kinds",
+            "type": "array"
+          },
           "workspaces": {
             "items": {
               "type": "string"
@@ -2669,6 +2677,28 @@
             "title": "Leads",
             "type": "integer"
           },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          },
+          "pages_live": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages Live"
+          },
           "setup_done": {
             "title": "Setup Done",
             "type": "integer"
@@ -4366,6 +4396,30 @@
         "title": "FoundForLeadOut",
         "type": "object"
       },
+      "FreeServiceOut": {
+        "description": "A service that costs nothing and has no key to manage here, with its last day's calls.",
+        "properties": {
+          "calls_24h": {
+            "title": "Calls 24H",
+            "type": "integer"
+          },
+          "errors_24h": {
+            "title": "Errors 24H",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "calls_24h",
+          "errors_24h"
+        ],
+        "title": "FreeServiceOut",
+        "type": "object"
+      },
       "FunnelOut": {
         "properties": {
           "became_leads": {
@@ -4767,6 +4821,11 @@
             "title": "Email",
             "type": "string"
           },
+          "first_person": {
+            "default": false,
+            "title": "First Person",
+            "type": "boolean"
+          },
           "has_account": {
             "title": "Has Account",
             "type": "boolean"
@@ -4785,6 +4844,16 @@
               }
             ],
             "title": "Role"
+          },
+          "workspace_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "workspace_name": {
             "anyOf": [
@@ -4976,6 +5045,14 @@
           "extract_model": {
             "title": "Extract Model",
             "type": "string"
+          },
+          "free_services": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FreeServiceOut"
+            },
+            "title": "Free Services",
+            "type": "array"
           },
           "llm": {
             "additionalProperties": {
@@ -6438,6 +6515,16 @@
             "title": "Created At",
             "type": "string"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -6888,8 +6975,18 @@
             "title": "Expiring",
             "type": "integer"
           },
+          "job_seekers": {
+            "default": 0,
+            "title": "Job Seekers",
+            "type": "integer"
+          },
           "leads_added": {
             "title": "Leads Added",
+            "type": "integer"
+          },
+          "sellers": {
+            "default": 0,
+            "title": "Sellers",
             "type": "integer"
           },
           "waiting": {
@@ -10788,6 +10885,57 @@
         "title": "SuppressionReason",
         "type": "string"
       },
+      "TakeDownIn": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "TakeDownIn",
+        "type": "object"
+      },
+      "TakenDownOut": {
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "published",
+              "withdrawn"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id",
+          "company_name",
+          "state"
+        ],
+        "title": "TakenDownOut",
+        "type": "object"
+      },
       "TargetIn": {
         "additionalProperties": false,
         "properties": {
@@ -11732,6 +11880,14 @@
             "title": "Extract Model",
             "type": "string"
           },
+          "free_services": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FreeServiceOut"
+            },
+            "title": "Free Services",
+            "type": "array"
+          },
           "llm": {
             "additionalProperties": {
               "anyOf": [
@@ -12057,6 +12213,16 @@
       "WorkspaceRequestIn": {
         "additionalProperties": false,
         "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "maxLength": 200,
             "minLength": 1,
@@ -12092,6 +12258,16 @@
           "email": {
             "title": "Email",
             "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "title": "Name",
@@ -13346,6 +13522,59 @@
           }
         },
         "summary": "Revoke Override",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/pages/withdraw": {
+      "post": {
+        "description": "Take one of a job seeker's public pages down: paste its link. For abuse; the person is\nnot asked. Safe to repeat.",
+        "operationId": "take_down_page_api_admin_customers__workspace_id__pages_withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeDownIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakenDownOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Down Page",
         "tags": [
           "admin"
         ]

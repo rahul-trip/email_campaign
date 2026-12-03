@@ -120,6 +120,8 @@ class Settings(BaseSettings):
     secrets_keys: SecretStr = SecretStr("")
     # --- people and their email (Phase 6b) ---
     app_base_url: str = "http://127.0.0.1:8000"  # links in invitations and resets start with it
+    # Where a public page's "Report this page" link writes to. Blank (or not an address): no link.
+    support_email: str = ""
     superadmin_enabled: bool = True  # alpha only: a superadmin may read any workspace
     terms_version: str = "2026-10"  # the Terms a person accepts when they set a password
     # The built web app `outbound serve` hands out: web3, or web2 (the old one, unused).

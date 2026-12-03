@@ -49,6 +49,7 @@ from outbound.api.schemas import (
     DirectoryResolveIn,
     EngineIn,
     ExtendAccessIn,
+    FreeServiceOut,
     GrantedOut,
     GrantIn,
     GrantOut,
@@ -75,6 +76,8 @@ from outbound.api.schemas import (
     RevealedKeyOut,
     ReviewLimitIn,
     StatusChangeIn,
+    TakeDownIn,
+    TakenDownOut,
     VendorCapIn,
     VendorKeyIn,
     VendorKeysIn,
@@ -269,6 +272,8 @@ def overview(_: Reader, service: Admin) -> OverviewOut:
     found = service.overview()
     return OverviewOut(
         customers=found.customers,
+        sellers=found.sellers,
+        job_seekers=found.job_seekers,
         expiring=found.expiring,
         leads_added=found.leads_added,
         drafts_made=found.drafts_made,
@@ -351,6 +356,8 @@ def customer_progress(workspace_id: str, _: Reader, service: Admin) -> CustomerP
         last_active=f.last_active,
         credits_remaining_milli=found.credits_remaining_milli,
         stage=found.stage,
+        pages_live=f.pages_live if found.workspace.kind is WorkspaceKind.JOB_SEEKER else None,
+        next_step=found.next_step,
     )
 
 
@@ -378,6 +385,16 @@ def change_status(
 ) -> CustomerDetailOut:
     service.set_status(workspace_id, WorkspaceStatus(body.status), by=staff.user.id, note=body.note)
     return _detail(service.customer(workspace_id))
+
+
+@router.post("/customers/{workspace_id}/pages/withdraw", response_model=TakenDownOut)
+def take_down_page(
+    workspace_id: str, body: TakeDownIn, staff: Writer, service: Admin
+) -> TakenDownOut:
+    """Take one of a job seeker's public pages down: paste its link. For abuse; the person is
+    not asked. Safe to repeat."""
+    company_id, name, state = service.take_down_page(workspace_id, body.address, by=staff.user.id)
+    return TakenDownOut(company_id=company_id, company_name=name, state=state.value)
 
 
 @router.post("/customers/{workspace_id}/engine", response_model=CustomerDetailOut)
@@ -436,6 +453,7 @@ def workspace_requests(_: Reader, service: Admin) -> list[WorkspaceRequestOut]:
             website=r.website,
             note=r.note,
             created_at=r.at,
+            kind=r.kind,
         )
         for r in service.workspace_requests()
     ]
@@ -533,6 +551,7 @@ def users(_: Reader, service: Admin, q: str = "") -> list[AdminUserOut]:
             status=row.user.status.value,
             last_login_at=row.user.last_login_at,
             workspaces=[f"{name} ({role})" for name, role in row.workspaces],
+            workspace_kinds=[WorkspaceKind(k) for k in row.kinds or []],
         )
         for row in service.users(q)
     ]
@@ -706,6 +725,10 @@ def _vendors(service: VendorService) -> VendorsOut:
             for code in LLM_PROVIDERS
         ],
         vendors=[VendorOut.model_validate(v) for v in service.statuses()],
+        free_services=[
+            FreeServiceOut(name=name, calls_24h=calls, errors_24h=errors)
+            for name, calls, errors in service.free_services()
+        ],
         llm=service.llm_settings(),
         llm_charges=[
             LlmChargeOut(model=model, per_million_input=rate[0], per_million_output=rate[1])

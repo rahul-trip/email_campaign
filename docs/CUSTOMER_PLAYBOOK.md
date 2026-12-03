@@ -50,9 +50,32 @@ fits them better)
 
 If they replied earlier, answer them instead of sending the next message.
 
+## Messages for a job seeker
+
+The same four days. The card picks these by itself for a customer of kind *Job seeker*, and also
+shows their **Next step** in the setup and how many of their **Pages** are **live**. They see
+**Notes ready**, **Companies** and **Job search** where a seller sees Emails ready, Leads and
+Campaigns.
+
+**Day 0: welcome and where to start**
+
+> Hi, welcome to Outbound! Your workspace is ready: {app_link}. Start with two of these: résumé, website, LinkedIn, GitHub. Then check your profile and say what you want under Job search. I will check in tomorrow with how it is going.
+
+**Day 1: progress**
+
+> Hi, a quick update from Outbound. Companies so far: {leads}; notes waiting for you in Notes ready: {in_review}. Today shows what to do next: {app_link}
+
+**Day 3: one tip**
+
+> Hi, one tip for Outbound: read your first notes in Notes ready ({app_link}/review), each with its page beside it. Approving a note saves it as a draft in your mailbox and makes its page public; you send the note yourself. {approved} approved so far.
+
+**Day 5: no reply yet, offer a call**
+
+> Hi, how is your job search going with Outbound? Notes approved so far: {approved}; waiting for you: {in_review}. Would a 15-minute call help? Tell me a time that suits you and I will walk you through it.
+
 ## Recipes for the Day 3 tip
 
-Pick one. Each names the screen as the app names it.
+For sellers. Pick one. Each names the screen as the app names it.
 
 1. **Approve your first five emails.** Open **Emails ready** (`{app_link}/review`), read each
    email, edit it if you like and approve it. An approved email is saved as a draft in your

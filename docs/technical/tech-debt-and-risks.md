@@ -337,10 +337,19 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 ### R-70 · P3 · Job seekers: limits of the first release — open (accepted)
 
 - LinkedIn links of people at companies are found by web search, as for sellers (owner, 2026-12-03).
+- Verified addresses found for job seekers go to the shared directory, as sellers' do (owner, 2026-12-03).
+- Pausing or suspending a customer hides their public pages, and making them active again brings the pages back (owner, 2026-12-03).
 - Google's restricted scopes cap an unverified app at 100 users.
 - No dedicated Indian company index yet: the Y Combinator directory, Exa and funding round-ups. MCP answers still use a seller's words in places.
 - Two documents saved at the same instant can both be stored; per-kind limits can be passed by one in a race.
 - The same wrong rule-out and wrong-person fixes (`denies`, `confirm_rule_outs`, the ranking of commercial titles) apply to job seekers only; sellers were left as they are.
+
+### R-71 · P2 · Vendors: a monthly cap in AI credits never pauses a vendor — open (accepted)
+
+- **What:** since the flat price per lead ([ADR 0045](adr/0045-a-flat-price-per-lead.md)) a call records 0 credits, so the sum `VendorService.enforce_caps` compares with the cap does not grow. *AI credits this month* on Vendors also shows 0 for new calls; the dollar figures are right.
+- **Decided:** not changed (owner, 2026-12-03). No cap was found set in production that day.
+- **Instead:** `MONTHLY_CAPS_MICRO_USD` (dollars, from the environment) still works; watch the dollar column.
+- **Read:** `outbound/services/vendors.py::VendorService.enforce_caps`, `outbound/metering/metered.py::Meter.record`.
 
 ## Closed entries
 

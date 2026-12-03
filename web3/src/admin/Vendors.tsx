@@ -175,6 +175,7 @@ export function VendorsPage() {
                   ))}
                 </tbody>
             </StackTable>
+            <FreeServices services={data.free_services ?? []} />
             <ModelsCard data={data} onSaved={refresh} />
             <LlmCard llm={data.llm} charges={data.llm_charges} onSaved={refresh} />
           </div>
@@ -204,6 +205,40 @@ export function VendorsPage() {
         </Dialog>
       )}
     </>
+  );
+}
+
+const FREE_NAMES: Record<string, string> = {
+  github: "GitHub (job seekers' accounts)",
+  job_boards: "Job boards (open roles)",
+  yc_directory: "Y Combinator directory",
+  techeu: "Tech.eu",
+  directory: "Our lead directory",
+};
+
+/** Services that cost nothing and have no key here: only whether they answer. */
+function FreeServices({ services }: { services: Schemas["FreeServiceOut"][] }) {
+  return (
+    <Card title="Free services" subtitle="They cost nothing and have no key to manage here. The last 24 hours, all customers.">
+      <Table>
+        <thead>
+          <tr>
+            <Th>Service</Th>
+            <Th className="text-right">Calls</Th>
+            <Th className="text-right">Errors</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {services.map((s) => (
+            <tr key={s.name}>
+              <Td className="font-medium">{FREE_NAMES[s.name] ?? s.name}</Td>
+              <Td className="tnum text-right">{s.calls_24h}</Td>
+              <Td className={s.errors_24h ? "tnum text-right font-semibold text-error" : "tnum text-right text-muted"}>{s.errors_24h}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </Card>
   );
 }
 
@@ -295,7 +330,6 @@ function LlmCard({ llm, charges, onSaved }: { llm: Record<string, string | numbe
   const [form, setForm] = useState<Record<string, string>>(Object.fromEntries(Object.entries(llm).map(([k, v]) => [k, String(v)])));
   const [rows, setRows] = useState<ChargeRow[]>(() => chargeRows(llm, charges));
   const priced = rows.filter((r) => r.model.trim() && r.input.trim() !== "" && r.output.trim() !== "");
-  const unpriced = [form.llm_model, form.llm_copy_model, form.llm_extract_model].filter((m) => m && m.trim() && !priced.some((r) => r.model.trim() === m.trim()));
   const setRow = (i: number, change: Partial<ChargeRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...change } : r)));
   const save = useMutation({
     mutationFn: () =>
@@ -325,9 +359,8 @@ function LlmCard({ llm, charges, onSaved }: { llm: Record<string, string | numbe
         ))}
       </div>
       <div className="mt-5 space-y-2">
-        <h3 className="text-small font-semibold text-ink">What each model's calls use, in AI credits</h3>
-        <p className="text-small text-muted">Per million tokens sent to the model (input) and written by it (output). A model call uses exactly this, from the next call on; calls made before keep what they used.</p>
-        {unpriced.length > 0 && <Callout tone="attention">No charge is set for {unpriced.join(" and ")}, so its calls use no AI credits.</Callout>}
+        <h3 className="text-small font-semibold text-ink">Each model's charge, in AI credits</h3>
+        <p className="text-small text-muted">Per million tokens sent to the model (input) and written by it (output). Kept for reference: customers pay per lead, so model calls use no AI credits.</p>
         <Table>
           <thead>
             <tr>

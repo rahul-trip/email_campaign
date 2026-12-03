@@ -1,5 +1,5 @@
 /** Admin → Vendors → Models: the AI models staff add, each with everything needed to call it,
- * its own key and what its calls use in AI credits; and which one is the default (and writer). */
+ * its own key and its charge in AI credits (kept, not used: customers pay per lead); and which one is the default (and writer). */
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
@@ -44,7 +44,7 @@ export function ModelsCard({ data, onSaved }: { data: Listing; onSaved: (data: u
     <Card
       tour="admin-models"
       title="AI models"
-      subtitle="Every model call (research, screening, writing) uses the default model. Changing it applies from the next call; no restart."
+      subtitle="Every model call uses the default model unless another is chosen for research or writing. The writing model writes emails, and job seekers' notes, profiles and public pages: it is sent their résumé. A change applies from the next call; no restart."
       actions={
         <div className="flex gap-2">
           {models.length === 0 && (
@@ -78,7 +78,7 @@ export function ModelsCard({ data, onSaved }: { data: Listing; onSaved: (data: u
                     <div className="flex flex-wrap items-center gap-1.5 font-medium">
                       {m.label}
                       {m.code === current && <Pill tone="good">default</Pill>}
-                      {m.code === writer && <Pill tone="muted">writes emails</Pill>}
+                      {m.code === writer && <Pill tone="muted">writes emails, notes, profiles and public pages</Pill>}
                       {m.code === reader && <Pill tone="muted">reads sites and news</Pill>}
                     </div>
                     <div className="font-mono text-label text-muted">{m.model}</div>
@@ -101,7 +101,7 @@ export function ModelsCard({ data, onSaved }: { data: Listing; onSaved: (data: u
                     {m.input_credits || m.output_credits ? (
                       `${m.input_credits} in · ${m.output_credits} out`
                     ) : (
-                      <span className="text-attention">not set: its calls use no credits</span>
+                      <span className="text-muted">not set</span>
                     )}
                   </Td>
                   <Td className="font-mono text-small">{m.key || <span className="font-sans text-muted">the Language model key</span>}</Td>
@@ -112,7 +112,7 @@ export function ModelsCard({ data, onSaved }: { data: Listing; onSaved: (data: u
                       </Button>
                     )}
                     {current && m.code !== current && m.code !== writer && (
-                      <Button size="sm" variant="ghost" onClick={() => pick({ writer_model: m.code })} title="Must use the same provider and address as the default">
+                      <Button size="sm" variant="ghost" onClick={() => pick({ writer_model: m.code })} title="Writes emails, and for job seekers notes, profiles (from their résumé) and public pages. Must use the same provider and address as the default">
                         Use for writing
                       </Button>
                     )}
@@ -321,7 +321,7 @@ function ModelDialog({
           <Input type="number" min={0} step="1" value={output} onChange={(e) => setOutput(e.target.value)} className="w-full" />
         </Field>
       </div>
-      {!Number(input) && !Number(output) && <Callout tone="attention">With no charge, this model's calls use no AI credits.</Callout>}
+      <p className="text-small text-muted">These two are kept for reference: customers pay per lead, so model calls use no AI credits.</p>
       <Problem error={save.error} />
     </Dialog>
   );

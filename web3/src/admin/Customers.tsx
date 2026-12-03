@@ -5,7 +5,7 @@ import { client, ok } from "../api/client";
 import { Button, Checkbox, Dialog, Empty, Field, Input, PageHeader, Problem, QueryState, Select, StackTable, Td, Th } from "../ui/compat";
 import { ago, credits, usd } from "../lib/format";
 import { KIND_NAME, type Kind } from "../lib/words";
-import { AccessPill, Pill, UseBar, type Row } from "./bits";
+import { AccessPill, KindOptions, Pill, UseBar, type Row } from "./bits";
 import { A } from "./nav";
 
 export function CustomersPage() {
@@ -24,7 +24,7 @@ export function CustomersPage() {
     <>
       <PageHeader
         title="Customers"
-        subtitle="Every company on the platform. Open one to change its plan, limits, credits or access."
+        subtitle="Every customer on the platform. Open one to change its plan, limits, credits or access."
         actions={
           <Button onClick={() => setInviting(true)}>
             <Plus className="size-4" aria-hidden /> Invite customer
@@ -96,13 +96,6 @@ export function CustomersPage() {
     </>
   );
 }
-
-const KindOptions = () =>
-  Object.entries(KIND_NAME).map(([value, name]) => (
-    <option key={value} value={value}>
-      {name}
-    </option>
-  ));
 
 function CustomerLine({ row }: { row: Row }) {
   return (

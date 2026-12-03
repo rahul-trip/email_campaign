@@ -22,6 +22,7 @@ from outbound.db.platform import PlatformUnitOfWork, PlatformUnitOfWorkFactory, 
 from outbound.db.repositories.workspaces import MailboxView
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
+from outbound.domain.actors import STAFF
 from outbound.domain.entities import Membership, User, Workspace
 from outbound.domain.entitlements import (
     OVERRIDE_KEYS,
@@ -39,6 +40,7 @@ from outbound.domain.enums import (
     CountryRulesOverride,
     EngineStop,
     PlatformRole,
+    ProofPageState,
     UserStatus,
     WorkspaceKind,
     WorkspaceStatus,
@@ -106,6 +108,7 @@ class CustomerProgress:
     figures: WorkspaceProgress
     credits_remaining_milli: int | None  # None: no limit
     stage: PlaybookStage  # which playbook message fits now
+    next_step: str | None = None  # title of the next setup step still missing, or None
 
 
 def playbook_stage(created_at: datetime | None, now: datetime) -> PlaybookStage:
@@ -118,6 +121,7 @@ def playbook_stage(created_at: datetime | None, now: datetime) -> PlaybookStage:
 class UserRow:
     user: User
     workspaces: list[tuple[str, str]]  # (workspace name, role)
+    kinds: list[str] | None = None  # each workspace's kind, in the same order
 
 
 @dataclass(frozen=True)
@@ -139,6 +143,7 @@ class WorkspaceRequest:
     website: str
     note: str
     at: datetime
+    kind: WorkspaceKind | None = None  # what they chose, else the kind they last had; or None
 
 
 WORKER_ALIVE_WITHIN = timedelta(minutes=3)  # the worker reports every minute
@@ -161,6 +166,8 @@ class WorkerStatus:
 @dataclass(frozen=True)
 class Overview:
     customers: int
+    sellers: int  # active customers that are sellers
+    job_seekers: int  # active customers that are job seekers
     expiring: int
     leads_added: int
     drafts_made: int
@@ -173,6 +180,23 @@ class Overview:
     worker: WorkerStatus
     attention: list[Attention]
     activity: list[dict[str, Any]]
+
+
+def _token_of(address: str) -> str:
+    """The token in a page's link (``https://host/p/slug/token?x``), its path, or the token
+    itself: the last part of the path. Empty when there is none or it is not plain text."""
+    text = address.strip().split("#")[0].split("?")[0].rstrip("/")
+    token = text.rsplit("/", 1)[-1]
+    return (
+        token if token and len(token) <= 100 and token.isprintable() and "\x00" not in token else ""
+    )
+
+
+def _kind_or_none(value: object) -> WorkspaceKind | None:
+    try:
+        return WorkspaceKind(str(value)) if value else None
+    except ValueError:
+        return None
 
 
 class AdminError(Exception):
@@ -247,8 +271,11 @@ class AdminService:
             )
             for w in self.workspace_requests()
         ]
+        active = [r for r in rows if r.workspace.status is WorkspaceStatus.ACTIVE]
         return Overview(
-            customers=sum(r.workspace.status is WorkspaceStatus.ACTIVE for r in rows),
+            customers=len(active),
+            sellers=sum(r.workspace.kind is WorkspaceKind.SELLER for r in active),
+            job_seekers=sum(r.workspace.kind is WorkspaceKind.JOB_SEEKER for r in active),
             expiring=sum(
                 bool(r.quota.access_until and now < r.quota.access_until <= now + SOON)
                 for r in rows
@@ -339,7 +366,8 @@ class AdminService:
             settings, _ = p.settings.get()
             quota = self._quota(p, settings, workspace, now)
             figures = p.figures.progress(workspace_id)
-        items = SetupService(self._uow, workspace_id).report().items
+        report = SetupService(self._uow, workspace_id).report()
+        items = report.items
         return CustomerProgress(
             workspace,
             sum(1 for i in items if i.status == "ok"),
@@ -347,6 +375,7 @@ class AdminService:
             figures,
             quota.credits.remaining_milli,
             playbook_stage(workspace.created_at, now),
+            report.next.title if report.next else None,
         )
 
     # ------------------------------------------------------------------ plan, access, status
@@ -478,6 +507,45 @@ class AdminService:
                     ids.sessions.revoke_for_user(member.user_id)
                 ids.commit()
 
+    # ------------------------------------------------------------------ a public page
+
+    def take_down_page(
+        self, workspace_id: str, address: str, *, by: str
+    ) -> tuple[str, str | None, ProofPageState]:
+        """Take one job seeker's public page down, whatever the workspace's state (paused,
+        suspended, access ended). ``address`` is the full link, its path or the bare token; only
+        a page of this workspace counts. Returns the company's id, name and the page's state. A
+        page already down is answered unchanged. The token is never logged or recorded."""
+        token = _token_of(address)
+        with self._platform() as p:
+            workspace = p.workspaces.get(workspace_id)
+        if workspace is None:
+            raise NotFound(f"workspace {workspace_id}")
+        if workspace.kind is not WorkspaceKind.JOB_SEEKER:
+            raise AdminError(409, "no_pages", "Only a job seeker's workspace has public pages.")
+        missing = AdminError(
+            404, "page_not_found", "This workspace has no public page at that address."
+        )
+        if not token:
+            raise missing
+        with self._uow(workspace_id) as uow:
+            page = uow.proof_pages.by_token(token)
+            if page is None:
+                raise missing
+            company = uow.companies.get(page.company_id)
+            if page.state is ProofPageState.WITHDRAWN:
+                return company.id, company.name or company.domain, ProofPageState.WITHDRAWN
+            uow.proof_pages.withdraw(company.id, actor=STAFF, reason="taken down by Outbound")
+            uow.commit()
+        with self._platform() as p:
+            p.audit.record(
+                "proof_page_taken_down", actor_user_id=by, workspace_id=workspace_id,
+                target_type="company", target_id=company.id, data={"company_id": company.id},
+            )  # fmt: skip
+            p.commit()
+        log.info("proof_page_taken_down", workspace_id=workspace_id, company_id=company.id)
+        return company.id, company.name or company.domain, ProofPageState.WITHDRAWN
+
     # ------------------------------------------------------------------ deleting a customer
 
     def schedule_deletion(
@@ -544,7 +612,15 @@ class AdminService:
             ids.forget_workspace(workspace_id)
             ids.commit()
         with self._platform() as p:
+            gone = p.workspaces.get(workspace_id)
             p.workspaces.set_status(workspace_id, WorkspaceStatus.DELETED)
+            # What the workspace said about itself goes with it. A job seeker's name and address
+            # are the person's own name, so they become neutral too. (The audit log is append-only
+            # by grant: its rows keep the name they were written with, and are left as they are.)
+            p.workspaces.set_sender_profile(workspace_id, {})
+            p.workspaces.set_settings(workspace_id, {})
+            if gone is not None and gone.kind is WorkspaceKind.JOB_SEEKER:
+                p.workspaces.rename(workspace_id, "Deleted workspace", f"deleted-{workspace_id}")
             p.audit.record(
                 "customer_deleted", actor_user_id=by, workspace_id=workspace_id,
                 target_type="workspace", target_id=workspace_id,
@@ -595,10 +671,20 @@ class AdminService:
                         WorkspaceRequest(
                             user_id, user.email, str(data.get("name", "")),
                             str(data.get("website", "")), entry.get("note") or "",
-                            entry["at"],
+                            entry["at"], _kind_or_none(data.get("kind")),
                         )
                     )  # fmt: skip
-        return found
+        return [w if w.kind else replace(w, kind=self._last_kind(w.user_id)) for w in found]
+
+    def _last_kind(self, user_id: str) -> WorkspaceKind | None:
+        """The kind of the person's most recent deleted workspace (a suggestion), or None."""
+        gone = (WorkspaceStatus.PENDING_DELETION, WorkspaceStatus.DELETED)
+        with self._identity() as ids:
+            ids_of = [m.workspace_id for m in ids.memberships.for_user(user_id)]
+        with self._platform() as p:
+            found = [p.workspaces.get(i) for i in sorted(ids_of)]  # UUIDv7: oldest first
+        deleted = [w for w in found if w is not None and w.status in gone]
+        return deleted[-1].kind if deleted else None
 
     def dismiss_workspace_request(self, user_id: str, *, by: str, note: str = "") -> None:
         with self._identity() as ids:
@@ -720,7 +806,9 @@ class AdminService:
     def users(self, search: str = "") -> list[UserRow]:
         needle = search.strip().lower()
         with self._platform() as p:
-            names = {w.id: w.name for w in p.workspaces.all()}
+            every = p.workspaces.all()
+            names = {w.id: w.name for w in every}
+            kinds = {w.id: w.kind.value for w in every}
         found = []
         with self._identity() as ids:
             for user in ids.users.all():
@@ -730,7 +818,10 @@ class AdminService:
                     (names.get(m.workspace_id, "?"), m.role.value)
                     for m in ids.memberships.for_user(user.id)
                 ]
-                found.append(UserRow(user, places))
+                members = ids.memberships.for_user(user.id)
+                found.append(
+                    UserRow(user, places, [kinds.get(m.workspace_id, "seller") for m in members])
+                )
         return found
 
     def set_user_status(self, user_id: str, status: UserStatus, *, by: str) -> None:
@@ -860,14 +951,18 @@ class AdminService:
     def key_refusals(self, since: datetime, error: str = "ProviderAuthError") -> dict[str, int]:
         """Calls each vendor refused our key for since ``since``; the model under its own name.
         ``error="BudgetExceeded"``: calls the vendor refused because our account ran out."""
-        from outbound.domain.vendors import BY_CODE
+        from outbound.domain.vendors import BY_CODE, FREE_SERVICES
 
         with self._platform() as p:
             found = p.figures.key_failures(since, error)
         out = {code: n for code, n in found.items() if code in BY_CODE}
-        refused_llm = sum(n for name, n in found.items() if name not in BY_CODE)
+        refused_llm = sum(
+            n for name, n in found.items() if name not in BY_CODE and name not in FREE_SERVICES
+        )
         if refused_llm:
             out["llm"] = refused_llm
+        if found.get("github"):  # the only free service with a token of ours (GitHub's 401)
+            out["github"] = found["github"]
         return out
 
     def force_reconnect(self, workspace_id: str, mailbox_id: str, *, by: str) -> None:

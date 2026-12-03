@@ -2,13 +2,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { client, ok, type Schemas } from "../api/client";
-import { Button, Card, Empty, Field, Input, PageHeader, Problem, QueryState, Stat } from "../ui/compat";
+import { Button, Card, Empty, Field, Input, PageHeader, Problem, QueryState, Select, Stat } from "../ui/compat";
 import { ago, credits, usd } from "../lib/format";
+import type { Kind } from "../lib/words";
 import { A } from "./nav";
-import { Pill, When } from "./bits";
+import { KindOptions, Pill, When } from "./bits";
 
 const KIND = { credit_request: "Asked for more credits", access_ending: "Access ending", mailbox: "Mailbox needs attention", deletion_due: "Waiting to be deleted", workspace_request: "New workspace" } as const;
 const FIX = { credit_request: "Grant", access_ending: "Extend", mailbox: "Open", deletion_due: "Open", workspace_request: "Open" } as const;
+
+const counted = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+
+/** "9 sellers · 3 job seekers", and how many lose access soon. */
+const byKind = (o: Schemas["OverviewOut"]) =>
+  [counted(o.sellers ?? 0, "seller"), counted(o.job_seekers ?? 0, "job seeker"), o.expiring ? `${o.expiring} end within 7 days` : ""].filter(Boolean).join(" · ");
 
 /** How long, as people say it: "under a minute", "12 min", "2 h 5 min". */
 const wait = (seconds: number) => (seconds < 60 ? "under a minute" : seconds < 3600 ? `${Math.round(seconds / 60)} min` : `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`);
@@ -60,7 +67,7 @@ export function OverviewPage() {
           return (
             <div className="space-y-5">
               <div data-tour="admin-figures" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-                <Stat label="Active customers" value={o.customers} hint={o.expiring ? `${o.expiring} end within 7 days` : undefined} tone={o.expiring ? "attention" : undefined} />
+                <Stat label="Active customers" value={o.customers} hint={byKind(o)} tone={o.expiring ? "attention" : undefined} />
                 <Stat label="Leads added" value={o.leads_added} hint="this month" />
                 <Stat label="Drafts made" value={o.drafts_made} hint="this month" />
                 <Stat label="AI credits used" value={credits(o.credits_milli)} hint="this month, all customers" />
@@ -158,10 +165,11 @@ function WorkspaceRequests() {
 function RequestRow({ r }: { r: Schemas["WorkspaceRequestOut"] }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(r.name);
+  const [kind, setKind] = useState<Kind | "">(r.kind ?? ""); // not known: staff must choose
   const done = () => void queryClient.invalidateQueries({ queryKey: ["admin"] });
   const path = { params: { path: { user_id: r.user_id } } };
   const approve = useMutation({
-    mutationFn: () => ok(client.POST("/api/admin/workspace-requests/{user_id}/approve", { ...path, body: { name: name.trim(), website: r.website } })),
+    mutationFn: (chosen: Kind) => ok(client.POST("/api/admin/workspace-requests/{user_id}/approve", { ...path, body: { name: name.trim(), website: chosen === "seller" ? r.website : "", kind: chosen } })),
     onSuccess: done,
   });
   const dismiss = useMutation({ mutationFn: () => ok(client.POST("/api/admin/workspace-requests/{user_id}/dismiss", path)), onSuccess: done });
@@ -173,15 +181,22 @@ function RequestRow({ r }: { r: Schemas["WorkspaceRequestOut"] }) {
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Workspace name">
-          <Input value={name} onChange={(e) => setName(e.target.value)} className="h-8 w-64" />
+          <Input value={name} onChange={(e) => setName(e.target.value)} className="h-10 w-64" />
         </Field>
-        <Button size="sm" busy={approve.isPending} disabled={!name.trim()} onClick={() => approve.mutate()}>
+        <Field label="Kind">
+          <Select value={kind} required onChange={(e) => setKind(e.target.value as Kind | "")}>
+            {!kind && <option value="">Choose…</option>}
+            <KindOptions />
+          </Select>
+        </Field>
+        <Button size="sm" busy={approve.isPending} disabled={!name.trim() || !kind} onClick={() => kind && approve.mutate(kind)}>
           Make the workspace
         </Button>
         <Button size="sm" variant="secondary" busy={dismiss.isPending} onClick={() => dismiss.mutate()}>
           Dismiss
         </Button>
       </div>
+      <p className="text-small text-muted">{r.kind ? "The kind comes from their request or their last workspace. It cannot be changed later." : "Ask them which kind they need. It cannot be changed later."}</p>
       <Problem error={approve.error ?? dismiss.error} />
     </li>
   );

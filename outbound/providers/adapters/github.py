@@ -44,9 +44,17 @@ class GitHub:
                 f"/users/{username}/repos",
                 {"type": "owner", "sort": "pushed", "direction": "desc", "per_page": PAGE},
             )
-        except ProviderAuthError:  # GitHub answers 403 when the hourly limit is used up
+        except ProviderAuthError as error:
+            if error.status_code == 401:  # GitHub refused our token: staff must replace it
+                raise ProviderAuthError(
+                    self.name, "GitHub refused the token", status_code=401
+                ) from None
+            # 403: GitHub answers it when the hourly limit is used up (429 is a RateLimited)
             raise ProviderError(
-                self.name, "the hourly limit for GitHub lookups is used up", retryable=False
+                self.name,
+                "the hourly limit for GitHub lookups is used up",
+                status_code=error.status_code,
+                retryable=False,
             ) from None
         except ProviderError as error:
             if error.status_code == 404:

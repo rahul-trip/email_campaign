@@ -31,7 +31,7 @@ function Layout() {
       <div className="fixed inset-x-0 top-0 z-40">
         <div className="flex h-7 items-center justify-center gap-2 bg-gradient-to-r from-[#3b0764] via-[#5b21b6] to-[#3b0764] text-label font-bold uppercase tracking-widest text-white" role="status">
           <ShieldCheck size={13} aria-hidden /> Admin console · platform staff
-          <span className="hidden font-normal normal-case tracking-normal opacity-90 sm:inline">— you are changing other companies' accounts</span>
+          <span className="hidden font-normal normal-case tracking-normal opacity-90 sm:inline">— you are changing customers' accounts</span>
         </div>
         <header className="glass flex h-12 items-center gap-3 border-b border-line px-4">
           <Link to="/" className="flex items-center gap-2">

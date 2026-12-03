@@ -60,6 +60,8 @@ Column-level detail is in [schema](../data/schema.md). These are the places that
 | Account for spend and audit decisions | Ledger, events |
 | Operate and secure the service | Logs |
 
+**The shared directory takes verified addresses found for job seekers too** (owner, 2026-12-03). A person found as a hiring contact can so become a seller's contact; the directory keeps no record of who contributed. Anyone can ask to be removed on the public *Remove my data* page. Revisit with legal advice before a launch beyond invited customers.
+
 ## Recipients (sub-processors)
 
 Every row below receives personal data from Outbound. The operator must hold appropriate terms (a DPA, and transfer safeguards where the vendor is outside the UK or EEA) with each one, and should list them in their privacy notice. Locations and retention depend on each vendor's terms and the account's settings; they are not recorded here.

@@ -7,6 +7,7 @@ SYSTEM = "system"
 AUTO = (
     "auto"  # the engine approving a cold lead's email without a person (``services.autoapprove``)
 )
+STAFF = "staff"  # the platform's own staff, acting on a customer's data (a page taken down)
 INTEGRATION_WEBHOOK = "integration:webhook"  # the signed intake webhook, on the operator's behalf
 
 

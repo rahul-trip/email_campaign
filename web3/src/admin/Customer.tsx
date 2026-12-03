@@ -7,7 +7,7 @@ import { ApiProblem, client, ok, type Schemas } from "../api/client";
 import { useMe } from "../app/session";
 import { Button, Callout, Card, Checkbox, Confirm, Dialog, Field, Input, Menu, PageHeader, Problem, QueryState, Segmented, Select, Stat, Table, Tabs, Td, Textarea, Th } from "../ui/compat";
 import { ago, credits, usd, wholeCredits } from "../lib/format";
-import { KIND_NAME } from "../lib/words";
+import { KIND_NAME, sayFor, wordsFor, type Kind } from "../lib/words";
 import { AccessPill, Pill, UseBar, When, stepName } from "./bits";
 import { A, useId } from "./nav";
 
@@ -58,13 +58,14 @@ export function CustomerPage() {
 
 // ------------------------------------------------------------------ header and actions
 
-type Action = "grant" | "extend" | "plan" | "status" | "engine" | "country-rules" | "review-limit" | "delete" | null;
+type Action = "grant" | "extend" | "plan" | "status" | "engine" | "country-rules" | "review-limit" | "take-down" | "delete" | null;
 
 function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
   const me = useMe();
   const [action, setAction] = useState<Action>(null);
   const [status, setStatus] = useState<"active" | "paused" | "suspended">("paused");
   const row = d.row;
+  const say = sayFor(row.kind);
   const close = () => setAction(null);
   const done = () => {
     close();
@@ -110,6 +111,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
                 { label: "Change plan", onSelect: () => setAction("plan") },
                 { label: "Stop while Review holds", onSelect: () => setAction("review-limit") },
                 { label: "Country rules", onSelect: () => setAction("country-rules") },
+                ...(row.kind === "job_seeker" && row.status !== "deleted" ? [{ label: "Take down a public page", tone: "danger" as const, onSelect: () => setAction("take-down") }] : []),
                 ...(row.status === "active"
                   ? [
                       { label: row.engine_stop ? "Start automatic work" : "Stop automatic work", onSelect: () => setAction("engine") },
@@ -130,7 +132,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
       {row.status === "pending_deletion" && <DeletionBanner d={d} onChange={onChange} />}
       {row.status === "deleted" && (
         <Callout tone="error" title="Deleted" className="mb-4">
-          Its leads, mailboxes and settings are gone. Its plan, credits, costs and history are kept for the books. Former members keep their accounts and can ask for a new workspace.
+          {say("Its leads, mailboxes and settings are gone.", "Their profile, sources, companies, public pages, mailboxes and settings are gone.")} Its plan, credits, costs and history are kept for the books. Former members keep their accounts and can ask for a new workspace.
         </Callout>
       )}
       {d.requests.length > 0 && row.open_request && <RequestBanner d={d} onChange={onChange} />}
@@ -138,6 +140,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
       {action === "engine" && <EngineDialog d={d} onClose={close} onDone={done} />}
       {action === "review-limit" && <ReviewLimitDialog d={d} onClose={close} onDone={done} />}
       {action === "country-rules" && <CountryRulesDialog d={d} onClose={close} onDone={done} />}
+      {action === "take-down" && <TakeDownDialog d={d} onClose={close} />}
       {action === "extend" && <ExtendDialog d={d} onClose={close} onDone={done} />}
       {action === "plan" && <PlanDialog d={d} onClose={close} onDone={done} />}
       {action === "status" && <StatusDialog d={d} to={status} onClose={close} onDone={done} />}
@@ -166,6 +169,7 @@ function DeletionBanner({ d, onChange }: { d: Detail; onChange: () => void }) {
 }
 
 function DeleteDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; onDone: () => void }) {
+  const say = sayFor(d.row.kind);
   const [confirm, setConfirm] = useState("");
   const [now, setNow] = useState(false);
   const [note, setNote] = useState("");
@@ -190,9 +194,10 @@ function DeleteDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; 
       }
     >
       <p className="text-body">
-        The workspace closes now and everyone in it is signed out. After 30 days its leads, emails, mailboxes and settings are deleted for good; until then you can restore it. Members keep their
+        The workspace closes now and everyone in it is signed out. After 30 days its {say("leads, emails", "profile, sources, companies, notes")}, mailboxes and settings are deleted for good; until then you can restore it. Members keep their
         accounts and can ask you for a new workspace.
       </p>
+      <PagesNote kind={d.row.kind}>Their public pages stop answering now and are deleted with the rest. Restoring the customer in time puts them back online at once.</PagesNote>
       <Field label={`Type “${d.row.name}” to confirm`}>
         <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} className="w-full" />
       </Field>
@@ -226,6 +231,58 @@ function RequestBanner({ d, onChange }: { d: Detail; onChange: () => void }) {
 
 // ------------------------------------------------------------------ dialogs
 
+/** What an action does to a job seeker's public pages. A seller has none. */
+const PagesNote = ({ kind, children }: { kind?: Kind; children: ReactNode }) =>
+  kind === "job_seeker" ? <Callout tone="info">{children}</Callout> : null;
+
+/** Staff take one page offline by its link, without opening the workspace. */
+function TakeDownDialog({ d, onClose }: { d: Detail; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [address, setAddress] = useState("");
+  const takeDown = useMutation({
+    mutationFn: () => ok(client.POST("/api/admin/customers/{workspace_id}/pages/withdraw", { params: { path: { workspace_id: d.row.id } }, body: { address: address.trim() } })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["admin"] }),
+  });
+  return (
+    <Dialog
+      title={`Take down a public page · ${d.row.name}`}
+      tone="danger"
+      onClose={onClose}
+      footer={
+        takeDown.isSuccess ? (
+          <Button autoFocus onClick={onClose}>
+            Done
+          </Button>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button variant="danger" busy={takeDown.isPending} disabled={!address.trim()} onClick={() => takeDown.mutate()}>
+              Take it down
+            </Button>
+          </>
+        )
+      }
+    >
+      {takeDown.isSuccess ? (
+        <p role="status" className="text-body">
+          {takeDown.data.company_name ? <>The page for <strong>{takeDown.data.company_name}</strong></> : "That page"} is down. Its link no longer opens.
+        </p>
+      ) : (
+        <>
+          <Field label="Link to the page" hint="Paste the whole address, as it was sent.">
+            <Input type="url" value={address} onChange={(e) => setAddress(e.target.value)} autoFocus className="w-full" />
+          </Field>
+          <p className="text-body">Only this page goes down, at once. It is recorded in the audit log.</p>
+          <Problem error={takeDown.error} />
+        </>
+      )}
+      <p className="text-small text-muted">They can publish a new one. To stop that, suspend the customer.</p>
+    </Dialog>
+  );
+}
+
 function Note({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <Field label="Note" hint="Optional. Kept in the audit log.">
@@ -240,6 +297,7 @@ function GrantDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; o
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   const [resume, setResume] = useState(true);
+  const say = sayFor(d.row.kind);
   const waiting = d.row.waiting;
   const remaining = d.row.credits.remaining_milli;
   const expires = expiry === "period" ? d.row.period_end : expiry === "date" && date ? new Date(`${date}T23:59:59`).toISOString() : null;
@@ -271,7 +329,7 @@ function GrantDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; o
       {grant.isSuccess ? (
         <p role="status" className="text-body">
           Granted {wholeCredits(amount)}.{" "}
-          {grant.data.resumed_leads + grant.data.resumed_rows > 0 ? `${grant.data.resumed_rows} waiting added as leads and ${grant.data.resumed_leads} lead(s) set going.` : "Nothing was waiting."}
+          {grant.data.resumed_leads + grant.data.resumed_rows > 0 ? `${grant.data.resumed_rows} waiting added as ${say("leads", "companies")} and ${grant.data.resumed_leads} ${say("lead(s)", "companies")} set going.` : "Nothing was waiting."}
         </p>
       ) : (
         <>
@@ -424,6 +482,7 @@ function EngineDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; 
           ? "The engine does their work by itself again: research, writing, retries and discovery."
           : "Nothing moves by itself: no research, writing, retries or discovery. Runs they start still run, and their mailboxes are still looked after. Their admins cannot start it again; only staff can."}
       </p>
+      {!starting && <PagesNote kind={d.row.kind}>Their public pages stay online.</PagesNote>}
       <Note value={note} onChange={setNote} />
       <Problem error={change.error} />
     </Dialog>
@@ -454,7 +513,7 @@ function ReviewLimitDialog({ d, onClose, onDone }: { d: Detail; onClose: () => v
         </>
       }
     >
-      <Field label="Stop while Review holds" hint="No automatic search while this many drafts wait for them; it resumes below. 1 to 500.">
+      <Field label="Stop while Review holds" hint={`No automatic search while this many ${sayFor(d.row.kind)("drafts", "notes")} wait for them; it resumes below. 1 to 500.`}>
         <Input type="number" min={1} max={500} value={limit} onChange={(e) => setLimit(e.target.value)} className="w-full" />
       </Field>
       <p className="mt-2 text-small text-muted">This is the same setting their admins see under Settings, Limits and budget. They may change it again.</p>
@@ -496,8 +555,14 @@ function CountryRulesDialog({ d, onClose, onDone }: { d: Detail; onClose: () => 
         </Select>
       </Field>
       <p className="mt-2 text-small text-muted">
-        Off: no lead is held or blocked by its country. Leads already held go on when someone there presses Release on their Compliance page. On: leads are checked, and their admins may still switch the rules off.
+        {sayFor(d.row.kind)(
+          "Off: no lead is held or blocked by its country. Leads already held go on when someone there presses Release on their Compliance page. On: leads are checked, and their admins may still switch the rules off.",
+          "Off: no company is held or blocked by its country. Companies already held go on when someone there presses Release on their Compliance page. On: companies are checked, and their admins may still switch the rules off.",
+        )}
       </p>
+      {d.row.kind === "job_seeker" && choice === "on" && (
+        <Callout tone="attention">Some countries' footers need a postal address. A job seeker's setup does not ask for one, so notes to those countries stop until they add it under Settings, Profile.</Callout>
+      )}
       <Note value={note} onChange={setNote} />
       <Problem error={change.error} />
     </Dialog>
@@ -514,6 +579,11 @@ function StatusDialog({ d, to, onClose, onDone }: { d: Detail; to: "active" | "p
     paused: "Nothing runs for them, not even a run they start (no research, no drafts). They can still sign in and read everything. To stop only the automatic work, use Stop automatic work.",
     suspended: "Nobody in it can use the workspace, and everyone is signed out now. Nothing is deleted.",
     active: "The engine runs again and people can work normally.",
+  }[to];
+  const pages = {
+    paused: "Their public pages go offline too: a link already sent shows “not found” until you make the customer active again.",
+    suspended: "Their public pages go offline now. They come back when you make the customer active again, so take down a bad page first.",
+    active: "Their published pages are online again, at the same links.",
   }[to];
   return (
     <Dialog
@@ -532,6 +602,7 @@ function StatusDialog({ d, to, onClose, onDone }: { d: Detail; to: "active" | "p
       }
     >
       <p className="text-body">{effect}</p>
+      <PagesNote kind={d.row.kind}>{pages}</PagesNote>
       <Note value={note} onChange={setNote} />
       <Problem error={change.error} />
     </Dialog>
@@ -548,6 +619,7 @@ const Meters = ({ d }: { d: Detail }) => (
 );
 
 function Overview({ d, onChange }: { d: Detail; onChange: () => void }) {
+  const say = sayFor(d.row.kind);
   const resume = useMutation({
     mutationFn: () => ok(client.POST("/api/admin/customers/{workspace_id}/resume", { params: { path: { workspace_id: d.row.id } } })),
     onSuccess: onChange,
@@ -563,7 +635,7 @@ function Overview({ d, onChange }: { d: Detail; onChange: () => void }) {
           <p className="text-body text-muted">Nothing is waiting.</p>
         ) : (
           <div className="flex items-center justify-between gap-3 text-body">
-            <span>{d.row.waiting} lead(s) waiting</span>
+            <span>{d.row.waiting} {say("lead(s)", d.row.waiting === 1 ? "company" : "companies")} waiting</span>
             <Button size="sm" busy={resume.isPending} onClick={() => resume.mutate()}>
               Resume all now
             </Button>
@@ -573,7 +645,7 @@ function Overview({ d, onChange }: { d: Detail; onChange: () => void }) {
       </Card>
       <Card title="Totals">
         <dl className="space-y-1.5 text-body">
-          <Line label="Leads" value={d.row.leads} />
+          <Line label={wordsFor(d.row.kind).leads} value={d.row.leads} />
           <Line label="AI credits used this month" value={credits(d.row.credits_milli)} />
           <Line label="What it cost the platform" value={usd(d.row.cost_micro_usd)} />
           <Line label="Last active" value={d.row.last_active ? new Date(d.row.last_active).toLocaleString() : "never"} />
@@ -588,14 +660,22 @@ type Progress = Schemas["CustomerProgressOut"];
 type Stage = Progress["stage"];
 
 /** The playbook's messages (docs/CUSTOMER_PLAYBOOK.md): the same words and {placeholders}. */
-const MESSAGES: Record<Stage, [string, string]> = {
+type Messages = Record<Stage, [string, string]>;
+const SELLER_MESSAGES: Messages = {
   day0: ["Day 0", "Hi, welcome to Outbound! Your workspace is ready: {app_link}. So far we have found {companies} companies that may fit and made {leads} leads. I will check in tomorrow with how it is going."],
   day1: ["Day 1", "Hi, a quick update from Outbound: {leads} leads so far, and {in_review} emails are waiting for you in Emails ready. Today shows the best ones first: {app_link}"],
   day3: ["Day 3", "Hi, one tip for Outbound: approve your first five emails in Emails ready ({app_link}/review). Each one you approve is saved as a draft in your mailbox, and you send it yourself. {approved} approved so far."],
   day5: ["Day 5: offer a call", "Hi, how is Outbound going for you? {approved} emails approved and {in_review} waiting so far. Would a 15-minute call help? Tell me a time that suits you and I will walk you through it."],
 };
+const SEEKER_MESSAGES: Messages = {
+  day0: ["Day 0", "Hi, welcome to Outbound! Your workspace is ready: {app_link}. Start with two of these: résumé, website, LinkedIn, GitHub. Then check your profile and say what you want under Job search. I will check in tomorrow with how it is going."],
+  day1: ["Day 1", "Hi, a quick update from Outbound. Companies so far: {leads}; notes waiting for you in Notes ready: {in_review}. Today shows what to do next: {app_link}"],
+  day3: ["Day 3", "Hi, one tip for Outbound: read your first notes in Notes ready ({app_link}/review), each with its page beside it. Approving a note saves it as a draft in your mailbox and makes its page public; you send the note yourself. {approved} approved so far."],
+  day5: ["Day 5: offer a call", "Hi, how is your job search going with Outbound? Notes approved so far: {approved}; waiting for you: {in_review}. Would a 15-minute call help? Tell me a time that suits you and I will walk you through it."],
+};
+const messagesFor = (kind?: Kind) => sayFor(kind)(SELLER_MESSAGES, SEEKER_MESSAGES);
 
-function fillMessage(stage: Stage, p: Progress, origin: string): string {
+function fillMessage(template: string, p: Progress, origin: string): string {
   const values: Record<string, string> = {
     app_link: `${origin}/w/${p.slug}`,
     companies: String(p.candidates),
@@ -603,7 +683,7 @@ function fillMessage(stage: Stage, p: Progress, origin: string): string {
     in_review: String(p.in_review),
     approved: String(p.approved),
   };
-  return MESSAGES[stage][1].replace(/\{(\w+)\}/g, (all, key: string) => values[key] ?? all);
+  return template.replace(/\{(\w+)\}/g, (all, key: string) => values[key] ?? all);
 }
 
 function GettingStarted({ d }: { d: Detail }) {
@@ -614,29 +694,39 @@ function GettingStarted({ d }: { d: Detail }) {
   const [chosen, setChosen] = useState<Stage | null>(null);
   const [copied, setCopied] = useState(false);
   const p = progress.data;
+  const seeker = d.row.kind === "job_seeker";
+  const say = sayFor(d.row.kind);
+  const words = wordsFor(d.row.kind);
+  const messages = messagesFor(d.row.kind);
   // The one-line summary stays visible when the card is closed (Stitch: "Staff Admin: Customer Overview (Getting Started)").
   const summary = p
-    ? `${MESSAGES[p.stage][0]} · ${p.setup_done} of ${p.setup_total} setup steps · ${p.candidates} companies found`
+    ? `${messages[p.stage][0]} · ${p.setup_done} of ${p.setup_total} setup steps · ${p.candidates} companies found`
     : "How they are getting on";
   return (
     <Card className="lg:col-span-2" title="Getting started" subtitle={summary} collapsible defaultOpen>
       <QueryState query={progress} rows={4}>
         {(p) => {
           const stage = chosen ?? p.stage;
-          const text = fillMessage(stage, p, window.location.origin);
+          const text = fillMessage(messages[stage][1], p, window.location.origin);
           return (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Stat label="Setup steps done" value={`${p.setup_done}/${p.setup_total}`} />
+                {seeker && (
+                  <div className="grid lg:col-span-3">
+                    <Stat label="Next step" value={<span className="text-body">{p.next_step ?? "Setup is done"}</span>} />
+                  </div>
+                )}
                 <Stat
                   label="First run"
                   value={<span className="text-body">{p.first_run_at ? ago(p.first_run_at) : "Not yet"}</span>}
                   hint={p.first_run_status ?? undefined}
                 />
                 <Stat label="Companies found" value={p.candidates} />
-                <Stat label="Leads" value={p.leads} />
-                <Stat label="Waiting in Emails ready" value={p.in_review} tone={p.in_review > 0 ? "primary" : undefined} />
-                <Stat label="Emails approved" value={p.approved} />
+                <Stat label={words.leads} value={p.leads} />
+                <Stat label={`Waiting in ${words.review}`} value={p.in_review} tone={p.in_review > 0 ? "primary" : undefined} />
+                <Stat label={say("Emails approved", "Notes approved")} value={p.approved} />
+                {seeker && <Stat label="Pages live" value={p.pages_live ?? 0} />}
                 <Stat label="Last active" value={<span className="text-body">{p.last_active ? ago(p.last_active) : "Never"}</span>} />
                 <Stat label="AI credits left" value={p.credits_remaining_milli == null ? "No limit" : credits(p.credits_remaining_milli)} />
               </div>
@@ -646,7 +736,7 @@ function GettingStarted({ d }: { d: Detail }) {
                   <Segmented
                     label="Which message"
                     value={stage}
-                    options={(Object.keys(MESSAGES) as Stage[]).map((s) => [s, MESSAGES[s][0]] as const)}
+                    options={(Object.keys(messages) as Stage[]).map((s) => [s, messages[s][0]] as const)}
                     onChange={(s) => {
                       setChosen(s);
                       setCopied(false);
@@ -762,9 +852,16 @@ const OVERRIDE_LABELS: Record<string, string> = {
   max_leads_per_run: "Leads per run",
   max_prospect_budget: "Most they may set as budget per lead (AI credits)",
 };
+const SEEKER_OVERRIDE_LABELS: Record<string, string> = {
+  ...OVERRIDE_LABELS,
+  active_campaigns: "Active job searches",
+  max_leads_per_run: "Companies per run",
+  max_prospect_budget: "Most they may set as budget per company (AI credits)",
+};
+const overrideLabel = (key: string, kind?: Kind) => sayFor(kind)(OVERRIDE_LABELS, SEEKER_OVERRIDE_LABELS)[key] ?? key;
 
 function OverrideDialog({ d, keyName, onClose, onDone }: { d: Detail; keyName: string; onClose: () => void; onDone: () => void }) {
-  const label = OVERRIDE_LABELS[keyName] ?? keyName;
+  const label = overrideLabel(keyName, d.row.kind);
   const current = { monthly_credits: d.row.credits.monthly, seats: d.row.seats, mailboxes: d.row.mailbox_limit, active_campaigns: d.row.active_campaigns, max_leads_per_run: d.row.max_leads_per_run, max_prospect_budget: d.row.max_prospect_budget_credits }[keyName];
   const [unlimited, setUnlimited] = useState(current === null);
   const [value, setValue] = useState(current ?? 0);
@@ -811,6 +908,7 @@ const FEATURES: [string, string, string][] = [
   ["follow_ups", "Follow-ups", "Later follow-up emails (not built yet)."],
   ["auto_send", "Automatic sending", "Later sending without a person pressing Send (not built yet)."],
 ];
+const SEEKER_WHY: Record<string, string> = { discovery: "Discovery from what they want in Job search.", follow_ups: "Later follow-up notes (not built yet)." };
 
 function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
   const [edit, setEdit] = useState<string | null>(null);
@@ -839,7 +937,7 @@ function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
         <ul className="space-y-3">
           {FEATURES.map(([key, label, why]) => (
             <li key={key}>
-              <Checkbox label={label} hint={why} checked={d.row.features.includes(key)} disabled={toggle.isPending} onChange={(on) => toggle.mutate({ feature: key, on })} />
+              <Checkbox label={label} hint={(d.row.kind === "job_seeker" && SEEKER_WHY[key]) || why} checked={d.row.features.includes(key)} disabled={toggle.isPending} onChange={(on) => toggle.mutate({ feature: key, on })} />
             </li>
           ))}
         </ul>
@@ -850,7 +948,7 @@ function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
           <tbody>
             {numbers.map(([key, value]) => (
               <tr key={key}>
-                <Td className="font-medium">{OVERRIDE_LABELS[key]}</Td>
+                <Td className="font-medium">{overrideLabel(key, d.row.kind)}</Td>
                 <Td>{value ?? "No limit"}</Td>
                 <Td className="text-right">
                   <Button size="sm" variant="ghost" onClick={() => setEdit(key)}>
@@ -924,7 +1022,7 @@ function Members({ d, onChange }: { d: Detail; onChange: () => void }) {
       </Table>
       {removing && (
         <Confirm title={`Remove ${removing.label}?`} confirmLabel="Remove" busy={remove.isPending} error={remove.error} onClose={() => setRemoving(null)} onConfirm={() => remove.mutate(removing.id)}>
-          They lose access to this workspace at once. Their leads and work stay.
+          They lose access to this workspace at once. Their {sayFor(d.row.kind)("leads", "companies")} and work stay.
         </Confirm>
       )}
     </Card>

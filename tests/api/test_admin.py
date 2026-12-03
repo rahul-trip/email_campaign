@@ -674,7 +674,7 @@ def test_staff_see_how_a_new_customer_is_getting_on_as_counts_only(
     assert set(after) == {
         "workspace_id", "slug", "created_at", "setup_done", "setup_total", "first_run_at",
         "first_run_status", "candidates", "leads", "in_review", "approved", "last_active",
-        "credits_remaining_milli", "stage",
+        "credits_remaining_milli", "stage", "pages_live", "next_step",
     }  # fmt: skip
 
 

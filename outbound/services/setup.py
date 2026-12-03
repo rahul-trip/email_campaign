@@ -130,6 +130,12 @@ class SetupService:
                       "Add a few companies to start.", "targets", required=False),
                 _item("signature", "Who signs the notes", _has(sender, "signature_name"),
                       "Set.", "Your name ends every message.", "settings:profile"),
+                # With the staff's country rules on, a country's footer prints a postal address
+                # and a gap stops the note, so the list says so before it happens.
+                *([_item("legal", "Postal address", _has(profile, "postal_address"),
+                         "Filled in.",
+                         "Country footers print it; a footer with a gap stops the note.",
+                         "settings:profile")] if rules_on else []),
             ])  # fmt: skip
 
         return SetupReport([

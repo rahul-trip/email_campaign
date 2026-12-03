@@ -118,6 +118,8 @@ class InvitationView:
     workspace_name: str | None  # None: an invitation to the platform; they pick a workspace after
     role: MembershipRole | None
     has_account: bool
+    workspace_kind: WorkspaceKind | None = None  # None: an invitation to the platform
+    first_person: bool = False  # the workspace has no member yet: this person opens it
 
 
 @dataclass(frozen=True)
@@ -527,7 +529,10 @@ class IdentityService:
         if found.workspace_id is None:
             return InvitationView(found.email, None, None, has_account)
         workspace_id, role = _invited(found)
-        return InvitationView(found.email, self._workspace(workspace_id).name, role, has_account)
+        workspace = self._workspace(workspace_id)
+        with self._identity() as ids:
+            first = ids.memberships.count(workspace_id) == 0
+        return InvitationView(found.email, workspace.name, role, has_account, workspace.kind, first)
 
     def accept(
         self,
@@ -598,7 +603,18 @@ class IdentityService:
 
     def _send_invite(self, workspace_id: str, email: str, token: str) -> None:
         link = f"{self._base_url}/invite/{token}"
-        name = self._workspace(workspace_id).name
+        workspace = self._workspace(workspace_id)
+        name = workspace.name
+        if workspace.kind is WorkspaceKind.JOB_SEEKER:
+            with self._identity() as ids:
+                first = ids.memberships.count(workspace_id) == 0
+            if first:  # the name is the person's own: do not "invite" them to themselves
+                self._send(
+                    email,
+                    "Your Outbound workspace is ready",
+                    _SEEKER_READY.format(link=link, days=INVITE_TTL.days),
+                )
+                return
         self._send(email, f"You're invited to {name} on Outbound", _INVITE.format(
             workspace=name, link=link, days=INVITE_TTL.days))  # fmt: skip
 
@@ -825,9 +841,16 @@ class IdentityService:
         return any(s in gone for s in statuses) and all(s in gone for s in statuses)
 
     def request_workspace(
-        self, current: CurrentUser, name: str, *, website: str = "", note: str = ""
+        self,
+        current: CurrentUser,
+        name: str,
+        *,
+        website: str = "",
+        note: str = "",
+        kind: WorkspaceKind | None = None,
     ) -> None:
-        """Ask the platform staff for a new workspace (after one was deleted)."""
+        """Ask the platform staff for a new workspace (after one was deleted). The kind the person
+        names is kept in the request's audit data (no column), for the staff to see."""
         if not name.strip():
             raise IdentityError(422, "name_required", "Give the company's name.")
         if self.my_workspace_request(current) is not None:
@@ -838,7 +861,10 @@ class IdentityService:
             ids.audit.record(
                 "workspace_requested", actor_user_id=current.user.id, target_type="user",
                 target_id=current.user.id, note=note.strip() or None,
-                data={"name": name.strip(), "website": website.strip()},
+                data={
+                    "name": name.strip(), "website": website.strip(),
+                    **({"kind": kind.value} if kind else {}),
+                },
             )  # fmt: skip
             ids.commit()
         log.info("workspace_requested", user_id=current.user.id)
@@ -1069,6 +1095,13 @@ def _invited(token: AuthToken) -> tuple[str, MembershipRole]:
 
 # Verified against on unknown accounts, so a wrong email costs as much time as a wrong password.
 _DUMMY_HASH = hash_password("not-a-real-password-just-for-timing")
+
+_SEEKER_READY = """Your Outbound workspace is ready.
+
+Open this link to set your password and start (it works for {days} days, once):
+{link}
+
+If you were not expecting this, you can ignore this email."""
 
 _PLATFORM_INVITE = """You have been invited to Outbound.
 

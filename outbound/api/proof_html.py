@@ -24,6 +24,7 @@ import re
 from dataclasses import dataclass
 from html import escape
 from pathlib import Path
+from urllib.parse import quote
 
 from outbound.domain.proof_grounding import real_host as real
 from outbound.domain.proof_page import (
@@ -131,6 +132,7 @@ details[open]>summary::before{content:"\2212"}
 .none{min-height:100vh;display:grid;place-content:center;text-align:center}
 .none .want{color:var(--ink-2)}
 footer{margin-top:1.125rem;padding-top:.875rem;border-top:1px solid var(--line);color:var(--muted);font-size:.8125rem}
+footer a{color:inherit;margin-left:.5rem}
 @media (min-width:48rem){
 .page{padding:2.5rem 2.5rem 1.75rem}
 .top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1.5rem 3rem;align-items:end}
@@ -480,7 +482,21 @@ def _elsewhere(c: ProofPageContent, plan: _Plan) -> str:
     return _band("Elsewhere", inner) if inner else ""
 
 
-def render_page(content: ProofPageContent) -> str:
+_SUPPORT = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63})+")
+
+
+def report_link(support_email: str, address: str) -> str:
+    """The quiet "Report this page" link: a mailto to the support address with the page's own
+    address in the body and nothing about the visitor. Empty when the setting is blank or is
+    not one plain address (so a setting can never carry markup, a second recipient or a header)."""
+    to = (support_email or "").strip()
+    if not _SUPPORT.fullmatch(to) or len(to) > 254:
+        return ""
+    href = f"mailto:{to}?subject={quote('Report a page', safe='')}&body={quote(address, safe='')}"
+    return f'<a class="report" href="{_e(href)}">Report this page</a>'
+
+
+def render_page(content: ProofPageContent, *, support_email: str = "", address: str = "") -> str:
     plan = _plan(content)
     tech = "".join(f"<li>{_e(t)}</li>" for t in content.shared_tech)
     first = content.person.split(" ")[0] if content.person else "The author"
@@ -502,6 +518,7 @@ def render_page(content: ProofPageContent) -> str:
         + _next(content, plan)
         + _elsewhere(content, plan)
         + f"<footer>Made with Outbound. {_e(first)} reviewed this page before sharing it."
-        "</footer></main>"
+        + report_link(support_email, address)
+        + "</footer></main>"
     )
     return _document(f"{content.person}: written for {content.company}", body)

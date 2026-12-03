@@ -273,6 +273,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/customers/{workspace_id}/pages/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Down Page
+         * @description Take one of a job seeker's public pages down: paste its link. For abuse; the person is
+         *     not asked. Safe to repeat.
+         */
+        post: operations["take_down_page_api_admin_customers__workspace_id__pages_withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers/{workspace_id}/plan": {
         parameters: {
             query?: never;
@@ -3831,6 +3852,11 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "disabled";
+            /**
+             * Workspace Kinds
+             * @default []
+             */
+            workspace_kinds?: components["schemas"]["WorkspaceKind"][];
             /** Workspaces */
             workspaces: string[];
         };
@@ -4592,6 +4618,10 @@ export interface components {
             last_active: string | null;
             /** Leads */
             leads: number;
+            /** Next Step */
+            next_step?: string | null;
+            /** Pages Live */
+            pages_live?: number | null;
             /** Setup Done */
             setup_done: number;
             /** Setup Total */
@@ -5161,6 +5191,18 @@ export interface components {
             /** People */
             people: components["schemas"]["ReachedPersonOut"][];
         };
+        /**
+         * FreeServiceOut
+         * @description A service that costs nothing and has no key to manage here, with its last day's calls.
+         */
+        FreeServiceOut: {
+            /** Calls 24H */
+            calls_24h: number;
+            /** Errors 24H */
+            errors_24h: number;
+            /** Name */
+            name: string;
+        };
         /** FunnelOut */
         FunnelOut: {
             /**
@@ -5304,10 +5346,16 @@ export interface components {
         InvitationOut: {
             /** Email */
             email: string;
+            /**
+             * First Person
+             * @default false
+             */
+            first_person?: boolean;
             /** Has Account */
             has_account: boolean;
             /** Role */
             role: ("admin" | "member") | null;
+            workspace_kind?: components["schemas"]["WorkspaceKind"] | null;
             /** Workspace Name */
             workspace_name: string | null;
         };
@@ -5379,6 +5427,11 @@ export interface components {
             default_model: string;
             /** Extract Model */
             extract_model: string;
+            /**
+             * Free Services
+             * @default []
+             */
+            free_services?: components["schemas"]["FreeServiceOut"][];
             /** Llm */
             llm: {
                 [key: string]: string | number;
@@ -5853,6 +5906,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            kind?: components["schemas"]["WorkspaceKind"] | null;
             /** Name */
             name: string;
         };
@@ -6004,8 +6058,18 @@ export interface components {
             drafts_made: number;
             /** Expiring */
             expiring: number;
+            /**
+             * Job Seekers
+             * @default 0
+             */
+            job_seekers?: number;
             /** Leads Added */
             leads_added: number;
+            /**
+             * Sellers
+             * @default 0
+             */
+            sellers?: number;
             /** Waiting */
             waiting: number;
             /** Waiting Customers */
@@ -7293,6 +7357,23 @@ export interface components {
          * @enum {string}
          */
         SuppressionReason: "opt_out" | "manual" | "hard_bounce" | "complaint" | "forget";
+        /** TakeDownIn */
+        TakeDownIn: {
+            /** Address */
+            address: string;
+        };
+        /** TakenDownOut */
+        TakenDownOut: {
+            /** Company Id */
+            company_id: string;
+            /** Company Name */
+            company_name: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "published" | "withdrawn";
+        };
         /** TargetIn */
         TargetIn: {
             /** Campaign Id */
@@ -7590,6 +7671,11 @@ export interface components {
             default_model: string;
             /** Extract Model */
             extract_model: string;
+            /**
+             * Free Services
+             * @default []
+             */
+            free_services?: components["schemas"]["FreeServiceOut"][];
             /** Llm */
             llm: {
                 [key: string]: string | number;
@@ -7691,6 +7777,7 @@ export interface components {
         WorkspaceKind: "seller" | "job_seeker";
         /** WorkspaceRequestIn */
         WorkspaceRequestIn: {
+            kind?: components["schemas"]["WorkspaceKind"] | null;
             /** Name */
             name: string;
             /**
@@ -7713,6 +7800,7 @@ export interface components {
             created_at: string;
             /** Email */
             email: string;
+            kind?: components["schemas"]["WorkspaceKind"] | null;
             /** Name */
             name: string;
             /** Note */
@@ -8321,6 +8409,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_down_page_api_admin_customers__workspace_id__pages_withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeDownIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakenDownOut"];
                 };
             };
             /** @description Validation Error */
