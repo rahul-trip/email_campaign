@@ -613,8 +613,8 @@ function GettingStarted({ d }: { d: Detail }) {
                   <Button
                     size="sm"
                     onClick={() => {
-                      void navigator.clipboard?.writeText(text);
-                      setCopied(true);
+                      // Say "Copied" only when it was: the browser may refuse, and the text can be selected.
+                      navigator.clipboard?.writeText(text).then(() => setCopied(true), () => setCopied(false));
                     }}
                   >
                     Copy message
