@@ -18,6 +18,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Least privilege: every job may only read the code; a job that needs more says so itself.
+permissions:
+  contents: read
+
 jobs:
   checks:
     name: Python lint, types and import layers
@@ -172,6 +176,9 @@ jobs:
   security:
     name: Security scan (secrets, dependencies)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read  # gitleaks lists the pull request's commits; it never writes
     steps:
       - uses: actions/checkout@v4
         with:
@@ -181,6 +188,7 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"  # a comment would need write access
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true

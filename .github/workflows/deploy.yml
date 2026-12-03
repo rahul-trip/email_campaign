@@ -52,6 +52,9 @@ permissions:
 jobs:
   checks:
     if: ${{ inputs.run_checks }}
+    permissions:  # a called workflow gets no more than its caller: the security scan needs both
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/ci.yml
     with:
       ref: ${{ inputs.ref }}
