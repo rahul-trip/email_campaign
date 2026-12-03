@@ -55,9 +55,8 @@ The copy stage writes the first email for the chosen recipient. A model writes f
 **Footer choice:**
 
 - `footer_enabled` off: no footer.
-- On (the default): the policy decision's `footer_template` (the country's own, kept even when the rule is skipped), else `DEFAULT_FOOTER`.
-
-The footer is rendered by `render_footer` with the address provenance as `{data_source}`.
+- On (the default): the policy decision's `footer_template` (the country's own, carried even when the rules are off or skipped), rendered by `render_footer` with the address provenance as `{data_source}`. A blank field it needs fails the lead (`MissingProfileField`) only while the rule is in force (`PolicyDecision.skipped` false).
+- Otherwise (no country footer, or it has a gap while the rules are off or skipped): `domain/footer.py::default_footer`, the legal name (else the company name), the postal address only if given, and a plain opt-out line. It never fails a lead (decision 49, 2026-12-03).
 
 ### The loop
 

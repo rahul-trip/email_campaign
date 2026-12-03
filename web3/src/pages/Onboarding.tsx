@@ -40,12 +40,12 @@ const STEPS: { id: StepId; title: string; short: string; why: string; items: str
   {
     id: "sender",
     title: "Who signs",
-    short: "Your name, legal name and address",
+    short: "Your name, and your legal name and address if you like",
     icon: <Mail className="size-4" />,
     items: ["legal", "signature"],
     required: true,
-    why: "Your name ends every email. Your legal name and address go in the footer the law requires.",
-    promise: ["UK and EU law ask for a real postal address in every cold email. We add it for you, every time.", "The footer for each country is checked again before any draft is saved."],
+    why: "Your name ends every email. Your legal name and address, when you give them, go in the footer; your company name is used without them.",
+    promise: ["Every email ends with a plain way to say no. We add it for you, every time.", "Some countries ask for a postal address in cold email: add yours when you can."],
   },
   {
     id: "campaign",
@@ -110,7 +110,8 @@ export function OnboardingPage() {
   const status = new Map((setup.data?.items ?? []).map((i) => [i.key, i.status]));
   const doneStep = (id: StepId) => {
     const step = STEPS.find((s) => s.id === id)!;
-    return step.items.every((key) => status.get(key) === "ok" || (!step.required && status.get(key) === "warning"));
+    // A warning never blocks (an optional item, such as the postal address while country rules are off).
+    return step.items.every((key) => status.get(key) === "ok" || status.get(key) === "warning");
   };
   const doneCount = STEPS.filter((s) => doneStep(s.id)).length;
   // Optional steps count as done when they only warn, so a new workspace is judged by the required ones.

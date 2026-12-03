@@ -16,7 +16,7 @@ from outbound.domain.enums import (
     LinkedInState,
     MessageState,
 )
-from outbound.domain.footer import DEFAULT_FOOTER, MissingProfileField, render_footer
+from outbound.domain.footer import MissingProfileField, default_footer, render_footer
 from outbound.domain.policies import PolicyOutcome, is_sendable
 from outbound.domain.sender import sender_for
 from outbound.providers.ports import LlmClient
@@ -95,15 +95,19 @@ class CopyStage:
                 company_updates={"policy_decision": decision.to_json()},
             )
 
-        # The footer is its own setting: on by default, and kept when the country rule is
-        # skipped. A country without a footer of its own gets the short default one.
+        # The footer is its own setting: on by default. The country's own footer is used when
+        # the profile fills it. A gap in it stops the lead only while the country rule is in
+        # force; with the rules off or skipped, the default footer (what the profile has, the
+        # address optional) is used instead, so a missing address never stops a lead (decision 49).
         footer: str | None = None
         if ctx.workspace.settings.get("footer_enabled", True):
-            template = decision.footer_template or DEFAULT_FOOTER
-            try:
-                footer = render_footer(template, sender, address.provenance)
-            except MissingProfileField as error:
-                raise StageFailure(str(error)) from None
+            footer = default_footer(sender)
+            if decision.footer_template:
+                try:
+                    footer = render_footer(decision.footer_template, sender, address.provenance)
+                except MissingProfileField as error:
+                    if not decision.skipped:
+                        raise StageFailure(str(error)) from None
 
         output = run_copy(
             self._llm,
