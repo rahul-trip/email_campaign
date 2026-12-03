@@ -12,6 +12,7 @@ from __future__ import annotations
 from outbound.db.errors import ConcurrencyConflict
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import AUTO
+from outbound.domain.enums import WorkspaceKind
 from outbound.domain.qualification import is_hot
 from outbound.logging import get_logger
 from outbound.services.review import ReviewError, ReviewService
@@ -39,8 +40,13 @@ class AutoApprover:
             workspace = uow.workspace()
         if workspace is None or not workspace.settings.get(SETTING, False):
             return counts
+        if workspace.kind is WorkspaceKind.JOB_SEEKER:
+            return counts  # approving publishes the note's public page: only a person does that
         for item in self._review.queue(limit=200):
             score = item.company.fit_score
+            if item.proof_page is not None:  # belt and braces: a page is never published here
+                counts["left"] += 1
+                continue
             if score is None or is_hot(score) or item.skips or item.flagged:
                 # A hot lead, no score, a skipped check or a flagged email: a person decides.
                 counts["left"] += 1

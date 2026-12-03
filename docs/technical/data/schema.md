@@ -126,6 +126,8 @@ CREATE TABLE workspaces (
                                   -- work; null: it runs. Runs started by hand still run (0037)
   engine_stopped_at TIMESTAMP,
   engine_stopped_by TEXT,         -- the user who stopped it
+  kind            TEXT NOT NULL DEFAULT 'seller' CHECK (kind IN ('seller','job_seeker')),
+                                  -- fixed when the workspace is made (0044)
   country_rules   TEXT CHECK (country_rules IN ('on','off'))  -- the staff's choice; null: the
                                   -- platform setting country_rules_enabled (off) applies (0041)
 );
@@ -408,6 +410,7 @@ CREATE TABLE companies (
   next_action_at    TIMESTAMP,                     -- follow-up due, OOO snooze, soft-bounce retry, resolver poll
   fit_score         INTEGER CHECK (fit_score BETWEEN 0 AND 100),
   fit_reason        TEXT,
+  matching_roles    INTEGER,                       -- open roles that suit a job seeker; null: never read (0047)
   email_pattern     TEXT,                          -- e.g. '{first}.{last}', cached once one address is valid
   research          JSON,                          -- summary, products, news, signals, hook candidates
   research_answers  JSON,                          -- answers to the campaign's questions
@@ -419,6 +422,33 @@ CREATE TABLE companies (
   UNIQUE (workspace_id, domain)
 );
 CREATE INDEX ix_companies_queue ON companies (workspace_id, status, next_action_at);
+
+-- A job seeker's public proof-of-work page, one per company (0046, ADR 0048)
+CREATE TABLE proof_pages (
+  company_id    TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  token         TEXT NOT NULL UNIQUE,              -- the secret in /p/{workspace slug}/{token}
+  content       JSON NOT NULL,                     -- what the page shows (domain/proof_page.py)
+  state         TEXT NOT NULL DEFAULT 'draft' CHECK (state IN ('draft','published','withdrawn')),
+  views         INTEGER NOT NULL DEFAULT 0,        -- a counter only; mail scanners count too
+  published_at  TIMESTAMP,
+  withdrawn_at  TIMESTAMP,
+  row_version   INTEGER NOT NULL DEFAULT 1,
+  UNIQUE (workspace_id, company_id)
+);
+
+-- What a job seeker gave to describe themselves (0045, 0048)
+CREATE TABLE candidate_sources (
+  kind      TEXT NOT NULL CHECK (kind IN ('resume','website','linkedin','github','document')),
+  url       TEXT,
+  filename  TEXT,
+  text      TEXT,                                  -- the text read; the file itself is not kept
+  facts     JSON NOT NULL,                         -- GitHub's public facts
+  read_at   TIMESTAMP,
+  error     TEXT,
+  UNIQUE (workspace_id, kind, url)
+);
+CREATE UNIQUE INDEX uq_candidate_sources_one_per_kind ON candidate_sources (workspace_id, kind)
+  WHERE kind IN ('resume','linkedin');
 
 CREATE TABLE contacts (
   company_id    TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,

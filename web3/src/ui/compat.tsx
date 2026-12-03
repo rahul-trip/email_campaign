@@ -173,12 +173,12 @@ export function Card({
 
 export function PageHeader({ title, subtitle, actions, crumbs }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; crumbs?: ReactNode }) {
   return (
-    <div className="mb-8 animate-rise">
+    <div className="mb-8 animate-rise seeker:mb-4">
       {crumbs && <div className="mb-2 text-small text-muted">{crumbs}</div>}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[1.75rem] leading-9 font-semibold tracking-tight text-ink">{title}</h1>
-          {subtitle && <div className="mt-1.5 max-w-[65ch] text-body text-muted">{subtitle}</div>}
+          {subtitle && <div className="mt-1.5 max-w-[65ch] text-body text-muted seeker:mt-0.5 seeker:text-small">{subtitle}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>

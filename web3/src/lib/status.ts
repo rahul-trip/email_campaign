@@ -4,6 +4,8 @@
  * label and the neutral family, so a new status on the server never breaks a screen.
  */
 
+import type { Kind } from "./words";
+
 export type Family = "working" | "attention" | "good" | "stopped" | "error";
 
 export type StatusInfo = { label: string; family: Family };
@@ -89,6 +91,9 @@ export const discoverySource: Record<string, string> = {
   articles: "Lists and articles",
 };
 
+/** A service's code as a name: a source by the name above, another without its underscores. */
+export const serviceName = (code: string): string => discoverySource[code] ?? code.replaceAll("_", " ");
+
 export const callOutcome: Vocabulary = {
   hit: s("Hit", "good"),
   miss: s("Miss", "stopped"),
@@ -150,32 +155,58 @@ export const holdReason: Record<string, HoldInfo> = {
   },
 };
 
+/** The labels that say it differently to a job seeker. Anything not here is the same for both kinds. */
+const SEEKER_LABEL = new Map<Vocabulary, Record<string, string>>([
+  [leadStatus, { qualified: "Fits", contacts_found: "People found", email_ready: "Address found", copy_ready: "Note ready", in_sequence: "Draft in your mailbox", disqualified: "Does not fit", suppressed: "Do not contact" }],
+  [messageState, { generated: "Waiting for you" }],
+  [emailStatus, { catch_all_resolved: "Proven", catch_all_pending: "Being checked", catch_all_unverified: "Not proven" }],
+  [candidateVerdict, { accepted: "Added", over_limit: "Fits, kept for the next search", already_lead: "You have it already", unscreened: "Not judged yet, checked again in the next search" }],
+]);
+
+const SEEKER_HOLD: Record<string, Partial<HoldInfo>> = {
+  entity_unknown: { why: "UK rules allow a first note only to incorporated companies, and nothing proved this one is." },
+  consent_required: { why: "The country or company type needs the person's consent before any note." },
+  catch_all_resolving: { label: "Address being checked", why: "Their mail server accepts every address, so this one is checked another way (1 to 3 days).", fix: "Nothing to do. The company goes on when the answer arrives." },
+  catch_all_unverified: { label: "Address not proven", why: "Their mail server accepts every address, and this one could not be proven. A note to it may come back.", fix: "Find address again checks it once more; otherwise leave it held." },
+  linkedin_contacted: { why: "You messaged this person on LinkedIn, so the note waits instead of reaching them at the same time.", fix: "Release the hold when you want the note written as well; otherwise leave it." },
+  needs_operator: { fix: "Add or review the country's rule under Policies & privacy, then choose where to resume." },
+};
+
 const humanize = (value: string): string => {
   const words = value.replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
 /** Look a value up in a vocabulary, falling back to a readable, neutral badge. */
-export function describe(vocabulary: Vocabulary, value: string): StatusInfo {
-  return vocabulary[value] ?? { label: humanize(value), family: "stopped" };
+export function describe(vocabulary: Vocabulary, value: string, kind?: Kind): StatusInfo {
+  const info = vocabulary[value] ?? { label: humanize(value), family: "stopped" };
+  const label = kind === "job_seeker" ? SEEKER_LABEL.get(vocabulary)?.[value] : undefined;
+  return label ? { ...info, label } : info;
 }
 
-export function describeHold(reason: string): HoldInfo {
-  return holdReason[reason] ?? { label: humanize(reason), why: "", fix: "", action: "decide" };
+export function describeHold(reason: string, kind?: Kind): HoldInfo {
+  const info = holdReason[reason] ?? { label: humanize(reason), why: "", fix: "", action: "decide" };
+  return kind === "job_seeker" ? { ...info, ...SEEKER_HOLD[reason] } : info;
 }
 
 /** Where a lead is, from the funnel report's key (``waiting``, ``failed:<stage>``, ``held:<reason>``, a status). */
-export function leadOutcome(key: string): string {
+export function leadOutcome(key: string, kind?: Kind): string {
   if (key === "waiting") return "Waiting to start";
-  if (key === "screened:no_person") return "Screened out: no decision-maker found";
-  if (key === "screened:no_email") return "Screened out: no email we could prove";
+  if (key === "screened:no_person") return kind === "job_seeker" ? "Screened out: nobody right to write to" : "Screened out: no decision-maker found";
+  if (key === "screened:no_email") return kind === "job_seeker" ? "Screened out: no address we could prove" : "Screened out: no email we could prove";
   if (key.startsWith("failed:")) return `Stopped at ${humanize(key.slice(7)).toLowerCase()}`;
-  if (key.startsWith("held:")) return `Held: ${describeHold(key.slice(5)).label.toLowerCase()}`;
-  return humanize(key);
+  if (key.startsWith("held:")) return `Held: ${describeHold(key.slice(5), kind).label.toLowerCase()}`;
+  return kind === "job_seeker" ? describe(leadStatus, key, kind).label : humanize(key);
 }
 
 /** The eight stages a lead passes through, as the journey page names them. */
 export const STAGES = ["Intake", "Research", "Qualification", "People", "Email address", "Copy", "Review", "Draft and outreach"] as const;
+/** The same eight in a job seeker's words. */
+const SEEKER_STAGE: Record<string, string> = { intake: "Added", research: "Research", qualification: "Fit check", people: "People", email: "Work address", copy: "Note", review: "Your check", outreach: "Draft in your mailbox" };
+const SEEKER_STAGES: readonly string[] = Object.values(SEEKER_STAGE);
+/** A journey stage's name: the server's label for a seller, by its key for a job seeker. */
+export const journeyStage = (stage: { key: string; label: string }, kind?: Kind): string => (kind === "job_seeker" ? SEEKER_STAGE[stage.key] : undefined) ?? stage.label;
+export const stagesFor = (kind?: Kind): readonly string[] => (kind === "job_seeker" ? SEEKER_STAGES : STAGES);
 
 /**
  * How many stages a status has finished, for the compact stage bar in lists. Statuses that leave
@@ -211,12 +242,13 @@ type Lead = { status: string; bucket?: string; failure_kind?: string | null; att
  * not broken: it reads as a calm grey outcome, a retry in progress says which try it is on, and
  * only a step that broke on every try is red.
  */
-export function companyStatus(c: Lead): StatusInfo {
-  if (c.status !== "failed") return describe(leadStatus, c.status);
+export function companyStatus(c: Lead, kind?: Kind): StatusInfo {
+  const seeker = kind === "job_seeker";
+  if (c.status !== "failed") return describe(leadStatus, c.status, kind);
   const tries = `${Math.min(c.attempts ?? 0, c.max_tries ?? 0)} of ${c.max_tries ?? 0}`;
   const person = c.failure_kind === "no_person";
-  if (c.bucket === "screened_out") return s(person ? "No decision-maker found" : "No email we could prove", "stopped");
-  if (c.bucket === "ready") return s(c.hot ? "Hot: message on LinkedIn" : "Message on LinkedIn", "good");
+  if (c.bucket === "screened_out") return s(person ? (seeker ? "Nobody right to write to" : "No decision-maker found") : seeker ? "No address we could prove" : "No email we could prove", "stopped");
+  if (c.bucket === "ready") return s(c.hot ? (seeker ? "Message on LinkedIn" : "Hot: message on LinkedIn") : "Message on LinkedIn", "good");
   if (c.bucket === "decision") return s(`Stopped after ${c.max_tries ?? ""} tries`.replace("  ", " "), "error");
   if (c.failure_kind === "no_person" || c.failure_kind === "no_email") return s(`Looking again (try ${tries})`, "working");
   return s(`Trying again (try ${tries})`, "working");

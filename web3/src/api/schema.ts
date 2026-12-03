@@ -1237,6 +1237,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sources */
+        get: operations["sources_api_candidate_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidate/sources/id/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Source By Id
+         * @description Remove one source by its id. Another workspace's source answers 404.
+         */
+        delete: operations["remove_source_by_id_api_candidate_sources_id__source_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidate/sources/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Source
+         * @description Add a website or GitHub account (the same link again is read again, not added twice), or
+         *     set the LinkedIn address. A website and GitHub are read now; LinkedIn's address is only
+         *     checked.
+         */
+        put: operations["set_source_api_candidate_sources__kind__put"];
+        post?: never;
+        /** Remove Source */
+        delete: operations["remove_source_api_candidate_sources__kind__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidate/sources/{kind}/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Source
+         * @description Read a résumé, LinkedIn's "Save to PDF" export (PDF or Word), or another document
+         *     (``kind`` ``document``: PDF, Word, TXT or MD; each one is added). Only the text is kept.
+         */
+        post: operations["upload_source_api_candidate_sources__kind__upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidates/{candidate_id}/promote": {
         parameters: {
             query?: never;
@@ -1574,6 +1655,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{company_id}/open-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Open Roles
+         * @description Read a job seeker's company's open roles again now, from the job board research found
+         *     (refused within ten minutes of the last read). A seller's company is "not found".
+         */
+        post: operations["read_open_roles_api_companies__company_id__open_roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{company_id}/people": {
         parameters: {
             query?: never;
@@ -1626,6 +1728,70 @@ export interface paths {
         post: operations["skip_policy_api_companies__company_id__policy_skip_post"];
         /** Revoke Policy Skip */
         delete: operations["revoke_policy_skip_api_companies__company_id__policy_skip_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{company_id}/proof-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Page */
+        get: operations["read_page_api_companies__company_id__proof_page_get"];
+        /**
+         * Edit Company Page
+         * @description Edit this company's page in any state. The parts named in the body are replaced; the
+         *     person's words win over a rewrite. A published page changes at once (``live``); a withdrawn
+         *     page is edited but stays down. 409 when ``row_version`` is stale, 422 names the field.
+         */
+        put: operations["edit_company_page_api_companies__company_id__proof_page_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{company_id}/proof-page/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proof Choices
+         * @description The profile's confirmed achievements a person may add as a piece of work, with the limits.
+         *     Only a job seeker's workspace has pages: a seller's company answers "no proof page".
+         */
+        get: operations["proof_choices_api_companies__company_id__proof_page_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{company_id}/proof-page/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Page
+         * @description Take the page down. Safe to repeat. Its address stops working and cannot come back.
+         */
+        post: operations["withdraw_page_api_companies__company_id__proof_page_withdraw_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2752,6 +2918,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/{message_id}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Page
+         * @description Edit the proof page beside a note that waits for review (the same edit as
+         *     ``PUT /api/companies/{id}/proof-page``). 409 once the note is decided; ``proof_page.warnings``
+         *     names statements about the person that the profile does not give.
+         */
+        put: operations["edit_page_api_review__message_id__page_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/review/{message_id}/reject": {
         parameters: {
             query?: never;
@@ -3254,7 +3442,8 @@ export interface paths {
         put?: never;
         /**
          * Profile Draft
-         * @description Read the company's own website and suggest profile fields. Saves nothing.
+         * @description Read the company's own website and suggest profile fields. Saves nothing. In a
+         *     job-seeker workspace it reads the sources the person gave, and the body may be empty.
          */
         post: operations["profile_draft_api_setup_profile_draft_post"];
         delete?: never;
@@ -3664,6 +3853,8 @@ export interface components {
         };
         /** ApproveWorkspaceIn */
         ApproveWorkspaceIn: {
+            /** @default seller */
+            kind?: components["schemas"]["WorkspaceKind"];
             /** Name */
             name: string;
             /**
@@ -3732,6 +3923,23 @@ export interface components {
             review_limit: number;
             /** Waiting For Review */
             waiting_for_review: number;
+        };
+        /**
+         * BestRoleOut
+         * @description The open role that best matches the person, for the line above a note.
+         */
+        BestRoleOut: {
+            /** Place */
+            place: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** Body_upload_source_api_candidate_sources__kind__upload_post */
+        Body_upload_source_api_candidate_sources__kind__upload_post: {
+            /** File */
+            file: string;
         };
         /** Body_upload_targets_api_targets_upload_post */
         Body_upload_targets_api_targets_upload_post: {
@@ -3894,6 +4102,56 @@ export interface components {
             sources: string[];
             verdict: components["schemas"]["CandidateVerdict"];
         };
+        /** CandidateSourceIn */
+        CandidateSourceIn: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * CandidateSourceKind
+         * @description Where a job seeker's profile is read from (``candidate_sources``, phase 6j).
+         * @enum {string}
+         */
+        CandidateSourceKind: "resume" | "website" | "linkedin" | "github" | "document";
+        /** CandidateSourceOut */
+        CandidateSourceOut: {
+            /** Characters */
+            characters: number;
+            /** Counted */
+            counted: boolean;
+            /** Error */
+            error: string | null;
+            /** Facts */
+            facts: {
+                [key: string]: unknown;
+            };
+            /** Filename */
+            filename: string | null;
+            /** Id */
+            id: string;
+            kind: components["schemas"]["CandidateSourceKind"];
+            /** Read At */
+            read_at: string | null;
+            /** Url */
+            url: string | null;
+        };
+        /** CandidateSourcesOut */
+        CandidateSourcesOut: {
+            /** Counted */
+            counted: number;
+            /** Counted Kinds */
+            counted_kinds: components["schemas"]["CandidateSourceKind"][];
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
+            /** Needed */
+            needed: number;
+            /** Ready */
+            ready: boolean;
+            /** Sources */
+            sources: components["schemas"]["CandidateSourceOut"][];
+        };
         /**
          * CandidateVerdict
          * @description What discovery decided about a company it found (``discovery_candidates.verdict``).
@@ -3970,6 +4228,8 @@ export interface components {
             legal_entity_type: string;
             /** Manual Fields */
             manual_fields: string[];
+            /** Matching Roles */
+            matching_roles?: number | null;
             /**
              * Max Tries
              * @description How many tries a failed lead gets in all (shown as "try 2 of 5").
@@ -4068,6 +4328,8 @@ export interface components {
             legal_entity_type: string;
             /** Manual Fields */
             manual_fields: string[];
+            /** Matching Roles */
+            matching_roles?: number | null;
             /**
              * Max Tries
              * @description How many tries a failed lead gets in all (shown as "try 2 of 5").
@@ -4216,6 +4478,8 @@ export interface components {
         CountryRulesOverride: "on" | "off";
         /** CreateWorkspaceIn */
         CreateWorkspaceIn: {
+            /** @default seller */
+            kind?: components["schemas"]["WorkspaceKind"];
             /** Name */
             name: string;
             /**
@@ -4286,6 +4550,8 @@ export interface components {
         CustomerIn: {
             /** Admin Email */
             admin_email: string;
+            /** @default seller */
+            kind?: components["schemas"]["WorkspaceKind"];
             /** Name */
             name: string;
             /**
@@ -4364,6 +4630,8 @@ export interface components {
             features: string[];
             /** Id */
             id: string;
+            /** @default seller */
+            kind?: components["schemas"]["WorkspaceKind"];
             /** Last Active */
             last_active: string | null;
             /** Leads */
@@ -5567,6 +5835,8 @@ export interface components {
         MyWorkspace: {
             /** Id */
             id: string;
+            /** @default seller */
+            kind?: components["schemas"]["WorkspaceKind"];
             /** Name */
             name: string;
             /** Role */
@@ -6092,6 +6362,355 @@ export interface components {
             /** Domain */
             domain?: string | null;
         };
+        /** ProofAchievementOut */
+        ProofAchievementOut: {
+            /** N */
+            n: number;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * ProofChoicesOut
+         * @description What a person may add to this company's page: the profile's confirmed achievements, cut to
+         *     the page's limits, and the limits themselves.
+         */
+        ProofChoicesOut: {
+            /** Achievements */
+            achievements: components["schemas"]["ProofAchievementOut"][];
+            /** Limits */
+            limits: {
+                [key: string]: unknown;
+            };
+        };
+        /** ProofContentOut */
+        ProofContentOut: {
+            /**
+             * Ask
+             * @default
+             */
+            ask?: string;
+            /** Company */
+            company: string;
+            /** Done */
+            done: components["schemas"]["ProofDoneOut"][];
+            /**
+             * Edited
+             * @default []
+             */
+            edited?: string[];
+            /** Facts */
+            facts: components["schemas"]["ProofFactOut"][];
+            /** Facts Hidden */
+            facts_hidden: string[];
+            /**
+             * Figures
+             * @default []
+             */
+            figures?: components["schemas"]["ProofFigureOut"][];
+            /** Headline */
+            headline: string;
+            /** Links */
+            links: components["schemas"]["ProofLinkOut"][];
+            /**
+             * Looking For
+             * @default
+             */
+            looking_for?: string;
+            /** Noticed */
+            noticed: string;
+            /**
+             * Noticed Sources
+             * @default []
+             */
+            noticed_sources?: components["schemas"]["ProofNoticedSourceOut"][];
+            /**
+             * Open Roles
+             * @default []
+             */
+            open_roles?: components["schemas"]["ProofOpenRoleOut"][];
+            /** Person */
+            person: string;
+            record?: components["schemas"]["ProofRecordOut"] | null;
+            /**
+             * Shared Tech
+             * @default []
+             */
+            shared_tech?: string[];
+        };
+        /**
+         * ProofDoneEdit
+         * @description One piece of work in an edit. ``index`` names an item of the current page (its metric, how
+         *     and source are kept unless given); without it the item is new: ``achievement`` (a number from
+         *     the choices) fills the title and text, or both are written by hand. ``source`` null removes
+         *     the link; a new one is an https address the person types.
+         */
+        ProofDoneEdit: {
+            /** Achievement */
+            achievement?: number | null;
+            how?: components["schemas"]["ProofHowIn"] | null;
+            /** Index */
+            index?: number | null;
+            /** Match */
+            match?: string | null;
+            metric?: components["schemas"]["ProofFigureIn"] | null;
+            source?: components["schemas"]["ProofLinkIn"] | null;
+            /** Text */
+            text?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** ProofDoneOut */
+        ProofDoneOut: {
+            how?: components["schemas"]["ProofHowOut"] | null;
+            /**
+             * Match
+             * @default
+             */
+            match?: string;
+            metric?: components["schemas"]["ProofFigureOut"] | null;
+            source?: components["schemas"]["ProofLinkOut"] | null;
+            /**
+             * Source Kind
+             * @default none
+             * @enum {string}
+             */
+            source_kind?: "code" | "write_up" | "none";
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** ProofFactOut */
+        ProofFactOut: {
+            /** Key */
+            key: string;
+            /** Text */
+            text: string;
+        };
+        /** ProofFigureIn */
+        ProofFigureIn: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ProofFigureOut */
+        ProofFigureOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ProofHowIn */
+        ProofHowIn: {
+            /**
+             * Did
+             * @default
+             */
+            did?: string;
+            /**
+             * Problem
+             * @default
+             */
+            problem?: string;
+            /**
+             * Tradeoff
+             * @default
+             */
+            tradeoff?: string;
+        };
+        /** ProofHowOut */
+        ProofHowOut: {
+            /**
+             * Did
+             * @default
+             */
+            did?: string;
+            /**
+             * Problem
+             * @default
+             */
+            problem?: string;
+            /**
+             * Tradeoff
+             * @default
+             */
+            tradeoff?: string;
+        };
+        /** ProofLinkIn */
+        ProofLinkIn: {
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Label
+             * @default
+             */
+            label?: string;
+            /** Url */
+            url: string;
+        };
+        /** ProofLinkOut */
+        ProofLinkOut: {
+            /**
+             * Detail
+             * @default
+             */
+            detail?: string;
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+        };
+        /** ProofNoticedSourceOut */
+        ProofNoticedSourceOut: {
+            /** Date */
+            date?: string | null;
+            /** Host */
+            host: string;
+            /** Text */
+            text: string;
+            /** Url */
+            url: string;
+        };
+        /** ProofOpenRoleOut */
+        ProofOpenRoleOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * ProofPageEditIn
+         * @description Replace the parts that are present; a part that is absent stays. A list is replaced as a
+         *     whole, in the order given (that is how items are removed, reordered and added); null or an
+         *     empty list empties an optional part. Always allowed: ``restore`` alone brings the engine's
+         *     version back. ``row_version`` makes a second tab's edit fail with 409.
+         */
+        ProofPageEditIn: {
+            /** Ask */
+            ask?: string | null;
+            /** Done */
+            done?: components["schemas"]["ProofDoneEdit"][] | null;
+            /** Facts Hidden */
+            facts_hidden?: string[] | null;
+            /** Figures */
+            figures?: components["schemas"]["ProofFigureIn"][] | null;
+            /** Links */
+            links?: components["schemas"]["ProofLinkIn"][] | null;
+            /** Looking For */
+            looking_for?: string | null;
+            /** Noticed */
+            noticed?: string | null;
+            /** Open Roles */
+            open_roles?: components["schemas"]["ProofRoleIn"][] | null;
+            record?: components["schemas"]["ProofRecordIn"] | null;
+            /**
+             * Restore
+             * @default false
+             */
+            restore?: boolean;
+            /** Row Version */
+            row_version?: number | null;
+            /** Shared Tech */
+            shared_tech?: string[] | null;
+        };
+        /**
+         * ProofPageOut
+         * @description A job seeker's public page for a company. ``address`` is where it is (or will be) public;
+         *     it is empty when the app has no https address, and then the note has no link. ``live`` is true
+         *     while the page is published: an edit then changes the public page at once. ``warnings`` is
+         *     filled only in the answer to an edit. ``limits`` is the one place the edit form reads its
+         *     limits from; ``can_restore`` says the engine's version is stored beside the edited one.
+         */
+        ProofPageOut: {
+            /** Address */
+            address?: string | null;
+            /**
+             * Can Restore
+             * @default false
+             */
+            can_restore?: boolean;
+            content: components["schemas"]["ProofContentOut"];
+            /**
+             * Limits
+             * @default {}
+             */
+            limits?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Live
+             * @default false
+             */
+            live?: boolean;
+            /** Published At */
+            published_at?: string | null;
+            /** Row Version */
+            row_version: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "published" | "withdrawn";
+            /**
+             * Views
+             * @default 0
+             */
+            views?: number;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings?: components["schemas"]["ProofWarningOut"][];
+            /** Withdrawn At */
+            withdrawn_at?: string | null;
+        };
+        /** ProofRecordIn */
+        ProofRecordIn: {
+            /** Items */
+            items: components["schemas"]["ProofRecordItemIn"][];
+            source?: components["schemas"]["ProofLinkIn"] | null;
+            /** Unit */
+            unit: string;
+        };
+        /** ProofRecordItemIn */
+        ProofRecordItemIn: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ProofRecordItemOut */
+        ProofRecordItemOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ProofRecordOut */
+        ProofRecordOut: {
+            /** Items */
+            items: components["schemas"]["ProofRecordItemOut"][];
+            source?: components["schemas"]["ProofLinkOut"] | null;
+            /** Unit */
+            unit: string;
+        };
+        /** ProofRoleIn */
+        ProofRoleIn: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** ProofWarningOut */
+        ProofWarningOut: {
+            /** Field */
+            field: string;
+            /** Text */
+            text: string;
+        };
         /**
          * Provenance
          * @enum {string}
@@ -6227,11 +6846,15 @@ export interface components {
         };
         /** ReviewItemOut */
         ReviewItemOut: {
+            best_role?: components["schemas"]["BestRoleOut"] | null;
             company: components["schemas"]["CompanyOut"];
             contact: components["schemas"]["ContactOut"];
             /** Flagged */
             flagged: boolean;
             message: components["schemas"]["MessageOut"];
+            proof_page?: components["schemas"]["ProofPageOut"] | null;
+            /** Proof Page Reason */
+            proof_page_reason?: ("no_https" | "nothing_to_show" | "not_supported" | "failed_check" | "removed") | null;
             /**
              * Skips
              * @default []
@@ -6459,18 +7082,26 @@ export interface components {
             industry?: string | null;
             /** Legal Name */
             legal_name?: string | null;
+            /** Location */
+            location?: string | null;
             /** Mission */
             mission?: string | null;
             /** Narrative */
             narrative?: string | null;
+            /** Notice Period */
+            notice_period?: string | null;
             /** Outreach Goal */
             outreach_goal?: string | null;
+            /** Overlap Hours */
+            overlap_hours?: string | null;
             /** Postal Address */
             postal_address?: string | null;
             /** Registration Details */
             registration_details?: string | null;
             /** Reviewed At */
             reviewed_at?: string | null;
+            /** Roles Sought */
+            roles_sought?: string[] | null;
             /** Signature Name */
             signature_name?: string | null;
             /** Signature Title */
@@ -6483,6 +7114,8 @@ export interface components {
             technologies?: string[] | null;
             /** Value Propositions */
             value_propositions?: string[] | null;
+            /** Years */
+            years?: number | null;
         };
         /** SetupItemOut */
         SetupItemOut: {
@@ -7050,6 +7683,12 @@ export interface components {
             /** Threads */
             threads: number | null;
         };
+        /**
+         * WorkspaceKind
+         * @description What a workspace is for, fixed when it is made (phase 6j).
+         * @enum {string}
+         */
+        WorkspaceKind: "seller" | "job_seeker";
         /** WorkspaceRequestIn */
         WorkspaceRequestIn: {
             /** Name */
@@ -7201,6 +7840,7 @@ export interface operations {
                 q?: string;
                 plan?: string | null;
                 access?: string | null;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
                 near_limit?: boolean;
                 waiting?: boolean;
                 mailbox_problem?: boolean;
@@ -9567,6 +10207,158 @@ export interface operations {
             };
         };
     };
+    sources_api_candidate_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSourcesOut"];
+                };
+            };
+        };
+    };
+    remove_source_by_id_api_candidate_sources_id__source_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSourcesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_source_api_candidate_sources__kind__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["CandidateSourceKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateSourceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSourcesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_source_api_candidate_sources__kind__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["CandidateSourceKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSourcesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_source_api_candidate_sources__kind__upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["CandidateSourceKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_source_api_candidate_sources__kind__upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSourcesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     promote_candidate_api_candidates__candidate_id__promote_post: {
         parameters: {
             query?: never;
@@ -9617,6 +10409,7 @@ export interface operations {
                 bucket?: components["schemas"]["Bucket"] | null;
                 plan?: ("any" | "approve" | "linkedin" | "add_person" | "retry" | "wait" | "skip") | null;
                 plan_due?: boolean | null;
+                matching_roles?: boolean | null;
                 sort?: "newest" | "fit" | "updated" | "name" | "status" | "country" | "source" | "priority";
                 direction?: ("asc" | "desc") | null;
                 include?: "summary" | null;
@@ -10186,6 +10979,37 @@ export interface operations {
             };
         };
     };
+    read_open_roles_api_companies__company_id__open_roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_person_api_companies__company_id__people_post: {
         parameters: {
             query?: never;
@@ -10309,6 +11133,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_page_api_companies__company_id__proof_page_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_company_page_api_companies__company_id__proof_page_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProofPageEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    proof_choices_api_companies__company_id__proof_page_choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofChoicesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_page_api_companies__company_id__proof_page_withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofPageOut"];
                 };
             };
             /** @description Validation Error */
@@ -12235,6 +13187,41 @@ export interface operations {
             };
         };
     };
+    edit_page_api_review__message_id__page_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProofPageEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reject_api_review__message_id__reject_post: {
         parameters: {
             query?: never;
@@ -13160,9 +14147,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["ProfileDraftIn"];
+                "application/json": components["schemas"]["ProfileDraftIn"] | null;
             };
         };
         responses: {

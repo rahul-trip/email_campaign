@@ -68,12 +68,14 @@ def build_linkedin_user_prompt(
                 *map(str, sender.get("case_studies", [])),
             ]
         ),
-        f"## Their company\n{company}",
+        f"## Their company\n{untrusted_text(company)}",
         "## Recipients\n"
-        + "\n".join(
-            f"{n}. {name}, {title or 'role unknown'}"
-            for n, (name, title) in enumerate(recipients, start=1)
-            if not rewrites or n in rewrites
+        + untrusted_text(
+            "\n".join(
+                f"{n}. {name}, {title or 'role unknown'}"
+                for n, (name, title) in enumerate(recipients, start=1)
+                if not rewrites or n in rewrites
+            )
         ),
         "## Research notes (from the web)\n" + research_notes(research),
     ]

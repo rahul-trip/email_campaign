@@ -13,13 +13,13 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from outbound.domain.brief import Brief, CompanyType
 from outbound.domain.domains import is_free_mail, is_platform, registrable_domain
-from outbound.domain.enums import CompanyStatus
+from outbound.domain.enums import CompanyStatus, WorkspaceKind
 from outbound.domain.names import company_tokens, domain_label
 
 MAX_QUERY_WORDS = 30
@@ -65,6 +65,22 @@ EXA = "exa"  # neural company search and lookalikes of example customers
 ARTICLES = "articles"  # lists, rankings and round-ups found by web search, read by a model
 # Structured indexes first: cheaper, and their data is cleaner.
 SOURCE_ORDER = (YC, TECHEU, CH, EXA, ARTICLES)
+# A source as a person reads it ("Found in the Y Combinator directory"), for a job seeker's notes.
+SOURCE_NAMES = {
+    YC: "the Y Combinator directory",
+    TECHEU: "the Tech.eu funding explorer",
+    CH: "Companies House",
+    EXA: "a web search",
+    ARTICLES: "a list found on the web",
+}
+
+
+def sources_found_in(sources: Sequence[str]) -> str:
+    """ "the Y Combinator directory and Companies House": where a company was found."""
+    names = [SOURCE_NAMES.get(s, s) for s in sources] or ["a search"]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
 STARTUP_SOURCES = frozenset({YC, TECHEU})
 UK_PLACES = frozenset(
     {"uk", "gb", "united kingdom", "great britain", "britain", "england", "scotland", "wales",
@@ -104,6 +120,23 @@ class SourceYield:
         return self.qualified / self.found if self.found else 0.0
 
 
+INDIA_CITIES = frozenset(
+    {"bengaluru", "bangalore", "hyderabad", "pune", "mumbai", "delhi", "chennai", "new delhi",
+     "gurugram", "gurgaon", "noida", "kolkata", "ahmedabad", "delhi ncr"}
+)  # fmt: skip
+
+
+def with_india(regions: Iterable[str]) -> tuple[str, ...]:
+    """A job seeker's regions with "India" added when one of its main cities is named (the city
+    stays), so the sources and searches that know India find the city's employers. Pure: a
+    seller's regions are never passed through it."""
+    places = tuple(regions)
+    named = any(_place(p) in INDIA_CITIES for p in places)
+    if named and not any(_place(p) in {"india", "bharat"} for p in places):
+        return (*places, "India")
+    return places
+
+
 def _place(place: str) -> str:
     return re.sub(r"^the ", "", place.strip().lower())
 
@@ -122,12 +155,19 @@ def _rates(yields: Mapping[str, SourceYield]) -> dict[str, float]:
 
 
 def plan_sources(
-    brief: Brief, *, available: Iterable[str], yields: Mapping[str, SourceYield] | None = None
+    brief: Brief,
+    *,
+    available: Iterable[str],
+    yields: Mapping[str, SourceYield] | None = None,
+    kind: WorkspaceKind = WorkspaceKind.SELLER,
 ) -> list[str]:
     """Where to look this run: the sources that suit the brief, of those that are set up, the
     ones whose leads have qualified most often first. A source with too little history counts
-    as average, so a new one is tried without jumping the queue."""
+    as average, so a new one is tried without jumping the queue. For a job seeker the UK
+    register is never asked: it lists companies, not who is hiring."""
     usable = set(available)
+    if kind is WorkspaceKind.JOB_SEEKER:
+        usable.discard(CH)
     if brief.company_type not in {CompanyType.STARTUP, CompanyType.ANY}:
         usable -= STARTUP_SOURCES
     if not (brief.industry_codes and is_uk(brief.regions)):
@@ -286,6 +326,59 @@ def cover_regions(
         ]:
             kept.remove(query)
     return [*kept[: max(0, limit - len(missing))], *missing]
+
+
+# The searches a job seeker's brief must always have: pages that list the employers of a region
+# that publishes them (a funding round-up names companies that just raised money and will hire).
+# Each is (how a search for it is recognised, the search when none was planned).
+_INDIA_FUNDING = re.compile(r"\b(?:funding|raised|round[- ]?ups?|series [a-c]|seed)\b", re.I)
+_INDIA_HIRING = re.compile(r"\bhiring\b.*\bengineers?\b|\bengineers?\b.*\bhiring\b", re.I)
+_INDIA_QUERIES = {
+    "funding": "Indian startups weekly funding round-up raised seed Series A Inc42 Entrackr",
+    "hiring": "Indian product companies hiring software engineers YourStory",
+}
+_EUROPE_QUERY = "Tech.eu European startup funding round-up raised this week"
+
+
+def required_regional(brief: Brief, queries: Iterable[str]) -> list[str]:
+    """The searches a job seeker's brief still lacks among ``queries``: where its regions take
+    in India, one for recent funding round-ups of Indian start-ups and one for Indian product
+    companies hiring engineers; where they take in Europe, one for Tech.eu's funding news. Pure
+    code, so a model that proposes none of them does not leave a region without its best lists."""
+    planned = list(queries)
+    missing: list[str] = []
+    places = brief.regions
+    if any(_place_key(r) == "india" for r in places):
+        india = [q for q in planned if aims_at(q, "India")]
+        if not any(_INDIA_FUNDING.search(q) for q in india):
+            missing.append(_INDIA_QUERIES["funding"])
+        if not any(_INDIA_HIRING.search(q) for q in india):
+            missing.append(_INDIA_QUERIES["hiring"])
+    if is_europe(places) and not any("tech.eu" in q.lower() for q in planned):
+        missing.append(_EUROPE_QUERY)
+    return missing
+
+
+def with_required_regional(
+    brief: Brief, queries: Iterable[str], *, used: Iterable[str], limit: int
+) -> list[str]:
+    """``queries`` with ``required_regional`` ones added while there is room, each taking the
+    place of the last search that is not alone in aiming at a region of its own (as
+    ``cover_regions`` does). A search already run is not repeated."""
+    planned = list(queries)
+    missing = clean(required_regional(brief, planned), used=[*used, *planned], limit=limit)
+    if not missing:
+        return planned[:limit]
+    kept = list(planned)
+    for query in reversed(planned):
+        if len(kept) + len(missing) <= limit:
+            break
+        others = [q for q in (*kept, *missing) if q != query]
+        if not [
+            r for r in brief.regions if aims_at(query, r) and not any(aims_at(o, r) for o in others)
+        ]:
+            kept.remove(query)
+    return [*kept[: max(0, limit - len(missing))], *missing][:limit]
 
 
 _SUFFIXES = re.compile(

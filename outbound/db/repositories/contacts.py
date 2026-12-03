@@ -10,6 +10,7 @@ from sqlalchemy import select, update
 
 from outbound.db.models import ConsentRow, ContactEmailRow, ContactRow, NoteRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
+from outbound.db.repositories.proof_pages import ProofPageRepository
 from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
 from outbound.domain.entities import Consent, Contact, ContactEmail, Note
@@ -121,6 +122,11 @@ class ContactRepository(ScopedRepository):
         if reason:
             detail["reason"] = reason
         self._events.append(EntityType.CONTACT, row.id, "status_changed", actor, detail)
+        if to in (ContactStatus.OPTED_OUT, ContactStatus.FORGOTTEN):
+            # The person asked not to be contacted or was erased: no page written for them stays up.
+            ProofPageRepository(self._session, self._workspace_id, self._events).withdraw(
+                row.company_id, actor=actor, reason=f"the person is {to.value}"
+            )
         return snapshot(row, Contact)
 
     def make_first(self, contact_id: str) -> None:

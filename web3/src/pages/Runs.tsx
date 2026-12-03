@@ -14,7 +14,9 @@ import { percent } from "../lib/format";
 import { ago, duration, credits, when } from "../lib/format";
 import { describe, runStatus } from "../lib/status";
 import { useUsage } from "../lib/usage";
-import { PHASE_LABEL, STAGES, STAGE_LABEL, countsOf, discovering, discoveryLine, stagesDone, totalsOf } from "../lib/runs";
+import { STAGES, countsOf, discovering, discoveryLine, phaseLabel, stageLabel, stagesDone, totalsOf } from "../lib/runs";
+import { sayFor, useKind, useSay, type Kind } from "../lib/words";
+import { RunsGuide } from "./SeekerGuides";
 
 type Mode = "manual" | "discovery" | "mixed";
 const MODES: [Mode, string, string][] = [
@@ -22,9 +24,17 @@ const MODES: [Mode, string, string][] = [
   ["discovery", "Discover new companies", "Searches the web for companies matching the campaign's ideal customer, then moves them on."],
   ["mixed", "My leads and discovery", "Both of the above in one run."],
 ];
+const SEEKER_MODES: [Mode, string, string][] = [
+  ["manual", "Only the companies I added", "Moves the companies you added as far as each can go."],
+  ["discovery", "Find new companies", "Searches the web for companies that match your job search, then moves them on."],
+  ["mixed", "Mine and new ones", "Both of the above in one run."],
+];
+const modeName = (mode: string | undefined, kind?: Kind) => sayFor(kind)(MODES, SEEKER_MODES).find(([m]) => m === mode)?.[1];
 const WORKER_SILENT_MS = 45_000;
 
 export function RunsPage() {
+  const kind = useKind();
+  const say = useSay();
   const queryClient = useQueryClient();
   const [drawer, setDrawer] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
@@ -54,7 +64,7 @@ export function RunsPage() {
     <>
       <PageHeader
         title="Discovery runs"
-        subtitle="A run moves every company that is due as far as it can go, step by step, and records what it spent."
+        subtitle={say("A run moves every company that is due as far as it can go, step by step, and records what it spent.", "Each search adds companies that fit.")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <EngineSwitch />
@@ -64,6 +74,7 @@ export function RunsPage() {
           </div>
         }
       />
+      <RunsGuide />
       <EngineStopped />
       {drawer && (
         <StartRunDrawer
@@ -96,7 +107,7 @@ export function RunsPage() {
         <QueryState query={runs} shape="table">
           {(rows) =>
             rows.length === 0 ? (
-              <Empty title="No runs yet" action={<StartNow label="Start your first run" />}>A run researches your leads and writes the first drafts. Add leads first, then start one.</Empty>
+              <Empty title="No runs yet" action={<StartNow label="Start your first run" />}>{say("A run researches your leads and writes the first drafts. Add leads first, then start one.", "A run finds and researches companies, and writes the first notes. You can also add your own.")}</Empty>
             ) : (
               <>
                 <div className="hidden md:block">
@@ -125,7 +136,7 @@ export function RunsPage() {
                             </Link>
                             {run.id === fresh && <Chip tone="primary" className="ml-2 animate-pop">New</Chip>}
                             <div className="text-label text-muted" title={when(run.created_at)}>
-                              {MODES.find(([m]) => m === params.mode)?.[1] ?? run.kind}
+                              {modeName(params.mode, kind) ?? run.kind}
                             </div>
                           </Td>
                           <Td>
@@ -166,7 +177,7 @@ export function RunsPage() {
                           <StatusBadge status={describe(runStatus, run.status)} />
                         </div>
                         <div className="text-small text-muted" title={when(run.created_at)}>
-                          {MODES.find(([m]) => m === params.mode)?.[1] ?? run.kind}
+                          {modeName(params.mode, kind) ?? run.kind}
                           {run.started_at ? ` · took ${duration(run.started_at, run.finished_at)}` : ""} · {credits(run.credits_milli)}
                         </div>
                         <RunSummary run={run} />
@@ -196,13 +207,15 @@ export function RunsPage() {
 
 /** The run that is going now, with how far it has got, and beside it what already waits for the person. */
 function LiveRun({ runs, cancelling, onCancel }: { runs: Run[]; cancelling?: string; onCancel: (id: string) => void }) {
+  const kind = useKind();
+  const say = useSay();
   const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 30000 });
   const run = runs.find((r) => r.status === "running") ?? runs.find((r) => r.status === "queued");
   if (!run) return null;
   const done = stagesDone(run.counts);
   const reported = countsOf(run.counts);
   const totals = totalsOf(run.counts);
-  const line = discoveryLine(totals);
+  const line = discoveryLine(totals, kind);
   const params = (run.params ?? {}) as { mode?: string };
   const queued = run.status === "queued";
   const waiting = auto.data?.waiting_for_review ?? 0;
@@ -214,7 +227,7 @@ function LiveRun({ runs, cancelling, onCancel }: { runs: Run[]; cancelling?: str
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={describe(runStatus, run.status)} />
-              <span className="text-label text-muted">{MODES.find(([m]) => m === params.mode)?.[1] ?? run.kind}</span>
+              <span className="text-label text-muted">{modeName(params.mode, kind) ?? run.kind}</span>
             </div>
             <h2 className="mt-2 text-heading font-semibold text-ink">{queued ? "Waiting for the worker to pick this run up" : "A run is working right now"}</h2>
             <p className="text-small text-muted">Started {ago(run.started_at ?? run.created_at)}</p>
@@ -225,7 +238,7 @@ function LiveRun({ runs, cancelling, onCancel }: { runs: Run[]; cancelling?: str
         </div>
         <div className="mt-4 rounded-xl border border-line bg-surface-2 p-4">
           <div className="flex items-baseline justify-between gap-3 text-small">
-            <span className="font-medium text-ink">{queued ? "Not started yet" : discovering(run.phase) ? `${PHASE_LABEL[run.phase!]}: companies appear on the run's page as they are checked` : `Step ${Math.min(done + 1, STAGES.length)} of ${STAGES.length}: ${STAGE_LABEL[STAGES[next]!]}`}</span>
+            <span className="font-medium text-ink">{queued ? "Not started yet" : discovering(run.phase) ? `${phaseLabel(run.phase!, kind)}: companies appear on the run's page as they are checked` : `Step ${Math.min(done + 1, STAGES.length)} of ${STAGES.length}: ${stageLabel(STAGES[next]!, kind)}`}</span>
             <span className="tnum font-semibold text-primary">{Math.round((done / STAGES.length) * 100)}%</span>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Run progress" aria-valuenow={done} aria-valuemin={0} aria-valuemax={STAGES.length}>
@@ -237,7 +250,7 @@ function LiveRun({ runs, cancelling, onCancel }: { runs: Run[]; cancelling?: str
               return (
                 <li key={stage} className={cx("flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-label", finished ? "bg-good-soft text-good" : "bg-surface text-muted")}>
                   {finished ? <Check className="size-3.5 shrink-0" aria-hidden /> : <span className="size-1.5 shrink-0 rounded-full bg-stopped-dot" aria-hidden />}
-                  <span className="truncate">{STAGE_LABEL[stage]}</span>
+                  <span className="truncate">{stageLabel(stage, kind)}</span>
                 </li>
               );
             })}
@@ -250,9 +263,9 @@ function LiveRun({ runs, cancelling, onCancel }: { runs: Run[]; cancelling?: str
       </section>
       <aside className="card min-w-0 bg-primary-soft p-5">
         <Chip tone="primary">While it runs</Chip>
-        <h2 className="mt-3 text-heading font-semibold text-ink">{waiting > 0 ? `${waiting} ${waiting === 1 ? "email is" : "emails are"} waiting for you` : "Nothing is waiting for you yet"}</h2>
+        <h2 className="mt-3 text-heading font-semibold text-ink">{waiting > 0 ? `${waiting} ${waiting === 1 ? say("email is", "note is") : say("emails are", "notes are")} waiting for you` : "Nothing is waiting for you yet"}</h2>
         <p className="mt-1 text-small text-ink-2">
-          {waiting > 0 ? "Approving them now keeps the queue short while this run finds more." : "New drafts appear in Emails ready as this run finishes each lead."}
+          {waiting > 0 ? "Approving them now keeps the queue short while this run finds more." : say("New drafts appear in Emails ready as this run finishes each lead.", "New notes appear in Notes ready as this run finishes each company.")}
         </p>
         {waiting > 0 && (
           <Link to="/review" className={cx(buttonClass("primary", "md"), "mt-4 w-full justify-center")}>
@@ -268,6 +281,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /** The week at a glance, from the recent runs. */
 function RunStats({ runs }: { runs: Run[] }) {
+  const say = useSay();
   const week = runs.filter((r) => Date.now() - new Date(r.started_at ?? r.created_at).getTime() < 7 * DAY && r.status !== "cancelled");
   if (runs.length === 0) return null;
   const totals = week.map((r) => totalsOf(r.counts));
@@ -279,9 +293,9 @@ function RunStats({ runs }: { runs: Run[] }) {
   return (
     <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5" data-tour="run-stats">
       <Stat label="Runs this week" value={week.length} hint={failedRuns ? `${failedRuns} failed` : "none failed"} tone={failedRuns ? "error" : undefined} />
-      <Stat label="Steps completed" value={moved} hint="leads moved on, step by step" tone="good" />
-      <Stat label="New leads found" value={sum((t) => t.newLeads)} hint={`${sum((t) => t.alreadyLeads)} were already yours`} />
-      <Stat label="Held or stopped" value={attention} hint={attention ? "see Failed leads" : "nothing stuck"} tone={attention ? "attention" : undefined} />
+      <Stat label="Steps completed" value={moved} hint={say("leads moved on, step by step", "companies moved on, step by step")} tone="good" />
+      <Stat label={say("New leads found", "Companies added")} value={sum((t) => t.newLeads)} hint={`${sum((t) => t.alreadyLeads)} were already yours`} />
+      <Stat label="Held or stopped" value={attention} hint={attention ? say("see Failed leads", "see Failed companies") : "nothing stuck"} tone={attention ? "attention" : undefined} />
       <Stat label="AI credits this week" value={credits(spend)} hint={moved ? `${credits(spend / moved)} per step completed` : "no paid calls"} />
     </div>
   );
@@ -292,10 +306,11 @@ const useRunsData = () => useQuery({ queryKey: ["runs"], queryFn: () => ok(clien
 
 /** What a run did, in words: results first, then what each step did, and how far a live run has got. */
 function RunSummary({ run }: { run: Run }) {
+  const kind = useKind();
   const totals = totalsOf(run.counts);
   const counts = countsOf(run.counts);
   const live = run.status === "queued" || run.status === "running";
-  const line = discoveryLine(totals);
+  const line = discoveryLine(totals, kind);
   const done = stagesDone(run.counts);
   const chips: [string, number, string][] = [
     ["moved on", totals.moved, "bg-good-soft text-good"],
@@ -309,7 +324,7 @@ function RunSummary({ run }: { run: Run }) {
     <div className="space-y-1.5">
       {live && (
         <div>
-          <div className="text-label text-muted">{run.status === "queued" ? "Waiting for the worker" : discovering(run.phase) ? PHASE_LABEL[run.phase!] : `Step ${Math.min(done + 1, STAGES.length)} of ${STAGES.length}: ${STAGE_LABEL[STAGES[Math.min(done, STAGES.length - 1)]!]}`}</div>
+          <div className="text-label text-muted">{run.status === "queued" ? "Waiting for the worker" : discovering(run.phase) ? phaseLabel(run.phase!, kind) : `Step ${Math.min(done + 1, STAGES.length)} of ${STAGES.length}: ${stageLabel(STAGES[Math.min(done, STAGES.length - 1)]!, kind)}`}</div>
           <div className="mt-1 h-1.5 w-40 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={STAGES.length}>
             <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(done / STAGES.length) * 100}%` }} />
           </div>
@@ -336,6 +351,7 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-d
 
 /** Admins start and stop the engine: the workspace's automatic work. Runs started here still run. */
 function EngineSwitch() {
+  const say = useSay();
   const admin = useIsAdmin();
   const engine = useEngine();
   const queryClient = useQueryClient();
@@ -366,7 +382,7 @@ function EngineSwitch() {
       </Button>
       {asking && (
         <Confirm title="Stop the engine?" confirmLabel="Stop the engine" busy={flip.isPending} error={flip.error} onClose={() => setAsking(false)} onConfirm={() => flip.mutate("stop")}>
-          Nothing moves by itself until you start it again: no research, writing, retries or discovery. A run you start here still runs, and approved emails reach your mailbox on the next run. Opt-outs and bounces are still handled.
+          Nothing moves by itself until you start it again: no research, writing, retries or discovery. A run you start here still runs, and approved {say("emails", "notes")} reach your mailbox on the next run. Opt-outs and bounces are still handled.
         </Confirm>
       )}
     </>
@@ -375,6 +391,7 @@ function EngineSwitch() {
 
 /** Whether the worker searches for new companies by itself, when it next will, or why it is not. */
 function AutoDiscoveryLine() {
+  const say = useSay();
   const state = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 30000 });
   const d = state.data;
   if (!d) return null;
@@ -382,12 +399,12 @@ function AutoDiscoveryLine() {
   const why: Record<string, string> = {
     off: "Automatic discovery is switched off (Settings, Limits).",
     engine_stopped: "Automatic discovery waits: the engine is stopped.",
-    no_campaign: "Automatic discovery waits for an active campaign that says who it is after.",
+    no_campaign: say("Automatic discovery waits for an active campaign that says who it is after.", "Automatic discovery waits for an active job search."),
     no_credits: "Automatic discovery is paused: no discovery credits are left.",
     run_in_progress: "A run is in progress; the next search waits for it.",
-    recent_run: `Automatic discovery waits a few hours after a search you started, so its leads are worked first.${d.next_search ? ` Next search around ${clock(d.next_search)}.` : ""}`,
-    review_full: `Automatic discovery is paused: Review holds ${d.waiting_for_review} drafts. It resumes below ${d.review_limit}.`,
-    backlog: "Automatic discovery waits while the leads already found are being worked on.",
+    recent_run: `Automatic discovery waits a few hours after a search you started, so its ${say("leads", "companies")} are worked first.${d.next_search ? ` Next search around ${clock(d.next_search)}.` : ""}`,
+    review_full: `Automatic discovery is paused: ${say("Review holds", "Notes ready holds")} ${d.waiting_for_review} ${say("drafts", "notes")}. It resumes below ${d.review_limit}.`,
+    backlog: say("Automatic discovery waits while the leads already found are being worked on.", "Automatic discovery waits while the companies already found are being worked on."),
   };
   const text = d.reason == null || d.reason === "not_yet" ? `Automatic discovery is on, ${every}.${d.next_search ? ` Next search around ${clock(d.next_search)}.` : " The next search starts on the next pass."}` : why[d.reason];
   const paused = d.reason !== null && d.reason !== "not_yet" && d.reason !== "run_in_progress" && d.reason !== "recent_run";
@@ -406,6 +423,7 @@ const SOURCE_LABEL: Record<string, string> = { yc_directory: "YC directory", tec
  * the sources the brief will use (chosen by the engine, shown read-only), and the one switch the
  * plan allows. Sends exactly what web2's form sent. */
 function StartRunDrawer({ canSkip, campaign, ceiling, busy, onClose, onStarted }: { canSkip: boolean; campaign?: string; ceiling?: number | null; busy: boolean; onClose: () => void; onStarted: (id: string) => void }) {
+  const say = useSay();
   const [mode, setMode] = useState<Mode>("manual");
   const [discover, setDiscover] = useState(25);
   const [skipDirectory, setSkipDirectory] = useState(false);
@@ -421,13 +439,13 @@ function StartRunDrawer({ canSkip, campaign, ceiling, busy, onClose, onStarted }
   return (
     <Drawer
       title="Start a discovery run"
-      subtitle={campaign ? `Looks for companies that fit “${campaign}”` : "No campaign is active: only the leads you added can move."}
+      subtitle={campaign ? `Looks for companies that fit “${campaign}”` : say("No campaign is active: only the leads you added can move.", "No job search is active: only the companies you added can move.")}
       onClose={onClose}
       footer={
         <div className="space-y-3">
           {searching && (
             <div className="rounded-xl bg-primary-soft px-3 py-2 text-small text-ink-2">
-              ≈ {discover} companies named{rate != null ? ` · about ${Math.max(1, Math.round(discover * rate))} likely fits (from your ${percent(rate)} recent pass rate)` : ""} · a discovery credit only for each fit
+              ≈ {discover} companies named{rate != null ? ` · about ${Math.max(1, Math.round(discover * rate))} likely fits (from your ${percent(rate)} recent pass rate)` : ""} · {say("a discovery credit only for each fit", "nothing is charged for companies that do not fit")}
             </div>
           )}
           {busy && <p className="text-small text-muted">A run is already queued or running; this one waits for it.</p>}
@@ -447,7 +465,7 @@ function StartRunDrawer({ canSkip, campaign, ceiling, busy, onClose, onStarted }
         <section>
           <div className="mb-2 text-body font-semibold text-ink">What to run</div>
           <div className="space-y-2">
-            {MODES.map(([value, label, hint]) => (
+            {say(MODES, SEEKER_MODES).map(([value, label, hint]) => (
               <label key={value} className={cx("press flex cursor-pointer gap-3 rounded-xl border p-3", mode === value ? "border-primary bg-primary-soft" : "border-line hover:border-line-strong")}>
                 <input type="radio" name="mode" className="mt-1 accent-[var(--primary)]" checked={mode === value} onChange={() => setMode(value)} />
                 <span>
@@ -463,12 +481,12 @@ function StartRunDrawer({ canSkip, campaign, ceiling, busy, onClose, onStarted }
             <section>
               <div className="mb-2 text-body font-semibold text-ink">How many companies to find</div>
               <Segmented label="Companies to find" value={discover} onChange={setDiscover} options={[[10, "10"], [25, "25"], [50, "50"]]} />
-              <p className="mt-2 text-small text-muted">Up to 50 a run. Only companies that pass your brief become leads.</p>
+              <p className="mt-2 text-small text-muted">Up to 50 a run. {say("Only companies that pass your brief become leads.", "Only companies that fit your job search are added.")}</p>
             </section>
             <section>
               <div className="mb-1 flex items-baseline justify-between">
                 <span className="text-body font-semibold text-ink">Where it will look</span>
-                <span className="text-label text-muted">chosen for your brief</span>
+                <span className="text-label text-muted">{say("chosen for your brief", "chosen for your job search")}</span>
               </div>
               <ul className="space-y-2">
                 {(plan.data?.sources ?? []).map((s) => (
@@ -490,7 +508,7 @@ function StartRunDrawer({ canSkip, campaign, ceiling, busy, onClose, onStarted }
               <p className="mt-2 text-small text-muted">
                 A source whose key is not set is skipped when the run starts. To sharpen what it finds,{" "}
                 <Link to="/campaigns" className="font-semibold text-primary hover:underline">
-                  edit the brief in Campaigns
+                  {say("edit the brief in Campaigns", "edit your job search")}
                 </Link>
                 .
               </p>
@@ -498,10 +516,10 @@ function StartRunDrawer({ canSkip, campaign, ceiling, busy, onClose, onStarted }
           </>
         )}
         {canSkip && (
-          <Toggle label="Find emails with the vendors, not the shared directory" hint="For the leads this run works on. Uses AI credits; what they find still updates the directory." checked={skipDirectory} onChange={setSkipDirectory} />
+          <Toggle label={say("Find emails with the vendors, not the shared directory", "Find addresses with the search services, not the shared directory")} hint={`For the ${say("leads", "companies")} this run works on. Uses AI credits; what they find still updates the directory.`} checked={skipDirectory} onChange={setSkipDirectory} />
         )}
         <p className="text-small text-muted">
-          A run works on up to 50 leads at each step. Budget per lead: {ceiling == null ? "no limit" : credits(ceiling)}; a lead that reaches it uses no more AI credits.
+          A run works on up to 50 {say("leads", "companies")} at each step. Budget per {say("lead", "company")}: {ceiling == null ? "no limit" : credits(ceiling)}; a {say("lead", "company")} that reaches it uses no more AI credits.
         </p>
       </div>
     </Drawer>

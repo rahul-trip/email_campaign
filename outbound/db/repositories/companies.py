@@ -10,6 +10,7 @@ from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 
 from outbound.db.models import CampaignRow, CompanyRow, LeadPlanRow, LinkedInMessageRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
+from outbound.db.repositories.proof_pages import ProofPageRepository
 from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
 from outbound.domain.discovery import QUALIFIED
@@ -55,6 +56,7 @@ EDITABLE_FIELDS = frozenset(
         "email_pattern",
         "research",
         "research_answers",
+        "matching_roles",
         "policy_decision",
         "policy_skip_from",
         "next_action_at",
@@ -274,6 +276,7 @@ class CompanyRepository(ScopedRepository):
         bucket: Bucket | None = None,
         plan: str | None = None,
         plan_due: bool | None = None,
+        matching_roles: bool | None = None,
         sort: str = "newest",
         direction: str | None = None,
         limit: int = 50,
@@ -299,6 +302,8 @@ class CompanyRepository(ScopedRepository):
                 due = LeadPlanRow.until <= (now or utcnow())
                 planned = planned.where(due if plan_due else ~due | LeadPlanRow.until.is_(None))
             filters.append(planned.exists())
+        if matching_roles:  # a job seeker's companies with at least one matching open role
+            filters.append(CompanyRow.matching_roles > 0)
         if min_fit is not None:
             filters.append(CompanyRow.fit_score >= min_fit)
         if hot is not None:
@@ -483,6 +488,10 @@ class CompanyRepository(ScopedRepository):
         if run_id:
             detail["run_id"] = run_id
         self._events.append(EntityType.COMPANY, row.id, "status_changed", actor, detail)
+        if to is CompanyStatus.SUPPRESSED:  # never contact again: no page for it stays up
+            ProofPageRepository(self._session, self._workspace_id, self._events).withdraw(
+                row.id, actor=actor, reason="the company is suppressed"
+            )
         return snapshot(row, Company)
 
     def wait_for_credit(self, company_id: str, step: UsageStep) -> bool:

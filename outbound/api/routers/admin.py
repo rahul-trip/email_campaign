@@ -90,6 +90,7 @@ from outbound.domain.enums import (
     MembershipRole,
     PlatformRole,
     UserStatus,
+    WorkspaceKind,
     WorkspaceStatus,
 )
 from outbound.domain.permissions import PLATFORM_PERMISSIONS
@@ -139,6 +140,7 @@ def _row(row: CustomerRow) -> CustomerRowOut:
         id=row.workspace.id,
         name=row.workspace.name,
         slug=row.workspace.slug,
+        kind=row.workspace.kind,
         status=row.workspace.status.value,
         deletion_due_at=row.workspace.deletion_due_at,
         plan_code=row.plan.code,
@@ -298,12 +300,13 @@ def customers(
     q: str = "",
     plan: str | None = None,
     access: str | None = None,
+    kind: WorkspaceKind | None = None,
     near_limit: bool = False,
     waiting: bool = False,
     mailbox_problem: bool = False,
 ) -> list[CustomerRowOut]:
     rows = service.customers(
-        search=q, plan=plan, access=access, near_limit=near_limit,
+        search=q, plan=plan, access=access, kind=kind, near_limit=near_limit,
         waiting=waiting, mailbox_problem=mailbox_problem,
     )  # fmt: skip
     return [_row(r) for r in rows]
@@ -316,7 +319,7 @@ def create_customer(
     """Create a customer's workspace and invite its first admin."""
     try:
         workspace, invitation = ids.create_customer(
-            body.name, body.admin_email, by=staff.user.id, website=body.website
+            body.name, body.admin_email, by=staff.user.id, website=body.website, kind=body.kind
         )
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
@@ -448,7 +451,7 @@ def approve_workspace_request(
     """Give the person a new workspace, with them as its admin."""
     try:
         made = ids.approve_workspace_request(
-            user_id, body.name, by=staff.user.id, website=body.website
+            user_id, body.name, by=staff.user.id, website=body.website, kind=body.kind
         )
     except NotFound:
         raise ApiError(404, "not_found", "No such user.") from None

@@ -34,6 +34,12 @@ Drafting one: `outbound.db.migrate.generate(url, message)` runs Alembic autogene
 | `0003_unconfirmed_contacts` | 2026-10-20 | Widens `ck_contacts_contact_status` with `unconfirmed` | Widen `CHECK` | **Refuses** while any contact is `unconfirmed` |
 | `0004_policy_skip` | 2026-10-21 | Adds `companies.policy_skip_from` (nullable) with `CHECK ck_companies_policy_stage` | Add column | Drops the column |
 | `0005_verification_skipped` | 2026-10-21 | Adds `contact_emails.verification_skipped` (boolean, not null, default false) | Add column | Drops the column |
+| `0006` to `0043` | 2026-10 to 2026-12 | Not listed here: each file's docstring says what it does | — | See the file |
+| `0044` | 2026-12-03 | Adds `workspaces.kind` (not null, server default `seller`) with its `CHECK` | Add column | Drops the column |
+| `0045` | 2026-12-03 | Creates `candidate_sources`, with row-level security | Create | Drops the table |
+| `0046` | 2026-12-03 | Creates `proof_pages`, with row-level security | Create | Drops the table |
+| `0047` | 2026-12-03 | Adds `companies.matching_roles` (nullable) | Add column | Drops the column |
+| `0048` | 2026-12-03 | Several sources of a kind: kind `document`, unique per link, one résumé and one LinkedIn by a partial index | Widen | Keeps the oldest row of each kind and drops documents |
 
 All five are compatible with the release before them: old code runs on the new schema. 0002 drops a constraint, but only a stricter one that old code never relied on to be absent.
 

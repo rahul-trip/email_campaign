@@ -14,8 +14,11 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from outbound.domain.enums import WorkspaceKind
 from outbound.domain.linkedin import lint_linkedin
+from outbound.domain.sender_claims import claim_issues, remove_claims
 from outbound.prompts import linkedin as prompts
+from outbound.prompts import seeker as seeker_prompts
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
@@ -41,6 +44,7 @@ class LinkedInLead:
     company_name: str
     research: Mapping[str, Any]
     notes: str = ""
+    kind: WorkspaceKind = WorkspaceKind.SELLER
 
 
 @dataclass(frozen=True)
@@ -51,6 +55,7 @@ class LinkedInInput:
     company_name: str
     research: Mapping[str, Any]
     notes: str = ""
+    kind: WorkspaceKind = WorkspaceKind.SELLER
 
 
 @dataclass(frozen=True)
@@ -66,11 +71,29 @@ def _clean(text: str) -> str:
 
 def write_linkedin(llm: LlmClient, inp: LinkedInInput) -> LinkedInDraft:
     """One person's pair (the lead page's Write and Rewrite)."""
-    lead = LinkedInLead(inp.sender, inp.company_name, inp.research, inp.notes)
+    lead = LinkedInLead(inp.sender, inp.company_name, inp.research, inp.notes, inp.kind)
     (draft,) = write_linkedin_many(llm, lead, [(inp.first_name, inp.title)])
     if draft is None:
         raise ProviderError(llm.name, "the reply had no draft for this person")
     return draft
+
+
+def _without_claims(
+    sender: Mapping[str, Any], note: str, message: str, issues: list[str], *, last: bool
+) -> tuple[str, str, list[str]]:
+    """A job seeker's pair with the statements about the sender the profile does not give dealt
+    with: on the first try they are issues (the pair is written again with the reason); on the
+    last the sentences are cut where that leaves both texts whole, else they stay as issues."""
+    why = [*claim_issues(note, sender), *claim_issues(message, sender)]
+    if not why:
+        return note, message, issues
+    if last:
+        cut_note, cut_message = remove_claims(note, sender), remove_claims(message, sender)
+        if cut_note is not None and cut_message is not None:
+            again = lint_linkedin(cut_note, cut_message)
+            if len(again) <= len(issues):
+                return cut_note, cut_message, again
+    return note, message, [*issues, *why]
 
 
 def write_linkedin_many(
@@ -83,11 +106,20 @@ def write_linkedin_many(
         return []
     out: list[LinkedInDraft | None] = [None] * len(recipients)
     rewrites: dict[int, tuple[str, str, str]] = {}
+    seeker = lead.kind is WorkspaceKind.JOB_SEEKER
+    system = (
+        seeker_prompts.SEEKER_LINKEDIN_SYSTEM_PROMPT if seeker else prompts.LINKEDIN_SYSTEM_PROMPT
+    )
+    build_user = (
+        seeker_prompts.build_seeker_linkedin_user_prompt
+        if seeker
+        else prompts.build_linkedin_user_prompt
+    )
     for attempt in range(2):  # every draft at once, then one rewrite of those that failed
         reply = ask(
             llm,
-            prompts.LINKEDIN_SYSTEM_PROMPT,
-            prompts.build_linkedin_user_prompt(
+            system,
+            build_user(
                 sender=lead.sender,
                 recipients=recipients,
                 company=lead.company_name,
@@ -104,6 +136,10 @@ def write_linkedin_many(
                 continue
             note, message = _clean(item.note), _clean(item.message)
             issues = lint_linkedin(note, message)
+            if seeker:  # nothing about the sender that the profile does not give
+                note, message, issues = _without_claims(
+                    lead.sender, note, message, issues, last=attempt == 1
+                )
             out[item.n - 1] = LinkedInDraft(note, message, tuple(issues))
             if issues and attempt == 0:
                 rewrites[item.n] = (note, message, prompts.feedback_for(issues))

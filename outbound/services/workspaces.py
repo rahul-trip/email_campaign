@@ -13,12 +13,18 @@ from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.entities import Workspace
+from outbound.domain.enums import WorkspaceKind
 from outbound.domain.policy_seeds import DEFAULT_COUNTRY_POLICIES
 from outbound.services import defaults
 
 
 def create_workspace(
-    uow: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, name: str, *, website: str = ""
+    uow: UnitOfWorkFactory,
+    platform: PlatformUnitOfWorkFactory,
+    name: str,
+    *,
+    website: str = "",
+    kind: WorkspaceKind = WorkspaceKind.SELLER,
 ) -> Workspace:
     """A new workspace, ready for its first admin to set up. Its address (slug) comes from the
     name and is made unique."""
@@ -29,7 +35,8 @@ def create_workspace(
         created = directory.workspaces.create(
             name.strip(),
             defaults.blank_sender_profile(name, website),
-            defaults.default_workspace_settings(),
+            defaults.default_workspace_settings(kind),
+            kind=kind,
         )
         directory.plans.set_plan(
             created.id,

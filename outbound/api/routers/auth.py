@@ -51,6 +51,7 @@ def _me(ids: IdentityService, user: CurrentUser) -> Me:
                 name=w.name,
                 status=w.status.value,
                 role=role.value if role else None,
+                kind=w.kind,
             )
             for w, role in ids.workspaces_of(user)
         ],

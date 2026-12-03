@@ -17,9 +17,11 @@ import { ago, percent } from "../lib/format";
 import { planText } from "../lib/plan";
 import { describeHold } from "../lib/status";
 import { useSetup } from "../lib/setup";
+import { useKind, useSay } from "../lib/words";
 import { CopyNoteButton } from "../components/LinkedInDraft";
 import { LeadIcon } from "../ui/lead";
 import { isViewing } from "../app/session";
+import { SeekerTodayPage } from "./SeekerToday";
 import { Button, buttonClass, Card, Chip, Empty, Skeleton } from "../ui/core";
 import { ChatAppsNudge } from "../ui/ChatAppsNudge";
 import { EngineStopped } from "../ui/EngineNotice";
@@ -38,6 +40,10 @@ function greeting(name: string) {
 }
 
 export function TodayPage() {
+  return useKind() === "job_seeker" ? <SeekerTodayPage /> : <SellerTodayPage />;
+}
+
+function SellerTodayPage() {
   const { me } = useCurrent();
   const counts = useCounts();
   const status = counts.status.data;
@@ -94,7 +100,7 @@ export function TodayPage() {
                 </>
               ) : hotLeads.data?.total ? (
                 <>
-                  <CountUp value={hotLeads.data.total} /> hot {hotLeads.data.total === 1 ? "lead is" : "leads are"} ready to message
+                  <CountUp value={hotLeads.data.total} /> {hotLeads.data.total === 1 ? "hot lead is" : "hot leads are"} ready to message
                 </>
               ) : (
                 "You are all caught up."
@@ -111,11 +117,11 @@ export function TodayPage() {
                   Approve them and they land in your mailbox as drafts. Nothing is sent without you.
                 </>
               ) : (
-                <>New emails appear here as the engine writes them. {auto.data?.next_search ? `Next discovery ${relative(auto.data.next_search)}.` : ""}</>
+                <>{"New emails appear here as the engine writes them."} {auto.data?.next_search ? `Next discovery ${relative(auto.data.next_search)}.` : ""}</>
               )}
             </p>
             {top.length === 0 && review.isPending && counts.review > 0 && (
-              <div className="-mx-5 mt-5 flex gap-3 overflow-hidden px-5 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 xl:grid-cols-3" role="status" aria-label="Loading the emails" data-tour="ready-drafts-loading">
+              <div className="-mx-5 mt-5 flex gap-3 overflow-hidden px-5 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 xl:grid-cols-3" role="status" aria-label={"Loading the emails"} data-tour="ready-drafts-loading">
                 {[0, 1, 2].map((n) => (
                   <div key={n} className="h-44 w-[85%] shrink-0 animate-pulse rounded-xl border border-line bg-surface-2 sm:w-auto" />
                 ))}
@@ -125,7 +131,7 @@ export function TodayPage() {
               // On a phone the emails are a row to swipe (up to ten); from a tablet up, the best three side by side.
               <div
                 role="region"
-                aria-label="Emails ready, swipe sideways on a phone"
+                aria-label={`${"Emails"} ready, swipe sideways on a phone`}
                 tabIndex={0}
                 className="-mx-5 mt-5 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto scroll-px-5 px-5 pb-2 outline-none focus-visible:ring-2 focus-visible:ring-primary sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-3 [&>*]:w-[85%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-auto sm:[&>*:nth-child(n+4)]:hidden"
                 data-tour="ready-drafts"
@@ -179,11 +185,11 @@ export function TodayPage() {
       {/* The week's wins, with the last two weeks behind them. */}
       <div data-tour="kpis" className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <Kpi
-          label="Emails approved this week"
+          label={"Emails approved this week"}
           value={sum(pick("approved")(thisWeek))}
           before={sum(pick("approved")(lastWeek))}
           series={pick("approved")(days)}
-          why="Each approved email is one draft in your mailbox, ready to send."
+          why={"Each approved email is one draft in your mailbox, ready to send."}
           tone="good"
           loading={daily.isPending}
         />
@@ -197,11 +203,11 @@ export function TodayPage() {
           loading={quality.isPending}
         />
         <Kpi
-          label="New leads this week"
+          label={"New leads this week"}
           value={sum(pick("leads")(thisWeek))}
           before={sum(pick("leads")(lastWeek))}
           series={pick("leads")(days)}
-          why="Companies that became leads, by discovery or by you."
+          why={"Companies that became leads, by discovery or by you."}
           loading={daily.isPending}
         />
       </div>
@@ -254,7 +260,7 @@ function EngineCard({ auto }: { auto?: Schemas["AutoDiscoveryOut"] }) {
           </p>
           <div className="mt-3">
             <div className="flex justify-between text-label text-muted">
-              <span>Drafts in Review</span>
+              <span>{"Drafts in Review"}</span>
               <span className="tnum">
                 {auto.waiting_for_review} / {auto.review_limit}
               </span>
@@ -314,7 +320,11 @@ function Kpi({
 
 // ------------------------------------------------------------------ sections
 
-function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
+export function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
+  const kind = useKind();
+  const say = useSay();
+  const one = say("lead", "company");
+  const many = say("leads", "companies");
   const usage = useQuery({ queryKey: ["usage"], queryFn: () => ok(client.GET("/api/usage")) });
   const waitingRows = useQuery({ queryKey: ["waiting"], queryFn: () => ok(client.GET("/api/targets/waiting")) });
   // A catch-all being resolved waits for the resolver, not for you.
@@ -324,10 +334,10 @@ function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
   const credit = Object.values(usage.data?.waiting_leads ?? {}).reduce((a, b) => a + b, 0) + (usage.data?.waiting_rows ?? 0);
   const sites = waitingRows.data?.length ?? 0;
   const items = [
-    ...held.map(([reason, n]) => ({ key: reason, tone: "stopped" as const, label: describeHold(reason).label, text: `${n} lead${n === 1 ? "" : "s"}. ${describeHold(reason).why || "Waiting for your decision."}`, to: "/attention" })),
-    ...(stopped ? [{ key: "stopped", tone: "error" as const, label: "Stopped", text: `${stopped} lead${stopped === 1 ? "" : "s"} stopped after every try. Check the cause, then retry.`, to: "/attention" }] : []),
+    ...held.map(([reason, n]) => ({ key: reason, tone: "stopped" as const, label: describeHold(reason, kind).label, text: `${n} ${n === 1 ? one : many}. ${describeHold(reason, kind).why || "Waiting for your decision."}`, to: "/attention" })),
+    ...(stopped ? [{ key: "stopped", tone: "error" as const, label: "Stopped", text: `${stopped} ${stopped === 1 ? one : many} stopped after every try. Check the cause, then retry.`, to: "/attention" }] : []),
     ...(sites ? [{ key: "sites", tone: "stopped" as const, label: "Websites to confirm", text: `${sites} uploaded row${sites === 1 ? "" : "s"} need${sites === 1 ? "s" : ""} a website before research.`, to: "/attention" }] : []),
-    ...(credit ? [{ key: "credit", tone: "stopped" as const, label: "Waiting for credits", text: `${credit} lead${credit === 1 ? "" : "s"} paused until credits renew or more are granted.`, to: "/attention" }] : []),
+    ...(credit ? [{ key: "credit", tone: "stopped" as const, label: "Waiting for credits", text: `${credit} ${credit === 1 ? one : many} paused until credits renew or more are granted.`, to: "/attention" }] : []),
   ];
   const total = heldCount + stopped + sites + credit;
   return (
@@ -335,7 +345,7 @@ function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
       id="needs"
       tour="needs-you"
       icon={<TriangleAlert className="size-5" />}
-      title="Failed leads"
+      title={say("Failed leads", "Failed companies")}
       summary={items.length ? items.map((i) => i.label).join(" · ") : "Nothing needs a decision."}
       chip={items.length ? <Chip tone="stopped">{total} to decide</Chip> : <Chip tone="good">All clear</Chip>}
     >
@@ -361,7 +371,9 @@ function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
 }
 
 /** Leads whose saved plan's date has come ("wait until 3 Dec"): Outbound's reminder. */
-function PlansDue() {
+export function PlansDue() {
+  const kind = useKind();
+  const say = useSay();
   const due = useQuery({
     queryKey: ["companies", "plans-due"],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { plan: "any", plan_due: true, sort: "updated", limit: 5 } } })),
@@ -376,7 +388,7 @@ function PlansDue() {
       tour="plans-due"
       icon={<CalendarClock className="size-5" />}
       title="Plans due"
-      summary={`${total} lead${total === 1 ? "" : "s"} whose plan's date has come`}
+      summary={`${total} ${total === 1 ? say("lead", "company") : say("leads", "companies")} whose plan's date has come`}
       chip={<Chip tone="attention">{total} due</Chip>}
     >
       <ul className="divide-y divide-line" data-testid="plans-due">
@@ -387,14 +399,14 @@ function PlansDue() {
               <Link to="/leads/$companyId" params={{ companyId: lead.id }} className="font-semibold text-ink hover:text-primary">
                 {lead.name ?? lead.domain}
               </Link>
-              {lead.plan && <div className="text-small text-ink-2">{planText(lead.plan)}</div>}
+              {lead.plan && <div className="text-small text-ink-2">{planText(lead.plan, kind)}</div>}
             </div>
             {lead.plan?.until && <span className="text-small text-muted">due {ago(lead.plan.until)}</span>}
           </li>
         ))}
       </ul>
       <Link to="/leads" search={{ plan: "due" }} className="mt-2 inline-flex items-center gap-1 text-small font-semibold text-primary hover:underline">
-        {total > items.length ? `See all ${total}` : "Open in Leads"} <ArrowRight className="size-3.5" aria-hidden />
+        {total > items.length ? `See all ${total}` : say("Open in Leads", "Open in Companies")} <ArrowRight className="size-3.5" aria-hidden />
       </Link>
     </Section>
   );
@@ -404,14 +416,15 @@ function PlansDue() {
  * Where the companies went, in plain words. Most are meant to drop out: screening them out is
  * how the list stays sharp, so it is grey, not red.
  */
-function BehindTheScenes({ status }: { status?: Schemas["StatusOut"] }) {
+export function BehindTheScenes({ status }: { status?: Schemas["StatusOut"] }) {
+  const say = useSay();
   const b = status?.buckets ?? {};
   const total = sum(Object.values(b));
   const reached = (b.ready ?? 0) + (b.done ?? 0);
   const parts = [
     { key: "ready", label: "Reached you", n: reached, bucket: undefined as string | undefined, color: "var(--good-dot)" },
     { key: "working", label: "Being worked on", n: b.working ?? 0, bucket: "working", color: "var(--working-dot)" },
-    { key: "decision", label: "Failed leads", n: b.decision ?? 0, bucket: "decision", color: "var(--attention-dot)" },
+    { key: "decision", label: say("Failed leads", "Failed companies"), n: b.decision ?? 0, bucket: "decision", color: "var(--attention-dot)" },
     { key: "screened_out", label: "Screened out", n: b.screened_out ?? 0, bucket: "screened_out", color: "var(--surface-3)" },
   ];
   return (
@@ -445,7 +458,7 @@ function BehindTheScenes({ status }: { status?: Schemas["StatusOut"] }) {
             ))}
           </ul>
           <p className="mt-4 max-w-[70ch] text-small text-muted">
-            Most companies are meant to drop out: they do not fit your brief, nobody suitable works there, or no address could be proven. Screening them out is how the engine keeps your list sharp, so a long grey bar is a sign it works.
+            Most companies are meant to drop out: they do not fit your {say("brief", "job search")}, nobody suitable works there, or no address could be proven. Screening them out is how the engine keeps your list sharp, so a long grey bar is a sign it works.
           </p>
         </>
       )}
@@ -453,7 +466,8 @@ function BehindTheScenes({ status }: { status?: Schemas["StatusOut"] }) {
   );
 }
 
-function ActiveCampaign() {
+export function ActiveCampaign() {
+  const say = useSay();
   const campaigns = useQuery({ queryKey: ["campaigns"], queryFn: () => ok(client.GET("/api/settings/campaigns")) });
   const fit = useQuery({ queryKey: ["fit"], queryFn: () => ok(client.GET("/api/reports/fit")) });
   const active = campaigns.data?.find((c) => c.status === "active");
@@ -465,23 +479,23 @@ function ActiveCampaign() {
   return (
     <Section
       id="campaign"
-      title={active ? `Active campaign: ${active.name}` : "Active campaign"}
-      summary={active ? `${active.target_titles.slice(0, 3).join(", ")}${brief.regions?.length ? ` · ${brief.regions.join(", ")}` : ""}${fit.data ? ` · ${above} of ${fit.data.scored} scored pass the fit gate` : ""}` : "No active campaign."}
+      title={active ? `${say("Active campaign", "Job search")}: ${active.name}` : say("Active campaign", "Job search")}
+      summary={active ? `${active.target_titles.slice(0, 3).join(", ")}${brief.regions?.length ? ` · ${brief.regions.join(", ")}` : ""}${fit.data ? ` · ${above} of ${fit.data.scored} scored pass the fit ${say("gate", "check")}` : ""}` : say("No active campaign.", "No active job search.")}
       chip={active ? <Chip tone="good" dot pulse>Active</Chip> : undefined}
       actions={
         <Link to="/campaigns" className={buttonClass("secondary", "sm")}>
-          Edit brief
+          {say("Edit brief", "Edit")}
         </Link>
       }
     >
       {!active ? (
-        <Empty title="No active campaign" action={<Link to="/campaigns" className={buttonClass("primary", "sm")}>Open Campaigns</Link>}>Create one, or switch one on, under Campaigns.</Empty>
+        <Empty title={say("No active campaign", "No active job search")} action={<Link to="/campaigns" className={buttonClass("primary", "sm")}>{say("Open Campaigns", "Open Job search")}</Link>}>{say("Create one, or switch one on, under Campaigns.", "Create one, or switch one on, under Job search.")}</Empty>
       ) : (
         <div className="grid gap-6 lg:grid-cols-5">
           <div className="space-y-4 lg:col-span-3">
             {brief.summary && <p className="max-w-[75ch] text-body text-ink-2">{brief.summary}</p>}
             <BriefChips label="Must-haves" tone="primary" items={(brief.must_haves ?? []).map((m) => m.text)} />
-            <BriefChips label="Signals" tone="good" items={brief.buying_signals ?? []} />
+            <BriefChips label={say("Signals", "Good signs")} tone="good" items={brief.buying_signals ?? []} />
             <BriefChips label="Rule-outs" tone="error" items={brief.disqualifiers ?? []} />
           </div>
           <div className="lg:col-span-2">
@@ -525,15 +539,16 @@ function BriefChips({ label, items, tone }: { label: string; items: string[]; to
   );
 }
 
-function Sources() {
+export function Sources() {
+  const say = useSay();
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => ok(client.GET("/api/reports/sources")) });
   const rows = sources.data ?? [];
   const best = rows[0];
   return (
     <Section
       id="sources"
-      title="Where good leads come from"
-      summary={best ? `${SOURCE_LABEL[best.source] ?? best.source} leads pass the fit gate most often (${percent(best.rate)}) · last ${best.days} days` : "No discovery history yet."}
+      title={say("Where good leads come from", "Where good matches come from")}
+      summary={best ? `${SOURCE_LABEL[best.source] ?? best.source} ${say("leads pass the fit gate", "companies fit")} most often (${percent(best.rate)}) · last ${best.days} days` : "No discovery history yet."}
     >
       {rows.length === 0 ? (
         <Empty title="No discovery yet" action={<Link to="/runs" className={buttonClass("secondary", "sm")}>Start a run</Link>}>After the first runs, each source's record shows here, and discovery asks the best ones first.</Empty>
@@ -546,7 +561,7 @@ function Sources() {
                 <div className="h-full rounded-full bg-gradient-to-r from-primary to-violet transition-[width] duration-700" style={{ width: `${Math.max(2, r.rate * 100)}%` }} />
               </div>
               <span className="tnum text-small text-muted">
-                {percent(r.rate)} · {r.qualified}/{r.leads} leads · {r.found} named
+                {percent(r.rate)} · {r.qualified}/{r.leads} {say("leads", "companies")} · {r.found} named
               </span>
             </div>
           ))}
@@ -556,18 +571,20 @@ function Sources() {
   );
 }
 
-function Activity() {
+export function Activity() {
+  const kind = useKind();
+  const say = useSay();
   const notices = useQuery({ queryKey: ["notifications"], queryFn: () => ok(client.GET("/api/me/notifications")), refetchInterval: 30000 });
   const { workspace } = useCurrent();
   const items = (notices.data?.items ?? []).filter((n) => !n.workspace_id || n.workspace_id === workspace.id).slice(0, 8);
   return (
-    <Section id="activity" title="What happened" summary={items[0] ? `${describeNotice(items[0]).text} · ${ago(items[0].created_at)}` : "Nothing yet."}>
+    <Section id="activity" title="What happened" summary={items[0] ? `${describeNotice(items[0], kind).text} · ${ago(items[0].created_at)}` : "Nothing yet."}>
       {items.length === 0 ? (
-        <Empty title="Quiet so far" action={<Link to="/targets" className={buttonClass("secondary", "sm")}>Add leads</Link>}>Runs, drafts and hot leads are reported here as they happen.</Empty>
+        <Empty title="Quiet so far" action={<Link to="/targets" className={buttonClass("secondary", "sm")}>{say("Add leads", "Add companies")}</Link>}>{say("Runs, drafts and hot leads are reported here as they happen.", "Searches, notes and best matches are reported here as they happen.")}</Empty>
       ) : (
         <ol className="relative space-y-4 border-l border-line pl-5">
           {items.map((n) => {
-            const d = describeNotice(n);
+            const d = describeNotice(n, kind);
             const Icon = d.icon;
             return (
               <li key={n.id} className="relative">
@@ -593,7 +610,8 @@ function DraftPreview({ item, readOnly }: { item: Schemas["ReviewItemOut"]; read
   const name = item.company.name ?? item.company.domain;
   const body = item.message.final_body ?? item.message.generated_body;
   // A check that was skipped needs a deliberate "approve anyway", which Review asks for.
-  const needsReview = (item.skips ?? []).length > 0 || item.flagged;
+  // A note with a page is approved beside it: approving makes the page public, so it is read first.
+  const needsReview = (item.skips ?? []).length > 0 || item.flagged || item.proof_page?.state === "draft";
   const approve = useMutation({
     mutationFn: () => ok(client.POST("/api/review/{message_id}/approve", { params: { path: { message_id: item.message.id } }, body: { edited_body: null, row_version: item.message.row_version, acknowledge_skips: false } })),
     onSuccess: () => {
@@ -619,7 +637,7 @@ function DraftPreview({ item, readOnly }: { item: Schemas["ReviewItemOut"]; read
       <p className="line-clamp-2 text-small text-muted">{body}</p>
       <div className="mt-auto flex gap-2 pt-1">
         {!readOnly && !needsReview && (
-          <Button size="sm" busy={approve.isPending} onClick={() => approve.mutate()}>
+          <Button size="sm" variant={"primary"} busy={approve.isPending} onClick={() => approve.mutate()}>
             <Check className="size-4" aria-hidden /> Approve
           </Button>
         )}
@@ -636,7 +654,8 @@ function DraftPreview({ item, readOnly }: { item: Schemas["ReviewItemOut"]; read
  * arrow buttons or the keyboard). Each card copies the note and opens the profile; the full
  * message, editing and "mark sent" are on the LinkedIn ready page.
  */
-function HotLeads({ data, loading, readOnly }: { data?: Schemas["LinkedInDraftPage"]; loading: boolean; readOnly: boolean }) {
+export function HotLeads({ data, loading, readOnly }: { data?: Schemas["LinkedInDraftPage"]; loading: boolean; readOnly: boolean }) {
+  const say = useSay();
   const track = useRef<HTMLDivElement>(null);
   const scroll = (direction: 1 | -1) => track.current?.scrollBy({ left: direction * track.current.clientWidth * 0.8, behavior: "smooth" });
   if (loading) return <Skeleton shape="stat" />;
@@ -645,16 +664,16 @@ function HotLeads({ data, loading, readOnly }: { data?: Schemas["LinkedInDraftPa
     <section data-tour="hot-leads" aria-labelledby="hot-leads-title" className="min-w-0">
       <div className="mb-2 flex flex-wrap items-center gap-3">
         <h2 id="hot-leads-title" className="flex items-center gap-2 text-heading font-semibold text-ink">
-          <Flame className="size-5 text-attention-dot" aria-hidden /> LinkedIn ready: hot leads to message
+          <Flame className="size-5 text-attention-dot" aria-hidden /> LinkedIn ready: {say("hot leads", "best matches")} to message
         </h2>
         <Chip tone="attention">
           {data.total} message{data.total === 1 ? "" : "s"} written
         </Chip>
         <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="sm" aria-label="Scroll hot leads left" onClick={() => scroll(-1)} className="hidden sm:inline-flex">
+          <Button variant="ghost" size="sm" aria-label={say("Scroll hot leads left", "Scroll matches left")} onClick={() => scroll(-1)} className="hidden sm:inline-flex">
             <ChevronLeft className="size-4" aria-hidden />
           </Button>
-          <Button variant="ghost" size="sm" aria-label="Scroll hot leads right" onClick={() => scroll(1)} className="hidden sm:inline-flex">
+          <Button variant="ghost" size="sm" aria-label={say("Scroll hot leads right", "Scroll matches right")} onClick={() => scroll(1)} className="hidden sm:inline-flex">
             <ChevronRight className="size-4" aria-hidden />
           </Button>
           <Link to="/linkedin" className="text-small font-semibold text-primary hover:underline">
@@ -673,14 +692,14 @@ function HotLeads({ data, loading, readOnly }: { data?: Schemas["LinkedInDraftPa
                   <Link to="/leads/$companyId" params={{ companyId: row.item.company_id }} className="block truncate font-semibold text-ink hover:text-primary">
                     {name}
                   </Link>
-                  <div className="truncate text-small text-muted">{[row.person, row.title].filter(Boolean).join(" · ") || "Decision-maker"}</div>
+                  <div className="truncate text-small text-muted">{[row.person, row.title].filter(Boolean).join(" · ") || say("Decision-maker", "Name unknown")}</div>
                 </div>
                 <FitRing score={row.fit_score} size={36} />
               </div>
-              {(row.failure_kind === "no_person" || row.failure_kind === "no_email") && row.company_status === "failed" && <Chip className="self-start">No email we could prove</Chip>}
+              {(row.failure_kind === "no_person" || row.failure_kind === "no_email") && row.company_status === "failed" && <Chip className="self-start">{say("No email we could prove", "No address we could prove")}</Chip>}
               <p className="line-clamp-3 text-small text-ink-2">“{row.item.note}”</p>
               <div className="mt-auto flex items-center gap-2 pt-1">
-                {!readOnly && <CopyNoteButton note={row.item.note} profile={row.profile} />}
+                {!readOnly && <CopyNoteButton note={row.item.note} profile={row.profile} variant={say("primary", "secondary")} />}
                 <Link to="/linkedin" className="text-small font-semibold text-primary hover:underline">
                   Full message
                 </Link>

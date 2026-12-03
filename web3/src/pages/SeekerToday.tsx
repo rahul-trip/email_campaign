@@ -1,0 +1,133 @@
+/**
+ * Today for a job seeker: one row that says what is ready or running with its one button, the best
+ * notes to read, and one quiet line. Everything else is under More, closed.
+ */
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
+import { client, ok, type Schemas } from "../api/client";
+import { useCounts } from "../app/Shell";
+import { isViewing, useCurrent } from "../app/session";
+import { SEEKER_STEPS, seekerProgress } from "../lib/seeker";
+import { useSetup } from "../lib/setup";
+import { ChatAppsNudge } from "../ui/ChatAppsNudge";
+import { buttonClass, Chip, PageHeader, Skeleton } from "../ui/core";
+import { EngineStopped } from "../ui/EngineNotice";
+import { Guide, Steps } from "../ui/Guide";
+import { LeadIcon } from "../ui/lead";
+import { SectionGroup } from "../ui/sections";
+import { FitRing } from "../ui/viz";
+import { ActiveCampaign, Activity, BehindTheScenes, HotLeads, NeedsYou, PlansDue, Sources } from "./Today";
+
+const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** What is ready, waiting or needs them, and the one button for it. */
+function Now({ searching }: { searching: boolean }) {
+  const { status, review, linkedin, attention, working } = useCounts();
+  if (!status.data) return <Skeleton rows={1} />;
+  const button = (to: "/review" | "/linkedin" | "/attention" | "/leads" | "/runs", text: string, tone: "primary" | "secondary" = "primary") => (
+    <Link to={to} className={buttonClass(tone, "sm")}>
+      {text}
+    </Link>
+  );
+  if (review) return <Guide progress={`${some(review, "note")} ready`} action={button("/review", "Start reviewing")} />;
+  if (linkedin) return <Guide progress={`${some(linkedin, "LinkedIn message")} ready`} action={button("/linkedin", "Open messages")} />;
+  if (attention) return <Guide progress={`${some(attention, "company", "companies")} stopped`} state="failed" action={button("/attention", "See why")} />;
+  if (working || searching) return <Guide progress={working ? `Working on ${some(working, "company", "companies")}, nothing needed` : "Searching, nothing needed"} state="waiting" action={button("/leads", "See companies", "secondary")} />;
+  return <Guide progress="Nothing is ready yet" action={button("/runs", "Start a search")} />;
+}
+
+/** A note as one link: whose it is, how well the company fits, and how it starts. */
+function NoteCard({ item }: { item: Schemas["ReviewItemOut"] }) {
+  const name = item.company.name ?? item.company.domain;
+  return (
+    <Link to="/review" search={{ message: item.message.id }} className="card card-hover flex min-w-0 flex-col gap-2 p-4">
+      <span className="flex items-center gap-2.5">
+        <LeadIcon domain={item.company.domain} name={name} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-body font-semibold text-ink">{name}</span>
+          <span className="block truncate text-small text-muted">{[item.contact.full_name, item.contact.title].filter(Boolean).join(" · ") || "Name unknown"}</span>
+        </span>
+        <FitRing score={item.company.fit_score} size={34} />
+      </span>
+      <span className="truncate text-body text-ink-2">{item.message.subject}</span>
+      {item.flagged && (
+        <Chip tone="attention" className="self-start">
+          Flagged
+        </Chip>
+      )}
+    </Link>
+  );
+}
+
+export function SeekerTodayPage() {
+  const { workspace } = useCurrent();
+  const viewing = isViewing(workspace);
+  const { status, review, linkedin, attention, working } = useCounts();
+  const setup = useSetup();
+  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 30000 });
+  const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
+  const daily = useQuery({ queryKey: ["daily", 14], queryFn: () => ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })), refetchInterval: 60000 });
+  const notes = useQuery({ queryKey: ["review", "top"], queryFn: () => ok(client.GET("/api/review", { params: { query: { limit: 10, best: true, slim: true } } })), refetchInterval: 30000 });
+  const messages = useQuery({ queryKey: ["linkedin", "drafted", "hot", 10], queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", hot: true, limit: 10 } } })), refetchInterval: 30000 });
+  const progress = setup.data && seekerProgress(setup.data.items);
+  const unfinished = progress && progress.next <= SEEKER_STEPS.length;
+  const top = (notes.data ?? []).slice(0, 3);
+  const line = [
+    `${daily.data?.days.at(-1)?.reviewed ?? 0} reviewed today`,
+    `${review} of ${Number(settings.data?.auto_discovery_review_limit ?? 50)} ready`,
+    review > 0 && linkedin > 0 && `${some(linkedin, "LinkedIn message")}`,
+    working > 0 && `${working} being worked on`,
+    attention > 0 && `${attention} ${attention === 1 ? "needs" : "need"} you`,
+  ].filter(Boolean);
+  return (
+    <>
+      <PageHeader title="Today" />
+      <EngineStopped where="on Discovery runs" />
+      <div data-tour="seeker-today">
+        {unfinished ? (
+          <Steps
+            steps={SEEKER_STEPS}
+            step={progress.next}
+            done={progress.done}
+            action={
+              !viewing && (
+                <Link to="/onboarding" className={buttonClass("primary", "sm")}>
+                  Continue setup
+                </Link>
+              )
+            }
+          />
+        ) : (
+          <Now searching={auto.data?.reason === "run_in_progress"} />
+        )}
+      </div>
+      {review > 0 && notes.isPending && <Skeleton shape="cards" rows={3} />}
+      {top.length > 0 && (
+        <div data-tour="ready-drafts" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {top.map((item) => (
+            <NoteCard key={item.message.id} item={item} />
+          ))}
+        </div>
+      )}
+      <p className="tnum my-4 text-small text-muted">{line.join(" · ")}</p>
+      <details className="group">
+        <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 py-1 text-body font-semibold text-ink-2 hover:text-ink">
+          <ChevronDown className="size-4 -rotate-90 transition-transform group-open:rotate-0" aria-hidden /> More
+        </summary>
+        <div className="mt-3 space-y-4">
+          <HotLeads data={messages.data} loading={messages.isPending} readOnly={viewing} />
+          <SectionGroup storageKey="seeker-today" closed toolbar={false}>
+            <NeedsYou status={status.data} />
+            <PlansDue />
+            <BehindTheScenes status={status.data} />
+            <ActiveCampaign />
+            <Sources />
+            <Activity />
+          </SectionGroup>
+        </div>
+      </details>
+      <ChatAppsNudge />
+    </>
+  );
+}

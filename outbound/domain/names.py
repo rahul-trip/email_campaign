@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable
 
 
 def split_person(cell: str) -> tuple[str, str]:
@@ -106,6 +107,48 @@ def clean_person_name(name: str) -> str:
     return " ".join(kept.replace(" .", " ").split()).strip(" .-'")
 
 
+def collapse_repeated_name(name: str) -> str:
+    """``"Jane Doe Jane Doe"`` becomes ``"Jane Doe"``: a page or a profile heading that shows a
+    name twice (a photo's caption and the heading) is one person, not two. Names of fewer than
+    four words are left alone."""
+    words = name.split()
+    half = len(words) // 2
+    if (
+        len(words) >= 4
+        and len(words) % 2 == 0
+        and [w.casefold() for w in words[:half]] == [w.casefold() for w in words[half:]]
+    ):
+        return " ".join(words[:half])
+    return name
+
+
+def merges_another_name(name: str, others: Iterable[str]) -> bool:
+    """Whether a name of four or more words holds, as whole consecutive words, the full name
+    (two words or more) of one of ``others``, and is more than that name with one extra word.
+
+    A search result's heading can run two people together ("Alan West Amit Abram" when
+    "Amit Abram" is also found at the company). Nothing says which one it is, so the caller
+    treats it as unconfirmed. One extra word ("Anna Maria Louise Doe" holding "Maria Louise
+    Doe") is a middle or second name, not a merge."""
+    words = [w.casefold() for w in name.split()]
+    if len(words) < 4:
+        return False
+    for other in others:
+        small = [w.casefold() for w in other.split()]
+        if len(small) < 2 or len(small) >= len(words) - 1 or small == words:
+            continue
+        if any(words[i : i + len(small)] == small for i in range(len(words) - len(small) + 1)):
+            return True
+    return False
+
+
+def split_listed_name(raw: str) -> tuple[str, str]:
+    """A person as a page lists them: ``"Jane Doe Jane Doe | Deputy CTO"`` gives
+    ("Jane Doe", "Deputy CTO"): the name once, cleaned, and what came after a bar as the title."""
+    head, _, rest = raw.partition("|")
+    return collapse_repeated_name(clean_person_name(head)), " ".join(rest.split())
+
+
 def read_profile_title(title: str) -> tuple[str, str, str]:
     """A LinkedIn result title becomes (name, job title, employer); unknown parts are empty.
 
@@ -118,7 +161,10 @@ def read_profile_title(title: str) -> tuple[str, str, str]:
     parts = [p.strip() for p in re.split(r"\s+[-\u2013]\s+", body) if p.strip()]
     if not parts:
         return "", "", ""
-    name = clean_person_name(parts[0])
+    # a name shown twice is one person; what follows a bar in it is their title
+    name, aside = split_listed_name(parts[0])
+    if len(parts) == 1:
+        return name, aside, ""
     if len(parts) >= 3:
         return name, parts[1], parts[-1]
     if len(parts) == 2:

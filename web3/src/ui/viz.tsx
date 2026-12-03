@@ -2,6 +2,7 @@
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "../lib/cx";
+import { useKind } from "../lib/words";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -31,7 +32,7 @@ export function CountUp({ value, format = (n) => Math.round(n).toLocaleString(),
 }
 
 /** A progress ring. ``share`` is 0 to 1; the label sits in the middle. */
-export function Ring({ share, size = 64, stroke = 7, tone = "primary", label, title }: { share: number; size?: number; stroke?: number; tone?: "primary" | "good" | "attention" | "error"; label?: React.ReactNode; title?: string }) {
+export function Ring({ share, size = 64, stroke = 7, tone = "primary", label, title, labelClass = "text-small" }: { /** The label's text size. */ labelClass?: string; share: number; size?: number; stroke?: number; tone?: "primary" | "good" | "attention" | "error"; label?: React.ReactNode; title?: string }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(1, share));
@@ -53,7 +54,7 @@ export function Ring({ share, size = 64, stroke = 7, tone = "primary", label, ti
           style={{ transition: "stroke-dashoffset 0.9s cubic-bezier(0.2,0.9,0.3,1)" }}
         />
       </svg>
-      {label !== undefined && <span className="tnum absolute text-small font-bold text-ink">{label}</span>}
+      {label !== undefined && <span className={cx("tnum absolute", labelClass, "font-bold text-ink")}>{label}</span>}
     </div>
   );
 }
@@ -102,7 +103,9 @@ export function Delta({ now, before, unit = "", invert, label = "vs last week" }
 
 /** A fit score as a small ring with hot / warm / cold colour and the number inside. */
 export function FitRing({ score, size = 36 }: { score: number | null | undefined; size?: number }) {
+  // Three digits touch a small ring: a job seeker's is thinner and its 100 smaller.
+  const tight = useKind() === "job_seeker" && score === 100 && size < 48;
   if (score === null || score === undefined) return <span className="text-small text-faint">—</span>;
   const tone = score > 80 ? "good" : score >= 60 ? "primary" : "attention";
-  return <Ring share={score / 100} size={size} stroke={4} tone={tone} label={score} title={`Fit ${score} of 100`} />;
+  return <Ring share={score / 100} size={size} stroke={tight ? 3 : 4} tone={tone} labelClass={tight ? "text-label tracking-tighter" : undefined} label={score} title={`Fit ${score} of 100`} />;
 }

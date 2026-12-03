@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { client, ok, type Schemas } from "../api/client";
+import { useCurrent } from "../app/session";
 import { Button } from "../ui/compat";
 
 export type SetupItem = Schemas["SetupItemOut"];
@@ -15,6 +16,13 @@ export const useNeedsCampaign = (): boolean => {
   return setup.data?.items.some((i) => i.key === "campaign" && i.status === "missing") ?? false;
 };
 
+/** A job seeker whose workspace does not use country rules, so its screens leave them out. */
+export function useNoCountryRules(): boolean {
+  const seeker = useCurrent().workspace.kind === "job_seeker";
+  const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")), enabled: seeker });
+  return seeker && (settings.data?.country_rules === "off_by_platform" || settings.data?.country_rules === "off_by_workspace");
+}
+
 /** Open the page an item says to fix it on. */
 export function useOpen() {
   const navigate = useNavigate();
@@ -24,10 +32,14 @@ export function useOpen() {
   };
 }
 
+/** The same buttons in a job seeker's words. */
+const SEEKER_LABEL: Record<string, string> = { campaigns: "Open job search", targets: "Add companies" };
+
 const LABEL: Record<string, string> = { "settings:profile": "Fill in", "settings:mailboxes": "Open mailboxes", campaigns: "Open campaigns", compliance: "Open policies", targets: "Add leads" };
 
 /** The checklist: a tick, a warning or a missing mark per item, and a button to fix it. */
 export function SetupList({ items, onOpen }: { items: SetupItem[]; onOpen: (where: string) => void }) {
+  const seeker = useCurrent().workspace.kind === "job_seeker";
   return (
     <ul className="divide-y divide-line">
       {items.map((item) => (
@@ -43,7 +55,7 @@ export function SetupList({ items, onOpen }: { items: SetupItem[]; onOpen: (wher
           </div>
           {item.status !== "ok" && (
             <Button size="sm" variant="secondary" onClick={() => onOpen(item.where)}>
-              {LABEL[item.where] ?? "Open"}
+              {(seeker && SEEKER_LABEL[item.where]) || (LABEL[item.where] ?? "Open")}
             </Button>
           )}
         </li>

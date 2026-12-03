@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 
 from outbound.db.uow import UnitOfWork
 from outbound.domain.credits import credits_for, milli
+from outbound.domain.words import say
 
 SETTING = "budget_per_prospect_credits"
 
@@ -89,5 +90,7 @@ def check_budget(
         spent = uow.calls.spent_on_company(company_id, rate)
         if spent + credits_for(expected_cost, rate) > milli(ceiling):
             used = spent / 1000
-            return f"budget per prospect reached ({used:g} of {ceiling} AI credits used)"
+            workspace = uow.workspace()
+            what = say(workspace.kind if workspace else None, "prospect", "company")
+            return f"budget per {what} reached ({used:g} of {ceiling} AI credits used)"
     return None

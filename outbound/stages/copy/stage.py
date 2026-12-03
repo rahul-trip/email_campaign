@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 from outbound.db.repositories.workspaces import MailboxView
 from outbound.db.uow import UnitOfWork
+from outbound.domain.actors import SYSTEM
 from outbound.domain.copy_lint import LintRules
 from outbound.domain.entities import Contact, ContactEmail, LinkedInMessage
 from outbound.domain.enums import (
@@ -15,17 +17,22 @@ from outbound.domain.enums import (
     LeadChargePart,
     LinkedInState,
     MessageState,
+    WorkspaceKind,
 )
 from outbound.domain.footer import MissingProfileField, default_footer, render_footer
 from outbound.domain.policies import PolicyOutcome, is_sendable
+from outbound.domain.proof_page import proof_address
 from outbound.domain.sender import sender_for
+from outbound.domain.words import say
 from outbound.providers.ports import LlmClient
 from outbound.stages.base import StageContext, StageFailure, StageResult
-from outbound.stages.copy.graph import CopyInput, CopyOutput, run_copy
+from outbound.stages.copy.graph import CopyInput, CopyOutput, ProofSeed, run_copy
 from outbound.stages.policy import policy_decision_for
 
 DEFAULT_MIN_WORDS = 120
 DEFAULT_MAX_WORDS = 200
+SEEKER_MIN_WORDS = 50
+SEEKER_MAX_WORDS = 125
 
 
 class CopyStage:
@@ -34,9 +41,12 @@ class CopyStage:
     guard_policy = True
     spends = True
 
-    def __init__(self, llm: LlmClient, *, examples: int | None = None) -> None:
+    def __init__(
+        self, llm: LlmClient, *, examples: int | None = None, public_base_url: str = ""
+    ) -> None:
         self._llm = llm
         self._examples = examples
+        self._public_base_url = public_base_url  # a job seeker's proof page lives under it
 
     def handle(self, ctx: StageContext) -> StageResult:
         company = ctx.company
@@ -49,8 +59,13 @@ class CopyStage:
         )
         if not profile.get("reviewed_at"):
             raise StageFailure(
-                "review and save your sender profile first (Settings → Sender profile, or "
-                "`outbound sender-profile review`): its statements are quoted in every email"
+                say(
+                    ctx.workspace.kind,
+                    "review and save your sender profile first (Settings → Sender profile, or "
+                    "`outbound sender-profile review`): its statements are quoted in every email",
+                    "review and save your sender profile first (Settings → Profile): its "
+                    "statements are quoted in every note",
+                )
             )
 
         def load(uow: UnitOfWork):  # type: ignore[no-untyped-def]
@@ -74,12 +89,31 @@ class CopyStage:
                 if company.campaign_id and wanted
                 else []
             )
-            return chosen, decision, notes, shots, _sending_mailbox(uow, company.campaign_id)
+            seeker = ctx.workspace.kind is WorkspaceKind.JOB_SEEKER
+            token, standing = uow.proof_pages.token_for(company.id) if seeker else (None, False)
+            sources = tuple(uow.candidate_sources.all()) if seeker else ()
+            return (
+                chosen,
+                decision,
+                notes,
+                shots,
+                _sending_mailbox(uow, company.campaign_id),
+                token,
+                standing,
+                sources,
+            )
 
-        chosen, decision, notes, shots, mailbox = ctx.read(load)
+        chosen, decision, notes, shots, mailbox, token, standing, sources = ctx.read(load)
         # The person signing is the sending mailbox's, where it says; the company is the profile's.
         sender = sender_for(profile, mailbox.sender if mailbox else None)
-        for field_name in ("signature_name", "signature_title"):
+        kind = ctx.workspace.kind
+        # A person's current title may be empty (their profile says so): only a name is needed.
+        needed = (
+            ("signature_name",)
+            if kind is WorkspaceKind.JOB_SEEKER
+            else ("signature_name", "signature_title")
+        )
+        for field_name in needed:
             value = str(sender.get(field_name) or "").strip()
             if not value or value.startswith("["):
                 raise StageFailure(f"the sender profile needs {field_name}")
@@ -101,14 +135,39 @@ class CopyStage:
         # address optional) is used instead, so a missing address never stops a lead (decision 49).
         footer: str | None = None
         if ctx.workspace.settings.get("footer_enabled", True):
-            footer = default_footer(sender)
-            if decision.footer_template:
+            footer = default_footer(sender, kind)
+            # A job seeker's footer is only the opt-out line unless the country rules are in
+            # force: a skipped decision still carries the country's template, never print it.
+            if decision.footer_template and not (
+                kind is WorkspaceKind.JOB_SEEKER and decision.skipped
+            ):
+                # A person has no company: their own name is the one that writes.
+                named = (
+                    {**sender, "legal_name": sender.get("legal_name") or sender["signature_name"]}
+                    if kind is WorkspaceKind.JOB_SEEKER
+                    else sender
+                )
                 try:
-                    footer = render_footer(decision.footer_template, sender, address.provenance)
+                    footer = render_footer(decision.footer_template, named, address.provenance)
                 except MissingProfileField as error:
                     if not decision.skipped:
+                        if kind is WorkspaceKind.JOB_SEEKER:
+                            raise StageFailure(
+                                "this country's required footer needs "
+                                + ", ".join(f.replace("_", " ") for f in error.fields)
+                                + " in your profile: add it under Settings → Profile"
+                            ) from None
                         raise StageFailure(str(error)) from None
 
+        # A job seeker's note links one public page, only under an https address (a secret
+        # address must not travel in the clear) and only when no page is already published.
+        page_url = (
+            proof_address(self._public_base_url, ctx.workspace.slug, token) if token else None
+        )
+        proof = ProofSeed(token, page_url, sources, reuse=standing) if token and page_url else None
+        rules = _rules(ctx.workspace.settings, kind)
+        if proof:
+            rules = dataclasses.replace(rules, allowed_url=proof.url)
         output = run_copy(
             self._llm,
             CopyInput(
@@ -124,9 +183,15 @@ class CopyStage:
                     (m.generated_body, m.final_body) for m in shots if m.final_body is not None
                 ),
                 footer=footer,
-                rules=_rules(ctx.workspace.settings),
+                rules=rules,
+                kind=kind,
+                proof=proof,
             ),
         )
+        if token and not page_url and not standing:  # a note with no https address has no page
+            output = dataclasses.replace(
+                output, snippets={**output.snippets, "proof_page_reason": "no_https"}
+            )
         return StageResult(
             CompanyStatus.COPY_READY,
             reason=_summary(output),
@@ -147,11 +212,16 @@ def _with_linkedin(notes: str, message: LinkedInMessage | None) -> str:
     return f"{notes}\n{said}".strip()
 
 
-def _rules(settings: dict[str, Any]) -> LintRules:
+def _rules(settings: dict[str, Any], kind: WorkspaceKind = WorkspaceKind.SELLER) -> LintRules:
     """The default rules with the workspace's first-email length (Settings → Limits)."""
-    low = int(settings.get("email_min_words") or DEFAULT_MIN_WORDS)
-    high = int(settings.get("email_max_words") or DEFAULT_MAX_WORDS)
-    return LintRules.with_length(low, max(low, high))
+    seeker = kind is WorkspaceKind.JOB_SEEKER  # a note is shorter than a sales email
+    low = int(
+        settings.get("email_min_words") or (SEEKER_MIN_WORDS if seeker else DEFAULT_MIN_WORDS)
+    )
+    high = int(
+        settings.get("email_max_words") or (SEEKER_MAX_WORDS if seeker else DEFAULT_MAX_WORDS)
+    )
+    return LintRules.with_length(low, max(low, high), kind)
 
 
 def _chosen_address(
@@ -208,3 +278,5 @@ def _save(
         lint_report=output.report.to_json(),
         mailbox_id=mailbox_id,
     )
+    if output.proof is not None and output.proof_token:  # the note's page, in the same write
+        uow.proof_pages.save_draft(company_id, output.proof_token, output.proof, actor=SYSTEM)

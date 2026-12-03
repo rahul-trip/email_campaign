@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from outbound.domain.enums import WorkspaceKind
+
 DEFAULT_WORKSPACE_NAME = "default"
 DEFAULT_CAMPAIGN_NAME = "default"
 
@@ -43,7 +45,15 @@ def blank_sender_profile(company_name: str = "", website: str = "") -> dict[str,
     }
 
 
-def default_workspace_settings() -> dict[str, Any]:
+def default_workspace_settings(kind: WorkspaceKind = WorkspaceKind.SELLER) -> dict[str, Any]:
+    settings = _seller_settings()
+    if kind is WorkspaceKind.JOB_SEEKER:  # a cover note is shorter than a sales email
+        settings["email_min_words"] = 50
+        settings["email_max_words"] = 125
+    return settings
+
+
+def _seller_settings() -> dict[str, Any]:
     return {
         "send_enabled": False,  # automatic sending stays off until Phase 5's gate passes
         "safe_to_send_only": True,

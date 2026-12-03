@@ -14,6 +14,7 @@ import { ago, credits } from "../lib/format";
 import { useNeedsCampaign } from "../lib/setup";
 import { useTheme, type Theme } from "../lib/theme";
 import { creditState, day, nearLimit, useUsage, waitingTotal, type Usage } from "../lib/usage";
+import { sayFor, wordsFor } from "../lib/words";
 import { Avatar, buttonClass, Kbd } from "../ui/core";
 import { Menu } from "../ui/overlay";
 import { Ring } from "../ui/viz";
@@ -22,7 +23,7 @@ import { useSetup } from "../lib/setup";
 import { NotificationBell } from "./Bell";
 import { CampaignGate } from "./CampaignGate";
 import { CommandPalette, useCommandPalette } from "./Palette";
-import { NAV } from "./nav";
+import { navFor } from "./nav";
 import { go, inWorkspace, isViewing, rememberWorkspace, useCurrent } from "./session";
 
 /** A run still queued after this long means no worker is picking runs up. */
@@ -96,10 +97,10 @@ function Frame({ children }: { children: ReactNode }) {
       ? [{ key: "stuck", tone: "error" as const, node: <>A run has waited {ago(active?.created_at)} and nothing picked it up. The worker is probably not running: start it with <code className="font-mono">uv run outbound worker</code>.</> }]
       : []),
     ...(settings.data?.country_rules === "off_by_workspace"
-      ? [{ key: "rules", tone: "error" as const, node: <>Country rules are switched off for this workspace: no lead is held or blocked by its country. The do-not-contact list still applies. <Link to="/compliance" className="font-semibold underline">Switch them back on</Link>.</> }]
+      ? [{ key: "rules", tone: "error" as const, node: <>Country rules are switched off for this workspace: no {sayFor(current.workspace.kind)("lead", "company")} is held or blocked by its country. The do-not-contact list still applies. <Link to="/compliance" className="font-semibold underline">Switch them back on</Link>.</> }]
       : []),
     ...(unconfirmed
-      ? [{ key: "unconfirmed", tone: "attention" as const, node: <>Your sender profile is not confirmed, so no emails are written yet. <Link to="/settings" className="font-semibold underline">Review and confirm it</Link>.</> }]
+      ? [{ key: "unconfirmed", tone: "attention" as const, node: current.workspace.kind === "job_seeker" ? <>Your profile is not confirmed, so no notes are written yet. <Link to="/settings" search={{ tab: "profile" }} className="font-semibold underline">Check and confirm it</Link>.</> : <>Your sender profile is not confirmed, so no emails are written yet. <Link to="/settings" className="font-semibold underline">Review and confirm it</Link>.</> }]
       : []),
   ].sort((a, b) => Number(b.tone === "error") - Number(a.tone === "error"));
 
@@ -128,7 +129,7 @@ function Frame({ children }: { children: ReactNode }) {
           </button>
         </div>
         <nav aria-label="Main" data-tour="nav" className="flex-1 space-y-5 overflow-y-auto px-3 py-3">
-          {NAV.map((group) => (
+          {navFor(current.workspace.kind).map((group) => (
             <div key={group.label}>
               <div className="px-3 pb-1.5 text-label font-semibold tracking-wider text-faint uppercase">{group.label}</div>
               <div className="space-y-0.5">
@@ -170,8 +171,8 @@ function Frame({ children }: { children: ReactNode }) {
         <EngineChip run={active} stuck={stuck} />
         <div className="ml-auto flex items-center gap-1.5">
           {!viewing && (
-            <Link to="/targets" className={buttonClass("primary", "md", "max-sm:hidden")}>
-              <Plus className="size-4" aria-hidden /> Add leads
+            <Link to="/targets" className={buttonClass(current.workspace.kind === "job_seeker" && !/\/leads\/?$/.test(pathname) ? "secondary" : "primary", "md", "max-sm:hidden")}>
+              <Plus className="size-4" aria-hidden /> {wordsFor(current.workspace.kind).addLeads}
             </Link>
           )}
           <NotificationBell />

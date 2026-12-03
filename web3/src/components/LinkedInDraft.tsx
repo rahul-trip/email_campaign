@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { cx } from "../lib/cx";
 import { ago, when } from "../lib/format";
+import { useSay } from "../lib/words";
 import { Button, Callout, Confirm, Field, Problem, Textarea } from "../ui/compat";
 
 type Draft = Schemas["LinkedInDraftOut"];
@@ -17,7 +18,7 @@ const safeLink = (url?: string | null) => (url && /^https?:\/\//i.test(url) ? ur
  * opens the profile in a new tab, ready to paste; without it, the button only copies. LinkedIn is
  * pasted into by hand: nothing here is ever sent.
  */
-function Copyable({ label, text, hint, open }: { label: string; text: string; hint?: string; open?: string | null }) {
+function Copyable({ label, text, hint, open, quiet }: { label: string; text: string; hint?: string; open?: string | null; /** Not the main button of its screen. */ quiet?: boolean }) {
   const [copied, setCopied] = useState(false);
   const target = safeLink(open);
   return (
@@ -27,7 +28,7 @@ function Copyable({ label, text, hint, open }: { label: string; text: string; hi
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
           {hint && <span className="text-label text-muted">{hint}</span>}
           <Button
-            variant={target ? "primary" : "secondary"}
+            variant={target && !quiet ? "primary" : "secondary"}
             size="sm"
             aria-label={target ? `Copy the ${label.toLowerCase()} and open their LinkedIn` : `Copy the ${label.toLowerCase()}`}
             title={target ? "Copies the text, then opens their profile in a new tab: paste it there" : undefined}
@@ -88,6 +89,7 @@ export function LinkedInDraftCard({
   details,
   profile,
   readOnly,
+  quiet,
   onChanged,
 }: {
   draft: Draft;
@@ -97,8 +99,11 @@ export function LinkedInDraftCard({
   details?: ReactNode;
   profile?: string | null;
   readOnly?: boolean;
+  /** Another button is the main one on this screen. */
+  quiet?: boolean;
   onChanged: () => void;
 }) {
+  const say = useSay();
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(draft.note);
   const [message, setMessage] = useState(draft.message);
@@ -177,14 +182,14 @@ export function LinkedInDraftCard({
         </div>
       ) : (
         <>
-          <Copyable label="Connection note" text={draft.note} hint={`${draft.note.length} of ${NOTE_LIMIT} characters`} open={isSent ? null : profile} />
-          <Copyable label="Message after they accept" text={draft.message} open={isSent ? null : profile} />
+          <Copyable label="Connection note" text={draft.note} hint={`${draft.note.length} of ${NOTE_LIMIT} characters`} open={isSent ? null : profile} quiet={quiet} />
+          <Copyable label="Message after they accept" text={draft.message} open={isSent ? null : profile} quiet={quiet || say(false, true)} />
         </>
       )}
 
       {!readOnly && !isSent && !editing && (
         <div className="flex flex-wrap gap-1">
-          <Button size="sm" onClick={() => setConfirming(true)} disabled={skipped}>
+          <Button size="sm" variant={say("primary", "secondary")} onClick={() => setConfirming(true)} disabled={skipped}>
             Mark sent on LinkedIn
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
@@ -214,7 +219,7 @@ export function LinkedInDraftCard({
           onConfirm={() => sent.mutate()}
           onClose={() => setConfirming(false)}
         >
-          Say so only after you pasted it into LinkedIn and sent it. The email to this lead then waits, so the person is not contacted twice at once; an email waiting for review is withdrawn. Release the hold on the lead when you want the email written again.
+          {say("Say so only after you pasted it into LinkedIn and sent it. The email to this lead then waits, so the person is not contacted twice at once; an email waiting for review is withdrawn. Release the hold on the lead when you want the email written again.", "Say so only after you pasted it into LinkedIn and sent it. The note to this company then waits, so the person is not contacted twice at once; a note waiting for you is withdrawn. Release the hold on the company's page when you want the note written again.")}
         </Confirm>
       )}
     </div>

@@ -36,6 +36,7 @@ from outbound.domain.enums import (
     PolicyStage,
     Provenance,
     UsageStep,
+    WorkspaceKind,
 )
 from outbound.domain.errors import InvalidInput
 from outbound.domain.names import read_profile_title, same_person, search_name, split_name
@@ -55,6 +56,7 @@ from outbound.metering.metered import call_scope
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import LlmClient, SearchProvider
 from outbound.services.journey import Journey, JourneyData, build_journey
+from outbound.services.voice import say_in as _say
 from outbound.stages.policy import policy_decision_for
 from outbound.stages.research.employment import Candidate, judge_people
 from outbound.stages.research.graph import search_people
@@ -225,6 +227,7 @@ class LeadService:
         bucket: Bucket | None = None,
         plan: str | None = None,
         plan_due: bool | None = None,
+        matching_roles: bool | None = None,
         sort: str = "newest",
         direction: str | None = None,
         limit: int = 50,
@@ -244,6 +247,7 @@ class LeadService:
                 bucket=bucket,
                 plan=plan,
                 plan_due=plan_due,
+                matching_roles=matching_roles,
                 sort=sort,
                 direction=direction,
                 limit=limit,
@@ -297,6 +301,12 @@ class LeadService:
             uow.commit()
             return plan
 
+    def workspace_kind(self) -> WorkspaceKind | None:
+        """Whether this workspace is a seller's or a job seeker's, for the words a text uses."""
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+            return workspace.kind if workspace else None
+
     def with_linkedin(self, company_ids: list[str]) -> set[str]:
         """Which of these leads have a LinkedIn message written or sent for someone there."""
         with self._uow(self._workspace_id) as uow:
@@ -339,6 +349,7 @@ class LeadService:
                     messages=messages,
                     events=uow.events.for_entities(entities),
                     calls=uow.calls.for_company(company_id),
+                    kind=workspace.kind if (workspace := uow.workspace()) else None,
                 )
             )
 
@@ -424,7 +435,13 @@ class LeadService:
         name = search_name(company.name or "") or company.name or company.domain
         site_text = str((company.research or {}).get("summary") or "")
         with call_scope(company_id=company_id):
-            people = search_people(self._search, name, company.domain, titles, site_text)
+            people = search_people(
+                self._search,
+                name,
+                company.domain,
+                titles,
+                site_text,
+            )
             # The same profile can come back from both searches: once each.
             people = list({p.linkedin_url or p.name.lower(): p for p in people}.values())
             open_ = [i for i, p in enumerate(people) if p.placement is Placement.UNSURE]
@@ -558,8 +575,13 @@ class LeadService:
             updated = company
         else:
             raise LeadError(
-                f"the lead is {company.status.value}: its email is past the search. "
-                "Use Write to this person instead."
+                _say(
+                    uow,
+                    f"the lead is {company.status.value}: its email is past the search. "
+                    "Use Write to this person instead.",
+                    f"the company is {company.status.value}: its address is past the search. "
+                    "Use Write to this person instead.",
+                )
             )
         uow.contacts.set_refresh_email(contact.id, True)
         return updated
@@ -570,7 +592,13 @@ class LeadService:
         with self._uow(self._workspace_id) as uow:
             company = uow.companies.get(company_id)
             if company.status is not CompanyStatus.FAILED or company.failed_stage is None:
-                raise LeadError(f"the lead is {company.status.value}, not failed")
+                raise LeadError(
+                    _say(
+                        uow,
+                        f"the lead is {company.status.value}, not failed",
+                        f"the company is {company.status.value}, not failed",
+                    )
+                )
             updated = uow.companies.transition(
                 company_id,
                 retry_status_for(company.failed_stage),
@@ -657,7 +685,13 @@ class LeadService:
         with self._uow(self._workspace_id) as uow:
             company = uow.companies.get(company_id)
             if company.status is not CompanyStatus.HELD or company.hold_reason is None:
-                raise LeadError(f"the lead is {company.status.value}, not held")
+                raise LeadError(
+                    _say(
+                        uow,
+                        f"the lead is {company.status.value}, not held",
+                        f"the company is {company.status.value}, not held",
+                    )
+                )
             if company.hold_reason in _POLICY_HOLDS:
                 self._refuse_if_nothing_changed(uow, company)
             target = resume_to or resume_status_for(company.hold_reason)
@@ -830,8 +864,14 @@ class LeadService:
             contact = uow.contacts.get(contact_id)
             if uow.messages.for_contact(contact_id):
                 raise LeadError(
-                    "An email has already been written to this person, so they stay on the lead."
-                    " Suppress them instead if they must not be contacted."
+                    _say(
+                        uow,
+                        "An email has already been written to this person, so they stay on the"
+                        " lead. Suppress them instead if they must not be contacted.",
+                        "A note has already been written to this person, so they stay on the"
+                        " company. Put them on your do-not-contact list instead if they must"
+                        " not be contacted.",
+                    )
                 )
             if not CONTACT.allows(contact.status, ContactStatus.NOT_HERE):
                 raise LeadError(f"this person is {contact.status.value}")
@@ -984,8 +1024,14 @@ class LeadService:
             uow.contacts.get(contact_id)  # NotFound unless the person is in this workspace
             if uow.messages.for_contact(contact_id):
                 raise LeadError(
-                    "An email has already been written to this person, so they stay on the lead."
-                    " Suppress them instead if they must not be contacted."
+                    _say(
+                        uow,
+                        "An email has already been written to this person, so they stay on the"
+                        " lead. Suppress them instead if they must not be contacted.",
+                        "A note has already been written to this person, so they stay on the"
+                        " company. Put them on your do-not-contact list instead if they must"
+                        " not be contacted.",
+                    )
                 )
             uow.erasure.delete_contact(contact_id, actor=actor)
             uow.commit()
@@ -1004,13 +1050,22 @@ class LeadService:
             company = uow.companies.get(company_id)
             contact = uow.contacts.get(contact_id)
             if contact.company_id != company_id:
-                raise LeadError("that person is not at this lead")
+                raise LeadError(
+                    _say(
+                        uow, "that person is not at this lead", "that person is not at this company"
+                    )
+                )
             if contact.status not in WORKABLE_CONTACT_STATUSES:
                 raise LeadError(f"that person is {contact.status.value} and cannot be written to")
             if company.status not in _RECIPIENT_CHANGEABLE:
                 raise LeadError(
-                    f"the lead is {company.status.value}: the person can only be changed before"
-                    " the email is in the mailbox"
+                    _say(
+                        uow,
+                        f"the lead is {company.status.value}: the person can only be changed"
+                        " before the email is in the mailbox",
+                        f"the company is {company.status.value}: the person can only be changed"
+                        " before the note is in the mailbox",
+                    )
                 )
             open_emails = [
                 m
@@ -1050,7 +1105,13 @@ class LeadService:
         with self._uow(self._workspace_id) as uow:
             company = uow.companies.get(company_id)
             if company.status in _AFTER_THE_MAILBOX:
-                raise LeadError(f"the lead is {company.status.value}: nothing is left to check")
+                raise LeadError(
+                    _say(
+                        uow,
+                        f"the lead is {company.status.value}: nothing is left to check",
+                        f"the company is {company.status.value}: nothing is left to check",
+                    )
+                )
             stopped_at = _stopped_by_policy_at(uow, company)
             order = list(PolicyStage)
             if stopped_at is not None and order.index(from_stage) > order.index(stopped_at):
@@ -1208,11 +1269,22 @@ class LeadService:
         with self._uow(self._workspace_id) as uow:
             company = uow.companies.get(company_id)
             if company.status is CompanyStatus.NEW:
-                raise LeadError("the lead has not been researched yet: the next run does it")
+                raise LeadError(
+                    _say(
+                        uow,
+                        "the lead has not been researched yet: the next run does it",
+                        "the company has not been researched yet: the next run does it",
+                    )
+                )
             if company.status in _AFTER_THE_MAILBOX:
                 raise LeadError(
-                    f"the lead is {company.status.value}: its email has already left, so it is"
-                    " not researched again"
+                    _say(
+                        uow,
+                        f"the lead is {company.status.value}: its email has already left, so it"
+                        " is not researched again",
+                        f"the company is {company.status.value}: its note has already left, so it"
+                        " is not researched again",
+                    )
                 )
             for message in uow.messages.for_company(company_id):
                 if message.state in (MessageState.GENERATED, MessageState.APPROVED):
@@ -1230,7 +1302,13 @@ class LeadService:
         with self._uow(self._workspace_id) as uow:
             company = uow.companies.get(company_id)
             if company.status is not CompanyStatus.DISQUALIFIED:
-                raise LeadError(f"the lead is {company.status.value}, not disqualified")
+                raise LeadError(
+                    _say(
+                        uow,
+                        f"the lead is {company.status.value}, not disqualified",
+                        f"the company is {company.status.value}, not disqualified",
+                    )
+                )
             return self._move(uow, company, CompanyStatus.QUALIFIED, actor, "operator override")
 
     def record_consent(

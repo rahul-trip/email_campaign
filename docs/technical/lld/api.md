@@ -136,6 +136,12 @@ Routers raise the remaining codes directly. The full list is in [API conventions
 - logs one `http_request` line with the route template (never the query string), status and duration;
 - uses DEBUG for successful requests to `/api/health`, `/api/status` and `/assets`, ERROR for 5xx, WARNING for 4xx, and INFO otherwise.
 
+### The public page
+
+`GET /p/{workspace_slug}/{token}` (`outbound/api/routers/proof.py`, `outbound/api/proof_html.py`) is the one page without a sign-in that shows a person's content. It is server-made HTML with no script, a style allowed by hash, and one `404` for every miss. `outbound/services/public_pages.py` finds the workspace by slug, then reads the token inside that workspace's own unit of work. The token is kept out of the request log.
+
+Its policy is `default-src 'none'`, the style by hash, and `font-src 'self'` for one file, `GET /fonts/outbound-page-serif.v1.woff2` (`outbound/api/static/`, SIL Open Font License, kept under the renamed family because a subset may not use the original's reserved name). Every other address under `/p` is the same 404 page. The web app's preview prints the same markup with `web3/src/components/proof-page.css`, made from the server's style by `scripts/proof_css.py` (a test fails when it is stale).
+
 ## Invariants
 
 - No tenant route reaches a service without the one `Permission` it declares, checked (`can()`) against the resolved `Principal`.

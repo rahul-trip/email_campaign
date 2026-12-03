@@ -26,9 +26,10 @@ from outbound.domain.entitlements import AccessLevel
 from outbound.domain.enums import PlatformRole, WorkspaceStatus
 from outbound.domain.permissions import READ, Permission, Principal, can
 from outbound.logging import bind, get_logger
-from outbound.providers.ports import LlmClient, SearchProvider
+from outbound.providers.ports import CodeHost, JobBoard, LlmClient, SearchProvider
 from outbound.providers.registry import build_oauth_apps
 from outbound.services.autodiscovery import AutoDiscovery
+from outbound.services.candidate import CandidateProfile
 from outbound.services.candidates import CandidateService
 from outbound.services.directory import LeadDirectory
 from outbound.services.engine import EngineService
@@ -37,6 +38,7 @@ from outbound.services.intake import IntakeService
 from outbound.services.leads import LeadService
 from outbound.services.linkedin import LinkedInService
 from outbound.services.mailboxes import MailboxService
+from outbound.services.open_roles import OpenRoles
 from outbound.services.people import PeopleSearch
 from outbound.services.privacy import PrivacyService
 from outbound.services.quota import QuotaService
@@ -73,12 +75,14 @@ class Services:
     mailboxes: MailboxService
     setup: SetupService
     drafts: SetupDrafts
+    seeker: CandidateProfile
     quota: QuotaService
     resume: ResumeService
     usage: UsageService
     directory: LeadDirectory
     discovery: AutoDiscovery
     engine: EngineService
+    open_roles: OpenRoles
 
 
 def build_services(
@@ -88,6 +92,8 @@ def build_services(
     search: SearchProvider | None = None,
     mailboxes: Mailboxes | None = None,
     writer: LlmClient | None = None,
+    code_host: CodeHost | None = None,
+    job_board: JobBoard | None = None,
     settings_service: SettingsService | None = None,
     actor: str = OPERATOR,
     read_only: bool = False,
@@ -102,7 +108,13 @@ def build_services(
         container=container,
         workspace_id=workspace_id,
         intake=intake,
-        review=ReviewService(uow, workspace_id, writer, actor=actor),
+        review=ReviewService(
+            uow,
+            workspace_id,
+            writer,
+            actor=actor,
+            public_base_url=container.settings.app_base_url,
+        ),
         leads=leads,
         linkedin=linkedin,
         people=PeopleSearch(leads, linkedin),
@@ -114,12 +126,14 @@ def build_services(
         privacy=PrivacyService(uow, workspace_id, mailboxes, actor=actor),
         setup=SetupService(uow, workspace_id),
         drafts=SetupDrafts(uow, workspace_id, search=search, llm=writer, actor=actor),
+        seeker=CandidateProfile(uow, workspace_id, search=search, code_host=code_host, actor=actor),
         quota=quota,
         resume=resume,
         usage=UsageService(uow, container.identity, workspace_id, quota, resume),
         directory=LeadDirectory(uow, workspace_id),
         discovery=AutoDiscovery(uow, workspace_id, RunService(uow, workspace_id)),
         engine=EngineService(uow, workspace_id),
+        open_roles=OpenRoles(uow, workspace_id, job_board),
         mailboxes=MailboxService(
             uow, container.identity, workspace_id,
             apps=build_oauth_apps(container.settings), base_url=container.settings.app_base_url,
@@ -151,7 +165,13 @@ class ServicesFactory:
     def for_tenant(
         self, workspace_id: str, *, actor: str = OPERATOR, read_only: bool = False
     ) -> Services:
-        from outbound.pipeline import mailboxes_for, meter_search, meter_writer
+        from outbound.pipeline import (
+            mailboxes_for,
+            meter_code_host,
+            meter_job_board,
+            meter_search,
+            meter_writer,
+        )
 
         container = self.container
         search, writer = self.live() if self.live else (self.search, self.writer)
@@ -161,6 +181,8 @@ class ServicesFactory:
             search=meter_search(container, workspace_id, search) if search else None,
             mailboxes=mailboxes_for(container, workspace_id),
             writer=meter_writer(container, workspace_id, writer) if writer else None,
+            code_host=meter_code_host(container, workspace_id),
+            job_board=meter_job_board(container, workspace_id),
             actor=actor,
             read_only=read_only,
         )

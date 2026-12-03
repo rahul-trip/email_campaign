@@ -14,7 +14,7 @@ function useEscape(onClose: () => void) {
 }
 
 /** Keeps keyboard focus inside an overlay and gives it back when it closes. */
-function useFocusTrap<T extends HTMLElement>() {
+export function useFocusTrap<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;

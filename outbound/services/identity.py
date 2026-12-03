@@ -39,6 +39,7 @@ from outbound.domain.enums import (
     NotificationKind,
     PlatformRole,
     UserStatus,
+    WorkspaceKind,
     WorkspaceStatus,
 )
 from outbound.domain.hashing import hash_value
@@ -782,26 +783,34 @@ class IdentityService:
     # ------------------------------------------------------------------ making or joining one
 
     def create_my_workspace(
-        self, current: CurrentUser, name: str, *, website: str = ""
+        self,
+        current: CurrentUser,
+        name: str,
+        *,
+        website: str = "",
+        kind: WorkspaceKind = WorkspaceKind.SELLER,
     ) -> Workspace:
         """Someone with an account makes a workspace and becomes its admin. Someone whose
         workspace was deleted asks the staff instead (``request_workspace``)."""
-        if not name.strip():
-            raise IdentityError(422, "name_required", "Give the company's name.")
+        _require_name(name, kind)
         if self.lost_a_workspace(current):
             raise IdentityError(
                 403, "ask_platform",
                 "Your workspace was deleted. Ask the platform team for a new one.",
             )  # fmt: skip
-        return self._start_workspace(current.user.id, name, website=website, by=current.user.id)
+        return self._start_workspace(
+            current.user.id, name, website=website, by=current.user.id, kind=kind
+        )
 
-    def _start_workspace(self, user_id: str, name: str, *, website: str, by: str) -> Workspace:
-        created = create_workspace(self._uow, self._platform, name, website=website)
+    def _start_workspace(
+        self, user_id: str, name: str, *, website: str, by: str, kind: WorkspaceKind
+    ) -> Workspace:
+        created = create_workspace(self._uow, self._platform, name, website=website, kind=kind)
         with self._identity() as ids:
             ids.memberships.add(created.id, user_id, MembershipRole.ADMIN)
             ids.audit.record(
                 "workspace_created", actor_user_id=by, workspace_id=created.id,
-                target_type="workspace", target_id=created.id, data={"name": name},
+                target_type="workspace", target_id=created.id, data=_created_data(name, kind),
             )  # fmt: skip
             ids.commit()
         return created
@@ -849,14 +858,19 @@ class IdentityService:
         return None
 
     def approve_workspace_request(
-        self, user_id: str, name: str, *, by: str, website: str = ""
+        self,
+        user_id: str,
+        name: str,
+        *,
+        by: str,
+        website: str = "",
+        kind: WorkspaceKind = WorkspaceKind.SELLER,
     ) -> Workspace:
         """A platform admin gives the person a new workspace, with them as its admin."""
-        if not name.strip():
-            raise IdentityError(422, "name_required", "Give the company's name.")
+        _require_name(name, kind)
         with self._identity() as ids:
             user = ids.users.get(user_id)
-        created = self._start_workspace(user_id, name, website=website, by=by)
+        created = self._start_workspace(user_id, name, website=website, by=by, kind=kind)
         with self._identity() as ids:
             ids.audit.record(
                 "workspace_request_approved", actor_user_id=by, workspace_id=created.id,
@@ -1004,16 +1018,21 @@ class IdentityService:
         return found
 
     def create_customer(
-        self, name: str, admin_email: str, *, by: str, website: str = ""
+        self,
+        name: str,
+        admin_email: str,
+        *,
+        by: str,
+        website: str = "",
+        kind: WorkspaceKind = WorkspaceKind.SELLER,
     ) -> tuple[Workspace, AuthToken]:
         """A platform admin creates a customer's workspace and invites its first admin."""
-        if not name.strip():
-            raise IdentityError(422, "name_required", "Give the company's name.")
-        created = create_workspace(self._uow, self._platform, name, website=website)
+        _require_name(name, kind)
+        created = create_workspace(self._uow, self._platform, name, website=website, kind=kind)
         with self._identity() as ids:
             ids.audit.record(
                 "customer_created", actor_user_id=by, workspace_id=created.id,
-                target_type="workspace", target_id=created.id, data={"name": name},
+                target_type="workspace", target_id=created.id, data=_created_data(name, kind),
             )  # fmt: skip
             ids.commit()
         return created, self.invite(created.id, admin_email, MembershipRole.ADMIN, by=by)
@@ -1026,6 +1045,20 @@ class IdentityService:
             raise IdentityError(
                 502, "email_failed", "The email could not be sent. Try again."
             ) from None
+
+
+def _require_name(name: str, kind: WorkspaceKind) -> None:
+    if not name.strip():
+        who = "your" if kind is WorkspaceKind.JOB_SEEKER else "the company's"
+        raise IdentityError(422, "name_required", f"Give {who} name.")
+
+
+def _created_data(name: str, kind: WorkspaceKind) -> dict[str, Any]:
+    """The audit data of a new workspace; the kind is recorded only for a job seeker, so a
+    seller's record is what it always was."""
+    if kind is WorkspaceKind.JOB_SEEKER:
+        return {"name": name, "kind": kind.value}
+    return {"name": name}
 
 
 def _invited(token: AuthToken) -> tuple[str, MembershipRole]:

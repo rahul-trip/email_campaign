@@ -43,6 +43,8 @@ DEFAULT_PRICES: dict[str, int | None] = {
     "companies_house:lookup": 0,  # free, rate-limited
     "yc_directory:find": 0,  # the public yc-oss mirror: free, filtered locally
     "techeu:find": 0,  # Tech.eu Funding Explorer: free, no key, rate-limited per IP
+    "github:profile": 0,  # the public REST API: free, rate-limited (an optional token raises it)
+    "job_boards:postings": 0,  # Ashby, Greenhouse and Lever public feeds: free, no key
     "companies_house:find": 0,  # advanced search: free, rate-limited
     # Best guess, 2026-12-02: one search with page text is about $0.03; lookalike requests
     # cost extra and are not counted here.

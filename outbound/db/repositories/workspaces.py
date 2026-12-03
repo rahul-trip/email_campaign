@@ -26,6 +26,7 @@ from outbound.domain.enums import (
     EngineStop,
     MailboxGateway,
     MailboxStatus,
+    WorkspaceKind,
     WorkspaceStatus,
 )
 from outbound.domain.ids import new_id
@@ -47,6 +48,7 @@ class WorkspaceRepository:
         settings: dict[str, Any],
         *,
         slug: str | None = None,
+        kind: WorkspaceKind = WorkspaceKind.SELLER,
     ) -> Workspace:
         """A new workspace. Its slug comes from the name unless given, made unique."""
         taken = set(self._session.scalars(select(WorkspaceRow.slug)))
@@ -62,6 +64,7 @@ class WorkspaceRepository:
             join_code=code,
             sender_profile=sender_profile,
             settings=settings,
+            kind=kind,
         )
         self._session.add(row)
         self._session.flush()

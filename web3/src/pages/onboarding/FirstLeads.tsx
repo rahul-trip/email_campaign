@@ -10,7 +10,8 @@ import { PHASE_LABEL, discoveryLine, totalsOf } from "../../lib/runs";
 import { candidateVerdict, describe } from "../../lib/status";
 import { useUsage } from "../../lib/usage";
 
-export function FirstLeads({ onNext }: { onNext: () => void }) {
+/** The first search: start it, watch it, and see what each company it found was judged to be. Both kinds of workspace use it; with `showLast` the newest search is still shown after the page is opened again. */
+export function useFirstSearch({ showLast = false } = {}) {
   const queryClient = useQueryClient();
   const usage = useUsage();
   const [startedId, setStartedId] = useState<string | null>(null);
@@ -21,7 +22,7 @@ export function FirstLeads({ onNext }: { onNext: () => void }) {
   });
   const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")) });
   const working = runs.data?.find((r) => r.status === "queued" || r.status === "running");
-  const run = runs.data?.find((r) => r.id === startedId) ?? working;
+  const run = runs.data?.find((r) => r.id === startedId) ?? working ?? (showLast ? runs.data?.find((r) => r.params?.mode === "discovery") : undefined);
   const start = useMutation({
     mutationFn: () => ok(client.POST("/api/runs", { body: { mode: "discovery", discover: 10 } })),
     onSuccess: (made) => {
@@ -45,7 +46,11 @@ export function FirstLeads({ onNext }: { onNext: () => void }) {
   const line = totals ? discoveryLine(totals) : null;
   const finished = run && run.status !== "queued" && run.status !== "running";
   const waitingOn = auto.data && (auto.data.reason === null || auto.data.reason === "not_yet");
+  return { startedId, auto, working, run, start, live, companies, added, noCredit, totals, line, finished, waitingOn };
+}
 
+export function FirstLeads({ onNext }: { onNext: () => void }) {
+  const { startedId, auto, working, run, start, live, companies, added, noCredit, totals, line, finished, waitingOn } = useFirstSearch();
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">

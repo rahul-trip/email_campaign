@@ -40,6 +40,7 @@ from outbound.domain.enums import (
     EngineStop,
     PlatformRole,
     UserStatus,
+    WorkspaceKind,
     WorkspaceStatus,
 )
 from outbound.domain.errors import InvalidInput
@@ -279,6 +280,7 @@ class AdminService:
         search: str = "",
         plan: str | None = None,
         access: str | None = None,
+        kind: WorkspaceKind | None = None,
         near_limit: bool = False,
         waiting: bool = False,
         mailbox_problem: bool = False,
@@ -297,6 +299,8 @@ class AdminService:
             rows = [r for r in rows if r.plan.code == plan]
         if access:
             rows = [r for r in rows if r.quota.access.value == access]
+        if kind:
+            rows = [r for r in rows if r.workspace.kind == kind]
         if near_limit:
             rows = [r for r in rows if r.near_limit]
         if waiting:

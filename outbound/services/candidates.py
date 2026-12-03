@@ -11,11 +11,20 @@ from __future__ import annotations
 
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
+from outbound.domain.discovery import sources_found_in
 from outbound.domain.domains import registrable_domain
 from outbound.domain.entities import Company, DiscoveryCandidate
-from outbound.domain.enums import CandidateVerdict, CompanySource, ImportRowStatus, ImportSource
+from outbound.domain.enums import (
+    CandidateVerdict,
+    CompanySource,
+    ImportRowStatus,
+    ImportSource,
+    WorkspaceKind,
+)
 from outbound.domain.errors import InvalidInput
+from outbound.domain.words import say
 from outbound.services.intake import IntakeService
+from outbound.services.voice import kind_in
 
 
 class CandidateService:
@@ -47,13 +56,26 @@ class CandidateService:
     def promote(self, candidate_id: str, domain: str | None = None) -> DiscoveryCandidate:
         with self._uow(self._workspace_id) as uow:
             candidate = uow.candidates.get(candidate_id)
+            kind = kind_in(uow)
         if candidate.verdict is CandidateVerdict.ACCEPTED:
-            raise InvalidInput(f"{candidate.name} is a lead already.")
+            raise InvalidInput(
+                say(
+                    kind,
+                    f"{candidate.name} is a lead already.",
+                    f"{candidate.name} is added already.",
+                )
+            )
         website = registrable_domain(domain) if domain else candidate.domain
         if not website:
-            raise InvalidInput(f"Give {candidate.name}'s website to add it as a lead.")
+            raise InvalidInput(
+                say(
+                    kind,
+                    f"Give {candidate.name}'s website to add it as a lead.",
+                    f"Give {candidate.name}'s website to add it to your companies.",
+                )
+            )
         report = self._intake.run(
-            [{"website": website, "company": candidate.name, "notes": _note(candidate)}],
+            [{"website": website, "company": candidate.name, "notes": _note(candidate, kind)}],
             source=ImportSource.UI,
             company_source=CompanySource.MANUAL,
             campaign_id=candidate.campaign_id,
@@ -75,7 +97,9 @@ class CandidateService:
         return promoted
 
 
-def _note(candidate: DiscoveryCandidate) -> str:
-    sources = ", ".join(candidate.sources) or "discovery"
+def _note(candidate: DiscoveryCandidate, kind: WorkspaceKind | None = None) -> str:
     found = " | ".join(p for p in (candidate.evidence, *candidate.source_urls[:2]) if p)
+    if kind is WorkspaceKind.JOB_SEEKER:
+        return f"Found in {sources_found_in(candidate.sources)}, added by you: {found}"[:1_000]
+    sources = ", ".join(candidate.sources) or "discovery"
     return f"Found by discovery ({sources}), added by hand: {found}"[:1_000]

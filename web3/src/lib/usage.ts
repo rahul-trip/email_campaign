@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { client, ok, type Schemas } from "../api/client";
+import type { Kind } from "./words";
 
 export type Usage = Schemas["UsageOut"];
 
@@ -16,6 +17,9 @@ export const STEP_LABEL: Record<string, string> = {
   deliver: "Drafts saved to the mailbox",
   rewrite: "Rewrites and changes",
 };
+
+const SEEKER_STEP: Record<string, string> = { discovery: "Companies found by search", manual: "Companies you add", email: "Finding work addresses", copy: "Writing the note" };
+export const stepLabel = (step: string, kind?: Kind): string => (kind === "job_seeker" ? SEEKER_STEP[step] : undefined) ?? STEP_LABEL[step] ?? step;
 
 export const waitingTotal = (usage?: Usage) => (usage ? Object.values(usage.waiting_leads).reduce((a, b) => a + b, 0) + usage.waiting_rows : 0);
 

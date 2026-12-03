@@ -26,8 +26,9 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from outbound.domain.entities import Contact, ContactEmail
-from outbound.domain.enums import EmailStatus, Provenance
+from outbound.domain.enums import EmailStatus, Provenance, WorkspaceKind
 from outbound.domain.policies import is_sendable
+from outbound.domain.words import say
 from outbound.logging import get_logger
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import (
@@ -104,6 +105,8 @@ class Target:
     # True for an address that must never be contacted (the do-not-contact list). Checked
     # before an address is verified, so no money is spent on it and it is never chosen.
     is_blocked: Callable[[str], bool] = lambda address: False
+    # The workspace's kind, for the words of what the person reads (a company page, not a lead's).
+    kind: WorkspaceKind | None = None
 
 
 class Waterfall:
@@ -137,7 +140,8 @@ class Waterfall:
         if not (first and last):
             outcome.problems.append(
                 f"{contact.full_name or 'a contact'} has no first and last name"
-                " (edit the person on the lead page, or give their work email)"
+                f" (edit the person on the {say(target.kind, 'lead', 'company')} page, or give"
+                " their work email)"
             )
             return outcome
 

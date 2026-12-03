@@ -17,6 +17,7 @@ from outbound.domain.actors import SYSTEM
 from outbound.domain.entities import ContactEmail
 from outbound.domain.enums import CompanyStatus, EmailStatus, HoldReason
 from outbound.domain.state_machines import resume_status_for
+from outbound.domain.words import say
 from outbound.logging import get_logger
 from outbound.providers.ports import (
     CatchAllResolver,
@@ -108,6 +109,7 @@ class CatchAllPoller:
                 )
                 uow.commit()
                 return False
+            workspace = uow.workspace()
             target = (
                 resume_status_for(HoldReason.CATCH_ALL_RESOLVING) or CompanyStatus.CONTACTS_FOUND
             )
@@ -115,7 +117,15 @@ class CatchAllPoller:
                 company_id,
                 target,
                 expected_version=company.row_version,
-                reason="catch-all answer received" if settled else "nothing pending; resuming",
+                reason=(
+                    say(
+                        workspace.kind if workspace else None,
+                        "catch-all answer received",
+                        "answer received about the address",
+                    )
+                    if settled
+                    else "nothing pending; resuming"
+                ),
                 next_action_at=None,
             )
             uow.commit()

@@ -23,7 +23,9 @@ from outbound.domain.enums import (
     PolicyRule,
     PolicyStage,
     Provenance,
+    WorkspaceKind,
 )
+from outbound.domain.words import say
 
 UNKNOWN_COUNTRY = "ZZ"
 
@@ -220,6 +222,7 @@ def check_send(
     policy_decision: PolicyDecision,
     safe_to_send_only: bool = True,
     verification_skipped: bool = False,
+    kind: WorkspaceKind | None = None,
 ) -> SendVerdict:
     """All four conditions of the safe-to-send rule; every failing reason is reported."""
     reasons: list[str] = []
@@ -230,9 +233,11 @@ def check_send(
     ):
         reasons.append(f"email status is {email_status.value}")
     if email_suppressed:
-        reasons.append("email address is suppressed")
+        reasons.append(
+            say(kind, "email address is suppressed", "address is on your do-not-contact list")
+        )
     if domain_suppressed:
-        reasons.append("domain is suppressed")
+        reasons.append(say(kind, "domain is suppressed", "company is on your do-not-contact list"))
     if policy_decision.outcome is not PolicyOutcome.ALLOW:
         reasons.append(f"country policy: {policy_decision.outcome.value}")
     if contact_status not in WORKABLE_CONTACT_STATUSES:

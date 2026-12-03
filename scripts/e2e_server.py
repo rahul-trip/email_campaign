@@ -19,12 +19,14 @@ import tempfile
 import threading
 from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import cast
 
 import uvicorn
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import SecretStr
 
+from outbound import pipeline as pipelines
 from outbound.api.app import WEB_DIST, create_app
 from outbound.api.deps import ServicesFactory
 from outbound.bootstrap import container_for
@@ -37,6 +39,7 @@ from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import CountryRulesOverride, PlatformRole
 from outbound.pipeline import assemble
 from outbound.providers.adapters.transactional_email import LogEmail
+from outbound.providers.ports import CodeHost, JobBoard
 from outbound.services.activity_notices import ActivityNotifier
 from outbound.services.seed import seed_defaults
 from outbound.worker import Worker, workspace_names
@@ -85,11 +88,18 @@ def build() -> tuple[FastAPI, Worker]:
         _env_file=None,
         database_url=url,
         secrets_keys=SecretStr(json.dumps({"1": new_key()})),  # a throwaway key for this run
-        app_base_url=f"http://127.0.0.1:{PORT}",  # links, the MCP address and the OAuth issuer
+        # links, the MCP address and the OAuth issuer; E2E_BASE_URL (an https address, say, for a
+        # job seeker's proof page, which only has one under https) replaces the local default
+        app_base_url=os.environ.get("E2E_BASE_URL") or f"http://127.0.0.1:{PORT}",
     )
     container = container_for(settings, engine)
     world = World()
-    pipeline = assemble(container, workspace.id, world.providers())
+
+    def fake_code_host(settings: Settings) -> CodeHost:
+        return cast(CodeHost, world.github)  # GitHub is a fake: no network
+
+    pipelines.code_host = fake_code_host
+    pipelines.job_board = lambda: cast(JobBoard, world.job_board)  # the job boards are fakes
     web_dist = Path(os.environ["E2E_WEB_DIST"]) if os.environ.get("E2E_WEB_DIST") else WEB_DIST
     outbox = LogEmail()
     # Like a real run: services are built per request for whichever workspace is asked for, so a
@@ -106,7 +116,14 @@ def build() -> tuple[FastAPI, Worker]:
     app.state.identity.add_user(E2E_EMAIL, E2E_PASSWORD, name="Sam", workspace_id=workspace.id)
     app.state.identity.add_user(E2E_STAFF, E2E_PASSWORD, platform_role=PlatformRole.SUPERADMIN)
     notifier = ActivityNotifier(container.uow, container.identity, workspace_names(container))
-    return app, Worker(container, lambda _ws: pipeline, tick_every=None, notifier=notifier)
+    # As in production, a run is carried out by the pipeline of the workspace it belongs to (a
+    # workspace made during a test has its own rows), all of them on the same fake world.
+    return app, Worker(
+        container,
+        lambda workspace_id: assemble(container, workspace_id, world.providers()),
+        tick_every=None,
+        notifier=notifier,
+    )
 
 
 def _serve_outbox(app: FastAPI, outbox: LogEmail) -> None:

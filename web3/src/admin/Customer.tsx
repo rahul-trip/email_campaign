@@ -7,6 +7,7 @@ import { ApiProblem, client, ok, type Schemas } from "../api/client";
 import { useMe } from "../app/session";
 import { Button, Callout, Card, Checkbox, Confirm, Dialog, Field, Input, Menu, PageHeader, Problem, QueryState, Segmented, Select, Stat, Table, Tabs, Td, Textarea, Th } from "../ui/compat";
 import { ago, credits, usd, wholeCredits } from "../lib/format";
+import { KIND_NAME } from "../lib/words";
 import { AccessPill, Pill, UseBar, When, stepName } from "./bits";
 import { A, useId } from "./nav";
 
@@ -80,6 +81,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
         }
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
+            <Pill tone="muted">{KIND_NAME[row.kind ?? "seller"]}</Pill>
             <Pill tone="muted">{row.plan_name}</Pill>
             <AccessPill row={row} />
             {row.engine_stop && <Pill tone="attention">{row.engine_stop === "platform" ? "Automatic work stopped by staff" : "Automatic work stopped by the customer"}</Pill>}

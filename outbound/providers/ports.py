@@ -19,6 +19,8 @@ from typing import Protocol
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from outbound.domain.job_boards import BoardRef
+
 
 class _Model(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -178,6 +180,9 @@ class SourceQuery(_Model):
     # Websites already known (leads, earlier candidates): a source leaves them out before it
     # applies its limit, so each run brings companies not seen before.
     exclude_domains: tuple[str, ...] = ()
+    # Only companies the source says are hiring (a job seeker's discovery). Left out of the
+    # metered request while off, so a seller's cached queries still match.
+    hiring_only: bool = False
 
 
 class CompanyMention(_Model):
@@ -202,6 +207,61 @@ class LeadSource(Protocol):
 
     def find(self, query: SourceQuery, *, limit: int) -> list[CompanyMention]:
         """Companies matching the query, best first, at most ``limit``."""
+        ...
+
+
+# --------------------------------------------------------------------------- code host
+
+
+class CodeRepo(_Model):
+    name: str
+    description: str = ""
+    language: str = ""
+    stars: int = 0
+    pushed_at: AwareDatetime | None = None
+    url: str = ""
+
+
+class CodeProfile(_Model):
+    """A person's public profile on a code host and their most recently pushed own repositories."""
+
+    username: str
+    created_at: AwareDatetime | None = None
+    public_repos: int = 0
+    bio: str = ""
+    blog: str = ""
+    repos: tuple[CodeRepo, ...] = ()
+
+
+class CodeHost(Protocol):
+    name: str
+
+    def profile(self, username: str) -> CodeProfile | None:
+        """The public profile and up to 30 recently pushed non-fork repositories, or ``None``
+        when there is no such user."""
+        ...
+
+
+# --------------------------------------------------------------------------- job board
+
+
+class JobPosting(_Model):
+    """One open role as a public job board lists it (title and where, never the posting text)."""
+
+    title: str
+    place: str = ""
+    remote: str = "unknown"  # "yes", "no" or "unknown"
+    team: str = ""
+    published: str = ""  # YYYY-MM-DD, or empty
+    url: str = ""
+
+
+class JobBoard(Protocol):
+    name: str
+
+    def postings(self, board: BoardRef) -> list[JobPosting]:
+        """The board's listed open roles (at most a thousand). A board that does not exist or
+        cannot be read is a ``ProviderError``; a board with no open roles is an empty list."""
         ...
 
 

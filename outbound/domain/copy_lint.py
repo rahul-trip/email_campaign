@@ -12,6 +12,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from outbound.domain.enums import WorkspaceKind
+
 # Phrases that mark a message as written by a model (or by a mass mailer). Matched anywhere,
 # lower case, so "synerg" catches synergy and synergies, "seamless" catches seamlessly.
 BANNED_PHRASES = (
@@ -58,6 +60,17 @@ BANNED_PHRASES = (
     "tapestry",
 )
 
+# What a job seeker's note must not say, besides the phrases above (a note from a person to a
+# person who hires; none of the seller's rules is weakened by these).
+JOB_SEEKER_PHRASES = (
+    "passionate about",
+    "perfect fit",
+    "dream company",
+    "attached my resume",
+    "attached my cv",
+    "quick question",
+)
+
 
 @dataclass(frozen=True)
 class LintRules:
@@ -70,10 +83,29 @@ class LintRules:
     questions: tuple[int, int] = (1, 2)
     max_dashes: int = 1  # em dashes; a person uses one now and then, a model uses many
     banned_phrases: tuple[str, ...] = BANNED_PHRASES
+    # The one address a job seeker's note may carry (its proof-of-work page): exempt from the
+    # no-link rule and not counted as words. Any other address is still flagged.
+    allowed_url: str | None = None
+    # A job seeker's first note must say that a role is wanted (see ``_WANTS_A_ROLE``).
+    says_role_wanted: bool = False
+    # What the message is called in the issues: a job seeker writes a note, not an email.
+    noun: str = "email"
 
     @classmethod
-    def with_length(cls, low: int, high: int) -> LintRules:
-        """The default rules with the workspace's first-email length."""
+    def with_length(
+        cls, low: int, high: int, kind: WorkspaceKind = WorkspaceKind.SELLER
+    ) -> LintRules:
+        """The default rules with the workspace's first-email length; a job seeker's also
+        refuse the extra phrases of ``JOB_SEEKER_PHRASES``."""
+        if kind is WorkspaceKind.JOB_SEEKER:
+            return cls(
+                first_touch_words=(low, high),
+                questions=(1, 1),  # the note asks exactly one thing
+                noun="note",
+                says_role_wanted=True,
+                banned_phrases=BANNED_PHRASES
+                + tuple(p for p in JOB_SEEKER_PHRASES if p not in BANNED_PHRASES),
+            )
         return cls(first_touch_words=(low, high))
 
 
@@ -109,6 +141,13 @@ class LintReport:
 _BULLET = re.compile(r"^\s*(?:[•\u2022\-*\u2013]|\d+[.)])\s+\S", re.MULTILINE)
 _EMAIL_ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _URL = re.compile(r"https?://|www\.|\b[a-z0-9-]+\.(?:com|io|co|net|org|ai|uk|de)/", re.IGNORECASE)
+# Any plain way of saying a role is wanted or asking about one. Loose on purpose: it only catches
+# a note that never mentions work at all; the critic judges the rest.
+_WANTS_A_ROLE = re.compile(
+    r"\b(?:looking (?:for|at|to)|open to|hiring|hire|roles?|positions?|openings?|join|"
+    r"vacanc\w+|work(?:ing)? (?:on|as|with))\b",
+    re.IGNORECASE,
+)
 _WORDS = re.compile(r"[A-Za-z0-9][A-Za-z0-9'\u2019-]*")
 
 
@@ -158,13 +197,17 @@ def lint(
         if core is not None
         else (body.replace(footer, "").strip() if footer else body.strip())
     )
+    if rules.allowed_url:
+        main = main.replace(rules.allowed_url, " ")
     issues: list[LintIssue] = []
 
     low, high = rules.first_touch_words if step == 0 else rules.follow_up_words
     words = count_words(main)
     if not low <= words <= high:
         issues.append(
-            LintIssue("length", f"The email is {words} words; it must be {low} to {high} words.")
+            LintIssue(
+                "length", f"The {rules.noun} is {words} words; it must be {low} to {high} words."
+            )
         )
 
     subject_words = count_words(subject)
@@ -193,8 +236,17 @@ def lint(
         issues.append(
             LintIssue(
                 "call_to_action",
-                f"The email has {questions} question marks; it needs {low_q} to {high_q}, with"
-                " a clear ask at the end.",
+                f"The {rules.noun} has {questions} question marks; it needs {low_q} to {high_q},"
+                " with a clear ask at the end.",
+            )
+        )
+
+    if step == 0 and rules.says_role_wanted and not _WANTS_A_ROLE.search(main):
+        issues.append(
+            LintIssue(
+                "role_wanted",
+                f"The {rules.noun} must say plainly that the sender is looking for a role, and"
+                " which kind, before the question.",
             )
         )
 
@@ -212,7 +264,7 @@ def lint(
         )
 
     if step == 0 and _URL.search(main):
-        issues.append(LintIssue("links", "The first email must not contain a link."))
+        issues.append(LintIssue("links", f"The first {rules.noun} must not contain a link."))
 
     if _EMAIL_ADDRESS.search(main):
         issues.append(

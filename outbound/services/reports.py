@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from outbound.db.repositories.reports import DayRow, LeadSummary
@@ -18,6 +18,7 @@ from outbound.domain.discovery import (
     SourceYield,
     plan_sources,
     share,
+    with_india,
 )
 from outbound.domain.enums import (
     CallOutcome,
@@ -26,6 +27,7 @@ from outbound.domain.enums import (
     FailureKind,
     HoldReason,
     MessageState,
+    WorkspaceKind,
 )
 from outbound.domain.outcomes import Bucket
 
@@ -295,8 +297,12 @@ class ReportService:
         with self._uow(self._workspace_id) as uow:
             campaign = uow.campaigns.active()
             yields = uow.candidates.source_yield(since=utcnow() - timedelta(days=YIELD_DAYS))
+            workspace = uow.workspace()
         brief = Brief.from_json(campaign.icp_brief) if campaign else Brief()
-        order = plan_sources(brief, available=SOURCE_ORDER, yields=yields)
+        kind = workspace.kind if workspace else WorkspaceKind.SELLER
+        if kind is WorkspaceKind.JOB_SEEKER:
+            brief = replace(brief, regions=with_india(brief.regions))
+        order = plan_sources(brief, available=SOURCE_ORDER, yields=yields, kind=kind)
         planned = [
             PlannedSource(name, True, None, round(share(name, yields), 2), yields.get(name))
             for name in order

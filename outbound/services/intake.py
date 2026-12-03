@@ -44,6 +44,7 @@ from outbound.domain.enums import (
     NoteSource,
     Provenance,
     UsageStep,
+    WorkspaceKind,
 )
 from outbound.domain.errors import InvalidInput
 from outbound.domain.names import (
@@ -57,6 +58,7 @@ from outbound.logging import get_logger
 from outbound.metering.quota import quota_in
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import SearchHit, SearchProvider
+from outbound.services.voice import say_in
 
 log = get_logger(__name__)
 
@@ -387,6 +389,8 @@ class IntakeService:
             credits = _Credits(uow)
             if campaign_id:
                 uow.campaigns.get(campaign_id)  # NotFound unless it is one of ours
+            else:
+                campaign_id = _seeker_default_campaign(uow)
             batch_id = uow.imports.create_batch(
                 source, actor, campaign_id=campaign_id, filename=filename
             )
@@ -580,10 +584,22 @@ class IntakeService:
                 ImportRowStatus.REJECTED, domain, reason=f"{domain} is a platform, not a company"
             )
         if uow.suppressions.is_domain_suppressed(domain):
-            return _Decision(ImportRowStatus.REJECTED, domain, reason="domain is suppressed")
+            return _Decision(
+                ImportRowStatus.REJECTED,
+                domain,
+                reason=say_in(
+                    uow, "domain is suppressed", "company is on your do-not-contact list"
+                ),
+            )
         email = target.email.lower()
         if email and uow.suppressions.is_email_suppressed(email):
-            return _Decision(ImportRowStatus.REJECTED, domain, reason="email address is suppressed")
+            return _Decision(
+                ImportRowStatus.REJECTED,
+                domain,
+                reason=say_in(
+                    uow, "email address is suppressed", "address is on your do-not-contact list"
+                ),
+            )
 
         confidence = resolution.confidence
         if not confirmed and confidence is not None and confidence < CONFIDENCE_THRESHOLD:
@@ -735,3 +751,14 @@ class IntakeService:
 
 def _version(uow: UnitOfWork, company_id: str) -> int:
     return uow.companies.get(company_id).row_version
+
+
+def _seeker_default_campaign(uow: UnitOfWork) -> str | None:
+    """A job seeker's entry that names no campaign joins the workspace's one active campaign, so
+    it is judged against that brief and its target titles are searched. Sellers and a workspace
+    with no active campaign keep no campaign. A merge never changes an existing lead's campaign."""
+    workspace = uow.workspace()
+    if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
+        return None
+    active = uow.campaigns.active()
+    return active.id if active else None

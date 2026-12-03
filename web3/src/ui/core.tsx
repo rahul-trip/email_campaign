@@ -24,7 +24,7 @@ const VARIANT: Record<Variant, string> = {
 const SIZE: Record<Size, string> = {
   sm: "h-8 gap-1.5 rounded-lg px-3 text-small",
   md: "h-10 gap-2 rounded-[var(--radius-control)] px-4 text-body",
-  lg: "h-12 gap-2 rounded-xl px-6 text-[1rem]",
+  lg: "h-12 gap-2 rounded-xl px-6 text-[1rem] seeker:h-10 seeker:px-4",
 };
 
 export const buttonClass = (variant: Variant = "primary", size: Size = "md", className?: string) =>
@@ -83,11 +83,11 @@ export function Dot({ tone, pulse }: { tone: Family; pulse?: boolean }) {
 
 export function PageHeader({ title, subtitle, actions, eyebrow }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <header className="mb-8 seeker:mb-4 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {eyebrow && <div className="mb-1 text-label font-semibold tracking-wide text-muted uppercase">{eyebrow}</div>}
         <h1 className="text-[1.75rem] leading-9 font-semibold tracking-tight text-ink">{title}</h1>
-        {subtitle && <p className="mt-1.5 max-w-[65ch] text-body text-muted">{subtitle}</p>}
+        {subtitle && <p className="mt-1.5 max-w-[65ch] text-body text-muted seeker:mt-0.5 seeker:text-small">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>

@@ -1,13 +1,16 @@
 /** AI-credit and run charts shared by Reports and Runs (from web2's dashboard). */
+import { serviceName } from "../lib/status";
 import { cx } from "../lib/cx";
 import { credits } from "../lib/format";
+import { useSay } from "../lib/words";
 
 export function BudgetMeter({ spent, ceiling }: { spent: number; ceiling: number }) {
+  const say = useSay();
   const used = Math.min(100, Math.round((spent / ceiling) * 100));
   return (
     <div className="col-span-2">
       <div className="mb-1 flex justify-between tnum text-label text-muted">
-        <span>Average per lead against the budget</span>
+        <span>{say("Average per lead against the budget", "Average per company against the budget")}</span>
         <span className={cx("font-semibold", used > 90 ? "text-error" : used > 70 ? "text-attention" : "text-good")}>{used}% used</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-surface-3" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={used} aria-label="Budget used">
@@ -18,8 +21,9 @@ export function BudgetMeter({ spent, ceiling }: { spent: number; ceiling: number
 }
 
 export function ProviderBars({ byProvider, calls, total }: { byProvider: Record<string, number>; calls: Record<string, number>; total: number }) {
+  const say = useSay();
   const rows = Object.keys({ ...calls, ...byProvider }).sort((a, b) => (byProvider[b] ?? 0) - (byProvider[a] ?? 0) || (calls[b] ?? 0) - (calls[a] ?? 0));
-  if (rows.length === 0) return <p className="text-small text-muted">No vendor calls recorded yet.</p>;
+  if (rows.length === 0) return <p className="text-small text-muted">{say("No vendor calls recorded yet.", "No service was used yet.")}</p>;
   return (
     <ul className="space-y-2">
       {rows.map((vendor) => {
@@ -28,7 +32,7 @@ export function ProviderBars({ byProvider, calls, total }: { byProvider: Record<
         return (
           <li key={vendor}>
             <div className="flex items-center justify-between gap-2 tnum text-small">
-              <span className="font-medium">{vendor}</span>
+              <span className="font-medium">{say(vendor, serviceName(vendor))}</span>
               <span className="text-muted">
                 {calls[vendor] ?? 0} calls · {credits(micro)} {total > 0 && `(${share}%)`}
               </span>

@@ -74,6 +74,7 @@ Three roles, three URLs — see [tenancy and isolation](../lld/tenancy-and-isola
 | `SCRUBBY_BASE_URL` | str | `https://api.scrubby.io` | | D | Optional; Scrubby's documented address |
 | `COMPANIES_HOUSE_API_KEY` | str | — | yes | D | Optional: UK incorporation checks, and UK companies by industry code for discovery |
 | `EXA_API_KEY` | str | — | yes | D | Optional: Exa company search and lookalikes for discovery ([exa](../integrations/exa.md)) |
+| `GITHUB_TOKEN` | str | — | yes | D | Optional: raises GitHub's hourly limit when job seekers add accounts ([github](../integrations/github.md)) |
 | `FINDER_CHAIN` | comma list | `hunter,icypeas` | | D | Finders, in order (provisional) |
 | `VERIFIER` | str | `myemailverifier` | | D | The verifier asked first; every other verifier with a key is a backup (PLAN decision 36) |
 | `CATCH_ALL_RESOLVER` | str | `scrubby` | | D | The resolver asked first; the other one, if it has a key, is the backup (or takes its place when this one has none). With neither, catch-alls are held as unverified |

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Schemas } from "../api/client";
 import { cx } from "../lib/cx";
 import { describe, emailStatus, isSafeToSend } from "../lib/status";
+import { useKind, useSay } from "../lib/words";
 import { Avatar, Chip } from "./core";
 
 /**
@@ -35,6 +36,7 @@ export const qualificationOf = (company: Schemas["CompanyOut"]): QualificationDa
 
 /** Score points as the server counts them: must-haves up to 80, signals up to 20, a met rule-out gives 0. */
 export function FitBreakdown({ data, compact }: { data: QualificationData; compact?: boolean }) {
+  const say = useSay();
   const criteria = data.criteria ?? [];
   if (!criteria.length) return null;
   return (
@@ -44,7 +46,7 @@ export function FitBreakdown({ data, compact }: { data: QualificationData; compa
         if (!items.length) return null;
         return (
           <div key={kind}>
-            <div className="mb-1.5 text-label font-semibold tracking-wide text-faint uppercase">{KIND[kind]}</div>
+            <div className="mb-1.5 text-label font-semibold tracking-wide text-faint uppercase">{say(KIND[kind], kind === "signal" ? "Good signs" : KIND[kind])}</div>
             <ul className="space-y-2">
               {items.map((c) => {
                 // For a rule-out, "met" is the bad outcome.
@@ -88,8 +90,9 @@ export function FitBreakdown({ data, compact }: { data: QualificationData; compa
 }
 
 export function EmailChip({ address }: { address?: Schemas["EmailOut"] }) {
+  const kind = useKind();
   if (!address) return <Chip tone="stopped">No address</Chip>;
-  const info = describe(emailStatus, address.status);
+  const info = describe(emailStatus, address.status, kind);
   return (
     <Chip tone={info.family} dot title={isSafeToSend(address.status, address.verification_skipped) ? "Safe to send" : "Not safe to send"}>
       {info.label}

@@ -58,6 +58,8 @@ _SECRET_IN_URL = re.compile(
     r"(?i)\b((?:api[_-]?key|apikey|key|token|access[_-]?token|refresh[_-]?token|"
     r"client[_-]?secret|secret|password|passwd|code|code[_-]?verifier)=)[^&\s\"']+"
 )
+# A public proof page's address carries its secret token in the path: mask it wherever it shows.
+_PROOF_PATH = re.compile(r"(/p/[^/\s\"'?#]+/)[^/\s\"'?#]+")
 _AUTH_VALUE = re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}")
 _MAX_DEPTH = 8
 
@@ -99,6 +101,7 @@ class _CurrentStderr(io.TextIOBase):
 def _mask_text(text: str) -> str:
     text = _EMAIL.sub(lambda m: f"{m.group(1)}***@{m.group(2)}", text)
     text = _SECRET_IN_URL.sub(lambda m: f"{m.group(1)}{REDACTED}", text)
+    text = _PROOF_PATH.sub(lambda m: f"{m.group(1)}{REDACTED}", text)
     return _AUTH_VALUE.sub(lambda m: f"{m.group(1)} {REDACTED}", text)
 
 

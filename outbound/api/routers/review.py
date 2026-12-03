@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from outbound.api.deps import Services, require, services
+from outbound.api.routers.proof import edit_of, page_out
 from outbound.api.schemas import (
     ApproveIn,
     CompanyOut,
@@ -12,6 +13,8 @@ from outbound.api.schemas import (
     EmailOut,
     HistoryOut,
     MessageOut,
+    ProofPageEditIn,
+    ProofWarningOut,
     RejectIn,
     ReviewDetailOut,
     ReviewItemOut,
@@ -19,10 +22,23 @@ from outbound.api.schemas import (
     RevisionOut,
     SkipOut,
 )
+from outbound.domain.job_roles import best_role
 from outbound.domain.permissions import Permission as P
 from outbound.services.review import QueueItem
 
 router = APIRouter(prefix="/api/review", tags=["review"])
+
+
+_PAGE_REASONS = {"no_https", "nothing_to_show", "not_supported", "failed_check"}
+
+
+def _page_reason(item: QueueItem) -> str | None:
+    """Why this note has no page (None when it has one, or is a seller's): the reason the writer
+    left it off, or ``removed`` when the person withdrew a page the note once had."""
+    if item.proof_page is not None:
+        return "removed" if item.proof_page.state.value == "withdrawn" else None
+    said = (item.message.snippets or {}).get("proof_page_reason")
+    return said if said in _PAGE_REASONS else None
 
 
 def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
@@ -38,6 +54,9 @@ def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
         contact=contact,
         flagged=item.flagged,
         skips=[SkipOut.model_validate(s) for s in item.skips],
+        proof_page=page_out(item.proof_page, item.proof_address),
+        proof_page_reason=_page_reason(item),
+        best_role=best_role(item.company.research),
     )
 
 
@@ -121,3 +140,23 @@ def reject(
     message_id: str, body: RejectIn, svc: Annotated[Services, Depends(services)]
 ) -> MessageOut:
     return MessageOut.model_validate(svc.review.reject(message_id, body.reason))
+
+
+@router.put(
+    "/{message_id}/page",
+    response_model=ReviewItemOut,
+    dependencies=[Depends(require(P.REVIEW_WRITE))],
+)
+def edit_page(
+    message_id: str, body: ProofPageEditIn, svc: Annotated[Services, Depends(services)]
+) -> ReviewItemOut:
+    """Edit the proof page beside a note that waits for review (the same edit as
+    ``PUT /api/companies/{id}/proof-page``). 409 once the note is decided; ``proof_page.warnings``
+    names statements about the person that the profile does not give."""
+    item, warnings = svc.review.edit_page(
+        message_id, edit_of(body), restore=body.restore, expected_version=body.row_version
+    )
+    out = _item(item)
+    if out.proof_page is not None:
+        out.proof_page.warnings = [ProofWarningOut(field=w.field, text=w.text) for w in warnings]
+    return out

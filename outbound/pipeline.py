@@ -24,13 +24,17 @@ from outbound.domain.enums import (
     CompanyStatus,
     RunPhase,
     RunStatus,
+    WorkspaceKind,
 )
-from outbound.domain.errors import ConfigurationError
+from outbound.domain.errors import ConfigurationError, InvalidInput, UnknownCampaign
+from outbound.domain.words import say
 from outbound.logging import get_logger
 from outbound.metering.budget import BudgetPolicy
 from outbound.metering.metered import (
     Meter,
+    MeteredCodeHost,
     MeteredFinder,
+    MeteredJobBoard,
     MeteredLeadSource,
     MeteredLlm,
     MeteredRegistry,
@@ -42,9 +46,11 @@ from outbound.metering.metered import (
 from outbound.metering.quota import quota_in
 from outbound.providers.ports import (
     CatchAllResolver,
+    CodeHost,
     CompanyRegistry,
     EmailFinder,
     EmailVerifier,
+    JobBoard,
     LeadSource,
     LlmClient,
     Mailbox,
@@ -52,9 +58,11 @@ from outbound.providers.ports import (
 )
 from outbound.providers.pricing import DEFAULT_LLM_PRICES, DEFAULT_PRICES
 from outbound.providers.registry import (
+    build_code_host,
     build_company_registry,
     build_company_sources,
     build_finder_chain,
+    build_job_board,
     build_llm,
     build_oauth_apps,
     build_resolver,
@@ -112,6 +120,9 @@ class Providers:
     # Backups, tried in order when ``verifier`` or ``resolver`` fails (a refused key, an outage).
     backup_verifiers: list[EmailVerifier] = field(default_factory=list)
     backup_resolvers: list[CatchAllResolver] = field(default_factory=list)
+    # A job seeker's open roles from a company's public job board (no key, no cost); None reads
+    # the roles from the careers page only.
+    job_board: JobBoard | None = None
 
 
 @dataclass(frozen=True)
@@ -169,6 +180,7 @@ def real_providers(settings: Settings) -> Providers:
             if settings.llm_extract_model
             else None,
             company_sources=build_company_sources(settings),
+            job_board=build_job_board(),
         )
     except ProviderError as error:
         raise NotConfigured(str(error)) from None
@@ -220,6 +232,7 @@ def assemble(
         else llm
     )
     registry = MeteredRegistry(providers.registry, meter) if providers.registry else None
+    job_board = MeteredJobBoard(providers.job_board, meter) if providers.job_board else None
     # The shared directory goes first and is never cached: every lookup is a ledger row, so the
     # hit rate and what it saved can be read back.
     finders = [MeteredFinder(DirectoryFinder(uow, workspace_id), meter, ttl=None)] + [
@@ -239,11 +252,11 @@ def assemble(
             )
 
     stages: list[Stage] = [
-        ResearchStage(ResearchDeps(search, reader, registry)),
+        ResearchStage(ResearchDeps(search, reader, registry, job_board)),
         GateStage(),
         ContactsStage(writer),
         EmailStage(EmailDeps(finders, verifier, resolver)),
-        CopyStage(writer),
+        CopyStage(writer, public_base_url=settings.app_base_url),
     ]
     jobs: list[Job] = []
     if resolver is not None:
@@ -259,7 +272,7 @@ def assemble(
         if isinstance(mailboxes, StoredMailboxes):
             jobs.append(MailboxHealth(mailboxes))
 
-    review = ReviewService(uow, workspace_id, writer)
+    review = ReviewService(uow, workspace_id, writer, public_base_url=settings.app_base_url)
     jobs.append(AutoApprover(uow, workspace_id, review))
     intake = IntakeService(uow, workspace_id, search)
     # First in the tick: credits that appeared (a new period, a grant) release waiting work
@@ -413,16 +426,32 @@ def discover_companies(
             uow.campaigns.active() if campaign_name == defaults.DEFAULT_CAMPAIGN_NAME else None
         ) or uow.campaigns.by_name(campaign_name)
         workspace = uow.workspace()
+    kind = workspace.kind if workspace is not None else None
     if campaign is None:
-        raise LookupError(f"no campaign named {campaign_name!r}")
+        raise UnknownCampaign(
+            say(
+                kind,
+                f"no campaign named {campaign_name!r}",
+                f"no job search named {campaign_name!r}",
+            )
+        )
     if campaign.status is not CampaignStatus.ACTIVE:
-        raise ValueError(
-            f"the {campaign.name!r} campaign is paused: switch it on under Campaigns first"
+        raise InvalidInput(
+            say(
+                kind,
+                f"the {campaign.name!r} campaign is paused: switch it on under Campaigns first",
+                f"the {campaign.name!r} job search is paused: switch it on under Job search first",
+            )
         )
     if not (campaign.icp_description or "").strip() and not campaign.icp_brief:
-        raise ValueError(
-            f"describe the ideal customer on the {campaign_name!r} campaign first: "
-            "discovery searches for companies that fit it"
+        raise InvalidInput(
+            say(
+                kind,
+                f"describe the ideal customer on the {campaign_name!r} campaign first: "
+                "discovery searches for companies that fit it",
+                f"describe the companies you want on the {campaign_name!r} job search first: "
+                "discovery searches for companies that fit it",
+            )
         )
     profile = dict(workspace.sender_profile) if workspace is not None else {}
     with container.uow(workspace_id) as uow:
@@ -456,7 +485,13 @@ def discover_companies(
         beat=beat,
         should_stop=should_stop,
         has_credits=has_credits,
-    ).run(campaign, profile, count, run_id)
+    ).run(
+        campaign,
+        profile,
+        count,
+        run_id,
+        workspace.kind if workspace is not None else WorkspaceKind.SELLER,
+    )
 
 
 def writer_or_none(settings: Settings) -> LlmClient | None:
@@ -500,3 +535,34 @@ def metered_search_or_none(container: Container, workspace_id: str) -> SearchPro
     """Tavily behind the meter, or None when no key is set (name targets then wait for you)."""
     search = search_or_none(container.settings)
     return meter_search(container, workspace_id, search) if search else None
+
+
+_job_boards: list[JobBoard] = []
+
+
+def job_board() -> JobBoard:
+    """The public job-board client, built once per process (it keeps one HTTP connection)."""
+    if not _job_boards:
+        _job_boards.append(build_job_board())
+    return _job_boards[0]
+
+
+def meter_job_board(container: Container, workspace_id: str) -> JobBoard:
+    """Job boards behind this workspace's meter (a job seeker's open roles)."""
+    return MeteredJobBoard(job_board(), build_meter(container, workspace_id))
+
+
+_code_hosts: dict[str, CodeHost] = {}
+
+
+def code_host(settings: Settings) -> CodeHost:
+    """GitHub's raw client, built once per process and token (it keeps one HTTP connection)."""
+    token = settings.github_token.get_secret_value()
+    if token not in _code_hosts:
+        _code_hosts[token] = build_code_host(settings)
+    return _code_hosts[token]
+
+
+def meter_code_host(container: Container, workspace_id: str) -> CodeHost:
+    """GitHub behind this workspace's meter (a job seeker's profile)."""
+    return MeteredCodeHost(code_host(container.settings), build_meter(container, workspace_id))

@@ -11,8 +11,10 @@ import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
 import { describe, leadStatus } from "../lib/status";
 import { useTheme } from "../lib/theme";
+import { wordsFor } from "../lib/words";
 import { Avatar, Kbd } from "../ui/core";
-import { NAV } from "./nav";
+import { navFor } from "./nav";
+import { useCurrent } from "./session";
 import { THEME_NEXT } from "./Shell";
 
 export function useCommandPalette() {
@@ -34,6 +36,8 @@ type Item = { key: string; group: string; label: ReactNode; hint?: ReactNode; ic
 
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
+  const { kind } = useCurrent().workspace;
+  const words = wordsFor(kind);
   const [text, setText] = useState("");
   const [index, setIndex] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -52,7 +56,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       onClose();
       void navigate({ to, search } as never);
     };
-    const pages: Item[] = NAV.flatMap((g) =>
+    const pages: Item[] = navFor(kind).flatMap((g) =>
       g.items.map((i) => {
         const Icon = i.icon;
         return { key: `page:${i.to}`, group: "Go to", label: i.label, icon: <Icon className="size-4" />, run: go(i.to) };
@@ -65,16 +69,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     ];
     const found: Item[] = (leads.data?.items ?? []).map((c) => ({
       key: `lead:${c.id}`,
-      group: "Leads",
+      group: words.leads,
       label: c.name || c.domain,
-      hint: describe(leadStatus, c.status).label,
+      hint: describe(leadStatus, c.status, kind).label,
       icon: <Avatar name={c.name || c.domain} className="size-6 rounded-md text-[0.625rem]" />,
       run: go(`/leads/${c.id}`),
     }));
-    const search: Item[] = q ? [{ key: "search", group: "Leads", label: `Show every lead matching “${q}”`, icon: <Search className="size-4" />, run: go("/leads", { q }) }] : [];
+    const search: Item[] = q ? [{ key: "search", group: words.leads, label: `Show every ${words.lead} matching “${q}”`, icon: <Search className="size-4" />, run: go("/leads", { q }) }] : [];
     const match = (item: Item) => !q || String(item.label).toLowerCase().includes(q.toLowerCase());
     return [...found, ...search, ...pages.filter(match), ...actions.filter(match)];
-  }, [leads.data, q, navigate, onClose, theme, setTheme]);
+  }, [leads.data, q, navigate, onClose, theme, setTheme, kind, words]);
 
   useEffect(() => setIndex(0), [q]);
   useEffect(() => input.current?.focus(), []);
@@ -101,7 +105,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             ref={input}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Find a lead, open a page, or run an action…"
+            placeholder={`Find a ${words.lead}, open a page, or run an action…`}
             aria-label="Search"
             role="combobox"
             aria-expanded="true"

@@ -25,8 +25,10 @@ from outbound.providers.adapters.companies_house import CompaniesHouse
 from outbound.providers.adapters.enrichley import EnrichleyResolver
 from outbound.providers.adapters.exa import ExaSearch
 from outbound.providers.adapters.generect import GenerectFinder
+from outbound.providers.adapters.github import GitHub
 from outbound.providers.adapters.hunter import HunterFinder, HunterVerifier
 from outbound.providers.adapters.icypeas import IcypeasFinder
+from outbound.providers.adapters.jobboards import JobBoards
 from outbound.providers.adapters.llm import OpenAiCompatibleLlm
 from outbound.providers.adapters.millionverifier import MillionVerifierVerifier
 from outbound.providers.adapters.myemailverifier import MyEmailVerifierVerifier
@@ -42,9 +44,11 @@ from outbound.providers.keypool import KeyPool, ResolverKeyPool, key_label
 from outbound.providers.oauth import OAuthApp
 from outbound.providers.ports import (
     CatchAllResolver,
+    CodeHost,
     CompanyRegistry,
     EmailFinder,
     EmailVerifier,
+    JobBoard,
     LeadSource,
     LlmClient,
     SearchProvider,
@@ -293,6 +297,16 @@ def build_company_sources(
             _pooled("exa", lambda s: ExaSearch(_key(s.exa_api_key), client=client), settings)
         )
     return sources
+
+
+def build_code_host(settings: Settings, client: httpx.Client | None = None) -> CodeHost:
+    """GitHub's public API. It works without a key; ``GITHUB_TOKEN`` only raises its limit."""
+    return GitHub(_key(settings.github_token), client=client)
+
+
+def build_job_board(client: httpx.Client | None = None) -> JobBoard:
+    """The public Ashby, Greenhouse and Lever feeds: no key, no cost."""
+    return JobBoards(client=client)
 
 
 def build_oauth_apps(settings: Settings) -> dict[MailboxGateway, OAuthApp]:

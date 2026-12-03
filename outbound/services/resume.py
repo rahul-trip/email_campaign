@@ -25,6 +25,7 @@ from outbound.domain.enums import UsageStep
 from outbound.logging import get_logger
 from outbound.metering.quota import quota_in
 from outbound.services.intake import IntakeService
+from outbound.services.voice import say_in
 
 log = get_logger(__name__)
 
@@ -116,7 +117,15 @@ class ResumeService:
             company = uow.companies.get(company_id)
             step = company.credit_wait_step
             if step is None:
-                raise NoCredits(None, quota.period_end, "this lead is not waiting for credits")
+                raise NoCredits(
+                    None,
+                    quota.period_end,
+                    say_in(
+                        uow,
+                        "this lead is not waiting for credits",
+                        "this company is not waiting for credits",
+                    ),
+                )
             if not quota.engine:
                 raise NoCredits(step, quota.period_end, _why_stopped(quota))
             if not quota.has_credits(milli(RESEARCHED_CREDITS)):

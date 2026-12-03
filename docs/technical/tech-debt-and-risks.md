@@ -316,6 +316,32 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Read:** `outbound/services/discovery.py::Discoverer.run`, `outbound/services/discovery.py::Discoverer._settle`, `outbound/pipeline.py::discover_companies`.
 - **Evidence:** `tests/db/test_discovery.py` (companies saved while the next source is asked; stops at the count; cancel; heartbeat; credits).
 
+### R-67 · P2 · Job seekers: recipients' data law with country rules off — open (accepted)
+
+- **What:** job-seeker workspaces follow the platform's default, country rules off (owner, 2026-12-03), with India and Europe as first markets. Germany, Austria and Spain restrict unsolicited email, and India's DPDP Act is enforced from 13 May 2027.
+- **Mitigation:** each note is approved and sent by the person from their own mailbox, with an opt-out line; staff can switch the rules on for one workspace.
+- **Revisit:** with legal advice, before any launch beyond invited engineers.
+
+### R-68 · P2 · Job seekers: a public page in a person's name — open
+
+- **What:** `/p/{workspace}/{token}` is the first page shown without a sign-in. A lookup that skipped the workspace, a guessable token, or a person's own link to a bad site would expose or mislead a reader.
+- **Mitigation:** 24-byte tokens, one 404 for every miss, a strict content security policy, `noindex`, no visitor data kept, links `nofollow noopener noreferrer`, https only. Views count mail scanners too, and the screen says so.
+- **Evidence:** `tests/api/` and `tests/db/` proof page tests, on Postgres with row-level security.
+
+### R-69 · P2 · Job seekers: claims a model invents — open
+
+- **What:** the first live run wrote "I'm in India" with no location given, and the second ruled out a good employer by reading a question the wrong way round.
+- **Mitigation:** `outbound/domain/sender_claims.py` flags or cuts places, time zones, languages and permits the profile does not give; a rule-out is confirmed by a second question; each part of the page is checked against its source; a person approves everything. Some wordings still pass ("I'm a Punekar").
+- **Left:** the richer page and the open roles have run with fake vendors only.
+
+### R-70 · P3 · Job seekers: limits of the first release — open (accepted)
+
+- LinkedIn links of people at companies are found by web search, as for sellers (owner, 2026-12-03).
+- Google's restricted scopes cap an unverified app at 100 users.
+- No dedicated Indian company index yet: the Y Combinator directory, Exa and funding round-ups. MCP answers still use a seller's words in places.
+- Two documents saved at the same instant can both be stored; per-kind limits can be passed by one in a race.
+- The same wrong rule-out and wrong-person fixes (`denies`, `confirm_rule_outs`, the ranking of commercial titles) apply to job seekers only; sellers were left as they are.
+
 ## Closed entries
 
 ### R-66 · P2 · Logs: tracebacks held local variables, and expected failures were logged as errors — closed 2026-12-03

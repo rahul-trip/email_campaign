@@ -20,14 +20,21 @@ from pydantic import BaseModel, ConfigDict, Field
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
+from outbound.domain.candidate import cut_clean, split_line
 from outbound.domain.domains import registrable_domain
-from outbound.domain.enums import EntityType
+from outbound.domain.entities import CandidateSource
+from outbound.domain.enums import CandidateSourceKind, EntityType, WorkspaceKind
+from outbound.domain.errors import InvalidInput
+from outbound.domain.sender_claims import remove_claims
 from outbound.logging import get_logger
+from outbound.prompts.seeker import SEEKER_CAMPAIGN_SYSTEM_PROMPT, seeker_campaign_user_prompt
 from outbound.prompts.setup import (
     CAMPAIGN_SYSTEM_PROMPT,
     PROFILE_SYSTEM_PROMPT,
+    SEEKER_PROFILE_SYSTEM_PROMPT,
     campaign_user_prompt,
     profile_user_prompt,
+    seeker_profile_user_prompt,
 )
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_json
@@ -46,6 +53,27 @@ _TEXT = {
     "contact_info": 500,
 }  # fmt: skip
 _LISTS = {"value_propositions": 6, "case_studies": 6, "technologies": 8, "target_verticals": 8}
+# A job seeker's profile: the same keys, read from their sources (``CandidateProfile``).
+_SEEKER_TEXT = {
+    "company_name": 200, "signature_name": 200, "signature_title": 200, "industry": 200,
+    "mission": 1000, "geographic_focus": 500, "narrative": 8000, "notice_period": 200,
+    "overlap_hours": 200, "location": 200,
+}  # fmt: skip
+_SEEKER_LISTS = {**_LISTS, "roles_sought": 10}
+_SOURCE_LABELS = {
+    CandidateSourceKind.RESUME: "Résumé",
+    CandidateSourceKind.WEBSITE: "Website",
+    CandidateSourceKind.LINKEDIN: "LinkedIn export",
+    CandidateSourceKind.GITHUB: "GitHub account",
+    CandidateSourceKind.DOCUMENT: "Other document",
+}
+
+
+def _source_label(source: CandidateSource) -> str:
+    """What a source is called in the prompt: its kind and where it came from. A link or a file
+    name may be anyone's text; the prompt builder puts the label inside the fence."""
+    named = (source.url or source.filename or "")[:100]
+    return f"{_SOURCE_LABELS[source.kind]} ({named})" if named else _SOURCE_LABELS[source.kind]
 
 
 class _Reply(BaseModel):
@@ -66,6 +94,25 @@ class ProfileReply(_Reply):
     case_studies: list[str] = Field(default_factory=list)
     technologies: list[str] = Field(default_factory=list)
     target_verticals: list[str] = Field(default_factory=list)
+
+
+class SeekerReply(_Reply):
+    company_name: str = ""
+    signature_name: str = ""
+    signature_title: str = ""
+    industry: str = ""
+    mission: str = ""
+    geographic_focus: str = ""
+    narrative: str = ""
+    notice_period: str = ""
+    overlap_hours: str = ""
+    location: str = ""
+    value_propositions: list[str] = Field(default_factory=list)
+    case_studies: list[str] = Field(default_factory=list)
+    technologies: list[str] = Field(default_factory=list)
+    target_verticals: list[str] = Field(default_factory=list)
+    roles_sought: list[str] = Field(default_factory=list)
+    years: Any = None
 
 
 class CampaignReply(_Reply):
@@ -99,6 +146,16 @@ def _items(values: list[str], limit: int) -> list[str]:
         text = str(value).strip()[:ITEM_CHARS]
         if text:
             seen.setdefault(text)
+    return list(seen)[:limit]
+
+
+def _seeker_items(values: list[str], limit: int) -> list[str]:
+    """A job seeker's drafted list: lines cut at a clause or sentence, never inside a word, a
+    long line split into facts rather than lost (``domain.candidate.split_line``)."""
+    seen: dict[str, None] = {}
+    for value in values:
+        for line in split_line(str(value), ITEM_CHARS):
+            seen.setdefault(line)
     return list(seen)[:limit]
 
 
@@ -181,10 +238,72 @@ class SetupDrafts:
         log.info("profile_drafted", pages=len(pages), fields=len(fields))
         return ProfileDraft(True, None, fields, tuple(pages))
 
+    def seeker_profile(self) -> ProfileDraft:
+        """A job seeker's profile, drafted from the sources they gave (read earlier, so no
+        page is fetched here). Needs at least one source with text or GitHub facts."""
+
+        def no(reason: str) -> ProfileDraft:
+            return ProfileDraft(False, reason, {}, ())
+
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+            sources = uow.candidate_sources.all()
+            recent = uow.events.latest(EntityType.WORKSPACE, self._workspace_id, EVENT, DAILY_LIMIT)
+        if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
+            raise InvalidInput("This is only for a job-seeker workspace.")
+        usable = [s for s in sources if s.usable]
+        material = [(_source_label(s), s.text or _github_text(s.facts)) for s in usable]
+        if not any(s.counted for s in usable):  # a document alone is not a source to start from
+            raise InvalidInput(
+                "Add your résumé, website or GitHub first: there is nothing to read yet."
+            )
+        if self._llm is None:
+            return no("no_model")
+        if len(recent) >= DAILY_LIMIT and self._now() - recent[0].created_at < timedelta(hours=24):
+            return no("daily_limit")
+        try:  # no transaction is open while the model is asked
+            reply = ask_json(
+                self._llm,
+                SEEKER_PROFILE_SYSTEM_PROMPT,
+                seeker_profile_user_prompt(material),
+                SeekerReply,
+                temperature=0.2,
+            )
+        except ProviderError as error:
+            log.warning("profile_draft_failed", step="model", reason=str(error)[:200])
+            return no("model_failed")
+
+        fields: dict[str, Any] = {}
+        for key, limit in _SEEKER_TEXT.items():
+            value = cut_clean(str(getattr(reply, key)).strip(), limit)
+            if value:
+                fields[key] = value
+        for key, limit in _SEEKER_LISTS.items():
+            items = _seeker_items(getattr(reply, key), limit)
+            if items:
+                fields[key] = items
+        years = _years(reply.years)
+        if years is not None:
+            fields["years"] = years
+        _without_guesses(fields, "\n".join(text for _, text in material))
+        used = sorted(s.kind.value for s in usable)
+        with self._uow(self._workspace_id) as uow:
+            uow.events.append(
+                EntityType.WORKSPACE,
+                self._workspace_id,
+                EVENT,
+                self._actor,
+                {"sources": used, "fields": sorted(fields)},
+            )  # fmt: skip
+            uow.commit()
+        log.info("profile_drafted", sources=len(material), fields=len(fields))
+        return ProfileDraft(True, None, fields, ())
+
     def campaign(self) -> CampaignDraft:
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
             profile = dict(workspace.sender_profile) if workspace else {}
+            seeker = workspace is not None and workspace.kind is WorkspaceKind.JOB_SEEKER
         if not any(
             profile.get(k) for k in ("narrative", "value_propositions", "industry", "mission")
         ):
@@ -194,8 +313,8 @@ class SetupDrafts:
         try:
             reply = ask_json(
                 self._llm,
-                CAMPAIGN_SYSTEM_PROMPT,
-                campaign_user_prompt(profile),
+                SEEKER_CAMPAIGN_SYSTEM_PROMPT if seeker else CAMPAIGN_SYSTEM_PROMPT,
+                (seeker_campaign_user_prompt if seeker else campaign_user_prompt)(profile),
                 CampaignReply,
                 temperature=0.2,
             )
@@ -209,3 +328,67 @@ class SetupDrafts:
             reply.icp_description.strip()[:1000],
             tuple(_items(reply.research_questions, 3)),
         )
+
+
+_PROSE = ("narrative", "mission", "industry", "geographic_focus")
+
+
+def _without_guesses(fields: dict[str, Any], source_text: str) -> None:
+    """A drafted profile says where the person lives only when a source does, and states nothing
+    else about them (a language, permit, age, gender, nationality) that the sources do not. A
+    model guesses these from a name or a college; this takes the guess out, in place."""
+    where = str(fields.get("location") or "")
+    parts = [p.strip().lower() for p in where.split(",") if p.strip()]
+    if where and not any(p in source_text.lower() for p in parts):
+        del fields["location"]
+    sender = {"location": fields.get("location", "")}
+    for key in _PROSE:
+        text = str(fields.get(key) or "")
+        if text:
+            kept = remove_claims(text, sender, sources=source_text, third_person=True)
+            if kept:
+                fields[key] = kept
+            else:
+                del fields[key]
+    for key in ("value_propositions", "case_studies"):
+        if key in fields:
+            cleaned = [
+                remove_claims(str(x), sender, sources=source_text, third_person=True)
+                for x in fields[key]
+            ]
+            kept_items = [x for x in cleaned if x]
+            if kept_items:
+                fields[key] = kept_items
+            else:
+                del fields[key]
+
+
+def _years(value: Any) -> int | None:
+    """A whole number of years from 0 to 60, or None (the model may say anything)."""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        years = int(float(str(value).strip()))
+    except ValueError:
+        return None
+    return years if 0 <= years <= 60 else None
+
+
+def _github_text(facts: dict[str, Any]) -> str:
+    """GitHub's facts as lines a model can read."""
+    if not facts:
+        return ""
+    lines = [
+        f"GitHub user {facts.get('username', '')}, "
+        f"{facts.get('public_repos', 0)} public repositories"
+    ]
+    for key, label in (("created_at", "joined"), ("bio", "bio"), ("blog", "website")):
+        if facts.get(key):
+            lines.append(f"{label}: {facts[key]}")
+    for repo in facts.get("repos", []):
+        lines.append(
+            f"repository {repo.get('name', '')} ({repo.get('language') or 'no language'}, "
+            f"{repo.get('stars', 0)} stars, last pushed {repo.get('pushed_at') or 'unknown'}): "
+            f"{repo.get('description', '')}"
+        )
+    return "\n".join(lines)

@@ -99,6 +99,18 @@ Admin console  /admin — Overview · Customers · Users · Plans · Settings ·
 | Team: members, roles, invites, join code, join requests | `team*` | Settings → Team |
 | Product tour | — | Account menu + `?` key; steps for every web3 screen |
 
+## Job-seeker workspaces → web3 home (phase 6j)
+
+Same pages and paths, other words (`src/lib/words.ts`). Only in a job-seeker workspace:
+
+| Feature | API | web3 home |
+|---|---|---|
+| Sources: résumé, websites, GitHub accounts, LinkedIn, other documents | `candidate/sources*` | Onboarding → About you · Settings → Your profile |
+| Profile in four parts, confirmed | `settings/sender-profile`, `setup/profile-draft` | Onboarding → Your profile · Settings |
+| Job search | `settings/campaigns` | Onboarding → What you want · Job search |
+| Open roles, check again, filter | `companies/{id}/open-roles`, `companies?matching_roles` | Company → Fit · Companies · Notes ready |
+| Proof-of-work page: preview, edit, take down | `review/{id}/page`, `companies/{id}/proof-page*` | Notes ready · Company |
+
 ## Admin console → web3 home
 
 Overview; Customers (plan, access, status, overrides, grants, resume, dismiss request, members,

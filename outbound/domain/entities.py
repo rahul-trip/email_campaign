@@ -15,6 +15,7 @@ from outbound.domain.enums import (
     AuthTokenPurpose,
     CallOutcome,
     CampaignStatus,
+    CandidateSourceKind,
     CandidateVerdict,
     CompanySource,
     CompanyStatus,
@@ -38,11 +39,13 @@ from outbound.domain.enums import (
     PlatformRole,
     PolicyRule,
     PolicyStage,
+    ProofPageState,
     Provenance,
     SuppressionKind,
     SuppressionReason,
     UsageStep,
     UserStatus,
+    WorkspaceKind,
     WorkspaceStatus,
 )
 
@@ -92,6 +95,7 @@ class Company:
     policy_decision: dict[str, Any] | None = None
     policy_skip_from: PolicyStage | None = None  # the operator skipped the country rule from here
     skip_directory: bool = False  # find emails with the vendors, not the shared directory
+    matching_roles: int | None = None  # open roles that match a job seeker; None: never read
     manual_fields: tuple[str, ...] = field(default=())
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -109,6 +113,53 @@ class LeadPlan:
     note: str = ""
     until: datetime | None = None  # e.g. "skip until 1 March"
     set_by: str = ""  # the actor who set it
+    updated_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class CandidateSource:
+    """One thing a job seeker gave to describe themselves (``candidate_sources``). ``text`` is
+    what was read from it, never the file itself."""
+
+    kind: CandidateSourceKind
+    url: str | None = None
+    filename: str | None = None
+    text: str | None = None
+    facts: dict[str, Any] = field(default_factory=dict)  # GitHub's structured facts
+    read_at: datetime | None = None
+    error: str | None = None  # a short plain-English reason it could not be read
+    id: str = ""
+    created_at: datetime | None = None
+
+    @property
+    def counted(self) -> bool:
+        """It can count toward the two kinds a profile needs: a link or a file, and no error.
+        Another document never does (``domain.candidate.kinds_counted`` does the counting)."""
+        return (
+            self.kind is not CandidateSourceKind.DOCUMENT
+            and bool(self.url or self.filename)
+            and not self.error
+        )
+
+    @property
+    def usable(self) -> bool:
+        """Something was read from it that a profile or a page may use (documents included)."""
+        return bool(self.url or self.filename) and not self.error and bool(self.text or self.facts)
+
+
+@dataclass(frozen=True)
+class ProofPage:
+    """A job seeker's public proof-of-work page for one company (``proof_pages``). ``token`` is
+    the secret in its address; ``content`` is ``domain.proof_page.ProofPageContent`` as JSON."""
+
+    company_id: str
+    token: str
+    content: dict[str, Any]
+    state: ProofPageState = ProofPageState.DRAFT
+    views: int = 0
+    published_at: datetime | None = None
+    withdrawn_at: datetime | None = None
+    row_version: int = 1
     updated_at: datetime | None = None
 
 
@@ -245,6 +296,7 @@ class Workspace:
     engine_stopped_at: datetime | None = None
     engine_stopped_by: str | None = None  # the user who stopped it
     country_rules: CountryRulesOverride | None = None  # the staff's choice; None: the platform's
+    kind: WorkspaceKind = WorkspaceKind.SELLER  # fixed when it is made
 
 
 @dataclass(frozen=True)

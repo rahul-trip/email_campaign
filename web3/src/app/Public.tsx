@@ -4,12 +4,14 @@
  * by the workspace router, and each one leaves with a full page load.
  */
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Building2, Check, Eye, EyeOff, ShieldCheck, X } from "lucide-react";
+import { Briefcase, Building2, Check, Eye, EyeOff, Info, ShieldCheck, UserSearch, X } from "lucide-react";
 import { LogoMark } from "../ui/Logo";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { ApiProblem, client, ok } from "../api/client";
 import { Button, Callout, Checkbox, Field, Input, Problem } from "../ui/core";
 import { ConnectGuide, FIRST_QUESTIONS, type ChatApp } from "../ui/ConnectGuide";
+import { cx } from "../lib/cx";
+import type { Kind } from "../lib/words";
 import { go, homeFor, inWorkspace, rememberWorkspace, useMe, type Me } from "./session";
 
 const MIN_PASSWORD = 15;
@@ -36,37 +38,44 @@ export function PublicApp() {
 
 // ------------------------------------------------------------------ frame
 
-function Frame({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
+/** What the side panel says: one line, then three points. */
+type Side = { line: string; points: [string, string][] };
+const SELLER_SIDE: Side = {
+  line: "The companies, the person, the first email. You approve.",
+  points: [
+    ["Find companies that fit your brief", "Discovery looks about four times a day and keeps only the ones that pass."],
+    ["Every address checked before it is used", "Catch-all domains wait until they are proven."],
+    ["You approve every email", "Approved emails land in your Drafts; you press send."],
+  ],
+};
+/** `wide` is for a page that grows as it is filled in: it starts at the top and the side text stays in view. */
+function Frame({ title, subtitle, wide, side = SELLER_SIDE, children }: { title: string; subtitle?: ReactNode; wide?: boolean; side?: Side | null; children: ReactNode }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <main className="flex items-center justify-center px-5 py-12">
-        <div className="w-full max-w-[420px] animate-rise">
+    <div className={cx("grid min-h-screen", side && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]")}>
+      <main className={cx("flex justify-center px-5 py-12", wide ? "items-start" : "items-center")}>
+        <div className={cx("w-full animate-rise", wide ? "max-w-[560px]" : "max-w-[420px]")}>
           <div className="mb-8 flex items-center gap-2.5">
             <LogoMark size={40} />
             <span className="text-title font-bold tracking-tight text-ink">Outbound</span>
           </div>
-          <h1 className="text-title font-semibold text-ink">{title}</h1>
+          <h1 className={cx("font-semibold text-ink", wide ? "text-[1.75rem] leading-9 tracking-tight" : "text-title")}>{title}</h1>
           {subtitle && <p className="mt-1.5 text-body text-muted">{subtitle}</p>}
           <div className="mt-6">{children}</div>
         </div>
       </main>
-      <aside className="relative hidden overflow-hidden border-l border-line bg-bg-tint lg:block" aria-hidden>
+      {side && <aside className={cx("relative hidden border-l border-line bg-bg-tint lg:block", wide ? "overflow-clip" : "overflow-hidden")} aria-hidden>
         <div className="aurora" />
         <div className="grain absolute inset-0" />
-        <div className="relative flex h-full flex-col justify-center gap-4 px-16">
-          <p className="max-w-[24ch] text-display font-semibold text-ink">The companies, the person, the first email. You approve.</p>
-          {[
-            ["Find companies that fit your brief", "Discovery looks about four times a day and keeps only the ones that pass."],
-            ["Every address checked before it is used", "Catch-all domains wait until they are proven."],
-            ["You approve every email", "Approved emails land in your Drafts; you press send."],
-          ].map(([head, body], i) => (
+        <div className={cx("flex flex-col justify-center gap-4 px-16", wide ? "sticky top-0 h-screen" : "relative h-full")}>
+          <p className="max-w-[24ch] text-display font-semibold text-ink">{side.line}</p>
+          {side.points.map(([head, body], i) => (
             <div key={head} className="glass max-w-md animate-rise rounded-2xl border border-line p-5 shadow-2" style={{ animationDelay: `${150 + i * 120}ms` }}>
               <div className="text-heading font-semibold text-ink">{head}</div>
               <div className="mt-1 text-body text-muted">{body}</div>
             </div>
           ))}
         </div>
-      </aside>
+      </aside>}
     </div>
   );
 }
@@ -635,32 +644,39 @@ function Workspaces({ me }: { me: Me }) {
   const signOut = useMutation({ mutationFn: () => client.POST("/api/auth/logout"), onSuccess: () => go("/sign-in") });
   const staff = me.user.platform_role === "superadmin";
   const none = me.workspaces.length === 0;
+  const [kind, setKind] = useState<Kind | null>(null); // nobody is put in a kind they did not pick
+  useEffect(() => {
+    if (kind === "job_seeker") document.documentElement.dataset.kind = kind;
+    else delete document.documentElement.dataset.kind;
+  }, [kind]);
   return (
-    <Frame title={none ? "Get started" : "Choose a workspace"} subtitle={`Signed in as ${me.user.email}.`}>
-      {!none && (
-        <ul className="divide-y divide-line rounded-lg border border-line">
-          {me.workspaces.map((w) => (
-            <li key={w.id}>
-              <a href={inWorkspace(w.slug)} onClick={() => w.role && rememberWorkspace(w.slug)} className="flex items-center justify-between gap-3 px-3 py-2.5 text-body hover:bg-surface-2">
-                <span className="flex items-center gap-2">
-                  <Building2 size={16} className="text-muted" aria-hidden />
-                  <span className="font-semibold">{w.name}</span>
-                </span>
-                <span className="text-label text-muted">{w.role ?? (staff ? "view only" : "")}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      <GetStarted none={none} askStaff={me.needs_new_workspace ?? false} />
-      {me.user.platform_role && (
-        <a href="/admin" className="flex h-9 w-full items-center justify-center rounded-lg border border-line-strong text-body font-semibold hover:bg-surface-2">
-          Admin console
-        </a>
-      )}
-      <Button variant="secondary" busy={signOut.isPending} onClick={() => signOut.mutate()} className="h-9 w-full">
-        Sign out
-      </Button>
+    <Frame side={kind === "job_seeker" ? null : undefined} wide={!me.needs_new_workspace} title={none ? "Get started" : "Choose a workspace"} subtitle={`Signed in as ${me.user.email}.`}>
+      <div className="space-y-5">
+        {!none && (
+          <ul className="divide-y divide-line rounded-lg border border-line">
+            {me.workspaces.map((w) => (
+              <li key={w.id}>
+                <a href={inWorkspace(w.slug)} onClick={() => w.role && rememberWorkspace(w.slug)} className="flex items-center justify-between gap-3 px-3 py-2.5 text-body hover:bg-surface-2">
+                  <span className="flex items-center gap-2">
+                    <Building2 size={16} className="text-muted" aria-hidden />
+                    <span className="font-semibold">{w.name}</span>
+                  </span>
+                  <span className="text-label text-muted">{w.role ?? (staff ? "view only" : "")}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <GetStarted none={none} askStaff={me.needs_new_workspace ?? false} kind={kind} onKind={setKind} />
+        {me.user.platform_role && (
+          <a href="/admin" className="flex h-9 w-full items-center justify-center rounded-lg border border-line-strong text-body font-semibold hover:bg-surface-2">
+            Admin console
+          </a>
+        )}
+        <Button variant="secondary" busy={signOut.isPending} onClick={() => signOut.mutate()} className="h-9 w-full">
+          Sign out
+        </Button>
+      </div>
     </Frame>
   );
 }
@@ -705,18 +721,77 @@ function AskForWorkspace() {
   );
 }
 
+const KINDS: { kind: Kind; title: string; line: string; icon: ReactNode }[] = [
+  { kind: "seller", title: "I sell to companies", line: "Find companies that fit, and write to the person who decides.", icon: <Briefcase className="size-5" aria-hidden /> },
+  { kind: "job_seeker", title: "I am looking for a job", line: "Find companies that fit you, and write to the person who hires engineers.", icon: <UserSearch className="size-5" aria-hidden /> },
+];
+
+/** Two cards, one choice. Real radio buttons, so the arrow keys and screen readers work as expected. */
+function KindChoice({ value, onChange }: { value: Kind | null; onChange: (kind: Kind) => void }) {
+  const id = useId();
+  return (
+    <fieldset aria-describedby={`${id}-note`} className="@container min-w-0">
+      <legend className="text-title font-semibold text-ink">What will you use Outbound for?</legend>
+      <div className="mt-4 grid gap-3 @md:grid-cols-2">
+        {KINDS.map(({ kind, title, line, icon }) => {
+          const chosen = value === kind;
+          return (
+            <label
+              key={kind}
+              className={cx(
+                "relative flex cursor-pointer flex-col rounded-[var(--radius-card)] border p-4 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
+                chosen ? "border-primary bg-primary-soft ring-1 ring-primary" : "border-line-strong bg-surface hover:bg-surface-2",
+              )}
+            >
+              <input
+                type="radio"
+                name="kind"
+                required
+                value={kind}
+                checked={chosen}
+                onChange={() => onChange(kind)}
+                aria-labelledby={`${id}-${kind}`}
+                aria-describedby={`${id}-${kind}-line`}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              />
+              <span className="flex items-center justify-between">
+                <span className={cx("flex size-10 items-center justify-center rounded-xl", chosen ? "bg-primary-soft text-primary" : "bg-surface-3 text-ink-2")}>{icon}</span>
+                <span aria-hidden className={cx("flex size-6 items-center justify-center rounded-full border", chosen ? "border-primary bg-primary text-primary-ink" : "border-faint")}>
+                  {chosen && <Check className="size-4" strokeWidth={3} />}
+                </span>
+              </span>
+              <span id={`${id}-${kind}`} className="mt-3 text-heading font-semibold text-ink">
+                {title}
+              </span>
+              <span id={`${id}-${kind}-line`} className="mt-1 text-body text-muted">
+                {line}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      <p id={`${id}-note`} className="mt-3 flex items-center gap-2 text-body text-muted">
+        <Info className="size-4 shrink-0" aria-hidden /> This cannot be changed later.
+      </p>
+    </fieldset>
+  );
+}
+
 /** Make a workspace (and be its admin), or ask to join one with the code its team shares. */
-function GetStarted({ none, askStaff }: { none: boolean; askStaff: boolean }) {
+function GetStarted({ none, askStaff, kind, onKind }: { none: boolean; askStaff: boolean; kind: Kind | null; onKind: (kind: Kind) => void }) {
   const [name, setName] = useState("");
   const [website, setWebsite] = useState("");
+  const seeker = kind === "job_seeker";
+  const problem = useId();
   const [code, setCode] = useState("");
+  const [joining, setJoining] = useState(false);
   const requests = useQuery({
     queryKey: ["join-requests"],
     queryFn: () => ok(client.GET("/api/me/join-requests")),
     refetchInterval: 15000, // an admin may approve while this page is open
   });
   const create = useMutation({
-    mutationFn: () => ok(client.POST("/api/me/workspaces", { body: { name: name.trim(), website: website.trim() } })),
+    mutationFn: (chosen: Kind) => ok(client.POST("/api/me/workspaces", { body: { name: name.trim(), website: chosen === "seller" ? website.trim() : "", kind: chosen } })),
     onSuccess: (made) => {
       rememberWorkspace(made.slug);
       go(inWorkspace(made.slug, "/onboarding"));
@@ -743,29 +818,54 @@ function GetStarted({ none, askStaff }: { none: boolean; askStaff: boolean }) {
     );
   }
   return (
-    <div className="space-y-4" data-tour="get-started">
-      {none && <p className="text-body text-muted">You are not in a workspace yet. Start your own, or ask to join your team's.</p>}
+    <div className="space-y-6" data-tour="get-started">
+      {none && !seeker && <p className="text-body text-muted">You are not in a workspace yet. Start your own, or ask to join your team's.</p>}
       <form
-        className="space-y-2 rounded-lg border border-line p-3"
+        className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
-          create.mutate();
+          if (kind) create.mutate(kind);
         }}
       >
-        <div className="text-body font-semibold">Start a workspace</div>
-        <Field label="Company name">
-          <Input aria-label="Company name" value={name} onChange={(e) => setName(e.target.value)} className="h-9 w-full" />
-        </Field>
-        <Field label="Website" hint="We read it to draft your profile, so you do not start from a blank page. Optional.">
-          <Input aria-label="Website" value={website} onChange={(e) => setWebsite(e.target.value)} className="h-9 w-full" />
-        </Field>
-        <Problem error={create.error} />
-        <Button type="submit" busy={create.isPending} disabled={!name.trim()} className="h-9 w-full">
+        <KindChoice
+          value={kind}
+          onChange={(chosen) => {
+            onKind(chosen);
+            create.reset();
+          }}
+        />
+        {kind && (
+          <Field label={seeker ? "Your name" : "Company name"}>
+            <Input
+              aria-label={seeker ? "Your name" : "Company name"}
+              aria-invalid={create.isError || undefined}
+              aria-describedby={create.isError ? problem : undefined}
+              autoComplete={seeker ? "name" : "organization"}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+        )}
+        {kind === "seller" && (
+          <Field label="Website" hint="We read it to draft your profile, so you do not start from a blank page. Optional.">
+            <Input aria-label="Website" value={website} onChange={(e) => setWebsite(e.target.value)} />
+          </Field>
+        )}
+        <div id={problem}>
+          <Problem error={create.error} />
+        </div>
+        <Button type="submit" busy={create.isPending} disabled={!kind || !name.trim()} className="w-full">
           Create workspace
         </Button>
-        <p className="text-label text-muted">You become its admin and can invite your team and approve requests to join.</p>
+        {kind === "seller" && <p className="text-small text-muted">You become its admin and can invite your team and approve requests to join.</p>}
       </form>
+      {seeker && (
+        <button type="button" aria-expanded={joining} onClick={() => setJoining(!joining)} className="text-small font-semibold text-primary hover:underline">
+          I have a join code
+        </button>
+      )}
       <form
+        hidden={seeker && !joining}
         className="space-y-2 rounded-lg border border-line p-3"
         onSubmit={(event) => {
           event.preventDefault();

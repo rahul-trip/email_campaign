@@ -23,10 +23,12 @@ from outbound.domain.enums import (
     FailureKind,
     HoldReason,
     Provenance,
+    WorkspaceKind,
 )
 from outbound.domain.names import display_name
 from outbound.domain.policies import PolicyOutcome
 from outbound.domain.ranking import can_be_written_to
+from outbound.domain.words import say
 from outbound.metering.metered import call_scope
 from outbound.providers.ports import CatchAllResolver, EmailFinder, EmailVerifier
 from outbound.stages.base import StageContext, StageFailure, StageResult, VendorUnavailable
@@ -89,6 +91,7 @@ class EmailStage:
 
     def handle(self, ctx: StageContext) -> StageResult:
         company = ctx.company
+        kind = ctx.workspace.kind
         people = ctx.read(
             lambda uow: [
                 (c, uow.emails.for_contact(c.id))
@@ -107,12 +110,21 @@ class EmailStage:
             wanted = ctx.campaign.target_titles if ctx.campaign else ()
             picked = ctx.read(lambda uow: operator_chosen(uow, [c for c, _ in people]))
             people = [
-                (c, e) for c, e in people if can_be_written_to(c, wanted, picked, first_counts=True)
+                (c, e)
+                for c, e in people
+                if can_be_written_to(
+                    c, wanted, picked, first_counts=True, seeker=kind is WorkspaceKind.JOB_SEEKER
+                )
             ]
         if not (asked or people):
             raise StageFailure(
-                "nobody at this lead is a decision-maker or was chosen: add the person you want"
-                " to write to on the lead page, then retry",
+                say(
+                    kind,
+                    "nobody at this lead is a decision-maker or was chosen: add the person you"
+                    " want to write to on the lead page, then retry",
+                    "nobody at this company is the right person or was chosen: add the person"
+                    " you want to write to on the company page, then retry",
+                ),
                 FailureKind.NO_PERSON,
             )
         people = (asked or people)[:MAX_CONTACTS]
@@ -125,6 +137,7 @@ class EmailStage:
             site_emails=tuple((company.research or {}).get("site_emails", ())),
             safe_to_send_only=bool(ctx.workspace.settings.get("safe_to_send_only", True)),
             is_blocked=lambda address: ctx.read(lambda uow: uow.suppressions.blocks(address)),
+            kind=kind,
         )
 
         records: list[Record] = []
@@ -199,7 +212,11 @@ class EmailStage:
         if pending:
             return StageResult(
                 CompanyStatus.HELD,
-                reason="a catch-all address is being resolved",
+                reason=say(
+                    kind,
+                    "a catch-all address is being resolved",
+                    "an address on a mail server that accepts every address is being checked",
+                ),
                 hold_reason=HoldReason.CATCH_ALL_RESOLVING,
                 next_action_at=ctx.now + self._poll_delay,
                 write=write,
@@ -209,13 +226,23 @@ class EmailStage:
             # for another try on the next pass (up to the attempt limit), where holding it
             # would leave it for good.
             raise StageFailure(
-                "a catch-all address was found but the catch-all resolver is not answering"
-                f" ({'; '.join(problems[:2])}): it is tried again on the next pass"
+                say(
+                    kind,
+                    "a catch-all address was found but the catch-all resolver is not answering",
+                    "an address was found on a mail server that accepts every address, but the"
+                    " service that checks those is not answering",
+                )
+                + f" ({'; '.join(problems[:2])}): it is tried again on the next pass"
             )
         if unverified and target.safe_to_send_only:
             return StageResult(
                 CompanyStatus.HELD,
-                reason="the only address found is on a catch-all domain and could not be proven",
+                reason=say(
+                    kind,
+                    "the only address found is on a catch-all domain and could not be proven",
+                    "the only address found is on a mail server that accepts every address and"
+                    " could not be proven",
+                ),
                 hold_reason=HoldReason.CATCH_ALL_UNVERIFIED,
                 write=write,
             )
@@ -225,11 +252,21 @@ class EmailStage:
         if (reached and finders_answered == 0) or (checks_failed and not checks_answered):
             what = "email finder" if reached and finders_answered == 0 else "email verifier"
             raise VendorUnavailable(
-                f"no {what} is answering{detail or ' (none is available)'}: the lead waits and"
-                " is tried again by itself"
+                f"no {what} is answering{detail or ' (none is available)'}: "
+                + say(
+                    kind,
+                    "the lead waits and is tried again by itself",
+                    "the company waits and is tried again by itself",
+                )
             )
         raise StageFailure(
-            f"no valid email found for {len(people)} contact(s){detail}", FailureKind.NO_EMAIL
+            say(
+                kind,
+                f"no valid email found for {len(people)} contact(s){detail}",
+                f"no valid address found for {len(people)} "
+                f"{'person' if len(people) == 1 else 'people'}{detail}",
+            ),
+            FailureKind.NO_EMAIL,
         )
 
 

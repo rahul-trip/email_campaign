@@ -36,6 +36,45 @@ REVISED_EMAIL = (
 )
 GOOD_DRAFT = {"subject": "leeds solar forecasts", "body": GOOD_BODY, "based_on": ""}
 
+# A job seeker's note to the person who hires engineers (the fake writer's reply in a job-seeker
+# workspace). Written the way the seeker prompts ask: one true fact about them, one thing the
+# sender did, a small question, no stock phrases.
+SEEKER_BODY = (
+    "Your careers page says the team is moving dispatch tooling to Python and is hiring a "
+    "backend engineer. I have spent six years writing Python services for energy companies, "
+    "mostly forecasting pipelines and the APIs on top of them.\n\n"
+    "I moved a nightly forecast job from one server to a queue of small workers. It went from "
+    "five hours to forty minutes, and the same code now feeds three dashboards.\n\n"
+    "I'm looking for a backend engineer role. Is the one on your careers page still open, and "
+    "who reads applications for it?"
+)
+# The note as it was before the seeker length was brought to 80-110 words: 151 words, so over the
+# seeker's 125 and flagged. For the tests that need a flagged note.
+SEEKER_LONG_BODY = (
+    "Your careers page says the team is moving dispatch tooling to Python and that a backend "
+    "engineer is wanted. I have spent six years writing Python services for energy companies, "
+    "mostly forecasting pipelines and the APIs that sit on top of them, so that stood out.\n\n"
+    "One project is close to what you describe. I moved a nightly forecast job from a single "
+    "server to a queue of small workers, cut its run time from five hours to forty minutes, and "
+    "the same code now feeds three dashboards. It taught me a lot about keeping data jobs "
+    "boring and easy to restart.\n\n"
+    "I live in Leeds and can work UK hours or overlap with Europe. I'm not asking for a call "
+    "yet. Is the backend role still open, and who reads applications for it? If it is, I will "
+    "send a short note on how I would spend the first month."
+)
+SEEKER_REVISED_BODY = (
+    "Hi Jane, a shorter note. I'm a Python engineer with six years in energy software, and I "
+    "saw you are hiring a backend engineer. Is that role still open, and who should I send my "
+    "work to?\n\nSam"
+)
+SEEKER_DRAFT = {"subject": "backend role on your team", "body": SEEKER_BODY, "based_on": ""}
+
+
+def confirm_every_rule(user: str) -> dict[str, Any]:
+    """The rule check's default answer: yes to every rule it is asked about."""
+    ids = re.findall(r"^(\w+)\. The company is:", user, flags=re.MULTILINE)
+    return {"answers": [{"id": i, "is": "yes"} for i in ids]}
+
 
 class FakeLlm:
     """Answers by the role named in the system prompt; ``replies`` overrides a role's JSON."""
@@ -46,6 +85,27 @@ class FakeLlm:
     OUTPUT_TOKENS = 200
 
     ROLES: ClassVar[dict[str, str]] = {
+        # A job seeker's prompts. They come first: some open with the same words as the
+        # seller's (a company's own pages, one company against each criterion), and each
+        # needs its own answer in a job-seeker workspace.
+        "You write the brief that says which employers": "seeker_brief",
+        "You plan web searches that find employers": "seeker_discovery",
+        "You decide which companies could employ a person": "seeker_screen",
+        "You read a company's own web pages and report what an engineer needs": "seeker_site",
+        "You double-check rules that would turn a company away": "seeker_rule_check",
+        "You do two things for an engineer": "seeker_news_signals",
+        "You judge how well a company suits a person": "seeker_fit",
+        "You check one company against each criterion of the brief that says which employers": (
+            "seeker_qualify"
+        ),
+        "You write a short public page from one engineer": "proof_writer",
+        "You check a short public page from an engineer": "proof_critic",
+        "You write the first note from one engineer": "seeker_actor",
+        "You check a note from an engineer": "seeker_critic",
+        "You revise a note from an engineer": "seeker_revise",
+        "You write two LinkedIn texts from one engineer": "seeker_linkedin",
+        "You read what a person gives about themselves": "seeker_profile",
+        "You suggest which employers a person should write to": "seeker_campaign_draft",
         "read a company's own web pages": "site",
         "You do two things for a salesperson": "news_signals",
         "decide whether people found by a public search work": "employment",
@@ -140,6 +200,8 @@ class FakeLlm:
             },
             "news": {"company": [], "market": []},
             "extract": {"companies": []},
+            **SEEKER_REPLIES,
+            "seeker_rule_check": confirm_every_rule,  # the earlier reader was right, unless set
             "screen": screen_all(80),
             "revise": {"body": REVISED_EMAIL},
             "actor": GOOD_DRAFT,
@@ -178,17 +240,155 @@ class FakeLlm:
         """The combined calls answer with the parts tests set by their old role: the site call
         brings the ``persona`` people when it was given team pages, and the news call brings
         the ``signals`` answers."""
-        if role == "site":
-            site = self._one("site", user)
+        if role in ("site", "seeker_site"):
+            site = self._one(role, user)
             if isinstance(site, dict) and "## Team pages" in user and "people" not in site:
                 site = {**site, "people": self._one("persona", user).get("people", [])}
             return site
+        if role == "seeker_linkedin":
+            return self._one(role, user)
         if role == "news_signals":
             news, signals = self._one("news", user), self._one("signals", user)
             if not isinstance(signals, dict):  # a test that breaks the signals reply on purpose
                 return signals
             return {**news, **signals} if isinstance(news, dict) else news
         return self._one(role, user)
+
+
+PROOF_MINIMAL: dict[str, Any] = {
+    "noticed": "Your team is moving dispatch tooling to Python.",
+    "done": [
+        {
+            "title": "A nightly job moved to workers",
+            "text": "Moved a nightly forecast job from one server to a queue of small "
+            "workers, from five hours to forty minutes.",
+            "source": None,
+        }
+    ],
+}
+PROOF_RICH: dict[str, Any] = {
+    "noticed": "Your team is moving dispatch tooling to Python, which is the kind of "
+    "forecasting work I have been moving to queues.",
+    "noticed_sources": [1],
+    "figures": [],
+    "done": [
+        {
+            **PROOF_MINIMAL["done"][0],
+            "match": "Grid forecasting software in Python for utilities",
+            "metric": None,
+            "how": {
+                "problem": "One server ran the whole nightly forecast job.",
+                "did": "Moved it to a queue of small workers.",
+                "tradeoff": "More moving parts to watch.",
+            },
+        }
+    ],
+    "record": None,
+}
+
+
+def proof_page_reply(user: str) -> dict[str, Any]:
+    """A full page for Acme (the company the browser tests open) and a minimal page for any
+    other company: the same writer, so a screen is seen with and without the richer parts."""
+    return PROOF_RICH if "## Company\nAcme\n" in user else PROOF_MINIMAL
+
+
+# What the fake model answers in a job-seeker workspace, by the roles above. The shapes are the
+# seller's (the seeker prompts reuse them); the words are an engineer's.
+SEEKER_REPLIES: dict[str, Any] = {
+    "seeker_brief": {
+        "summary": "Energy software companies with their own engineering team and a Python stack.",
+        "company_type": "any",
+        "keywords": ["energy software", "grid forecasting", "python"],
+        "segments": ["energy software scale-ups", "grid analytics start-ups"],
+        "regions": ["UK", "Germany"],
+        "must_haves": [
+            {"text": "has its own engineering team", "weight": 3},
+            {"text": "hires remotely from the UK", "weight": 2},
+        ],
+        "disqualifiers": ["staffing or recruitment agency", "no engineering team"],
+        "buying_signals": ["an open backend engineer role", "a recent funding round"],
+        "source_hints": ["who is hiring lists", "funding round-ups"],
+        "seed_companies": [],
+    },
+    "seeker_discovery": {
+        "queries": [{"q": "energy software start-ups hiring Python engineers", "angle": "hiring"}]
+    },
+    "seeker_screen": lambda user: screen_all(80)(user),
+    "seeker_site": {
+        "company_name": "",
+        "sector": "grid forecasting software",
+        "summary": "Acme builds grid forecasting software in Python for utilities, with a team "
+        "of about twenty engineers working remotely from the UK and Germany.",
+        "products": ["Forecaster"],
+        "news": ["Hiring a backend engineer", "Opened a Leeds office"],
+        "hooks": ["Moving dispatch tooling to Python"],
+        "ruled_out": [],
+    },
+    "seeker_news_signals": {
+        "company": [],
+        "market": [],
+        "answers": {"Which engineering roles are open?": "A backend engineer."},
+        "hiring": "A backend engineer",
+        "tech": ["Python"],
+    },
+    "seeker_fit": {"score": 82, "reason": "An energy software team hiring a Python engineer."},
+    "seeker_qualify": {"criteria": [], "why_now": "", "risks": []},
+    # The proof page of a job seeker's note (outbound/prompts/proof.py): one observation from the
+    # fake site read, one thing done from the profile, no source.
+    "proof_writer": lambda user: proof_page_reply(user),
+    "proof_critic": {
+        "grounded": True,
+        "respectful": True,
+        "no_invented_numbers": True,
+        "bad_sources": [],
+        "problem": "",
+    },
+    "seeker_actor": SEEKER_DRAFT,
+    "seeker_critic": {"grounded": True, "human": True, "problem": ""},
+    "seeker_revise": {"body": SEEKER_REVISED_BODY},
+    "seeker_linkedin": {
+        "drafts": [
+            {
+                "n": 1,
+                "note": "Saw you are moving dispatch tooling to Python. I build forecasting "
+                "services and would like to connect.",
+                "message": (
+                    "Hi Jane, your move of dispatch tooling to Python stood out "
+                    "because I spent the last six years doing the same for energy forecasting "
+                    "pipelines. I cut one nightly job from five hours to forty minutes by "
+                    "splitting it across small workers, and the same code now feeds three "
+                    "dashboards. Are you hiring for backend work like that at the moment?"
+                ),
+            }
+        ]
+    },
+    "seeker_profile": {
+        "company_name": "Jo Rivers",
+        "signature_name": "Jo Rivers",
+        "signature_title": "Backend engineer",
+        "industry": "energy software",
+        "mission": "Build reliable data services for energy companies.",
+        "geographic_focus": "UK and Germany",
+        "location": "Leeds, United Kingdom",
+        "narrative": "Jo is a backend engineer with six years in energy software. Jo builds "
+        "forecasting pipelines and the APIs on top of them, and looks for a backend role.",
+        "value_propositions": ["Keeps data jobs simple and easy to restart"],
+        "case_studies": ["Cut a nightly forecast job from five hours to forty minutes"],
+        "technologies": ["Python", "PostgreSQL"],
+        "target_verticals": ["energy"],
+        "roles_sought": ["Backend engineer"],
+        "years": 6,
+        "notice_period": "",
+        "overlap_hours": "",
+    },
+    "seeker_campaign_draft": {
+        "target_titles": ["Head of Engineering", "CTO"],
+        "icp_description": "Energy software companies with their own engineering team, in the "
+        "UK or Europe, that hire remotely.",
+        "research_questions": ["Which engineering roles are open?"],
+    },
+}
 
 
 def screen_all(score: int, **by_name: int) -> Callable[[str], dict[str, Any]]:

@@ -90,6 +90,39 @@ def _words(title: str) -> set[str]:
     return set(normalise_title(title).split()) - _FILLER
 
 
+# A job seeker writes to whoever hires engineers. A title with one of these words works on the
+# customer side of a company, not on its engineers ("Head of Solutions Engineering" sells), and
+# does not match an engineering title however many of its words agree.
+_COMMERCIAL = re.compile(
+    r"\b(?:solutions?|sales|support|customers?|success|field|pre sales|presales|partners?|people|"
+    r"talent|marketing)\b"
+)
+_FOUNDER = re.compile(
+    r"\b(?:co ?)?founders?\b|\bowner\b|\bgr[uü]nder(?:in)?\b|\b(?:co ?)?fondat(?:eur|rice)\b"
+    r"|\b(?:co ?)?fundador(?:a)?\b"
+)
+
+
+def is_commercial(title: str | None) -> bool:
+    """Whether a title has a commercial or customer-side word (solutions, sales, support,
+    customer, success, field, pre-sales, partner, people, talent, marketing)."""
+    return bool(_COMMERCIAL.search(normalise_title(title or "")))
+
+
+def _off_side(title: str, target: str) -> bool:
+    """For a job seeker: the person's title is commercial, or a recruiter's, and the wanted title
+    is not. Such a person matches only a title the seeker asked for in those words."""
+    return (is_commercial(title) and not is_commercial(target)) or (
+        is_hiring_role(title) and not is_hiring_role(target)
+    )
+
+
+def _outranked(title: str | None) -> bool:
+    """For a job seeker: a title that does not hire engineers, below founders and CTOs."""
+    text = normalise_title(title or "")
+    return (is_commercial(title) or is_hiring_role(text)) and not _FOUNDER.search(text)
+
+
 def seniority_of(title: str | None) -> str:
     text = normalise_title(title or "")
     for label, pattern in _LEVELS:
@@ -103,12 +136,14 @@ def _level_index(label: str) -> int:
     return labels.index(label) if label in labels else len(labels)
 
 
-def wanted_index(title: str | None, wanted: Sequence[str]) -> int:
-    """Position of the first wanted title the person's title satisfies; ``len(wanted)`` if none."""
+def wanted_index(title: str | None, wanted: Sequence[str], *, seeker: bool = False) -> int:
+    """Position of the first wanted title the person's title satisfies; ``len(wanted)`` if none.
+    For a job seeker, a commercial or recruiting title satisfies only a wanted title of that
+    kind (``_off_side``)."""
     text = _words(title or "")
     for index, target in enumerate(wanted):
         words = _words(target)
-        if words and words <= text:
+        if words and words <= text and not (seeker and _off_side(title or "", target)):
             return index
     return len(wanted)
 
@@ -116,13 +151,18 @@ def wanted_index(title: str | None, wanted: Sequence[str]) -> int:
 DECISION_LEVELS = frozenset({"c_level", "vp", "director"})
 
 
-def is_decision_maker(title: str | None, wanted: Sequence[str] = ()) -> bool:
+def is_decision_maker(
+    title: str | None, wanted: Sequence[str] = (), *, seeker: bool = False
+) -> bool:
     """Whether a person can decide to buy: they hold one of the campaign's wanted titles, or are
     a founder, owner, C-level, vice president, director or head of. An engineer or a manager
     is not, and nobody without a title can be known to be."""
     if not (title or "").strip():
         return False
-    return wanted_index(title, wanted) < len(wanted) or seniority_of(title) in DECISION_LEVELS
+    if wanted_index(title, wanted, seeker=seeker) < len(wanted):
+        return True
+    # A job seeker's commercial or recruiting title decides nothing about engineers.
+    return seniority_of(title) in DECISION_LEVELS and not (seeker and _outranked(title))
 
 
 def can_be_written_to(
@@ -131,6 +171,7 @@ def can_be_written_to(
     chosen_ids: Collection[str] = (),
     *,
     first_counts: bool = False,
+    seeker: bool = False,
 ) -> bool:
     """Whether an email may be written to this person: a decision-maker, or someone the operator
     chose (added, gave an address or a consent for). With ``first_counts`` the person ranked
@@ -140,7 +181,7 @@ def can_be_written_to(
         contact.source is ContactSource.OPERATOR
         or contact.id in chosen_ids
         or (first_counts and contact.rank == 1)
-        or is_decision_maker(contact.title, wanted)
+        or is_decision_maker(contact.title, wanted, seeker=seeker)
     )
 
 
@@ -155,6 +196,8 @@ def rank_contacts(
     contacts: Sequence[Contact],
     wanted_titles: Sequence[str],
     chosen_ids: Collection[str] = (),
+    *,
+    seeker: bool = False,
 ) -> list[RankedContact]:
     """Best first. Ranks are consecutive from 1.
 
@@ -167,12 +210,10 @@ def rank_contacts(
         chosen = contact.source is ContactSource.OPERATOR or contact.id in chosen_ids
         if chosen:
             return (0, contact.rank, 0, 0)
-        return (
-            1,
-            wanted_index(contact.title, wanted_titles),
-            _level_index(seniority_of(contact.title)),
-            contact.rank,
-        )
+        level = _level_index(seniority_of(contact.title))
+        if seeker and _outranked(contact.title):
+            level = _level_index(OTHER)  # founders and CTOs come first, whoever else was found
+        return (1, wanted_index(contact.title, wanted_titles, seeker=seeker), level, contact.rank)
 
     ordered = sorted(contacts, key=key)
     return [

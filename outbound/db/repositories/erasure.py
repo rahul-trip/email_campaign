@@ -14,6 +14,7 @@ from sqlalchemy import cast as sql_cast
 
 from outbound.db.models import (
     CampaignRow,
+    CandidateSourceRow,
     CompanyRow,
     ConsentRow,
     ContactEmailRow,
@@ -30,6 +31,7 @@ from outbound.db.models import (
     MailboxRow,
     MessageRow,
     NoteRow,
+    ProofPageRow,
     ProviderCallRow,
     RunRow,
     SuppressionRow,
@@ -73,8 +75,10 @@ def redact(value: Any, needles: list[str]) -> Any:
 # A deleted customer's own data, children before parents. What is not here is kept on purpose:
 # the cost ledger (provider_calls, scrubbed below), usage, plan, grants and the audit log.
 _PURGED = (
-    InboundMessageRow, LeadPlanRow, LinkedInMessageRow, MessageRow, ConsentRow, ContactEmailRow,
-    NoteRow, ImportRowRow, ImportBatchRow, ContactRow, DiscoveryCandidateRow, CompanyRow, RunRow,
+    InboundMessageRow, CandidateSourceRow, LeadPlanRow, ProofPageRow, LinkedInMessageRow,
+    MessageRow,
+    ConsentRow, ContactEmailRow, NoteRow, ImportRowRow, ImportBatchRow, ContactRow,
+    DiscoveryCandidateRow, CompanyRow, RunRow,
     EventRow, CampaignRow, CredentialRow, MailboxRow, SuppressionRow, CountryPolicyRow,
 )  # fmt: skip
 
@@ -246,6 +250,11 @@ class ErasureRepository(ScopedRepository):
         run(
             delete(LeadPlanRow).where(
                 LeadPlanRow.workspace_id == ws, LeadPlanRow.company_id == company_id
+            )
+        )
+        run(  # its public page goes with it: the address answers 404 from now on
+            delete(ProofPageRow).where(
+                ProofPageRow.workspace_id == ws, ProofPageRow.company_id == company_id
             )
         )
         contacts = run(

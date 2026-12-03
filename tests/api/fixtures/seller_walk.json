@@ -1,0 +1,4563 @@
+{
+ "/api/companies": {
+  "json": {
+   "items": [
+    {
+     "attempts": 0,
+     "bucket": "decision",
+     "campaign_id": "<id>",
+     "country_code": "US",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "catchall.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": "catch_all_unverified",
+     "hot": true,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "unknown",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "CatchAll",
+     "next_action_at": null,
+     "plan": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "not checked",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://catchall.io",
+       "https://catchall.io/contact",
+       "https://catchall.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 7,
+     "source": "manual",
+     "status": "held",
+     "summary": null,
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 0,
+     "bucket": "done",
+     "campaign_id": "<id>",
+     "country_code": "GB",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "payco.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "corporate_subscriber",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Payco",
+     "next_action_at": null,
+     "plan": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "site says it is registered in England",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "incorporation marker on the site: 01234567",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://payco.io",
+       "https://payco.io/contact",
+       "https://payco.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "legal",
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 12,
+     "source": "discovery",
+     "status": "in_sequence",
+     "summary": null,
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 0,
+     "bucket": "ready",
+     "campaign_id": "<id>",
+     "country_code": "GB",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "gridpay.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "corporate_subscriber",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Gridpay",
+     "next_action_at": null,
+     "plan": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "site says it is registered in England",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "incorporation marker on the site: 01234567",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://gridpay.io",
+       "https://gridpay.io/contact",
+       "https://gridpay.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "legal",
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 10,
+     "source": "discovery",
+     "status": "copy_ready",
+     "summary": null,
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 0,
+     "bucket": "ready",
+     "campaign_id": "<id>",
+     "country_code": "US",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "flagged.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "unknown",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Flagged",
+     "next_action_at": null,
+     "plan": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "not checked",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://flagged.io",
+       "https://flagged.io/contact",
+       "https://flagged.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 9,
+     "source": "manual",
+     "status": "copy_ready",
+     "summary": null,
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 0,
+     "bucket": "screened_out",
+     "campaign_id": "<id>",
+     "country_code": "GB",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "lowfit.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 0 of 1 must-haves; missing: operates or trades on the power grid",
+     "fit_score": 0,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": false,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "corporate_subscriber",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Lowfit",
+     "next_action_at": null,
+     "plan": null,
+     "policy_decision": null,
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "site says it is registered in England",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "incorporation marker on the site: 01234567",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://lowfit.io",
+       "https://lowfit.io/contact",
+       "https://lowfit.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "not_met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "not_met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 0 of 1 must-haves; missing: operates or trades on the power grid",
+       "risks": [],
+       "ruled_out": false,
+       "score": 0,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "legal",
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 5,
+     "source": "discovery",
+     "status": "disqualified",
+     "summary": null,
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 0,
+     "bucket": "working",
+     "campaign_id": "<id>",
+     "country_code": "US",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "linked.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": null,
+     "fit_score": null,
+     "has_linkedin": true,
+     "hold_reason": null,
+     "hot": false,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "unknown",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Linked",
+     "next_action_at": null,
+     "plan": null,
+     "policy_decision": null,
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": null,
+     "research_answers": null,
+     "row_version": 3,
+     "source": "manual",
+     "status": "qualified",
+     "summary": null,
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 1,
+     "bucket": "working",
+     "campaign_id": "<id>",
+     "country_code": "US",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "nobody.io",
+     "failed_stage": "contacts",
+     "failure_kind": "no_person",
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": "no decision-maker was found on the site or in a public search",
+     "legal_entity_type": "unknown",
+     "manual_fields": [],
+     "max_tries": 3,
+     "name": "Nobody",
+     "next_action_at": "<time>",
+     "plan": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "not checked",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://nobody.io"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 6,
+     "source": "manual",
+     "status": "failed",
+     "summary": null,
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 1,
+     "bucket": "working",
+     "campaign_id": "<id>",
+     "country_code": "US",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "nomail.io",
+     "failed_stage": "email",
+     "failure_kind": "no_email",
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": "no valid email found for 1 contact(s)",
+     "legal_entity_type": "unknown",
+     "manual_fields": [],
+     "max_tries": 3,
+     "name": "NoMail",
+     "next_action_at": "<time>",
+     "plan": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "not checked",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://nomail.io",
+       "https://nomail.io/contact",
+       "https://nomail.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 7,
+     "source": "manual",
+     "status": "failed",
+     "summary": null,
+     "updated_at": "<time>"
+    }
+   ],
+   "total": 8
+  },
+  "status": 200
+ },
+ "/api/companies/<id>": {
+  "json": {
+   "company": {
+    "attempts": 0,
+    "bucket": "done",
+    "campaign_id": "<id>",
+    "country_code": "GB",
+    "created_at": "<time>",
+    "credit_wait_step": null,
+    "domain": "payco.io",
+    "failed_stage": null,
+    "failure_kind": null,
+    "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+    "fit_score": 90,
+    "has_linkedin": false,
+    "hold_reason": null,
+    "hot": true,
+    "id": "<id>",
+    "last_error": null,
+    "legal_entity_type": "corporate_subscriber",
+    "manual_fields": [],
+    "max_tries": 5,
+    "name": "Payco",
+    "next_action_at": null,
+    "policy_decision": {
+     "hold_reason": null,
+     "outcome": "allow",
+     "policy_version": 1,
+     "reasons": [
+      "country rules are off (set by Outbound)"
+     ],
+     "rule": "allow_with_footer",
+     "skipped": true
+    },
+    "policy_skip_from": null,
+    "priority": 5,
+    "research": {
+     "country_evidence": "site says it is registered in England",
+     "country_suggestion": null,
+     "hiring": "",
+     "hooks": [
+      "Their Leeds office opening"
+     ],
+     "legal_evidence": "incorporation marker on the site: 01234567",
+     "news": [
+      "Opened a Leeds office"
+     ],
+     "news_items": [],
+     "pages": [
+      "https://payco.io",
+      "https://payco.io/contact",
+      "https://payco.io/team"
+     ],
+     "products": [
+      "Forecaster"
+     ],
+     "qualification": {
+      "criteria": [
+       {
+        "criterion": "competitor: sells forecasting software",
+        "evidence": "",
+        "id": "D1",
+        "kind": "disqualifier",
+        "source": "",
+        "verdict": "unknown",
+        "weight": 1
+       },
+       {
+        "criterion": "new grid project",
+        "evidence": "an open role",
+        "id": "S1",
+        "kind": "signal",
+        "source": "",
+        "verdict": "met",
+        "weight": 1
+       },
+       {
+        "criterion": "operates or trades on the power grid",
+        "evidence": "it says so",
+        "id": "M1",
+        "kind": "must_have",
+        "source": "",
+        "verdict": "met",
+        "weight": 3
+       }
+      ],
+      "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+      "risks": [],
+      "ruled_out": false,
+      "score": 90,
+      "why_now": ""
+     },
+     "sector": "grid forecasting software",
+     "site_emails": [],
+     "summary": "Acme builds grid forecasting software for utilities.",
+     "tech": [],
+     "thin": false,
+     "triggers": [],
+     "workers": [
+      "legal",
+      "news",
+      "persona",
+      "site"
+     ]
+    },
+    "research_answers": {},
+    "row_version": 12,
+    "source": "discovery",
+    "status": "in_sequence",
+    "updated_at": "<time>"
+   },
+   "contacts": [
+    {
+     "created_at": "<time>",
+     "emails": [
+      {
+       "email": "jane.doe@payco.io",
+       "found_by": "finder",
+       "id": "<id>",
+       "is_primary": true,
+       "provenance": "api_database",
+       "status": "valid",
+       "verification_skipped": false,
+       "verified_at": "<time>",
+       "verified_by": "verifier"
+      }
+     ],
+     "full_name": "Jane Doe",
+     "id": "<id>",
+     "linkedin_url": null,
+     "placement_note": null,
+     "rank": 1,
+     "refresh_email": false,
+     "seniority": "c_level",
+     "source": "site",
+     "status": "candidate",
+     "title": "CTO"
+    }
+   ],
+   "held_at": null,
+   "messages": [
+    {
+     "contact_id": "<id>",
+     "created_at": "<time>",
+     "edit_distance": null,
+     "final_body": null,
+     "generated_body": "Hi Jane,\n\nAcme's Leeds office opened last month, and from the outside it looks like the solar fleet is about to get a lot bigger. That usually shows up first in the forecasts. Once a fleet runs across more sites, a small miss at each one adds up to a real imbalance bill, and the people running dispatch end up second-guessing the numbers they are given.\n\nWe work on exactly that. For a UK trader we cut day-ahead forecast error by about a quarter using the data they already held, and the models plug into existing dispatch tools in days, not months. Nothing there needs a new platform or a long procurement.\n\nI don't know how you handle forecasting today, so this may be off the mark. If it isn't, I would value twenty minutes to show you what we did and hear where it would not fit. Would one of the next two weeks work for a short call?\n\nSam Lee\nCPO, Quantra\n\n--\nQuantra Energy Ltd, Company no. 99999999. We found your work address on a professional business directory and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
+     "id": "<id>",
+     "lint_report": {
+      "flagged": false,
+      "issues": [],
+      "reading_grade": 7.2,
+      "word_count": 158
+     },
+     "row_version": 3,
+     "sent_at": null,
+     "snippets": {
+      "based_on": "",
+      "opening": null,
+      "subject": "leeds solar forecasts"
+     },
+     "state": "drafted",
+     "step": 0,
+     "subject": "leeds solar forecasts",
+     "updated_at": "<time>"
+    }
+   ],
+   "notes": [
+    {
+     "author": "operator",
+     "body": "Found by discovery (yc_directory): Y Combinator Winter 2022 | https://www.ycombinator.com/companies/payco",
+     "created_at": "<time>",
+     "id": "<id>",
+     "source": "import"
+    }
+   ],
+   "plan": null
+  },
+  "status": 200
+ },
+ "/api/companies/<id>/directory": {
+  "json": {
+   "can_skip": false,
+   "in_directory": false,
+   "skipping": false,
+   "verified_month": null
+  },
+  "status": 200
+ },
+ "/api/companies/<id>/journey": {
+  "json": {
+   "company_id": "<id>",
+   "headline": "In sequence",
+   "next_step": "The first email is out. Follow-ups are not automatic yet.",
+   "origin": {
+    "at": "<time>",
+    "by": "operator",
+    "facts": [
+     {
+      "label": "As supplied",
+      "value": "<as supplied>"
+     },
+     {
+      "label": "Campaign",
+      "value": "default"
+     },
+     {
+      "label": "Input",
+      "value": "the command line"
+     },
+     {
+      "label": "Matching",
+      "value": "matched on domain; website payco.io, 100% sure"
+     },
+     {
+      "label": "Source",
+      "value": "discovery"
+     }
+    ],
+    "how": "Found by the engine's search for companies via the command line"
+   },
+   "stages": [
+    {
+     "calls": [],
+     "credits_milli": 0,
+     "facts": [
+      {
+       "label": "#1",
+       "value": "Jane Doe, CTO (site, candidate)"
+      }
+     ],
+     "incidents": [],
+     "key": "people",
+     "label": "People",
+     "reached_at": "<time>",
+     "state": "done",
+     "summary": "1 person."
+    },
+    {
+     "calls": [],
+     "credits_milli": 0,
+     "facts": [
+      {
+       "label": "Approved",
+       "value": "<time> by operator"
+      },
+      {
+       "label": "Touch 1",
+       "value": "drafted"
+      }
+     ],
+     "incidents": [],
+     "key": "review",
+     "label": "Review",
+     "reached_at": "<time>",
+     "state": "done",
+     "summary": "Done."
+    },
+    {
+     "calls": [],
+     "credits_milli": 0,
+     "facts": [
+      {
+       "label": "Country policy",
+       "value": "allow (allow with footer)"
+      },
+      {
+       "label": "Country",
+       "value": "GB"
+      },
+      {
+       "label": "Fit score",
+       "value": "90 (minimum 60)"
+      },
+      {
+       "label": "Legal entity",
+       "value": "corporate subscriber"
+      },
+      {
+       "label": "Policy note",
+       "value": "country rules are off (set by Outbound)"
+      },
+      {
+       "label": "Why",
+       "value": "Meets 1 of 1 must-haves; signs they may buy now: new grid project"
+      }
+     ],
+     "incidents": [],
+     "key": "qualification",
+     "label": "Qualification",
+     "reached_at": "<time>",
+     "state": "done",
+     "summary": "Fit 90."
+    },
+    {
+     "calls": [],
+     "credits_milli": 0,
+     "facts": [
+      {
+       "label": "Country",
+       "value": "GB"
+      },
+      {
+       "label": "Domain",
+       "value": "payco.io"
+      },
+      {
+       "label": "Name",
+       "value": "Payco"
+      },
+      {
+       "label": "Priority",
+       "value": "5"
+      }
+     ],
+     "incidents": [],
+     "key": "intake",
+     "label": "Intake",
+     "reached_at": "<time>",
+     "state": "done",
+     "summary": "Payco entered the pipeline."
+    },
+    {
+     "calls": [],
+     "credits_milli": 0,
+     "facts": [
+      {
+       "label": "Touch 1 draft",
+       "value": "saved in the mailbox"
+      },
+      {
+       "label": "Touch 1",
+       "value": "drafted"
+      }
+     ],
+     "incidents": [],
+     "key": "outreach",
+     "label": "Draft and outreach",
+     "reached_at": "<time>",
+     "state": "done",
+     "summary": "Done."
+    },
+    {
+     "calls": [
+      {
+       "asked": "Jane Doe at payco.io",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "address found",
+       "operation": "find",
+       "outcome": "hit",
+       "provider": "finder"
+      },
+      {
+       "asked": "Jane Doe at payco.io",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "nothing found",
+       "operation": "find",
+       "outcome": "miss",
+       "provider": "directory"
+      },
+      {
+       "asked": "jane.doe@payco.io",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "valid",
+       "operation": "verify",
+       "outcome": "hit",
+       "provider": "verifier"
+      }
+     ],
+     "credits_milli": 0,
+     "facts": [
+      {
+       "label": "Address pattern",
+       "value": "{first}.{last}"
+      },
+      {
+       "label": "Jane Doe",
+       "value": "jane.doe@payco.io is valid (primary); api database, found by finder, checked by verifier"
+      }
+     ],
+     "incidents": [],
+     "key": "email",
+     "label": "Email address",
+     "reached_at": "<time>",
+     "state": "done",
+     "summary": "Using an address that is valid."
+    },
+    {
+     "calls": [
+      {
+       "asked": "\"Payco\"",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "no match",
+       "operation": "lookup",
+       "outcome": "miss",
+       "provider": "fake-registry"
+      },
+      {
+       "asked": "\"\"Payco\"\", news, last 180 days",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "0 results",
+       "operation": "search",
+       "outcome": "miss",
+       "provider": "fake-search"
+      },
+      {
+       "asked": "\"grid forecasting software (regulation OR tender OR market OR funding OR acquisition)\", news, last 90 days",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "0 results",
+       "operation": "search",
+       "outcome": "miss",
+       "provider": "fake-search"
+      },
+      {
+       "asked": "\"site:linkedin.com/in \"Jane Doe\" \"Payco\"\"",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "1 result",
+       "operation": "search",
+       "outcome": "hit",
+       "provider": "fake-search"
+      },
+      {
+       "asked": "fake-model: \"You check one company against each criterion of a seller's ideal-customer brief,\u2026\"",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "1000 tokens in, 200 out",
+       "operation": "complete",
+       "outcome": "hit",
+       "provider": "fake-llm"
+      },
+      {
+       "asked": "fake-model: \"You read a company's own web pages and report what a salesperson needs before wr\u2026\"",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "1000 tokens in, 200 out",
+       "operation": "complete",
+       "outcome": "hit",
+       "provider": "fake-llm"
+      },
+      {
+       "asked": "https://payco.io, https://payco.io/about, https://payco.io/contact +2 more",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "3 of 5 pages read",
+       "operation": "extract",
+       "outcome": "hit",
+       "provider": "fake-search"
+      }
+     ],
+     "credits_milli": 0,
+     "facts": [
+      {
+       "label": "Country evidence",
+       "value": "site says it is registered in England"
+      },
+      {
+       "label": "Hooks",
+       "value": "Their Leeds office opening"
+      },
+      {
+       "label": "In the news",
+       "value": "Opened a Leeds office"
+      },
+      {
+       "label": "Legal-entity evidence",
+       "value": "incorporation marker on the site: 01234567"
+      },
+      {
+       "label": "Pages read",
+       "value": "3"
+      },
+      {
+       "label": "Products",
+       "value": "Forecaster"
+      },
+      {
+       "label": "What they do",
+       "value": "Acme builds grid forecasting software for utilities."
+      }
+     ],
+     "incidents": [],
+     "key": "research",
+     "label": "Research",
+     "reached_at": "<time>",
+     "state": "done",
+     "summary": "Read 3 pages."
+    },
+    {
+     "calls": [
+      {
+       "asked": "fake-model: \"You check a cold email before it goes to a person. Answer two questions. grounde\u2026\"",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "1000 tokens in, 200 out",
+       "operation": "complete",
+       "outcome": "hit",
+       "provider": "fake-llm"
+      },
+      {
+       "asked": "fake-model: \"You write the first email from one person at a company to one named person at an\u2026\"",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "1000 tokens in, 200 out",
+       "operation": "complete",
+       "outcome": "hit",
+       "provider": "fake-llm"
+      }
+     ],
+     "credits_milli": 0,
+     "facts": [
+      {
+       "label": "Touch 1 checks",
+       "value": "158 words, reading grade 7.2; clean"
+      },
+      {
+       "label": "Touch 1",
+       "value": "leeds solar forecasts (drafted)"
+      }
+     ],
+     "incidents": [],
+     "key": "copy",
+     "label": "Copy",
+     "reached_at": "<time>",
+     "state": "done",
+     "summary": "1 written."
+    }
+   ],
+   "total_credits_milli": 0
+  },
+  "status": 200
+ },
+ "/api/companies/<id>/linkedin": {
+  "json": [],
+  "status": 200
+ },
+ "/api/companies/<id>/proof-page": {
+  "json": {
+   "code": "not_found",
+   "detail": "This lead has no proof page.",
+   "status": 404,
+   "title": "not_found",
+   "type": "urn:outbound:not_found"
+  },
+  "status": 404
+ },
+ "/api/companies/<id>/timeline": {
+  "json": [
+   {
+    "actor": "operator",
+    "at": "<time>",
+    "data": {
+     "domain": "payco.io",
+     "source": "discovery",
+     "status": "new"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "created"
+   },
+   {
+    "actor": "operator",
+    "at": "<time>",
+    "data": {
+     "from": "copy_ready",
+     "reason": "approved",
+     "to": "approved"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "status_changed"
+   },
+   {
+    "actor": "operator",
+    "at": "<time>",
+    "data": {
+     "from": "generated",
+     "to": "approved"
+    },
+    "entity_id": "<id>",
+    "entity_type": "message",
+    "type": "status_changed"
+   },
+   {
+    "actor": "operator",
+    "at": "<time>",
+    "data": {
+     "source": "discovery"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "intake_accepted"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "applied": true,
+     "field": "country_code",
+     "new": "GB",
+     "old": null,
+     "source": "system"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "field_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "applied": true,
+     "field": "email_pattern",
+     "new": "{first}.{last}",
+     "old": null,
+     "source": "system"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "field_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "applied": true,
+     "field": "fit_reason",
+     "new": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "old": null,
+     "source": "system"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "field_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "applied": true,
+     "field": "fit_score",
+     "new": 90,
+     "old": null,
+     "source": "system"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "field_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "applied": true,
+     "field": "legal_entity_type",
+     "new": "corporate_subscriber",
+     "old": "unknown",
+     "source": "system"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "field_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "applied": true,
+     "field": "name",
+     "new": "Payco",
+     "old": null,
+     "source": "system"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "field_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "applied": true,
+     "field": "policy_decision",
+     "new": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "old": null,
+     "source": "system"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "field_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "applied": true,
+     "field": "research",
+     "new": {
+      "country_evidence": "site says it is registered in England",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "incorporation marker on the site: 01234567",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://payco.io",
+       "https://payco.io/contact",
+       "https://payco.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "legal",
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "old": null,
+     "source": "system"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "field_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "applied": true,
+     "field": "research_answers",
+     "new": {},
+     "old": null,
+     "source": "system"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "field_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "applied": true,
+     "field": "seniority",
+     "new": "c_level",
+     "old": null,
+     "source": "system"
+    },
+    "entity_id": "<id>",
+    "entity_type": "contact",
+    "type": "field_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "found_by": "finder",
+     "provenance": "api_database"
+    },
+    "entity_id": "<id>",
+    "entity_type": "contact_email",
+    "type": "created"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "from": "approved",
+     "reason": "draft saved",
+     "run_id": "<id>",
+     "to": "in_sequence"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "status_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "from": "approved",
+     "to": "drafted"
+    },
+    "entity_id": "<id>",
+    "entity_type": "message",
+    "type": "status_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "from": "contacts_found",
+     "reason": "address chosen (valid)",
+     "run_id": "<id>",
+     "to": "email_ready"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "status_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "from": "email_ready",
+     "reason": "written in 1 attempt(s)",
+     "run_id": "<id>",
+     "to": "copy_ready"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "status_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "from": "new",
+     "reason": "researched",
+     "run_id": "<id>",
+     "to": "researched"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "status_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "from": "qualified",
+     "reason": "1 contact(s) ranked",
+     "run_id": "<id>",
+     "to": "contacts_found"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "status_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "from": "researched",
+     "reason": "country rules are off (set by Outbound)",
+     "run_id": "<id>",
+     "to": "qualified"
+    },
+    "entity_id": "<id>",
+    "entity_type": "company",
+    "type": "status_changed"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "rank": 1,
+     "source": "site"
+    },
+    "entity_id": "<id>",
+    "entity_type": "contact",
+    "type": "created"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
+     "state": "generated",
+     "step": 0
+    },
+    "entity_id": "<id>",
+    "entity_type": "message",
+    "type": "created"
+   }
+  ],
+  "status": 200
+ },
+ "/api/companies/<id>/waterfall": {
+  "json": [
+   {
+    "asked": "Jane Doe at payco.io",
+    "at": "<time>",
+    "contact_id": "<id>",
+    "credits_milli": 0,
+    "got": "address found",
+    "latency_ms": "<varies>",
+    "operation": "find",
+    "outcome": "hit",
+    "provider": "finder"
+   },
+   {
+    "asked": "Jane Doe at payco.io",
+    "at": "<time>",
+    "contact_id": "<id>",
+    "credits_milli": 0,
+    "got": "nothing found",
+    "latency_ms": "<varies>",
+    "operation": "find",
+    "outcome": "miss",
+    "provider": "directory"
+   },
+   {
+    "asked": "\"Payco\"",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "no match",
+    "latency_ms": "<varies>",
+    "operation": "lookup",
+    "outcome": "miss",
+    "provider": "fake-registry"
+   },
+   {
+    "asked": "\"\"Payco\"\", news, last 180 days",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "0 results",
+    "latency_ms": "<varies>",
+    "operation": "search",
+    "outcome": "miss",
+    "provider": "fake-search"
+   },
+   {
+    "asked": "\"grid forecasting software (regulation OR tender OR market OR funding OR acquisition)\", news, last 90 days",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "0 results",
+    "latency_ms": "<varies>",
+    "operation": "search",
+    "outcome": "miss",
+    "provider": "fake-search"
+   },
+   {
+    "asked": "\"site:linkedin.com/in \"Jane Doe\" \"Payco\"\"",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "1 result",
+    "latency_ms": "<varies>",
+    "operation": "search",
+    "outcome": "hit",
+    "provider": "fake-search"
+   },
+   {
+    "asked": "fake-model: \"You check a cold email before it goes to a person. Answer two questions. grounde\u2026\"",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "1000 tokens in, 200 out",
+    "latency_ms": "<varies>",
+    "operation": "complete",
+    "outcome": "hit",
+    "provider": "fake-llm"
+   },
+   {
+    "asked": "fake-model: \"You check one company against each criterion of a seller's ideal-customer brief,\u2026\"",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "1000 tokens in, 200 out",
+    "latency_ms": "<varies>",
+    "operation": "complete",
+    "outcome": "hit",
+    "provider": "fake-llm"
+   },
+   {
+    "asked": "fake-model: \"You read a company's own web pages and report what a salesperson needs before wr\u2026\"",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "1000 tokens in, 200 out",
+    "latency_ms": "<varies>",
+    "operation": "complete",
+    "outcome": "hit",
+    "provider": "fake-llm"
+   },
+   {
+    "asked": "fake-model: \"You write the first email from one person at a company to one named person at an\u2026\"",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "1000 tokens in, 200 out",
+    "latency_ms": "<varies>",
+    "operation": "complete",
+    "outcome": "hit",
+    "provider": "fake-llm"
+   },
+   {
+    "asked": "https://payco.io, https://payco.io/about, https://payco.io/contact +2 more",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "3 of 5 pages read",
+    "latency_ms": "<varies>",
+    "operation": "extract",
+    "outcome": "hit",
+    "provider": "fake-search"
+   },
+   {
+    "asked": "jane.doe@payco.io",
+    "at": "<time>",
+    "contact_id": "<id>",
+    "credits_milli": 0,
+    "got": "valid",
+    "latency_ms": "<varies>",
+    "operation": "verify",
+    "outcome": "hit",
+    "provider": "verifier"
+   }
+  ],
+  "status": 200
+ },
+ "/api/companies?include=summary": {
+  "json": {
+   "items": [
+    {
+     "attempts": 0,
+     "bucket": "decision",
+     "campaign_id": "<id>",
+     "country_code": "US",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "catchall.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": "catch_all_unverified",
+     "hot": true,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "unknown",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "CatchAll",
+     "next_action_at": null,
+     "plan": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "not checked",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://catchall.io",
+       "https://catchall.io/contact",
+       "https://catchall.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 7,
+     "source": "manual",
+     "status": "held",
+     "summary": {
+      "contact_name": "Jane Doe",
+      "contact_title": "CTO",
+      "credits_milli": 0,
+      "email_status": "catch_all_unverified"
+     },
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 0,
+     "bucket": "done",
+     "campaign_id": "<id>",
+     "country_code": "GB",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "payco.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "corporate_subscriber",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Payco",
+     "next_action_at": null,
+     "plan": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "site says it is registered in England",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "incorporation marker on the site: 01234567",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://payco.io",
+       "https://payco.io/contact",
+       "https://payco.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "legal",
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 12,
+     "source": "discovery",
+     "status": "in_sequence",
+     "summary": {
+      "contact_name": "Jane Doe",
+      "contact_title": "CTO",
+      "credits_milli": 0,
+      "email_status": "valid"
+     },
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 0,
+     "bucket": "ready",
+     "campaign_id": "<id>",
+     "country_code": "GB",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "gridpay.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "corporate_subscriber",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Gridpay",
+     "next_action_at": null,
+     "plan": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "site says it is registered in England",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "incorporation marker on the site: 01234567",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://gridpay.io",
+       "https://gridpay.io/contact",
+       "https://gridpay.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "legal",
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 10,
+     "source": "discovery",
+     "status": "copy_ready",
+     "summary": {
+      "contact_name": "Jane Doe",
+      "contact_title": "CTO",
+      "credits_milli": 0,
+      "email_status": "valid"
+     },
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 0,
+     "bucket": "ready",
+     "campaign_id": "<id>",
+     "country_code": "US",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "flagged.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "unknown",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Flagged",
+     "next_action_at": null,
+     "plan": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "not checked",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://flagged.io",
+       "https://flagged.io/contact",
+       "https://flagged.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 9,
+     "source": "manual",
+     "status": "copy_ready",
+     "summary": {
+      "contact_name": "Jane Doe",
+      "contact_title": "CTO",
+      "credits_milli": 0,
+      "email_status": "valid"
+     },
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 0,
+     "bucket": "screened_out",
+     "campaign_id": "<id>",
+     "country_code": "GB",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "lowfit.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 0 of 1 must-haves; missing: operates or trades on the power grid",
+     "fit_score": 0,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": false,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "corporate_subscriber",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Lowfit",
+     "next_action_at": null,
+     "plan": null,
+     "policy_decision": null,
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "site says it is registered in England",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "incorporation marker on the site: 01234567",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://lowfit.io",
+       "https://lowfit.io/contact",
+       "https://lowfit.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "not_met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "not_met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 0 of 1 must-haves; missing: operates or trades on the power grid",
+       "risks": [],
+       "ruled_out": false,
+       "score": 0,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "legal",
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 5,
+     "source": "discovery",
+     "status": "disqualified",
+     "summary": {
+      "contact_name": "Jane Doe",
+      "contact_title": "CTO",
+      "credits_milli": 0,
+      "email_status": null
+     },
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 0,
+     "bucket": "working",
+     "campaign_id": "<id>",
+     "country_code": "US",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "linked.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": null,
+     "fit_score": null,
+     "has_linkedin": true,
+     "hold_reason": null,
+     "hot": false,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "unknown",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Linked",
+     "next_action_at": null,
+     "plan": null,
+     "policy_decision": null,
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": null,
+     "research_answers": null,
+     "row_version": 3,
+     "source": "manual",
+     "status": "qualified",
+     "summary": {
+      "contact_name": "Jane Doe",
+      "contact_title": "CTO",
+      "credits_milli": 0,
+      "email_status": null
+     },
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 1,
+     "bucket": "working",
+     "campaign_id": "<id>",
+     "country_code": "US",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "nobody.io",
+     "failed_stage": "contacts",
+     "failure_kind": "no_person",
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": "no decision-maker was found on the site or in a public search",
+     "legal_entity_type": "unknown",
+     "manual_fields": [],
+     "max_tries": 3,
+     "name": "Nobody",
+     "next_action_at": "<time>",
+     "plan": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "not checked",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://nobody.io"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 6,
+     "source": "manual",
+     "status": "failed",
+     "summary": {
+      "contact_name": null,
+      "contact_title": null,
+      "credits_milli": 0,
+      "email_status": null
+     },
+     "updated_at": "<time>"
+    },
+    {
+     "attempts": 1,
+     "bucket": "working",
+     "campaign_id": "<id>",
+     "country_code": "US",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "nomail.io",
+     "failed_stage": "email",
+     "failure_kind": "no_email",
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": "no valid email found for 1 contact(s)",
+     "legal_entity_type": "unknown",
+     "manual_fields": [],
+     "max_tries": 3,
+     "name": "NoMail",
+     "next_action_at": "<time>",
+     "plan": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "not checked",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://nomail.io",
+       "https://nomail.io/contact",
+       "https://nomail.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 7,
+     "source": "manual",
+     "status": "failed",
+     "summary": {
+      "contact_name": "Jane Doe",
+      "contact_title": "CTO",
+      "credits_milli": 0,
+      "email_status": null
+     },
+     "updated_at": "<time>"
+    }
+   ],
+   "total": 8
+  },
+  "status": 200
+ },
+ "/api/engine": {
+  "json": {
+   "running": true,
+   "stopped_at": null,
+   "stopped_by": null
+  },
+  "status": 200
+ },
+ "/api/integrations/webhook": {
+  "json": {
+   "configured": false,
+   "path": "/api/intake/webhook/<id>"
+  },
+  "status": 200
+ },
+ "/api/linkedin": {
+  "json": {
+   "items": [
+    {
+     "company_bucket": "working",
+     "company_name": "Linked",
+     "company_status": "qualified",
+     "country_code": "US",
+     "domain": "linked.io",
+     "failure_kind": null,
+     "fit_reason": null,
+     "fit_score": null,
+     "hot": false,
+     "item": {
+      "company_id": "<id>",
+      "contact_id": "<id>",
+      "created_at": "<time>",
+      "edited": false,
+      "id": "<id>",
+      "issues": [],
+      "message": "Hi Jane, congratulations on the Leeds grid contract. A three year deal like that will make forecast error expensive quickly, because every extra megawatt hour of imbalance lands on your own balance sheet rather than someone else's. We built Forecaster for exactly that problem and cut error for a comparable operator last year. Would it be useful if I sent over how they did it?",
+      "note": "Saw Acme's Leeds contract. I work on forecasting for operators.",
+      "sent_at": null,
+      "state": "drafted"
+     },
+     "person": "John Doe",
+     "profile": "https://www.linkedin.com/in/johndoe",
+     "title": "CTO"
+    }
+   ],
+   "total": 1
+  },
+  "status": 200
+ },
+ "/api/mailboxes": {
+  "json": [],
+  "status": 200
+ },
+ "/api/me/notifications": {
+  "json": {
+   "items": [],
+   "unread": 0
+  },
+  "status": 200
+ },
+ "/api/reports/cost": {
+  "json": {
+   "by_provider": {
+    "directory": 0,
+    "fake-llm": 0,
+    "fake-registry": 0,
+    "fake-search": 0,
+    "finder": 0,
+    "verifier": 0,
+    "yc_directory": 0
+   },
+   "calls_by_provider": {
+    "directory": 5,
+    "fake-llm": 30,
+    "fake-registry": 3,
+    "fake-search": 38,
+    "finder": 5,
+    "verifier": 4,
+    "yc_directory": 3
+   },
+   "outcomes": {
+    "cache_hit": 6,
+    "hit": 64,
+    "miss": 18
+   },
+   "outside_runs": 0,
+   "paid_calls": 82,
+   "per_prospect": null,
+   "prospects": 0,
+   "total": 0
+  },
+  "status": 200
+ },
+ "/api/reports/daily": {
+  "json": {
+   "days": [
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 0,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 0,
+     "outside_runs_milli": 0,
+     "reviewed": 0,
+     "sent": 0
+    },
+    {
+     "approved": 1,
+     "credits_milli": 0,
+     "day": "<date>",
+     "leads": 8,
+     "outside_runs_milli": 0,
+     "reviewed": 1,
+     "sent": 0
+    }
+   ],
+   "review_streak": 1
+  },
+  "status": 200
+ },
+ "/api/reports/fit": {
+  "json": {
+   "bands": [
+    {
+     "count": 0,
+     "start": 10
+    },
+    {
+     "count": 0,
+     "start": 20
+    },
+    {
+     "count": 0,
+     "start": 30
+    },
+    {
+     "count": 0,
+     "start": 40
+    },
+    {
+     "count": 0,
+     "start": 50
+    },
+    {
+     "count": 0,
+     "start": 60
+    },
+    {
+     "count": 0,
+     "start": 70
+    },
+    {
+     "count": 0,
+     "start": 80
+    },
+    {
+     "count": 1,
+     "start": 0
+    },
+    {
+     "count": 6,
+     "start": 90
+    }
+   ],
+   "campaign": "default",
+   "campaign_id": "<id>",
+   "min_fit_score": 60,
+   "scored": 7,
+   "unscored": 1
+  },
+  "status": 200
+ },
+ "/api/reports/funnel": {
+  "json": {
+   "became_leads": 3,
+   "days": 30,
+   "judged": 3,
+   "judged_share": 1.0,
+   "lead_share": 1.0,
+   "leads": 8,
+   "named": 3,
+   "outcomes": {
+    "copy_ready": 2,
+    "disqualified": 1,
+    "held:catch_all_unverified": 1,
+    "in_sequence": 1,
+    "qualified": 1,
+    "screened:no_email": 1,
+    "screened:no_person": 1
+   },
+   "vendors": [
+    {
+     "calls": 3,
+     "error_rate": 0.0,
+     "errors": 0,
+     "provider": "fake-registry"
+    },
+    {
+     "calls": 3,
+     "error_rate": 0.0,
+     "errors": 0,
+     "provider": "yc_directory"
+    },
+    {
+     "calls": 30,
+     "error_rate": 0.0,
+     "errors": 0,
+     "provider": "fake-llm"
+    },
+    {
+     "calls": 32,
+     "error_rate": 0.0,
+     "errors": 0,
+     "provider": "fake-search"
+    },
+    {
+     "calls": 4,
+     "error_rate": 0.0,
+     "errors": 0,
+     "provider": "verifier"
+    },
+    {
+     "calls": 5,
+     "error_rate": 0.0,
+     "errors": 0,
+     "provider": "directory"
+    },
+    {
+     "calls": 5,
+     "error_rate": 0.0,
+     "errors": 0,
+     "provider": "finder"
+    }
+   ],
+   "verdicts": {
+    "accepted": 3
+   }
+  },
+  "status": 200
+ },
+ "/api/reports/quality": {
+  "json": {
+   "catch_all_share": 0.125,
+   "companies": 8,
+   "flag_rate": 0.0,
+   "flagged": 0,
+   "holds": {
+    "catch_all_unverified": 1
+   },
+   "sent": 0,
+   "unedited": 0,
+   "unedited_share": null,
+   "written": 3
+  },
+  "status": 200
+ },
+ "/api/reports/sources": {
+  "json": [
+   {
+    "days": 90,
+    "found": 1,
+    "leads": 1,
+    "qualified": 1,
+    "rate": 1.0,
+    "source": "articles"
+   },
+   {
+    "days": 90,
+    "found": 2,
+    "leads": 2,
+    "qualified": 1,
+    "rate": 0.5,
+    "source": "yc_directory"
+   }
+  ],
+  "status": 200
+ },
+ "/api/review": {
+  "json": [
+   {
+    "company": {
+     "attempts": 0,
+     "bucket": "ready",
+     "campaign_id": "<id>",
+     "country_code": "GB",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "gridpay.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "corporate_subscriber",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Gridpay",
+     "next_action_at": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "site says it is registered in England",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "incorporation marker on the site: 01234567",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://gridpay.io",
+       "https://gridpay.io/contact",
+       "https://gridpay.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "legal",
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 10,
+     "source": "discovery",
+     "status": "copy_ready",
+     "updated_at": "<time>"
+    },
+    "contact": {
+     "created_at": "<time>",
+     "emails": [
+      {
+       "email": "jane.doe@gridpay.io",
+       "found_by": "finder",
+       "id": "<id>",
+       "is_primary": true,
+       "provenance": "api_database",
+       "status": "valid",
+       "verification_skipped": false,
+       "verified_at": "<time>",
+       "verified_by": "verifier"
+      }
+     ],
+     "full_name": "Jane Doe",
+     "id": "<id>",
+     "linkedin_url": null,
+     "placement_note": null,
+     "rank": 1,
+     "refresh_email": false,
+     "seniority": "c_level",
+     "source": "site",
+     "status": "candidate",
+     "title": "CTO"
+    },
+    "flagged": false,
+    "message": {
+     "contact_id": "<id>",
+     "created_at": "<time>",
+     "edit_distance": null,
+     "final_body": null,
+     "generated_body": "Hi Jane,\n\nAcme's Leeds office opened last month, and from the outside it looks like the solar fleet is about to get a lot bigger. That usually shows up first in the forecasts. Once a fleet runs across more sites, a small miss at each one adds up to a real imbalance bill, and the people running dispatch end up second-guessing the numbers they are given.\n\nWe work on exactly that. For a UK trader we cut day-ahead forecast error by about a quarter using the data they already held, and the models plug into existing dispatch tools in days, not months. Nothing there needs a new platform or a long procurement.\n\nI don't know how you handle forecasting today, so this may be off the mark. If it isn't, I would value twenty minutes to show you what we did and hear where it would not fit. Would one of the next two weeks work for a short call?\n\nSam Lee\nCPO, Quantra\n\n--\nQuantra Energy Ltd, Company no. 99999999. We found your work address on a professional business directory and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
+     "id": "<id>",
+     "lint_report": {
+      "flagged": false,
+      "issues": [],
+      "reading_grade": 7.2,
+      "word_count": 158
+     },
+     "row_version": 1,
+     "sent_at": null,
+     "snippets": {
+      "based_on": "",
+      "opening": null,
+      "subject": "leeds solar forecasts"
+     },
+     "state": "generated",
+     "step": 0,
+     "subject": "leeds solar forecasts",
+     "updated_at": "<time>"
+    },
+    "proof_page": null,
+    "skips": []
+   },
+   {
+    "company": {
+     "attempts": 0,
+     "bucket": "ready",
+     "campaign_id": "<id>",
+     "country_code": "US",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "flagged.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "unknown",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Flagged",
+     "next_action_at": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "not checked",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://flagged.io",
+       "https://flagged.io/contact",
+       "https://flagged.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 9,
+     "source": "manual",
+     "status": "copy_ready",
+     "updated_at": "<time>"
+    },
+    "contact": {
+     "created_at": "<time>",
+     "emails": [
+      {
+       "email": "jane.doe@flagged.io",
+       "found_by": "finder",
+       "id": "<id>",
+       "is_primary": true,
+       "provenance": "api_database",
+       "status": "valid",
+       "verification_skipped": false,
+       "verified_at": "<time>",
+       "verified_by": "verifier"
+      }
+     ],
+     "full_name": "Jane Doe",
+     "id": "<id>",
+     "linkedin_url": null,
+     "placement_note": null,
+     "rank": 1,
+     "refresh_email": false,
+     "seniority": "c_level",
+     "source": "site",
+     "status": "candidate",
+     "title": "CTO"
+    },
+    "flagged": false,
+    "message": {
+     "contact_id": "<id>",
+     "created_at": "<time>",
+     "edit_distance": null,
+     "final_body": null,
+     "generated_body": "Hi Jane,\n\nWe build small useful tools for grid teams. And ship them every week we build small. Useful tools for grid teams and ship them. Every week we build small useful tools for. Grid teams and ship them every week we. Build small useful tools for grid teams and. Ship them every week we build small useful. Tools for grid teams and ship them every. Week we build small useful tools for grid. Teams and ship them every week we build. Small useful tools for grid teams and ship. Them every week we build small useful tools. For grid teams and ship them every week. We build small useful tools for grid teams. And ship them every week we build small. Useful tools for grid teams and ship them. Every week we build small useful tools for. Grid teams and ship them every week we. Build small useful tools for grid teams?\n\nSam Lee\nCPO, Quantra\n\n--\nQuantra Energy Ltd, 1 Main St, Leeds. Reply \"unsubscribe\" and we will stop.",
+     "id": "<id>",
+     "lint_report": {
+      "flagged": false,
+      "issues": [],
+      "reading_grade": 2.9,
+      "word_count": 151
+     },
+     "row_version": 1,
+     "sent_at": null,
+     "snippets": {
+      "based_on": "",
+      "opening": null,
+      "subject": "leeds solar forecasts"
+     },
+     "state": "generated",
+     "step": 0,
+     "subject": "leeds solar forecasts",
+     "updated_at": "<time>"
+    },
+    "proof_page": null,
+    "skips": []
+   }
+  ],
+  "status": 200
+ },
+ "/api/review/<id>": {
+  "json": {
+   "history": [
+    {
+     "actor": "operator",
+     "at": "<time>",
+     "detail": null,
+     "what": "Approved"
+    },
+    {
+     "actor": "system",
+     "at": "<time>",
+     "detail": null,
+     "what": "Saved as a draft"
+    },
+    {
+     "actor": "system",
+     "at": "<time>",
+     "detail": null,
+     "what": "Written"
+    }
+   ],
+   "item": {
+    "company": {
+     "attempts": 0,
+     "bucket": "done",
+     "campaign_id": "<id>",
+     "country_code": "GB",
+     "created_at": "<time>",
+     "credit_wait_step": null,
+     "domain": "payco.io",
+     "failed_stage": null,
+     "failure_kind": null,
+     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_score": 90,
+     "has_linkedin": false,
+     "hold_reason": null,
+     "hot": true,
+     "id": "<id>",
+     "last_error": null,
+     "legal_entity_type": "corporate_subscriber",
+     "manual_fields": [],
+     "max_tries": 5,
+     "name": "Payco",
+     "next_action_at": null,
+     "policy_decision": {
+      "hold_reason": null,
+      "outcome": "allow",
+      "policy_version": 1,
+      "reasons": [
+       "country rules are off (set by Outbound)"
+      ],
+      "rule": "allow_with_footer",
+      "skipped": true
+     },
+     "policy_skip_from": null,
+     "priority": 5,
+     "research": {
+      "country_evidence": "site says it is registered in England",
+      "country_suggestion": null,
+      "hiring": "",
+      "hooks": [
+       "Their Leeds office opening"
+      ],
+      "legal_evidence": "incorporation marker on the site: 01234567",
+      "news": [
+       "Opened a Leeds office"
+      ],
+      "news_items": [],
+      "pages": [
+       "https://payco.io",
+       "https://payco.io/contact",
+       "https://payco.io/team"
+      ],
+      "products": [
+       "Forecaster"
+      ],
+      "qualification": {
+       "criteria": [
+        {
+         "criterion": "competitor: sells forecasting software",
+         "evidence": "",
+         "id": "D1",
+         "kind": "disqualifier",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 1
+        },
+        {
+         "criterion": "new grid project",
+         "evidence": "an open role",
+         "id": "S1",
+         "kind": "signal",
+         "source": "",
+         "verdict": "met",
+         "weight": 1
+        },
+        {
+         "criterion": "operates or trades on the power grid",
+         "evidence": "it says so",
+         "id": "M1",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "met",
+         "weight": 3
+        }
+       ],
+       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "risks": [],
+       "ruled_out": false,
+       "score": 90,
+       "why_now": ""
+      },
+      "sector": "grid forecasting software",
+      "site_emails": [],
+      "summary": "Acme builds grid forecasting software for utilities.",
+      "tech": [],
+      "thin": false,
+      "triggers": [],
+      "workers": [
+       "legal",
+       "news",
+       "persona",
+       "site"
+      ]
+     },
+     "research_answers": {},
+     "row_version": 12,
+     "source": "discovery",
+     "status": "in_sequence",
+     "updated_at": "<time>"
+    },
+    "contact": {
+     "created_at": "<time>",
+     "emails": [
+      {
+       "email": "jane.doe@payco.io",
+       "found_by": "finder",
+       "id": "<id>",
+       "is_primary": true,
+       "provenance": "api_database",
+       "status": "valid",
+       "verification_skipped": false,
+       "verified_at": "<time>",
+       "verified_by": "verifier"
+      }
+     ],
+     "full_name": "Jane Doe",
+     "id": "<id>",
+     "linkedin_url": null,
+     "placement_note": null,
+     "rank": 1,
+     "refresh_email": false,
+     "seniority": "c_level",
+     "source": "site",
+     "status": "candidate",
+     "title": "CTO"
+    },
+    "flagged": false,
+    "message": {
+     "contact_id": "<id>",
+     "created_at": "<time>",
+     "edit_distance": null,
+     "final_body": null,
+     "generated_body": "Hi Jane,\n\nAcme's Leeds office opened last month, and from the outside it looks like the solar fleet is about to get a lot bigger. That usually shows up first in the forecasts. Once a fleet runs across more sites, a small miss at each one adds up to a real imbalance bill, and the people running dispatch end up second-guessing the numbers they are given.\n\nWe work on exactly that. For a UK trader we cut day-ahead forecast error by about a quarter using the data they already held, and the models plug into existing dispatch tools in days, not months. Nothing there needs a new platform or a long procurement.\n\nI don't know how you handle forecasting today, so this may be off the mark. If it isn't, I would value twenty minutes to show you what we did and hear where it would not fit. Would one of the next two weeks work for a short call?\n\nSam Lee\nCPO, Quantra\n\n--\nQuantra Energy Ltd, Company no. 99999999. We found your work address on a professional business directory and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
+     "id": "<id>",
+     "lint_report": {
+      "flagged": false,
+      "issues": [],
+      "reading_grade": 7.2,
+      "word_count": 158
+     },
+     "row_version": 3,
+     "sent_at": null,
+     "snippets": {
+      "based_on": "",
+      "opening": null,
+      "subject": "leeds solar forecasts"
+     },
+     "state": "drafted",
+     "step": 0,
+     "subject": "leeds solar forecasts",
+     "updated_at": "<time>"
+    },
+    "proof_page": null,
+    "skips": []
+   },
+   "notes": [
+    "Found by discovery (yc_directory): Y Combinator Winter 2022 | https://www.ycombinator.com/companies/payco"
+   ]
+  },
+  "status": 200
+ },
+ "/api/runs": {
+  "json": [
+   {
+    "counts": {
+     "contacts": {
+      "advanced": 2
+     },
+     "copy": {
+      "advanced": 2
+     },
+     "deliver": {},
+     "discovery": {
+      "already leads": 0,
+      "kept from earlier runs": 0,
+      "new leads": 2,
+      "searches": 2
+     },
+     "email": {
+      "advanced": 2
+     },
+     "gate": {
+      "advanced": 2
+     },
+     "research": {
+      "advanced": 2
+     }
+    },
+    "created_at": "<time>",
+    "credits_milli": 20000,
+    "finished_at": "<time>",
+    "id": "<id>",
+    "kind": "pipeline",
+    "leads_reached": 0,
+    "leads_researched": 0,
+    "params": {
+     "automatic": false,
+     "campaign": "default",
+     "discover": 2,
+     "limit": 10,
+     "mode": "discovery",
+     "only": [],
+     "skip_directory": false
+    },
+    "phase": null,
+    "started_at": "<time>",
+    "status": "succeeded"
+   },
+   {
+    "counts": {
+     "contacts": {},
+     "copy": {},
+     "deliver": {},
+     "discovery": {
+      "already leads": 0,
+      "kept from earlier runs": 0,
+      "new leads": 0,
+      "searches": 5
+     },
+     "email": {},
+     "gate": {},
+     "research": {}
+    },
+    "created_at": "<time>",
+    "credits_milli": 0,
+    "finished_at": "<time>",
+    "id": "<id>",
+    "kind": "pipeline",
+    "leads_reached": 0,
+    "leads_researched": 0,
+    "params": {
+     "automatic": false,
+     "campaign": "default",
+     "discover": 2,
+     "limit": 10,
+     "mode": "discovery",
+     "only": [],
+     "skip_directory": false
+    },
+    "phase": null,
+    "started_at": "<time>",
+    "status": "succeeded"
+   },
+   {
+    "counts": {
+     "contacts": {},
+     "copy": {},
+     "deliver": {},
+     "discovery": {
+      "already leads": 0,
+      "kept from earlier runs": 0,
+      "new leads": 1,
+      "searches": 5
+     },
+     "email": {},
+     "gate": {
+      "advanced": 1
+     },
+     "research": {
+      "advanced": 1
+     }
+    },
+    "created_at": "<time>",
+    "credits_milli": 4000,
+    "finished_at": "<time>",
+    "id": "<id>",
+    "kind": "pipeline",
+    "leads_reached": 0,
+    "leads_researched": 0,
+    "params": {
+     "automatic": false,
+     "campaign": "default",
+     "discover": 2,
+     "limit": 10,
+     "mode": "discovery",
+     "only": [],
+     "skip_directory": false
+    },
+    "phase": null,
+    "started_at": "<time>",
+    "status": "succeeded"
+   }
+  ],
+  "status": 200
+ },
+ "/api/runs/<id>": {
+  "json": {
+   "counts": {
+    "contacts": {},
+    "copy": {},
+    "deliver": {},
+    "discovery": {
+     "already leads": 0,
+     "kept from earlier runs": 0,
+     "new leads": 1,
+     "searches": 5
+    },
+    "email": {},
+    "gate": {
+     "advanced": 1
+    },
+    "research": {
+     "advanced": 1
+    }
+   },
+   "created_at": "<time>",
+   "credits_milli": 4000,
+   "finished_at": "<time>",
+   "id": "<id>",
+   "kind": "pipeline",
+   "leads_reached": 0,
+   "leads_researched": 1,
+   "params": {
+    "automatic": false,
+    "campaign": "default",
+    "discover": 2,
+    "limit": 10,
+    "mode": "discovery",
+    "only": [],
+    "skip_directory": false
+   },
+   "phase": null,
+   "started_at": "<time>",
+   "status": "succeeded"
+  },
+  "status": 200
+ },
+ "/api/runs/<id>/calls": {
+  "json": [
+   {
+    "avg_latency_ms": 0,
+    "blocked": 0,
+    "calls": 1,
+    "credits_milli": 0,
+    "errors": 0,
+    "found": 0,
+    "nothing": 1,
+    "operation": "lookup",
+    "provider": "fake-registry",
+    "reused": 0
+   },
+   {
+    "avg_latency_ms": 0,
+    "blocked": 0,
+    "calls": 1,
+    "credits_milli": 0,
+    "errors": 0,
+    "found": 1,
+    "nothing": 0,
+    "operation": "extract",
+    "provider": "fake-search",
+    "reused": 0
+   },
+   {
+    "avg_latency_ms": 0,
+    "blocked": 0,
+    "calls": 1,
+    "credits_milli": 0,
+    "errors": 0,
+    "found": 1,
+    "nothing": 0,
+    "operation": "find",
+    "provider": "yc_directory",
+    "reused": 0
+   },
+   {
+    "avg_latency_ms": 0,
+    "blocked": 0,
+    "calls": 4,
+    "credits_milli": 0,
+    "errors": 0,
+    "found": 4,
+    "nothing": 0,
+    "operation": "complete",
+    "provider": "fake-llm",
+    "reused": 0
+   },
+   {
+    "avg_latency_ms": 0,
+    "blocked": 0,
+    "calls": 7,
+    "credits_milli": 0,
+    "errors": 0,
+    "found": 5,
+    "nothing": 1,
+    "operation": "search",
+    "provider": "fake-search",
+    "reused": 1
+   }
+  ],
+  "status": 200
+ },
+ "/api/runs/<id>/candidates": {
+  "json": [
+   {
+    "company_id": "<id>",
+    "description": "Lowfit builds payment software.",
+    "domain": "lowfit.io",
+    "evidence": "Y Combinator Winter 2022",
+    "id": "<id>",
+    "lead_fit": 0,
+    "lead_status": "disqualified",
+    "name": "Lowfit",
+    "rank_score": 80,
+    "reason": "fits the brief",
+    "run_id": "<id>",
+    "screen_score": 80,
+    "source_urls": [
+     "https://www.ycombinator.com/companies/lowfit"
+    ],
+    "sources": [
+     "yc_directory"
+    ],
+    "verdict": "accepted"
+   }
+  ],
+  "status": 200
+ },
+ "/api/runs/<id>/leads": {
+  "json": [
+   {
+    "company_id": "<id>",
+    "domain": "lowfit.io",
+    "name": "Lowfit",
+    "outcome": "moved",
+    "status": "disqualified",
+    "steps": [
+     {
+      "at": "<time>",
+      "detail": "fit: score 0, the campaign needs 60",
+      "from_status": "researched",
+      "kind": "status_changed",
+      "to_status": "disqualified"
+     },
+     {
+      "at": "<time>",
+      "detail": "researched",
+      "from_status": "new",
+      "kind": "status_changed",
+      "to_status": "researched"
+     }
+    ]
+   }
+  ],
+  "status": 200
+ },
+ "/api/runs/<id>/searches": {
+  "json": [
+   {
+    "already_leads": 0,
+    "angle": "directory",
+    "found": 1,
+    "new_leads": 0,
+    "pages": [],
+    "query": "grid forecasting, load forecasting",
+    "source": "yc_directory"
+   },
+   {
+    "already_leads": 0,
+    "angle": "from the brief",
+    "found": 0,
+    "new_leads": 0,
+    "pages": [],
+    "query": "load forecasting grid operators in Germany",
+    "source": "articles"
+   },
+   {
+    "already_leads": 0,
+    "angle": "from the brief",
+    "found": 0,
+    "new_leads": 0,
+    "pages": [],
+    "query": "load forecasting grid operators in UK",
+    "source": "articles"
+   },
+   {
+    "already_leads": 0,
+    "angle": "from the brief",
+    "found": 0,
+    "new_leads": 0,
+    "pages": [],
+    "query": "load forecasting utilities in Germany",
+    "source": "articles"
+   },
+   {
+    "already_leads": 0,
+    "angle": "from the brief",
+    "found": 0,
+    "new_leads": 0,
+    "pages": [],
+    "query": "load forecasting utilities in UK",
+    "source": "articles"
+   }
+  ],
+  "status": 200
+ },
+ "/api/runs/auto-discovery": {
+  "json": {
+   "campaign": "default",
+   "last_search": "<time>",
+   "next_search": "<time>",
+   "per_day": 4,
+   "reason": "recent_run",
+   "review_limit": 50,
+   "waiting_for_review": 2
+  },
+  "status": 200
+ },
+ "/api/runs/plan": {
+  "json": {
+   "campaign": "default",
+   "sources": [
+    {
+     "found": 1,
+     "qualified": 1,
+     "rate": 1.0,
+     "share": 1.0,
+     "source": "articles",
+     "suited": true,
+     "why_not": null
+    },
+    {
+     "found": 2,
+     "qualified": 1,
+     "rate": 0.5,
+     "share": 1.0,
+     "source": "yc_directory",
+     "suited": true,
+     "why_not": null
+    },
+    {
+     "found": null,
+     "qualified": null,
+     "rate": null,
+     "share": 0.0,
+     "source": "companies_house",
+     "suited": false,
+     "why_not": "only for a UK brief with industry (SIC) codes"
+    },
+    {
+     "found": null,
+     "qualified": null,
+     "rate": null,
+     "share": 1.0,
+     "source": "exa",
+     "suited": true,
+     "why_not": null
+    },
+    {
+     "found": null,
+     "qualified": null,
+     "rate": null,
+     "share": 1.0,
+     "source": "techeu",
+     "suited": true,
+     "why_not": null
+    }
+   ]
+  },
+  "status": 200
+ },
+ "/api/settings/campaigns": {
+  "json": [
+   {
+    "brief_gaps": [
+     "No keywords: directories are searched by the words of the summary and segments.",
+     "No must-haves: a company is judged only against the summary. Add two or three facts a good customer must have.",
+     "Say in a sentence who you look for: the summary is what a company is judged against."
+    ],
+    "cadence_days": [
+     0,
+     3,
+     8
+    ],
+    "icp_brief": {
+     "buying_signals": [],
+     "company_type": "any",
+     "disqualifiers": [
+      "no engineering team"
+     ],
+     "founded_after": null,
+     "funding_stages": [],
+     "industry_codes": [],
+     "keywords": [],
+     "must_haves": [],
+     "regions": [],
+     "seed_companies": [],
+     "segments": [],
+     "size_range": "",
+     "source_hints": [],
+     "summary": ""
+    },
+    "icp_description": null,
+    "id": "<id>",
+    "min_fit_score": 60,
+    "name": "Engineering",
+    "research_questions": [],
+    "status": "paused",
+    "target_titles": [
+     "Payments",
+     "Recruiter",
+     "VP Engineering"
+    ],
+    "title_warnings": [
+     "\"Payments\" is not a job title, so a search for it finds nobody: use a role such as \"Head of Operations\".",
+     "\"Recruiter\" finds recruiters, talent or HR staff: they rarely buy, and the emails and LinkedIn messages would go to them. Use the role that decides instead."
+    ]
+   },
+   {
+    "brief_gaps": [],
+    "cadence_days": [
+     0,
+     3,
+     8
+    ],
+    "icp_brief": {
+     "buying_signals": [
+      "new grid project"
+     ],
+     "company_type": "any",
+     "disqualifiers": [
+      "competitor: sells forecasting software"
+     ],
+     "founded_after": null,
+     "funding_stages": [],
+     "industry_codes": [],
+     "keywords": [
+      "grid forecasting",
+      "load forecasting"
+     ],
+     "must_haves": [
+      {
+       "text": "operates or trades on the power grid",
+       "weight": 3
+      }
+     ],
+     "regions": [
+      "Germany",
+      "UK"
+     ],
+     "seed_companies": [],
+     "segments": [
+      "grid operators",
+      "utilities"
+     ],
+     "size_range": "",
+     "source_hints": [
+      "industry association member lists"
+     ],
+     "summary": "Utilities and grid operators that need better load forecasts."
+    },
+    "icp_description": "Payment start-ups",
+    "id": "<id>",
+    "min_fit_score": 60,
+    "name": "default",
+    "research_questions": [],
+    "status": "active",
+    "target_titles": [
+     "CTO"
+    ],
+    "title_warnings": []
+   }
+  ],
+  "status": 200
+ },
+ "/api/settings/policies": {
+  "json": [
+   {
+    "allowed_provenance": [
+     "operator_given",
+     "publicly_published"
+    ],
+    "country_code": "CA",
+    "footer_template": "{sender_legal_name}, {postal_address}, {contact_info}. Unsubscribe at no cost: Reply \"unsubscribe\" and we will stop.",
+    "requires_corporate_subscriber": false,
+    "reviewed_by": null,
+    "rule": "allow_with_footer",
+    "version": 1
+   },
+   {
+    "allowed_provenance": null,
+    "country_code": "AT",
+    "footer_template": null,
+    "requires_corporate_subscriber": false,
+    "reviewed_by": null,
+    "rule": "block",
+    "version": 1
+   },
+   {
+    "allowed_provenance": null,
+    "country_code": "DE",
+    "footer_template": null,
+    "requires_corporate_subscriber": false,
+    "reviewed_by": null,
+    "rule": "block",
+    "version": 1
+   },
+   {
+    "allowed_provenance": null,
+    "country_code": "FR",
+    "footer_template": "{sender_legal_name}, {postal_address}. Your work address came from {data_source}; we wrote under legitimate interest because this relates to your role. Reply \"unsubscribe\" and we will stop.",
+    "requires_corporate_subscriber": false,
+    "reviewed_by": null,
+    "rule": "allow_with_footer",
+    "version": 1
+   },
+   {
+    "allowed_provenance": null,
+    "country_code": "GB",
+    "footer_template": "{sender_legal_name}, {registration_details}. We found your work address on {data_source} and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
+    "requires_corporate_subscriber": true,
+    "reviewed_by": null,
+    "rule": "allow_with_footer",
+    "version": 1
+   },
+   {
+    "allowed_provenance": null,
+    "country_code": "IE",
+    "footer_template": "{sender_legal_name}, {postal_address}. Your work address came from {data_source}; we wrote under legitimate interest because this relates to your role. Reply \"unsubscribe\" and we will stop.",
+    "requires_corporate_subscriber": false,
+    "reviewed_by": null,
+    "rule": "allow_with_footer",
+    "version": 1
+   },
+   {
+    "allowed_provenance": null,
+    "country_code": "IN",
+    "footer_template": null,
+    "requires_corporate_subscriber": false,
+    "reviewed_by": null,
+    "rule": "consent_required",
+    "version": 1
+   },
+   {
+    "allowed_provenance": null,
+    "country_code": "NL",
+    "footer_template": "{sender_legal_name}, {postal_address}. Your work address came from {data_source}; we wrote under legitimate interest because this relates to your role. Reply \"unsubscribe\" and we will stop.",
+    "requires_corporate_subscriber": false,
+    "reviewed_by": null,
+    "rule": "allow_with_footer",
+    "version": 1
+   },
+   {
+    "allowed_provenance": null,
+    "country_code": "SE",
+    "footer_template": "{sender_legal_name}, {postal_address}. Your work address came from {data_source}; we wrote under legitimate interest because this relates to your role. Reply \"unsubscribe\" and we will stop.",
+    "requires_corporate_subscriber": false,
+    "reviewed_by": null,
+    "rule": "allow_with_footer",
+    "version": 1
+   },
+   {
+    "allowed_provenance": null,
+    "country_code": "US",
+    "footer_template": "{sender_legal_name}, {postal_address}. Reply \"unsubscribe\" and we will stop.",
+    "requires_corporate_subscriber": false,
+    "reviewed_by": null,
+    "rule": "allow_with_footer",
+    "version": 1
+   },
+   {
+    "allowed_provenance": null,
+    "country_code": "ZZ",
+    "footer_template": null,
+    "requires_corporate_subscriber": false,
+    "reviewed_by": null,
+    "rule": "consent_required",
+    "version": 1
+   }
+  ],
+  "status": 200
+ },
+ "/api/settings/sender-profile": {
+  "json": {
+   "company_name": "Quantra",
+   "contact_info": "sam@quantra.example",
+   "legal_name": "Quantra Energy Ltd",
+   "narrative": "We forecast renewable output.",
+   "postal_address": "1 Main St, Leeds",
+   "registration_details": "Company no. 99999999",
+   "reviewed_at": "<time>",
+   "signature_name": "Sam Lee",
+   "signature_title": "CPO, Quantra",
+   "value_propositions": [
+    "Cuts forecast error 20-35%"
+   ]
+  },
+  "status": 200
+ },
+ "/api/settings/suppressions": {
+  "json": [],
+  "status": 200
+ },
+ "/api/settings/workspace": {
+  "json": {
+   "auto_approve_cold": false,
+   "auto_discovery": true,
+   "auto_discovery_per_day": 4,
+   "auto_discovery_review_limit": 50,
+   "breaker": {
+    "hard_per_100": 3,
+    "hard_per_24h": 2
+   },
+   "budget_per_prospect_credits": 50,
+   "catch_all_resolver": "scrubby",
+   "country_policy_enabled": true,
+   "country_rules": "off_by_platform",
+   "email_max_words": 200,
+   "email_min_words": 120,
+   "few_shot_examples": 5,
+   "footer_enabled": true,
+   "guess_verified_addresses": false,
+   "reply_webhook_url": null,
+   "safe_to_send_only": true,
+   "send_enabled": false,
+   "timezone": "UTC"
+  },
+  "status": 200
+ },
+ "/api/setup": {
+  "json": {
+   "done": false,
+   "items": [
+    {
+     "detail": "8 lead(s).",
+     "key": "leads",
+     "status": "ok",
+     "title": "First leads added",
+     "where": "targets"
+    },
+    {
+     "detail": "Check SPF, DKIM and DMARC so your emails are not treated as spam.",
+     "key": "dns",
+     "status": "warning",
+     "title": "Mailbox domain authentication checked",
+     "where": "settings:mailboxes"
+    },
+    {
+     "detail": "Confirmed.",
+     "key": "profile",
+     "status": "ok",
+     "title": "Company profile confirmed",
+     "where": "settings:profile"
+    },
+    {
+     "detail": "Drafts are saved in a mailbox you connect; until then approved emails wait.",
+     "key": "mailbox",
+     "status": "missing",
+     "title": "A mailbox connected",
+     "where": "settings:mailboxes"
+    },
+    {
+     "detail": "Filled in.",
+     "key": "legal",
+     "status": "ok",
+     "title": "Legal name and postal address",
+     "where": "settings:profile"
+    },
+    {
+     "detail": "Set.",
+     "key": "signature",
+     "status": "ok",
+     "title": "Who signs the emails",
+     "where": "settings:profile"
+    },
+    {
+     "detail": "\"default\" is ready.",
+     "key": "campaign",
+     "status": "ok",
+     "title": "A campaign with job titles and an ideal customer",
+     "where": "campaigns"
+    }
+   ],
+   "next": {
+    "detail": "Drafts are saved in a mailbox you connect; until then approved emails wait.",
+    "key": "mailbox",
+    "status": "missing",
+    "title": "A mailbox connected",
+    "where": "settings:mailboxes"
+   }
+  },
+  "status": 200
+ },
+ "/api/status": {
+  "json": {
+   "buckets": {
+    "decision": 1,
+    "done": 1,
+    "ready": 2,
+    "screened_out": 1,
+    "working": 3
+   },
+   "by_status": {
+    "copy_ready": 2,
+    "disqualified": 1,
+    "failed": 2,
+    "held": 1,
+    "in_sequence": 1,
+    "qualified": 1
+   },
+   "held": {
+    "catch_all_unverified": 1
+   },
+   "waiting_for_review": 2,
+   "waiting_hot": 2
+  },
+  "status": 200
+ },
+ "/api/targets/waiting": {
+  "json": [],
+  "status": 200
+ },
+ "/api/triage/hot-leads": {
+  "json": {
+   "counts": {
+    "Approve the email": 2,
+    "Done": 1,
+    "Wait": 3
+   },
+   "items": [
+    {
+     "action": "Approve the email",
+     "contact": "Jane Doe",
+     "do_it_at": "/review?message=<id>",
+     "email": "Proven",
+     "email_waiting": true,
+     "fit_score": 90,
+     "id": "<id>",
+     "kind": "approve",
+     "lead_url": "/leads/<id>",
+     "linkedin_id": null,
+     "linkedin_ready": null,
+     "linkedin_to": null,
+     "message_id": "<id>",
+     "n": 4,
+     "name": "Flagged",
+     "state": "Email ready to approve",
+     "why": "\u201cleeds solar forecasts\u201d waits in Review.",
+     "your_plan": null
+    },
+    {
+     "action": "Approve the email",
+     "contact": "Jane Doe",
+     "do_it_at": "/review?message=<id>",
+     "email": "Proven",
+     "email_waiting": true,
+     "fit_score": 90,
+     "id": "<id>",
+     "kind": "approve",
+     "lead_url": "/leads/<id>",
+     "linkedin_id": null,
+     "linkedin_ready": null,
+     "linkedin_to": null,
+     "message_id": "<id>",
+     "n": 5,
+     "name": "Gridpay",
+     "state": "Email ready to approve",
+     "why": "\u201cleeds solar forecasts\u201d waits in Review.",
+     "your_plan": null
+    },
+    {
+     "action": "Done",
+     "contact": "Jane Doe",
+     "do_it_at": "/leads/<id>",
+     "email": "Proven",
+     "email_waiting": null,
+     "fit_score": 90,
+     "id": "<id>",
+     "kind": "done",
+     "lead_url": "/leads/<id>",
+     "linkedin_id": null,
+     "linkedin_ready": null,
+     "linkedin_to": null,
+     "message_id": null,
+     "n": 6,
+     "name": "Payco",
+     "state": "Emailed",
+     "why": "Emailed",
+     "your_plan": null
+    },
+    {
+     "action": "Wait",
+     "contact": "Jane Doe",
+     "do_it_at": "/leads/<id>",
+     "email": "Not proven",
+     "email_waiting": null,
+     "fit_score": 90,
+     "id": "<id>",
+     "kind": "wait",
+     "lead_url": "/leads/<id>",
+     "linkedin_id": null,
+     "linkedin_ready": null,
+     "linkedin_to": null,
+     "message_id": null,
+     "n": 1,
+     "name": "CatchAll",
+     "state": "Held: Address not proven",
+     "why": "Use Find email again on the lead page, add another person, or leave it held.",
+     "your_plan": null
+    },
+    {
+     "action": "Wait",
+     "contact": "Jane Doe",
+     "do_it_at": "/leads/<id>",
+     "email": null,
+     "email_waiting": null,
+     "fit_score": 90,
+     "id": "<id>",
+     "kind": "wait",
+     "lead_url": "/leads/<id>",
+     "linkedin_id": null,
+     "linkedin_ready": null,
+     "linkedin_to": null,
+     "message_id": null,
+     "n": 3,
+     "name": "NoMail",
+     "state": "Trying again (try 1 of 3)",
+     "why": "It tries again by itself.",
+     "your_plan": null
+    },
+    {
+     "action": "Wait",
+     "contact": null,
+     "do_it_at": "/leads/<id>",
+     "email": null,
+     "email_waiting": null,
+     "fit_score": 90,
+     "id": "<id>",
+     "kind": "wait",
+     "lead_url": "/leads/<id>",
+     "linkedin_id": null,
+     "linkedin_ready": null,
+     "linkedin_to": null,
+     "message_id": null,
+     "n": 2,
+     "name": "Nobody",
+     "state": "Trying again (try 1 of 3)",
+     "why": "It tries again by itself.",
+     "your_plan": null
+    }
+   ]
+  },
+  "status": 200
+ },
+ "/api/usage": {
+  "json": {
+   "access": "full",
+   "access_until": "<time>",
+   "active_campaigns": 1,
+   "announcement": "",
+   "breakdown": [
+    {
+     "credits_milli": 16000,
+     "group": "researched",
+     "leads": 4
+    },
+    {
+     "credits_milli": 36000,
+     "group": "reached",
+     "leads": 4
+    }
+   ],
+   "credits": {
+    "allowance": 100,
+    "granted": 0,
+    "monthly": 100,
+    "remaining_milli": 48000,
+    "used_milli": 52000
+   },
+   "engine": true,
+   "features": [
+    "discovery"
+   ],
+   "grants": [],
+   "mailboxes": 1,
+   "period_end": "<time>",
+   "period_start": "<time>",
+   "plan_code": "free",
+   "plan_name": "Free",
+   "seats": 1,
+   "waiting_leads": {},
+   "waiting_rows": 0
+  },
+  "status": 200
+ }
+}

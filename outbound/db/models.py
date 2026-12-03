@@ -35,6 +35,7 @@ from outbound.domain.enums import (
     AuthTokenPurpose,
     CallOutcome,
     CampaignStatus,
+    CandidateSourceKind,
     CandidateVerdict,
     CompanySource,
     CompanyStatus,
@@ -70,6 +71,7 @@ from outbound.domain.enums import (
     PlatformRole,
     PolicyRule,
     PolicyStage,
+    ProofPageState,
     Provenance,
     RunKind,
     RunStatus,
@@ -77,6 +79,7 @@ from outbound.domain.enums import (
     SuppressionReason,
     UsageStep,
     UserStatus,
+    WorkspaceKind,
     WorkspaceStatus,
 )
 
@@ -132,6 +135,12 @@ class WorkspaceRow(Identified, Base):
     # The staff's choice for this workspace (ADR 0044); null: the platform setting applies.
     country_rules: Mapped[CountryRulesOverride | None] = mapped_column(
         enum_type(CountryRulesOverride, "country_rules")
+    )
+    # Fixed when the workspace is made (0044); the server default serves code that predates it.
+    kind: Mapped[WorkspaceKind] = mapped_column(
+        enum_type(WorkspaceKind, "kind"),
+        default=WorkspaceKind.SELLER,
+        server_default=WorkspaceKind.SELLER.value,
     )
 
 
@@ -460,6 +469,8 @@ class CompanyRow(Mutable, Base):
     )
     # Find emails with the vendors, not the shared directory (6g; needs `directory_bypass`).
     skip_directory: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # A job seeker's open roles that match what they look for; NULL: never read (a seller's).
+    matching_roles: Mapped[int | None] = mapped_column(Integer)
     manual_fields: Mapped[list[str]] = mapped_column(Json, default=list)
     row_version: Mapped[int] = mapped_column(Integer, default=1)
 
@@ -1021,6 +1032,62 @@ class LeadPlanRow(Mutable, Base):
     note: Mapped[str] = mapped_column(Text, default="", server_default="")
     until: Mapped[datetime | None] = mapped_column(UtcDateTime)
     set_by: Mapped[str] = mapped_column(String(100), default="")
+
+
+class CandidateSourceRow(Mutable, Base):
+    """One thing a job seeker gave to describe themselves (migrations 0045 and 0048, phase 6j): a
+    résumé, a website, a LinkedIn address or export, a GitHub profile, or another document. Up to
+    one résumé and LinkedIn, several of the rest. Holds the text read from it (never the uploaded
+    file) and GitHub's structured facts."""
+
+    __tablename__ = "candidate_sources"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "kind", "url"),  # the same link twice is one source
+        Index(  # a résumé and a LinkedIn profile: one each
+            "uq_candidate_sources_one_per_kind",
+            "workspace_id",
+            "kind",
+            unique=True,
+            postgresql_where=text("kind IN ('resume', 'linkedin')"),
+            sqlite_where=text("kind IN ('resume', 'linkedin')"),
+        ),
+    )
+
+    kind: Mapped[CandidateSourceKind] = mapped_column(
+        enum_type(CandidateSourceKind, "candidate_source_kind")
+    )
+    url: Mapped[str | None] = mapped_column(String(500))
+    filename: Mapped[str | None] = mapped_column(String(300))
+    text: Mapped[str | None] = mapped_column(Text)
+    facts: Mapped[dict[str, Any]] = mapped_column(Json, default=dict)
+    read_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    error: Mapped[str | None] = mapped_column(String(300))
+
+
+class ProofPageRow(Mutable, Base):
+    """A job seeker's public proof-of-work page for one company (migration 0046, phase 6j). One
+    per company. ``token`` is the secret in its public address and is unique across every
+    workspace; a withdrawn page that is written again gets a new one."""
+
+    __tablename__ = "proof_pages"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "company_id"),
+        UniqueConstraint("token"),
+        _tenant_fk("proof_pages", "company_id", "companies", ondelete="CASCADE"),
+    )
+
+    company_id: Mapped[str] = mapped_column(String(36))
+    token: Mapped[str] = mapped_column(String(64))
+    content: Mapped[dict[str, Any]] = mapped_column(Json, default=dict)
+    state: Mapped[ProofPageState] = mapped_column(
+        enum_type(ProofPageState, "proof_page_state"), default=ProofPageState.DRAFT
+    )
+    views: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    published_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    row_version: Mapped[int] = mapped_column(Integer, default=1)
+
+    __mapper_args__ = {"version_id_col": row_version}  # noqa: RUF012  (SQLAlchemy idiom)
 
 
 class LeadChargeRow(AppendOnly, Base):

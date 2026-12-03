@@ -15,6 +15,9 @@ from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from typing import Any
 
+from outbound.domain.enums import WorkspaceKind
+from outbound.domain.words import say
+
 MAX_ITEMS = 12
 MAX_ITEM_CHARS = 120
 MAX_SUMMARY_CHARS = 1_000
@@ -106,24 +109,39 @@ class Brief:
         }
 
 
-def gaps(brief: Brief) -> tuple[str, ...]:
+def gaps(brief: Brief, kind: WorkspaceKind | None = None) -> tuple[str, ...]:
     """What is missing from a brief that makes discovery and scoring weaker, in plain words
     for the person editing it. Empty when it is well specified."""
     out: list[str] = []
     if not brief.summary:
         out.append(
-            "Say in a sentence who you look for: the summary is what a company is judged against."
+            say(
+                kind,
+                "Say in a sentence who you look for: the summary is what a company is judged"
+                " against.",
+                "Say in a sentence what kind of company you want to work for: the summary is"
+                " what a company is judged against.",
+            )
         )
     if not brief.must_haves:
         out.append(
             "No must-haves: a company is judged only against the summary"
             + (", the company type and the size." if brief.summary else ".")
-            + " Add two or three facts a good customer must have."
+            + say(
+                kind,
+                " Add two or three facts a good customer must have.",
+                " Add two or three facts a company you would work for must have.",
+            )
         )
     if not brief.disqualifiers:
         out.append(
-            "No rule-outs: vendors, competitors and companies that are too big will not be"
-            " turned away. Say who you do not want."
+            say(
+                kind,
+                "No rule-outs: vendors, competitors and companies that are too big will not be"
+                " turned away. Say who you do not want.",
+                "No rule-outs: companies you would not work for will not be turned away. Say"
+                " which you do not want.",
+            )
         )
     if not brief.keywords:
         out.append(
@@ -163,7 +181,17 @@ def _stem(word: str) -> str:
     return word
 
 
-def contradictions(brief: Brief, target_titles: Sequence[str] = ()) -> tuple[str, ...]:
+# A rule-out that says the company LACKS something ("no engineering team") turns away companies
+# without it; it does not conflict with a wanted title that belongs to that very function.
+_LACKS = re.compile(
+    r"^\W*(?:no|not|without|lacks?|lacking|never|has no|have no|does not have|doesn'?t have)\b",
+    re.I,
+)
+
+
+def contradictions(
+    brief: Brief, target_titles: Sequence[str] = (), kind: WorkspaceKind | None = None
+) -> tuple[str, ...]:
     """Parts of a brief that work against each other, in plain words: regions a must-have
     rules out (those companies are found, researched and then fail), and a wanted job title
     that a rule-out turns away."""
@@ -185,6 +213,8 @@ def contradictions(brief: Brief, target_titles: Sequence[str] = ()) -> tuple[str
     for title in target_titles:
         words = {_stem(w) for w in re.findall(r"[A-Za-z]+", title) if len(w) > 3}
         for rule_out in brief.disqualifiers:
+            if _LACKS.search(rule_out):
+                continue
             if words & {_stem(w) for w in re.findall(r"[A-Za-z]+", rule_out)}:
                 out.append(
                     f'"{title}" is a wanted job title, but the rule-out "{rule_out}" turns such '
@@ -192,6 +222,31 @@ def contradictions(brief: Brief, target_titles: Sequence[str] = ()) -> tuple[str
                 )
                 break
     return tuple(out)
+
+
+MAX_SEEKER_MUST_HAVES = 4
+# A condition about where the person lives ("hires remotely from where Jo lives"): nobody can
+# judge it, and with no place given it means nothing.
+_WHERE_THEY_LIVE = re.compile(
+    r"\bwhere\b[^.;]{0,60}\b(?:lives?|living|resides?|is based|are based|based)\b", re.IGNORECASE
+)
+
+
+def for_seeker(brief: Brief, *, location: str = "", name: str = "") -> Brief:
+    """A job seeker's drafted brief with the must-haves nobody can judge taken out: one about
+    where the person lives when no place was given, and one that names the person; and no more
+    than four, the heaviest first kept (in the order written). A model drafted it; a person's own
+    edit is never passed through this."""
+    musts = brief.must_haves
+    if not location.strip():
+        musts = tuple(c for c in musts if not _WHERE_THEY_LIVE.search(c.text))
+    if name.strip():
+        musts = tuple(c for c in musts if name.strip().lower() not in c.text.lower())
+    if len(musts) > MAX_SEEKER_MUST_HAVES:
+        heaviest = sorted(range(len(musts)), key=lambda i: (-musts[i].weight, i))
+        keep = set(heaviest[:MAX_SEEKER_MUST_HAVES])
+        musts = tuple(c for i, c in enumerate(musts) if i in keep)
+    return replace(brief, must_haves=musts)
 
 
 def lacks_substance(brief: Brief) -> bool:

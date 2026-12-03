@@ -34,8 +34,21 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from outbound.domain.brief import Brief
 from outbound.domain.domains import registrable_domain
-from outbound.domain.enums import LegalEntityType
-from outbound.domain.names import clean_person_name, mentions_company, read_profile_title
+from outbound.domain.enums import LegalEntityType, WorkspaceKind
+from outbound.domain.job_boards import find_board
+from outbound.domain.job_roles import (
+    Posting,
+    Wish,
+    build_roles,
+    page_roles,
+    roles_evidence,
+)
+from outbound.domain.names import (
+    mentions_company,
+    merges_another_name,
+    read_profile_title,
+    split_listed_name,
+)
 from outbound.domain.placement import (
     Placement,
     clean_title,
@@ -46,14 +59,16 @@ from outbound.domain.placement import (
     profile_matches,
     role_from_snippet,
 )
-from outbound.domain.qualification import Check, checks, qualify
+from outbound.domain.qualification import Check, checks, denies, qualify
 from outbound.domain.ranking import is_decision_maker, is_role
 from outbound.logging import get_logger
 from outbound.prompts import research as prompts
+from outbound.prompts import seeker as seeker_prompts
 from outbound.providers.errors import BudgetExceeded, ProviderError
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import (
     CompanyRegistry,
+    JobBoard,
     LlmClient,
     PageText,
     SearchHit,
@@ -73,6 +88,10 @@ from outbound.stages.together import together, together_tolerant
 log = get_logger(__name__)
 
 PAGE_PATHS = ("", "/about", "/team", "/news", "/contact")  # five URLs = one extract credit
+# A job seeker reads the pages that say whether and for what an employer hires, not the news and
+# contact pages. The home page and the team page stay, so the footer's address and the people
+# are still read; the contact page's published address is the one thing not read.
+SEEKER_PAGE_PATHS = ("", "/about", "/team", "/careers", "/jobs")
 # Generous, so no page is cut short before the model reads it (one extract credit either way).
 PAGE_CHARS = 12_000
 TOTAL_CHARS = 40_000
@@ -112,6 +131,8 @@ class ResearchInput:
     has_operator_contact: bool = False
     brief: Brief | None = None
     operator_chosen: bool = False  # typed, imported or referred: never ruled out early
+    kind: WorkspaceKind = WorkspaceKind.SELLER  # a job seeker reads employers, not buyers
+    wish: Wish = field(default_factory=Wish)  # a job seeker's roles, wants and skills (matching)
 
 
 @dataclass(frozen=True)
@@ -137,6 +158,7 @@ class ResearchOutput:
     fit_reason: str | None
     people: tuple[Person, ...] = field(default=())
     company_name: str | None = None  # as the company's own pages call it
+    matching_roles: int | None = None  # a job seeker's open roles that match; None: not read
     # A discovered lead its own pages rule out: research stopped after the site (``after_site``).
     ruled_out_by_site: bool = False
 
@@ -181,10 +203,18 @@ class NewsFacts(_Reply):
     market: list[_NewsPick] = Field(default_factory=list)
 
 
+class _ClaimedRole(_Reply):
+    title: str = ""
+    place: str = ""
+    remote: str = "unknown"
+
+
 class SignalFacts(_Reply):
     answers: dict[str, str] = Field(default_factory=dict)
     hiring: str = ""
     tech: list[str] = Field(default_factory=list)
+    # A job seeker's: the open roles the careers text lists (checked against the text in code).
+    roles: list[_ClaimedRole] = Field(default_factory=list)
 
 
 class NewsSignalFacts(NewsFacts, SignalFacts):
@@ -210,10 +240,48 @@ class _Answer(_Reply):
     source: str = ""
 
 
+class _RuleAnswer(_Reply):
+    id: str = ""
+    is_: str = Field(default="", alias="is")
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+
+class RuleCheckFacts(_Reply):
+    answers: list[_RuleAnswer] = Field(default_factory=list)
+
+
 class QualifyFacts(_Reply):
     criteria: list[_Answer] = Field(default_factory=list)
     why_now: str = ""
     risks: list[str] = Field(default_factory=list)
+
+
+def confirm_rule_outs(
+    llm: LlmClient, company: str, summary: str, rules: Sequence[tuple[str, str, str]]
+) -> set[str]:
+    """The ids among ``rules`` (id, rule, evidence) that the model confirms the company really
+    is, from one short call for all of them. Anything but a clear "yes" is not confirmed, and a
+    failed call or an unreadable answer confirms nothing: one unconfirmed answer must not drop a
+    company. No rules, no call."""
+    if not rules:
+        return set()
+    user = seeker_prompts.build_seeker_rule_check_user_prompt(company, summary, rules)
+    try:
+        reply = ask(
+            llm,
+            seeker_prompts.SEEKER_RULE_CHECK_SYSTEM_PROMPT,
+            user,
+            RuleCheckFacts,
+            temperature=EXTRACTION_TEMPERATURE,
+        )
+    except BudgetExceeded:
+        raise
+    except ProviderError as error:
+        log.warning("rule_outs_unconfirmed", rules=len(rules), reason=str(error)[:200])
+        return set()
+    asked = {i for i, _, _ in rules}
+    return {a.id for a in reply.answers if a.id in asked and a.is_.strip().lower() == "yes"}
 
 
 # --------------------------------------------------------------------------- the supervisor
@@ -244,11 +312,13 @@ def _rules(inp: ResearchInput) -> list[Check]:
 def site_rulings(inp: ResearchInput, site: SiteFacts) -> dict[str, dict[str, str]]:
     """The brief's disqualifiers the site worker found met, as answers ``qualify`` reads;
     an id the brief does not have is ignored."""
-    ids = {c.id for c in _rules(inp)}
+    rules = {c.id: c.text for c in _rules(inp)}
+    seeker = inp.kind is WorkspaceKind.JOB_SEEKER
     return {
         r.id: {"verdict": "met", "evidence": r.evidence.strip()}
         for r in site.ruled_out
-        if r.id in ids
+        # A job seeker's evidence that denies the rule ("we do not sell hours") rules nothing out.
+        if r.id in rules and not (seeker and denies(rules[r.id], r.evidence))
     }
 
 
@@ -266,6 +336,9 @@ def after_site(inp: ResearchInput, site: SiteFacts) -> list[str]:
 class ResearchState(TypedDict, total=False):
     inp: ResearchInput
     page_text: dict[str, str]
+    page_links: list[str]
+    open_roles: list[dict[str, Any]]
+    open_roles_board: dict[str, object] | None
     thin: bool
     site_facts: SiteFacts
     country_facts: tuple[str | None, str]
@@ -312,10 +385,6 @@ def published_addresses(pages: dict[str, str], domain: str) -> list[str]:
     return found
 
 
-def _clean_name(name: str) -> str:
-    return clean_person_name(name)
-
-
 def _company(state: ResearchState) -> str:
     """The name to search with: the one the site gave, else what was known before."""
     site = state.get("site_facts")
@@ -327,6 +396,7 @@ class ResearchDeps:
     search: SearchProvider
     llm: LlmClient
     registry: CompanyRegistry | None = None
+    job_board: JobBoard | None = None  # a job seeker's open roles from a public job board
 
 
 # --------------------------------------------------------------------------- the graph
@@ -337,9 +407,11 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
 
     def pages_node(state: ResearchState) -> ResearchState:
         inp = state["inp"]
-        urls = [f"https://{inp.domain}{path}" for path in PAGE_PATHS]
+        paths = SEEKER_PAGE_PATHS if inp.kind is WorkspaceKind.JOB_SEEKER else PAGE_PATHS
+        urls = [f"https://{inp.domain}{path}" for path in paths]
         pages = deps.search.extract(urls, links=True)
         found = {page.url: page.text for page in pages if page.text.strip()}
+        links = [link.url for page in pages for link in page.links]
         if found:
             # The fixed paths guess where a team page is; the site's own links say. Pages that
             # name who runs the company are read too, so the people are not just whoever the
@@ -352,7 +424,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                     raise
                 except ProviderError as error:
                     log.warning("team_pages_unread", reason=str(error)[:200])
-            return {"page_text": found, "thin": False}
+            return {"page_text": found, "page_links": links, "thin": False}
         # The site could not be read: fall back to what a search says about the company.
         hits = deps.search.search(f"{inp.company_name} {inp.domain}", max_results=5)
         snippets = {hit.url: f"{hit.title}. {hit.snippet}" for hit in hits if hit.snippet}
@@ -374,22 +446,43 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             else ""
         )
         team = team if len(team) > MIN_TEAM_TEXT else ""
-        user = prompts.build_site_user_prompt(
+        site_builder = (
+            seeker_prompts.build_seeker_site_user_prompt
+            if inp.kind is WorkspaceKind.JOB_SEEKER
+            else prompts.build_site_user_prompt
+        )
+        user = site_builder(
             inp.company_name,
             inp.domain,
             _joined(state["page_text"], without=TEAM_HINTS if team else ()),
             [f"{c.id}. {c.text}" for c in _rules(inp)],
             team=team,
         )
-        return {
-            "site_facts": ask(
+        site = ask(
+            deps.llm,
+            (
+                seeker_prompts.SEEKER_SITE_SYSTEM_PROMPT
+                if inp.kind is WorkspaceKind.JOB_SEEKER
+                else prompts.SITE_SYSTEM_PROMPT
+            ),
+            user,
+            SiteFacts,
+            temperature=EXTRACTION_TEMPERATURE,
+        )
+        if inp.kind is WorkspaceKind.JOB_SEEKER:
+            # The model may read a rule-out the wrong way round: ask once before it counts.
+            met = site_rulings(inp, site)
+            texts = {c.id: c.text for c in _rules(inp)}
+            sure = confirm_rule_outs(
                 deps.llm,
-                prompts.SITE_SYSTEM_PROMPT,
-                user,
-                SiteFacts,
-                temperature=EXTRACTION_TEMPERATURE,
+                site.company_name.strip() or inp.company_name,
+                site.summary,
+                [(i, texts[i], a["evidence"]) for i, a in met.items()],
             )
-        }
+            site = site.model_copy(
+                update={"ruled_out": [r for r in site.ruled_out if r.id in sure]}
+            )
+        return {"site_facts": site}
 
     def legal_node(state: ResearchState) -> ResearchState:
         inp = state["inp"]
@@ -421,7 +514,9 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         inp = state["inp"]
         name = _company(state)
         site = state.get("site_facts") or SiteFacts()
-        asks = bool(inp.questions)
+        seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+        # A job seeker always reads what the careers search says about hiring and technology.
+        asks = bool(inp.questions) or seeker
 
         def company_news() -> list[SearchHit]:
             hits = _dated(
@@ -465,8 +560,11 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         careers_hits: list[SearchHit] = []
         if asks:
             if isinstance(found[2], ProviderError):
-                raise found[2]  # as before: the signals need this search
-            careers_hits = found[2]
+                if inp.questions:
+                    raise found[2]  # as before: the signals need this search
+                log.warning("careers_search_failed", reason=str(found[2])[:200])
+            else:
+                careers_hits = found[2]
         if not asks and not company_hits and not market_hits:
             return {"news_items": [], "triggers": []}
         company_list = _numbered(company_hits)
@@ -475,8 +573,16 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         if asks:
             picked = ask(
                 deps.llm,
-                prompts.NEWS_SIGNALS_SYSTEM_PROMPT,
-                prompts.build_news_signals_user_prompt(
+                (
+                    seeker_prompts.SEEKER_NEWS_SIGNALS_SYSTEM_PROMPT
+                    if seeker
+                    else prompts.NEWS_SIGNALS_SYSTEM_PROMPT
+                ),
+                (
+                    seeker_prompts.build_seeker_news_signals_user_prompt
+                    if seeker
+                    else prompts.build_news_signals_user_prompt
+                )(
                     company=name,
                     sector=site.sector,
                     summary=site.summary,
@@ -525,9 +631,54 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         }
         if isinstance(picked, NewsSignalFacts):
             update["signal_facts"] = SignalFacts(
-                answers=picked.answers, hiring=picked.hiring, tech=picked.tech
+                answers=picked.answers, hiring=picked.hiring, tech=picked.tech, roles=picked.roles
             )
+        if seeker:
+            update.update(open_roles_of(state, careers_hits, picked))
         return update
+
+    def open_roles_of(
+        state: ResearchState, hits: Sequence[SearchHit], picked: NewsFacts
+    ) -> ResearchState:
+        """A job seeker's open roles: the company's own job board when a link names it, else the
+        titles read off its careers text. Never a board that is only guessed from the name.
+        When nothing was read (a feed that failed and no roles on the careers page, or no board
+        and none on the page) there is no ``open_roles`` at all, so that nobody reads "no open
+        roles" where the roles were never seen; only a board that was found is kept."""
+        inp = state["inp"]
+        name = _company(state)
+        board = find_board(
+            name,
+            inp.domain,
+            page_links=state.get("page_links") or [],
+            hit_urls=[h.url for h in hits],
+        )
+        stored = board.to_json() if board else None
+        if board is not None and deps.job_board is not None:
+            try:
+                postings = deps.job_board.postings(board)
+            except BudgetExceeded:
+                raise
+            except ProviderError as error:
+                log.warning("open_roles_feed_failed", vendor=board.vendor, reason=str(error)[:200])
+            else:
+                roles = build_roles(
+                    [Posting(**p.model_dump()) for p in postings],
+                    inp.wish,
+                    source="board",
+                    hosts=[board.page_host],
+                    company_domain=inp.domain,
+                )
+                log.info("open_roles_read", vendor=board.vendor, roles=len(roles))
+                return {"open_roles": roles, "open_roles_board": stored}
+        claimed = (
+            [r.model_dump() for r in picked.roles] if isinstance(picked, NewsSignalFacts) else []
+        )
+        pages = {} if state.get("thin") else state.get("page_text") or {}
+        found = page_roles(claimed, pages, inp.wish, inp.domain)
+        if not found:
+            return {"open_roles_board": stored} if stored else {}
+        return {"open_roles": found, "open_roles_board": stored}
 
     def persona_node(state: ResearchState) -> ResearchState:
         inp = state["inp"]
@@ -536,20 +687,26 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         # The site call already read the team pages for their people (see ``site_node``); when
         # the site could not be read there are none, and only the public search below is used.
         if not state.get("thin"):
+            listed = [
+                (split_listed_name(m.name), m)
+                for m in (state.get("site_facts") or SiteFacts()).people
+            ]
             people = [
                 Person(
-                    _clean_name(m.name),
-                    clean_title(m.title, name, inp.domain) or "",
-                    _own_profile(_clean_name(m.name), m.linkedin_url, m.title),
+                    who,
+                    clean_title(m.title or aside, name, inp.domain) or "",
+                    _own_profile(who, m.linkedin_url, m.title),
                 )
-                for m in (state.get("site_facts") or SiteFacts()).people
-                if len(_clean_name(m.name).split()) >= 2
-                and not is_company_entry(_clean_name(m.name), name, inp.domain)
+                for (who, aside), m in listed
+                if len(who.split()) >= 2 and not is_company_entry(who, name, inp.domain)
             ]
         # Nobody on the site who can decide (or nobody at all): ask the public search, which
         # finds people by the campaign's job titles, and keep both lists.
         if inp.target_titles and not any(
-            is_decision_maker(p.title, inp.target_titles) for p in people
+            is_decision_maker(
+                p.title, inp.target_titles, seeker=inp.kind is WorkspaceKind.JOB_SEEKER
+            )
+            for p in people
         ):
             people = [
                 *people,
@@ -562,7 +719,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                 ),
             ]
         found = _judge(_unique(people)[:MAX_PEOPLE], deps.llm, name, inp.domain, state)
-        found = _fewer_elsewhere(found)
+        found = _fewer_elsewhere(_unconfirm_merged_names(found))
         # People with no profile link are looked up a few names per search (a button on the
         # lead page looks again for anyone past the limit, or whose search found nothing).
         wanted = [
@@ -582,10 +739,15 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         early = site_rulings(inp, site)
         if early and not inp.operator_chosen:
             # The pages already rule it out: no model call is worth making.
-            result, why_now, risks = qualify(brief, early), "", []
+            result, why_now, risks = qualify(brief, early, inp.kind), "", []
         else:
             signals = state.get("signal_facts") or SignalFacts()
-            user = prompts.build_qualify_user_prompt(
+            build_qualify = (
+                seeker_prompts.build_seeker_qualify_user_prompt
+                if inp.kind is WorkspaceKind.JOB_SEEKER
+                else prompts.build_qualify_user_prompt
+            )
+            user = build_qualify(
                 brief=brief.summary or inp.icp,
                 criteria=[
                     f"{c.id}. {c.text}" + (f" (counts {c.weight})" if c.weight > 1 else "")
@@ -599,21 +761,49 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             )
             reply = ask(
                 deps.llm,
-                prompts.QUALIFY_SYSTEM_PROMPT,
+                (
+                    seeker_prompts.SEEKER_QUALIFY_SYSTEM_PROMPT
+                    if inp.kind is WorkspaceKind.JOB_SEEKER
+                    else prompts.QUALIFY_SYSTEM_PROMPT
+                ),
                 user,
                 QualifyFacts,
                 temperature=EXTRACTION_TEMPERATURE,
             )
             answers = {a.id: a.model_dump() for a in reply.criteria}
+            if inp.kind is WorkspaceKind.JOB_SEEKER:
+                answers = self_checked(state, criteria, answers, early)
             # A disqualifier the site saw stands even if this reply forgot it.
             answers.update({k: v for k, v in early.items() if k not in answers})
-            result = qualify(brief, answers)
+            result = qualify(brief, answers, inp.kind)
             why_now = " ".join(reply.why_now.split())
             risks = [" ".join(r.split()) for r in reply.risks if r.strip()]
         return {
             "fit_facts": FitFacts(score=result.score, reason=result.reason),
             "qualification": {**result.to_json(), "why_now": why_now, "risks": risks},
         }
+
+    def self_checked(
+        state: ResearchState,
+        criteria: list[Check],
+        answers: dict[str, dict[str, Any]],
+        early: dict[str, dict[str, str]],
+    ) -> dict[str, dict[str, Any]]:
+        """A job seeker's rule-outs the reply says are met, each confirmed with one more
+        question; one not confirmed becomes unknown. Those the site gave were confirmed there."""
+        texts = {c.id: c.text for c in criteria if c.kind == "disqualifier"}
+        met = [
+            (i, texts[i], str(a.get("evidence", "")))
+            for i, a in answers.items()
+            if i in texts
+            and i not in early
+            and a.get("verdict") == "met"
+            and not denies(texts[i], str(a.get("evidence", "")))
+        ]
+        site = state.get("site_facts") or SiteFacts()
+        sure = confirm_rule_outs(deps.llm, _company(state), site.summary, met)
+        unsure = {i for i, _, _ in met} - sure
+        return {i: {**a, "verdict": "unknown"} if i in unsure else a for i, a in answers.items()}
 
     def fit_node(state: ResearchState) -> ResearchState:
         inp = state["inp"]
@@ -625,13 +815,20 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         site = state.get("site_facts") or SiteFacts()
         signals = state.get("signal_facts") or SignalFacts()
         answers = "\n".join(f"{q}: {a}" for q, a in signals.answers.items() if a)
-        user = prompts.build_fit_user_prompt(
-            inp.icp, _company(state), site.summary, site.products, inp.notes, answers
-        )
+        seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+        if seeker:  # the open roles are evidence here too, as in the qualification
+            user = seeker_prompts.build_seeker_fit_user_prompt(
+                inp.icp, _company(state), site.summary, site.products, inp.notes, answers,
+                roles_evidence(state.get("open_roles")),
+            )  # fmt: skip
+        else:
+            user = prompts.build_fit_user_prompt(
+                inp.icp, _company(state), site.summary, site.products, inp.notes, answers
+            )
         return {
             "fit_facts": ask(
                 deps.llm,
-                prompts.FIT_SYSTEM_PROMPT,
+                seeker_prompts.SEEKER_FIT_SYSTEM_PROMPT if seeker else prompts.FIT_SYSTEM_PROMPT,
                 user,
                 FitFacts,
                 temperature=EXTRACTION_TEMPERATURE,
@@ -752,6 +949,25 @@ def _own_profile(name: str, url: str, title: str) -> str | None:
     return link if link and profile_matches(name, link, title) else None
 
 
+def _unconfirm_merged_names(people: list[Person]) -> list[Person]:
+    """A search-found name that runs another found person's name into more words ("Alan West
+    Amit Abram" beside "Amit Abram") is not proven to be anyone: it becomes unconfirmed, so no
+    address is searched and no note written unless the operator confirms. Not split, not
+    dropped, and a person the site lists is left as it is."""
+    return [
+        replace(
+            p,
+            placement=Placement.UNSURE,
+            reason="the name runs two people's names together, so who this is is not clear",
+        )
+        if p.source == "search"
+        and p.placement is not Placement.NOT_HERE
+        and merges_another_name(p.name, (o.name for o in people if o is not p))
+        else p
+        for p in people
+    ]
+
+
 def _fewer_elsewhere(people: list[Person]) -> list[Person]:
     """Everyone who may work here, and at most ``MAX_NOT_HERE`` of those placed elsewhere."""
     kept: list[Person] = []
@@ -812,6 +1028,14 @@ def _findings(state: ResearchState) -> str:
         "Hiring: " + signals.hiring,
         "Technology: " + "; ".join(signals.tech),
     ]
+    roles = state.get("open_roles")
+    if roles is not None:  # a job seeker's: real postings are evidence; their absence is not
+        listed = roles_evidence(roles)
+        lines.append(
+            "Open roles the company lists:\n" + listed
+            if listed
+            else "Open roles the company lists: none found (never a reason to rule it out)"
+        )
     for kind, key in (("News", "news_items"), ("Market news", "triggers")):
         for item in state.get(key) or []:  # type: ignore[attr-defined]
             lines.append(f"{kind} ({item['date']}, {item['url']}): {item['detail']}")
@@ -858,6 +1082,7 @@ def run_research(graph: Any, inp: ResearchInput) -> ResearchOutput:
     entity, entity_evidence = state.get("legal_facts") or (LegalEntityType.UNKNOWN, "not checked")
     fit = state.get("fit_facts")
     suggestion = state.get("country_suggestion")
+    seeker_roles = state.get("open_roles") if inp.kind is WorkspaceKind.JOB_SEEKER else None
     people = tuple(state.get("people_found") or ())
     return ResearchOutput(
         research={
@@ -880,6 +1105,17 @@ def run_research(graph: Any, inp: ResearchInput) -> ResearchOutput:
             "legal_evidence": entity_evidence,
             "workers": [SITE, *(w for w in after_site(inp, site) if w != "fit")],
             **({"qualification": q} if (q := state.get("qualification")) else {}),
+            **(
+                {
+                    "open_roles": seeker_roles,
+                    "open_roles_read_at": datetime.now(UTC).isoformat(),
+                    "open_roles_board": state.get("open_roles_board"),
+                }
+                if seeker_roles is not None
+                else {"open_roles_board": board}
+                if (board := state.get("open_roles_board")) and inp.kind is WorkspaceKind.JOB_SEEKER
+                else {}
+            ),
         },
         answers=signals.answers,
         country_code=country,
@@ -889,4 +1125,7 @@ def run_research(graph: Any, inp: ResearchInput) -> ResearchOutput:
         people=people,
         company_name=(site.company_name.strip() or None),
         ruled_out_by_site=not inp.operator_chosen and bool(site_rulings(inp, site)),
+        matching_roles=(
+            sum(1 for r in seeker_roles if r.get("match")) if seeker_roles is not None else None
+        ),
     )

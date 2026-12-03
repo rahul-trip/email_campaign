@@ -267,6 +267,16 @@ A first customer's 12 leads failed at the copy step with "the sender profile nee
 
 6e billing, 6f launch readiness, and the rest of Phase 4 and Phase 5.
 
+## 6j — job seekers (2026-12-03)
+
+**Done:** S1 to S5 of [phase-6j-job-seekers.md](phase-6j-job-seekers.md), open roles (S5b), several accounts, sites and documents (S5c), the redesigned and editable proof-of-work page. Two runs with one real profile and live vendors, on a local database without a mailbox: they found the invented location, the wrong rule-outs, the unlinked added companies and the cut-off achievements, all fixed. The owner would send two of the notes as they were (one with their merged pull requests added).
+
+**Left**
+- The richer page, open roles and several accounts have only run with fake vendors.
+- The gate: ten live notes, a draft in a real mailbox, its page opened from the draft.
+- MCP answers in job-seeker words; S6 outcomes; S7 more hiring sources and an Indian index.
+- Page not viewed in Safari, Firefox, Windows or Android, nor by a screen reader.
+
 ## web3 redesign (2026-11-17, branch `phase-6/web3-redesign`)
 
 - A new web app in `web3/` beside web2 (kept as it is), over the same API and data; no migration.

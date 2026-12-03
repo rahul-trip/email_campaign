@@ -5,23 +5,29 @@ import { useEffect, useRef, useState } from "react";
 import { client, ok } from "../api/client";
 import { Button, Callout, Card, Checkbox, Field, Input, PageHeader, Problem, QueryState, SaveNote, Skeleton, Tabs, buttonClass } from "../ui/compat";
 import { when } from "../lib/format";
+import { useSay } from "../lib/words";
 import { useOpen, useSetup, SetupList } from "../lib/setup";
 import { Mailboxes } from "./Mailboxes";
 import { PlanAndUsage } from "./SettingsPlan";
 import { Integrations } from "./SettingsIntegrations";
 import { Account, Team } from "./SettingsTeam";
 import { AboutFields, FooterPreview, LegalFields, SignatureFields, VoiceFields, useSenderProfile, type Profile } from "./SenderProfileParts";
+import { useCurrent } from "../app/session";
+import { SeekerSettings } from "./onboarding/seeker/SeekerSettings";
 import type { SettingsTab } from "./settingsTabs";
+import { SettingsGuide } from "./SeekerGuides";
 
 type Tab = SettingsTab;
 
 export function SettingsPage() {
   const { tab = "setup" } = useSearch({ from: "/settings" });
   const navigate = useNavigate();
+  const seeker = useCurrent().workspace.kind === "job_seeker";
   const setTab = (next: Tab) => void navigate({ to: "/settings", search: { tab: next === "setup" ? undefined : next }, replace: true });
   return (
     <>
-      <PageHeader title="Settings" subtitle="Who you are in every email, the limits the engine works within, and who works here." />
+      <PageHeader title="Settings" subtitle={seeker ? "Who you are in every note, the limits Outbound works within, and your account." : "Who you are in every email, the limits the engine works within, and who works here."} />
+      <SettingsGuide tab={tab} />
       <Tabs
         label="Settings"
         tour="settings-tabs"
@@ -29,7 +35,7 @@ export function SettingsPage() {
         onChange={setTab}
         tabs={[
           ["setup", "Setup check"],
-          ["profile", "Sender profile"],
+          ["profile", seeker ? "Your profile" : "Sender profile"],
           ["mailboxes", "Mailboxes"],
           ["limits", "Limits and budget"],
           ["plan", "Plan and usage"],
@@ -39,7 +45,7 @@ export function SettingsPage() {
         ]}
       >
         {tab === "setup" && <Setup />}
-        {tab === "profile" && <SenderProfile />}
+        {tab === "profile" && (seeker ? <SeekerSettings /> : <SenderProfile />)}
         {tab === "mailboxes" && <Mailboxes />}
         {tab === "limits" && <Limits />}
         {tab === "plan" && <PlanAndUsage />}
@@ -57,6 +63,7 @@ export function SettingsPage() {
 function Setup() {
   const setup = useSetup();
   const open = useOpen();
+  const seeker = useCurrent().workspace.kind === "job_seeker";
   const missing = setup.data?.items.filter((i) => i.status !== "ok").length ?? 0;
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -69,8 +76,8 @@ function Setup() {
       <Card title="Elsewhere" className="h-fit">
         <ul className="space-y-2 text-body">
           {[
-            ["/campaigns", "Campaigns", "Job titles, ideal customer, questions"],
-            ["/compliance", "Policies and privacy", "Country rules, do not contact, erasure"],
+            seeker ? ["/campaigns", "Job search", "Which companies to look for, and who to write to"] : ["/campaigns", "Campaigns", "Job titles, ideal customer, questions"],
+            ["/compliance", "Policies and privacy", seeker ? "Your public pages, do not contact, erasure" : "Country rules, do not contact, erasure"],
           ].map(([to, title, detail]) => (
             <li key={to}>
               <Link to={to} className="group flex items-center justify-between rounded-lg border border-line px-3 py-2 hover:bg-surface-2">
@@ -204,6 +211,7 @@ function ProfileFile({ onUploaded }: { onUploaded: () => void }) {
 // ------------------------------------------------------------------ limits
 
 function Limits() {
+  const say = useSay();
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const [safe, setSafe] = useState(true);
@@ -243,7 +251,7 @@ function Limits() {
             budget_per_prospect_credits: budget.trim() === "" ? null : Math.round(Number(budget)),
             few_shot_examples: examples,
             footer_enabled: footer,
-            auto_approve_cold: autoCold,
+            auto_approve_cold: say(autoCold, false), // a job seeker's notes always wait for them
             auto_discovery: autoFind,
             auto_discovery_per_day: perDay,
             auto_discovery_review_limit: reviewLimit,
@@ -262,53 +270,57 @@ function Limits() {
       {() => (
         <Card title="Limits and budget" className="max-w-3xl">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Budget per lead (AI credits)" hint="A lead that has used this many AI credits gets no more paid calls. Blank means no limit; 0 means no paid calls at all.">
+            <Field label={say("Budget per lead (AI credits)", "Budget per company (AI credits)")} hint={say("A lead that has used this many AI credits gets no more paid calls. Blank means no limit; 0 means no paid calls at all.", "A company that has used this many AI credits gets no more paid calls. Blank means no limit; 0 means no paid calls at all.")}>
               <Input type="number" step="1" min="0" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="no limit" />
             </Field>
-            <Field label="Shortest first email (words)" hint="The writer is asked for this many at least; the check flags anything shorter. 40 to 600.">
+            <Field label={say("Shortest first email (words)", "Shortest first note (words)")} hint={say("The writer is asked for this many at least; the check flags anything shorter. 40 to 600.", "Notes are written with at least this many; a shorter one is flagged. 40 to 600.")}>
               <Input type="number" min={40} max={600} value={minWords} onChange={(e) => setMinWords(Number(e.target.value))} />
             </Field>
-            <Field label="Longest first email (words)" hint="Greeting, sign-off and footer are not counted. 120 to 200 reads like a real note.">
+            <Field label={say("Longest first email (words)", "Longest first note (words)")} hint={say("Greeting, sign-off and footer are not counted. 120 to 200 reads like a real note.", "Greeting, sign-off and last line are not counted. 50 to 125 is enough for a first note.")}>
               <Input type="number" min={40} max={600} value={maxWords} onChange={(e) => setMaxWords(Number(e.target.value))} />
             </Field>
-            <Field label="Earlier edits shown to the writer" hint="Your last N corrected emails in the campaign teach the writer your style (0 to 20).">
+            <Field label={say("Earlier edits shown to the writer", "Your earlier edits to learn from")} hint={say("Your last N corrected emails in the campaign teach the writer your style (0 to 20).", "New notes follow the style of this many notes you corrected. 0 to 20.")}>
               <Input type="number" min={0} max={20} value={examples} onChange={(e) => setExamples(Number(e.target.value))} />
             </Field>
           </div>
           <div className="mt-4">
-            <Checkbox checked={safe} onChange={setSafe} label="Only send to proven addresses (recommended)" hint="Catch-all addresses that could not be proven are held instead of drafted, because they bounce more often." />
+            <Checkbox checked={safe} onChange={setSafe} label="Only send to proven addresses (recommended)" hint={say("Catch-all addresses that could not be proven are held instead of drafted, because they bounce more often.", "Some mail servers accept every address. An address there that could not be proven is held, because the note may come back.")} />
             <Checkbox checked={guess} onChange={setGuess} label="Try common address formats first" hint="When a company's email format is not known, try first.last@, first@, flast@ and firstlast@ before paying a finder. An address is used only if a verifier proves the mailbox exists; nothing unverified is ever written to." />
           </div>
           <div className="mt-3" data-tour="settings-footer">
             <Checkbox
               checked={footer}
               onChange={setFooter}
-              label="Add a footer to every email (recommended)"
-              hint="Your company, your postal address when given, and a plain way to say no: the country's footer, or a short default where it has none. Kept when a country rule is skipped. The US, UK, EU and Canada expect an address and an opt-out even when no consent is needed."
+              label={say("Add a footer to every email (recommended)", "End every note with a way to say no (recommended)")}
+              hint={say("Your company, your postal address when given, and a plain way to say no: the country's footer, or a short default where it has none. Kept when a country rule is skipped. The US, UK, EU and Canada expect an address and an opt-out even when no consent is needed.", "One last line that lets the reader ask you not to write again. While country rules are on, a country's own footer takes its place.")}
             />
           </div>
           <div className="mt-4" data-tour="settings-auto-discovery">
-            <Checkbox checked={autoFind} onChange={setAutoFind} label="Search for new companies by itself" hint="The worker looks for companies that fit the active campaign and adds the best as leads, using discovery credits." />
+            <Checkbox checked={autoFind} onChange={setAutoFind} label="Search for new companies by itself" hint={say("The worker looks for companies that fit the active campaign and adds the best as leads, using discovery credits.", "Outbound looks for companies that fit your job search and adds the best, using AI credits.")} />
             {autoFind && (
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 <Field label="Searches a day" hint="1 to 6. Four is about every six hours.">
                   <Input type="number" min={1} max={6} value={perDay} onChange={(e) => setPerDay(Number(e.target.value))} />
                 </Field>
-                <Field label="Stop while Review holds" hint="No search while this many drafts wait for you; it resumes below. 1 to 500.">
+                <Field label={say("Stop while Review holds", "Stop while this many notes wait")} hint={say("No search while this many drafts wait for you; it resumes below. 1 to 500.", "No search while this many notes wait for you; it resumes below. 1 to 500.")}>
                   <Input type="number" min={1} max={500} value={reviewLimit} onChange={(e) => setReviewLimit(Number(e.target.value))} />
                 </Field>
               </div>
             )}
           </div>
           <div className="mt-3" data-tour="settings-auto-approve">
-            <Checkbox
-              checked={autoCold}
-              onChange={setAutoCold}
-              label="Approve cold leads' emails automatically"
-              hint="A lead with a fit score of 75 or lower is cold. With this on, its email skips Review and is saved as a draft in your mailbox on the next pass, even if the writing check flagged it. Hot leads (above 75), leads without a score, and emails that rely on a check you skipped still wait for you. It only saves drafts; nothing is sent."
-            />
+            {say(true, false) ? (
+              <Checkbox
+                checked={autoCold}
+                onChange={setAutoCold}
+                label="Approve cold leads' emails automatically"
+                hint="A lead with a fit score of 75 or lower is cold. With this on, its email skips Review and is saved as a draft in your mailbox on the next pass, even if the writing check flagged it. Hot leads (above 75), leads without a score, and emails that rely on a check you skipped still wait for you. It only saves drafts; nothing is sent."
+              />
+            ) : (
+              <p className="text-body text-ink-2">Your notes always wait for you. None is approved by itself.</p>
+            )}
           </div>
-          <p className="mt-4 text-small text-muted">Automatic sending is off and cannot be switched on until the sending phase. Approved emails are saved as drafts.</p>
+          <p className="mt-4 text-small text-muted">Automatic sending is off and cannot be switched on {say("until the sending phase. Approved emails are saved as drafts.", "yet. Approved notes are saved as drafts.")}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">
             <Button busy={save.isPending} disabled={badBudget || badLength || badDiscovery} onClick={() => save.mutate()}>
               Save limits

@@ -5,9 +5,16 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    field_validator,
+)
 
 from outbound.domain.enums import (
+    CandidateSourceKind,
     CandidateVerdict,
     CompanyStatus,
     ConsentBasis,
@@ -22,10 +29,12 @@ from outbound.domain.enums import (
     RunPhase,
     SuppressionKind,
     SuppressionReason,
+    WorkspaceKind,
 )
 from outbound.domain.outcomes import Bucket, bucket_of, tries_allowed
 from outbound.domain.qualification import is_hot
 from outbound.domain.vendors import MAX_KEYS_PER_ADD
+from outbound.runner.failures import customer_error, readable_event_data
 from outbound.services.journey import StageState
 from outbound.services.runs import RunMode
 
@@ -62,6 +71,7 @@ class MyWorkspace(Out):
     name: str
     status: str
     role: Literal["admin", "member"] | None  # None: a superadmin viewing, read-only
+    kind: WorkspaceKind = WorkspaceKind.SELLER
 
 
 class Me(Out):
@@ -151,6 +161,7 @@ class DecideJoinIn(In):
 class CreateWorkspaceIn(In):
     name: str = Field(min_length=1, max_length=200)
     website: str = Field(default="", max_length=255)
+    kind: WorkspaceKind = WorkspaceKind.SELLER
 
 
 class WorkspaceRequestIn(In):
@@ -229,6 +240,7 @@ class CustomerIn(In):
     name: str = Field(min_length=1, max_length=200)
     website: str = Field(default="", max_length=255)
     admin_email: str = Field(max_length=320)
+    kind: WorkspaceKind = WorkspaceKind.SELLER
 
 
 class CustomerOut(Out):
@@ -270,6 +282,14 @@ class CompanyOut(Out):
     # A LinkedIn message is written (or sent) for someone here, so a stopped lead still has a way
     # in. Filled by the routes that list leads and open one; false elsewhere.
     has_linkedin: bool = False
+    # A job seeker's open roles that match what they look for (0: read, none match). Left out
+    # when the roles were never read, so a seller's answers are what they were.
+    matching_roles: int | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @field_validator("last_error")
+    @classmethod
+    def _readable_error(cls, value: str | None) -> str | None:
+        return customer_error(value)  # an old row may hold a raw exception text
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -429,6 +449,11 @@ class TimelineOut(Out):
     type: str
     actor: str
     data: dict[str, Any]
+
+    @field_validator("data")
+    @classmethod
+    def _readable_errors(cls, value: dict[str, Any]) -> dict[str, Any]:
+        return readable_event_data(value)
 
 
 class WaterfallOut(Out):
@@ -596,12 +621,211 @@ class SkipOut(Out):
     text: str
 
 
+class ProofLinkOut(Out):
+    label: str
+    url: str
+    detail: str = ""
+
+
+class ProofFigureOut(Out):
+    value: str
+    label: str
+
+
+class ProofHowOut(Out):
+    problem: str = ""
+    did: str = ""
+    tradeoff: str = ""
+
+
+class ProofDoneOut(Out):
+    title: str
+    text: str
+    source: ProofLinkOut | None = None  # chosen by code, or an address the person typed
+    match: str = ""
+    metric: ProofFigureOut | None = None
+    how: ProofHowOut | None = None
+    source_kind: Literal["code", "write_up", "none"] = "none"
+
+
+class ProofFactOut(Out):
+    key: str
+    text: str
+
+
+class ProofNoticedSourceOut(Out):
+    text: str  # host plus date
+    url: str
+    host: str
+    date: str | None = None
+
+
+class ProofRecordItemOut(Out):
+    label: str
+    value: str
+
+
+class ProofRecordOut(Out):
+    unit: str
+    items: list[ProofRecordItemOut]
+    source: ProofLinkOut | None = None
+
+
+class ProofOpenRoleOut(Out):
+    title: str
+    url: str
+
+
+class ProofContentOut(Out):
+    person: str
+    headline: str
+    company: str
+    noticed: str
+    done: list[ProofDoneOut]
+    facts: list[ProofFactOut]  # built by code from the profile and GitHub
+    links: list[ProofLinkOut]  # code-built, or typed by the person
+    facts_hidden: list[str]  # fact keys the person left out
+    figures: list[ProofFigureOut] = []
+    noticed_sources: list[ProofNoticedSourceOut] = []
+    shared_tech: list[str] = []
+    record: ProofRecordOut | None = None
+    looking_for: str = ""
+    open_roles: list[ProofOpenRoleOut] = []
+    ask: str = ""
+    edited: list[str] = []  # the top-level parts the person changed; a rewrite keeps them
+
+
+class ProofWarningOut(Out):
+    field: str
+    text: str
+
+
+class ProofPageOut(Out):
+    """A job seeker's public page for a company. ``address`` is where it is (or will be) public;
+    it is empty when the app has no https address, and then the note has no link. ``live`` is true
+    while the page is published: an edit then changes the public page at once. ``warnings`` is
+    filled only in the answer to an edit. ``limits`` is the one place the edit form reads its
+    limits from; ``can_restore`` says the engine's version is stored beside the edited one."""
+
+    state: Literal["draft", "published", "withdrawn"]
+    content: ProofContentOut
+    address: str | None = None
+    views: int = 0
+    published_at: datetime | None = None
+    withdrawn_at: datetime | None = None
+    row_version: int
+    live: bool = False
+    can_restore: bool = False
+    warnings: list[ProofWarningOut] = []
+    limits: dict[str, Any] = {}
+
+
+class ProofFigureIn(In):
+    value: str = Field(max_length=100)
+    label: str = Field(max_length=500)
+
+
+class ProofHowIn(In):
+    problem: str = Field(default="", max_length=1000)
+    did: str = Field(default="", max_length=1000)
+    tradeoff: str = Field(default="", max_length=1000)
+
+
+class ProofLinkIn(In):
+    label: str = Field(default="", max_length=200)
+    url: str = Field(max_length=1000)
+    detail: str | None = Field(default=None, max_length=500)
+
+
+class ProofDoneEdit(In):
+    """One piece of work in an edit. ``index`` names an item of the current page (its metric, how
+    and source are kept unless given); without it the item is new: ``achievement`` (a number from
+    the choices) fills the title and text, or both are written by hand. ``source`` null removes
+    the link; a new one is an https address the person types."""
+
+    index: int | None = Field(default=None, ge=0, le=3)
+    achievement: int | None = Field(default=None, ge=0)
+    title: str | None = Field(default=None, max_length=500)
+    text: str | None = Field(default=None, max_length=1500)
+    match: str | None = Field(default=None, max_length=500)
+    metric: ProofFigureIn | None = None
+    how: ProofHowIn | None = None
+    source: ProofLinkIn | None = None
+
+
+class ProofRoleIn(In):
+    title: str = Field(max_length=500)
+    url: str = Field(max_length=1000)
+
+
+class ProofRecordItemIn(In):
+    label: str = Field(max_length=500)
+    value: str = Field(max_length=100)
+
+
+class ProofRecordIn(In):
+    unit: str = Field(max_length=500)
+    items: list[ProofRecordItemIn] = Field(max_length=10)
+    source: ProofLinkIn | None = None
+
+
+class ProofPageEditIn(In):
+    """Replace the parts that are present; a part that is absent stays. A list is replaced as a
+    whole, in the order given (that is how items are removed, reordered and added); null or an
+    empty list empties an optional part. Always allowed: ``restore`` alone brings the engine's
+    version back. ``row_version`` makes a second tab's edit fail with 409."""
+
+    noticed: str | None = Field(default=None, max_length=2000)
+    looking_for: str | None = Field(default=None, max_length=500)
+    ask: str | None = Field(default=None, max_length=500)
+    done: list[ProofDoneEdit] | None = Field(default=None, max_length=8)
+    figures: list[ProofFigureIn] | None = Field(default=None, max_length=6)
+    shared_tech: list[str] | None = Field(default=None, max_length=12)
+    record: ProofRecordIn | None = None
+    open_roles: list[ProofRoleIn] | None = Field(default=None, max_length=6)
+    links: list[ProofLinkIn] | None = Field(default=None, max_length=30)
+    facts_hidden: list[str] | None = Field(default=None, max_length=10)
+    restore: bool = False
+    row_version: int | None = None
+
+
+class ProofAchievementOut(Out):
+    n: int
+    title: str
+    text: str
+
+
+class ProofChoicesOut(Out):
+    """What a person may add to this company's page: the profile's confirmed achievements, cut to
+    the page's limits, and the limits themselves."""
+
+    achievements: list[ProofAchievementOut]
+    limits: dict[str, Any]
+
+
+class BestRoleOut(Out):
+    """The open role that best matches the person, for the line above a note."""
+
+    title: str
+    place: str
+    url: str
+
+
 class ReviewItemOut(Out):
     message: MessageOut
     company: CompanyOut
     contact: ContactOut
     flagged: bool
     skips: list[SkipOut] = []
+    proof_page: ProofPageOut | None = None  # a job seeker's page beside the note
+    # Why a job seeker's note has no page: no_https, nothing_to_show, not_supported,
+    # failed_check or removed (the person took the link out). None when there is a page.
+    # A seller's answers are what they were: the key is there only when there is a reason.
+    proof_page_reason: (
+        Literal["no_https", "nothing_to_show", "not_supported", "failed_check", "removed"] | None
+    ) = Field(default=None, exclude_if=lambda v: v is None)
+    # A job seeker's best matching open role at this company; left out when there is none.
+    best_role: BestRoleOut | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class HistoryOut(Out):
@@ -682,6 +906,12 @@ class SenderProfileIn(In):
     outreach_goal: str | None = Field(default=None, max_length=500)
     # Emails the operator has sent: reference for voice and substance, not a template.
     style_examples: list[str] | None = Field(default=None, max_length=6)
+    # A job seeker's profile only: a seller sending one is refused as an unknown field.
+    years: int | None = Field(default=None, ge=0, le=60)
+    notice_period: str | None = Field(default=None, max_length=200)
+    overlap_hours: str | None = Field(default=None, max_length=200)
+    location: str | None = Field(default=None, max_length=200)  # where they live now
+    roles_sought: list[str] | None = Field(default=None, max_length=10)
     reviewed_at: str | None = None
 
 
@@ -1126,6 +1356,31 @@ class ProfileDraftIn(In):
     website: str = Field(default="", max_length=300)
 
 
+class CandidateSourceIn(In):
+    url: str = Field(max_length=500)  # a website or LinkedIn address, or a GitHub username
+
+
+class CandidateSourceOut(Out):
+    id: str  # to remove this one source
+    kind: CandidateSourceKind
+    url: str | None
+    filename: str | None
+    characters: int  # how much text was read; the text itself is never returned
+    facts: dict[str, Any]  # GitHub's public facts
+    read_at: datetime | None
+    error: str | None  # a short reason it could not be read
+    counted: bool
+
+
+class CandidateSourcesOut(Out):
+    sources: list[CandidateSourceOut]  # every source, by kind, oldest first within a kind
+    counted: int  # how many of the four kinds count (two GitHub accounts are one)
+    needed: int
+    ready: bool
+    counted_kinds: list[CandidateSourceKind]  # which of the four count; never "document"
+    limits: dict[str, int]  # how many of each kind may be kept
+
+
 class ProfileDraftOut(Out):
     drafted: bool
     reason: (
@@ -1230,6 +1485,7 @@ class CustomerRowOut(Out):
     id: str
     name: str
     slug: str
+    kind: WorkspaceKind = WorkspaceKind.SELLER
     status: str
     deletion_due_at: datetime | None = None  # set while it waits to be deleted
     plan_code: str
@@ -1339,6 +1595,7 @@ class WorkspaceRequestOut(Out):
 class ApproveWorkspaceIn(In):
     name: str = Field(min_length=1, max_length=200)
     website: str = Field(default="", max_length=255)
+    kind: WorkspaceKind = WorkspaceKind.SELLER
 
 
 class WorkerOut(Out):

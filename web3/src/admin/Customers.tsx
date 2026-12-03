@@ -4,6 +4,7 @@ import { useState } from "react";
 import { client, ok } from "../api/client";
 import { Button, Checkbox, Dialog, Empty, Field, Input, PageHeader, Problem, QueryState, Select, StackTable, Td, Th } from "../ui/compat";
 import { ago, credits, usd } from "../lib/format";
+import { KIND_NAME, type Kind } from "../lib/words";
 import { AccessPill, Pill, UseBar, type Row } from "./bits";
 import { A } from "./nav";
 
@@ -11,11 +12,12 @@ export function CustomersPage() {
   const [q, setQ] = useState("");
   const [plan, setPlan] = useState("");
   const [access, setAccess] = useState("");
+  const [kind, setKind] = useState<Kind | "">("");
   const [near, setNear] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [mailbox, setMailbox] = useState(false);
   const [inviting, setInviting] = useState(false);
-  const query = { q: q || undefined, plan: plan || undefined, access: access || undefined, near_limit: near || undefined, waiting: waiting || undefined, mailbox_problem: mailbox || undefined };
+  const query = { q: q || undefined, plan: plan || undefined, access: access || undefined, kind: kind || undefined, near_limit: near || undefined, waiting: waiting || undefined, mailbox_problem: mailbox || undefined };
   const rows = useQuery({ queryKey: ["admin", "customers", query], queryFn: () => ok(client.GET("/api/admin/customers", { params: { query } })), refetchInterval: 30_000 });
   const plans = useQuery({ queryKey: ["admin", "plans"], queryFn: () => ok(client.GET("/api/admin/plans")) });
   return (
@@ -52,6 +54,12 @@ export function CustomersPage() {
             <option value="locked">Closed</option>
           </Select>
         </Field>
+        <Field label="Kind">
+          <Select value={kind} onChange={(e) => setKind(e.target.value as Kind | "")}>
+            <option value="">All</option>
+            <KindOptions />
+          </Select>
+        </Field>
         <Checkbox label="Near a limit" checked={near} onChange={setNear} />
         <Checkbox label="Waiting for credits" checked={waiting} onChange={setWaiting} />
         <Checkbox label="Mailbox problem" checked={mailbox} onChange={setMailbox} />
@@ -65,6 +73,7 @@ export function CustomersPage() {
                 <thead>
                   <tr>
                     <Th>Customer</Th>
+                    <Th>Kind</Th>
                     <Th>Plan</Th>
                     <Th>Access</Th>
                     <Th>AI credits this period</Th>
@@ -88,6 +97,13 @@ export function CustomersPage() {
   );
 }
 
+const KindOptions = () =>
+  Object.entries(KIND_NAME).map(([value, name]) => (
+    <option key={value} value={value}>
+      {name}
+    </option>
+  ));
+
 function CustomerLine({ row }: { row: Row }) {
   return (
     <tr className="hover:bg-surface-2">
@@ -97,6 +113,7 @@ function CustomerLine({ row }: { row: Row }) {
         </A>
         <span className="block font-mono text-label text-muted">{row.slug}</span>
       </Td>
+      <Td label="Kind">{KIND_NAME[row.kind ?? "seller"]}</Td>
       <Td label="Plan">{row.plan_name}</Td>
       <Td label="Access">
         <AccessPill row={row} />
@@ -123,8 +140,10 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
   const [website, setWebsite] = useState("");
   const [email, setEmail] = useState("");
+  const [kind, setKind] = useState<Kind>("seller"); // staff choose deliberately, so the usual one is set
+  const seeker = kind === "job_seeker";
   const invite = useMutation({
-    mutationFn: () => ok(client.POST("/api/admin/customers", { body: { name: name.trim(), website: website.trim(), admin_email: email.trim() } })),
+    mutationFn: () => ok(client.POST("/api/admin/customers", { body: { name: name.trim(), website: seeker ? "" : website.trim(), admin_email: email.trim(), kind } })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["admin"] }),
   });
   return (
@@ -150,13 +169,20 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
         </p>
       ) : (
         <>
-          <Field label="Company name">
+          <Field label="Kind" hint="What they will use Outbound for. It cannot be changed later.">
+            <Select value={kind} onChange={(e) => setKind(e.target.value as Kind)} className="w-full">
+              <KindOptions />
+            </Select>
+          </Field>
+          <Field label={seeker ? "Their name" : "Company name"}>
             <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus className="w-full" />
           </Field>
-          <Field label="Website" hint="Optional. Fills in their profile.">
-            <Input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="company.com" className="w-full" />
-          </Field>
-          <Field label="First admin's email">
+          {!seeker && (
+            <Field label="Website" hint="Optional. Fills in their profile.">
+              <Input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="company.com" className="w-full" />
+            </Field>
+          )}
+          <Field label={seeker ? "Their email" : "First admin's email"}>
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full" />
           </Field>
           <Problem error={invite.error} />

@@ -524,6 +524,7 @@ ROUTE_TOOLS: dict[str, str] = {
     "/api/companies/{company_id}/linkedin": "get_lead",
     "/api/companies/{company_id}/directory": "get_lead",
     "/api/companies/{company_id}/journey": "get_lead_activity",
+    "/api/companies/{company_id}/proof-page": "get_draft",
     "/api/companies/{company_id}/timeline": "get_lead_activity",
     "/api/companies/{company_id}/waterfall": "get_lead_activity",
     "/api/review": "list_review_queue",
@@ -561,6 +562,8 @@ ROUTE_TOOLS: dict[str, str] = {
 NO_TOOL = {
     "/api/settings/sender-profile/template": "an empty form to fill in, not workspace data",
     "/api/mailboxes/options": "the choices for connecting a mailbox, which happens in the web app",
+    "/api/candidate/sources": "a job seeker's own résumé and links, added during onboarding",
+    "/api/companies/{company_id}/proof-page/choices": "the edit form's choices, in the web app",
 }
 
 

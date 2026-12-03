@@ -19,6 +19,7 @@ from outbound.db.uow import UnitOfWork
 from outbound.domain.entities import Message
 from outbound.domain.enums import CompanyStatus, HoldReason, MessageState
 from outbound.domain.policies import check_send
+from outbound.domain.words import say
 from outbound.providers.ports import OutgoingDraft
 from outbound.stages.base import StageContext, StageFailure, StageResult
 from outbound.stages.mailboxes import Mailboxes
@@ -70,12 +71,19 @@ class DeliverStage:
                 policy_decision=decision,
                 safe_to_send_only=safe_only,
                 verification_skipped=address.verification_skipped,
+                kind=ctx.workspace.kind,
             )
             return message, address, verdict, decision.hold_reason
 
         loaded = ctx.read(load)
         if loaded is None:
-            raise StageFailure("the company is approved but has no approved message")
+            raise StageFailure(
+                say(
+                    ctx.workspace.kind,
+                    "the company is approved but has no approved message",
+                    "the company is approved but has no approved note",
+                )
+            )
         message, address, verdict, hold_reason = loaded
         if not verdict.ok or not address.email:
             # The lead was fine when approved and is not now (an opt-out, a bounce, a changed

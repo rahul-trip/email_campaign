@@ -33,6 +33,7 @@ dependencies = [
     "psycopg[binary]>=3.2",  # Postgres in production (Supabase) and in CI
     "cryptography>=46",
     "mcp>=1.20",
+    "pypdf>=7.2.0",
 ]
 
 [dependency-groups]
@@ -147,6 +148,8 @@ ignore_imports = [
     "outbound.services.vendors -> outbound.db.platform",
     "outbound.services.directory -> outbound.db.platform",
     "outbound.services.identity -> outbound.db.platform",
+    # Finding a workspace by the slug in a public proof page's address, nothing else.
+    "outbound.services.public_pages -> outbound.db.platform",
 ]
 
 [[tool.importlinter.contracts]]

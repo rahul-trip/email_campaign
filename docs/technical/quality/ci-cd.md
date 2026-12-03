@@ -55,6 +55,8 @@ Install once with `uv run pre-commit install`. All hooks are local and run throu
 | **Docker image builds and starts** (`image`) | `docker build --pull -t outbound:ci .`; `docker run --entrypoint outbound outbound:ci --help` | The image does not build, or the CLI does not start in it |
 | **Security scan** (`security`) | `gitleaks-action` over the whole history; `uv export --frozen` then `uvx pip-audit`; `npm audit --audit-level=high` for `web3` (the audits do not stop a deploy for now: R-34) | A secret anywhere in history; a known vulnerability (high or above for npm) |
 
+Playwright has two projects: `main` (the existing specs, port 8766) and `seeker` (`seeker-*.spec.ts`, port 8767), each with its own fake-vendor server and database. The second has an https `E2E_BASE_URL`, because a job seeker's notes link a page only then.
+
 **Triggers:** push to `main`, every pull request, a weekly schedule (Monday 06:00 UTC, so a new advisory shows before deploy day) and `workflow_call` (the deploy workflow reuses it).
 
 **Required checks:** configure branch protection on `main` to require all seven jobs. The repository's settings, not this file, decide that; confirm it there.
