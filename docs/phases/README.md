@@ -23,6 +23,7 @@ The order follows the plan: **schema, then relationships, then backend engine, t
 | 6d | [Plans, limits and admin](phase-6d-plans-limits-and-admin.md) | Per-step credits, grants and access time, waiting and resuming, vendor keys in the database, the admin console | Free plan's 5+5 enforced and resumable; key and limit changes apply without restart; two pilot customers | 6c |
 | 6i | [Outcomes first](phase-6i-outcomes-first.md) | Emails and hot leads first; normal drop-outs are screened out, not failures | The first screen shows what to approve before any problem | 6g |
 | 6g | [Verified lead directory](phase-6g-lead-directory.md) | Shared verified facts checked first in the email waterfall; reports and reconfirmation; skip option | A fact verified for one customer saves another a paid lookup; nothing reveals who prospected whom | 6d |
+| 6j | [Job seekers](phase-6j-job-seekers.md) | A second kind of customer: engineers looking for a job, with their own onboarding, notes, open roles and a public proof-of-work page | An invited engineer would send eight of ten notes with little or no edit, and sellers notice nothing | 6d |
 | 6e | [Billing](phase-6e-billing.md) | **After the alpha:** payments, trials, open sign-up | Test-mode lifecycle passes | 6d |
 | 6f | [Launch readiness](phase-6f-launch-readiness.md) | **After the alpha:** MFA, support role replacing superadmin, Google CASA, directory legal steps, penetration test | Launch checklist signed | 6e |
 | 7 | [Later: the backlog](phase-7-later.md) | Everything deliberately left out, each with the need that would pull it in | None until an item is scheduled | — |
@@ -48,6 +49,7 @@ The order follows the plan: **schema, then relationships, then backend engine, t
 | 4 | 4a built (2026-10-26): opt-outs and hard bounces from the inbox; the rest not started | |
 | 5 | Not started | |
 | 6 | SaaS alpha track 6a–6g: code complete and merged to `main` (2026-10-27); open gates are live-key/live-mailbox checks and a production deploy rehearsal | |
+| 6j | Code complete (2026-12-03). Run twice with one real profile and live vendors, without a mailbox; the gate waits on ten live notes and a real draft | |
 | 6a | **Code complete**, merged to `main` (2026-10-23); the Postgres suite passes as `outbound_app`; the gate waits on the database roles in Supabase, a rehearsal on a production copy and a deploy | |
 | 6b | **Code complete**, merged to `main` (2026-10-23); every route is tested against every role, and the invite, reset and superadmin flows pass in the browser. The gate waits on a transactional email provider and a deploy | |
 | 6c | **Code complete**, merged to `main` (2026-10-24); the suite passes on SQLite and on Postgres as `outbound_app`. The gate waits on live checks with real Microsoft 365, Google and IMAP mailboxes | |

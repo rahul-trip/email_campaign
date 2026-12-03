@@ -84,6 +84,21 @@ See [mailboxes and OAuth](../lld/mailboxes-and-oauth.md).
 | `POST /api/companies/resume`, `/api/companies/{company_id}/resume`, `/api/targets/resume` | login + CSRF | `LEADS_WRITE` | Retries work that was waiting on credit |
 | `GET /api/setup` | login | `SETTINGS_READ` | What a new workspace still has to do (onboarding checklist) |
 
+## Job seekers (phase 6j)
+
+A seller's workspace gets `409` or `404` here.
+
+| Method and path | Auth | Permission | Calls |
+|---|---|---|---|
+| `GET /api/candidate/sources` | login | `SETTINGS_READ` | `sources[] {id, kind, url, filename, characters, facts, read_at, error, counted}`, `counted`, `counted_kinds`, `needed` (2), `ready`, `limits` |
+| `PUT /api/candidate/sources/{kind}` | login + CSRF | `PROFILE_WRITE` | `{url}` for website, github, linkedin; websites and GitHub accounts are added, the same link is read again |
+| `POST /api/candidate/sources/{kind}/upload` | login + CSRF | `PROFILE_WRITE` | A file for resume, linkedin or document, up to 5 MB |
+| `DELETE /api/candidate/sources/id/{source_id}`, `/api/candidate/sources/{kind}` | login + CSRF | `PROFILE_WRITE` | Removes one, or all of a kind |
+| `POST /api/companies/{company_id}/open-roles` | login + CSRF | `LEADS_WRITE` | Reads the job board again; `409` with a plain reason when it cannot |
+| `GET /p/{workspace_slug}/{token}` | none | — | The public page as HTML, or the same `404` for everything else |
+
+`GET /api/companies` takes `matching_roles=true`; `CompanyOut.matching_roles` and `ReviewItemOut.best_role` are left out when there is nothing to say.
+
 ## Integrations
 
 | Method and path | Auth | Permission | Calls |

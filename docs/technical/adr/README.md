@@ -70,3 +70,5 @@ An ADR records one architecturally significant decision: the context, what was d
 | [0044](0044-staff-switch-for-country-rules-off-by-default.md) | Platform staff switch the country rules, and they are off by default | Accepted; 0020 and 0021 amended | 2026-12-02 |
 | [0045](0045-a-flat-price-per-lead.md) | A customer pays a flat price per lead, not per call | Accepted; supersedes the charging part of 0034 | 2026-12-02 |
 | [0046](0046-open-must-haves-do-not-cap-the-score.md) | An open must-have does not cap the fit score, and hot starts above 75 | Accepted; the hot rule of 0043 superseded | 2026-12-03 |
+| [0047](0047-one-app-two-kinds-of-workspace.md) | One app, two kinds of workspace: seller and job seeker | Accepted | 2026-12-03 |
+| [0048](0048-public-proof-of-work-page.md) | A public proof-of-work page for each note, published only by a person | Accepted | 2026-12-03 |

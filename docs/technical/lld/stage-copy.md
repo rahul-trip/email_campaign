@@ -101,6 +101,10 @@ flowchart LR
 
 At most one live message per company, contact and step is enforced by `ux_messages_live_touch`.
 
+### Job seekers (phase 6j)
+
+The same loop with the prompts in `outbound/prompts/seeker.py`: 50 to 125 words, one link, and a last paragraph that says which role is wanted. Code also checks the note: `domain/sender_claims.py::claim_issues` (nothing about where the person lives, their languages or permits unless the profile says so), `job_roles.py::role_issues` (no open role outside the list) and `copy_lint.py` (`role_wanted`). After the note passes, the page node writes the proof-of-work page with `outbound/prompts/proof.py`; a part that fails its check is dropped, and without a real observation and one piece of work there is no page and no link ([ADR 0048](../adr/0048-public-proof-of-work-page.md)).
+
 ## Invariants
 
 - No model is called until the profile is reviewed and the footer can be rendered.

@@ -136,6 +136,10 @@ Routers raise the remaining codes directly. The full list is in [API conventions
 - logs one `http_request` line with the route template (never the query string), status and duration;
 - uses DEBUG for successful requests to `/api/health`, `/api/status` and `/assets`, ERROR for 5xx, WARNING for 4xx, and INFO otherwise.
 
+### The public page
+
+`GET /p/{workspace_slug}/{token}` (`outbound/api/routers/proof.py`, `outbound/api/proof_html.py`) is the one page without a sign-in that shows a person's content. It is server-made HTML with no script, a style allowed by hash, and one `404` for every miss. `outbound/services/public_pages.py` finds the workspace by slug, then reads the token inside that workspace's own unit of work. The token is kept out of the request log.
+
 ## Invariants
 
 - No tenant route reaches a service without the one `Permission` it declares, checked (`can()`) against the resolved `Principal`.

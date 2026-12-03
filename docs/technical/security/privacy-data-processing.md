@@ -37,6 +37,8 @@ Column-level detail is in [schema](../data/schema.md). These are the places that
 | `events`: `data` | Old and new values of changes | `{"erased": true}` for the person, their addresses and messages |
 | `suppressions`: `value_hash` | SHA-256 of an address or domain, unsalted ([R-07](../tech-debt-and-risks.md#r-07--p1--data-no-backups-no-retention-unsalted-suppression-hashes-a6-e3)) | Kept: it is what makes erasure stick |
 | `workspaces`: `sender_profile` | The operator's own details | — |
+| `candidate_sources`: `text`, `url`, `filename`, `facts` | What a job seeker gave about themselves (the file is not kept) | Removed by the person, or with the workspace |
+| `proof_pages`: `content` | The job seeker's public page for one company | Deleted with the lead or workspace; taken down when the recipient opts out or is erased |
 | `mailboxes`: `address` | The operator's mailbox | — |
 | **Outside the database** | Drafts and sent mail in the mailbox; vendors' own logs and caches; container logs (IPs, masked addresses); Supabase backups | See [data lifecycle](../data/data-lifecycle.md#outside-the-database) |
 
@@ -44,7 +46,7 @@ Column-level detail is in [schema](../data/schema.md). These are the places that
 
 - LinkedIn profiles are never fetched or scraped; only a public search result's title is read.
 - Free-mail addresses are refused unless the operator allows them for a row.
-- No tracking pixels or link tracking: touch 1 contains no links.
+- No tracking pixels or link tracking: touch 1 contains no links, except a job seeker's own page ([ADR 0048](../adr/0048-public-proof-of-work-page.md)), which is not tracked by reader.
 - People who cannot be placed at the company are kept `unconfirmed` and not worked on. People at other companies are dropped.
 
 ## Purposes
@@ -74,6 +76,8 @@ Every row below receives personal data from Outbound. The operator must hold app
 | Enrichley or Scrubby (catch-all resolver) | Addresses | [enrichley](../integrations/enrichley.md), [scrubby](../integrations/scrubby.md) |
 | The LLM provider (Anthropic by default) | Page text, people's names and titles, notes, drafts and edits | [llm](../integrations/llm.md) |
 | Companies House | Company names | [companies-house](../integrations/companies-house.md) |
+| GitHub | The account names a job seeker typed | [github](../integrations/github.md) |
+| Ashby, Greenhouse, Lever | The name of a company's job board | [job-boards](../integrations/job-boards.md) |
 | The mailbox provider | Drafts (recipient, subject, body) | [imap-mailbox](../integrations/imap-mailbox.md) |
 | Supabase | Everything in the database | [platform-supabase](../integrations/platform-supabase.md) |
 | Doppler | Secrets only, no personal data | [platform-doppler](../integrations/platform-doppler.md) |

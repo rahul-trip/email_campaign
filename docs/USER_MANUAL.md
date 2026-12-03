@@ -746,6 +746,38 @@ Platform admins and superadmins open **Admin console** from the user menu (or th
 
 ---
 
+## 14d. For engineers looking for a job
+
+A workspace can be for **selling** or for **looking for a job**; it is chosen when the workspace is made and cannot change. In a job-seeker workspace the same engine finds employers instead of customers. Nothing is ever sent by the application: an approved note becomes a draft in your own mailbox.
+
+### Setting up
+
+1. **About you.** Add at least **two of four**: résumé, website, LinkedIn, GitHub. You may add up to five GitHub accounts and five websites; they count once. **Other documents** (certificates, recommendation letters, talk notes; PDF, Word, text or Markdown, 5 MB each) give more detail but do not count. A scan without text cannot be read. Do not upload an employer's confidential papers. Your LinkedIn profile is never opened: add its address, or LinkedIn's own PDF export.
+2. **Your profile.** A draft is made from your sources. Check its four parts, correct them and tick *Everything here is true*. Every note draws on it. Leave *Where you live now* empty and no note should say where you live.
+3. **What you want.** Roles, places and the job titles to write to.
+4. **First companies** and **Mailbox.**
+
+### Every day
+
+- **Today** shows what is ready and the next step.
+- **Notes ready** shows each note with its page beside it. Read both, then approve. Approving saves a draft in your mailbox **and makes the page public**. A note flagged by the checker needs your tick.
+- **LinkedIn ready** holds messages to paste yourself, first choice first.
+- A company's **Fit** tab shows its **open roles**, matches first, with *Check again*. No open role does not count against a company: many small ones hire without posting.
+- **Companies → Matching roles** lists those with a role that suits you.
+
+### Your page for a company
+
+Each note links one page written for that company: what you noticed, what you have built that relates to it, and how to reach you. Only the person with the link can find it; it is kept out of search engines.
+
+- You can change, add, remove and reorder its parts. A change is for that company only, and the engine will not overwrite it. *Start again from the engine's version* brings the engine's text back.
+- After approval an edit is live at once. *Take it down* makes the address stop working; a new one is made if the page is written again.
+- It also comes down by itself when the note is rejected, when the reader opts out, or when the company is removed.
+- **Views** count mail scanners as well as people.
+
+### The tour
+
+Four short stops, once per browser: Today, Notes ready, Companies, Your profile. Open it again from your account menu.
+
 ## 15. Glossary
 
 | Term | Meaning |

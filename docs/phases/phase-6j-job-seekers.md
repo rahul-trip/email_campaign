@@ -22,6 +22,8 @@
 | S3 | Employers instead of buyers, hiring signals, a 50 to 125 word note, an opt-out-only footer, India's cities, only hiring companies from the Y Combinator directory | `prompts/seeker.py`, `stages/research/`, `stages/copy/`, `services/discovery.py` |
 | S4 | The proof-of-work page: written with the note, edited in Review, public on approval, taken down at any time | `domain/proof_page.py`, `prompts/proof.py`, `services/public_pages.py`, `api/proof_html.py` |
 | S5 | A short tour, Indian funding round-ups as a place to look, the release checks and the paperwork | `web3/src/tour/steps.ts`, `docs/` |
+| S5b | A company's open roles from its public job board; shown on the company, in Notes ready and as a filter; used for the fit and the note | `domain/job_boards.py`, `domain/job_roles.py`, `services/open_roles.py`, `web3/src/components/OpenRoles.tsx` |
+| S5c | Several GitHub accounts and websites, and other documents, with the two-of-four rule counted by kind; a redesigned page the person can edit for each company | `services/candidate.py`, `domain/proof_page.py`, `api/proof_html.py` |
 | S6, after the first release | An outcome for each company: replied, interview, not hiring in my country, no | |
 | S7, after the first release | Hacker News "Who is hiring", public job boards, and an Indian index once its access and terms are checked | `providers/registry.py` |
 
@@ -44,8 +46,9 @@ Anyone on the team can run it:
 
 ## What has not been checked
 
-- No live service has been used for a job seeker yet: GitHub, the model, the email finders and a connected mailbox were all fakes.
-- No real PDF résumé has been read; the tests build theirs in code.
+- Live services were used twice for one real profile (2026-12-03), on a local database: GitHub, Tavily, the model, finders and verifiers. No mailbox was connected and nothing was sent.
+- The richer page, open roles and several accounts have run with fake vendors only.
+- Gate steps 3 and 4: ten live notes, and a draft in a real mailbox whose link opens the page.
 
 ## Gate record
 
