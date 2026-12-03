@@ -224,6 +224,31 @@ def contradictions(
     return tuple(out)
 
 
+MAX_SEEKER_MUST_HAVES = 4
+# A condition about where the person lives ("hires remotely from where Jo lives"): nobody can
+# judge it, and with no place given it means nothing.
+_WHERE_THEY_LIVE = re.compile(
+    r"\bwhere\b[^.;]{0,60}\b(?:lives?|living|resides?|is based|are based|based)\b", re.IGNORECASE
+)
+
+
+def for_seeker(brief: Brief, *, location: str = "", name: str = "") -> Brief:
+    """A job seeker's drafted brief with the must-haves nobody can judge taken out: one about
+    where the person lives when no place was given, and one that names the person; and no more
+    than four, the heaviest first kept (in the order written). A model drafted it; a person's own
+    edit is never passed through this."""
+    musts = brief.must_haves
+    if not location.strip():
+        musts = tuple(c for c in musts if not _WHERE_THEY_LIVE.search(c.text))
+    if name.strip():
+        musts = tuple(c for c in musts if name.strip().lower() not in c.text.lower())
+    if len(musts) > MAX_SEEKER_MUST_HAVES:
+        heaviest = sorted(range(len(musts)), key=lambda i: (-musts[i].weight, i))
+        keep = set(heaviest[:MAX_SEEKER_MUST_HAVES])
+        musts = tuple(c for i, c in enumerate(musts) if i in keep)
+    return replace(brief, must_haves=musts)
+
+
 def lacks_substance(brief: Brief) -> bool:
     """No keywords and no must-haves: discovery has nothing to search by and scoring nothing
     to judge by, as when a model's drafting failed and a plain fallback was stored."""

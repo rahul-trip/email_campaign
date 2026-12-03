@@ -17,6 +17,7 @@ from outbound.domain.enums import (
     FailureKind,
     LeadChargePart,
     Provenance,
+    WorkspaceKind,
 )
 from outbound.domain.ranking import RankedContact, can_be_written_to, rank_contacts
 from outbound.domain.sender import sender_for
@@ -44,6 +45,7 @@ class ContactsStage:
     def handle(self, ctx: StageContext) -> StageResult:
         company_id = ctx.company.id
         kind = ctx.workspace.kind
+        seeker = kind is WorkspaceKind.JOB_SEEKER
         usable = [
             c
             for c in ctx.read(lambda uow: uow.contacts.for_company(company_id))
@@ -83,7 +85,7 @@ class ContactsStage:
             )
         wanted = ctx.campaign.target_titles if ctx.campaign else ()
         chosen = ctx.read(lambda uow: operator_chosen(uow, usable))
-        if not any(can_be_written_to(c, wanted, chosen) for c in usable):
+        if not any(can_be_written_to(c, wanted, chosen, seeker=seeker) for c in usable):
             raise StageFailure(
                 say(
                     kind,
@@ -96,7 +98,7 @@ class ContactsStage:
                 ),
                 FailureKind.NO_PERSON,
             )
-        ranked = rank_contacts(usable, wanted, chosen)
+        ranked = rank_contacts(usable, wanted, chosen, seeker=seeker)
         written = self._drafts(ctx, [r.contact for r in ranked], wanted, chosen)
         return StageResult(
             CompanyStatus.CONTACTS_FOUND,
@@ -122,7 +124,13 @@ class ContactsStage:
                 c
                 for c in people
                 if c.linkedin_url
-                and can_be_written_to(c, wanted, chosen, first_counts=True)
+                and can_be_written_to(
+                    c,
+                    wanted,
+                    chosen,
+                    first_counts=True,
+                    seeker=ctx.workspace.kind is WorkspaceKind.JOB_SEEKER,
+                )
                 and uow.linkedin.for_contact(c.id) is None
             ][:LINKEDIN_PEOPLE]
             campaign = (

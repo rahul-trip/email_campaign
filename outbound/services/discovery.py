@@ -45,6 +45,7 @@ from outbound.domain.discovery import (
     sources_found_in,
     website_from_links,
     with_india,
+    with_required_regional,
 )
 from outbound.domain.domains import is_free_mail, is_platform, is_reserved, registrable_domain
 from outbound.domain.entities import Campaign
@@ -234,6 +235,8 @@ def plan_queries(
     # the US alone): a list search per missing region takes the place of a later one.
     angles = {p.q: p.angle for p in planned}
     covered = cover_regions(brief, [p.q for p in planned], used=used, limit=count)
+    if kind is WorkspaceKind.JOB_SEEKER:  # and the lists India and Europe publish for engineers
+        covered = with_required_regional(brief, covered, used=used, limit=count)
     return [
         PlannedQuery(q, angles.get(q, "a list for one of the brief's regions")) for q in covered
     ]

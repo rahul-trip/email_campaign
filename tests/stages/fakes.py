@@ -40,6 +40,16 @@ GOOD_DRAFT = {"subject": "leeds solar forecasts", "body": GOOD_BODY, "based_on":
 # workspace). Written the way the seeker prompts ask: one true fact about them, one thing the
 # sender did, a small question, no stock phrases.
 SEEKER_BODY = (
+    "Your careers page says the team is moving dispatch tooling to Python and is hiring a "
+    "backend engineer. I have spent six years writing Python services for energy companies, "
+    "mostly forecasting pipelines and the APIs on top of them.\n\n"
+    "I moved a nightly forecast job from one server to a queue of small workers. It went from "
+    "five hours to forty minutes, and the same code now feeds three dashboards.\n\n"
+    "Is the backend role still open, and who reads applications for it?"
+)
+# The note as it was before the seeker length was brought to 80-110 words: 151 words, so over the
+# seeker's 125 and flagged. For the tests that need a flagged note.
+SEEKER_LONG_BODY = (
     "Your careers page says the team is moving dispatch tooling to Python and that a backend "
     "engineer is wanted. I have spent six years writing Python services for energy companies, "
     "mostly forecasting pipelines and the APIs that sit on top of them, so that stood out.\n\n"
@@ -80,6 +90,8 @@ class FakeLlm:
         "You check one company against each criterion of the brief that says which employers": (
             "seeker_qualify"
         ),
+        "You write a short public page from one engineer": "proof_writer",
+        "You check a short public page from an engineer": "proof_critic",
         "You write the first note from one engineer": "seeker_actor",
         "You check a note from an engineer": "seeker_critic",
         "You revise a note from an engineer": "seeker_revise",
@@ -275,6 +287,26 @@ SEEKER_REPLIES: dict[str, Any] = {
     },
     "seeker_fit": {"score": 82, "reason": "An energy software team hiring a Python engineer."},
     "seeker_qualify": {"criteria": [], "why_now": "", "risks": []},
+    # The proof page of a job seeker's note (outbound/prompts/proof.py): one observation from the
+    # fake site read, one thing done from the profile, no source.
+    "proof_writer": {
+        "noticed": "Your team is moving dispatch tooling to Python.",
+        "done": [
+            {
+                "title": "A nightly job moved to workers",
+                "text": "Moved a nightly forecast job from one server to a queue of small "
+                "workers, from five hours to forty minutes.",
+                "source": None,
+            }
+        ],
+    },
+    "proof_critic": {
+        "grounded": True,
+        "respectful": True,
+        "no_invented_numbers": True,
+        "bad_sources": [],
+        "problem": "",
+    },
     "seeker_actor": SEEKER_DRAFT,
     "seeker_critic": {"grounded": True, "human": True, "problem": ""},
     "seeker_revise": {"body": SEEKER_REVISED_BODY},

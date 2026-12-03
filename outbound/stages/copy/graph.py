@@ -31,11 +31,14 @@ from outbound.domain.proof_page import (
     build_content,
     build_facts,
     can_write_page,
+    cleaned_of_claims,
     drop_link_line,
     headline_of,
     options_from,
     put_link_line,
+    without_sources,
 )
+from outbound.domain.sender_claims import claim_issues, remove_claims
 from outbound.prompts import copy as prompts
 from outbound.prompts import proof as proof_prompts
 from outbound.prompts import seeker as seeker_prompts
@@ -83,6 +86,7 @@ class CopyOutput:
     attempts: int
     proof: dict[str, Any] | None = None  # the page's content (``ProofPageContent`` as JSON)
     proof_token: str | None = None  # its token, set exactly when ``proof`` is
+    proof_reason: str | None = None  # why a note linked to nothing (``proof_page_reason``)
 
 
 class Draft(BaseModel):
@@ -105,6 +109,13 @@ class Draft(BaseModel):
         return re.sub(r"\n{3,}", "\n\n", value.replace("\r\n", "\n")).strip()
 
 
+class _ClaimLine(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    claim: str = ""
+    profile_line: str = ""
+
+
 class _Verdict(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -112,6 +123,15 @@ class _Verdict(BaseModel):
     grounded: bool = False
     human: bool = False
     problem: str = ""
+    claims: list[_ClaimLine] = []  # a job seeker's critic lists each claim with its support
+
+
+_NO_LINE = {"", "none", "n/a", "na", "no", "-", "null", "not given", "nothing"}
+
+
+def unsupported_lines(verdict: _Verdict) -> list[str]:
+    """The claims the critic found no profile line for."""
+    return [c.claim for c in verdict.claims if c.profile_line.strip(" .\"'").lower() in _NO_LINE]
 
 
 def greeting_for(sender: dict[str, Any]) -> str:
@@ -278,6 +298,7 @@ class CopyState(TypedDict, total=False):
     proof_passed: bool
     proof_none: bool
     proof_last: tuple[str, list[tuple[str, str, Any]]]
+    proof_why: str  # why there is no page: nothing_to_show, not_supported or failed_check
 
 
 class _ProofItem(BaseModel):
@@ -302,13 +323,14 @@ class _ProofVerdict(BaseModel):
     grounded: bool = False
     respectful: bool = False
     no_invented_numbers: bool = False
+    bad_sources: list[int] = []  # items (from 1) whose source does not show them
     problem: str = ""
 
 
 def _verdict(llm: LlmClient, draft: Draft, inp: CopyInput) -> _Verdict:
     """The critic model's answer, in the words of the workspace's kind."""
     seeker = inp.kind is WorkspaceKind.JOB_SEEKER
-    return ask(
+    verdict = ask(
         llm,
         seeker_prompts.SEEKER_CRITIC_SYSTEM_PROMPT if seeker else prompts.CRITIC_SYSTEM_PROMPT,
         (
@@ -318,6 +340,15 @@ def _verdict(llm: LlmClient, draft: Draft, inp: CopyInput) -> _Verdict:
         )(inp.company_name, inp.sender, inp.research, draft.body, draft.based_on, inp.notes),
         _Verdict,
     )
+    if seeker and (loose := unsupported_lines(verdict)):  # a claim with no profile line behind it
+        said = "; ".join(f"\u201c{c}\u201d" for c in loose[:4])
+        verdict = verdict.model_copy(
+            update={
+                "grounded": False,
+                "problem": f"{verdict.problem} No profile line supports: {said}.".strip(),
+            }
+        )
+    return verdict
 
 
 def _judge(llm: LlmClient, draft: Draft, inp: CopyInput) -> LintIssue | None:
@@ -366,10 +397,11 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
     def assemble(state: CopyState) -> CopyState:
         return {"body": assemble_email(inp, state["draft"])}
 
-    def critic(state: CopyState) -> CopyState:
-        draft = state["draft"]
+    def checked(draft: Draft, body: str) -> LintReport:
+        """The cheap, certain checks of one draft. A job seeker's note is also checked for what
+        it says about the sender (``domain.sender_claims``): nothing the profile does not give."""
         report = lint(
-            body=state["body"],
+            body=body,
             subject=draft.subject,
             step=0,
             footer=inp.footer,
@@ -377,8 +409,31 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             rules=inp.rules,
         )
         extra = [*source_issues(draft, inp.research, inp.kind), *opener_issues(draft, inp)]
+        if inp.kind is WorkspaceKind.JOB_SEEKER:
+            extra += [
+                LintIssue("sender_claim", why)
+                for why in (
+                    *claim_issues(draft.body, inp.sender),
+                    *claim_issues(draft.subject, inp.sender, subject=True),
+                )
+            ]
         if extra:
             report = LintReport((*report.issues, *extra), report.word_count, report.reading_grade)
+        return report
+
+    def critic(state: CopyState) -> CopyState:
+        draft, body = state["draft"], state["body"]
+        report = checked(draft, body)
+        if (
+            state.get("attempt", 0) > MAX_REWRITES
+            and inp.kind is WorkspaceKind.JOB_SEEKER
+            and any(i.rule == "sender_claim" for i in report.issues)
+            and (cleaned := remove_claims(draft.body, inp.sender)) is not None
+        ):  # the last try: cut the sentence that says what the profile does not, if that is clean
+            candidate = draft.model_copy(update={"body": cleaned})
+            after = checked(candidate, assemble_email(inp, candidate))
+            if len(after.issues) < len(report.issues):
+                draft, body, report = candidate, assemble_email(inp, candidate), after
         if report.flagged:
             # The last attempt is judged by the model too, so a draft is never saved unchecked.
             if state.get("attempt", 0) > MAX_REWRITES:
@@ -388,6 +443,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                         (*report.issues, judged), report.word_count, report.reading_grade
                     )
             return {
+                "draft": draft,
+                "body": body,
                 "report": report,
                 "feedback": report.feedback(),
                 "passed": False,
@@ -395,11 +452,20 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             }
         verdict = _verdict(llm, draft, inp)
         if verdict.grounded and verdict.human:
-            return {"report": report, "feedback": "", "passed": True, "problem": ""}
+            return {
+                "draft": draft,
+                "body": body,
+                "report": report,
+                "feedback": "",
+                "passed": True,
+                "problem": "",
+            }
         problem = verdict.problem or (
             "A fact is not in the research notes." if not verdict.grounded else "It reads as AI."
         )
         return {
+            "draft": draft,
+            "body": body,
             "report": report,
             "feedback": f"- {problem}",
             "passed": False,
@@ -441,18 +507,27 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             ),
             _ProofDraft,
         )
+        noticed = written.noticed
         items = [(i.title, i.text, i.source) for i in written.done]
-        if not written.noticed.strip() or not items:  # nothing the research supports: no page
-            return {"proof_tries": tries + 1, "proof_none": True, "proof_content": None}
+        if not noticed.strip() or not items:  # nothing the research supports: no page
+            return {
+                "proof_tries": tries + 1,
+                "proof_none": True,
+                "proof_content": None,
+                "proof_why": "not_supported",
+            }
+        if tries >= 1:  # the last try: cut what the profile does not say about the person
+            noticed, items = cleaned_of_claims(noticed, items, inp.sender)
         try:
             content = build_content(
                 person=person,
                 headline=headline_of(inp.sender),
                 company=inp.company_name,
-                noticed=written.noticed,
+                noticed=noticed,
                 items=items,
                 options=proof_options,
                 facts=build_facts(inp.sender, inp.proof.sources if inp.proof else ()),
+                sender=inp.sender,
             )
         except ProofPageError as error:  # the cheap checks first, as for the note
             return {
@@ -460,15 +535,16 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 "proof_none": False,
                 "proof_content": None,
                 "proof_problem": f"- {error}",
-                "proof_last": (written.noticed, items),
+                "proof_last": (noticed, items),
                 "proof_passed": False,
+                "proof_why": "failed_check",
             }
         return {
             "proof_tries": tries + 1,
             "proof_none": False,
             "proof_content": content,
             "proof_problem": "",
-            "proof_last": (written.noticed, items),
+            "proof_last": (noticed, items),
         }
 
     def proof_check(state: CopyState) -> CopyState:
@@ -489,10 +565,15 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             ),
             _ProofVerdict,
         )
+        if verdict.respectful and verdict.no_invented_numbers and verdict.bad_sources:
+            # The words are true and only a source does not show its item: code takes that
+            # source off, and the page stands. A source number is never a reason to lose a note.
+            fixed = without_sources(content, [n - 1 for n in verdict.bad_sources])
+            return {"proof_passed": True, "proof_problem": "", "proof_content": fixed}
         if verdict.grounded and verdict.respectful and verdict.no_invented_numbers:
             return {"proof_passed": True, "proof_problem": ""}
         problem = verdict.problem or "A claim on the page is not supported by the sources."
-        return {"proof_passed": False, "proof_problem": f"- {problem}"}
+        return {"proof_passed": False, "proof_problem": f"- {problem}", "proof_why": "failed_check"}
 
     def proof_route(state: CopyState) -> Literal["proof_write", "__end__"]:
         if state.get("proof_none") or state.get("proof_passed"):
@@ -555,6 +636,11 @@ def run_copy(llm: LlmClient, inp: CopyInput) -> CopyOutput:
             report.word_count,
             report.reading_grade,
         )
+    no_page = (
+        state.get("proof_why") or "nothing_to_show"
+        if inp.proof and page is None and not inp.proof.reuse
+        else None
+    )
     return CopyOutput(
         subject=draft.subject.strip(),
         body=body,
@@ -562,11 +648,13 @@ def run_copy(llm: LlmClient, inp: CopyInput) -> CopyOutput:
             "subject": draft.subject.strip(),
             "based_on": draft.based_on.strip(),
             "opening": opening,
+            **({"proof_page_reason": no_page} if no_page else {}),
         },
         report=report,
         attempts=state["attempt"],
         proof=page.to_json() if page is not None and inp.proof else None,
         proof_token=inp.proof.token if page is not None and inp.proof else None,
+        proof_reason=no_page,
     )
 
 
@@ -621,7 +709,37 @@ def revise_email(
         )(email=main, instructions=instructions, research=research, sender=sender),
         _Revision,
     )
+    leftover: list[str] = []
+    if seeker:
+        # What the engineer typed is theirs and may state anything; what the model added must be
+        # in the profile. One rewrite with the reason, then the sentence is cut, else flagged.
+        reasons = claim_issues(revised.body, sender, stated=instructions)
+        if reasons:
+            revised = ask(
+                llm,
+                seeker_prompts.SEEKER_REVISE_SYSTEM_PROMPT,
+                seeker_prompts.build_seeker_revise_user_prompt(
+                    email=main,
+                    instructions=instructions,
+                    research=research,
+                    sender=sender,
+                    fix="\n".join(f"- {r}" for r in reasons),
+                    previous=revised.body,
+                ),
+                _Revision,
+            )
+            if claim_issues(revised.body, sender, stated=instructions):
+                cut = remove_claims(revised.body, sender, stated=instructions)
+                if cut is not None:
+                    revised = _Revision(body=cut)
+            leftover = claim_issues(revised.body, sender, stated=instructions)
     text = put_link_line(revised.body, keep_line) if keep_line else revised.body
     body = f"{text}{mark}{footer}" if mark else text
     report = lint(body=body, subject=subject, step=0, footer=footer.strip() or None, rules=rules)
+    if leftover:
+        report = LintReport(
+            (*report.issues, *(LintIssue("sender_claim", why) for why in leftover)),
+            report.word_count,
+            report.reading_grade,
+        )
     return Revision(body, report)

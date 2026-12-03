@@ -88,7 +88,9 @@ def build() -> tuple[FastAPI, Worker]:
         _env_file=None,
         database_url=url,
         secrets_keys=SecretStr(json.dumps({"1": new_key()})),  # a throwaway key for this run
-        app_base_url=f"http://127.0.0.1:{PORT}",  # links, the MCP address and the OAuth issuer
+        # links, the MCP address and the OAuth issuer; E2E_BASE_URL (an https address, say, for a
+        # job seeker's proof page, which only has one under https) replaces the local default
+        app_base_url=os.environ.get("E2E_BASE_URL") or f"http://127.0.0.1:{PORT}",
     )
     container = container_for(settings, engine)
     world = World()

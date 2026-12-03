@@ -45,6 +45,10 @@ under their name. So:
 - "years" is the number of years of work experience only if the sources state it or its dates
   make it plain; otherwise null.
 - Achievements are things the sources themselves show (a result, a project, a number).
+- Never infer where they live, their nationality, languages, work permit, age or gender from
+  their name, school, employer or the language of the text. "location" only when a source states
+  where they live; the narrative and every other field never say where the person is unless a
+  source does.
 - Write in plain first-person-neutral words, as they would say it to an employer. No slogans.
 
 Return one JSON object and nothing else:

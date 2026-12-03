@@ -6487,19 +6487,8 @@ export interface components {
             /** Notes */
             notes: string[];
         };
-        /** ReviewItemOut */
         ReviewItemOut: {
-            company: components["schemas"]["CompanyOut"];
-            contact: components["schemas"]["ContactOut"];
-            /** Flagged */
-            flagged: boolean;
-            message: components["schemas"]["MessageOut"];
-            proof_page?: components["schemas"]["ProofPageOut"] | null;
-            /**
-             * Skips
-             * @default []
-             */
-            skips?: components["schemas"]["SkipOut"][];
+            [key: string]: unknown;
         };
         /** ReviewLimitIn */
         ReviewLimitIn: {

@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from outbound.domain.brief import Brief
+from outbound.domain.brief import Brief, for_seeker
 from outbound.domain.discovery import regions
 from outbound.domain.entities import Campaign
 from outbound.domain.enums import WorkspaceKind
@@ -49,6 +49,12 @@ def draft(
                 temperature=0.2,
             )
             brief = Brief.from_json(reply)
+            if seeker:  # no must-have nobody can judge
+                brief = for_seeker(
+                    brief,
+                    location=str(profile.get("location") or ""),
+                    name=str(profile.get("signature_name") or ""),
+                )
             if not brief.is_empty:
                 return Drafted(brief, fell_back=False)
         except ProviderError as error:

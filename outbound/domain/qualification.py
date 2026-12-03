@@ -21,6 +21,7 @@ nothing is known about fails.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -127,6 +128,28 @@ def checks(brief: Brief) -> list[Check]:
     ]
 
 
+# Evidence that DENIES something ("We do not sell hours and we do not staff"), and a rule that is
+# itself a negative ("no engineering team"), which such words do support.
+_NEGATED = re.compile(
+    r"\b(?:do not|does not|did not|don['\u2019]t|doesn['\u2019]t|didn['\u2019]t|never|not an?|"
+    r"no longer|are not|is not|aren['\u2019]t|isn['\u2019]t|we(?:'re| are) not|cannot|"
+    r"can['\u2019]t)\b",
+    re.IGNORECASE,
+)
+_NEGATIVE_RULE = re.compile(
+    r"\b(?:no|not|non|without|never|lacks?|lacking|cannot|don['\u2019]t|doesn['\u2019]t|"
+    r"isn['\u2019]t)\b",
+    re.IGNORECASE,
+)
+
+
+def denies(rule: str, evidence: str) -> bool:
+    """Whether the evidence offered for a rule-out says the opposite of it: a negated sentence
+    ("we do not sell hours") for a rule that is not itself a negative ("sells developers'
+    hours"). Such evidence is no reason to rule a company out, so the rule is unknown."""
+    return bool(_NEGATED.search(evidence)) and not _NEGATIVE_RULE.search(rule)
+
+
 def _text(value: object) -> str:
     return " ".join(str(value).split())[:MAX_TEXT] if isinstance(value, str) else ""
 
@@ -145,6 +168,15 @@ def qualify(
     """The fit score and reason from the model's answer to each check; a check it did not
     answer, or answered with nonsense, is unknown."""
     items = tuple(_assess(c, answers.get(c.id)) for c in checks(brief))
+    if kind is WorkspaceKind.JOB_SEEKER:  # a rule-out the evidence denies is not met
+        items = tuple(
+            Assessed(i.check, Verdict.UNKNOWN, i.evidence, i.source)
+            if i.check.kind == "disqualifier"
+            and i.verdict is Verdict.MET
+            and denies(i.check.text, i.evidence)
+            else i
+            for i in items
+        )
     for item in items:
         if item.check.kind == "disqualifier" and item.verdict is Verdict.MET:
             why = f" ({item.evidence})" if item.evidence else ""

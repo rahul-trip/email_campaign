@@ -433,7 +433,14 @@ class LeadService:
         name = search_name(company.name or "") or company.name or company.domain
         site_text = str((company.research or {}).get("summary") or "")
         with call_scope(company_id=company_id):
-            people = search_people(self._search, name, company.domain, titles, site_text)
+            people = search_people(
+                self._search,
+                name,
+                company.domain,
+                titles,
+                site_text,
+                seeker=self.workspace_kind() is WorkspaceKind.JOB_SEEKER,
+            )
             # The same profile can come back from both searches: once each.
             people = list({p.linkedin_url or p.name.lower(): p for p in people}.values())
             open_ = [i for i, p in enumerate(people) if p.placement is Placement.UNSURE]

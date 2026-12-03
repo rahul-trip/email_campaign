@@ -89,9 +89,9 @@ scale-ups'>"],
 "founded_after": <year or null>,
 "funding_stages": ["<e.g. 'seed', 'series A'; empty unless start-ups>"],
 "industry_codes": ["<UK SIC 2007 codes, five digits; only when the person wants UK employers>"],
-"must_haves": [{{"text": "<a condition an employer must meet, e.g. 'has its own engineering
-team', 'uses <the person's stack>', 'hires remotely from <where they live>'>",
-"weight": 1 | 2 | 3}}],
+"must_haves": [{{"text": "<a condition an employer must meet, one a company's own site would
+usually say, e.g. 'has its own engineering team', 'builds its own software product', 'hires
+engineers remotely'>", "weight": 1 | 2 | 3}}],
 "disqualifiers": ["<a condition that rules an employer out, e.g. 'staffing or recruitment
 agency', 'no engineering team'>"],
 "buying_signals": ["<a HIRING sign: an open engineering role, a recent funding round, a product
@@ -103,7 +103,16 @@ invent one>"]}}
 Rules:
 - Use only what the text supports. Leave a field empty rather than guess.
 - Where the person wants to work remotely, say so in a must-have, not in regions.
-- At most eight items in each list, each a few plain words.
+- At most THREE must-haves, each something a company's own website would usually say (what it
+  builds, that it has an engineering team, that it hires remotely). A company's pages seldom say
+  which libraries or hosting it uses: put stack items (a library, a database, self-hosted
+  inference) under buying_signals, and make one a must-have only when the person says that tool
+  is essential.
+- Say nothing about a place that the text does not give. Never write "where <the person> lives"
+  or any condition about the person's own home: if no place was given, leave it out.
+- Never use the person's name anywhere in the brief. The summary describes the employer (what it
+  builds, its size and stage), never the person.
+- At most eight items in each other list, each a few plain words.
 - Weight 3 for what is essential, 1 for what is merely good to have."""
 
 
@@ -154,6 +163,10 @@ round-ups (companies that raised recently and will hire), accelerator and incuba
 lists of companies that hire remotely, engineering-blog and tech-stack directories, conference
 sponsor lists, market maps. Examples: "seed stage developer tool start-ups hiring engineers
 2026", "Series A fintech funding round-up Bengaluru", "companies hiring remote Python engineers".
+Where the brief takes in India, include a search for the latest funding round-ups of Indian
+start-ups (the kind of weekly list that Inc42, Entrackr and YourStory publish) and one for Indian
+product companies hiring engineers, in the words such pages use. Where it takes in Europe, include
+one for European start-up funding news, as Tech.eu publishes it.
 
 Return one JSON object and nothing else:
 {{"queries": [{{"q": "<the search>", "angle": "<what kind of page it looks for, a few
@@ -311,7 +324,10 @@ works at this company, most senior first, with engineering leaders and founders 
 customers, partners, investors, authors of quoted articles and anyone the text does not place
 at the company. No team pages: an empty list.
 "ruled_out" lists only rules you are given under "What rules a company out" that the pages
-clearly show this company meets; when in doubt, leave it out. An empty list is a good answer.
+clearly show this company meets; when in doubt, leave it out. The evidence must SUPPORT the rule:
+words that say the company does the thing the rule names. A sentence that denies it ("we do not
+hire out developers", "we are not a staffing firm", "no longer offers") is evidence AGAINST the
+rule: never list it. An empty list is a good answer.
 Pages on careers and jobs say whether they hire engineers: list each open engineering role in
 "news" with its title. List every product, every recent change and every hook the text supports;
 do not leave a point out to keep the lists short. A hook must be something only this company
@@ -363,6 +379,10 @@ For every criterion you are given, by its id:
 - "unknown" when the research does not say. Unknown is a good answer: never guess.
 Must-haves (M) are what the employer needs to be, signals (S) are signs they may be hiring now,
 and disqualifiers (D) rule the company out when met.
+A disqualifier is "met" only when the evidence SUPPORTS it: words that say the company does what
+the rule names. If the words deny it ("we do not hire out developers and we do not staff", "not a
+consultancy", "no longer"), the evidence is against the rule: answer "not_met", or "unknown" if it
+says nothing clear. Never answer "met" on a sentence that says the opposite of the rule.
 
 Return: {{"criteria": [{{"id": "<M1, S1, D1...>", "verdict": "met|not_met|unknown",
 "evidence": "<the words that show it, empty when unknown>",
@@ -436,6 +456,7 @@ def seeker_actor_system_prompt(min_words: int, max_words: int) -> str:
 You write the first note from one engineer to the person who hires engineers at a company. It
 must read the way a thoughtful engineer types to a peer: specific, plain and a little informal.
 It is not a cover letter, not a CV in prose and not marketing copy, and it must not read like AI.
+The whole note is one plain fact about them, one thing the sender has done, and one ask.
 
 Return one JSON object and nothing else:
 {{"subject": "...", "body": "...", "based_on": "..."}}
@@ -445,14 +466,18 @@ signature or footer: a program adds those.
 
 How to write the body
 1. Open with ONE true, specific thing about what THEY build: from "From their own site",
-   "Products", "Hook ideas" or the news. State it plainly in your own words. If you open with
-   recent news about the company, give its timing ("last month"); never pretend site content is
-   news. Industry background is never the opening.
-2. Then ONE relevant thing the sender HAS DONE, from "What the sender has done" and the sender
-   facts only, and in a sentence why it bears on what they build. One concrete thing beats a list.
+   "Products", "Hook ideas" or the news. State it as a plain fact, the way their pages say it,
+   in your own words. A fact is not an opinion: no verdict on the product, no claim about what it
+   is good for or what others do with it, no "is a neat way to". If you open with recent news
+   about the company, give its timing ("last month"); never pretend site content is news.
+   Industry background is never the opening.
+2. Then ONE thing the sender HAS DONE, from "What the sender has done" and the sender facts only,
+   stated plainly, with a clause on how it relates to what they build. One concrete thing beats
+   a list. No sentence whose only job is to say why it matters: the reader can tell.
 3. Say where the sender is only from "Where they live now", never from where they want to work,
    and the overlap hours or the notice period only when the sender facts give them. Say the
-   years of experience only when they are given and it helps.
+   years of experience only when they are given and it helps. If "Where they live now" is not
+   given, do not say where the sender is at all.
 4. End with ONE small ask, a question they can answer in a line: whether they are hiring for
    this kind of work, or whether a short call would make sense. Exactly one question mark in
    the whole note.
@@ -463,7 +488,14 @@ Never
 - a claim about the sender that is not in the sender facts, or about the company that is not in
   the research notes;
 - criticism of their product, or advice on how to fix it;
-- an invented number, metric, employer, project, date or event.
+- an invented number, metric, employer, project, date or event;
+- an opinion about their product, or filler that comments on your own sentences ("That's mostly
+  the part where", "which is the part I like", "the interesting bit is", "what stood out");
+- a statement about the sender that the sender facts do not give: where they are, which time
+  zone, language, work permit, visa, age, gender or nationality they have. Only the lines of the
+  sender's profile say these ("Where they live now" for a place). A name, a college or an
+  employer says nothing about any of them: never guess. Where no place is given, the note says
+  no place at all.
 
 Voice
 - 2 to 3 short paragraphs, {min_words} to {max_words} words in all.
@@ -489,9 +521,13 @@ You check a note from an engineer to the person who hires engineers, before it i
 two questions.
 
 grounded: is every claim about the sender (what they have done, their years, tools, place,
-overlap hours, notice period) in the sender's profile, and is the place the note says they are
-exactly what "Where they live now" says (never "Where they want to work")? Is every fact about
-the company, every date and every number in the research notes? Is there any invented metric
+time zone, language, work permit, visa, age, gender, nationality, overlap hours, notice period) in
+the sender's profile? A place the note says they are must be exactly what "Where they live now"
+says (never "Where they want to work", and never a guess from their name or college); if that line
+is missing, any place the note gives for the sender is invented. List EVERY claim the note makes
+about the sender in "claims", each with the profile line that supports it, copied from the
+profile, or "none" when no line does. Is every fact about the company, every date and every
+number in the research notes? Is there any invented metric
 or employer, any criticism of their product? Does the note open with one true thing about what
 THEY build, stated correctly? The "Opened with" line says which item the writer used. An
 opening about another company is a problem.
@@ -502,8 +538,11 @@ flattery, marketing adjectives, a CV in disguise (a list of jobs or skills in a 
 the same cadence in every paragraph.
 
 Return one JSON object and nothing else:
-{"grounded": true or false, "human": true or false,
+{"claims": [{"claim": "<what the note says about the sender>",
+  "profile_line": "<the supporting line of the profile, or none>"}],
+ "grounded": true or false, "human": true or false,
  "problem": "<what to change, naming the exact phrases; empty if both are fine>"}
+A claim whose profile_line is "none" makes grounded false.
 """
     + UNTRUSTED_RULE
 )
@@ -514,7 +553,9 @@ You revise a note from an engineer to the person who hires engineers, exactly as
 asks. The engineer's instructions come first: they may change the tone, the length, the
 structure, the ask, or add information. Anything the engineer states in the instructions is true
 and may be used. Keep every other fact as it is in the note, the profile or the research notes;
-never invent a number, employer, project or claim about the engineer.
+never invent a number, employer, project or claim about the engineer. Never say where the
+engineer is, or a time zone, language, work permit, visa, age, gender or nationality, unless the
+profile or the engineer's instructions say it.
 
 Unless the instructions say otherwise: keep the greeting line and the signature as they are,
 keep it plain text, write like a person (no bullet lists, no stock phrases such as "I hope this
@@ -530,7 +571,10 @@ a blank line>"}
 
 
 def _sender_block(sender: Mapping[str, Any]) -> str:
-    return person_text(sender) or "(not given)"
+    text = person_text(sender) or "(not given)"
+    if not _field(sender.get("location")):  # say so, or a model fills the gap from a name
+        text += "\nNo place is given for the sender: say no place, in any form."
+    return text
 
 
 def build_seeker_actor_user_prompt(
@@ -602,14 +646,26 @@ def build_seeker_critic_user_prompt(
 
 
 def build_seeker_revise_user_prompt(
-    *, email: str, instructions: str, research: Mapping[str, Any], sender: Mapping[str, Any]
+    *,
+    email: str,
+    instructions: str,
+    research: Mapping[str, Any],
+    sender: Mapping[str, Any],
+    fix: str = "",
+    previous: str = "",
 ) -> str:
-    return (
+    prompt = (
         f"## The sender's instructions\n{instructions.strip()}\n\n"
         f"## The note as it is now\n{email.strip()}\n\n"
         f"## The sender's profile\n{_sender_block(sender)}\n\n"
         f"## Research notes (from the web)\n{seeker_notes(research)}"
     )
+    if fix:
+        prompt += (
+            f"\n\n## Fix these problems from your last attempt\nYour last version:\n"
+            f"{previous.strip()}\n\nProblems:\n{fix}\nWrite it again with these fixed."
+        )
+    return prompt
 
 
 # --------------------------------------------------------------------------- LinkedIn
@@ -643,7 +699,8 @@ Voice
   (leading, seamless, robust, cutting-edge, innovative, powerful, synergies).
 - Do not say "hope this finds you well", "reaching out", "I came across", "caught my eye".
 - If you say where the sender is, take it only from "Where they live now", never from where
-  they want to work.
+  they want to work. If that line is missing, say no place. Never state a time zone, language,
+  work permit, visa, age, gender or nationality that the sender's profile does not give.
 - Never list jobs, skills or tools. Never invent a number, employer, project or claim. Every
   fact about their company must be in the research notes; every fact about the sender must be in
   the sender's profile.

@@ -23,6 +23,7 @@ from outbound.domain.actors import OPERATOR
 from outbound.domain.domains import registrable_domain
 from outbound.domain.enums import CandidateSourceKind, EntityType, WorkspaceKind
 from outbound.domain.errors import InvalidInput
+from outbound.domain.sender_claims import remove_claims
 from outbound.logging import get_logger
 from outbound.prompts.seeker import SEEKER_CAMPAIGN_SYSTEM_PROMPT, seeker_campaign_user_prompt
 from outbound.prompts.setup import (
@@ -267,6 +268,7 @@ class SetupDrafts:
         years = _years(reply.years)
         if years is not None:
             fields["years"] = years
+        _without_guesses(fields, "\n".join(material.values()))
         used = sorted(s.kind.value for s in sources if s.counted and (s.text or s.facts))
         with self._uow(self._workspace_id) as uow:
             uow.events.append(
@@ -309,6 +311,39 @@ class SetupDrafts:
             reply.icp_description.strip()[:1000],
             tuple(_items(reply.research_questions, 3)),
         )
+
+
+_PROSE = ("narrative", "mission", "industry", "geographic_focus")
+
+
+def _without_guesses(fields: dict[str, Any], source_text: str) -> None:
+    """A drafted profile says where the person lives only when a source does, and states nothing
+    else about them (a language, permit, age, gender, nationality) that the sources do not. A
+    model guesses these from a name or a college; this takes the guess out, in place."""
+    where = str(fields.get("location") or "")
+    parts = [p.strip().lower() for p in where.split(",") if p.strip()]
+    if where and not any(p in source_text.lower() for p in parts):
+        del fields["location"]
+    sender = {"location": fields.get("location", "")}
+    for key in _PROSE:
+        text = str(fields.get(key) or "")
+        if text:
+            kept = remove_claims(text, sender, sources=source_text, third_person=True)
+            if kept:
+                fields[key] = kept
+            else:
+                del fields[key]
+    for key in ("value_propositions", "case_studies"):
+        if key in fields:
+            cleaned = [
+                remove_claims(str(x), sender, sources=source_text, third_person=True)
+                for x in fields[key]
+            ]
+            kept_items = [x for x in cleaned if x]
+            if kept_items:
+                fields[key] = kept_items
+            else:
+                del fields[key]
 
 
 def _years(value: Any) -> int | None:

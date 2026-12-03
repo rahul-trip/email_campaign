@@ -54,7 +54,11 @@ def test_one_repository_is_singular(repos: int, said: str) -> None:
 
 @pytest.mark.parametrize(
     ("years", "said"),
-    [(1, "Backend engineer, 1 year"), (9, "Backend engineer, 9 years"), (None, "Backend engineer")],
+    [
+        (1, "Backend engineer, 1 year of experience"),
+        (9, "Backend engineer, 9 years of experience"),
+        (None, "Backend engineer"),
+    ],
 )
 def test_the_headline_counts_years_in_the_singular_too(years: object, said: str) -> None:
     assert headline_of({"signature_title": "Backend engineer", "years": years}) == said

@@ -23,6 +23,7 @@ from outbound.domain.enums import (
     FailureKind,
     HoldReason,
     Provenance,
+    WorkspaceKind,
 )
 from outbound.domain.names import display_name
 from outbound.domain.policies import PolicyOutcome
@@ -109,7 +110,11 @@ class EmailStage:
             wanted = ctx.campaign.target_titles if ctx.campaign else ()
             picked = ctx.read(lambda uow: operator_chosen(uow, [c for c, _ in people]))
             people = [
-                (c, e) for c, e in people if can_be_written_to(c, wanted, picked, first_counts=True)
+                (c, e)
+                for c, e in people
+                if can_be_written_to(
+                    c, wanted, picked, first_counts=True, seeker=kind is WorkspaceKind.JOB_SEEKER
+                )
             ]
         if not (asked or people):
             raise StageFailure(

@@ -90,10 +90,13 @@ def test_a_job_seekers_screening_names_every_numbered_employer() -> None:
 
 
 def test_the_job_seekers_note_passes_the_copy_linter() -> None:
-    from outbound.domain.copy_lint import lint
+    from outbound.domain.copy_lint import LintRules, count_words, lint
     from tests.stages.fakes import SEEKER_DRAFT
 
-    report = lint(body=SEEKER_DRAFT["body"], subject=SEEKER_DRAFT["subject"], step=0)
+    # A seeker's note is 80 to 110 words, inside the seeker's own limits.
+    assert 80 <= count_words(SEEKER_DRAFT["body"]) <= 110
+    rules = LintRules.with_length(50, 125, WorkspaceKind.JOB_SEEKER)
+    report = lint(body=SEEKER_DRAFT["body"], subject=SEEKER_DRAFT["subject"], step=0, rules=rules)
     assert not report.issues, report.issues
 
 

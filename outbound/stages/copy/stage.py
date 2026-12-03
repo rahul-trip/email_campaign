@@ -188,6 +188,10 @@ class CopyStage:
                 proof=proof,
             ),
         )
+        if token and not page_url and not standing:  # a note with no https address has no page
+            output = dataclasses.replace(
+                output, snippets={**output.snippets, "proof_page_reason": "no_https"}
+            )
         return StageResult(
             CompanyStatus.COPY_READY,
             reason=_summary(output),

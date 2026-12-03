@@ -8664,46 +8664,7 @@
         "type": "object"
       },
       "ReviewItemOut": {
-        "properties": {
-          "company": {
-            "$ref": "#/components/schemas/CompanyOut"
-          },
-          "contact": {
-            "$ref": "#/components/schemas/ContactOut"
-          },
-          "flagged": {
-            "title": "Flagged",
-            "type": "boolean"
-          },
-          "message": {
-            "$ref": "#/components/schemas/MessageOut"
-          },
-          "proof_page": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ProofPageOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "skips": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/SkipOut"
-            },
-            "title": "Skips",
-            "type": "array"
-          }
-        },
-        "required": [
-          "message",
-          "company",
-          "contact",
-          "flagged"
-        ],
-        "title": "ReviewItemOut",
+        "additionalProperties": true,
         "type": "object"
       },
       "ReviewLimitIn": {

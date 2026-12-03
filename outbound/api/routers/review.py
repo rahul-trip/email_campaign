@@ -27,6 +27,18 @@ from outbound.services.review import QueueItem
 router = APIRouter(prefix="/api/review", tags=["review"])
 
 
+_PAGE_REASONS = {"no_https", "nothing_to_show", "not_supported", "failed_check"}
+
+
+def _page_reason(item: QueueItem) -> str | None:
+    """Why this note has no page (None when it has one, or is a seller's): the reason the writer
+    left it off, or ``removed`` when the person withdrew a page the note once had."""
+    if item.proof_page is not None:
+        return "removed" if item.proof_page.state.value == "withdrawn" else None
+    said = (item.message.snippets or {}).get("proof_page_reason")
+    return said if said in _PAGE_REASONS else None
+
+
 def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
     contact = ContactOut.model_validate(
         {**item.contact.__dict__, "emails": [EmailOut.model_validate(item.address)]}
@@ -41,6 +53,7 @@ def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
         flagged=item.flagged,
         skips=[SkipOut.model_validate(s) for s in item.skips],
         proof_page=page_out(item.proof_page, item.proof_address),
+        proof_page_reason=_page_reason(item),
     )
 
 

@@ -34,10 +34,13 @@ characters. Never criticise their product and never say how it could be better.
 
 done: one to {MAX_DONE} things the ENGINEER has done that bear on what you noticed, taken only
 from "The engineer" (things they have done, skills, years) and "Sources" (their repositories).
-title: at most {MAX_TITLE} characters, plain words, no marketing. text: what they did and why it
-bears on what the company builds, at most {MAX_TEXT} characters. source: the number of the
-source (a repository or one of their own links) the item is about, or null when no source
-shows it. Prefer items a source shows. One concrete thing beats a list.
+title: at most {MAX_TITLE} characters, plain words, no marketing. text: what they did, in plain
+sentences, at most {MAX_TEXT} characters. Say what was done and nothing about why it matters:
+no sentence such as "That is the layer where..." or "Matches an API that...". The reader can
+tell. source: the number of the source the item is about, only when that source (a repository, or
+the engineer's website when its text says it) shows THIS item; otherwise null. A job at an
+earlier employer has no source, so its source is null. Prefer items a source shows. One concrete
+thing beats a list.
 
 If the research notes do not support ONE true observation about what they build, or the engineer
 has nothing that bears on it, return {{"noticed": "", "done": []}}. An empty page is a good
@@ -47,6 +50,9 @@ Never
 - an invented number, metric, employer, project, date or event;
 - a claim about the engineer that is not in "The engineer" or "Sources", or about the company
   that is not in the research notes;
+- where the engineer is, or a time zone, language, work permit, visa, age, gender or
+  nationality, unless "The engineer" says it. A name or an employer says nothing about any of
+  them;
 - the word "verified", "verify" or any claim that someone has checked something;
 - a link or address of any kind, markup, bullet points, bold or emoji: plain sentences only;
 - flattery ("impressive", "admire", "love what you do"), "passionate", or hype words.
@@ -62,7 +68,9 @@ done ("done"). Answer three questions.
 
 grounded: is the observation supported by the research notes, and is every claim about what the
 engineer did in "The engineer" or "Sources"? A claim that goes beyond them is a problem, and so
-is a source number that does not match what the item says.
+is any statement about where the engineer is, or their language, permit, age, gender or
+nationality, that "The engineer" does not give. A source number that does not match what the
+item says is a different matter: report it in "bad_sources", not as a false claim.
 
 respectful: does the page avoid criticising their product, saying how it could be better, or
 flattering them?
@@ -72,18 +80,24 @@ notes, the profile or the sources?
 
 Return one JSON object and nothing else:
 {{"grounded": true or false, "respectful": true or false, "no_invented_numbers": true or false,
+ "bad_sources": [<the number of each item (from 1) whose source does not show it>],
  "problem": "<what to change, naming the exact phrases; empty if all three are fine>"}}
+An item whose source does not show it, when the item itself is true, is listed in "bad_sources"
+and is not a reason to make "grounded" false.
 """
     + UNTRUSTED_RULE
 )
 
 
 def _sources(options: Sequence[Option]) -> str:
+    """What an item may cite: repositories, and a website with text. The general GitHub and
+    LinkedIn links are on the page but are no evidence for one item, so they are not offered."""
     return (
         "\n".join(
             f"{o.n}. {o.label}{' (repository)' if o.repo else ''}"
             + (f": {o.detail}" if o.detail else "")
             for o in options
+            if o.cite
         )
         or "(none)"
     )

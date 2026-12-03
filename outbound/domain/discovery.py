@@ -328,6 +328,59 @@ def cover_regions(
     return [*kept[: max(0, limit - len(missing))], *missing]
 
 
+# The searches a job seeker's brief must always have: pages that list the employers of a region
+# that publishes them (a funding round-up names companies that just raised money and will hire).
+# Each is (how a search for it is recognised, the search when none was planned).
+_INDIA_FUNDING = re.compile(r"\b(?:funding|raised|round[- ]?ups?|series [a-c]|seed)\b", re.I)
+_INDIA_HIRING = re.compile(r"\bhiring\b.*\bengineers?\b|\bengineers?\b.*\bhiring\b", re.I)
+_INDIA_QUERIES = {
+    "funding": "Indian startups weekly funding round-up raised seed Series A Inc42 Entrackr",
+    "hiring": "Indian product companies hiring software engineers YourStory",
+}
+_EUROPE_QUERY = "Tech.eu European startup funding round-up raised this week"
+
+
+def required_regional(brief: Brief, queries: Iterable[str]) -> list[str]:
+    """The searches a job seeker's brief still lacks among ``queries``: where its regions take
+    in India, one for recent funding round-ups of Indian start-ups and one for Indian product
+    companies hiring engineers; where they take in Europe, one for Tech.eu's funding news. Pure
+    code, so a model that proposes none of them does not leave a region without its best lists."""
+    planned = list(queries)
+    missing: list[str] = []
+    places = brief.regions
+    if any(_place_key(r) == "india" for r in places):
+        india = [q for q in planned if aims_at(q, "India")]
+        if not any(_INDIA_FUNDING.search(q) for q in india):
+            missing.append(_INDIA_QUERIES["funding"])
+        if not any(_INDIA_HIRING.search(q) for q in india):
+            missing.append(_INDIA_QUERIES["hiring"])
+    if is_europe(places) and not any("tech.eu" in q.lower() for q in planned):
+        missing.append(_EUROPE_QUERY)
+    return missing
+
+
+def with_required_regional(
+    brief: Brief, queries: Iterable[str], *, used: Iterable[str], limit: int
+) -> list[str]:
+    """``queries`` with ``required_regional`` ones added while there is room, each taking the
+    place of the last search that is not alone in aiming at a region of its own (as
+    ``cover_regions`` does). A search already run is not repeated."""
+    planned = list(queries)
+    missing = clean(required_regional(brief, planned), used=[*used, *planned], limit=limit)
+    if not missing:
+        return planned[:limit]
+    kept = list(planned)
+    for query in reversed(planned):
+        if len(kept) + len(missing) <= limit:
+            break
+        others = [q for q in (*kept, *missing) if q != query]
+        if not [
+            r for r in brief.regions if aims_at(query, r) and not any(aims_at(o, r) for o in others)
+        ]:
+            kept.remove(query)
+    return [*kept[: max(0, limit - len(missing))], *missing][:limit]
+
+
 _SUFFIXES = re.compile(
     r"\b(ltd|limited|inc|incorporated|llc|plc|gmbh|ag|sa|sas|bv|nv|oy|ab|as|co|corp|"
     r"corporation|company|pty|srl|spa)\b\.?$"

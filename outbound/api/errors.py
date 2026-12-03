@@ -64,7 +64,7 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(ProofPageError)
     async def _page_text(request: Request, error: ProofPageError) -> JSONResponse:
-        return problem(422, "invalid_page", str(error))
+        return problem(422, "invalid_page", str(error), field=error.field or None)
 
     @app.exception_handler(AdminError)
     async def _admin(request: Request, error: AdminError) -> JSONResponse:

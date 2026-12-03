@@ -781,7 +781,11 @@ def test_a_blocked_country_stops_a_seekers_lead_before_the_draft(
 # ----------------------------------------------------------------------------- case 17: location
 
 
-def seeker_with_sources(factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory) -> str:
+def seeker_with_sources(
+    factory: UnitOfWorkFactory,
+    platform: PlatformUnitOfWorkFactory,
+    text: str = "Jo builds things.",
+) -> str:
     ws = create_workspace(factory, platform, "Jo Jobs", kind=SEEKER).id
     with factory(ws) as uow:
         for kind, url in (
@@ -789,7 +793,7 @@ def seeker_with_sources(factory: UnitOfWorkFactory, platform: PlatformUnitOfWork
             (CandidateSourceKind.RESUME, None),
         ):
             uow.candidate_sources.save(
-                kind, url=url, filename=None if url else "cv.pdf", text="Jo builds things.",
+                kind, url=url, filename=None if url else "cv.pdf", text=text,
                 facts={}, error=None, actor="test",
             )  # fmt: skip
         uow.commit()
@@ -856,7 +860,8 @@ BASE_REPLY: dict[str, Any] = {
 def test_the_location_is_drafted_only_when_the_model_gives_it(
     factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
 ) -> None:
-    ws = seeker_with_sources(factory, platform)
+    # A location is kept only when a source states it (a name or a college is no source).
+    ws = seeker_with_sources(factory, platform, "Jo builds things. Based in Pune, India.")
     assert draft_profile(factory, ws, {**BASE_REPLY, "location": "Pune, India"})["location"] == (
         "Pune, India"
     )
@@ -868,7 +873,7 @@ def test_the_location_is_drafted_only_when_the_model_gives_it(
 def test_a_drafted_location_is_cut_to_200_characters(
     factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
 ) -> None:
-    ws = seeker_with_sources(factory, platform)
+    ws = seeker_with_sources(factory, platform, "Based in " + "x" * 500)
     fields = draft_profile(factory, ws, {**BASE_REPLY, "location": "x" * 500})
     assert len(fields["location"]) == 200
 

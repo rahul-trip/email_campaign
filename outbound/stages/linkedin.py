@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from outbound.domain.enums import WorkspaceKind
 from outbound.domain.linkedin import lint_linkedin
+from outbound.domain.sender_claims import claim_issues, remove_claims
 from outbound.prompts import linkedin as prompts
 from outbound.prompts import seeker as seeker_prompts
 from outbound.providers.errors import ProviderError
@@ -77,6 +78,24 @@ def write_linkedin(llm: LlmClient, inp: LinkedInInput) -> LinkedInDraft:
     return draft
 
 
+def _without_claims(
+    sender: Mapping[str, Any], note: str, message: str, issues: list[str], *, last: bool
+) -> tuple[str, str, list[str]]:
+    """A job seeker's pair with the statements about the sender the profile does not give dealt
+    with: on the first try they are issues (the pair is written again with the reason); on the
+    last the sentences are cut where that leaves both texts whole, else they stay as issues."""
+    why = [*claim_issues(note, sender), *claim_issues(message, sender)]
+    if not why:
+        return note, message, issues
+    if last:
+        cut_note, cut_message = remove_claims(note, sender), remove_claims(message, sender)
+        if cut_note is not None and cut_message is not None:
+            again = lint_linkedin(cut_note, cut_message)
+            if len(again) <= len(issues):
+                return cut_note, cut_message, again
+    return note, message, [*issues, *why]
+
+
 def write_linkedin_many(
     llm: LlmClient, lead: LinkedInLead, recipients: Sequence[tuple[str, str]]
 ) -> list[LinkedInDraft | None]:
@@ -117,6 +136,10 @@ def write_linkedin_many(
                 continue
             note, message = _clean(item.note), _clean(item.message)
             issues = lint_linkedin(note, message)
+            if seeker:  # nothing about the sender that the profile does not give
+                note, message, issues = _without_claims(
+                    lead.sender, note, message, issues, last=attempt == 1
+                )
             out[item.n - 1] = LinkedInDraft(note, message, tuple(issues))
             if issues and attempt == 0:
                 rewrites[item.n] = (note, message, prompts.feedback_for(issues))

@@ -16,13 +16,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse
 
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind
+from outbound.domain.sender_claims import claim_issues, remove_claims
 
 MAX_NOTICED = 400
 MAX_TITLE = 80
@@ -44,7 +45,12 @@ _VERIFIED = re.compile(r"\bverified\b", re.I)
 
 
 class ProofPageError(ValueError):
-    """The text is not acceptable on a proof page; the message says what to change."""
+    """The text is not acceptable on a proof page; the message says what to change, and
+    ``field`` names where it is (``noticed``, ``done[0].title``...) so an editor can point at it."""
+
+    def __init__(self, message: str, field: str = "") -> None:
+        super().__init__(message)
+        self.field = field
 
 
 def one_line(value: object, limit: int) -> str:
@@ -52,23 +58,41 @@ def one_line(value: object, limit: int) -> str:
     return _SPACE.sub(" ", _CONTROL.sub("", str(value or ""))).strip()[:limit].strip()
 
 
-def plain(value: object, limit: int, what: str, *, required: bool = True) -> str:
-    """``value`` as one plain line, or ``ProofPageError``: too long, empty, markup, an address
-    (links are chosen by code), or a claim of verification."""
+def plain(value: object, limit: int, what: str, *, required: bool = True, field: str = "") -> str:
+    """``value`` as one plain line, or ``ProofPageError`` (naming ``field``): too long, empty,
+    markup, an address (links are chosen by code), or a claim of verification."""
     text = _SPACE.sub(" ", _CONTROL.sub("", str(value or ""))).strip()
     if not text:
         if required:
-            raise ProofPageError(f"{what} is empty.")
+            raise ProofPageError(f"{what} is empty.", field)
         return ""
     if len(text) > limit:
-        raise ProofPageError(f"{what} is {len(text)} characters; it must be {limit} or fewer.")
+        raise ProofPageError(
+            f"{what} is {len(text)} characters; it must be {limit} or fewer.", field
+        )
     if _TAG.search(text):
-        raise ProofPageError(f"{what} must be plain text, with no markup.")
+        raise ProofPageError(f"{what} must be plain text, with no markup.", field)
     if _ADDRESS.search(text):
-        raise ProofPageError(f"{what} must not contain a link: the page adds links itself.")
+        raise ProofPageError(f"{what} must not contain a link: the page adds links itself.", field)
     if _VERIFIED.search(text):
-        raise ProofPageError(f"{what} must not say anything is verified.")
+        raise ProofPageError(f"{what} must not say anything is verified.", field)
     return text
+
+
+# A sentence after the first that only says why the item matters: the reader can tell.
+_WHY = re.compile(
+    r"^(?:that(?:'s| is| was)|this (?:is|was|matters)|which (?:is|means|matters)|it (?:matches|"
+    r"mirrors|maps to)|matches|mirrors|that matters|so that|that way)\b",
+    re.IGNORECASE,
+)
+
+
+def without_why(text: str) -> str:
+    """``text`` without the sentences, after the first, that explain why it matters ("That is
+    the layer where...", "Matches an API that..."). The first sentence always stays."""
+    sentences = re.split(r"(?<=[.!?])\s+", _SPACE.sub(" ", text).strip())
+    kept = [x for n, x in enumerate(sentences) if n == 0 or not _WHY.match(x)]
+    return " ".join(kept)
 
 
 def safe_url(value: object) -> str | None:
@@ -91,13 +115,16 @@ class Link:
 @dataclass(frozen=True)
 class Option:
     """One thing the writer may cite: a source of the person's or one of their repositories. The
-    writer sees ``n``, the label and the detail; code keeps the address."""
+    writer sees ``n``, the label and the detail; code keeps the address. Only a repository, or a
+    website with text to read, may be cited by an item: the general GitHub and LinkedIn profile
+    links are no evidence for one thing done, so they are links on the page and nothing more."""
 
     n: int
     label: str
     url: str
     detail: str = ""
     repo: bool = False
+    cite: bool = True  # an item may name it; the general profile links are only links
 
 
 @dataclass(frozen=True)
@@ -194,12 +221,19 @@ def options_from(sources: Sequence[CandidateSource]) -> tuple[Option, ...]:
     for source in sources:
         url = safe_url(source.url)
         if source.kind in labels and url and not source.error:
+            website = source.kind is CandidateSourceKind.WEBSITE
             detail = (
                 one_line(source.facts.get("bio"), 200)
                 if source.kind is CandidateSourceKind.GITHUB
+                else one_line(source.text, 600)
+                if website
                 else ""
             )
-            found.append(Option(len(found) + 1, labels[source.kind], url, detail))
+            found.append(
+                Option(
+                    len(found) + 1, labels[source.kind], url, detail, cite=website and bool(detail)
+                )
+            )
     for source in sources:
         if source.kind is not CandidateSourceKind.GITHUB or source.error:
             continue
@@ -261,14 +295,14 @@ def build_facts(profile: Mapping[str, Any], sources: Sequence[CandidateSource]) 
 def headline_of(profile: Mapping[str, Any]) -> str:
     title = one_line(profile.get("signature_title"), 100)
     years = one_line(profile.get("years"), 10)
-    return ", ".join(
-        x
-        for x in (
-            title,
-            (f"{years} year" if years in ("1", "1.0") else f"{years} years") if years else "",
-        )
-        if x
+    experience = (
+        f"{years} year of experience"
+        if years in ("1", "1.0")
+        else f"{years} years of experience"
+        if years
+        else ""
     )
+    return ", ".join(x for x in (title, experience) if x)
 
 
 def can_write_page(options: Sequence[Option], profile: Mapping[str, Any]) -> bool:
@@ -286,10 +320,12 @@ def link_of(options: Sequence[Option], n: object) -> Link | None:
     try:
         number = int(n)  # type: ignore[call-overload]
     except (TypeError, ValueError):
-        raise ProofPageError(f"source {n!r} is not a number from the list.") from None
+        raise ProofPageError(f"source {n!r} is not a number from the list.", "source") from None
     chosen = next((o for o in options if o.n == number), None)
     if chosen is None:
-        raise ProofPageError(f"source {number} is not in the list of sources.")
+        raise ProofPageError(f"source {number} is not in the list of sources.", "source")
+    if not chosen.cite:  # a general profile link: no evidence for one item, so no source
+        return None
     return Link(chosen.label, chosen.url)
 
 
@@ -302,20 +338,31 @@ def build_content(
     items: Sequence[tuple[str, str, object]],
     options: Sequence[Option],
     facts: Sequence[Fact],
+    sender: Mapping[str, Any] | None = None,
 ) -> ProofPageContent:
     """Validated content from what a model wrote (title, text, source number) and what code
-    built. Raises ``ProofPageError`` naming the first problem."""
-    said = plain(noticed, MAX_NOTICED, "What they noticed")
+    built. With ``sender`` (the person's profile) a statement about them that it does not give,
+    such as where they are, is refused too. Raises ``ProofPageError`` naming the first
+    problem."""
+    said = plain(noticed, MAX_NOTICED, "What they noticed", field="noticed")
     if not 1 <= len(items) <= MAX_DONE:
-        raise ProofPageError(f"Give one to {MAX_DONE} things done, not {len(items)}.")
+        raise ProofPageError(f"Give one to {MAX_DONE} things done, not {len(items)}.", "done")
     done = tuple(
         Done(
-            plain(title, MAX_TITLE, f"Title {n}"),
-            plain(text, MAX_TEXT, f"Text {n}"),
+            plain(title, MAX_TITLE, f"Title {n}", field=f"done[{n - 1}].title"),
+            plain(without_why(text), MAX_TEXT, f"Text {n}", field=f"done[{n - 1}].text"),
             link_of(options, source),
         )
         for n, (title, text, source) in enumerate(items, start=1)
     )
+    if sender is not None:
+        for where, text in (
+            ("noticed", said),
+            *((f"done[{n}].title", d.title) for n, d in enumerate(done)),
+            *((f"done[{n}].text", d.text) for n, d in enumerate(done)),
+        ):
+            if found := claim_issues(text, sender):
+                raise ProofPageError(f"{where}: {found[0]}", where)
     chosen = {d.source.url for d in done if d.source}
     links = tuple(Link(o.label, o.url) for o in options if not o.repo or o.url in chosen)
     return ProofPageContent(
@@ -326,6 +373,31 @@ def build_content(
         done=done,
         facts=tuple(facts),
         links=links,
+    )
+
+
+def cleaned_of_claims[S](
+    noticed: str, items: Sequence[tuple[str, str, S]], sender: Mapping[str, Any]
+) -> tuple[str, list[tuple[str, str, S]]]:
+    """The writer's page with each sentence that states something about the person the profile
+    does not give cut out, where that leaves the text whole; a text that cannot be cleaned is
+    left as it is (the checks then refuse it)."""
+
+    def clean(text: str) -> str:
+        return remove_claims(text, sender) or text
+
+    return clean(noticed), [(clean(t), clean(x), source) for t, x, source in items]
+
+
+def without_sources(content: ProofPageContent, items: Sequence[int] = ()) -> ProofPageContent:
+    """``content`` with the source of the given items (all, with none given) taken off. The
+    page's own list of links is unchanged."""
+    return replace(
+        content,
+        done=tuple(
+            replace(d, source=None) if not items or n in items else d
+            for n, d in enumerate(content.done)
+        ),
     )
 
 
@@ -340,28 +412,29 @@ def edited(
     their number in the current page; leaving one out removes it). Links and facts stay as code
     built them; the person may only choose which facts to leave out."""
     if not 1 <= len(done) <= MAX_DONE:
-        raise ProofPageError(f"Keep one to {MAX_DONE} things done.")
+        raise ProofPageError(f"Keep one to {MAX_DONE} things done.", "done")
     if len({i for i, _, _ in done}) != len(done):
-        raise ProofPageError("The same item is listed twice.")
+        raise ProofPageError("The same item is listed twice.", "done")
     kept: list[Done] = []
     for index, title, text in done:
+        place = len(kept)
         if not 0 <= index < len(current.done):
-            raise ProofPageError(f"There is no item {index}.")
+            raise ProofPageError(f"There is no item {index}.", f"done[{place}].index")
         kept.append(
             Done(
-                plain(title, MAX_TITLE, f"Title {len(kept) + 1}"),
-                plain(text, MAX_TEXT, f"Text {len(kept) + 1}"),
+                plain(title, MAX_TITLE, f"Title {place + 1}", field=f"done[{place}].title"),
+                plain(text, MAX_TEXT, f"Text {place + 1}", field=f"done[{place}].text"),
                 current.done[index].source,
             )
         )
     unknown = sorted(set(facts_hidden) - {f.key for f in current.facts})
     if unknown:
-        raise ProofPageError(f"Unknown fact(s): {', '.join(unknown)}.")
+        raise ProofPageError(f"Unknown fact(s): {', '.join(unknown)}.", "facts_hidden")
     return ProofPageContent(
         person=current.person,
         headline=current.headline,
         company=current.company,
-        noticed=plain(noticed, MAX_NOTICED, "What you noticed"),
+        noticed=plain(noticed, MAX_NOTICED, "What you noticed", field="noticed"),
         done=tuple(kept),
         facts=current.facts,
         links=current.links,
