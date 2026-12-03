@@ -6487,8 +6487,21 @@ export interface components {
             /** Notes */
             notes: string[];
         };
+        /** ReviewItemOut */
         ReviewItemOut: {
-            [key: string]: unknown;
+            company: components["schemas"]["CompanyOut"];
+            contact: components["schemas"]["ContactOut"];
+            /** Flagged */
+            flagged: boolean;
+            message: components["schemas"]["MessageOut"];
+            proof_page?: components["schemas"]["ProofPageOut"] | null;
+            /** Proof Page Reason */
+            proof_page_reason?: ("no_https" | "nothing_to_show" | "not_supported" | "failed_check" | "removed") | null;
+            /**
+             * Skips
+             * @default []
+             */
+            skips?: components["schemas"]["SkipOut"][];
         };
         /** ReviewLimitIn */
         ReviewLimitIn: {

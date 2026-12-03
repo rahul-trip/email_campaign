@@ -439,7 +439,6 @@ class LeadService:
                 company.domain,
                 titles,
                 site_text,
-                seeker=self.workspace_kind() is WorkspaceKind.JOB_SEEKER,
             )
             # The same profile can come back from both searches: once each.
             people = list({p.linkedin_url or p.name.lower(): p for p in people}.values())

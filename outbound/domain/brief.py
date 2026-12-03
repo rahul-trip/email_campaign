@@ -213,7 +213,7 @@ def contradictions(
     for title in target_titles:
         words = {_stem(w) for w in re.findall(r"[A-Za-z]+", title) if len(w) > 3}
         for rule_out in brief.disqualifiers:
-            if kind is WorkspaceKind.JOB_SEEKER and _LACKS.search(rule_out):
+            if _LACKS.search(rule_out):
                 continue
             if words & {_stem(w) for w in re.findall(r"[A-Za-z]+", rule_out)}:
                 out.append(

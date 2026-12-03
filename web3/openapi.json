@@ -8664,7 +8664,64 @@
         "type": "object"
       },
       "ReviewItemOut": {
-        "additionalProperties": true,
+        "properties": {
+          "company": {
+            "$ref": "#/components/schemas/CompanyOut"
+          },
+          "contact": {
+            "$ref": "#/components/schemas/ContactOut"
+          },
+          "flagged": {
+            "title": "Flagged",
+            "type": "boolean"
+          },
+          "message": {
+            "$ref": "#/components/schemas/MessageOut"
+          },
+          "proof_page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofPageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proof_page_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_https",
+                  "nothing_to_show",
+                  "not_supported",
+                  "failed_check",
+                  "removed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof Page Reason"
+          },
+          "skips": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SkipOut"
+            },
+            "title": "Skips",
+            "type": "array"
+          }
+        },
+        "required": [
+          "message",
+          "company",
+          "contact",
+          "flagged"
+        ],
+        "title": "ReviewItemOut",
         "type": "object"
       },
       "ReviewLimitIn": {

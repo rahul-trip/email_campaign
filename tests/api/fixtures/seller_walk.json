@@ -4042,8 +4042,7 @@
     "brief_gaps": [
      "No keywords: directories are searched by the words of the summary and segments.",
      "No must-haves: a company is judged only against the summary. Add two or three facts a good customer must have.",
-     "Say in a sentence who you look for: the summary is what a company is judged against.",
-     "\"VP Engineering\" is a wanted job title, but the rule-out \"no engineering team\" turns such companies away. Keep one of the two."
+     "Say in a sentence who you look for: the summary is what a company is judged against."
     ],
     "cadence_days": [
      0,

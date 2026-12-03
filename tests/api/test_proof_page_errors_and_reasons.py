@@ -67,3 +67,34 @@ def test_a_note_that_never_had_a_page_and_no_reason_has_none() -> None:
 
 def test_the_review_item_schema_has_the_field() -> None:
     assert "proof_page_reason" in ReviewItemOut.model_fields
+
+
+def _make(**kw: Any) -> ReviewItemOut:
+    return ReviewItemOut.model_construct(**kw)
+
+
+def test_review_item_schema_is_typed_and_the_reason_key_is_left_out_when_none() -> None:
+    app = FastAPI()
+
+    @app.get("/item", response_model=ReviewItemOut)
+    def item() -> ReviewItemOut:
+        return _make()
+
+    assert "proof_page_reason" not in TestClient(app).get("/item").json()
+    props = app.openapi()["components"]["schemas"]["ReviewItemOut"]["properties"]
+    for name in (
+        "message",
+        "company",
+        "contact",
+        "flagged",
+        "skips",
+        "proof_page",
+        "proof_page_reason",
+    ):
+        assert name in props
+    base = ReviewItemOut.model_json_schema(mode="serialization")["properties"]
+    assert "proof_page_reason" in base
+    plain = _make(proof_page_reason=None).model_dump(mode="json")
+    assert "proof_page_reason" not in plain
+    with_reason = _make(proof_page_reason="removed").model_dump(mode="json")
+    assert with_reason["proof_page_reason"] == "removed"

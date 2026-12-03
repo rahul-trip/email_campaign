@@ -129,20 +129,16 @@ def test_a_listed_name_with_a_bar_gives_the_name_once_and_the_title() -> None:
     assert split_listed_name("Jane Doe") == ("Jane Doe", "")
 
 
-def test_a_linkedin_title_with_the_name_twice_is_read_as_one_person_for_a_seeker() -> None:
+def test_a_linkedin_title_with_the_name_twice_is_read_as_one_person() -> None:
     title = "Jane Doe Jane Doe | Deputy CTO | LinkedIn"
-    assert read_profile_title(title, seeker=True)[0] == "Jane Doe"
-    # The seller's reading is what it was (sellers have the same fault, reported not fixed).
-    assert read_profile_title(title)[0] != "Jane Doe"
+    assert read_profile_title(title)[0] == "Jane Doe"
 
 
-def test_the_people_search_reads_it_as_one_person_for_a_seeker() -> None:
+def test_the_people_search_reads_it_as_one_person() -> None:
     hit = SearchHit(
         url="https://www.linkedin.com/in/jane-doe-1234",
         title="Jane Doe Jane Doe - Deputy CTO - Acme | LinkedIn",
         snippet="Deputy CTO at Acme",
     )
-    seeker = search_people(FakeSearch({}, [hit]), "Acme", "acme.example", ["CTO"], seeker=True)
-    assert [p.name for p in seeker] == ["Jane Doe"]
-    seller = search_people(FakeSearch({}, [hit]), "Acme", "acme.example", ["CTO"])
-    assert [p.name for p in seller] == ["Jane Doe Jane Doe"]
+    people = search_people(FakeSearch({}, [hit]), "Acme", "acme.example", ["CTO"])
+    assert [p.name for p in people] == ["Jane Doe"]

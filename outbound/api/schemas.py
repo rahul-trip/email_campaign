@@ -9,10 +9,8 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    SerializerFunctionWrapHandler,
     computed_field,
     field_validator,
-    model_serializer,
 )
 
 from outbound.domain.enums import (
@@ -682,17 +680,10 @@ class ReviewItemOut(Out):
     proof_page: ProofPageOut | None = None  # a job seeker's page beside the note
     # Why a job seeker's note has no page: no_https, nothing_to_show, not_supported,
     # failed_check or removed (the person took the link out). None when there is a page.
+    # A seller's answers are what they were: the key is there only when there is a reason.
     proof_page_reason: (
         Literal["no_https", "nothing_to_show", "not_supported", "failed_check", "removed"] | None
-    ) = None
-
-    @model_serializer(mode="wrap")
-    def _leave_out_no_reason(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        """A seller's answers are what they were: the key is there only when there is a reason."""
-        data: dict[str, Any] = handler(self)
-        if data.get("proof_page_reason") is None:
-            data.pop("proof_page_reason", None)
-        return data
+    ) = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class HistoryOut(Out):

@@ -161,11 +161,10 @@ BRIEF = Brief(
 )
 
 
-def test_a_rule_out_that_says_a_company_lacks_something_is_no_conflict_for_a_job_seeker() -> None:
+def test_a_rule_out_that_says_a_company_lacks_something_is_no_conflict_for_either_kind() -> None:
     assert contradictions(BRIEF, ["VP Engineering"], SEEKER) == ()
-    [said] = contradictions(BRIEF, ["VP Engineering"], SELLER)  # the seller's check is unchanged
-    assert '"VP Engineering" is a wanted job title' in said
-    assert contradictions(BRIEF, ["VP Engineering"]) == (said,)
+    assert contradictions(BRIEF, ["VP Engineering"], SELLER) == ()
+    assert contradictions(BRIEF, ["VP Engineering"]) == ()
 
 
 @pytest.mark.parametrize(

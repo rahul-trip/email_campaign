@@ -36,7 +36,6 @@ from outbound.domain.brief import Brief
 from outbound.domain.domains import registrable_domain
 from outbound.domain.enums import LegalEntityType, WorkspaceKind
 from outbound.domain.names import (
-    clean_person_name,
     mentions_company,
     read_profile_title,
     split_listed_name,
@@ -325,10 +324,6 @@ def published_addresses(pages: dict[str, str], domain: str) -> list[str]:
     return found
 
 
-def _clean_name(name: str) -> str:
-    return clean_person_name(name)
-
-
 def _company(state: ResearchState) -> str:
     """The name to search with: the one the site gave, else what was known before."""
     site = state.get("site_facts")
@@ -572,9 +567,8 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         # The site call already read the team pages for their people (see ``site_node``); when
         # the site could not be read there are none, and only the public search below is used.
         if not state.get("thin"):
-            seeker = inp.kind is WorkspaceKind.JOB_SEEKER
             listed = [
-                (split_listed_name(m.name) if seeker else (_clean_name(m.name), ""), m)
+                (split_listed_name(m.name), m)
                 for m in (state.get("site_facts") or SiteFacts()).people
             ]
             people = [
@@ -602,7 +596,6 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                     inp.domain,
                     inp.target_titles,
                     "" if state.get("thin") else _joined(state["page_text"]),
-                    seeker=inp.kind is WorkspaceKind.JOB_SEEKER,
                 ),
             ]
         found = _judge(_unique(people)[:MAX_PEOPLE], deps.llm, name, inp.domain, state)
@@ -742,8 +735,6 @@ def search_people(
     domain: str,
     target_titles: Sequence[str],
     site_text: str = "",
-    *,
-    seeker: bool = False,
 ) -> list[Person]:
     """People found by a public search on LinkedIn profile titles; profiles are never fetched.
 
@@ -764,7 +755,7 @@ def search_people(
     for hit in hits:
         if "linkedin.com/in/" not in hit.url:
             continue
-        name, title, employer = read_profile_title(hit.title, seeker=seeker)
+        name, title, employer = read_profile_title(hit.title)
         if len(name.split()) < 2 or is_company_entry(name, company_name, domain):
             continue
         placed = place_by_rules(

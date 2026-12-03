@@ -122,13 +122,13 @@ def collapse_repeated_name(name: str) -> str:
 
 
 def split_listed_name(raw: str) -> tuple[str, str]:
-    """A person as a page lists them for a job seeker: ``"Jane Doe Jane Doe | Deputy CTO"`` gives
+    """A person as a page lists them: ``"Jane Doe Jane Doe | Deputy CTO"`` gives
     ("Jane Doe", "Deputy CTO"): the name once, cleaned, and what came after a bar as the title."""
     head, _, rest = raw.partition("|")
     return collapse_repeated_name(clean_person_name(head)), " ".join(rest.split())
 
 
-def read_profile_title(title: str, *, seeker: bool = False) -> tuple[str, str, str]:
+def read_profile_title(title: str) -> tuple[str, str, str]:
     """A LinkedIn result title becomes (name, job title, employer); unknown parts are empty.
 
     ``"Jane Doe - CTO - Acme Energy | LinkedIn"`` gives all three. ``"Jane Doe - CTO at Acme"``
@@ -140,12 +140,10 @@ def read_profile_title(title: str, *, seeker: bool = False) -> tuple[str, str, s
     parts = [p.strip() for p in re.split(r"\s+[-\u2013]\s+", body) if p.strip()]
     if not parts:
         return "", "", ""
-    if seeker:  # a name shown twice is one person; what follows a bar in it is their title
-        name, aside = split_listed_name(parts[0])
-        if len(parts) == 1:
-            return name, aside, ""
-    else:
-        name = clean_person_name(parts[0])
+    # a name shown twice is one person; what follows a bar in it is their title
+    name, aside = split_listed_name(parts[0])
+    if len(parts) == 1:
+        return name, aside, ""
     if len(parts) >= 3:
         return name, parts[1], parts[-1]
     if len(parts) == 2:
