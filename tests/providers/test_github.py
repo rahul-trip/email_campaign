@@ -117,3 +117,77 @@ def test_the_fixtures_are_the_documented_shapes() -> None:
     assert fixture("github/user.json")["login"] == "octocat"
     listing = json.loads((FIXTURES / "github" / "repos.json").read_text())
     assert len(listing) == 35 and sum(1 for r in listing if r["fork"]) == 5
+
+
+# ----------------------------------------------------------------------- limits and odd answers
+
+
+def repos_json(count: int, *, forks: tuple[int, ...] = ()) -> httpx.Response:
+    return httpx.Response(
+        200,
+        json=[
+            {
+                "name": f"r{n:03d}", "fork": n in forks, "stargazers_count": n,
+                "html_url": f"https://github.com/octocat/r{n:03d}",
+            }
+            for n in range(count)
+        ],
+    )  # fmt: skip
+
+
+def test_forty_original_repositories_are_cut_to_the_first_thirty() -> None:
+    handler, _ = answering(repos=repos_json(40))
+    profile = adapter(handler).profile("octocat")
+    assert profile is not None
+    assert [r.name for r in profile.repos] == [f"r{n:03d}" for n in range(30)]
+
+
+def test_the_thirty_kept_come_after_the_forks_are_dropped_not_before() -> None:
+    handler, _ = answering(repos=repos_json(40, forks=(0, 1, 2, 3, 4)))
+    profile = adapter(handler).profile("octocat")
+    assert profile is not None
+    assert [r.name for r in profile.repos] == [f"r{n:03d}" for n in range(5, 35)]
+
+
+def test_long_text_from_github_is_cut() -> None:
+    long_bio, long_description = "b" * 900, "d" * 900
+    handler, _ = answering(
+        user=httpx.Response(200, json={"login": "octocat", "bio": long_bio, "blog": "u" * 900}),
+        repos=httpx.Response(200, json=[{"name": "n", "description": long_description}]),
+    )
+    profile = adapter(handler).profile("octocat")
+    assert profile is not None
+    assert len(profile.bio) == 500 and len(profile.blog) == 200
+    assert len(profile.repos[0].description) == 500
+
+
+def test_missing_fields_become_empty_not_the_word_none() -> None:
+    handler, _ = answering(
+        user=httpx.Response(200, json={"login": "octocat", "bio": None, "blog": None}),
+        repos=httpx.Response(200, json=[{"name": "n", "description": None, "language": None}]),
+    )
+    profile = adapter(handler).profile("octocat")
+    assert profile is not None
+    assert (profile.bio, profile.blog, profile.public_repos) == ("", "", 0)
+    assert (profile.repos[0].description, profile.repos[0].language) == ("", "")
+    assert profile.created_at is None
+
+
+def test_an_answer_with_no_repository_list_still_gives_the_profile() -> None:
+    handler, _ = answering(repos=httpx.Response(200, json={"message": "unexpected shape"}))
+    profile = adapter(handler).profile("octocat")
+    assert profile is not None and profile.repos == ()
+
+
+def test_the_username_in_the_answer_wins_over_the_one_asked_for() -> None:
+    handler, _ = answering(
+        user=httpx.Response(200, json={"login": "OctoCat"}), repos=httpx.Response(200, json=[])
+    )
+    profile = adapter(handler).profile("octocat")
+    assert profile is not None and profile.username == "OctoCat"
+
+
+def test_a_failure_on_the_repository_list_is_not_hidden() -> None:
+    handler, _ = answering(repos=httpx.Response(500))
+    with pytest.raises(ProviderError):
+        adapter(handler).profile("octocat")

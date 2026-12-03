@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from outbound.pipeline import Providers
 from outbound.providers.ports import (
+    CodeProfile,
+    CodeRepo,
     FinderResult,
     PageText,
     PersonQuery,
@@ -46,6 +48,30 @@ class SiteSearch(FakeSearch):
         ]
 
 
+class FakeGitHub:
+    """GitHub with one known user, "octocat" (the e2e server's code host: no network)."""
+
+    name = "github"
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def profile(self, username: str) -> CodeProfile | None:
+        self.calls.append(username)
+        if username.lower() != "octocat":
+            return None
+        return CodeProfile(
+            username="octocat",
+            created_at="2011-01-25T18:44:36Z",
+            public_repos=1,
+            bio="Builds tools.",
+            blog="",
+            repos=(
+                CodeRepo(name="grid", language="Python", url="https://github.com/octocat/grid"),
+            ),
+        )
+
+
 class AutoFinder:
     name = "finder"
 
@@ -80,6 +106,7 @@ class World:
         self.mailbox = FakeMailbox()
         self.registry = FakeRegistry([])
         self.directory = FakeDirectory()  # a company source, standing in for the YC directory
+        self.github = FakeGitHub()
 
     def providers(self) -> Providers:
         return Providers(

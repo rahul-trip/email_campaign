@@ -26,20 +26,25 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from typing import Any
 
 from outbound.bootstrap import Container
 from outbound.db.errors import RunInProgress
 from outbound.db.repositories.audit import RunView
 from outbound.db.types import utcnow
 from outbound.domain.enums import RunStatus
+from outbound.domain.errors import ConfigurationError, InvalidInput, UnknownCampaign
 from outbound.domain.state_machines import STAGE_INPUT_STATUS
 from outbound.logging import get_logger
-from outbound.pipeline import Pipeline, execute_run
+from outbound.pipeline import NotConfigured, Pipeline, execute_run
+from outbound.providers.errors import ProviderError
 from outbound.runner.runner import Outcome, RunReport
 from outbound.services.activity_notices import ActivityNotifier
 from outbound.services.autodiscovery import REVIEW_FULL, AutoDiscovery
+from outbound.services.resume import NoCredits
 from outbound.services.runs import RunRequest
 from outbound.services.staff_alerts import StaffAlerts
+from outbound.stages.base import StageFailure
 
 log = get_logger(__name__)
 
@@ -52,6 +57,30 @@ class Task(StrEnum):
     RUN = "run"  # a run someone queued
     TICK = "tick"  # the periodic pass
     PIPELINE = "pipeline"  # the light check: run the pipeline if a lead is due
+
+
+# Errors the code words for a person on purpose (a vendor's limit, credits, a bad request, a
+# missing setting); every other exception is a bug and says nothing of itself to a customer.
+_WORDED = (
+    InvalidInput,
+    ConfigurationError,
+    UnknownCampaign,
+    NotConfigured,
+    ProviderError,
+    NoCredits,
+    StageFailure,
+)
+
+
+def failure_reason(error: Exception, params: dict[str, Any] | None = None) -> str:
+    """Why a run failed, in words for the customer: it is stored on the run and sent in the
+    notice, so reaches the run page, the bell, the Today feed and the chat apps. A worded error
+    keeps its own message; an unexpected one (an IntegrityError with its SQL, say) is replaced by
+    a plain line, and the real error stays in the log and the staff alert."""
+    if isinstance(error, _WORDED):
+        return f"{type(error).__name__}: {error}"
+    what = "search" if (params or {}).get("mode") == "discovery" else "run"
+    return f"Something went wrong on our side. The {what} stopped; you can start it again."
 
 
 @dataclass(frozen=True)
@@ -225,9 +254,9 @@ class Worker:
             )
         except Exception as error:
             log.exception("run_failed", run_id=claimed.id, error_type=type(error).__name__)
-            self._fail(workspace_id, claimed.id, error)
+            reason = failure_reason(error, claimed.params)  # what a customer may read
+            self._fail(workspace_id, claimed.id, reason)
             self._alert("a run", error, f"Run {claimed.id}, workspace {workspace_id}.")
-            reason = f"{type(error).__name__}: {error}"
             self._notify(workspace_id, lambda n: n.run_failed(workspace_id, claimed.id, reason))
         else:
             self._notify(
@@ -331,9 +360,9 @@ class Worker:
         if self._alerts is not None:
             self._alerts.error(where, error, detail=detail)
 
-    def _fail(self, workspace_id: str, run_id: str, error: Exception) -> None:
+    def _fail(self, workspace_id: str, run_id: str, reason: str) -> None:
         with self._container.uow(workspace_id) as uow:
-            counts = {"error": f"{type(error).__name__}: {error}"[:300]}
+            counts = {"error": reason[:300]}
             uow.runs.finish(run_id, RunStatus.FAILED, counts)
             uow.commit()
 

@@ -16,11 +16,14 @@ from outbound.services.documents import (
     read_document,
 )
 from tests.services.sample_files import (
+    WORD_NS,
     blank_pdf,
     docx,
     docx_with_xml,
+    docx_xml,
     encrypted_pdf,
     text_pdf,
+    with_declared_size,
     zip_of,
 )
 
@@ -140,3 +143,88 @@ def test_ten_mb_of_angle_brackets_is_read_in_under_five_seconds() -> None:
     text = read_document(data, "cv.docx")  # a lone "<" is not a tag: it is text, cut to the cap
     assert time.perf_counter() - started < 5
     assert text == "<" * MAX_TEXT_CHARS
+
+
+# ----------------------------------------------------------------------- the limits, edge by edge
+
+
+def test_a_docx_text_part_of_exactly_10_mb_is_read() -> None:
+    xml = docx_xml("at the limit", pad_to=MAX_XML_BYTES)
+    assert len(xml.encode()) == MAX_XML_BYTES
+    assert read_document(docx_with_xml(xml), "cv.docx") == "at the limit"
+
+
+def test_a_docx_text_part_one_byte_over_10_mb_is_refused() -> None:
+    xml = docx_xml("over the limit", pad_to=MAX_XML_BYTES + 1)
+    data = docx_with_xml(xml)
+    assert len(data) < MAX_UPLOAD_BYTES
+    assert refusal(data, "cv.docx") == UNREADABLE
+
+
+def test_a_docx_that_claims_to_be_huge_is_refused_even_though_it_is_small() -> None:
+    honest = docx(["Jo Bloggs"])
+    assert read_document(honest, "cv.docx") == "Jo Bloggs"
+    lying = with_declared_size(honest, MAX_XML_BYTES + 1)
+    assert refusal(lying, "cv.docx") == UNREADABLE
+
+
+def test_a_docx_that_claims_to_be_tiny_but_unpacks_to_30_mb_is_refused_quickly() -> None:
+    big = docx_xml("x", pad_to=30 * 1024 * 1024)
+    assert refusal(docx_with_xml(big), "cv.docx") == UNREADABLE  # the honest bomb
+    lying = with_declared_size(docx_with_xml(big), 100)
+    started = time.perf_counter()
+    assert refusal(lying, "cv.docx") == UNREADABLE
+    assert time.perf_counter() - started < 5
+
+
+@pytest.mark.parametrize(
+    "doctype", ["<!DOCTYPE x>", "<!doctype x>", "<! DOCTYPE x>", "<!DocType x [<!ENTITY a 'b'>]>"]
+)
+def test_a_doctype_is_refused_however_it_is_spelled(doctype: str) -> None:
+    xml = f"{doctype}{docx_xml('hello')}"
+    assert refusal(docx_with_xml(xml), "cv.docx") == UNREADABLE
+
+
+def test_a_docx_with_the_word_doctype_in_its_text_but_no_declaration_is_read() -> None:
+    assert (
+        read_document(docx(["I wrote a DOCTYPE parser"]), "cv.docx") == "I wrote a DOCTYPE parser"
+    )
+
+
+def test_tabs_and_line_breaks_in_a_docx_become_tabs_and_newlines() -> None:
+    xml = (
+        f'<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:t>a</w:t><w:tab/><w:t>b</w:t>'
+        "<w:br/><w:t>c</w:t></w:r></w:p></w:body></w:document>"
+    )
+    assert read_document(docx_with_xml(xml), "cv.docx") == "a\tb\nc"
+
+
+def test_a_pdf_with_more_than_60000_characters_is_cut_to_exactly_60000() -> None:
+    pages = [f"{n:02d}" + "z" * 3000 for n in range(30)]  # 90,000 characters over 30 pages
+    text = read_document(text_pdf(pages), "long.pdf")
+    assert len(text) == 60_000
+    assert text.startswith("00zzz")
+
+
+@pytest.mark.parametrize("name", ["CV.PDF", "cv", None])
+def test_a_pdf_is_read_with_an_upper_case_or_missing_extension(name: str | None) -> None:
+    assert read_document(text_pdf(["Hello"]), name) == "Hello"
+
+
+@pytest.mark.parametrize("name", ["CV.DOCX", "cv", None])
+def test_a_docx_is_read_with_an_upper_case_or_missing_extension(name: str | None) -> None:
+    assert read_document(docx(["Hello"]), name) == "Hello"
+
+
+@pytest.mark.parametrize("name", ["cv.txt", "cv.doc", "cv.exe"])
+def test_a_pdf_with_another_extension_is_refused(name: str) -> None:
+    assert refusal(text_pdf(["Hello"]), name) == GENERIC
+
+
+def test_nothing_comes_out_but_text() -> None:
+    text = read_document(
+        docx(["<b>not markup</b>".replace("<", "&lt;").replace(">", "&gt;")]), None
+    )
+    assert text == "<b>not markup</b>"  # escaped markup is text; real tags never survive
+    stripped = read_document(docx(["a<w:footnoteReference/>b"]), None)
+    assert stripped == "ab"

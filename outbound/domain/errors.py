@@ -13,3 +13,7 @@ class InvalidInput(ValueError):
 
 class ConfigurationError(RuntimeError):
     """The application is not set up for what was asked; the message says what to set."""
+
+
+class UnknownCampaign(LookupError):
+    """A run named a campaign this workspace does not have; the message says which."""

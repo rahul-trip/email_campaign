@@ -78,12 +78,12 @@ def _docx_text(data: bytes) -> str:
             if info.file_size > MAX_XML_BYTES:
                 raise InvalidInput(UNREADABLE)
             with archive.open(info) as part:
-                xml = part.read(MAX_XML_BYTES + 1)  # never trust the size the file claims
+                xml = part.read(MAX_XML_BYTES)  # zipfile stops at the declared size, checked above
     except InvalidInput:
         raise
     except Exception:  # noqa: BLE001 - not a zip, a missing part, a damaged archive
         raise InvalidInput(UNREADABLE) from None
-    if len(xml) > MAX_XML_BYTES or _DOCTYPE.search(xml):
+    if _DOCTYPE.search(xml):
         raise InvalidInput(UNREADABLE)
     text = xml.decode("utf-8", errors="replace")
     text = _TABS.sub("\t", _BREAKS.sub("\n", text))
