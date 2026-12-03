@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, MutableMapping
+from contextlib import AbstractContextManager
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
+import structlog.contextvars
+import structlog.testing
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -318,6 +322,28 @@ def boom(ctx: StageContext) -> StageResult:
     raise RuntimeError("vendor exploded")
 
 
+CUSTOMER_LINE = (
+    "Something went wrong on our side. We stopped working on this lead; you can try it again."
+)
+
+
+def capture() -> AbstractContextManager[list[MutableMapping[str, Any]]]:
+    """Log entries as they are written, with the run's bound context (company_id, stage)."""
+    return structlog.testing.capture_logs(processors=[structlog.contextvars.merge_contextvars])
+
+
+def assert_logged_once(
+    logs: list[MutableMapping[str, Any]], company_id: str, error_type: str, message: str
+) -> None:
+    """The real error is in exactly one ``stage_failed`` entry of that lead, at its stage."""
+    [entry] = [
+        e for e in logs if e["event"] == "stage_failed" and e.get("company_id") == company_id
+    ]
+    assert entry["stage"] == "research" and entry["log_level"] == "error"
+    assert entry["error_type"] == error_type
+    assert str(entry["error"]) == f"{error_type}: {message}"
+
+
 def test_a_failing_lead_is_marked_failed_and_the_run_carries_on(
     factory: UnitOfWorkFactory, ws: str
 ) -> None:
@@ -328,11 +354,13 @@ def test_a_failing_lead_is_marked_failed_and_the_run_carries_on(
         return boom(ctx) if ctx.company.domain == "bad.com" else None
 
     stage = FakeStage("research", C.NEW, C.RESEARCHED, action=action)
-    report = make_runner(factory, ws, [stage]).run_pipeline()
+    with capture() as logs:
+        report = make_runner(factory, ws, [stage]).run_pipeline()
 
     failed = company(factory, ws, bad)
     assert (failed.status, failed.failed_stage, failed.attempts) == (C.FAILED, "research", 1)
-    assert failed.last_error == "RuntimeError: vendor exploded"
+    assert failed.last_error == CUSTOMER_LINE
+    assert_logged_once(logs, bad, "RuntimeError", "vendor exploded")
     assert status_of(factory, ws, good) is C.RESEARCHED
     assert report.count("research", Outcome.FAILED) == 1
     assert report.status is RunStatus.SUCCEEDED
@@ -365,10 +393,14 @@ def test_an_illegal_result_from_a_stage_fails_that_lead_not_the_run(
 ) -> None:
     cid = add_company(factory, ws, "acme.com")
     stage = FakeStage("research", C.NEW, C.APPROVED)  # NEW -> APPROVED is not a legal move
-    make_runner(factory, ws, [stage]).run_pipeline()
+    with capture() as logs:
+        make_runner(factory, ws, [stage]).run_pipeline()
     failed = company(factory, ws, cid)
     assert failed.status is C.FAILED
-    assert "cannot move" in (failed.last_error or "")
+    assert failed.last_error == CUSTOMER_LINE
+    assert_logged_once(
+        logs, cid, "IllegalTransition", "company: cannot move from 'new' to 'approved'"
+    )
 
 
 def test_a_hold_without_a_reason_is_a_failure_of_the_stage(
@@ -755,11 +787,13 @@ def test_a_lead_that_cannot_even_be_loaded_does_not_stop_the_run(
 
     monkeypatch.setattr(CampaignRepository, "get", unreadable)
     stage = FakeStage("research", C.NEW, C.RESEARCHED)
-    report = make_runner(factory, ws, [stage]).run_pipeline()
+    with capture() as logs:
+        report = make_runner(factory, ws, [stage]).run_pipeline()
     assert status_of(factory, ws, fine) is C.RESEARCHED
     failed = company(factory, ws, broken)  # visible to the operator, with a reason
     assert (failed.status, failed.failed_stage) == (C.FAILED, "research")
-    assert "NotFound" in (failed.last_error or "")
+    assert failed.last_error == CUSTOMER_LINE
+    assert_logged_once(logs, broken, "NotFound", f"CampaignRow {campaign.id}")
     assert report.status is RunStatus.SUCCEEDED
 
 
@@ -1022,13 +1056,15 @@ def test_every_log_line_in_a_run_carries_the_run_workspace_and_lead(
     assert get_contextvars() == {}  # and nothing leaks out after the run
 
 
-def test_an_unexpected_error_keeps_its_class_name_for_whoever_debugs_it(
+def test_an_unexpected_errors_class_name_is_in_the_log_for_whoever_debugs_it(
     factory: UnitOfWorkFactory, ws: str
 ) -> None:
     cid = add_company(factory, ws, "acme.com")
     runner = make_runner(factory, ws, [FakeStage("research", C.NEW, C.RESEARCHED, action=boom)])
-    runner.run_pipeline()
-    assert (company(factory, ws, cid).last_error or "").startswith("RuntimeError: ")
+    with capture() as logs:
+        runner.run_pipeline()
+    assert company(factory, ws, cid).last_error == CUSTOMER_LINE
+    assert_logged_once(logs, cid, "RuntimeError", "vendor exploded")
 
 
 def test_a_limit_with_a_known_reset_is_not_waited_past(factory: UnitOfWorkFactory, ws: str) -> None:

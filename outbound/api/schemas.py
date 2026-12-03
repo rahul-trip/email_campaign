@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from outbound.domain.enums import (
     CandidateSourceKind,
@@ -28,6 +28,7 @@ from outbound.domain.enums import (
 from outbound.domain.outcomes import Bucket, bucket_of, tries_allowed
 from outbound.domain.qualification import is_hot
 from outbound.domain.vendors import MAX_KEYS_PER_ADD
+from outbound.runner.failures import customer_error, readable_event_data
 from outbound.services.journey import StageState
 from outbound.services.runs import RunMode
 
@@ -276,6 +277,11 @@ class CompanyOut(Out):
     # in. Filled by the routes that list leads and open one; false elsewhere.
     has_linkedin: bool = False
 
+    @field_validator("last_error")
+    @classmethod
+    def _readable_error(cls, value: str | None) -> str | None:
+        return customer_error(value)  # an old row may hold a raw exception text
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def hot(self) -> bool:
@@ -434,6 +440,11 @@ class TimelineOut(Out):
     type: str
     actor: str
     data: dict[str, Any]
+
+    @field_validator("data")
+    @classmethod
+    def _readable_errors(cls, value: dict[str, Any]) -> dict[str, Any]:
+        return readable_event_data(value)
 
 
 class WaterfallOut(Out):
