@@ -38,6 +38,7 @@ from outbound.db.repositories.messages import InboundRepository, MessageReposito
 from outbound.db.repositories.plans import PlatformSettingsRepository, UsageRepository
 from outbound.db.repositories.plans_lead import LeadPlanRepository
 from outbound.db.repositories.policies import CountryPolicyRepository
+from outbound.db.repositories.proof_pages import ProofPageRepository
 from outbound.db.repositories.reports import ReportRepository
 from outbound.db.repositories.suppressions import SuppressionRepository
 from outbound.db.repositories.workspaces import (
@@ -81,6 +82,7 @@ class UnitOfWork:
         self.linkedin = LinkedInRepository(*args)
         self.lead_plans = LeadPlanRepository(*args)
         self.candidate_sources = CandidateSourceRepository(*args)
+        self.proof_pages = ProofPageRepository(*args)
         self.inbound = InboundRepository(*args)
         self.directory = DirectoryRepository(self.session, self.workspace_id)
         self.imports = ImportRepository(*args)

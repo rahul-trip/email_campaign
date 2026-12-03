@@ -17,6 +17,7 @@ from outbound.domain.enums import (
     LinkedInState,
     MessageState,
     PolicyStage,
+    ProofPageState,
     RunStatus,
     WorkspaceStatus,
 )
@@ -255,4 +256,16 @@ WORKSPACE = StateMachine(
         W.DELETED: _row(),
     },
     WorkspaceStatus,
+)
+
+P = ProofPageState
+PROOF_PAGE = StateMachine(
+    "proof_page",
+    {
+        P.DRAFT: _row(P.PUBLISHED, P.WITHDRAWN),
+        P.PUBLISHED: _row(P.WITHDRAWN),
+        # Written again for a new note, but only under a NEW token: a dead link stays dead.
+        P.WITHDRAWN: _row(P.DRAFT),
+    },
+    ProofPageState,
 )

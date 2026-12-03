@@ -1316,6 +1316,11 @@ def draft(found: dict[str, Any]) -> dict[str, Any]:
     }  # fmt: skip
     if notes:
         plain["item"]["notes"] = notes
+    page = item.get("proof_page")
+    if page:  # a job seeker's page: that it exists, where, and how it stands (read only)
+        plain["item"]["proof_page"] = {
+            k: page[k] for k in ("state", "address", "views") if page.get(k) is not None
+        }
     if item.get("flagged"):
         plain["item"]["check_this"] = flag_reason(message)
     plain["notes"] = [plain_note(n) for n in found.get("notes") or []]

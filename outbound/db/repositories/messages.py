@@ -10,6 +10,7 @@ from sqlalchemy import and_, func, select
 
 from outbound.db.models import CompanyRow, InboundMessageRow, MessageRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
+from outbound.db.repositories.proof_pages import ProofPageRepository
 from outbound.domain.actors import SYSTEM
 from outbound.domain.entities import Message
 from outbound.domain.enums import EntityType, InboundCategory, MessageState
@@ -249,6 +250,15 @@ class MessageRepository(ScopedRepository):
             actor,
             {"from": previous.value, "to": to.value},
         )
+        # A note that is rejected, or cancelled after it was approved, is never sent as it was
+        # written: the page it linked comes down. One cancelled while still waiting for review
+        # is written again, and its draft page is updated, so that one stays.
+        if to is MessageState.REJECTED or (
+            to is MessageState.CANCELLED and previous is not MessageState.GENERATED
+        ):
+            ProofPageRepository(self._session, self._workspace_id, self._events).withdraw(
+                row.company_id, actor=actor, reason=f"the note was {to.value}"
+            )
         return snapshot(row, Message)
 
 

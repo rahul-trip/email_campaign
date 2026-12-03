@@ -22,9 +22,22 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from outbound.domain.copy_lint import LintIssue, LintReport, LintRules, lint
+from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import WorkspaceKind
 from outbound.domain.opener import borrowed_names, opening_sentence, retells, tells_own_news
+from outbound.domain.proof_page import (
+    ProofPageContent,
+    ProofPageError,
+    build_content,
+    build_facts,
+    can_write_page,
+    drop_link_line,
+    headline_of,
+    options_from,
+    put_link_line,
+)
 from outbound.prompts import copy as prompts
+from outbound.prompts import proof as proof_prompts
 from outbound.prompts import seeker as seeker_prompts
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
@@ -32,6 +45,17 @@ from outbound.providers.ports import LlmClient
 MAX_REWRITES = 2
 GREETINGS = ("Hi", "Hello", "Dear")
 FOOTER_MARK = "\n\n--\n"
+
+
+@dataclass(frozen=True)
+class ProofSeed:
+    """What a job seeker's note needs to link a proof page: the secret token made in the stage
+    (an existing draft keeps its own), the address it makes, and the person's saved sources."""
+
+    token: str
+    url: str
+    sources: tuple[CandidateSource, ...] = ()
+    reuse: bool = False  # a published page already stands: the note links it, none is written
 
 
 @dataclass(frozen=True)
@@ -47,6 +71,7 @@ class CopyInput:
     footer: str | None = None
     rules: LintRules = field(default_factory=LintRules)
     kind: WorkspaceKind = WorkspaceKind.SELLER  # a job seeker's note, not a sales email
+    proof: ProofSeed | None = None  # a job seeker's note may link a proof page
 
 
 @dataclass(frozen=True)
@@ -56,6 +81,8 @@ class CopyOutput:
     snippets: dict[str, Any]
     report: LintReport
     attempts: int
+    proof: dict[str, Any] | None = None  # the page's content (``ProofPageContent`` as JSON)
+    proof_token: str | None = None  # its token, set exactly when ``proof`` is
 
 
 class Draft(BaseModel):
@@ -101,6 +128,8 @@ def assemble_email(inp: CopyInput, draft: Draft) -> str:
         if part
     )
     body = f"{greeting_for(sender)} {inp.first_name},\n\n{draft.body}\n\n{signature}"
+    if inp.proof:  # its own line before the sign-off; removed again if no page gets written
+        body = put_link_line(body, inp.proof.url)
     return f"{body}\n\n--\n{inp.footer}" if inp.footer else body
 
 
@@ -243,6 +272,37 @@ class CopyState(TypedDict, total=False):
     passed: bool
     problem: str
     problem_rule: str
+    proof_tries: int
+    proof_content: ProofPageContent | None
+    proof_problem: str
+    proof_passed: bool
+    proof_none: bool
+    proof_last: tuple[str, list[tuple[str, str, Any]]]
+
+
+class _ProofItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    title: str = ""
+    text: str = ""
+    source: int | str | None = None
+
+
+class _ProofDraft(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    noticed: str = ""
+    done: list[_ProofItem] = []
+
+
+class _ProofVerdict(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    # A reply that does not say is not a pass: every question must be answered true.
+    grounded: bool = False
+    respectful: bool = False
+    no_invented_numbers: bool = False
+    problem: str = ""
 
 
 def _verdict(llm: LlmClient, draft: Draft, inp: CopyInput) -> _Verdict:
@@ -347,10 +407,97 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             "problem_rule": "grounded" if not verdict.grounded else "human",
         }
 
-    def route(state: CopyState) -> Literal["actor", "__end__"]:
+    # A job seeker's note may link a page: why this engineer fits this company. It is written
+    # after the note is settled (passed, or out of tries) and only when there is something to
+    # say; a seller's graph is exactly what it was.
+    proof_options = options_from(inp.proof.sources) if inp.proof else ()
+    person = str(inp.sender.get("signature_name") or "")
+    proof_possible = (
+        inp.kind is WorkspaceKind.JOB_SEEKER
+        and inp.proof is not None
+        and not inp.proof.reuse
+        and can_write_page(proof_options, inp.sender)
+        and _has_research(inp.research)
+    )
+
+    def route(state: CopyState) -> Literal["actor", "proof_write", "__end__"]:
         if state["passed"] or state["attempt"] > MAX_REWRITES:
-            return "__end__"
+            return "proof_write" if proof_possible else "__end__"
         return "actor"
+
+    def proof_write(state: CopyState) -> CopyState:
+        tries = state.get("proof_tries", 0)
+        last = state.get("proof_last")
+        written = ask(
+            llm,
+            proof_prompts.PROOF_WRITER_SYSTEM_PROMPT,
+            proof_prompts.build_proof_writer_user_prompt(
+                profile=inp.sender,
+                options=proof_options,
+                company=inp.company_name,
+                research=inp.research,
+                feedback=state.get("proof_problem", ""),
+                previous=proof_prompts._page_text(*last) if last else "",
+            ),
+            _ProofDraft,
+        )
+        items = [(i.title, i.text, i.source) for i in written.done]
+        if not written.noticed.strip() or not items:  # nothing the research supports: no page
+            return {"proof_tries": tries + 1, "proof_none": True, "proof_content": None}
+        try:
+            content = build_content(
+                person=person,
+                headline=headline_of(inp.sender),
+                company=inp.company_name,
+                noticed=written.noticed,
+                items=items,
+                options=proof_options,
+                facts=build_facts(inp.sender, inp.proof.sources if inp.proof else ()),
+            )
+        except ProofPageError as error:  # the cheap checks first, as for the note
+            return {
+                "proof_tries": tries + 1,
+                "proof_none": False,
+                "proof_content": None,
+                "proof_problem": f"- {error}",
+                "proof_last": (written.noticed, items),
+                "proof_passed": False,
+            }
+        return {
+            "proof_tries": tries + 1,
+            "proof_none": False,
+            "proof_content": content,
+            "proof_problem": "",
+            "proof_last": (written.noticed, items),
+        }
+
+    def proof_check(state: CopyState) -> CopyState:
+        content = state.get("proof_content")
+        if state.get("proof_none") or content is None:
+            return {"proof_passed": False}
+        last = state["proof_last"]
+        verdict = ask(
+            llm,
+            proof_prompts.PROOF_CRITIC_SYSTEM_PROMPT,
+            proof_prompts.build_proof_critic_user_prompt(
+                profile=inp.sender,
+                options=proof_options,
+                company=inp.company_name,
+                research=inp.research,
+                noticed=last[0],
+                done=last[1],
+            ),
+            _ProofVerdict,
+        )
+        if verdict.grounded and verdict.respectful and verdict.no_invented_numbers:
+            return {"proof_passed": True, "proof_problem": ""}
+        problem = verdict.problem or "A claim on the page is not supported by the sources."
+        return {"proof_passed": False, "proof_problem": f"- {problem}"}
+
+    def proof_route(state: CopyState) -> Literal["proof_write", "__end__"]:
+        if state.get("proof_none") or state.get("proof_passed"):
+            return "__end__"
+        return "proof_write" if state.get("proof_tries", 0) <= 1 else "__end__"  # one rewrite
 
     graph = StateGraph(CopyState)
     graph.add_node("actor", actor)
@@ -359,8 +506,25 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
     graph.add_edge(START, "actor")
     graph.add_edge("actor", "assemble")
     graph.add_edge("assemble", "critic")
-    graph.add_conditional_edges("critic", route, {"actor": "actor", "__end__": END})
+    if proof_possible:
+        graph.add_node("proof_write", proof_write)
+        graph.add_node("proof_check", proof_check)
+        graph.add_edge("proof_write", "proof_check")
+        graph.add_conditional_edges(
+            "proof_check", proof_route, {"proof_write": "proof_write", "__end__": END}
+        )
+        graph.add_conditional_edges(
+            "critic", route, {"actor": "actor", "proof_write": "proof_write", "__end__": END}
+        )
+    else:
+        graph.add_conditional_edges("critic", route, {"actor": "actor", "__end__": END})
     return graph.compile()
+
+
+def _has_research(research: dict[str, Any]) -> bool:
+    """Whether research found anything about what the company builds (a summary, a product, a
+    hook or its own news): without it no observation can be supported."""
+    return any(research.get(k) for k in ("summary", "products", "hooks", "news", "news_items"))
 
 
 def run_copy(llm: LlmClient, inp: CopyInput) -> CopyOutput:
@@ -374,9 +538,26 @@ def run_copy(llm: LlmClient, inp: CopyInput) -> CopyOutput:
             report.reading_grade,
         )
     opening = news_sources(inp.research).get(draft.based_on.strip())
+    body, page = state["body"], state.get("proof_content") if inp.proof else None
+    if inp.proof and page is None and not inp.proof.reuse:
+        body = drop_link_line(body, inp.proof.url)  # no page: an honest note, with no link
+    if (
+        inp.proof
+        and not state.get("proof_none")
+        and state.get("proof_tries")
+        and not state.get("proof_passed")
+    ):
+        reason = (state.get("proof_problem") or "").lstrip(
+            "- "
+        ).strip() or "it could not be checked"
+        report = LintReport(
+            (*report.issues, LintIssue("proof_page", f"The proof page: {reason}")),
+            report.word_count,
+            report.reading_grade,
+        )
     return CopyOutput(
         subject=draft.subject.strip(),
-        body=state["body"],
+        body=body,
         snippets={
             "subject": draft.subject.strip(),
             "based_on": draft.based_on.strip(),
@@ -384,6 +565,8 @@ def run_copy(llm: LlmClient, inp: CopyInput) -> CopyOutput:
         },
         report=report,
         attempts=state["attempt"],
+        proof=page.to_json() if page is not None and inp.proof else None,
+        proof_token=inp.proof.token if page is not None and inp.proof else None,
     )
 
 
@@ -417,6 +600,7 @@ def revise_email(
     subject: str,
     rules: LintRules,
     kind: WorkspaceKind = WorkspaceKind.SELLER,
+    keep_line: str | None = None,
 ) -> Revision:
     """Rewrite an email the way the operator asks; the legal footer is put back untouched.
 
@@ -424,6 +608,8 @@ def revise_email(
     report shown) but never rewritten again by the engine.
     """
     main, mark, footer = email.partition(FOOTER_MARK)
+    if keep_line:  # the page's address is code's: the model never sees it, and it comes back
+        main = drop_link_line(main, keep_line).strip()
     seeker = kind is WorkspaceKind.JOB_SEEKER
     revised = ask(
         llm,
@@ -435,6 +621,7 @@ def revise_email(
         )(email=main, instructions=instructions, research=research, sender=sender),
         _Revision,
     )
-    body = f"{revised.body}{mark}{footer}" if mark else revised.body
+    text = put_link_line(revised.body, keep_line) if keep_line else revised.body
+    body = f"{text}{mark}{footer}" if mark else text
     report = lint(body=body, subject=subject, step=0, footer=footer.strip() or None, rules=rules)
     return Revision(body, report)

@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from outbound.api.request_log import request_id_for
 from outbound.db.errors import ConcurrencyConflict, NotFound
 from outbound.domain.errors import InvalidInput
+from outbound.domain.proof_page import ProofPageError
 from outbound.domain.state_machines import IllegalTransition
 from outbound.logging import get_logger
 from outbound.services.admin import AdminError
@@ -60,6 +61,10 @@ def install(app: FastAPI) -> None:
     @app.exception_handler(IllegalTransition)
     async def _state(request: Request, error: Exception) -> JSONResponse:
         return problem(409, "action_not_allowed", str(error))
+
+    @app.exception_handler(ProofPageError)
+    async def _page_text(request: Request, error: ProofPageError) -> JSONResponse:
+        return problem(422, "invalid_page", str(error))
 
     @app.exception_handler(AdminError)
     async def _admin(request: Request, error: AdminError) -> JSONResponse:

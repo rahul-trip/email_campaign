@@ -10,6 +10,7 @@ from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 
 from outbound.db.models import CampaignRow, CompanyRow, LeadPlanRow, LinkedInMessageRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
+from outbound.db.repositories.proof_pages import ProofPageRepository
 from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
 from outbound.domain.discovery import QUALIFIED
@@ -483,6 +484,10 @@ class CompanyRepository(ScopedRepository):
         if run_id:
             detail["run_id"] = run_id
         self._events.append(EntityType.COMPANY, row.id, "status_changed", actor, detail)
+        if to is CompanyStatus.SUPPRESSED:  # never contact again: no page for it stays up
+            ProofPageRepository(self._session, self._workspace_id, self._events).withdraw(
+                row.id, actor=actor, reason="the company is suppressed"
+            )
         return snapshot(row, Company)
 
     def wait_for_credit(self, company_id: str, step: UsageStep) -> bool:

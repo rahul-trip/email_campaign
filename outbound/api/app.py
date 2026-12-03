@@ -39,6 +39,8 @@ from outbound.api.routers import (
     me,
     oauth,
     privacy,
+    proof,
+    public,
     review,
     runs,
     settings,
@@ -55,6 +57,7 @@ from outbound.providers.ports import TransactionalEmail
 from outbound.services.admin import AdminService
 from outbound.services.directory import DirectoryService, finder_price
 from outbound.services.identity import IdentityService
+from outbound.services.public_pages import PublicProofPages
 from outbound.services.staff_alerts import StaffAlerts
 from outbound.services.vendors import LiveProviders, VendorService
 
@@ -111,6 +114,7 @@ def create_app(
     )
     app.state.services_source = source
     app.state.container = container
+    app.state.public_pages = PublicProofPages(container.platform, container.uow)
     app.state.admin = AdminService(container.platform, container.identity, container.uow)
     app.state.vendors = VendorService(container.platform, container.settings)
     app.state.directory = DirectoryService(
@@ -158,6 +162,7 @@ def create_app(
     # Each route checks its own permission (``require`` in deps); this adds the write header.
     csrf = [Depends(require_csrf_header)]
     app.include_router(webhook.router)  # signed, so no sign-in
+    app.include_router(public.router)  # a secret address, so no sign-in; before the page route
     for router in (
         auth,
         me,
@@ -177,6 +182,7 @@ def create_app(
         runs,
         settings,
         privacy,
+        proof,
     ):
         app.include_router(router.router, dependencies=csrf)
 

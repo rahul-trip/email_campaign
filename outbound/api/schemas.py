@@ -601,12 +601,66 @@ class SkipOut(Out):
     text: str
 
 
+class ProofLinkOut(Out):
+    label: str
+    url: str
+
+
+class ProofDoneOut(Out):
+    title: str
+    text: str
+    source: ProofLinkOut | None = None  # chosen by code, never typed
+
+
+class ProofFactOut(Out):
+    key: str
+    text: str
+
+
+class ProofContentOut(Out):
+    person: str
+    headline: str
+    company: str
+    noticed: str
+    done: list[ProofDoneOut]
+    facts: list[ProofFactOut]  # built by code from the profile and GitHub
+    links: list[ProofLinkOut]  # built by code from the person's own sources
+    facts_hidden: list[str]  # fact keys the person left out
+
+
+class ProofPageOut(Out):
+    """A job seeker's public page for a company. ``address`` is where it is (or will be) public;
+    it is empty when the app has no https address, and then the note has no link."""
+
+    state: Literal["draft", "published", "withdrawn"]
+    content: ProofContentOut
+    address: str | None = None
+    views: int = 0
+    published_at: datetime | None = None
+    withdrawn_at: datetime | None = None
+    row_version: int
+
+
+class ProofDoneEdit(In):
+    index: int = Field(ge=0, le=2)  # which item of the current page this is
+    title: str = Field(max_length=200)
+    text: str = Field(max_length=1000)
+
+
+class ProofPageEditIn(In):
+    noticed: str = Field(max_length=2000)
+    done: list[ProofDoneEdit] = Field(min_length=1, max_length=3)
+    facts_hidden: list[str] = Field(default_factory=list, max_length=10)
+    row_version: int | None = None
+
+
 class ReviewItemOut(Out):
     message: MessageOut
     company: CompanyOut
     contact: ContactOut
     flagged: bool
     skips: list[SkipOut] = []
+    proof_page: ProofPageOut | None = None  # a job seeker's page beside the note
 
 
 class HistoryOut(Out):

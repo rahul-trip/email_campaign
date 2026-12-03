@@ -39,6 +39,7 @@ from outbound.domain.enums import (
     PlatformRole,
     PolicyRule,
     PolicyStage,
+    ProofPageState,
     Provenance,
     SuppressionKind,
     SuppressionReason,
@@ -131,6 +132,22 @@ class CandidateSource:
     def counted(self) -> bool:
         """It counts toward the two a profile needs: a link or a file, and no error."""
         return bool(self.url or self.filename) and not self.error
+
+
+@dataclass(frozen=True)
+class ProofPage:
+    """A job seeker's public proof-of-work page for one company (``proof_pages``). ``token`` is
+    the secret in its address; ``content`` is ``domain.proof_page.ProofPageContent`` as JSON."""
+
+    company_id: str
+    token: str
+    content: dict[str, Any]
+    state: ProofPageState = ProofPageState.DRAFT
+    views: int = 0
+    published_at: datetime | None = None
+    withdrawn_at: datetime | None = None
+    row_version: int = 1
+    updated_at: datetime | None = None
 
 
 @dataclass(frozen=True)

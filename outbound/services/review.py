@@ -8,6 +8,7 @@ refused.
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -16,17 +17,32 @@ from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import AUTO, OPERATOR
 from outbound.domain.copy_lint import LintRules
 from outbound.domain.editing import edit_distance
-from outbound.domain.entities import Company, Contact, ContactEmail, Event, Message
+from outbound.domain.entities import (
+    Company,
+    Contact,
+    ContactEmail,
+    Event,
+    Message,
+    ProofPage,
+)
 from outbound.domain.enums import (
     CompanyStatus,
     ContactStatus,
     EmailStatus,
     EntityType,
     MessageState,
+    ProofPageState,
     UsageStep,
     WorkspaceKind,
 )
 from outbound.domain.policies import CountryRules
+from outbound.domain.proof_page import (
+    ProofPageContent,
+    proof_address,
+)
+from outbound.domain.proof_page import (
+    edited as edited_content,
+)
 from outbound.metering.metered import call_scope
 from outbound.providers.ports import LlmClient
 from outbound.stages.copy.graph import Revision, revise_email
@@ -54,6 +70,8 @@ class QueueItem:
     contact: Contact
     address: ContactEmail
     skips: tuple[Skip, ...] = ()
+    proof_page: ProofPage | None = None  # a job seeker's page for this company, if one exists
+    proof_address: str | None = None  # where it is (or will be) public; None without https
 
     @property
     def flagged(self) -> bool:
@@ -120,11 +138,13 @@ class ReviewService:
         writer: LlmClient | None = None,
         *,
         actor: str = OPERATOR,
+        public_base_url: str = "",
     ) -> None:
         self._uow = uow_factory
         self._workspace_id = workspace_id
         self._writer = writer  # the metered writer model, for revisions the operator asks for
         self._actor = actor
+        self._base_url = public_base_url  # where a job seeker's proof pages are public
 
     def queue(self, limit: int = 100, *, best_first: bool = False) -> list[QueueItem]:
         """The emails waiting for review: oldest first, or the best-fitting lead's first.
@@ -139,6 +159,8 @@ class ReviewService:
             addresses = uow.emails.get_many({m.contact_email_id for m in messages})
             rules = country_rules(uow)
             confirmed = _confirmed_by_hand(uow, list(contacts))
+            pages = uow.proof_pages.for_companies(set(companies))
+            slug = self._slug(uow) if pages else ""
             try:
                 return [
                     QueueItem(
@@ -152,6 +174,8 @@ class ReviewService:
                             rules=rules,
                             confirmed=m.contact_id in confirmed,
                         ),
+                        pages.get(m.company_id),
+                        self._address(slug, pages.get(m.company_id)),
                     )
                     for m in messages
                 ]
@@ -264,6 +288,7 @@ class ReviewService:
                     {"skips": [s.kind for s in item.skips]},
                 )
             self._move_company(uow, message.company_id, CompanyStatus.APPROVED, actor, "approved")
+            self._publish_page(uow, message, edited if changed and edited else None, actor)
             uow.commit()
             return approved
 
@@ -295,6 +320,8 @@ class ReviewService:
             sender = dict(workspace.sender_profile) if workspace else {}
             settings = dict(workspace.settings) if workspace else {}
             kind = workspace.kind if workspace else WorkspaceKind.SELLER
+            page = uow.proof_pages.get(message.company_id)
+            page_url = self._address(workspace.slug if workspace else "", page)
         # A lead with a draft has paid its price: asking for changes is included (ADR 0045).
         seeker = kind is WorkspaceKind.JOB_SEEKER  # a note is shorter than a sales email
         low = int(settings.get("email_min_words") or (50 if seeker else 120))
@@ -307,8 +334,13 @@ class ReviewService:
                 sender=sender,
                 research=company.research or {},
                 subject=message.subject,
-                rules=LintRules.with_length(low, max(low, high), kind),
+                rules=dataclasses.replace(
+                    LintRules.with_length(low, max(low, high), kind), allowed_url=page_url
+                ),
                 kind=kind,
+                keep_line=page_url
+                if page and page.token in (current or message.generated_body)
+                else None,
             )
         footer = footer_of(message.generated_body)
         if footer and footer not in revision.body:  # code puts it back, but never trust that
@@ -345,6 +377,93 @@ class ReviewService:
     # ------------------------------------------------------------------ helpers
 
     @staticmethod
+    def _slug(uow: UnitOfWork) -> str:
+        workspace = uow.workspace()
+        return workspace.slug if workspace else ""
+
+    def _address(self, slug: str, page: ProofPage | None) -> str | None:
+        return proof_address(self._base_url, slug, page.token) if page and slug else None
+
+    @staticmethod
+    def _publish_page(
+        uow: UnitOfWork, message: Message, edited_body: str | None, actor: str
+    ) -> None:
+        """Approving the note publishes its page, in the same transaction, when the note still
+        carries the page's address. A person who took the address out of the note is not sharing
+        the page: approving then withdraws it instead."""
+        page = uow.proof_pages.get(message.company_id)
+        if page is None or page.state is not ProofPageState.DRAFT:
+            return
+        body = edited_body if edited_body is not None else message.generated_body
+        if page.token in body:
+            uow.proof_pages.publish(message.company_id, actor=actor)
+        else:
+            uow.proof_pages.withdraw(
+                message.company_id, actor=actor, reason="the link was taken out of the note"
+            )
+
+    # ------------------------------------------------------------------ the proof page
+
+    def edit_page(
+        self,
+        message_id: str,
+        *,
+        noticed: str,
+        done: list[tuple[int, str, str]],
+        facts_hidden: list[str],
+        expected_version: int | None = None,
+        actor: str | None = None,
+    ) -> QueueItem:
+        """The person's edit of the page beside a note waiting for review. Words only: its links
+        and facts are built by code, and the person may leave facts out."""
+        actor = actor or self._actor
+        with self._uow(self._workspace_id) as uow:
+            message = self._pending(uow, message_id)
+            page = uow.proof_pages.get(message.company_id)
+            if page is None or page.state is not ProofPageState.DRAFT:
+                raise ReviewError("this note has no page waiting to be edited")
+            content = edited_content(  # ProofPageError (422) names what to change
+                ProofPageContent.from_json(page.content),
+                noticed=noticed,
+                done=done,
+                facts_hidden=facts_hidden,
+            )
+            saved = uow.proof_pages.edit(
+                message.company_id,
+                content.to_json(),
+                expected_version=expected_version,
+                actor=actor,
+            )
+            if saved is None:
+                raise ReviewError("this note has no page waiting to be edited")
+            item = self._item(uow, message)
+            uow.commit()
+            return item
+
+    def proof_page(self, company_id: str) -> tuple[ProofPage | None, str | None]:
+        """A company's page and its address (None without a page, or without https)."""
+        with self._uow(self._workspace_id) as uow:
+            uow.companies.get(company_id)  # NotFound for another workspace's lead
+            page = uow.proof_pages.get(company_id)
+            return page, self._address(self._slug(uow), page) if page else None
+
+    def withdraw_page(
+        self, company_id: str, *, actor: str | None = None
+    ) -> tuple[ProofPage | None, str | None]:
+        """Take a company's page down at any time. Its address answers 404 from now on."""
+        actor = actor or self._actor
+        with self._uow(self._workspace_id) as uow:
+            uow.companies.get(company_id)
+            if not uow.proof_pages.withdraw(
+                company_id, actor=actor, reason="withdrawn by the person"
+            ):
+                page = uow.proof_pages.get(company_id)
+                if page is None:
+                    raise ReviewError("this lead has no page")
+            uow.commit()
+        return self.proof_page(company_id)
+
+    @staticmethod
     def _message(uow: UnitOfWork, message_id: str) -> Message:
         try:
             return uow.messages.get(message_id)
@@ -379,8 +498,7 @@ class ReviewService:
         except ConcurrencyConflict:
             raise ReviewError("the lead changed while you were reviewing it; try again") from None
 
-    @staticmethod
-    def _item(uow: UnitOfWork, message: Message) -> QueueItem:
+    def _item(self, uow: UnitOfWork, message: Message) -> QueueItem:
         company = uow.companies.get(message.company_id)
         contact = uow.contacts.get(message.contact_id)
         address = uow.emails.get(message.contact_email_id)
@@ -390,7 +508,16 @@ class ReviewService:
             rules=country_rules(uow),
             confirmed=contact.id in _confirmed_by_hand(uow, [contact.id]),
         )
-        return QueueItem(message, company, contact, address, skips)
+        page = uow.proof_pages.get(message.company_id)
+        return QueueItem(
+            message,
+            company,
+            contact,
+            address,
+            skips,
+            page,
+            self._address(self._slug(uow), page) if page else None,
+        )
 
 
 def _confirmed_by_hand(uow: UnitOfWork, contact_ids: list[str]) -> set[str]:

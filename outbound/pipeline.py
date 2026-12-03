@@ -247,7 +247,7 @@ def assemble(
         GateStage(),
         ContactsStage(writer),
         EmailStage(EmailDeps(finders, verifier, resolver)),
-        CopyStage(writer),
+        CopyStage(writer, public_base_url=settings.app_base_url),
     ]
     jobs: list[Job] = []
     if resolver is not None:
@@ -263,7 +263,7 @@ def assemble(
         if isinstance(mailboxes, StoredMailboxes):
             jobs.append(MailboxHealth(mailboxes))
 
-    review = ReviewService(uow, workspace_id, writer)
+    review = ReviewService(uow, workspace_id, writer, public_base_url=settings.app_base_url)
     jobs.append(AutoApprover(uow, workspace_id, review))
     intake = IntakeService(uow, workspace_id, search)
     # First in the tick: credits that appeared (a new period, a grant) release waiting work

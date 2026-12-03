@@ -405,6 +405,14 @@ class CandidateSourceKind(StrEnum):
     GITHUB = "github"  # a public GitHub profile
 
 
+class ProofPageState(StrEnum):
+    """Where a job seeker's public proof-of-work page is (``proof_pages``, phase 6j)."""
+
+    DRAFT = "draft"  # written and waiting beside the note; nobody but the person can see it
+    PUBLISHED = "published"  # public at its address; the person approved the note that links it
+    WITHDRAWN = "withdrawn"  # taken down; its address answers 404 for good
+
+
 class CountryRulesOverride(StrEnum):
     """What the platform's staff set for one workspace's country rules, over the setting for
     every workspace; none means that setting applies."""

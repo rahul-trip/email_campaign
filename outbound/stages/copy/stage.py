@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 from outbound.db.repositories.workspaces import MailboxView
 from outbound.db.uow import UnitOfWork
+from outbound.domain.actors import SYSTEM
 from outbound.domain.copy_lint import LintRules
 from outbound.domain.entities import Contact, ContactEmail, LinkedInMessage
 from outbound.domain.enums import (
@@ -19,10 +21,11 @@ from outbound.domain.enums import (
 )
 from outbound.domain.footer import MissingProfileField, default_footer, render_footer
 from outbound.domain.policies import PolicyOutcome, is_sendable
+from outbound.domain.proof_page import proof_address
 from outbound.domain.sender import sender_for
 from outbound.providers.ports import LlmClient
 from outbound.stages.base import StageContext, StageFailure, StageResult
-from outbound.stages.copy.graph import CopyInput, CopyOutput, run_copy
+from outbound.stages.copy.graph import CopyInput, CopyOutput, ProofSeed, run_copy
 from outbound.stages.policy import policy_decision_for
 
 DEFAULT_MIN_WORDS = 120
@@ -37,9 +40,12 @@ class CopyStage:
     guard_policy = True
     spends = True
 
-    def __init__(self, llm: LlmClient, *, examples: int | None = None) -> None:
+    def __init__(
+        self, llm: LlmClient, *, examples: int | None = None, public_base_url: str = ""
+    ) -> None:
         self._llm = llm
         self._examples = examples
+        self._public_base_url = public_base_url  # a job seeker's proof page lives under it
 
     def handle(self, ctx: StageContext) -> StageResult:
         company = ctx.company
@@ -77,9 +83,21 @@ class CopyStage:
                 if company.campaign_id and wanted
                 else []
             )
-            return chosen, decision, notes, shots, _sending_mailbox(uow, company.campaign_id)
+            seeker = ctx.workspace.kind is WorkspaceKind.JOB_SEEKER
+            token, standing = uow.proof_pages.token_for(company.id) if seeker else (None, False)
+            sources = tuple(uow.candidate_sources.all()) if seeker else ()
+            return (
+                chosen,
+                decision,
+                notes,
+                shots,
+                _sending_mailbox(uow, company.campaign_id),
+                token,
+                standing,
+                sources,
+            )
 
-        chosen, decision, notes, shots, mailbox = ctx.read(load)
+        chosen, decision, notes, shots, mailbox, token, standing, sources = ctx.read(load)
         # The person signing is the sending mailbox's, where it says; the company is the profile's.
         sender = sender_for(profile, mailbox.sender if mailbox else None)
         kind = ctx.workspace.kind
@@ -135,6 +153,15 @@ class CopyStage:
                             ) from None
                         raise StageFailure(str(error)) from None
 
+        # A job seeker's note links one public page, only under an https address (a secret
+        # address must not travel in the clear) and only when no page is already published.
+        page_url = (
+            proof_address(self._public_base_url, ctx.workspace.slug, token) if token else None
+        )
+        proof = ProofSeed(token, page_url, sources, reuse=standing) if token and page_url else None
+        rules = _rules(ctx.workspace.settings, kind)
+        if proof:
+            rules = dataclasses.replace(rules, allowed_url=proof.url)
         output = run_copy(
             self._llm,
             CopyInput(
@@ -150,8 +177,9 @@ class CopyStage:
                     (m.generated_body, m.final_body) for m in shots if m.final_body is not None
                 ),
                 footer=footer,
-                rules=_rules(ctx.workspace.settings, kind),
+                rules=rules,
                 kind=kind,
+                proof=proof,
             ),
         )
         return StageResult(
@@ -240,3 +268,5 @@ def _save(
         lint_report=output.report.to_json(),
         mailbox_id=mailbox_id,
     )
+    if output.proof is not None and output.proof_token:  # the note's page, in the same write
+        uow.proof_pages.save_draft(company_id, output.proof_token, output.proof, actor=SYSTEM)

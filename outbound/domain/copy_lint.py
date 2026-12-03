@@ -83,6 +83,9 @@ class LintRules:
     questions: tuple[int, int] = (1, 2)
     max_dashes: int = 1  # em dashes; a person uses one now and then, a model uses many
     banned_phrases: tuple[str, ...] = BANNED_PHRASES
+    # The one address a job seeker's note may carry (its proof-of-work page): exempt from the
+    # no-link rule and not counted as words. Any other address is still flagged.
+    allowed_url: str | None = None
 
     @classmethod
     def with_length(
@@ -181,6 +184,8 @@ def lint(
         if core is not None
         else (body.replace(footer, "").strip() if footer else body.strip())
     )
+    if rules.allowed_url:
+        main = main.replace(rules.allowed_url, " ")
     issues: list[LintIssue] = []
 
     low, high = rules.first_touch_words if step == 0 else rules.follow_up_words

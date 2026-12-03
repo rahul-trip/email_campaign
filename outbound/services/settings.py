@@ -170,7 +170,10 @@ class SettingsService:
             workspace = uow.workspace()
             if workspace is None:
                 return {}
-            return {**workspace.settings, "country_rules": country_rules(uow).value}
+            shown = {**workspace.settings, "country_rules": country_rules(uow).value}
+            if workspace.kind is WorkspaceKind.JOB_SEEKER:
+                shown["auto_approve_cold"] = False  # a note's page goes public only on approval
+            return shown
 
     def update_workspace_settings(self, changes: dict[str, Any]) -> dict[str, Any]:
         if changes.get("send_enabled"):
@@ -180,6 +183,12 @@ class SettingsService:
             raise SettingsError(f"cannot change setting(s): {sorted(unknown)}")
         with self._uow(self._workspace_id) as uow:
             workspace = self._workspace(uow)
+            seeker = workspace.kind is WorkspaceKind.JOB_SEEKER
+            if seeker and changes.get("auto_approve_cold"):
+                raise SettingsError(
+                    "Your notes always wait for you: each links a public page, and only your "
+                    "approval publishes it."
+                )
             merged = {**workspace.settings, **changes}
             low, high = merged.get("email_min_words", 120), merged.get("email_max_words", 200)
             if low > high:
@@ -189,6 +198,8 @@ class SettingsService:
             uow.own_workspace.set_settings(merged)
             self._record_change(uow, "settings_changed", changes)
             shown = {**merged, "country_rules": country_rules(uow).value}
+            if seeker:
+                shown["auto_approve_cold"] = False
             uow.commit()
         return shown
 

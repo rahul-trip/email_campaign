@@ -71,6 +71,7 @@ from outbound.domain.enums import (
     PlatformRole,
     PolicyRule,
     PolicyStage,
+    ProofPageState,
     Provenance,
     RunKind,
     RunStatus,
@@ -1048,6 +1049,32 @@ class CandidateSourceRow(Mutable, Base):
     facts: Mapped[dict[str, Any]] = mapped_column(Json, default=dict)
     read_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     error: Mapped[str | None] = mapped_column(String(300))
+
+
+class ProofPageRow(Mutable, Base):
+    """A job seeker's public proof-of-work page for one company (migration 0046, phase 6j). One
+    per company. ``token`` is the secret in its public address and is unique across every
+    workspace; a withdrawn page that is written again gets a new one."""
+
+    __tablename__ = "proof_pages"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "company_id"),
+        UniqueConstraint("token"),
+        _tenant_fk("proof_pages", "company_id", "companies", ondelete="CASCADE"),
+    )
+
+    company_id: Mapped[str] = mapped_column(String(36))
+    token: Mapped[str] = mapped_column(String(64))
+    content: Mapped[dict[str, Any]] = mapped_column(Json, default=dict)
+    state: Mapped[ProofPageState] = mapped_column(
+        enum_type(ProofPageState, "proof_page_state"), default=ProofPageState.DRAFT
+    )
+    views: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    published_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    row_version: Mapped[int] = mapped_column(Integer, default=1)
+
+    __mapper_args__ = {"version_id_col": row_version}  # noqa: RUF012  (SQLAlchemy idiom)
 
 
 class LeadChargeRow(AppendOnly, Base):

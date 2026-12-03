@@ -31,7 +31,9 @@ async def log_requests(
     supplied = request.headers.get(HEADER, "")
     request_id = supplied if _ACCEPTABLE.match(supplied) else uuid.uuid4().hex
     request.state.request_id = request_id
-    client_ip = request.client.host if request.client else "unknown"
+    # A reader of a public proof page is not a user: their address is not logged either.
+    public = request.url.path.startswith("/p/")
+    client_ip = "-" if public else (request.client.host if request.client else "unknown")
     clear()
     bind(request_id=request_id, client_ip=client_ip)
     started = time.monotonic()
@@ -51,6 +53,8 @@ def _log(request: Request, status: int, started: float) -> None:
     # The route template (/api/companies/{company_id}) groups requests; the query string is
     # never logged because it can carry anything.
     path = getattr(route, "path", None) or request.url.path[:200]
+    if request.url.path.startswith("/p/"):  # a public page's token is its key: never printed
+        path = "/p/{workspace_slug}/{token}"
     fields = {
         "method": request.method,
         "path": path,

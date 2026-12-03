@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from outbound.api.deps import Services, require, services
+from outbound.api.routers.proof import page_out
 from outbound.api.schemas import (
     ApproveIn,
     CompanyOut,
@@ -12,6 +13,7 @@ from outbound.api.schemas import (
     EmailOut,
     HistoryOut,
     MessageOut,
+    ProofPageEditIn,
     RejectIn,
     ReviewDetailOut,
     ReviewItemOut,
@@ -38,6 +40,7 @@ def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
         contact=contact,
         flagged=item.flagged,
         skips=[SkipOut.model_validate(s) for s in item.skips],
+        proof_page=page_out(item.proof_page, item.proof_address),
     )
 
 
@@ -121,3 +124,23 @@ def reject(
     message_id: str, body: RejectIn, svc: Annotated[Services, Depends(services)]
 ) -> MessageOut:
     return MessageOut.model_validate(svc.review.reject(message_id, body.reason))
+
+
+@router.put(
+    "/{message_id}/page",
+    response_model=ReviewItemOut,
+    dependencies=[Depends(require(P.REVIEW_WRITE))],
+)
+def edit_page(
+    message_id: str, body: ProofPageEditIn, svc: Annotated[Services, Depends(services)]
+) -> ReviewItemOut:
+    """Edit the proof page beside a note that waits for review. Only the words: its links and
+    facts are built by the engine, and facts may be left out. 409 once the note is decided."""
+    item = svc.review.edit_page(
+        message_id,
+        noticed=body.noticed,
+        done=[(d.index, d.title, d.text) for d in body.done],
+        facts_hidden=body.facts_hidden,
+        expected_version=body.row_version,
+    )
+    return _item(item)
