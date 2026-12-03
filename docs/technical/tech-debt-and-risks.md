@@ -441,7 +441,7 @@ Chat tests of the MCP server against the live workspace (2026-12-01 and 02) foun
 
 ### R-43 · P2 · Cold drafts approved without a person reach the mailbox unread (accepted risk, off by default)
 
-- **What:** with the workspace setting `auto_approve_cold` on, the email of every lead scoring 80 or lower is approved by the engine and saved as a mailbox draft, unless the writing check flagged it (since 2026-12-02, ADR 0042). See [ADR 0033](adr/0033-cold-drafts-may-be-approved-without-a-person.md).
+- **What:** with the workspace setting `auto_approve_cold` on, the email of every lead scoring 75 or lower is approved by the engine and saved as a mailbox draft, unless the writing check flagged it (since 2026-12-02, ADR 0042). See [ADR 0033](adr/0033-cold-drafts-may-be-approved-without-a-person.md).
 - **Why accepted:** nothing is ever sent for the person; they read each draft in the mailbox. A hot lead, an unscored lead and an email relying on a skipped check never take this path. The suppression and country-rule gates apply as for any approval.
 - **Watch:** the share of automatically approved emails that are edited in the mailbox before they are sent (`SentSync` records `edit_distance` for every sent email, automatic or not).
 

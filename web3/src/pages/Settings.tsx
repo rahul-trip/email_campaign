@@ -305,7 +305,7 @@ function Limits() {
               checked={autoCold}
               onChange={setAutoCold}
               label="Approve cold leads' emails automatically"
-              hint="A lead with a fit score of 80 or lower is cold. With this on, its email skips Review and is saved as a draft in your mailbox on the next pass, even if the writing check flagged it. Hot leads (above 80), leads without a score, and emails that rely on a check you skipped still wait for you. It only saves drafts; nothing is sent."
+              hint="A lead with a fit score of 75 or lower is cold. With this on, its email skips Review and is saved as a draft in your mailbox on the next pass, even if the writing check flagged it. Hot leads (above 75), leads without a score, and emails that rely on a check you skipped still wait for you. It only saves drafts; nothing is sent."
             />
           </div>
           <p className="mt-4 text-small text-muted">Automatic sending is off and cannot be switched on until the sending phase. Approved emails are saved as drafts.</p>

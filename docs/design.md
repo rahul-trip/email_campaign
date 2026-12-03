@@ -109,4 +109,4 @@ A long page keeps its detail behind collapsible cards (`Card collapsible`). The 
 
 ## Hot and cold
 
-A fit score above 80 is shown with the flame icon and the attention colours (`FitBadge`); any other score is muted. Never use an emoji for it.
+A fit score above 75 is shown with the flame icon and the attention colours (`FitBadge`); any other score is muted. Never use an emoji for it.

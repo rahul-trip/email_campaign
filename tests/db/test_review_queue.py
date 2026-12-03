@@ -93,9 +93,9 @@ def test_the_items_are_the_same_as_when_read_one_at_a_time(
         )  # the lead, the person, the address and the skipped checks
 
 
-def test_the_count_of_hot_emails_waiting_only_counts_scores_above_80(
+def test_the_count_of_hot_emails_waiting_only_counts_scores_above_75(
     factory: UnitOfWorkFactory, ws: str
 ) -> None:
-    waiting(factory, ws, ["a.com", "b.com", "c.com", "d.com"], [81, 80, 99, None])
+    waiting(factory, ws, ["a.com", "b.com", "c.com", "d.com"], [76, 75, 99, None])
     with factory(ws) as uow:
         assert uow.messages.count_waiting_hot() == 2

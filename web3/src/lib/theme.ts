@@ -4,13 +4,15 @@ import { useEffect, useState } from "react";
 export type Theme = "light" | "dark" | "system";
 
 const KEY = "outbound.theme";
+/** What a browser with no saved choice shows. `index.html` starts with it too, so nothing flashes. */
+const DEFAULT: Theme = "dark";
 
 function read(): Theme {
   try {
     const value = localStorage.getItem(KEY);
-    return value === "light" || value === "dark" ? value : "system";
+    return value === "light" || value === "dark" || value === "system" ? value : DEFAULT;
   } catch {
-    return "system";
+    return DEFAULT;
   }
 }
 
@@ -28,7 +30,7 @@ export function useTheme(): [Theme, (theme: Theme) => void] {
   useEffect(() => {
     apply(theme);
     try {
-      if (theme === "system") localStorage.removeItem(KEY);
+      if (theme === DEFAULT) localStorage.removeItem(KEY);
       else localStorage.setItem(KEY, theme);
     } catch {
       // Storage can be blocked (private windows); the choice then lasts for this visit only.

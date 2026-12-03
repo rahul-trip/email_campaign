@@ -105,7 +105,7 @@ export function TodayPage() {
                 <>
                   {hot > 0 && (
                     <>
-                      <Flame className="inline size-4 text-attention-dot" aria-hidden /> {hot} {hot === 1 ? "is a hot lead" : "are hot leads"} (fit above 80) ·{" "}
+                      <Flame className="inline size-4 text-attention-dot" aria-hidden /> {hot} {hot === 1 ? "is a hot lead" : "are hot leads"} (fit above 75) ·{" "}
                     </>
                   )}
                   Approve them and they land in your mailbox as drafts. Nothing is sent without you.
@@ -610,7 +610,7 @@ function DraftPreview({ item, readOnly }: { item: Schemas["ReviewItemOut"]; read
           <div className="truncate text-small text-muted">{item.contact.title ?? "Decision-maker"}</div>
         </div>
         {item.company.hot && (
-          <Chip tone="attention" title="A fit score above 80">
+          <Chip tone="attention" title="A fit score above 75">
             <Flame className="size-3.5" aria-hidden /> {item.company.fit_score}
           </Chip>
         )}

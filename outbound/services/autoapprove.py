@@ -1,6 +1,6 @@
 """Approving the emails to cold leads without a person (off unless the workspace switches it on).
 
-A lead whose fit score is above 80 is hot: its email always waits in Review. Any other email is
+A lead whose fit score is above 75 is hot: its email always waits in Review. Any other email is
 approved here on the worker's tick, through the same ``ReviewService.approve`` a person uses, so
 the do-not-contact check and both state machines apply, and the deliver step then saves it as a
 draft in the mailbox. An email that relies on a check someone skipped is left alone: approving

@@ -44,7 +44,7 @@ def test_leads_filter_by_fit_hot_source_and_country_and_sort_by_fit(
 ) -> None:
     _lead(factory, ws, "hot.io", fit=91, source=CompanySource.DISCOVERY, country="GB")
     _lead(factory, ws, "warm.io", fit=70, country="IE")
-    _lead(factory, ws, "edge.io", fit=80, country="GB")  # 80 is not hot: hot is above 80
+    _lead(factory, ws, "edge.io", fit=75, country="GB")  # 75 is not hot: hot is above 75
     _lead(factory, ws, "fresh.io")  # not scored yet: neither hot nor cold
 
     def domains(query: str) -> list[str]:

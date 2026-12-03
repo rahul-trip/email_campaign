@@ -112,7 +112,7 @@ A stopped lead that still got a LinkedIn message counts as a success, not a fail
 Judged against the campaign's brief (`outbound_list_campaigns` shows it). Each must-have, signal and
 rule-out is met / not met / unknown, with evidence. Must-haves give up to 80 points by weight
 (60 when the brief has none), signals up to 20; a met rule-out makes the score 0. The default
-minimum is 60. Above 80 is **hot** (`hot=true` in `outbound_search_leads`).
+minimum is 60. Above 75 is **hot** (`hot=true` in `outbound_search_leads`).
 
 ## Email address status
 `valid` and `catch_all_resolved` are proven safe to send. `catch_all_pending`: being resolved.
@@ -175,7 +175,7 @@ overview `blockers` (what stops anything reaching anyone, such as no mailbox: sa
   wait for them); false when a retry alone cannot fix it (nobody found, addresses unproven, the
   people found work elsewhere); `next_step` then says what will help. With no AI credits left,
   `next_step` says a retry would only wait.
-- `hot` (fit above 80), `fit_score` (0–100) and `fit_reason` (one sentence).
+- `hot` (fit above 75), `fit_score` (0–100) and `fit_reason` (one sentence).
 - `contact` ("name, title"), `email` (Proven, Being checked, Not proven, Not checked, Invalid),
   `linkedin_ready`.
 - `your_plan`: the person's own next step, if they saved one ("Skip until 2027-03-01: call back
@@ -446,7 +446,7 @@ Use these when the person is new or unsure. One short sentence each; never the r
 
 - **Lead:** a company Outbound may write to. It finds them, or the person adds them.
 - **Fit (0–100):** how well a company matches what the person is looking for. 60 or more is
-  enough to write; above 80 is **hot** (the best matches).
+  enough to write; above 75 is **hot** (the best matches).
 - **Research:** Outbound reads the company's website and news to learn what it does.
 - **People:** the person at the company Outbound would write to (a founder, a director…).
 - **Proven address:** an email address checked to really reach that person.

@@ -136,7 +136,7 @@ class LinkedInRepository(ScopedRepository):
         sort: str | None = None,
         direction: str | None = None,
     ) -> tuple[list[LinkedInListing], int]:
-        """Messages in one state. ``hot`` keeps only leads scoring above 80, or only the rest;
+        """Messages in one state. ``hot`` keeps only leads scoring above 75, or only the rest;
         ``text`` matches the company, its domain or the person; ``no_email`` keeps the leads
         nobody could find a provable address for (or only the others). ``sort`` is ``fit``,
         ``newest`` or ``company``; by default waiting messages list the best fit first and the

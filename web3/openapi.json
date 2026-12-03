@@ -1235,7 +1235,7 @@
             ]
           },
           "hot": {
-            "description": "A fit score above 80: shown with a flame, and never approved automatically.",
+            "description": "A fit score above 75: shown with a flame, and never approved automatically.",
             "readOnly": true,
             "title": "Hot",
             "type": "boolean"
@@ -1614,7 +1614,7 @@
             ]
           },
           "hot": {
-            "description": "A fit score above 80: shown with a flame, and never approved automatically.",
+            "description": "A fit score above 75: shown with a flame, and never approved automatically.",
             "readOnly": true,
             "title": "Hot",
             "type": "boolean"
