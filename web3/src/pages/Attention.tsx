@@ -413,7 +413,7 @@ function HeldRow({ company }: { company: Company }) {
         </span>
       )}
       {company.hold_reason === "catch_all_unverified" && (
-        <Button size="sm" busy={findAgain.isPending} onClick={() => findAgain.mutate()} title="Search for this person's email again, with fresh vendor answers">
+        <Button size="sm" busy={findAgain.isPending} onClick={() => findAgain.mutate()} title={kind === "job_seeker" ? "Search for this person's address again" : "Search for this person's email again, with fresh vendor answers"}>
           <RefreshCw className="size-3.5" aria-hidden /> {kind === "job_seeker" ? "Find address again" : "Find email again"}
         </Button>
       )}
@@ -493,7 +493,7 @@ function BulkAction({ ids, kind, label }: { ids: string[]; kind: "retry" | "rele
         <Confirm title={`${kind === "retry" ? "Retry" : "Release"} ${n} ${say(n === 1 ? "lead" : "leads", n === 1 ? "company" : "companies")}?`} confirm={kind === "retry" ? "Retry" : "Release"} busy={run.isPending} onClose={() => setConfirming(false)} onConfirm={() => run.mutate()}>
           <p>
             {kind === "retry"
-              ? `Each ${say("lead", "company")} goes back to the step that failed and runs again now, in one run. A step that calls vendors or the AI model (research, the email address, writing) uses AI credits again for every ${say("lead", "company")}; anything already found is reused.`
+              ? `Each ${say("lead", "company")} goes back to the step that failed and runs again now, in one run. A step that calls ${say("vendors", "other services")} or the AI model (research, the email address, writing) uses AI credits again for every ${say("lead", "company")}; anything already found is reused.`
               : say("Each lead goes back to looking for its email and writing it, in one run started now; the email will say you already wrote on LinkedIn.", "Each company goes back to looking for the work address and writing the note, in one run started now; the note will say you already wrote on LinkedIn.")}
           </p>
           <Problem error={run.error} className="mt-3" />
@@ -521,7 +521,7 @@ function FindAgainAll({ ids }: { ids: string[] }) {
       </Button>
       {confirming && (
         <Confirm title={`Look for ${ids.length} ${say(ids.length === 1 ? "email" : "emails", ids.length === 1 ? "address" : "addresses")} again?`} confirm="Find again" busy={run.isPending} onClose={() => setConfirming(false)} onConfirm={() => run.mutate()}>
-          <p>Each {say("lead", "company")} is checked once more with fresh answers from the vendors. This uses AI credits for every {say("lead", "company")}. They run in one run, started now.</p>
+          <p>Each {say("lead", "company")} is checked once more with fresh answers{say(" from the vendors", "")}. This uses AI credits for every {say("lead", "company")}. They run in one run, started now.</p>
           <Problem error={run.error} className="mt-3" />
         </Confirm>
       )}

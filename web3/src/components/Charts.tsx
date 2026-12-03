@@ -20,8 +20,9 @@ export function BudgetMeter({ spent, ceiling }: { spent: number; ceiling: number
 }
 
 export function ProviderBars({ byProvider, calls, total }: { byProvider: Record<string, number>; calls: Record<string, number>; total: number }) {
+  const say = useSay();
   const rows = Object.keys({ ...calls, ...byProvider }).sort((a, b) => (byProvider[b] ?? 0) - (byProvider[a] ?? 0) || (calls[b] ?? 0) - (calls[a] ?? 0));
-  if (rows.length === 0) return <p className="text-small text-muted">No vendor calls recorded yet.</p>;
+  if (rows.length === 0) return <p className="text-small text-muted">{say("No vendor calls recorded yet.", "No service was used yet.")}</p>;
   return (
     <ul className="space-y-2">
       {rows.map((vendor) => {

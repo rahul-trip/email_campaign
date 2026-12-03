@@ -69,8 +69,8 @@ export function DirectoryCard({ companyId }: { companyId: string }) {
       {data.can_skip && (
         <div className="mt-3">
           <Checkbox
-            label={say("Find this lead's email with the vendors instead", "Find this person's address with the vendors instead")}
-            hint="Costs credits at the vendors; what they find still updates the directory."
+            label={say("Find this lead's email with the vendors instead", "Find this person's address with the search services instead")}
+            hint={say("Costs credits at the vendors; what they find still updates the directory.", "Uses AI credits; what they find still updates the directory.")}
             checked={data.skipping}
             onChange={(value) => skip.mutate(value)}
           />

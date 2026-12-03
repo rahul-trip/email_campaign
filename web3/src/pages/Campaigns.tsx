@@ -232,8 +232,8 @@ export function CampaignForm({ campaign, onSaved, onCancel, essentials = false, 
       <Field label={say("Ideal customer", "The company you want")} hint={say("Plain words: who they are, their size, what they do. The fit score and discovery read this.", "Plain words: what they do, their size, where they are. The search and the fit score read this.")} className="md:col-span-2">
         <Textarea rows={3} value={icp} onChange={(e) => setIcp(e.target.value)} />
       </Field>
-      {!essentials && (
-        <Field label="Follow-up days" hint={say("Business days after the first email, comma separated. Stored now; follow-ups arrive in a later phase.", "Business days after the first note, comma separated. Stored now; follow-ups arrive in a later phase.")}>
+      {!essentials && say(true, false) && (
+        <Field label="Follow-up days" hint="Business days after the first email, comma separated. Stored now; follow-ups arrive in a later phase.">
           <Input value={cadence} onChange={(e) => setCadence(e.target.value)} className="font-mono" />
         </Field>
       )}
@@ -362,7 +362,7 @@ function BriefCard({ campaign, onSaved, tour }: { campaign: Campaign; onSaved: (
             <Field label="Must have" hint="One per line. Add (3) after one that is essential, (2) after one that matters; no number means it only helps." className="md:col-span-2">
               <Textarea rows={4} value={mustHaves} onChange={(e) => setMustHaves(e.target.value)} />
             </Field>
-            {BRIEF_LISTS.map(([key, label, hint]) => (
+            {BRIEF_LISTS.filter(([key]) => say(true, key !== "industry_codes")).map(([key, label, hint]) => (
               <Field key={key} label={say(label, SEEKER_BRIEF[key]?.[0] ?? label)} hint={say(hint, SEEKER_BRIEF[key]?.[1] ?? hint)}>
                 <Textarea rows={3} value={typed[key] ?? ""} onChange={(e) => setTyped({ ...typed, [key]: e.target.value })} />
               </Field>

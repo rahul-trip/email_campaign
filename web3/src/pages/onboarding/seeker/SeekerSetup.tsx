@@ -290,7 +290,7 @@ function Mailbox({ page, back, done, onNext }: { page: Page; back: ReactNode; do
 function AllSet({ page }: { page: Page }) {
   return page(
     {
-      value: ["Outbound finds companies that fit you and the work address of the right person there.", "It writes a short note with a proof-of-work page. You check both.", "It saves the note as a draft in your own mailbox. It sends nothing itself."],
+      value: ["Outbound finds companies that fit you and the work address of the right person there.", "It writes a short note, with a proof-of-work page when there is something real to show. You check both.", "It saves the note as a draft in your own mailbox. It sends nothing itself."],
       now: "Open Today.",
       then: "It shows what is ready, what is being worked on and what needs you.",
     },

@@ -32,7 +32,7 @@ export function ChatAppsNudge() {
         <div className="font-semibold text-ink">Ask about your {workspace.kind === "job_seeker" ? "companies" : "leads"} from Claude, ChatGPT or Gemini</div>
         <div className="text-small text-muted">Connect your chat app once, then ask “what's waiting for me?” or “why did this {workspace.kind === "job_seeker" ? "company" : "lead"} stop?” without opening Outbound.</div>
       </div>
-      <Link to="/settings" search={{ tab: "integrations" }} className={buttonClass("primary", "sm")}>
+      <Link to="/settings" search={{ tab: "integrations" }} className={buttonClass(workspace.kind === "job_seeker" ? "secondary" : "primary", "sm")}>
         Connect a chat app
       </Link>
       <Button variant="secondary" size="sm" onClick={dismiss}>

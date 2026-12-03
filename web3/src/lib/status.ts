@@ -156,13 +156,15 @@ export const holdReason: Record<string, HoldInfo> = {
 const SEEKER_LABEL = new Map<Vocabulary, Record<string, string>>([
   [leadStatus, { qualified: "Fits", contacts_found: "People found", email_ready: "Address found", copy_ready: "Note ready", in_sequence: "Draft in your mailbox", disqualified: "Does not fit", suppressed: "Do not contact" }],
   [messageState, { generated: "Waiting for you" }],
+  [emailStatus, { catch_all_resolved: "Proven", catch_all_pending: "Being checked", catch_all_unverified: "Not proven" }],
   [candidateVerdict, { accepted: "Added", over_limit: "Fits, kept for the next search", already_lead: "You have it already", unscreened: "Not judged yet, checked again in the next search" }],
 ]);
 
 const SEEKER_HOLD: Record<string, Partial<HoldInfo>> = {
   entity_unknown: { why: "UK rules allow a first note only to incorporated companies, and nothing proved this one is." },
   consent_required: { why: "The country or company type needs the person's consent before any note." },
-  catch_all_resolving: { fix: "Nothing to do. The company goes on when the resolver answers." },
+  catch_all_resolving: { label: "Address being checked", why: "Their mail server accepts every address, so this one is checked another way (1 to 3 days).", fix: "Nothing to do. The company goes on when the answer arrives." },
+  catch_all_unverified: { label: "Address not proven", why: "Their mail server accepts every address, and this one could not be proven. A note to it may come back.", fix: "Find address again checks it once more; otherwise leave it held." },
   linkedin_contacted: { why: "You messaged this person on LinkedIn, so the note waits instead of reaching them at the same time.", fix: "Release the hold when you want the note written as well; otherwise leave it." },
   needs_operator: { fix: "Add or review the country's rule under Policies & privacy, then choose where to resume." },
 };
@@ -190,7 +192,7 @@ export function leadOutcome(key: string, kind?: Kind): string {
   if (key === "screened:no_person") return kind === "job_seeker" ? "Screened out: nobody right to write to" : "Screened out: no decision-maker found";
   if (key === "screened:no_email") return kind === "job_seeker" ? "Screened out: no address we could prove" : "Screened out: no email we could prove";
   if (key.startsWith("failed:")) return `Stopped at ${humanize(key.slice(7)).toLowerCase()}`;
-  if (key.startsWith("held:")) return `Held: ${describeHold(key.slice(5)).label.toLowerCase()}`;
+  if (key.startsWith("held:")) return `Held: ${describeHold(key.slice(5), kind).label.toLowerCase()}`;
   return kind === "job_seeker" ? describe(leadStatus, key, kind).label : humanize(key);
 }
 

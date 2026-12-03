@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Ban, Globe2, Plus, UserX } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { Button, Callout, Card, Confirm, Empty, Field, Input, PageHeader, Problem, QueryState, SaveNote, Select, Table, Tabs, Td, Textarea, Th } from "../ui/compat";
 import { cx } from "../lib/cx";
 import { when, words } from "../lib/format";
-import { useSay } from "../lib/words";
+import { useKind, useSay } from "../lib/words";
 import { PrivacyGuide } from "./SeekerGuides";
 
 type Policy = Schemas["PolicyOut"];
@@ -33,12 +34,14 @@ const RULE_TONE: Record<string, string> = {
 
 export function CompliancePage() {
   const say = useSay();
+  const kind = useKind();
   const [tab, setTab] = useState<Tab>("policies");
   const suppressions = useQuery({ queryKey: ["suppressions"], queryFn: () => ok(client.GET("/api/settings/suppressions")) });
   return (
     <>
       <PageHeader title="Policies and privacy" subtitle={say("Where cold email is allowed and with what footer, who must never be contacted, and erasure on request.", "Where a first note is allowed and with what footer, who must never be contacted, and erasure on request.")} />
       <PrivacyGuide listed={suppressions.data?.length} onAdd={() => setTab("suppressions")} />
+      {kind === "job_seeker" && <ProofPrivacy />}
       <Tabs
         label="Policies and privacy"
         tour="compliance-tabs"
@@ -75,6 +78,27 @@ export function CompliancePage() {
         {tab === "forget" && <Forget />}
       </Tabs>
     </>
+  );
+}
+
+/** What a job seeker's public pages show and keep, and how to take one down. */
+function ProofPrivacy() {
+  return (
+    <Card tour="compliance-proof-pages" title="Your proof-of-work pages" className="mb-5">
+      <ul className="list-disc space-y-1.5 pl-5 text-body text-ink-2">
+        <li>A page shows your name and headline, what you noticed about the company, where you have done this, the plain facts you left on, and your own links.</li>
+        <li>It goes live only when you approve its note. Then anyone with the address can open it, with no sign-in.</li>
+        <li>It asks search engines not to list it.</li>
+        <li>It sets no cookies and stores no details about visitors. It only counts views.</li>
+        <li>
+          To take one down, open the company under{" "}
+          <Link to="/leads" className="font-semibold text-primary underline underline-offset-4">
+            Companies
+          </Link>{" "}
+          and press <strong className="font-semibold text-ink">Take it down</strong>. Its address stops working for good.
+        </li>
+      </ul>
+    </Card>
   );
 }
 

@@ -516,7 +516,7 @@ function StartRunDrawer({ canSkip, campaign, ceiling, busy, onClose, onStarted }
           </>
         )}
         {canSkip && (
-          <Toggle label={say("Find emails with the vendors, not the shared directory", "Find addresses with the vendors, not the shared directory")} hint={`For the ${say("leads", "companies")} this run works on. Uses AI credits; what they find still updates the directory.`} checked={skipDirectory} onChange={setSkipDirectory} />
+          <Toggle label={say("Find emails with the vendors, not the shared directory", "Find addresses with the search services, not the shared directory")} hint={`For the ${say("leads", "companies")} this run works on. Uses AI credits; what they find still updates the directory.`} checked={skipDirectory} onChange={setSkipDirectory} />
         )}
         <p className="text-small text-muted">
           A run works on up to 50 {say("leads", "companies")} at each step. Budget per {say("lead", "company")}: {ceiling == null ? "no limit" : credits(ceiling)}; a {say("lead", "company")} that reaches it uses no more AI credits.

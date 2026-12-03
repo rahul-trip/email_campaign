@@ -149,7 +149,7 @@ export function RunDetailPage() {
                   <Th>Step</Th>
                   {outcomeColumns.map((o) => (
                     <Th key={o} className="text-right">
-                      {OUTCOME_LABEL[o] ?? o}
+                      {o === "suppressed" ? say("suppressed", "do not contact") : (OUTCOME_LABEL[o] ?? o)}
                     </Th>
                   ))}
                 </tr>
@@ -224,16 +224,16 @@ export function RunDetailPage() {
           </Card>
         )}
 
-        <Card collapsible tour="run-calls" title="AI credits it used, by vendor" subtitle="Every vendor and model call this run made. Reused answers use no credits." className="mb-5">
+        <Card collapsible tour="run-calls" title={say("AI credits it used, by vendor", "AI credits it used, by service")} subtitle={say("Every vendor and model call this run made. Reused answers use no credits.", "Every service and model call this run made. Reused answers use no credits.")} className="mb-5">
           <QueryState query={calls} shape="table">
             {(rows) =>
               rows.length === 0 ? (
-                <p className="text-small text-muted">No vendor was called in this run.</p>
+                <p className="text-small text-muted">{say("No vendor was called in this run.", "No service was used in this run.")}</p>
               ) : (
                 <Table>
                   <thead>
                     <tr>
-                      <Th>Vendor</Th>
+                      <Th>{say("Vendor", "Service")}</Th>
                       <Th>For</Th>
                       <Th className="text-right">Calls</Th>
                       <Th className="text-right">Found</Th>

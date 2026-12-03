@@ -63,7 +63,7 @@ function Nothing({ value, what, after }: { value: string; what: string; after?: 
   return <Guide compact value={value} progress={`No ${what.toLowerCase()} waiting`} now={after ?? "Start a search, or add a company you like."} action={go("/runs", "Start a search")} />;
 }
 
-export const ReviewGuide = forSeeker(function ReviewGuide({ waiting, flagged }: { waiting?: number; flagged?: boolean }) {
+export const ReviewGuide = forSeeker(function ReviewGuide({ waiting, flagged, page }: { waiting?: number; flagged?: boolean; page?: "publishes" | "unlinked" }) {
   // Every note a person approved or rejected in the last 90 days, which is as far back as the report goes.
   const daily = useQuery({ queryKey: ["daily", 90], queryFn: () => ok(client.GET("/api/reports/daily", { params: { query: { days: 90 } } })) });
   const value = "A short note to the right person at each company. What you approve becomes a draft in your mailbox.";
@@ -76,7 +76,9 @@ export const ReviewGuide = forSeeker(function ReviewGuide({ waiting, flagged }: 
       value={value}
       progress={`${read} of ${count(read + waiting, "note")} read`}
       share={read / (read + waiting)}
-      now={flagged ? "This one was flagged. Read what the checker found, then change it or approve it." : "Read this one, then approve it, change it or reject it."}
+      now={`${flagged ? "This one was flagged. Read what the checker found, then change it or approve it." : page === "publishes" ? "Read the note and its page." : "Read this one, then approve it, change it or reject it."}${
+        page === "publishes" ? " Approving saves the note as a draft in your mailbox and makes the page public at its address." : page === "unlinked" ? " Its page will not be published: the address is not in the note." : ""
+      }`}
       action={
         <Button onClick={() => reveal("[data-tour=review-editor] textarea")}>
           Read this note <ArrowRight className="size-4" aria-hidden />

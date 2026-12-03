@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Schemas } from "../api/client";
 import { cx } from "../lib/cx";
 import { describe, emailStatus, isSafeToSend } from "../lib/status";
-import { useSay } from "../lib/words";
+import { useKind, useSay } from "../lib/words";
 import { Avatar, Chip } from "./core";
 
 /**
@@ -90,8 +90,9 @@ export function FitBreakdown({ data, compact }: { data: QualificationData; compa
 }
 
 export function EmailChip({ address }: { address?: Schemas["EmailOut"] }) {
+  const kind = useKind();
   if (!address) return <Chip tone="stopped">No address</Chip>;
-  const info = describe(emailStatus, address.status);
+  const info = describe(emailStatus, address.status, kind);
   return (
     <Chip tone={info.family} dot title={isSafeToSend(address.status, address.verification_skipped) ? "Safe to send" : "Not safe to send"}>
       {info.label}

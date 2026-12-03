@@ -54,7 +54,7 @@ export function ReportsPage() {
         <div data-tour="reports-quality" className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Stat label="Sent without an edit" value={percent(q?.unedited_share)} hint={q ? `${q.unedited} of ${q.sent} sent · target 80%` : undefined} tone={q?.unedited_share != null ? (q.unedited_share >= 0.8 ? "good" : "attention") : undefined} />
           <Stat label="Flagged by the checks" value={percent(q?.flag_rate)} hint={q ? `${q.flagged} of ${q.written} written` : undefined} />
-          <Stat label="Catch-all addresses" value={percent(q?.catch_all_share)} hint="Servers that accept any address" />
+          <Stat label={say("Catch-all addresses", "Servers that accept every address")} value={percent(q?.catch_all_share)} hint={say("Servers that accept any address", "An address there is harder to prove")} />
           <Stat label="Companies" value={q?.companies ?? "–"} hint={q ? `${q.written} ${say("emails", "notes")} written` : undefined} />
         </div>
 
@@ -69,7 +69,7 @@ export function ReportsPage() {
         </div>
 
         <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
-          <Card title="AI credits by vendor">
+          <Card title={say("AI credits by vendor", "AI credits by service")}>
             {cost.isPending ? (
               <Skeleton />
             ) : (
@@ -84,7 +84,7 @@ export function ReportsPage() {
             )}
           </Card>
 
-          <Card title={say("Where leads are held", "Where companies are held")} subtitle="Many catch-all holds mean slow or costly addresses; many company-type holds mean a Companies House key would help.">
+          <Card title={say("Where leads are held", "Where companies are held")} subtitle={say("Many catch-all holds mean slow or costly addresses; many company-type holds mean a Companies House key would help.", "The reasons companies wait, and how many wait for each.")}>
             {quality.isPending ? (
               <Skeleton />
             ) : holds.length === 0 ? (
@@ -106,7 +106,7 @@ export function ReportsPage() {
             )}
           </Card>
 
-          <Card collapsible defaultOpen title="AI credits per vendor" subtitle="What each vendor's calls use per call, and the outcome of every call." className="lg:col-span-2 p-0">
+          <Card collapsible defaultOpen title={say("AI credits per vendor", "AI credits per service")} subtitle={say("What each vendor's calls use per call, and the outcome of every call.", "What each service uses per call, and the outcome of every call.")} className="lg:col-span-2 p-0">
             {cost.isPending ? (
               <div className="p-4">
                 <Skeleton />
@@ -115,7 +115,7 @@ export function ReportsPage() {
               <Table>
                 <thead>
                   <tr>
-                    <Th>Vendor</Th>
+                    <Th>{say("Vendor", "Service")}</Th>
                     <Th className="text-right">Calls</Th>
                     <Th className="text-right">AI credits</Th>
                     <Th className="text-right">Average per call</Th>
@@ -155,7 +155,7 @@ export function ReportsPage() {
           <Card
             tour="reports-funnel"
             title="From a company found to a draft"
-            subtitle={`Last ${days === 365 ? "year" : `${days} days`}: what discovery named and what became of it, where the ${say("leads", "companies")} added are now, and how often each vendor failed.`}
+            subtitle={`Last ${days === 365 ? "year" : `${days} days`}: what discovery named and what became of it, where the ${say("leads", "companies")} added are now, and how often each ${say("vendor", "service")} failed.`}
             className="lg:col-span-2 p-0"
           >
             {funnel.isPending ? (
@@ -195,8 +195,8 @@ export function ReportsPage() {
                   </ul>
                 </div>
                 <div>
-                  <Label className="mb-2">Vendors that failed</Label>
-                  <p className="mb-2 text-small text-muted">Calls that reached the vendor</p>
+                  <Label className="mb-2">{say("Vendors that failed", "Services that failed")}</Label>
+                  <p className="mb-2 text-small text-muted">{say("Calls that reached the vendor", "Calls that reached the service")}</p>
                   <ul className="space-y-1 text-sm">
                     {funnel.data.vendors.map((v) => (
                       <li key={v.provider} className="flex justify-between gap-2">

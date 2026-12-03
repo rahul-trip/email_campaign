@@ -387,7 +387,7 @@ export function LeadsPage() {
                           <span className="text-small text-faint">Not found yet</span>
                         )}
                       </td>
-                      <td className="hidden px-3 py-3.5 xl:table-cell">{s?.email_status ? <Chip tone={describe(emailStatus, s.email_status).family}>{describe(emailStatus, s.email_status).label}</Chip> : <span className="text-small text-faint">—</span>}</td>
+                      <td className="hidden px-3 py-3.5 xl:table-cell">{s?.email_status ? <Chip tone={describe(emailStatus, s.email_status, kind).family}>{describe(emailStatus, s.email_status, kind).label}</Chip> : <span className="text-small text-faint">—</span>}</td>
                       <td className="tnum hidden px-3 py-3.5 text-right text-small text-ink-2 xl:table-cell">{s ? credits(s.credits_milli) : "—"}</td>
                       <td className="hidden px-3 py-3.5 text-small whitespace-nowrap text-muted xl:table-cell">
                         <span title={`Added ${when(company.created_at)}`}>{ago(company.updated_at ?? company.created_at)}</span>

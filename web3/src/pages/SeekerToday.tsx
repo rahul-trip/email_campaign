@@ -58,8 +58,9 @@ function Everyday({ counts: { review, linkedin, attention, working }, searching 
                   ? "Nothing is needed from you."
                   : "Start a search, or add a company you like."
         }
+        // With notes ready, "Start reviewing" below is the one main button.
         action={
-          <Link to={to[0]} className={buttonClass(waiting ? "secondary" : "primary")}>
+          !review && <Link to={to[0]} className={buttonClass(waiting ? "secondary" : "primary")}>
             {to[1]} <ArrowRight className="size-4" aria-hidden />
           </Link>
         }

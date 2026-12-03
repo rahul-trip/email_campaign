@@ -619,7 +619,8 @@ function DraftPreview({ item, readOnly }: { item: Schemas["ReviewItemOut"]; read
   const name = item.company.name ?? item.company.domain;
   const body = item.message.final_body ?? item.message.generated_body;
   // A check that was skipped needs a deliberate "approve anyway", which Review asks for.
-  const needsReview = (item.skips ?? []).length > 0 || item.flagged;
+  // A note with a page is approved beside it: approving makes the page public, so it is read first.
+  const needsReview = (item.skips ?? []).length > 0 || item.flagged || item.proof_page?.state === "draft";
   const approve = useMutation({
     mutationFn: () => ok(client.POST("/api/review/{message_id}/approve", { params: { path: { message_id: item.message.id } }, body: { edited_body: null, row_version: item.message.row_version, acknowledge_skips: false } })),
     onSuccess: () => {
@@ -645,11 +646,11 @@ function DraftPreview({ item, readOnly }: { item: Schemas["ReviewItemOut"]; read
       <p className="line-clamp-2 text-small text-muted">{body}</p>
       <div className="mt-auto flex gap-2 pt-1">
         {!readOnly && !needsReview && (
-          <Button size="sm" busy={approve.isPending} onClick={() => approve.mutate()}>
+          <Button size="sm" variant={say("primary", "secondary")} busy={approve.isPending} onClick={() => approve.mutate()}>
             <Check className="size-4" aria-hidden /> Approve
           </Button>
         )}
-        <Link to="/review" search={{ message: item.message.id }} className={buttonClass(needsReview ? "primary" : "secondary", "sm")}>
+        <Link to="/review" search={{ message: item.message.id }} className={buttonClass(needsReview ? say("primary", "secondary") : "secondary", "sm")}>
           {needsReview ? "Check and approve" : "Open"}
         </Link>
       </div>
@@ -707,7 +708,7 @@ function HotLeads({ data, loading, readOnly }: { data?: Schemas["LinkedInDraftPa
               {(row.failure_kind === "no_person" || row.failure_kind === "no_email") && row.company_status === "failed" && <Chip className="self-start">{say("No email we could prove", "No address we could prove")}</Chip>}
               <p className="line-clamp-3 text-small text-ink-2">“{row.item.note}”</p>
               <div className="mt-auto flex items-center gap-2 pt-1">
-                {!readOnly && <CopyNoteButton note={row.item.note} profile={row.profile} />}
+                {!readOnly && <CopyNoteButton note={row.item.note} profile={row.profile} variant={say("primary", "secondary")} />}
                 <Link to="/linkedin" className="text-small font-semibold text-primary hover:underline">
                   Full message
                 </Link>

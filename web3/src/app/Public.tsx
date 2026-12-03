@@ -786,7 +786,7 @@ function KindChoice({ value, onChange }: { value: Kind | null; onChange: (kind: 
 
 const SEEKER_VALUE = [
   "Outbound finds companies that fit you, and the work address of the right person there.",
-  "It writes a short note to that person, with a proof-of-work page. You check both.",
+  "It writes a short note to that person, with a proof-of-work page when there is something real to show. You check both.",
   "It saves the note as a draft in your own mailbox. It sends nothing itself.",
 ];
 

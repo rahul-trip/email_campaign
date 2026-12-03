@@ -46,6 +46,7 @@ import { activityDays } from "../lib/activity";
 import { stoppedWhile } from "../lib/runs";
 import { isViewing, useCurrent } from "../app/session";
 import { LeadPlan } from "../components/LeadPlan";
+import { ProofSection } from "../components/ProofPage";
 import { LinkedInDraftCard } from "../components/LinkedInDraft";
 import { callOutcome, companyStatus, describe, describeHold, emailStatus, leadStatus, messageState } from "../lib/status";
 import { CompanyGuide } from "./SeekerGuides";
@@ -67,11 +68,12 @@ type Resume = (typeof RESUME_POINTS)[number];
 function useRefreshLead() {
   const queryClient = useQueryClient();
   return () => {
-    for (const key of ["lead", "timeline", "waterfall", "journey", "companies", "status", "review"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    for (const key of ["lead", "timeline", "waterfall", "journey", "companies", "status", "review", "proof-page"]) void queryClient.invalidateQueries({ queryKey: [key] });
   };
 }
 
 export function LeadDetailPage() {
+  const { workspace } = useCurrent();
   const kind = useKind();
   const say = useSay();
   const { companyId } = useParams({ from: "/leads/$companyId" });
@@ -206,7 +208,7 @@ export function LeadDetailPage() {
         <div data-tour="lead-header" className="mb-5 flex flex-wrap items-center gap-2">
           <StatusBadge status={companyStatus(company, kind)} />
           {hold && <span className="rounded-full bg-attention-soft px-2 py-0.5 text-small font-medium text-attention">{hold.label}</span>}
-          <span className="rounded-full bg-surface-3 px-2 py-0.5 text-small">company type: {words(company.legal_entity_type)}</span>
+          {kind !== "job_seeker" && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-small">company type: {words(company.legal_entity_type)}</span>}
           {company.created_at && (
             <span className="text-small text-muted" title={when(company.created_at)}>
               Added {ago(company.created_at)} ({words(company.source)})
@@ -371,17 +373,17 @@ export function LeadDetailPage() {
 
             <DirectoryCard companyId={company.id} />
 
-            <Card collapsible title="Vendor and model calls" subtitle={`${calls.length} call${calls.length === 1 ? "" : "s"}, ${credits(spent)} in all. Every call made for this ${say("lead", "company")}, in order; a cache hit reused a stored answer and used no credits.`}>
+            <Card collapsible title={say("Vendor and model calls", "Service and model calls")} subtitle={`${calls.length} call${calls.length === 1 ? "" : "s"}, ${credits(spent)} in all. Every call made for this ${say("lead", "company")}, in order; a cache hit reused a stored answer and used no credits.`}>
               <QueryState query={waterfall}>
                 {(steps) =>
                   steps.length === 0 ? (
-                    <p className="text-small text-muted">No vendor calls yet.</p>
+                    <p className="text-small text-muted">{say("No vendor calls yet.", "No service was used yet.")}</p>
                   ) : (
                     <Table>
                       <thead>
                         <tr>
                           <Th>When</Th>
-                          <Th>Vendor</Th>
+                          <Th>{say("Vendor", "Service")}</Th>
                           <Th>Call</Th>
                           <Th>What was asked</Th>
                           <Th>Result</Th>
@@ -451,6 +453,7 @@ export function LeadDetailPage() {
           </div>
 
           <div className="flex flex-col gap-5">
+            {kind === "job_seeker" && <ProofSection companyId={companyId} noteId={messages.find((m) => m.state === "generated")?.id} written={messages.length > 0} readOnly={isViewing(workspace)} />}
             <Card tour="lead-policy" title="Country rule" subtitle={`Rule for ${company.country_code ?? "an unknown country"}. You can skip it for this ${say("lead", "company")}.`}>
               <PolicySkip key={`${company.row_version}`} company={company} heldAt={lead.data.held_at} />
             </Card>
@@ -668,6 +671,7 @@ function Person({
   recipient: boolean;
   writtenTo: boolean;
 }) {
+  const kind = useKind();
   const say = useSay();
   const companyId = company.id;
   const queryClient = useQueryClient();
@@ -786,7 +790,7 @@ function Person({
               <li key={email.id} className="flex flex-wrap items-center gap-2 text-small">
                 <Mail className="size-3.5 text-muted" aria-hidden />
                 <span className="font-mono">{email.email ?? "(erased)"}</span>
-                <StatusBadge status={describe(emailStatus, email.status)} />
+                <StatusBadge status={describe(emailStatus, email.status, kind)} />
                 <span className="text-muted">
                   {words(email.provenance)}
                   {email.found_by && ` · found by ${email.found_by}`}
@@ -819,7 +823,7 @@ function Person({
               Record consent
             </Button>
             {canRetryEmail && !contact.refresh_email && (
-              <Button variant="ghost" size="sm" busy={retryEmail.isPending} onClick={() => retryEmail.mutate()} title="Search for this person's email again, with fresh answers from the vendors">
+              <Button variant="ghost" size="sm" busy={retryEmail.isPending} onClick={() => retryEmail.mutate()} title={say("Search for this person's email again, with fresh answers from the vendors", "Search for this person's address again")}>
                 <RefreshCw className="size-3.5" aria-hidden /> {say("Find email again", "Find address again")}
               </Button>
             )}
@@ -834,7 +838,7 @@ function Person({
               </Button>
             )}
             <Button variant="danger-ghost" size="sm" onClick={() => setSuppressing(true)}>
-              Suppress
+              {say("Suppress", "Do not contact")}
             </Button>
           </div>
         )}
@@ -876,7 +880,7 @@ function Person({
         </Confirm>
       )}
       {suppressing && (
-        <Confirm title={`Never contact ${contact.full_name ?? "this person"} again?`} confirmLabel="Suppress" busy={suppress.isPending} error={suppress.error} onClose={() => setSuppressing(false)} onConfirm={() => suppress.mutate()}>
+        <Confirm title={`Never contact ${contact.full_name ?? "this person"} again?`} confirmLabel={say("Suppress", "Add to the do-not-contact list")} busy={suppress.isPending} error={suppress.error} onClose={() => setSuppressing(false)} onConfirm={() => suppress.mutate()}>
           <p>Their address goes on the do-not-contact list, their unsent {say("emails", "notes")} are cancelled, and any draft waiting in your mailbox is deleted. This cannot be undone here.</p>
         </Confirm>
       )}
@@ -1502,7 +1506,7 @@ function DangerZone({ company }: { company: Company }) {
     mutationFn: () => ok(client.POST("/api/companies/{company_id}/suppress", path)),
     onSuccess: (result) => {
       setDialog(null);
-      setNotice(`Suppressed. ${result.messages_cancelled} unsent ${say("email(s)", "note(s)")} cancelled, ${result.drafts_deleted} draft(s) deleted.${result.drafts_left.length ? ` ${result.drafts_left.length} draft(s) could not be deleted; remove them from your Drafts folder.` : ""}`);
+      setNotice(`${say("Suppressed", "On the do-not-contact list")}. ${result.messages_cancelled} unsent ${say("email(s)", "note(s)")} cancelled, ${result.drafts_deleted} draft(s) deleted.${result.drafts_left.length ? ` ${result.drafts_left.length} draft(s) could not be deleted; remove them from your Drafts folder.` : ""}`);
       refreshAll();
     },
   });
@@ -1536,20 +1540,20 @@ function DangerZone({ company }: { company: Company }) {
           <div className="font-medium">Do not contact this company</div>
           <p className="mt-0.5 text-small text-muted">Everyone at {company.domain} goes on the do-not-contact list; unsent {say("emails", "notes")} are cancelled.</p>
           <Button variant="secondary" size="sm" className="mt-2" onClick={() => setDialog("suppress")}>
-            <ShieldOff className="size-3.5" aria-hidden /> Suppress this domain
+            <ShieldOff className="size-3.5" aria-hidden /> {say("Suppress this domain", "Add to the do-not-contact list")}
           </Button>
           {notice && <p className="mt-2 text-small text-good">{notice}</p>}
         </div>
         <div className="border-t border-line pt-4">
           <div className="font-medium">{say("Delete this lead", "Delete this company")}</div>
-          <p className="mt-0.5 text-small text-muted">{say("Removes the company, its people, emails, notes and history, and any draft in your mailbox. The AI credits it used stay in your totals. A lead that has been emailed cannot be deleted: suppress it instead.", "Removes the company, its people, notes and history, and any draft in your mailbox. The AI credits it used stay in your totals. A company you have written to cannot be deleted: suppress it instead.")}</p>
+          <p className="mt-0.5 text-small text-muted">{say("Removes the company, its people, emails, notes and history, and any draft in your mailbox. The AI credits it used stay in your totals. A lead that has been emailed cannot be deleted: suppress it instead.", "Removes the company, its people, notes and history, and any draft in your mailbox. The AI credits it used stay in your totals. A company you have written to cannot be deleted: add it to the do-not-contact list instead.")}</p>
           <Button variant="danger" size="sm" className="mt-2" onClick={() => setDialog("delete")}>
             <Trash2 className="size-3.5" aria-hidden /> Delete permanently…
           </Button>
         </div>
       </div>
       {dialog === "suppress" && (
-        <Confirm title={`Never contact anyone at ${company.domain}?`} confirmLabel="Suppress domain" busy={suppress.isPending} error={suppress.error} onClose={() => setDialog(null)} onConfirm={() => suppress.mutate()}>
+        <Confirm title={`Never contact anyone at ${company.domain}?`} confirmLabel={say("Suppress domain", "Add to the do-not-contact list")} busy={suppress.isPending} error={suppress.error} onClose={() => setDialog(null)} onConfirm={() => suppress.mutate()}>
           <p>The domain goes on the do-not-contact list for good. Unsent {say("emails", "notes")} are cancelled and drafts waiting in your mailbox are deleted.</p>
         </Confirm>
       )}

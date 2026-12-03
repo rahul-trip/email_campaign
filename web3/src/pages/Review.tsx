@@ -13,8 +13,9 @@ import { client, ok, type Schemas } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
 import { cx } from "../lib/cx";
 import { ago, when, words } from "../lib/format";
-import { useSay } from "../lib/words";
+import { useKind, useSay } from "../lib/words";
 import { Button, Callout, Card, Checkbox, Chip, Empty, Field, Input, Kbd, Label, Mono, PageHeader, Problem, Skeleton, Textarea } from "../ui/core";
+import { AddressGone, approveHint, ProofPanel, usePageDrafts, usePageEdit, type PageDraft, type PageEdit } from "../components/ProofPage";
 import { EmailChip, FitBreakdown, LeadIcon, qualificationOf } from "../ui/lead";
 import { Dialog, useToast } from "../ui/overlay";
 import { Section, SectionGroup } from "../ui/sections";
@@ -29,7 +30,7 @@ const SUGGESTIONS = ["More formal.", "Warmer and more personal.", "Shorter.", "M
 const SEEKER_SUGGESTIONS = ["More formal.", "Warmer and more personal.", "Shorter.", "More specific about my work.", "Softer ask."];
 
 /** The checks a job seeker reads in their own words. */
-const SEEKER_CHECK: Record<string, string> = { links: "No links in the first note", grounded: "Every fact is in the research notes or your profile" };
+const SEEKER_CHECK: Record<string, string> = { links: "No links, except to your page", grounded: "Every fact is in the research notes or your profile" };
 
 const checksFor = (low: number, high: number): [string, string][] => [
   ["length", `Length ${low}–${high} words, greeting, sign-off and footer excluded`],
@@ -60,6 +61,8 @@ export function ReviewPage() {
   const approved = status.data?.by_status?.approved ?? 0;
   // Hot leads first, so the emails that always need you are not buried; the rest keep their order.
   const items = [...(queue.data ?? [])].sort((a, b) => Number(b.company.hot) - Number(a.company.hot));
+  const pages = usePageDrafts(items.map((item) => item.message.id)); // a job seeker's unsaved page changes
+  const [unlinked, setUnlinked] = useState<string | null>(null); // the note whose page address was taken out
   const index = Math.max(0, items.findIndex((item) => item.message.id === selected));
   const current = items[index] as Item | undefined;
   const reviewedToday = daily.data?.days.at(-1)?.reviewed ?? 0;
@@ -112,7 +115,7 @@ export function ReviewPage() {
           )
         }
       />
-      <ReviewGuide waiting={queue.data?.length} flagged={current?.flagged} />
+      <ReviewGuide waiting={queue.data?.length} flagged={current?.flagged} page={current?.proof_page?.state === "draft" ? (unlinked === current.message.id ? "unlinked" : "publishes") : undefined} />
 
       {queue.isPending && <Skeleton rows={8} />}
       {queue.isError && <Problem error={queue.error} />}
@@ -136,6 +139,9 @@ export function ReviewPage() {
           <Reader
             key={current.message.id}
             item={current}
+            draft={pages.drafts[current.message.id]}
+            setDraft={(draft) => pages.set(current.message.id, draft)}
+            onUnlinked={setUnlinked}
             onDone={(company) => {
               const next = items[index + 1] ?? items[index - 1];
               setSelected(next ? next.message.id : null);
@@ -274,8 +280,12 @@ function QueueStrip({ items, current, onPick }: { items: Item[]; current: string
   );
 }
 
-function Reader({ item, onDone }: { item: Item; onDone: (company: string) => string }) {
+/** Approving stopped because the page's changes were refused; its panel says why. */
+class PageNotSaved extends Error {}
+
+function Reader({ item, draft, setDraft, onUnlinked, onDone }: { item: Item; draft?: PageDraft; setDraft: (draft: PageDraft | null) => void; onUnlinked: (message: string | null) => void; onDone: (company: string) => string }) {
   const say = useSay();
+  const seeker = useKind() === "job_seeker";
   const queryClient = useQueryClient();
   const toast = useToast();
   const messageId = item.message.id;
@@ -285,6 +295,9 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
   const [acknowledged, setAcknowledged] = useState(false);
   const [flagRead, setFlagRead] = useState(false);
   const edited = text !== item.message.generated_body;
+  const page = usePageEdit({ item, text, draft, setDraft });
+  const unlinked = page.page?.state === "draft" && !page.linked;
+  useEffect(() => onUnlinked(unlinked ? messageId : null), [unlinked, messageId]);
   const skips = item.skips ?? [];
   const opening = (item.message.snippets as { opening?: { headline: string; date?: string; url: string } | null } | null)?.opening;
   const blockedBySkips = skips.length > 0 && !acknowledged;
@@ -295,6 +308,7 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
   const name = company.name ?? company.domain;
 
   const finished = (what: string) => {
+    if (draft) setDraft(null);
     for (const key of ["review", "status", "companies", "lead", "daily"]) void queryClient.invalidateQueries({ queryKey: [key] });
     const next = onDone(name);
     toast({ tone: "good", title: `${what} · ${name}`, body: next !== name ? `Next: ${next}` : "That was the last one." });
@@ -311,8 +325,12 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
   });
   const rewrite = useMutation({ mutationFn: () => ok(client.POST("/api/review/{message_id}/rewrite", { params: { path: { message_id: messageId } } })), onSuccess: () => finished("Sent back to be written again") });
   const approve = useMutation({
-    mutationFn: () => ok(client.POST("/api/review/{message_id}/approve", { params: { path: { message_id: messageId } }, body: { edited_body: edited ? text : null, row_version: item.message.row_version, acknowledge_skips: acknowledged, acknowledge_flag: flagRead } })),
-    onSuccess: () => finished(edited ? "Approved with your edit" : "Approved"),
+    mutationFn: async () => {
+      // Page changes are saved first; when they cannot be, nothing is approved and the panel says why.
+      if (page.publishes && page.dirty && draft) await page.save.mutateAsync(draft).catch(() => Promise.reject(new PageNotSaved()));
+      return ok(client.POST("/api/review/{message_id}/approve", { params: { path: { message_id: messageId } }, body: { edited_body: edited ? text : null, row_version: item.message.row_version, acknowledge_skips: acknowledged, acknowledge_flag: flagRead } }));
+    },
+    onSuccess: () => finished(page.publishes ? "Approved, and its page is live" : edited ? "Approved with your edit" : "Approved"),
   });
 
   const lint = (item.message.lint_report ?? {}) as Lint;
@@ -391,11 +409,12 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
             <p className="mt-1.5 text-small text-muted">
               {lint.word_count != null ? `${lint.word_count} words as written · reading grade ${lint.reading_grade}. ` : ""}The legal footer for the country is part of the text; an edit that removes it is refused.
             </p>
+            {seeker && <AddressGone edit={page} item={item} text={text} setText={setText} />}
 
             {edited && (
               <div className="mt-4 animate-rise">
                 <Label className="mb-1.5">Your changes</Label>
-                <pre aria-label="Changes" className="email-paper rounded-xl border border-line bg-surface-2 p-4 font-sans whitespace-pre-wrap text-ink-2">
+                <pre aria-label="Changes" className={cx("email-paper rounded-xl border border-line bg-surface-2 p-4 font-sans whitespace-pre-wrap text-ink-2", seeker && "[overflow-wrap:anywhere]")}>
                   {diffWords(item.message.generated_body, text).map((part, i) => (
                     <span key={i} className={part.added ? "rounded bg-good-soft text-good" : part.removed ? "rounded bg-error-soft text-error line-through" : undefined}>
                       {part.value}
@@ -483,24 +502,38 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
                 <X className="size-4" aria-hidden /> Reject…
               </Button>
             </div>
-            <p className="hidden basis-full text-small text-muted sm:block">Approving sends nothing: within 15 minutes it is saved as a draft in your mailbox.</p>
-            <Problem error={approve.error ?? rewrite.error} className="basis-full" />
+            {seeker ? (
+              <p className="basis-full text-body text-muted">{approveHint(page)}</p>
+            ) : (
+              <p className="hidden basis-full text-small text-muted sm:block">Approving sends nothing: within 15 minutes it is saved as a draft in your mailbox.</p>
+            )}
+            {approve.error instanceof PageNotSaved ? (
+              page.save.error && (
+                <p role="alert" className="basis-full text-body font-medium text-error">
+                  Nothing was approved, because the page could not be saved. See Your proof-of-work page.
+                </p>
+              )
+            ) : (
+              <Problem error={approve.error ?? rewrite.error} className="basis-full" />
+            )}
           </div>
         </Card>
         <div className="xl:hidden">
-          <Context item={item} detail={detail.data} lint={lint} />
+          <Context item={item} page={page} detail={detail.data} lint={lint} />
         </div>
       </div>
       <div className="hidden xl:block">
-        <Context item={item} detail={detail.data} lint={lint} />
+        <Context item={item} page={page} detail={detail.data} lint={lint} />
       </div>
       {rejecting && <RejectDialog messageId={messageId} company={name} onClose={() => setRejecting(false)} onDone={() => finished("Rejected")} />}
     </>
   );
 }
 
-function Context({ item, detail, lint }: { item: Item; detail?: Schemas["ReviewDetailOut"]; lint: Lint }) {
+function Context({ item, page, detail, lint }: { item: Item; page: PageEdit; detail?: Schemas["ReviewDetailOut"]; lint: Lint }) {
   const say = useSay();
+  const seeker = useKind() === "job_seeker";
+  const { workspace } = useCurrent();
   const company = item.company;
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const checks = checksFor(Number(settings.data?.email_min_words ?? 120), Number(settings.data?.email_max_words ?? 200));
@@ -518,6 +551,11 @@ function Context({ item, detail, lint }: { item: Item; detail?: Schemas["ReviewD
   return (
     <div data-tour="review-checks">
       <SectionGroup storageKey="review-context" toolbar={false} className="space-y-3">
+        {seeker && (
+          <Section id="page" tour="review-page" title="Your proof-of-work page">
+            <ProofPanel edit={page} readOnly={isViewing(workspace)} />
+          </Section>
+        )}
         <Section
           id="why"
           title={say("Why this lead", "Why this company")}
@@ -584,10 +622,12 @@ function Context({ item, detail, lint }: { item: Item; detail?: Schemas["ReviewD
               <dt className="text-muted">Country</dt>
               <dd className="font-mono">{company.country_code ?? "unknown"}</dd>
             </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted">Company type</dt>
-              <dd>{words(company.legal_entity_type)}</dd>
-            </div>
+            {!seeker && (
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted">Company type</dt>
+                <dd>{words(company.legal_entity_type)}</dd>
+              </div>
+            )}
             {decision.outcome && (
               <div className="flex justify-between gap-2">
                 <dt className="text-muted">Country rule</dt>

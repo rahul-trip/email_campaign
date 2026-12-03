@@ -251,7 +251,7 @@ function Limits() {
             budget_per_prospect_credits: budget.trim() === "" ? null : Math.round(Number(budget)),
             few_shot_examples: examples,
             footer_enabled: footer,
-            auto_approve_cold: autoCold,
+            auto_approve_cold: say(autoCold, false), // a job seeker's notes always wait for them
             auto_discovery: autoFind,
             auto_discovery_per_day: perDay,
             auto_discovery_review_limit: reviewLimit,
@@ -284,7 +284,7 @@ function Limits() {
             </Field>
           </div>
           <div className="mt-4">
-            <Checkbox checked={safe} onChange={setSafe} label="Only send to proven addresses (recommended)" hint="Catch-all addresses that could not be proven are held instead of drafted, because they bounce more often." />
+            <Checkbox checked={safe} onChange={setSafe} label="Only send to proven addresses (recommended)" hint={say("Catch-all addresses that could not be proven are held instead of drafted, because they bounce more often.", "Some mail servers accept every address. An address there that could not be proven is held, because the note may come back.")} />
             <Checkbox checked={guess} onChange={setGuess} label="Try common address formats first" hint="When a company's email format is not known, try first.last@, first@, flast@ and firstlast@ before paying a finder. An address is used only if a verifier proves the mailbox exists; nothing unverified is ever written to." />
           </div>
           <div className="mt-3" data-tour="settings-footer">
@@ -309,12 +309,16 @@ function Limits() {
             )}
           </div>
           <div className="mt-3" data-tour="settings-auto-approve">
-            <Checkbox
-              checked={autoCold}
-              onChange={setAutoCold}
-              label={say("Approve cold leads' emails automatically", "Approve notes to weaker matches automatically")}
-              hint={say("A lead with a fit score of 75 or lower is cold. With this on, its email skips Review and is saved as a draft in your mailbox on the next pass, even if the writing check flagged it. Hot leads (above 75), leads without a score, and emails that rely on a check you skipped still wait for you. It only saves drafts; nothing is sent.", "For a company with a fit score of 75 or lower, the note skips your check and is saved as a draft in your mailbox, even if the writing check flagged it. Notes to best matches (above 75), to companies without a score, and notes that rely on a check you skipped still wait for you. It only saves drafts; nothing is sent.")}
-            />
+            {say(true, false) ? (
+              <Checkbox
+                checked={autoCold}
+                onChange={setAutoCold}
+                label="Approve cold leads' emails automatically"
+                hint="A lead with a fit score of 75 or lower is cold. With this on, its email skips Review and is saved as a draft in your mailbox on the next pass, even if the writing check flagged it. Hot leads (above 75), leads without a score, and emails that rely on a check you skipped still wait for you. It only saves drafts; nothing is sent."
+              />
+            ) : (
+              <p className="text-body text-ink-2">Your notes always wait for you. None is approved by itself.</p>
+            )}
           </div>
           <p className="mt-4 text-small text-muted">Automatic sending is off and cannot be switched on {say("until the sending phase. Approved emails are saved as drafts.", "yet. Approved notes are saved as drafts.")}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">

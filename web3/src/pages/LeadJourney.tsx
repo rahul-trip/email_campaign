@@ -9,8 +9,8 @@ import { StatusBadge } from "../components/StatusBadge";
 import { Callout, Card, Facts, Label, Problem, Skeleton, Table, Td, Th } from "../ui/compat";
 import { cx } from "../lib/cx";
 import { credits, when, words } from "../lib/format";
-import { callOutcome, describe, journeyStage } from "../lib/status";
-import { useKind, useSay } from "../lib/words";
+import { callOutcome, describe, emailStatus, journeyStage } from "../lib/status";
+import { sayFor, useKind, useSay } from "../lib/words";
 
 type Stage = Schemas["StageOut"];
 type State = Stage["state"];
@@ -196,7 +196,7 @@ function StagePanel({ stage, lead }: { stage: Stage; lead: Schemas["LeadOut"] })
                 <li key={email.id} className="flex flex-wrap items-center gap-2 text-small">
                   <span className="font-mono">{email.email}</span>
                   <span className="text-muted">
-                    {person ?? "unknown"} · {words(email.status)}
+                    {person ?? "unknown"} · {kind === "job_seeker" ? describe(emailStatus, email.status, kind).label : words(email.status)}
                   </span>
                   <SkipCheck email={email} personName={person} />
                 </li>
@@ -224,13 +224,13 @@ function StagePanel({ stage, lead }: { stage: Stage; lead: Schemas["LeadOut"] })
         {stage.calls.length > 0 && (
           <div className="mt-4">
             <Label className="mb-2 flex items-center gap-1.5">
-              <Coins className="size-3.5" aria-hidden /> Vendor calls · {credits(stage.credits_milli)}
+              <Coins className="size-3.5" aria-hidden /> {sayFor(kind)("Vendor calls", "Service calls")} · {credits(stage.credits_milli)}
             </Label>
             <Table className="rounded-lg border border-line">
               <thead>
                 <tr>
                   <Th>When</Th>
-                  <Th>Vendor</Th>
+                  <Th>{sayFor(kind)("Vendor", "Service")}</Th>
                   <Th>Call</Th>
                   <Th>Result</Th>
                   <Th className="text-right">AI credits</Th>

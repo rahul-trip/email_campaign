@@ -1,7 +1,7 @@
 import type { Schemas } from "../api/client";
 import { words } from "./format";
 import { planLabel } from "./plan";
-import { describe, describeHold, leadStatus } from "./status";
+import { describe, describeHold, emailStatus, leadStatus } from "./status";
 import { sayFor, type Kind } from "./words";
 
 export type TimelineEvent = Schemas["TimelineOut"];
@@ -72,7 +72,7 @@ export function describeEvent(event: TimelineEvent, names: Record<string, string
         return map[to] ?? { text: `${message} ${words(to)}`, tone: "plain", minor: true };
       }
       if (event.entity_type === "contact") return { text: `${who ?? "A person"}: ${words(to)}`, tone: "plain", minor: true };
-      if (event.entity_type === "contact_email") return { text: `An address was checked: ${words(to)}`, tone: "plain", minor: true };
+      if (event.entity_type === "contact_email") return { text: `An address was checked: ${say(words(to), describe(emailStatus, to, kind).label.toLowerCase())}`, tone: "plain", minor: true };
       return moved(to, d, fit, kind);
     }
     case "edited":
@@ -96,7 +96,15 @@ export function describeEvent(event: TimelineEvent, names: Record<string, string
     case "policy_skip_revoked":
       return { text: "The country rule applies again", tone: "plain", minor: false };
     case "skip_directory":
-      return { text: say("Emails", "Addresses") + " come from the vendors, not the shared directory", tone: "plain", minor: true };
+      return { text: say("Emails come from the vendors, not the shared directory", "Addresses come from the search services, not the shared directory"), tone: "plain", minor: true };
+    case "proof_page_written":
+      return { text: "The proof-of-work page was written", tone: "plain", minor: false };
+    case "proof_page_edited":
+      return { text: "The proof-of-work page was changed", tone: "plain", minor: true };
+    case "proof_page_published":
+      return { text: "The proof-of-work page went live", tone: "good", minor: false };
+    case "proof_page_withdrawn":
+      return { text: "The proof-of-work page was taken down", tone: "attention", minor: false };
     case "lead_plan_set":
       return { text: `Plan saved: ${planLabel({ choice: str(d.choice), until: str(d.until) || null }, kind)}`, tone: "plain", minor: false };
     case "lead_plan_cleared":
