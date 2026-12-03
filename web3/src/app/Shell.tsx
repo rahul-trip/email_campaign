@@ -14,6 +14,7 @@ import { ago, credits } from "../lib/format";
 import { useNeedsCampaign } from "../lib/setup";
 import { useTheme, type Theme } from "../lib/theme";
 import { creditState, day, nearLimit, useUsage, waitingTotal, type Usage } from "../lib/usage";
+import { wordsFor } from "../lib/words";
 import { Avatar, buttonClass, Kbd } from "../ui/core";
 import { Menu } from "../ui/overlay";
 import { Ring } from "../ui/viz";
@@ -22,7 +23,7 @@ import { useSetup } from "../lib/setup";
 import { NotificationBell } from "./Bell";
 import { CampaignGate } from "./CampaignGate";
 import { CommandPalette, useCommandPalette } from "./Palette";
-import { NAV } from "./nav";
+import { navFor } from "./nav";
 import { go, inWorkspace, isViewing, rememberWorkspace, useCurrent } from "./session";
 
 /** A run still queued after this long means no worker is picking runs up. */
@@ -128,7 +129,7 @@ function Frame({ children }: { children: ReactNode }) {
           </button>
         </div>
         <nav aria-label="Main" data-tour="nav" className="flex-1 space-y-5 overflow-y-auto px-3 py-3">
-          {NAV.map((group) => (
+          {navFor(current.workspace.kind).map((group) => (
             <div key={group.label}>
               <div className="px-3 pb-1.5 text-label font-semibold tracking-wider text-faint uppercase">{group.label}</div>
               <div className="space-y-0.5">
@@ -171,7 +172,7 @@ function Frame({ children }: { children: ReactNode }) {
         <div className="ml-auto flex items-center gap-1.5">
           {!viewing && (
             <Link to="/targets" className={buttonClass("primary", "md", "max-sm:hidden")}>
-              <Plus className="size-4" aria-hidden /> Add leads
+              <Plus className="size-4" aria-hidden /> {wordsFor(current.workspace.kind).addLeads}
             </Link>
           )}
           <NotificationBell />

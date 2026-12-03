@@ -280,6 +280,10 @@
       "ApproveWorkspaceIn": {
         "additionalProperties": false,
         "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/WorkspaceKind",
+            "default": "seller"
+          },
           "name": {
             "maxLength": 200,
             "minLength": 1,
@@ -515,6 +519,20 @@
           "waiting_for_review"
         ],
         "title": "AutoDiscoveryOut",
+        "type": "object"
+      },
+      "Body_upload_source_api_candidate_sources__kind__upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_source_api_candidate_sources__kind__upload_post",
         "type": "object"
       },
       "Body_upload_targets_api_targets_upload_post": {
@@ -1045,6 +1063,140 @@
           "company_id"
         ],
         "title": "CandidateOut",
+        "type": "object"
+      },
+      "CandidateSourceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "maxLength": 500,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "CandidateSourceIn",
+        "type": "object"
+      },
+      "CandidateSourceKind": {
+        "description": "Where a job seeker's profile is read from (``candidate_sources``, phase 6j).",
+        "enum": [
+          "resume",
+          "website",
+          "linkedin",
+          "github"
+        ],
+        "title": "CandidateSourceKind",
+        "type": "string"
+      },
+      "CandidateSourceOut": {
+        "properties": {
+          "characters": {
+            "title": "Characters",
+            "type": "integer"
+          },
+          "counted": {
+            "title": "Counted",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "facts": {
+            "additionalProperties": true,
+            "title": "Facts",
+            "type": "object"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CandidateSourceKind"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "kind",
+          "url",
+          "filename",
+          "characters",
+          "facts",
+          "read_at",
+          "error",
+          "counted"
+        ],
+        "title": "CandidateSourceOut",
+        "type": "object"
+      },
+      "CandidateSourcesOut": {
+        "properties": {
+          "counted": {
+            "title": "Counted",
+            "type": "integer"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "integer"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "counted",
+          "needed",
+          "ready"
+        ],
+        "title": "CandidateSourcesOut",
         "type": "object"
       },
       "CandidateVerdict": {
@@ -2111,6 +2263,10 @@
       "CreateWorkspaceIn": {
         "additionalProperties": false,
         "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/WorkspaceKind",
+            "default": "seller"
+          },
           "name": {
             "maxLength": 200,
             "minLength": 1,
@@ -2320,6 +2476,10 @@
             "maxLength": 320,
             "title": "Admin Email",
             "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WorkspaceKind",
+            "default": "seller"
           },
           "name": {
             "maxLength": 200,
@@ -2574,6 +2734,10 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WorkspaceKind",
+            "default": "seller"
           },
           "last_active": {
             "anyOf": [
@@ -6157,6 +6321,10 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "$ref": "#/components/schemas/WorkspaceKind",
+            "default": "seller"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -8919,6 +9087,18 @@
             ],
             "title": "Narrative"
           },
+          "notice_period": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Period"
+          },
           "outreach_goal": {
             "anyOf": [
               {
@@ -8930,6 +9110,18 @@
               }
             ],
             "title": "Outreach Goal"
+          },
+          "overlap_hours": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlap Hours"
           },
           "postal_address": {
             "anyOf": [
@@ -8966,6 +9158,22 @@
               }
             ],
             "title": "Reviewed At"
+          },
+          "roles_sought": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 10000,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roles Sought"
           },
           "signature_name": {
             "anyOf": [
@@ -9054,6 +9262,19 @@
               }
             ],
             "title": "Value Propositions"
+          },
+          "years": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years"
           }
         },
         "title": "SenderProfileIn",
@@ -10770,6 +10991,15 @@
         "title": "WorkerOut",
         "type": "object"
       },
+      "WorkspaceKind": {
+        "description": "What a workspace is for, fixed when it is made (phase 6j).",
+        "enum": [
+          "seller",
+          "job_seeker"
+        ],
+        "title": "WorkspaceKind",
+        "type": "string"
+      },
       "WorkspaceRequestIn": {
         "additionalProperties": false,
         "properties": {
@@ -11297,6 +11527,22 @@
                 }
               ],
               "title": "Access"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkspaceKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
             }
           },
           {
@@ -14599,6 +14845,170 @@
         "summary": "Confirm Removal",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/candidate/sources": {
+      "get": {
+        "operationId": "sources_api_candidate_sources_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateSourcesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sources",
+        "tags": [
+          "candidate"
+        ]
+      }
+    },
+    "/api/candidate/sources/{kind}": {
+      "delete": {
+        "operationId": "remove_source_api_candidate_sources__kind__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CandidateSourceKind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateSourcesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Source",
+        "tags": [
+          "candidate"
+        ]
+      },
+      "put": {
+        "description": "Set the link of a website, LinkedIn or GitHub source. A website and GitHub are read now;\nLinkedIn's address is only checked.",
+        "operationId": "set_source_api_candidate_sources__kind__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CandidateSourceKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateSourceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateSourcesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Source",
+        "tags": [
+          "candidate"
+        ]
+      }
+    },
+    "/api/candidate/sources/{kind}/upload": {
+      "post": {
+        "description": "Read a r\u00e9sum\u00e9, or LinkedIn's \"Save to PDF\" export (PDF or Word). Only the text is kept.",
+        "operationId": "upload_source_api_candidate_sources__kind__upload_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CandidateSourceKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_source_api_candidate_sources__kind__upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateSourcesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Source",
+        "tags": [
+          "candidate"
         ]
       }
     },
@@ -19839,17 +20249,24 @@
     },
     "/api/setup/profile-draft": {
       "post": {
-        "description": "Read the company's own website and suggest profile fields. Saves nothing.",
+        "description": "Read the company's own website and suggest profile fields. Saves nothing. In a\njob-seeker workspace it reads the sources the person gave, and the body may be empty.",
         "operationId": "profile_draft_api_setup_profile_draft_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProfileDraftIn"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ProfileDraftIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {

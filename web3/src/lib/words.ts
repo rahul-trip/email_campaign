@@ -1,0 +1,39 @@
+import type { Schemas } from "../api/client";
+
+/** What a workspace is for, fixed when it is made. */
+export type Kind = Schemas["WorkspaceKind"];
+
+/** The kind's name, as staff read it. */
+export const KIND_NAME: Record<Kind, string> = { seller: "Seller", job_seeker: "Job seeker" };
+
+const SELLER = {
+  today: "Today",
+  review: "Emails ready",
+  linkedin: "LinkedIn ready",
+  triage: "Hot leads: what to do",
+  attention: "Failed leads",
+  lead: "lead",
+  leads: "Leads",
+  addLeads: "Add leads",
+  runs: "Discovery runs",
+  campaigns: "Campaigns",
+};
+
+/** The words that differ by kind. A workspace without a kind (an older answer) is a seller. */
+const WORDS: Record<Kind, typeof SELLER> = {
+  seller: SELLER,
+  job_seeker: {
+    today: "Today",
+    review: "Notes ready",
+    linkedin: "LinkedIn ready",
+    triage: "Best matches: what to do",
+    attention: "Failed companies",
+    lead: "company",
+    leads: "Companies",
+    addLeads: "Add companies",
+    runs: "Discovery runs",
+    campaigns: "Job search",
+  },
+};
+
+export const wordsFor = (kind?: Kind) => WORDS[kind ?? "seller"];

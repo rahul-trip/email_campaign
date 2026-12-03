@@ -1237,6 +1237,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sources */
+        get: operations["sources_api_candidate_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidate/sources/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Source
+         * @description Set the link of a website, LinkedIn or GitHub source. A website and GitHub are read now;
+         *     LinkedIn's address is only checked.
+         */
+        put: operations["set_source_api_candidate_sources__kind__put"];
+        post?: never;
+        /** Remove Source */
+        delete: operations["remove_source_api_candidate_sources__kind__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidate/sources/{kind}/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Source
+         * @description Read a résumé, or LinkedIn's "Save to PDF" export (PDF or Word). Only the text is kept.
+         */
+        post: operations["upload_source_api_candidate_sources__kind__upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidates/{candidate_id}/promote": {
         parameters: {
             query?: never;
@@ -3254,7 +3313,8 @@ export interface paths {
         put?: never;
         /**
          * Profile Draft
-         * @description Read the company's own website and suggest profile fields. Saves nothing.
+         * @description Read the company's own website and suggest profile fields. Saves nothing. In a
+         *     job-seeker workspace it reads the sources the person gave, and the body may be empty.
          */
         post: operations["profile_draft_api_setup_profile_draft_post"];
         delete?: never;
@@ -3664,6 +3724,8 @@ export interface components {
         };
         /** ApproveWorkspaceIn */
         ApproveWorkspaceIn: {
+            /** @default seller */
+            kind?: components["schemas"]["WorkspaceKind"];
             /** Name */
             name: string;
             /**
@@ -3732,6 +3794,11 @@ export interface components {
             review_limit: number;
             /** Waiting For Review */
             waiting_for_review: number;
+        };
+        /** Body_upload_source_api_candidate_sources__kind__upload_post */
+        Body_upload_source_api_candidate_sources__kind__upload_post: {
+            /** File */
+            file: string;
         };
         /** Body_upload_targets_api_targets_upload_post */
         Body_upload_targets_api_targets_upload_post: {
@@ -3893,6 +3960,48 @@ export interface components {
             /** Sources */
             sources: string[];
             verdict: components["schemas"]["CandidateVerdict"];
+        };
+        /** CandidateSourceIn */
+        CandidateSourceIn: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * CandidateSourceKind
+         * @description Where a job seeker's profile is read from (``candidate_sources``, phase 6j).
+         * @enum {string}
+         */
+        CandidateSourceKind: "resume" | "website" | "linkedin" | "github";
+        /** CandidateSourceOut */
+        CandidateSourceOut: {
+            /** Characters */
+            characters: number;
+            /** Counted */
+            counted: boolean;
+            /** Error */
+            error: string | null;
+            /** Facts */
+            facts: {
+                [key: string]: unknown;
+            };
+            /** Filename */
+            filename: string | null;
+            kind: components["schemas"]["CandidateSourceKind"];
+            /** Read At */
+            read_at: string | null;
+            /** Url */
+            url: string | null;
+        };
+        /** CandidateSourcesOut */
+        CandidateSourcesOut: {
+            /** Counted */
+            counted: number;
+            /** Needed */
+            needed: number;
+            /** Ready */
+            ready: boolean;
+            /** Sources */
+            sources: components["schemas"]["CandidateSourceOut"][];
         };
         /**
          * CandidateVerdict
@@ -4216,6 +4325,8 @@ export interface components {
         CountryRulesOverride: "on" | "off";
         /** CreateWorkspaceIn */
         CreateWorkspaceIn: {
+            /** @default seller */
+            kind?: components["schemas"]["WorkspaceKind"];
             /** Name */
             name: string;
             /**
@@ -4286,6 +4397,8 @@ export interface components {
         CustomerIn: {
             /** Admin Email */
             admin_email: string;
+            /** @default seller */
+            kind?: components["schemas"]["WorkspaceKind"];
             /** Name */
             name: string;
             /**
@@ -4364,6 +4477,8 @@ export interface components {
             features: string[];
             /** Id */
             id: string;
+            /** @default seller */
+            kind?: components["schemas"]["WorkspaceKind"];
             /** Last Active */
             last_active: string | null;
             /** Leads */
@@ -5567,6 +5682,8 @@ export interface components {
         MyWorkspace: {
             /** Id */
             id: string;
+            /** @default seller */
+            kind?: components["schemas"]["WorkspaceKind"];
             /** Name */
             name: string;
             /** Role */
@@ -6463,14 +6580,20 @@ export interface components {
             mission?: string | null;
             /** Narrative */
             narrative?: string | null;
+            /** Notice Period */
+            notice_period?: string | null;
             /** Outreach Goal */
             outreach_goal?: string | null;
+            /** Overlap Hours */
+            overlap_hours?: string | null;
             /** Postal Address */
             postal_address?: string | null;
             /** Registration Details */
             registration_details?: string | null;
             /** Reviewed At */
             reviewed_at?: string | null;
+            /** Roles Sought */
+            roles_sought?: string[] | null;
             /** Signature Name */
             signature_name?: string | null;
             /** Signature Title */
@@ -6483,6 +6606,8 @@ export interface components {
             technologies?: string[] | null;
             /** Value Propositions */
             value_propositions?: string[] | null;
+            /** Years */
+            years?: number | null;
         };
         /** SetupItemOut */
         SetupItemOut: {
@@ -7050,6 +7175,12 @@ export interface components {
             /** Threads */
             threads: number | null;
         };
+        /**
+         * WorkspaceKind
+         * @description What a workspace is for, fixed when it is made (phase 6j).
+         * @enum {string}
+         */
+        WorkspaceKind: "seller" | "job_seeker";
         /** WorkspaceRequestIn */
         WorkspaceRequestIn: {
             /** Name */
@@ -7201,6 +7332,7 @@ export interface operations {
                 q?: string;
                 plan?: string | null;
                 access?: string | null;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
                 near_limit?: boolean;
                 waiting?: boolean;
                 mailbox_problem?: boolean;
@@ -9554,6 +9686,127 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sources_api_candidate_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSourcesOut"];
+                };
+            };
+        };
+    };
+    set_source_api_candidate_sources__kind__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["CandidateSourceKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateSourceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSourcesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_source_api_candidate_sources__kind__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["CandidateSourceKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSourcesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_source_api_candidate_sources__kind__upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["CandidateSourceKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_source_api_candidate_sources__kind__upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSourcesOut"];
                 };
             };
             /** @description Validation Error */
@@ -13160,9 +13413,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["ProfileDraftIn"];
+                "application/json": components["schemas"]["ProfileDraftIn"] | null;
             };
         };
         responses: {
