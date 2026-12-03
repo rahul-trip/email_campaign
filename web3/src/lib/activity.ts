@@ -2,6 +2,7 @@ import type { Schemas } from "../api/client";
 import { words } from "./format";
 import { planLabel } from "./plan";
 import { describe, describeHold, leadStatus } from "./status";
+import { sayFor, type Kind } from "./words";
 
 export type TimelineEvent = Schemas["TimelineOut"];
 type Tone = "good" | "attention" | "error" | "plain";
@@ -11,7 +12,8 @@ export type Line = { text: string; tone: Tone; minor: boolean };
 const str = (value: unknown): string => (typeof value === "string" ? value : value == null ? "" : String(value));
 
 /** What a lead's status change means, in the words an operator uses. */
-function moved(to: string, data: Record<string, unknown>, fit: number | null): Line {
+function moved(to: string, data: Record<string, unknown>, fit: number | null, kind?: Kind): Line {
+  const say = sayFor(kind);
   switch (to) {
     case "researched":
       return { text: "Research finished", tone: "plain", minor: false };
@@ -24,19 +26,19 @@ function moved(to: string, data: Record<string, unknown>, fit: number | null): L
     case "email_ready":
       return { text: "Address found", tone: "good", minor: false };
     case "copy_ready":
-      return { text: "Draft written", tone: "good", minor: false };
+      return { text: say("Draft written", "Note written"), tone: "good", minor: false };
     case "approved":
-      return { text: "Email approved", tone: "good", minor: false };
+      return { text: say("Email approved", "Note approved"), tone: "good", minor: false };
     case "in_sequence":
       return { text: "Draft saved to the mailbox", tone: "good", minor: false };
     case "held":
-      return { text: `Put on hold: ${describeHold(str(data.hold_reason)).label}`, tone: "attention", minor: false };
+      return { text: `Put on hold: ${describeHold(str(data.hold_reason), kind).label}`, tone: "attention", minor: false };
     case "failed":
       return { text: `A step failed${str(data.error) ? `: ${str(data.error)}` : ""}`, tone: "error", minor: false };
     case "new":
       return { text: str(data.reason) ? `Sent back to the start (${str(data.reason)})` : "Sent back to the start", tone: "plain", minor: false };
     default:
-      return { text: `Moved to ${describe(leadStatus, to).label.toLowerCase()}`, tone: "plain", minor: false };
+      return { text: `Moved to ${describe(leadStatus, to, kind).label.toLowerCase()}`, tone: "plain", minor: false };
   }
 }
 
@@ -45,34 +47,36 @@ function moved(to: string, data: Record<string, unknown>, fit: number | null): L
  * to overwrite a value the operator set are in "Your values kept"). `names` maps contact ids to
  * people; `fit` is the lead's score.
  */
-export function describeEvent(event: TimelineEvent, names: Record<string, string>, fit: number | null): Line | null {
+export function describeEvent(event: TimelineEvent, names: Record<string, string>, fit: number | null, kind?: Kind): Line | null {
+  const say = sayFor(kind);
+  const message = say("Email", "Note");
   const d = event.data as Record<string, unknown>;
   const who = names[event.entity_id];
   switch (event.type) {
     case "created":
-      if (event.entity_type === "company") return { text: str(d.source) ? `Lead added (${words(str(d.source))})` : "Lead added", tone: "plain", minor: false };
+      if (event.entity_type === "company") return { text: `${say("Lead", "Company")} added${str(d.source) ? ` (${words(str(d.source))})` : ""}`, tone: "plain", minor: false };
       if (event.entity_type === "contact") return { text: who ? `${who} found` : "A person was found", tone: "plain", minor: false };
-      if (event.entity_type === "message") return { text: "An email was written", tone: "good", minor: false };
+      if (event.entity_type === "message") return { text: say("An email was written", "A note was written"), tone: "good", minor: false };
       return { text: "An address was recorded", tone: "plain", minor: true };
     case "status_changed": {
       const to = str(d.to);
       if (event.entity_type === "message") {
         const map: Record<string, Line> = {
-          approved: { text: "Email approved", tone: "good", minor: false },
-          rejected: { text: `Email rejected${str(d.reason) ? `: ${str(d.reason)}` : ""}`, tone: "attention", minor: false },
+          approved: { text: say("Email approved", "Note approved"), tone: "good", minor: false },
+          rejected: { text: `${message} rejected${str(d.reason) ? `: ${str(d.reason)}` : ""}`, tone: "attention", minor: false },
           drafted: { text: "Draft saved to the mailbox", tone: "good", minor: false },
-          sent: { text: "Email sent", tone: "good", minor: false },
-          bounced: { text: "Email bounced", tone: "error", minor: false },
-          cancelled: { text: "Email cancelled", tone: "plain", minor: false },
+          sent: { text: `${message} sent`, tone: "good", minor: false },
+          bounced: { text: `${message} bounced`, tone: "error", minor: false },
+          cancelled: { text: `${message} cancelled`, tone: "plain", minor: false },
         };
-        return map[to] ?? { text: `Email ${words(to)}`, tone: "plain", minor: true };
+        return map[to] ?? { text: `${message} ${words(to)}`, tone: "plain", minor: true };
       }
       if (event.entity_type === "contact") return { text: `${who ?? "A person"}: ${words(to)}`, tone: "plain", minor: true };
       if (event.entity_type === "contact_email") return { text: `An address was checked: ${words(to)}`, tone: "plain", minor: true };
-      return moved(to, d, fit);
+      return moved(to, d, fit, kind);
     }
     case "edited":
-      return { text: `Email edited${typeof d.edit_distance === "number" ? ` (${Math.round(d.edit_distance * 100)}% changed)` : ""}`, tone: "plain", minor: false };
+      return { text: `${message} edited${typeof d.edit_distance === "number" ? ` (${Math.round(d.edit_distance * 100)}% changed)` : ""}`, tone: "plain", minor: false };
     case "approved_with_skips":
       return { text: "Approved while relying on a check you skipped", tone: "attention", minor: false };
     case "consent_recorded":
@@ -88,13 +92,13 @@ export function describeEvent(event: TimelineEvent, names: Record<string, string
     case "revision_asked":
       return { text: "A rewrite was asked for", tone: "plain", minor: true };
     case "policy_skip_granted":
-      return { text: "The country rule was skipped for this lead", tone: "attention", minor: false };
+      return { text: say("The country rule was skipped for this lead", "The country rule was skipped for this company"), tone: "attention", minor: false };
     case "policy_skip_revoked":
       return { text: "The country rule applies again", tone: "plain", minor: false };
     case "skip_directory":
-      return { text: "Emails come from the vendors, not the shared directory", tone: "plain", minor: true };
+      return { text: say("Emails", "Addresses") + " come from the vendors, not the shared directory", tone: "plain", minor: true };
     case "lead_plan_set":
-      return { text: `Plan saved: ${planLabel({ choice: str(d.choice), until: str(d.until) || null })}`, tone: "plain", minor: false };
+      return { text: `Plan saved: ${planLabel({ choice: str(d.choice), until: str(d.until) || null }, kind)}`, tone: "plain", minor: false };
     case "lead_plan_cleared":
       return { text: "Plan cleared", tone: "plain", minor: false };
     case "field_changed":
@@ -122,10 +126,10 @@ function dayLabel(iso: string): string {
  * The events as days, newest first. Identical lines that follow each other (a step waiting again
  * and again) become one with a count. `detailed` includes the minor events.
  */
-export function activityDays(events: TimelineEvent[], names: Record<string, string>, fit: number | null, detailed: boolean): Day[] {
+export function activityDays(events: TimelineEvent[], names: Record<string, string>, fit: number | null, detailed: boolean, kind?: Kind): Day[] {
   const days: Day[] = [];
   for (const event of [...events].reverse()) {
-    const line = describeEvent(event, names, fit);
+    const line = describeEvent(event, names, fit, kind);
     if (!line || (line.minor && !detailed)) continue;
     const key = dayKey(event.at);
     let day = days.at(-1);

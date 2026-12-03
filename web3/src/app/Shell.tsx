@@ -14,7 +14,7 @@ import { ago, credits } from "../lib/format";
 import { useNeedsCampaign } from "../lib/setup";
 import { useTheme, type Theme } from "../lib/theme";
 import { creditState, day, nearLimit, useUsage, waitingTotal, type Usage } from "../lib/usage";
-import { wordsFor } from "../lib/words";
+import { sayFor, wordsFor } from "../lib/words";
 import { Avatar, buttonClass, Kbd } from "../ui/core";
 import { Menu } from "../ui/overlay";
 import { Ring } from "../ui/viz";
@@ -97,7 +97,7 @@ function Frame({ children }: { children: ReactNode }) {
       ? [{ key: "stuck", tone: "error" as const, node: <>A run has waited {ago(active?.created_at)} and nothing picked it up. The worker is probably not running: start it with <code className="font-mono">uv run outbound worker</code>.</> }]
       : []),
     ...(settings.data?.country_rules === "off_by_workspace"
-      ? [{ key: "rules", tone: "error" as const, node: <>Country rules are switched off for this workspace: no lead is held or blocked by its country. The do-not-contact list still applies. <Link to="/compliance" className="font-semibold underline">Switch them back on</Link>.</> }]
+      ? [{ key: "rules", tone: "error" as const, node: <>Country rules are switched off for this workspace: no {sayFor(current.workspace.kind)("lead", "company")} is held or blocked by its country. The do-not-contact list still applies. <Link to="/compliance" className="font-semibold underline">Switch them back on</Link>.</> }]
       : []),
     ...(unconfirmed
       ? [{ key: "unconfirmed", tone: "attention" as const, node: current.workspace.kind === "job_seeker" ? <>Your profile is not confirmed, so no notes are written yet. <Link to="/settings" search={{ tab: "profile" }} className="font-semibold underline">Check and confirm it</Link>.</> : <>Your sender profile is not confirmed, so no emails are written yet. <Link to="/settings" className="font-semibold underline">Review and confirm it</Link>.</> }]

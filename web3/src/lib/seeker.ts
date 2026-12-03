@@ -7,6 +7,10 @@ export const SEEKER_STEPS = ["Your workspace", "About you", "Your profile", "Wha
 /** What the server's setup list must say is ok for each step, from step 2. */
 const NEEDS: string[][] = [["sources"], ["profile", "signature"], ["campaign"], ["leads"], ["mailbox"]];
 
+/** Mail anyone can sign up for. Its provider looks after the sending domain, so there is nothing to set up. */
+const FREE_MAIL = /^((gmail|googlemail|outlook|hotmail|live|icloud|yahoo)\.com|proton\.me|gmx\.[a-z.]+)$/i;
+export const isFreeMail = (domain: string) => FREE_MAIL.test(domain);
+
 export type SeekerProgress = {
   /** Whether step n (from 1) is done. */
   done: (step: number) => boolean;

@@ -5,12 +5,15 @@
  * - Nothing there yet: no `state`; `now` says how to get the first one.
  * - `waiting`: the app is working; `now` says what it is doing and that nothing is needed.
  * - `failed`: the step did not work; `now` says why in plain words and how to go on.
+ *
+ * Everyday pages use `compact`: the same three answers in one or two rows.
  */
 import { AlertCircle, ArrowRight, Check, Clock } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { cx } from "../lib/cx";
 
-type GuideProps = {
+export type FullGuide = {
+  compact?: undefined;
   /** What you get: one short sentence each. */
   value: string[];
   /** Every step, in order. */
@@ -27,13 +30,59 @@ type GuideProps = {
   action?: ReactNode;
 };
 
+type CompactGuide = {
+  compact: true;
+  /** What you get from this page: one short sentence. */
+  value: string;
+  /** Where you are, from real data: "3 of 12 notes read". Without a full stop. */
+  progress: ReactNode;
+  /** How much of it is done (0 to 1), as a thin bar. Only when `progress` counts towards an end. */
+  share?: number;
+  state?: "waiting" | "failed";
+  /** What to do now, or that nothing is needed. */
+  now: ReactNode;
+  /** The next action's button. */
+  action?: ReactNode;
+};
+
 const NOW = {
   todo: { icon: ArrowRight, box: "border-primary-line bg-primary-soft", tint: "text-primary", says: "" },
   waiting: { icon: Clock, box: "border-line bg-working-soft", tint: "text-working", says: "In progress" },
   failed: { icon: AlertCircle, box: "border-line bg-error-soft", tint: "text-error", says: "Did not work" },
 };
 
-export function Guide({ value, steps, step, done: isDone, state, now, then, action }: GuideProps) {
+export function Guide(props: FullGuide | CompactGuide) {
+  return props.compact ? <Compact {...props} /> : <Full {...props} />;
+}
+
+function Compact({ value, progress, share, state, now, action }: CompactGuide) {
+  const look = NOW[state ?? "todo"];
+  const Icon = look.icon;
+  return (
+    <section aria-label="Your guide" data-testid="guide" className="card relative mb-5 flex flex-col gap-x-4 gap-y-3 overflow-hidden px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+      <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+        <span className={cx("flex size-9 shrink-0 items-center justify-center rounded-full border", look.box, look.tint)}>
+          <Icon className="size-4" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="max-w-none text-body text-muted">{value}</p>
+          <p role="status" className="max-w-none text-body text-ink-2">
+            {look.says && <span className={cx("font-semibold", look.tint)}>{look.says}: </span>}
+            <strong className="tnum font-semibold text-ink">{progress}.</strong> {now}
+          </p>
+        </div>
+      </div>
+      {action && <div className="flex shrink-0 flex-wrap gap-2 max-sm:[&>*]:flex-1">{action}</div>}
+      {share !== undefined && (
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-surface-3">
+          <span className="block h-full rounded-r-full bg-good-dot transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${Math.min(1, Math.max(0, share)) * 100}%` }} />
+        </span>
+      )}
+    </section>
+  );
+}
+
+function Full({ value, steps, step, done: isDone, state, now, then, action }: FullGuide) {
   const id = useId();
   const look = NOW[state ?? "todo"];
   const Icon = look.icon;

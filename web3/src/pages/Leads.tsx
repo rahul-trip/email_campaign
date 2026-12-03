@@ -13,12 +13,14 @@ import { isViewing, useCurrent } from "../app/session";
 import type { LeadsSearch } from "../router";
 import { cx } from "../lib/cx";
 import { ago, credits, plainError, when } from "../lib/format";
-import { PLAN_CHOICES, PLAN_LABELS, planLabel } from "../lib/plan";
-import { HOLD_REASONS, LEAD_STATUSES, STAGES, companyStatus, describe, describeHold, emailStatus, leadStatus, stagesDone } from "../lib/status";
+import { PLAN_CHOICES, planChoice, planLabel } from "../lib/plan";
+import { HOLD_REASONS, LEAD_STATUSES, companyStatus, describe, describeHold, emailStatus, leadStatus, stagesDone, stagesFor } from "../lib/status";
+import { useKind, useSay } from "../lib/words";
 import { Button, buttonClass, Card, Chip, Empty, Mono, PageHeader, Problem, Select, Skeleton } from "../ui/core";
 import { FindPeopleDialog } from "../ui/FindPeople";
 import { LeadIcon } from "../ui/lead";
 import { FitRing } from "../ui/viz";
+import { CompaniesGuide } from "./SeekerGuides";
 
 const PAGE_SIZE = 25;
 type Status = Schemas["CompanyOut"]["status"];
@@ -37,6 +39,8 @@ const VIEWS: { key: string; label: string; filters: Partial<LeadsSearch>; count?
   { key: "screened", label: "Screened out", filters: { bucket: "screened_out" }, count: "screened_out" },
   { key: "all", label: "All", filters: {} },
 ];
+/** The views a job seeker reads in their own words. */
+const SEEKER_VIEW: Record<string, string> = { hot: "Best matches", decision: "Failed companies" };
 type SortKey = "newest" | "fit" | "updated" | "name" | "status" | "country" | "source" | "priority";
 /** Each sortable column and the direction it starts in (the server's natural order). */
 const SORTS: [SortKey, string, "asc" | "desc"][] = [
@@ -58,6 +62,8 @@ const SOURCES: [Source, string][] = [
 ];
 
 export function LeadsPage() {
+  const kind = useKind();
+  const say = useSay();
   const search = useSearch({ from: "/leads" });
   const navigate = useNavigate({ from: "/leads" });
   const page = search.page ?? 1;
@@ -137,21 +143,22 @@ export function LeadsPage() {
   return (
     <>
       <PageHeader
-        title="Leads"
+        title={say("Leads", "Companies")}
         subtitle={leads.isSuccess ? `${total.toLocaleString()} ${filtered ? "matching " : ""}compan${total === 1 ? "y" : "ies"}` : "Loading…"}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {items.length > 0 && !isViewing(workspace) && (
-              <Button variant="secondary" onClick={() => setFinding(true)} title="Search the leads shown here (the first 20) for more people: recruiters, a head of engineering, any role. You choose whether to find their email, write a LinkedIn message, or both">
+              <Button variant="secondary" onClick={() => setFinding(true)} title={say("Search the leads shown here (the first 20) for more people: recruiters, a head of engineering, any role. You choose whether to find their email, write a LinkedIn message, or both", "Search the companies shown here (the first 20) for more people: recruiters, a head of engineering, any role. You choose whether to find their work address, write a LinkedIn message, or both")}>
                 <UserSearch className="size-4" aria-hidden /> Find more people{items.length > 1 ? ` (${Math.min(items.length, 20)})` : ""}
               </Button>
             )}
             <Link to="/targets" className={buttonClass("primary")}>
-              <Plus className="size-4" aria-hidden /> Add leads
+              <Plus className="size-4" aria-hidden /> {say("Add leads", "Add companies")}
             </Link>
           </div>
         }
       />
+      <CompaniesGuide />
       {finding && <FindPeopleDialog targets={items.slice(0, 20).map((c) => ({ id: c.id, name: c.name ?? c.domain }))} onClose={() => setFinding(false)} onDone={() => void leads.refetch()} />}
 
       {/* Saved views */}
@@ -166,7 +173,7 @@ export function LeadsPage() {
             className={cx("press inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-small font-semibold", activeView === v.key ? "border-primary bg-primary-soft text-primary" : "border-line-strong bg-surface text-ink-2 hover:text-ink")}
           >
             {v.key === "hot" && <Flame className="size-3.5" aria-hidden />}
-            {v.label}
+            {say(v.label, SEEKER_VIEW[v.key] ?? v.label)}
             {v.count && <span className="tnum text-muted">{status.data?.buckets?.[v.count] ?? 0}</span>}
           </button>
         ))}
@@ -174,12 +181,12 @@ export function LeadsPage() {
 
       {/* Stage ribbon: each segment's width is how many leads sit there; click to filter. */}
       {ribbonTotal > 0 && (
-        <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-surface-3" aria-label="Leads by stage">
+        <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-surface-3" aria-label={say("Leads by stage", "Companies by stage")}>
           {RIBBON.filter((s) => by[s]).map((s) => (
             <button
               key={s}
               type="button"
-              title={`${describe(leadStatus, s).label}: ${by[s]}`}
+              title={`${describe(leadStatus, s, kind).label}: ${by[s]}`}
               onClick={() => set({ status: s, view: undefined })}
               className={cx("h-full transition-opacity hover:opacity-80", search.status === s && "ring-2 ring-ink ring-inset")}
               style={{ width: `${((by[s] ?? 0) / ribbonTotal) * 100}%`, background: `var(--${describe(leadStatus, s).family}-dot)` }}
@@ -204,7 +211,7 @@ export function LeadsPage() {
             <option value="">Any status</option>
             {LEAD_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {describe(leadStatus, s).label}
+                {describe(leadStatus, s, kind).label}
               </option>
             ))}
           </Select>
@@ -234,7 +241,7 @@ export function LeadsPage() {
             <option value="">Any hold</option>
             {HOLD_REASONS.map((h) => (
               <option key={h} value={h}>
-                {describeHold(h).label}
+                {describeHold(h, kind).label}
               </option>
             ))}
           </Select>
@@ -260,7 +267,7 @@ export function LeadsPage() {
             <option value="due">Plan due now</option>
             {PLAN_CHOICES.map((c) => (
               <option key={c} value={c}>
-                Plan: {PLAN_LABELS[c]}
+                Plan: {planChoice(c, kind)}
               </option>
             ))}
           </Select>
@@ -282,16 +289,16 @@ export function LeadsPage() {
           </div>
         ) : items.length === 0 ? (
           <Empty
-            title={filtered ? "No lead matches" : "No leads yet"}
+            title={filtered ? say("No lead matches", "No company matches") : say("No leads yet", "No companies yet")}
             action={
               filtered ? undefined : (
                 <Link to="/targets" className={buttonClass("primary")}>
-                  Add your first lead
+                  {say("Add your first lead", "Add your first company")}
                 </Link>
               )
             }
           >
-            {filtered ? "Try another search or clear the filters." : "Add a company by website, name, email or LinkedIn profile, or let discovery find some."}
+            {filtered ? "Try another search or clear the filters." : say("Add a company by website, name, email or LinkedIn profile, or let discovery find some.", "Add a company by website, name or LinkedIn profile, or let a search find some.")}
           </Empty>
         ) : (
           <div className="relative overflow-x-auto">
@@ -309,7 +316,7 @@ export function LeadsPage() {
                     Fit
                   </SortHead>
                   <th className="hidden px-3 py-3 md:table-cell">Contact</th>
-                  <th className="hidden px-3 py-3 xl:table-cell">Email</th>
+                  <th className="hidden px-3 py-3 xl:table-cell">{say("Email", "Address")}</th>
                   <th className="hidden px-3 py-3 text-right xl:table-cell">AI credits</th>
                   <SortHead by="updated" className="hidden px-3 py-3 xl:table-cell">
                     Changed
@@ -321,8 +328,8 @@ export function LeadsPage() {
               </thead>
               <tbody className={cx("divide-y divide-line", leads.isFetching && leads.isPlaceholderData && "opacity-60")}>
                 {items.map((company, row) => {
-                  const hold = company.hold_reason ? describeHold(company.hold_reason) : null;
-                  const info = companyStatus(company);
+                  const hold = company.hold_reason ? describeHold(company.hold_reason, kind) : null;
+                  const info = companyStatus(company, kind);
                   const s = company.summary;
                   return (
                     <tr key={company.id} className="group transition-colors hover:bg-surface-2">
@@ -351,11 +358,12 @@ export function LeadsPage() {
                         {company.plan && (
                           <div className="mt-1" data-testid="plan-tag">
                             <Chip tone="primary" title={company.plan.note || undefined}>
-                              Plan: {planLabel(company.plan)}
+                              Plan: {planLabel(company.plan, kind)}
                             </Chip>
                           </div>
                         )}
-                        {company.status === "failed" && company.last_error && (
+                        {company.status === "failed" && company.last_error && (info.family === "error" || kind !== "job_seeker") && (
+                          // A job seeker's chip already says why, unless the step broke.
                           <div className={cx("mt-1 max-w-[16rem] truncate text-small", info.family === "error" ? "text-error" : "text-muted")} title={plainError(company.last_error)}>
                             {plainError(company.last_error)}
                           </div>
@@ -428,15 +436,16 @@ export function LeadsPage() {
 
 /** Eight small segments: how far along the main path a lead is. Off-path leads show none. */
 export function StageBar({ done }: { done: number | null }) {
+  const stages = stagesFor(useKind());
   if (done === null) return <span className="text-small text-faint">off the main path</span>;
   return (
-    <div className="flex items-center gap-2" aria-label={`${done} of ${STAGES.length} stages done`} title={done < STAGES.length ? `Next: ${STAGES[done]}` : "All stages done"}>
+    <div className="flex items-center gap-2" aria-label={`${done} of ${stages.length} stages done`} title={done < stages.length ? `Next: ${stages[done]}` : "All stages done"}>
       <div className="flex gap-0.5" aria-hidden>
-        {STAGES.map((stage, i) => (
+        {stages.map((stage, i) => (
           <span key={stage} className={cx("h-1.5 w-3 rounded-full", i < done ? "bg-good-dot" : i === done ? "bg-working-dot" : "bg-surface-3")} />
         ))}
       </div>
-      <span className="text-small text-muted">{done < STAGES.length ? STAGES[done] : "Done"}</span>
+      <span className="text-small text-muted">{done < stages.length ? stages[done] : "Done"}</span>
     </div>
   );
 }

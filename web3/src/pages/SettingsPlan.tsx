@@ -6,7 +6,8 @@ import { isViewing, useCurrent } from "../app/session";
 import { Button, Callout, Card, Dialog, Field, Input, Problem, QueryState, SaveNote, Table, Td, Textarea, Th } from "../ui/compat";
 import { cx } from "../lib/cx";
 import { credits, wholeCredits } from "../lib/format";
-import { STEP_LABEL, creditState, day, useUsage, waitingTotal, type Usage } from "../lib/usage";
+import { creditState, day, stepLabel, useUsage, waitingTotal, type Usage } from "../lib/usage";
+import { useKind, useSay } from "../lib/words";
 
 export function PlanAndUsage() {
   const usage = useUsage();
@@ -14,6 +15,7 @@ export function PlanAndUsage() {
 }
 
 function Plan({ usage }: { usage: Usage }) {
+  const say = useSay();
   const { workspace } = useCurrent();
   const [asking, setAsking] = useState(false);
   const reopen = usage.access === "read_only";
@@ -47,7 +49,7 @@ function Plan({ usage }: { usage: Usage }) {
           <Meter usage={usage} />
         </div>
         <p className="mt-3 text-small text-muted">
-          10 credits for a lead that reaches an email or LinkedIn message; 4 for a lead we researched but could not reach; nothing for companies screened out before they become leads. Each lead pays once: retries, finding the email again, more people and rewrites are included. A step that has started finishes even if it takes you a little past your allowance.
+          {say("10 credits for a lead that reaches an email or LinkedIn message; 4 for a lead we researched but could not reach; nothing for companies screened out before they become leads. Each lead pays once: retries, finding the email again, more people and rewrites are included.", "10 credits for a company that reaches a note or LinkedIn message; 4 for a company we researched but could not reach; nothing for companies screened out before they are added. Each company pays once: retries, finding the address again, more people and rewrites are included.")} A step that has started finishes even if it takes you a little past your allowance.
         </p>
         <WhereCreditsWent usage={usage} />
       </Card>
@@ -57,7 +59,7 @@ function Plan({ usage }: { usage: Usage }) {
           <dl className="space-y-1.5 text-body">
             <Line label="People" value={usage.seats} />
             <Line label="Mailboxes" value={usage.mailboxes} />
-            <Line label="Active campaigns" value={usage.active_campaigns} />
+            <Line label={say("Active campaigns", "Active job searches")} value={usage.active_campaigns} />
           </dl>
         </Card>
         <Waiting usage={usage} />
@@ -98,8 +100,11 @@ const GROUP_LABEL: Record<string, string> = {
   per_call: "Earlier per-call charges",
 };
 
+const SEEKER_GROUP_LABEL: Record<string, string> = { ...GROUP_LABEL, reached: "Companies reached (a note or LinkedIn message)", researched: "Companies researched but not reached" };
+
 /** Where this period's credits went, in groups that add up to Used. */
 function WhereCreditsWent({ usage }: { usage: Usage }) {
+  const say = useSay();
   const rows = usage.breakdown ?? [];
   if (rows.length === 0) return null;
   return (
@@ -109,14 +114,14 @@ function WhereCreditsWent({ usage }: { usage: Usage }) {
         <thead>
           <tr>
             <Th>What</Th>
-            <Th className="text-right">Leads</Th>
+            <Th className="text-right">{say("Leads", "Companies")}</Th>
             <Th className="text-right">AI credits</Th>
           </tr>
         </thead>
         <tbody>
           {rows.map((g) => (
             <tr key={g.group}>
-              <Td>{GROUP_LABEL[g.group] ?? g.group}</Td>
+              <Td>{say(GROUP_LABEL, SEEKER_GROUP_LABEL)[g.group] ?? g.group}</Td>
               <Td className="tnum text-right">{g.group === "per_call" ? "—" : g.leads}</Td>
               <Td className="tnum text-right">{credits(g.credits_milli)}</Td>
             </tr>
@@ -168,6 +173,8 @@ function Meter({ usage }: { usage: Usage }) {
 }
 
 function Waiting({ usage }: { usage: Usage }) {
+  const kind = useKind();
+  const say = useSay();
   const total = waitingTotal(usage);
   return (
     <Card title="Waiting for AI credits" subtitle={total ? "These continue by themselves as soon as AI credits are back." : undefined}>
@@ -177,12 +184,12 @@ function Waiting({ usage }: { usage: Usage }) {
         <ul className="space-y-1 text-body">
           {Object.entries(usage.waiting_leads).map(([step, n]) => (
             <li key={step}>
-              {n} lead{n === 1 ? "" : "s"} waiting at <strong>{STEP_LABEL[step] ?? step}</strong>
+              {n} {say(n === 1 ? "lead" : "leads", n === 1 ? "company" : "companies")} waiting at <strong>{stepLabel(step, kind)}</strong>
             </li>
           ))}
           {usage.waiting_rows > 0 && (
             <li>
-              {usage.waiting_rows} you added {usage.waiting_rows === 1 ? "is" : "are"} waiting to become leads
+              {usage.waiting_rows} you added {usage.waiting_rows === 1 ? "is" : "are"} waiting to {say("become leads", "be added")}
             </li>
           )}
         </ul>

@@ -7,6 +7,7 @@ import { isViewing, useCurrent } from "../app/session";
 import { Button, Callout, Card, Confirm, Dialog, Empty, Field, Input, Problem, QueryState, SaveNote, Select, Textarea } from "../ui/compat";
 import { cx } from "../lib/cx";
 import { ago } from "../lib/format";
+import { isFreeMail } from "../lib/seeker";
 
 type Box = Schemas["MailboxOut"];
 
@@ -147,37 +148,43 @@ function MailboxCard({ box, mine, admin, viewing, onChange }: { box: Box; mine: 
       <Problem error={test.error ?? pause.error ?? resume.error ?? makeDefault.error} className="mb-3" />
       {test.data && <p role="status" className={cx("mb-3 text-small", test.data.ok ? "text-good" : "text-error")}>{test.data.detail}</p>}
 
-      <div className="mb-2 flex items-center justify-between">
-        <span className="text-small font-semibold text-muted">Email authentication for {box.sending_domain}</span>
-        {may && (
-          <Button variant="ghost" size="sm" busy={dns.isPending} onClick={() => dns.mutate()}>
-            <RefreshCw className="size-3.5" aria-hidden /> {report ? "Check DNS again" : "Check DNS"}
-          </Button>
-        )}
-      </div>
-      <Problem error={dns.error} className="mb-2" />
-      {report ? (
-        <div className={cx("grid gap-3", report.mx ? "md:grid-cols-4" : "md:grid-cols-3")}>
-          {(["mx", "spf", "dkim", "dmarc"] as const).filter((key) => report[key]).map((key) => {
-            const record = report[key];
-            return (
-              <div key={key} className={cx("rounded-lg border p-3 text-small", record?.ok ? "border-line bg-surface-2" : "border-error/30 bg-error-soft/50")}>
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-semibold uppercase">{key}</span>
-                  <span className={cx("inline-flex items-center gap-1 font-semibold", record?.ok ? "text-good" : "text-error")}>
-                    {record?.ok ? <CheckCircle2 className="size-3.5" aria-hidden /> : <XCircle className="size-3.5" aria-hidden />}
-                    {record?.ok ? "Set up" : "Problem"}
-                  </span>
-                </div>
-                <p className="mt-1.5 break-words font-mono text-label text-muted">{record?.detail || "No details reported."}</p>
-              </div>
-            );
-          })}
-        </div>
+      {seeker && isFreeMail(box.sending_domain) ? (
+        <p className="text-body text-muted">Nothing to set up for {box.sending_domain}: your mail provider looks after it.</p>
       ) : (
-        <p className="flex items-center gap-2 text-small text-muted">
-          <Clock className="size-3.5" aria-hidden /> DNS has not been checked yet.
-        </p>
+        <>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-small font-semibold text-muted">Email authentication for {box.sending_domain}</span>
+            {may && (
+              <Button variant="ghost" size="sm" busy={dns.isPending} onClick={() => dns.mutate()}>
+                <RefreshCw className="size-3.5" aria-hidden /> {report ? "Check DNS again" : "Check DNS"}
+              </Button>
+            )}
+          </div>
+          <Problem error={dns.error} className="mb-2" />
+          {report ? (
+            <div className={cx("grid gap-3", report.mx ? "md:grid-cols-4" : "md:grid-cols-3")}>
+              {(["mx", "spf", "dkim", "dmarc"] as const).filter((key) => report[key]).map((key) => {
+                const record = report[key];
+                return (
+                  <div key={key} className={cx("rounded-lg border p-3 text-small", record?.ok ? "border-line bg-surface-2" : "border-error/30 bg-error-soft/50")}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-semibold uppercase">{key}</span>
+                      <span className={cx("inline-flex items-center gap-1 font-semibold", record?.ok ? "text-good" : "text-error")}>
+                        {record?.ok ? <CheckCircle2 className="size-3.5" aria-hidden /> : <XCircle className="size-3.5" aria-hidden />}
+                        {record?.ok ? "Set up" : "Problem"}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 break-words font-mono text-label text-muted">{record?.detail || "No details reported."}</p>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 text-small text-muted">
+              <Clock className="size-3.5" aria-hidden /> DNS has not been checked yet.
+            </p>
+          )}
+        </>
       )}
 
       {sender && <SenderDialog box={box} onClose={() => setSender(false)} onDone={() => { setSender(false); onChange(); }} />}
@@ -285,7 +292,7 @@ function SenderDialog({ box, onClose, onDone }: { box: Box; onClose: () => void;
           <option value="Dear">Dear</option>
         </Select>
       </Field>
-      <Field label="Emails in this person's voice" hint="Up to four past emails, separated by a line with ---. Read for tone, never copied.">
+      <Field label={seeker ? "Notes you have written" : "Emails in this person's voice"} hint={seeker ? "Up to four past notes, separated by a line with ---. Read for tone, never copied." : "Up to four past emails, separated by a line with ---. Read for tone, never copied."}>
         <Textarea rows={5} value={examples} onChange={(e) => setExamples(e.target.value)} className="w-full" />
       </Field>
       <Problem error={save.error} />

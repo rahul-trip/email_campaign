@@ -1,4 +1,6 @@
+import { useContext } from "react";
 import type { Schemas } from "../api/client";
+import { CurrentContext } from "../app/session";
 
 /** What a workspace is for, fixed when it is made. */
 export type Kind = Schemas["WorkspaceKind"];
@@ -37,3 +39,13 @@ const WORDS: Record<Kind, typeof SELLER> = {
 };
 
 export const wordsFor = (kind?: Kind) => WORDS[kind ?? "seller"];
+
+/** Choose between a seller's phrase and a job seeker's: `sayFor(kind)("Email approved", "Note approved")`. */
+export const sayFor =
+  (kind?: Kind) =>
+  <T>(seller: T, jobSeeker: T): T =>
+    kind === "job_seeker" ? jobSeeker : seller;
+
+/** The kind of the workspace this page is in. Outside a workspace (staff pages) it is a seller's. */
+export const useKind = (): Kind => useContext(CurrentContext)?.workspace.kind ?? "seller";
+export const useSay = () => sayFor(useKind());

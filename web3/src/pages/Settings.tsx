@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { client, ok } from "../api/client";
 import { Button, Callout, Card, Checkbox, Field, Input, PageHeader, Problem, QueryState, SaveNote, Skeleton, Tabs, buttonClass } from "../ui/compat";
 import { when } from "../lib/format";
+import { useSay } from "../lib/words";
 import { useOpen, useSetup, SetupList } from "../lib/setup";
 import { Mailboxes } from "./Mailboxes";
 import { PlanAndUsage } from "./SettingsPlan";
@@ -14,6 +15,7 @@ import { AboutFields, FooterPreview, LegalFields, SignatureFields, VoiceFields, 
 import { useCurrent } from "../app/session";
 import { SeekerSettings } from "./onboarding/seeker/SeekerSettings";
 import type { SettingsTab } from "./settingsTabs";
+import { SettingsGuide } from "./SeekerGuides";
 
 type Tab = SettingsTab;
 
@@ -25,6 +27,7 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" subtitle={seeker ? "Who you are in every note, the limits Outbound works within, and your account." : "Who you are in every email, the limits the engine works within, and who works here."} />
+      <SettingsGuide tab={tab} />
       <Tabs
         label="Settings"
         tour="settings-tabs"
@@ -208,6 +211,7 @@ function ProfileFile({ onUploaded }: { onUploaded: () => void }) {
 // ------------------------------------------------------------------ limits
 
 function Limits() {
+  const say = useSay();
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const [safe, setSafe] = useState(true);
@@ -266,16 +270,16 @@ function Limits() {
       {() => (
         <Card title="Limits and budget" className="max-w-3xl">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Budget per lead (AI credits)" hint="A lead that has used this many AI credits gets no more paid calls. Blank means no limit; 0 means no paid calls at all.">
+            <Field label={say("Budget per lead (AI credits)", "Budget per company (AI credits)")} hint={say("A lead that has used this many AI credits gets no more paid calls. Blank means no limit; 0 means no paid calls at all.", "A company that has used this many AI credits gets no more paid calls. Blank means no limit; 0 means no paid calls at all.")}>
               <Input type="number" step="1" min="0" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="no limit" />
             </Field>
-            <Field label="Shortest first email (words)" hint="The writer is asked for this many at least; the check flags anything shorter. 40 to 600.">
+            <Field label={say("Shortest first email (words)", "Shortest first note (words)")} hint="The writer is asked for this many at least; the check flags anything shorter. 40 to 600.">
               <Input type="number" min={40} max={600} value={minWords} onChange={(e) => setMinWords(Number(e.target.value))} />
             </Field>
-            <Field label="Longest first email (words)" hint="Greeting, sign-off and footer are not counted. 120 to 200 reads like a real note.">
+            <Field label={say("Longest first email (words)", "Longest first note (words)")} hint={say("Greeting, sign-off and footer are not counted. 120 to 200 reads like a real note.", "Greeting, sign-off and footer are not counted. 50 to 125 is enough for a first note.")}>
               <Input type="number" min={40} max={600} value={maxWords} onChange={(e) => setMaxWords(Number(e.target.value))} />
             </Field>
-            <Field label="Earlier edits shown to the writer" hint="Your last N corrected emails in the campaign teach the writer your style (0 to 20).">
+            <Field label="Earlier edits shown to the writer" hint={say("Your last N corrected emails in the campaign teach the writer your style (0 to 20).", "Your last N corrected notes teach the writer your style (0 to 20).")}>
               <Input type="number" min={0} max={20} value={examples} onChange={(e) => setExamples(Number(e.target.value))} />
             </Field>
           </div>
@@ -287,18 +291,18 @@ function Limits() {
             <Checkbox
               checked={footer}
               onChange={setFooter}
-              label="Add a footer to every email (recommended)"
-              hint="Your company, your postal address when given, and a plain way to say no: the country's footer, or a short default where it has none. Kept when a country rule is skipped. The US, UK, EU and Canada expect an address and an opt-out even when no consent is needed."
+              label={say("Add a footer to every email (recommended)", "Add a footer to every note (recommended)")}
+              hint={say("Your company, your postal address when given, and a plain way to say no: the country's footer, or a short default where it has none. Kept when a country rule is skipped. The US, UK, EU and Canada expect an address and an opt-out even when no consent is needed.", "Your name, your postal address when given, and a plain way to say no: the country's footer, or a short default where it has none. Kept when a country rule is skipped.")}
             />
           </div>
           <div className="mt-4" data-tour="settings-auto-discovery">
-            <Checkbox checked={autoFind} onChange={setAutoFind} label="Search for new companies by itself" hint="The worker looks for companies that fit the active campaign and adds the best as leads, using discovery credits." />
+            <Checkbox checked={autoFind} onChange={setAutoFind} label="Search for new companies by itself" hint={say("The worker looks for companies that fit the active campaign and adds the best as leads, using discovery credits.", "Outbound looks for companies that fit your job search and adds the best, using AI credits.")} />
             {autoFind && (
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 <Field label="Searches a day" hint="1 to 6. Four is about every six hours.">
                   <Input type="number" min={1} max={6} value={perDay} onChange={(e) => setPerDay(Number(e.target.value))} />
                 </Field>
-                <Field label="Stop while Review holds" hint="No search while this many drafts wait for you; it resumes below. 1 to 500.">
+                <Field label={say("Stop while Review holds", "Stop while this many notes wait")} hint={say("No search while this many drafts wait for you; it resumes below. 1 to 500.", "No search while this many notes wait for you; it resumes below. 1 to 500.")}>
                   <Input type="number" min={1} max={500} value={reviewLimit} onChange={(e) => setReviewLimit(Number(e.target.value))} />
                 </Field>
               </div>
@@ -308,11 +312,11 @@ function Limits() {
             <Checkbox
               checked={autoCold}
               onChange={setAutoCold}
-              label="Approve cold leads' emails automatically"
-              hint="A lead with a fit score of 75 or lower is cold. With this on, its email skips Review and is saved as a draft in your mailbox on the next pass, even if the writing check flagged it. Hot leads (above 75), leads without a score, and emails that rely on a check you skipped still wait for you. It only saves drafts; nothing is sent."
+              label={say("Approve cold leads' emails automatically", "Approve notes to weaker matches automatically")}
+              hint={say("A lead with a fit score of 75 or lower is cold. With this on, its email skips Review and is saved as a draft in your mailbox on the next pass, even if the writing check flagged it. Hot leads (above 75), leads without a score, and emails that rely on a check you skipped still wait for you. It only saves drafts; nothing is sent.", "For a company with a fit score of 75 or lower, the note skips your check and is saved as a draft in your mailbox, even if the writing check flagged it. Notes to best matches (above 75), to companies without a score, and notes that rely on a check you skipped still wait for you. It only saves drafts; nothing is sent.")}
             />
           </div>
-          <p className="mt-4 text-small text-muted">Automatic sending is off and cannot be switched on until the sending phase. Approved emails are saved as drafts.</p>
+          <p className="mt-4 text-small text-muted">Automatic sending is off and cannot be switched on {say("until the sending phase. Approved emails are saved as drafts.", "yet. Approved notes are saved as drafts.")}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">
             <Button busy={save.isPending} disabled={badBudget || badLength || badDiscovery} onClick={() => save.mutate()}>
               Save limits

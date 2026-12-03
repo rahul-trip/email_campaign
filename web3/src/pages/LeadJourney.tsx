@@ -9,7 +9,8 @@ import { StatusBadge } from "../components/StatusBadge";
 import { Callout, Card, Facts, Label, Problem, Skeleton, Table, Td, Th } from "../ui/compat";
 import { cx } from "../lib/cx";
 import { credits, when, words } from "../lib/format";
-import { callOutcome, describe } from "../lib/status";
+import { callOutcome, describe, journeyStage } from "../lib/status";
+import { useKind, useSay } from "../lib/words";
 
 type Stage = Schemas["StageOut"];
 type State = Stage["state"];
@@ -32,6 +33,7 @@ function firstStage(stages: Stage[]): string {
 
 /** The journey of one lead, shown as a tab on its page. */
 export function JourneyView({ companyId }: { companyId: string }) {
+  const say = useSay();
   const path = { params: { path: { company_id: companyId } } };
   const journey = useQuery({ queryKey: ["journey", companyId], queryFn: () => ok(client.GET("/api/companies/{company_id}/journey", path)) });
   const lead = useQuery({ queryKey: ["lead", companyId], queryFn: () => ok(client.GET("/api/companies/{company_id}", path)) });
@@ -57,16 +59,16 @@ export function JourneyView({ companyId }: { companyId: string }) {
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Tile icon={<Layers className="size-4" />} label="Stages done" value={`${finished} of ${trail.stages.length}`} />
-        <Tile icon={<Coins className="size-4" />} label="AI credits used on this lead" value={credits(trail.total_credits_milli)} />
+        <Tile icon={<Coins className="size-4" />} label={say("AI credits used on this lead", "AI credits used on this company")} value={credits(trail.total_credits_milli)} />
         <Tile icon={<Users className="size-4" />} label="People found" value={String(contacts.length)} />
-        <Tile icon={<FileText className="size-4" />} label="Emails written" value={String(messages.length)} />
+        <Tile icon={<FileText className="size-4" />} label={say("Emails written", "Notes written")} value={String(messages.length)} />
       </div>
 
       <Stepper stages={trail.stages} selected={selected.key} onPick={setPicked} />
 
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <StagePanel stage={selected} lead={lead.data} />
-        <Card tour="journey-origin" title="How this lead arrived">
+        <Card tour="journey-origin" title={say("How this lead arrived", "How this company arrived")}>
           <p className="text-body font-medium">{trail.origin.how}</p>
           <p className="mt-0.5 text-small text-muted">
             {when(trail.origin.at)}
@@ -98,6 +100,8 @@ function Tile({ icon, label, value }: { icon: React.ReactNode; label: string; va
 }
 
 function Stepper({ stages, selected, onPick }: { stages: Stage[]; selected: string; onPick: (key: string) => void }) {
+  const kind = useKind();
+  const say = useSay();
   const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -108,7 +112,7 @@ function Stepper({ stages, selected, onPick }: { stages: Stage[]; selected: stri
   };
   return (
     <Card tour="journey-stages" className="overflow-x-auto">
-      <ol role="tablist" aria-label="Stages of this lead" className="flex min-w-[720px] items-start">
+      <ol role="tablist" aria-label={say("Stages of this lead", "Stages of this company")} className="flex min-w-[720px] items-start">
         {stages.map((stage, index) => {
           const look = LOOK[stage.state];
           const Icon = look.icon;
@@ -130,7 +134,7 @@ function Stepper({ stages, selected, onPick }: { stages: Stage[]; selected: stri
                 <span className={cx("flex size-8 items-center justify-center rounded-full ring-4 ring-surface", look.dot, active && "outline outline-2 outline-offset-2 outline-primary-container")}>
                   <Icon className="size-4" aria-hidden />
                 </span>
-                <span className={cx("text-center text-small", active ? "font-semibold" : "text-muted")}>{stage.label}</span>
+                <span className={cx("text-center text-small", active ? "font-semibold" : "text-muted")}>{journeyStage(stage, kind)}</span>
                 <span className="text-label text-muted">{look.label}</span>
               </button>
             </li>
@@ -142,6 +146,7 @@ function Stepper({ stages, selected, onPick }: { stages: Stage[]; selected: stri
 }
 
 function StagePanel({ stage, lead }: { stage: Stage; lead: Schemas["LeadOut"] }) {
+  const kind = useKind();
   const policyStage = JOURNEY_POLICY_STAGE[stage.key];
   const company = lead.company;
   // Offer the skip where the country rule stopped this lead, or where it is already skipped.
@@ -160,7 +165,7 @@ function StagePanel({ stage, lead }: { stage: Stage; lead: Schemas["LeadOut"] })
       <Card
         title={
           <span className="flex items-center gap-2">
-            {stage.label}
+            {journeyStage(stage, kind)}
             <span className={cx("rounded-full px-2 py-0.5 text-label font-medium", stage.state === "done" ? "bg-good-soft text-good" : stage.state === "pending" ? "bg-surface-3 text-muted" : ["failed", "stopped"].includes(stage.state) ? "bg-error-soft text-error" : "bg-attention-soft text-attention")}>
               {look.label}
             </span>

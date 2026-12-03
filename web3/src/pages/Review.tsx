@@ -13,16 +13,23 @@ import { client, ok, type Schemas } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
 import { cx } from "../lib/cx";
 import { ago, when, words } from "../lib/format";
+import { useSay } from "../lib/words";
 import { Button, Callout, Card, Checkbox, Chip, Empty, Field, Input, Kbd, Label, Mono, PageHeader, Problem, Skeleton, Textarea } from "../ui/core";
 import { EmailChip, FitBreakdown, LeadIcon, qualificationOf } from "../ui/lead";
 import { Dialog, useToast } from "../ui/overlay";
 import { Section, SectionGroup } from "../ui/sections";
 import { FitRing } from "../ui/viz";
+import { ReviewGuide } from "./SeekerGuides";
 
 type Item = Schemas["ReviewItemOut"];
 type Lint = { word_count?: number; reading_grade?: number; issues?: { rule: string; message: string }[] };
 
 const SUGGESTIONS = ["More formal.", "Warmer and more personal.", "Shorter.", "More specific about what we offer.", "Softer ask."];
+
+const SEEKER_SUGGESTIONS = ["More formal.", "Warmer and more personal.", "Shorter.", "More specific about my work.", "Softer ask."];
+
+/** The checks a job seeker reads in their own words. */
+const SEEKER_CHECK: Record<string, string> = { links: "No links in the first note", grounded: "Every fact is in the research notes or your profile" };
 
 const checksFor = (low: number, high: number): [string, string][] => [
   ["length", `Length ${low}–${high} words, greeting, sign-off and footer excluded`],
@@ -43,6 +50,7 @@ const checksFor = (low: number, high: number): [string, string][] => [
 ];
 
 export function ReviewPage() {
+  const say = useSay();
   const queue = useQuery({ queryKey: ["review"], queryFn: () => ok(client.GET("/api/review")), refetchInterval: 10000 });
   const daily = useQuery({ queryKey: ["daily", 14], queryFn: () => ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })) });
   const { message } = useSearch({ from: "/review" });
@@ -80,8 +88,8 @@ export function ReviewPage() {
   return (
     <>
       <PageHeader
-        title="Emails ready"
-        subtitle={queue.isSuccess ? (items.length ? `${items.length} email${items.length === 1 ? "" : "s"} waiting. Nothing reaches your mailbox until you approve it.` : "Nothing is waiting for you.") : "Loading…"}
+        title={say("Emails ready", "Notes ready")}
+        subtitle={queue.isSuccess ? (items.length ? `${items.length} ${say("email", "note")}${items.length === 1 ? "" : "s"} waiting. Nothing reaches your mailbox until you approve it.` : "Nothing is waiting for you.") : "Loading…"}
         actions={
           items.length > 0 && (
             <>
@@ -91,10 +99,10 @@ export function ReviewPage() {
               <span className="tnum text-small text-muted">
                 {index + 1} of {items.length}
               </span>
-              <Button variant="secondary" size="sm" aria-label="Previous email (K)" onClick={() => go(-1)}>
+              <Button variant="secondary" size="sm" aria-label={say("Previous email (K)", "Previous note (K)")} onClick={() => go(-1)}>
                 <ChevronLeft className="size-4" />
               </Button>
-              <Button variant="secondary" size="sm" aria-label="Next email (J)" onClick={() => go(1)}>
+              <Button variant="secondary" size="sm" aria-label={say("Next email (J)", "Next note (J)")} onClick={() => go(1)}>
                 <ChevronRight className="size-4" />
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setShowKeys(true)}>
@@ -104,16 +112,17 @@ export function ReviewPage() {
           )
         }
       />
+      <ReviewGuide waiting={queue.data?.length} flagged={current?.flagged} />
 
       {queue.isPending && <Skeleton rows={8} />}
       {queue.isError && <Problem error={queue.error} />}
       {queue.isSuccess && items.length === 0 && (
         <Card>
-          <Empty art={<CheckCircle2 className="size-12 text-good-dot" />} title="The queue is clear ✨" action={<Link to="/runs" className="text-body font-semibold text-primary hover:underline">See discovery runs →</Link>}>
-            New emails appear here as runs write them.
+          <Empty art={<CheckCircle2 className="size-12 text-good-dot" />} title={say("The queue is clear ✨", "No note waits for you")} action={<Link to="/runs" className="text-body font-semibold text-primary hover:underline">See discovery runs →</Link>}>
+            {say("New emails appear here as runs write them.", "New notes appear here as they are written.")}
             {approved > 0 && (
               <span className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                {approved} approved email{approved === 1 ? " is" : "s are"} saved as drafts within 15 minutes, or now: <StartNow />
+                {approved} approved {say("email", "note")}{approved === 1 ? " is" : "s are"} saved as drafts within 15 minutes, or now: <StartNow />
               </span>
             )}
           </Empty>
@@ -140,8 +149,8 @@ export function ReviewPage() {
         <Dialog title="Keyboard shortcuts" onClose={() => setShowKeys(false)}>
           <dl className="grid grid-cols-[7rem_1fr] gap-y-3 text-body">
             {[
-              ["J", "Next email"],
-              ["K", "Previous email"],
+              ["J", say("Next email", "Next note")],
+              ["K", say("Previous email", "Previous note")],
               ["Ctrl ↵", "Approve (in the editor too)"],
               ["?", "This list"],
             ].map(([key, text]) => (
@@ -190,6 +199,7 @@ function StartNow() {
 
 /** One waiting email, as a card the person can pick. The list and the phone's strip share it. */
 function QueueCard({ item, active, onPick, className }: { item: Item; active: boolean; onPick: (id: string) => void; className?: string }) {
+  const say = useSay();
   return (
     <button
       type="button"
@@ -201,7 +211,7 @@ function QueueCard({ item, active, onPick, className }: { item: Item; active: bo
         <LeadIcon domain={item.company.domain} name={item.company.name ?? item.company.domain} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 truncate text-body font-semibold text-ink">
-            {item.company.hot && <Flame className="size-3.5 shrink-0 text-attention-dot" aria-label="Hot lead" />}
+            {item.company.hot && <Flame className="size-3.5 shrink-0 text-attention-dot" aria-label={say("Hot lead", "Best match")} />}
             <span className="truncate">{item.company.name ?? item.company.domain}</span>
           </div>
           <div className="truncate text-small text-ink-2">
@@ -224,8 +234,9 @@ function QueueCard({ item, active, onPick, className }: { item: Item; active: bo
 }
 
 function Queue({ items, current, onPick }: { items: Item[]; current: string; onPick: (id: string) => void }) {
+  const say = useSay();
   return (
-    <nav aria-label="Emails waiting" data-tour="review-queue" className="hidden flex-col gap-2 lg:flex">
+    <nav aria-label={say("Emails waiting", "Notes waiting")} data-tour="review-queue" className="hidden flex-col gap-2 lg:flex">
       <Label className="px-1">Waiting ({items.length})</Label>
       <ul className="flex max-h-[calc(100vh-190px)] flex-col gap-2 overflow-y-auto pr-1 pb-2">
         {items.map((item) => (
@@ -240,6 +251,7 @@ function Queue({ items, current, onPick }: { items: Item[]; current: string; onP
 
 /** On a phone and a tablet the waiting emails are a row to swipe through, with the chosen one kept in view. */
 function QueueStrip({ items, current, onPick }: { items: Item[]; current: string; onPick: (id: string) => void }) {
+  const say = useSay();
   const ref = useRef<HTMLUListElement>(null);
   useEffect(() => {
     const card = ref.current?.querySelector<HTMLElement>('[aria-current="true"]')?.parentElement;
@@ -249,7 +261,7 @@ function QueueStrip({ items, current, onPick }: { items: Item[]; current: string
     strip.scrollTo({ left: card.offsetLeft - strip.offsetLeft - 16, behavior: "smooth" });
   }, [current]);
   return (
-    <nav aria-label="Emails waiting" data-tour="review-strip" className="min-w-0 lg:hidden">
+    <nav aria-label={say("Emails waiting", "Notes waiting")} data-tour="review-strip" className="min-w-0 lg:hidden">
       <Label className="px-1">Waiting ({items.length}) · swipe to pick</Label>
       <ul ref={ref} className="-mx-4 mt-2 flex snap-x snap-mandatory gap-2 overflow-x-auto scroll-px-4 px-4 pb-2 sm:-mx-6 sm:px-6 sm:scroll-px-6 [&>li]:w-64 [&>li]:shrink-0 [&>li]:snap-start">
         {items.map((item) => (
@@ -263,6 +275,7 @@ function QueueStrip({ items, current, onPick }: { items: Item[]; current: string
 }
 
 function Reader({ item, onDone }: { item: Item; onDone: (company: string) => string }) {
+  const say = useSay();
   const queryClient = useQueryClient();
   const toast = useToast();
   const messageId = item.message.id;
@@ -336,7 +349,7 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
               </div>
             </div>
             <Link to="/leads/$companyId" params={{ companyId: company.id }} className="inline-flex items-center gap-1 text-small font-semibold text-primary hover:underline">
-              Open lead <ExternalLink className="size-3.5" aria-hidden />
+              {say("Open lead", "Open company")} <ExternalLink className="size-3.5" aria-hidden />
             </Link>
           </div>
 
@@ -361,11 +374,11 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
 
             <label className="block">
               <span className="mb-1.5 flex items-center justify-between text-label font-semibold tracking-wide text-faint uppercase">
-                Email, exactly as it will be drafted
+                {say("Email, exactly as it will be drafted", "Note, exactly as it will be drafted")}
                 {edited && <Chip tone="attention">edited by you</Chip>}
               </span>
               <textarea
-                aria-label="Email text"
+                aria-label={say("Email text", "Note text")}
                 rows={16}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
@@ -398,13 +411,13 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
               </div>
               <p className="mt-0.5 mb-3 text-small text-muted">The text above, with your own edits, is rewritten as you say. Nothing is saved until you approve.</p>
               <div className="mb-2 flex flex-wrap gap-1.5">
-                {SUGGESTIONS.map((s) => (
+                {say(SUGGESTIONS, SEEKER_SUGGESTIONS).map((s) => (
                   <button key={s} type="button" onClick={() => setInstructions(instructions.trim() ? `${instructions.trim()} ${s}` : s)} className="press rounded-full border border-line-strong bg-surface px-3 py-1 text-small text-ink-2 hover:border-primary hover:text-primary">
                     {s}
                   </button>
                 ))}
               </div>
-              <Textarea aria-label="Instructions for the rewrite" rows={2} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="For example: more formal; mention we already work with two Nordic grid operators; ask for a call in December" />
+              <Textarea aria-label="Instructions for the rewrite" rows={2} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder={say("For example: more formal; mention we already work with two Nordic grid operators; ask for a call in December", "For example: more formal; mention my payments project; ask for a short call")} />
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 <Button size="sm" variant="soft" busy={revise.isPending} disabled={!instructions.trim()} onClick={() => revise.mutate()}>
                   <Wand2 className="size-3.5" aria-hidden /> Rewrite with these changes
@@ -425,27 +438,27 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
             </div>
 
             {item.flagged && !edited && (
-              <Callout tone="attention" className="mt-4" title="The checker flagged this email" icon={<Flag className="size-5 text-attention-dot" />}>
+              <Callout tone="attention" className="mt-4" title={say("The checker flagged this email", "The checker flagged this note")} icon={<Flag className="size-5 text-attention-dot" />}>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4" data-testid="flag-issues">
                   {flagIssues.map((issue) => (
                     <li key={issue.rule + issue.message}>{issue.message}</li>
                   ))}
                 </ul>
                 <div className="mt-2">
-                  <Checkbox checked={flagRead} onChange={setFlagRead} label="I read what the checker flagged, and I approve this email anyway" />
+                  <Checkbox checked={flagRead} onChange={setFlagRead} label={say("I read what the checker flagged, and I approve this email anyway", "I read what the checker flagged, and I approve this note anyway")} />
                 </div>
-                <p className="mt-1 text-small text-muted">Editing the email yourself also counts as reading it.</p>
+                <p className="mt-1 text-small text-muted">{say("Editing the email yourself also counts as reading it.", "Editing the note yourself also counts as reading it.")}</p>
               </Callout>
             )}
             {skips.length > 0 && (
-              <Callout tone="attention" className="mt-4" title="This email relies on checks you skipped" icon={<AlertTriangle className="size-5 text-attention-dot" />}>
+              <Callout tone="attention" className="mt-4" title={say("This email relies on checks you skipped", "This note relies on checks you skipped")} icon={<AlertTriangle className="size-5 text-attention-dot" />}>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4" data-tour="review-skips">
                   {skips.map((skip) => (
                     <li key={skip.kind}>{skip.text.charAt(0).toUpperCase() + skip.text.slice(1)}.</li>
                   ))}
                 </ul>
                 <div className="mt-2">
-                  <Checkbox checked={acknowledged} onChange={setAcknowledged} label="I know these checks were skipped, and I approve this email anyway" />
+                  <Checkbox checked={acknowledged} onChange={setAcknowledged} label={say("I know these checks were skipped, and I approve this email anyway", "I know these checks were skipped, and I approve this note anyway")} />
                 </div>
               </Callout>
             )}
@@ -463,7 +476,7 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
               </Button>
             </div>
             <div className="flex w-full items-center gap-1 sm:w-auto">
-              <Button variant="ghost" className="flex-1 sm:flex-none" busy={rewrite.isPending} onClick={() => rewrite.mutate()} title="Cancel this email and have the next run write a new one to the same person">
+              <Button variant="ghost" className="flex-1 sm:flex-none" busy={rewrite.isPending} onClick={() => rewrite.mutate()} title={say("Cancel this email and have the next run write a new one to the same person", "Cancel this note and have the next run write a new one to the same person")}>
                 <RotateCcw className="size-4" aria-hidden /> Write it again
               </Button>
               <Button variant="danger" className="flex-1 sm:flex-none" onClick={() => setRejecting(true)}>
@@ -487,6 +500,7 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
 }
 
 function Context({ item, detail, lint }: { item: Item; detail?: Schemas["ReviewDetailOut"]; lint: Lint }) {
+  const say = useSay();
   const company = item.company;
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const checks = checksFor(Number(settings.data?.email_min_words ?? 120), Number(settings.data?.email_max_words ?? 200));
@@ -506,16 +520,16 @@ function Context({ item, detail, lint }: { item: Item; detail?: Schemas["ReviewD
       <SectionGroup storageKey="review-context" toolbar={false} className="space-y-3">
         <Section
           id="why"
-          title="Why this lead"
-          summary={musts ? `${met} of ${musts} must-haves met${company.hot ? " · hot" : ""}` : (company.fit_reason ?? "Not scored yet")}
+          title={say("Why this lead", "Why this company")}
+          summary={musts ? `${met} of ${musts} must-haves met${company.hot ? say(" · hot", " · best match") : ""}` : (company.fit_reason ?? "Not scored yet")}
           chip={<FitRing score={company.fit_score} size={38} />}
         >
           {company.fit_reason && <p className="mb-3 text-small text-muted">{company.fit_reason}</p>}
           {Boolean(research.summary) && <p className="mb-4 text-body text-ink-2">{String(research.summary)}</p>}
           {qualification && <FitBreakdown data={qualification} />}
           {notes.map((note) => (
-            <Callout key={note} tone="attention" className="mt-3">
-              <strong>Your note:</strong> {note}
+            <Callout key={note} tone={say("attention", "neutral")} className={say("mt-3", "mt-3 [overflow-wrap:anywhere]")}>
+              <strong>{say("Your note:", "Also known:")}</strong> {note}
             </Callout>
           ))}
         </Section>
@@ -551,7 +565,7 @@ function Context({ item, detail, lint }: { item: Item; detail?: Schemas["ReviewD
               return (
                 <li key={rule} className="flex items-start gap-2">
                   {bad ? <AlertTriangle className="mt-0.5 size-4 shrink-0 text-attention-dot" aria-label="Problem" /> : <Check className="mt-0.5 size-4 shrink-0 text-good-dot" aria-label="Passed" />}
-                  <span className={bad ? "font-medium text-ink" : "text-ink-2"}>{label}</span>
+                  <span className={bad ? "font-medium text-ink" : "text-ink-2"}>{say(label, SEEKER_CHECK[rule] ?? label)}</span>
                 </li>
               );
             })}
@@ -586,7 +600,7 @@ function Context({ item, detail, lint }: { item: Item; detail?: Schemas["ReviewD
           </dl>
         </Section>
         {history.length > 0 && (
-          <Section id="history" tour="review-history" title="History of this email" summary={`${history.length} step${history.length === 1 ? "" : "s"} · last ${ago(history.at(-1)!.at)}`}>
+          <Section id="history" tour="review-history" title={say("History of this email", "History of this note")} summary={`${history.length} step${history.length === 1 ? "" : "s"} · last ${ago(history.at(-1)!.at)}`}>
             <ol className="space-y-2.5 text-body">
               {history.map((h, i) => (
                 <li key={i}>
@@ -608,6 +622,7 @@ function Context({ item, detail, lint }: { item: Item; detail?: Schemas["ReviewD
 }
 
 function RejectDialog({ messageId, company, onClose, onDone }: { messageId: string; company: string; onClose: () => void; onDone: () => void }) {
+  const say = useSay();
   const [reason, setReason] = useState("");
   const reject = useMutation({
     mutationFn: () => ok(client.POST("/api/review/{message_id}/reject", { params: { path: { message_id: messageId } }, body: { reason: reason.trim() } })),
@@ -631,7 +646,7 @@ function RejectDialog({ messageId, company, onClose, onDone }: { messageId: stri
         </>
       }
     >
-      <p className="mb-4 text-body text-muted">Rejecting ends work on this company: no email is drafted and it leaves the queue. The reason is kept with the lead.</p>
+      <p className="mb-4 text-body text-muted">{say("Rejecting ends work on this company: no email is drafted and it leaves the queue. The reason is kept with the lead.", "Rejecting ends work on this company: no note is drafted and it leaves the list. The reason is kept with the company.")}</p>
       <Field label="Reason">
         <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: wrong person, or not a fit" />
       </Field>

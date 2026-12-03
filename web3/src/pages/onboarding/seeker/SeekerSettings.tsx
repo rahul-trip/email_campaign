@@ -40,7 +40,7 @@ export function SeekerSettings() {
           <SourceCards view={view} />
         </Section>
         <DraftNote p={p} ready={view.ready} />
-        <ProfileForm p={p} saveLabel="Save my profile" onSaved={() => toast({ tone: "good", title: "Profile saved and confirmed" })} />
+        <ProfileForm voice p={p} saveLabel="Save my profile" onSaved={() => toast({ tone: "good", title: "Profile saved and confirmed" })} />
       </div>
     </div>
   );

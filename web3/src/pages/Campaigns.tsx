@@ -6,10 +6,13 @@ import { client, ok, type Schemas } from "../api/client";
 import { Button, Callout, Card, Confirm, Empty, Field, Input, PageHeader, Problem, QueryState, SaveNote, Sections, Segmented, Textarea } from "../ui/compat";
 import { useCurrent } from "../app/session";
 import { lines } from "../lib/format";
+import { useSay } from "../lib/words";
+import { JobSearchGuide } from "./SeekerGuides";
 
 type Campaign = Schemas["CampaignOut"];
 
 export function CampaignsPage() {
+  const say = useSay();
   const queryClient = useQueryClient();
   const campaigns = useQuery({ queryKey: ["campaigns"], queryFn: () => ok(client.GET("/api/settings/campaigns")) });
   const [adding, setAdding] = useState(false);
@@ -17,19 +20,20 @@ export function CampaignsPage() {
   return (
     <>
       <PageHeader
-        title="Campaigns"
-        subtitle="Who you want to reach and what makes a good customer. Research, ranking and the fit score all read this."
+        title={say("Campaigns", "Job search")}
+        subtitle={say("Who you want to reach and what makes a good customer. Research, ranking and the fit score all read this.", "Which companies to look for, and who to write to there. The search, the research and the fit score all read this.")}
         actions={
           !adding && (
             <Button onClick={() => setAdding(true)}>
-              <Plus className="size-4" aria-hidden /> New campaign
+              <Plus className="size-4" aria-hidden /> {say("New campaign", "New job search")}
             </Button>
           )
         }
       />
+      <JobSearchGuide all={campaigns.data} />
       <div className="space-y-5">
         {adding && (
-          <Card title="New campaign" subtitle="It starts paused when another campaign is active; switch it on when it is ready.">
+          <Card title={say("New campaign", "New job search")} subtitle={say("It starts paused when another campaign is active; switch it on when it is ready.", "It starts paused when another one is active; switch it on when it is ready.")}>
             <CampaignForm
               onSaved={() => {
                 setAdding(false);
@@ -43,8 +47,8 @@ export function CampaignsPage() {
           {(all) =>
             all.length === 0 && !adding ? (
               <Card>
-                <Empty icon={<Megaphone className="size-8" />} title="No campaign yet" action={<Button onClick={() => setAdding(true)}>Create a campaign</Button>}>
-                  A campaign lists the job titles you want, describes your ideal customer and sets the minimum fit score.
+                <Empty icon={<Megaphone className="size-8" />} title={say("No campaign yet", "No job search yet")} action={<Button onClick={() => setAdding(true)}>{say("Create a campaign", "Create a job search")}</Button>}>
+                  {say("A campaign lists the job titles you want, describes your ideal customer and sets the minimum fit score.", "A job search says which companies to look for and which job titles to write to there.")}
                 </Empty>
               </Card>
             ) : (
@@ -91,6 +95,7 @@ export function CampaignsPage() {
 
 /** Switch a campaign on (pausing the active one, whose leads then wait) or pause the active one. */
 function CampaignSwitch({ campaign, active, onDone }: { campaign: Campaign; active?: Campaign; onDone: () => void }) {
+  const say = useSay();
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
   const path = { params: { path: { campaign_id: campaign.id } } };
@@ -118,7 +123,7 @@ function CampaignSwitch({ campaign, active, onDone }: { campaign: Campaign; acti
       {asking && (
         <Confirm title={`Switch on ${campaign.name}?`} confirmLabel="Switch on" busy={on.isPending} error={on.error} onClose={() => setAsking(false)} onConfirm={() => on.mutate()}>
           <p>
-            <strong>{active?.name}</strong> is paused. Its leads wait where they are, and lose nothing, until it is switched on again. Discovery, new leads and runs follow {campaign.name}.
+            <strong>{active?.name}</strong> is paused. Its {say("leads", "companies")} wait where they are, and lose nothing, until it is switched on again. Discovery, new {say("leads", "companies")} and runs follow {campaign.name}.
           </p>
         </Confirm>
       )}
@@ -144,7 +149,10 @@ const SUGGEST_REASON: Record<string, string> = {
   model_failed: "No suggestion could be written just now. Fill it in yourself; you can change it later.",
 };
 
+const SEEKER_SUGGEST_REASON: Record<string, string> = { ...SUGGEST_REASON, profile_empty: "Confirm your profile first; the suggestion is written from it." };
+
 export function CampaignForm({ campaign, onSaved, onCancel, essentials = false, autoSuggest = false }: { campaign?: Campaign; onSaved: () => void; onCancel?: () => void; essentials?: boolean; autoSuggest?: boolean }) {
+  const say = useSay();
   const { workspace } = useCurrent();
   // Nobody chose the name "default": offer one until they type their own.
   const [name, setName] = useState(essentials && (!campaign || campaign.name === "default") ? `${workspace.name} outreach` : (campaign?.name ?? ""));
@@ -200,7 +208,7 @@ export function CampaignForm({ campaign, onSaved, onCancel, essentials = false, 
         <Button variant="secondary" busy={suggest.isPending} onClick={() => suggest.mutate()}>
           <Sparkles className="size-4" aria-hidden /> Suggest from my profile
         </Button>
-        {suggest.data && !suggest.data.drafted && <span className="text-small text-muted">{SUGGEST_REASON[suggest.data.reason ?? "model_failed"]}</span>}
+        {suggest.data && !suggest.data.drafted && <span className="text-small text-muted">{say(SUGGEST_REASON, SEEKER_SUGGEST_REASON)[suggest.data.reason ?? "model_failed"]}</span>}
         {suggest.data?.drafted && <span className="text-small text-muted">Suggested. Check it and change what is wrong; nothing is saved until you press the button below.</span>}
         <Problem error={suggest.error} />
       </div>
@@ -215,30 +223,30 @@ export function CampaignForm({ campaign, onSaved, onCancel, essentials = false, 
         </div>
       </Field>
       )}
-      <Field label="Wanted job titles" hint="One per line, best first. People found are ranked against these.">
-        <Textarea rows={4} value={titles} onChange={(e) => setTitles(e.target.value)} placeholder={"Head of Trading\nCOO"} />
+      <Field label={say("Wanted job titles", "Job titles to write to")} hint="One per line, best first. People found are ranked against these.">
+        <Textarea rows={4} value={titles} onChange={(e) => setTitles(e.target.value)} placeholder={say("Head of Trading\nCOO", "CTO\nVP Engineering")} />
       </Field>
       <Field label="Research questions" hint={tooMany ? "At most 3 questions." : "Up to 3, one per line. The research answers each one for every company."}>
         <Textarea rows={4} value={questions} onChange={(e) => setQuestions(e.target.value)} />
       </Field>
-      <Field label="Ideal customer" hint="Plain words: who they are, their size, what they do. The fit score and discovery read this." className="md:col-span-2">
+      <Field label={say("Ideal customer", "The company you want")} hint={say("Plain words: who they are, their size, what they do. The fit score and discovery read this.", "Plain words: what they do, their size, where they are. The search and the fit score read this.")} className="md:col-span-2">
         <Textarea rows={3} value={icp} onChange={(e) => setIcp(e.target.value)} />
       </Field>
       {!essentials && (
-        <Field label="Follow-up days" hint="Business days after the first email, comma separated. Stored now; follow-ups arrive in a later phase.">
+        <Field label="Follow-up days" hint={say("Business days after the first email, comma separated. Stored now; follow-ups arrive in a later phase.", "Business days after the first note, comma separated. Stored now; follow-ups arrive in a later phase.")}>
           <Input value={cadence} onChange={(e) => setCadence(e.target.value)} className="font-mono" />
         </Field>
       )}
       <div className="flex flex-wrap items-end gap-3">
         <Button busy={save.isPending} disabled={!name.trim() || tooMany} onClick={() => save.mutate()}>
-          {campaign ? "Save campaign" : "Create campaign"}
+          {campaign ? say("Save campaign", "Save job search") : say("Create campaign", "Create job search")}
         </Button>
         {onCancel && (
           <Button variant="secondary" onClick={onCancel}>
             Cancel
           </Button>
         )}
-        <SaveNote mutation={save} done={campaign ? "Campaign saved." : "Campaign created."} />
+        <SaveNote mutation={save} done={campaign ? say("Campaign saved.", "Job search saved.") : say("Campaign created.", "Job search created.")} />
       </div>
     </div>
   );
@@ -270,6 +278,14 @@ const BRIEF_LISTS: [string, string, string][] = [
   ["seed_companies", "Example customers", "Websites of companies just like the ones you want. Used to find lookalikes."],
 ];
 
+/** The same lists, where a job seeker reads something else. */
+const SEEKER_BRIEF: Record<string, [string, string]> = {
+  segments: ["Kinds of company", "For example seed-stage AI start-ups, or developer tools."],
+  disqualifiers: ["Leave out", "Anything here drops a company, for example agencies."],
+  buying_signals: ["Good signs", "For example recent funding, open engineering roles, a new product."],
+  seed_companies: ["Example companies", "Websites of companies you would like to work at. Used to find others like them."],
+};
+
 /** "Text (3)" means weight 3; no number means 1. */
 const criteriaText = (items: Criterion[] | undefined) => (items ?? []).map((c) => (c.weight && c.weight > 1 ? `${c.text} (${c.weight})` : c.text)).join("\n");
 const criteriaFrom = (text: string) =>
@@ -279,6 +295,7 @@ const criteriaFrom = (text: string) =>
   });
 
 function BriefCard({ campaign, onSaved, tour }: { campaign: Campaign; onSaved: () => void; tour?: string }) {
+  const say = useSay();
   const brief = (campaign.icp_brief ?? {}) as Brief;
   const list = (key: string) => ((brief[key] as string[] | undefined) ?? []).join("\n");
   const [summary, setSummary] = useState(String(brief.summary ?? ""));
@@ -313,22 +330,22 @@ function BriefCard({ campaign, onSaved, tour }: { campaign: Campaign; onSaved: (
         collapsible
         defaultOpen={campaign.status === "active"}
         tour={tour}
-        title="Who we look for"
-        subtitle="Discovery searches from this, drops companies that do not fit it, and research checks each lead against it."
+        title={say("Who we look for", "What we look for")}
+        subtitle={say("Discovery searches from this, drops companies that do not fit it, and research checks each lead against it.", "The search starts from this, drops companies that do not fit it, and research checks each company against it.")}
         actions={
           <Button variant="secondary" busy={draft.isPending} onClick={() => draft.mutate()}>
-            <Sparkles className="size-4" aria-hidden /> {empty ? "Draft from the campaign" : "Draft again"}
+            <Sparkles className="size-4" aria-hidden /> {empty ? say("Draft from the campaign", "Draft from my answers") : "Draft again"}
           </Button>
         }
       >
         {empty ? (
           <p className="text-sm text-muted">
-            Not drafted yet. Draft it from the ideal customer above and your sender profile, then check it; the first discovery run drafts it if you have not.
+            {say("Not drafted yet. Draft it from the ideal customer above and your sender profile, then check it; the first discovery run drafts it if you have not.", "Not drafted yet. Draft it from the company you want, above, and your profile, then check it. The first search drafts it if you have not.")}
           </p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {(campaign.brief_gaps ?? []).length > 0 && (
-              <Callout tone="attention" title="This brief is thin, so leads are judged loosely" className="md:col-span-2">
+              <Callout tone="attention" title={say("This brief is thin, so leads are judged loosely", "Make this clearer, so the matches are closer")} className="md:col-span-2">
                 <ul className="list-disc pl-4">
                   {(campaign.brief_gaps ?? []).map((g) => (
                     <li key={g}>{g}</li>
@@ -346,7 +363,7 @@ function BriefCard({ campaign, onSaved, tour }: { campaign: Campaign; onSaved: (
               <Textarea rows={4} value={mustHaves} onChange={(e) => setMustHaves(e.target.value)} />
             </Field>
             {BRIEF_LISTS.map(([key, label, hint]) => (
-              <Field key={key} label={label} hint={hint}>
+              <Field key={key} label={say(label, SEEKER_BRIEF[key]?.[0] ?? label)} hint={say(hint, SEEKER_BRIEF[key]?.[1] ?? hint)}>
                 <Textarea rows={3} value={typed[key] ?? ""} onChange={(e) => setTyped({ ...typed, [key]: e.target.value })} />
               </Field>
             ))}
@@ -358,13 +375,13 @@ function BriefCard({ campaign, onSaved, tour }: { campaign: Campaign; onSaved: (
             </Field>
             <div className="flex flex-wrap items-end gap-3 md:col-span-2">
               <Button busy={save.isPending} onClick={() => save.mutate()}>
-                Save brief
+                {say("Save brief", "Save")}
               </Button>
-              <SaveNote mutation={save} done="Brief saved." />
+              <SaveNote mutation={save} done={say("Brief saved.", "Saved.")} />
             </div>
           </div>
         )}
-        <SaveNote mutation={draft} done="Brief drafted. Check it, then save any change." />
+        <SaveNote mutation={draft} done={say("Brief drafted. Check it, then save any change.", "Drafted. Check it, then save any change.")} />
       </Card>
     </Sections>
   );
@@ -372,6 +389,7 @@ function BriefCard({ campaign, onSaved, tour }: { campaign: Campaign; onSaved: (
 
 /** The brief in plain lists, for onboarding: what discovery will look for, to check before the first search. */
 export function BriefSummary({ campaign }: { campaign: Campaign }) {
+  const say = useSay();
   const brief = (campaign.icp_brief ?? {}) as Brief;
   const list = (key: string) => ((brief[key] as string[] | undefined) ?? []).filter(Boolean);
   const must = (brief.must_haves ?? []).map((c) => c.text).filter(Boolean);
@@ -385,7 +403,7 @@ export function BriefSummary({ campaign }: { campaign: Campaign }) {
     <div className="space-y-3 text-body">
       {brief.summary && <p>{String(brief.summary)}</p>}
       {(campaign.brief_gaps ?? []).length > 0 && (
-        <Callout tone="attention" title="This brief is thin, so leads are judged loosely">
+        <Callout tone="attention" title={say("This brief is thin, so leads are judged loosely", "Make this clearer, so the matches are closer")}>
           <ul className="list-disc pl-4">
             {(campaign.brief_gaps ?? []).map((g) => (
               <li key={g}>{g}</li>

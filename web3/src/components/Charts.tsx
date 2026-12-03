@@ -1,13 +1,15 @@
 /** AI-credit and run charts shared by Reports and Runs (from web2's dashboard). */
 import { cx } from "../lib/cx";
 import { credits } from "../lib/format";
+import { useSay } from "../lib/words";
 
 export function BudgetMeter({ spent, ceiling }: { spent: number; ceiling: number }) {
+  const say = useSay();
   const used = Math.min(100, Math.round((spent / ceiling) * 100));
   return (
     <div className="col-span-2">
       <div className="mb-1 flex justify-between tnum text-label text-muted">
-        <span>Average per lead against the budget</span>
+        <span>{say("Average per lead against the budget", "Average per company against the budget")}</span>
         <span className={cx("font-semibold", used > 90 ? "text-error" : used > 70 ? "text-attention" : "text-good")}>{used}% used</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-surface-3" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={used} aria-label="Budget used">
