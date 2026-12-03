@@ -16,6 +16,7 @@ from outbound.domain.entities import (
     Contact,
     ContactEmail,
     Event,
+    LeadOutcomeRecord,
     LeadPlan,
     Message,
     Note,
@@ -31,6 +32,7 @@ from outbound.domain.enums import (
     EmailStatus,
     EntityType,
     HoldReason,
+    LeadOutcome,
     MessageState,
     PlanChoice,
     PolicyStage,
@@ -165,6 +167,7 @@ class LeadDetail:
     messages: list[Message]
     notes: list[Note]
     plan: LeadPlan | None = None  # a person's own next step for it (``lead_plans``)
+    outcome: LeadOutcomeRecord | None = None  # what came of it, for a job seeker
     # For a held lead: the stage whose country check held it (gate, contacts, email, copy or
     # deliver), so the screen offers to skip the rule from there or earlier.
     held_at: PolicyStage | None = None
@@ -228,6 +231,7 @@ class LeadService:
         plan: str | None = None,
         plan_due: bool | None = None,
         matching_roles: bool | None = None,
+        outcome: str | None = None,
         sort: str = "newest",
         direction: str | None = None,
         limit: int = 50,
@@ -248,6 +252,7 @@ class LeadService:
                 plan=plan,
                 plan_due=plan_due,
                 matching_roles=matching_roles,
+                outcome=outcome,
                 sort=sort,
                 direction=direction,
                 limit=limit,
@@ -267,6 +272,7 @@ class LeadService:
                 messages=uow.messages.for_company(company_id),
                 notes=uow.notes.for_company(company_id),
                 plan=uow.lead_plans.get(company_id),
+                outcome=uow.lead_outcomes.get(company_id),
             )
 
     # ----------------------------------------------------------------- a person's plan
@@ -300,6 +306,29 @@ class LeadService:
             plan = uow.lead_plans.set(company_id, choice, note=note, until=until, actor=actor)
             uow.commit()
             return plan
+
+    # --------------------------------------------------------------- what came of a company
+
+    def outcomes(self, company_ids: list[str] | None = None) -> dict[str, LeadOutcomeRecord]:
+        """The outcomes recorded for these companies (all of them for ``None``), by id."""
+        with self._uow(self._workspace_id) as uow:
+            return uow.lead_outcomes.for_companies(company_ids)
+
+    def set_outcome(
+        self, company_id: str, outcome: LeadOutcome | None, *, actor: str | None = None
+    ) -> LeadOutcomeRecord | None:
+        """Record what came of a company, or clear it (``outcome`` None). A note for the person:
+        the engine never reads it and nothing is sent. The same value again writes nothing."""
+        actor = actor or self._actor
+        with self._uow(self._workspace_id) as uow:
+            uow.companies.get(company_id)  # NotFound for an unknown lead or another workspace's
+            if outcome is None:
+                uow.lead_outcomes.clear(company_id, actor=actor)
+                uow.commit()
+                return None
+            record = uow.lead_outcomes.set(company_id, outcome, actor=actor)
+            uow.commit()
+            return record
 
     def workspace_kind(self) -> WorkspaceKind | None:
         """Whether this workspace is a seller's or a job seeker's, for the words a text uses."""

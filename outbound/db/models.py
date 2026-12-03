@@ -59,6 +59,7 @@ from outbound.domain.enums import (
     InboundCategory,
     JoinRequestStatus,
     LeadChargePart,
+    LeadOutcome,
     LegalEntityType,
     LinkedInState,
     MailboxGateway,
@@ -1031,6 +1032,21 @@ class LeadPlanRow(Mutable, Base):
     choice: Mapped[PlanChoice] = mapped_column(enum_type(PlanChoice, "plan_choice"))
     note: Mapped[str] = mapped_column(Text, default="", server_default="")
     until: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    set_by: Mapped[str] = mapped_column(String(100), default="")
+
+
+class LeadOutcomeRow(Mutable, Base):
+    """What came of a company, for a job seeker (migration 0049): one per company, apart from
+    ``companies`` so recording it never bumps the lead's ``row_version``."""
+
+    __tablename__ = "lead_outcomes"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "company_id"),
+        _tenant_fk("lead_outcomes", "company_id", "companies", ondelete="CASCADE"),
+    )
+
+    company_id: Mapped[str] = mapped_column(String(36))
+    outcome: Mapped[LeadOutcome] = mapped_column(enum_type(LeadOutcome, "lead_outcome"))
     set_by: Mapped[str] = mapped_column(String(100), default="")
 
 

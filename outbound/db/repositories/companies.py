@@ -8,8 +8,15 @@ from typing import Any
 
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 
-from outbound.db.models import CampaignRow, CompanyRow, LeadPlanRow, LinkedInMessageRow
+from outbound.db.models import (
+    CampaignRow,
+    CompanyRow,
+    LeadOutcomeRow,
+    LeadPlanRow,
+    LinkedInMessageRow,
+)
 from outbound.db.repositories.base import ScopedRepository, snapshot
+from outbound.db.repositories.outcomes_lead import contacted
 from outbound.db.repositories.proof_pages import ProofPageRepository
 from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
@@ -277,6 +284,7 @@ class CompanyRepository(ScopedRepository):
         plan: str | None = None,
         plan_due: bool | None = None,
         matching_roles: bool | None = None,
+        outcome: str | None = None,
         sort: str = "newest",
         direction: str | None = None,
         limit: int = 50,
@@ -289,7 +297,8 @@ class CompanyRepository(ScopedRepository):
         (newest, best fit and latest change first; names and the rest A to Z). Empty values go
         last either way. ``plan`` keeps leads with a person's plan (``any``) or one choice;
         ``plan_due`` keeps those whose plan's date has come (true) or is still to come or has
-        none (false)."""
+        none (false). ``outcome`` keeps companies with a recorded outcome (``any``) or one value,
+        or (``none``) those contacted with none recorded."""
         filters = [CompanyRow.workspace_id == self._workspace_id]
         if plan is not None or plan_due is not None:
             planned = select(LeadPlanRow.id).where(
@@ -302,6 +311,17 @@ class CompanyRepository(ScopedRepository):
                 due = LeadPlanRow.until <= (now or utcnow())
                 planned = planned.where(due if plan_due else ~due | LeadPlanRow.until.is_(None))
             filters.append(planned.exists())
+        if outcome is not None:  # a job seeker's record of what came of a company
+            ws = self._workspace_id
+            recorded = select(LeadOutcomeRow.id).where(
+                LeadOutcomeRow.workspace_id == ws, LeadOutcomeRow.company_id == CompanyRow.id
+            )
+            if outcome == "none":  # reached, with nothing recorded yet
+                filters.append(contacted(ws) & ~recorded.exists())
+            else:
+                if outcome != "any":
+                    recorded = recorded.where(LeadOutcomeRow.outcome == outcome)
+                filters.append(recorded.exists())
         if matching_roles:  # a job seeker's companies with at least one matching open role
             filters.append(CompanyRow.matching_roles > 0)
         if min_fit is not None:

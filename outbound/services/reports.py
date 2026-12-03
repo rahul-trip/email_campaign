@@ -43,6 +43,7 @@ class QualityReport:
     unedited: int
     companies: int
     holds: dict[HoldReason, int]
+    outcomes: dict[str, int] | None = None  # a job seeker's: contacted, waiting, each outcome
 
     @property
     def unedited_share(self) -> float | None:
@@ -211,8 +212,11 @@ class ReportService:
         with self._uow(self._workspace_id) as uow:
             touch = uow.reports.touch_one()
             companies, holds = uow.reports.company_counts()
+            workspace = uow.workspace()
+            seeker = workspace is not None and workspace.kind is WorkspaceKind.JOB_SEEKER
+            outcomes = uow.lead_outcomes.counts() if seeker else None
         return QualityReport(
-            touch.written, touch.flagged, touch.sent, touch.unedited, companies, holds
+            touch.written, touch.flagged, touch.sent, touch.unedited, companies, holds, outcomes
         )
 
     def funnel(self, days: int = 30) -> FunnelReport:

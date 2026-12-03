@@ -100,7 +100,7 @@ A seller's workspace gets `409` or `404` here.
 | `PUT /api/companies/{company_id}/proof-page` | login + CSRF | `REVIEW_WRITE` | Edits, adds, removes and reorders parts, or `{restore: true}`; a live page changes at once. `422 {code: invalid_page, field, detail}`, `409` for a stale `row_version`; `warnings[]` name statements the profile does not give |
 | `GET /p/{workspace_slug}/{token}` | none | — | The public page as HTML, or the same `404` for everything else |
 
-`GET /api/companies` takes `matching_roles=true`; `CompanyOut.matching_roles` and `ReviewItemOut.best_role` are left out when there is nothing to say.
+`GET /api/companies` takes `matching_roles=true`; `CompanyOut.matching_roles` and `ReviewItemOut.best_role` are left out when there is nothing to say. It also takes `outcome=replied|interview|not_here|no|any|none` (`none`: contacted, nothing recorded); `outcome` on a company and `outcomes {contacted, waiting, replied, interview, not_here, no}` on `GET /api/reports/quality` are left out when there are none, and always for a seller.
 
 ## Integrations
 
@@ -195,6 +195,7 @@ Behind `require_platform`, never a workspace permission — see [identity and ac
 | `GET /api/companies/{company_id}` | login | — | 200 `LeadOut` (company, people with addresses and consents, messages, notes, `plan`) | — | `LeadService.detail` |
 | `GET /api/triage/hot-leads` | login (`leads.read`) | — | 200 `TriageOut {items: [TriageRowOut {n, id, name, fit_score, kind, action, why, state, contact, email, email_waiting, linkedin_ready, linkedin_to, message_id, linkedin_id, do_it_at, lead_url, your_plan}], counts}`: every hot lead with its one next action and the app path where it is done | — | `api/triage.py::hot_lead_triage` (shared with the chat tool `outbound_triage_hot_leads`) |
 | `PUT /api/companies/{company_id}/plan` | login + CSRF (`leads.write`) | `PlanIn {choice: approve\|linkedin\|add_person\|retry\|wait\|skip\|null, note ≤ 500, until?}` | 200 `PlanOut {choice, note, until, updated_at}`, or `null` when cleared | 404; 422 | `LeadService.set_plan` (ADR 0041; the engine never reads it) |
+| `PUT /api/companies/{company_id}/outcome` | login + CSRF (`leads.write`) | `OutcomeIn {outcome: replied\|interview\|not_here\|no\|null}` | 200 `OutcomeAnswer {outcome: {outcome, updated_at} \| null}` | 404; 409 `not_job_seeker` in a seller's workspace; 422 | `LeadService.set_outcome` (the engine never reads it) |
 | `GET /api/companies/{company_id}/journey` | login | — | 200 `JourneyOut` | — | `LeadService.journey` |
 | `GET /api/companies/{company_id}/timeline` | login | — | 200 `list[TimelineOut]` (events) | — | `LeadService.timeline` |
 | `GET /api/companies/{company_id}/waterfall` | login | — | 200 `list[WaterfallOut {at, provider, operation, outcome, credits_milli, latency_ms, contact_id, asked, got}]` (vendor calls; `asked` and `got` are empty for calls made before they were kept) | — | `LeadService.waterfall` |

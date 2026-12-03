@@ -3,16 +3,24 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
 
 from outbound.api.deps import Services
-from outbound.domain.enums import CallOutcome, PlatformRole
+from outbound.domain.enums import (
+    CallOutcome,
+    MembershipRole,
+    PlatformRole,
+    WorkspaceKind,
+    WorkspaceStatus,
+)
 from outbound.providers.adapters.transactional_email import LogEmail
 from outbound.services.admin import AdminService
 from outbound.services.notices import NoticeService
-from tests.api.conftest import ADMIN, Api, add_user, sign_in
+from outbound.services.workspaces import create_workspace
+from tests.api.conftest import ADMIN, PASSWORD, Api, add_user, sign_in
 
 STAFF = "ops@notices.example"
 
@@ -84,3 +92,141 @@ def test_a_grant_reaches_the_customer_and_a_request_reaches_staff(
     assert any("10 AI credits added" in s for s in to(outbox, ADMIN))
     assert any("asked for more credits" in s for s in to(outbox, STAFF))
     assert not any("asked for more credits" in s for s in to(outbox, ADMIN))
+
+
+# ------------------------------------------------------------ a workspace nobody is left in
+
+WEEK_ONE = datetime(2026, 12, 2, 9, 0, tzinfo=UTC)  # ISO week 49
+WEEK_TWO = WEEK_ONE + timedelta(days=7)  # ISO week 50
+NAMES = {"suspended": "Zorblax Studio", "job": "Quentin Zorblax"}
+
+
+def at(services: Services, outbox: LogEmail, now: datetime) -> NoticeService:
+    c = services.container
+    return NoticeService(
+        AdminService(c.platform, c.identity, c.uow),
+        c.identity,
+        outbox,
+        "https://app.example",
+        now=lambda: now,
+    )
+
+
+def empty_workspace(
+    services: Services,
+    name: str,
+    *,
+    status: WorkspaceStatus = WorkspaceStatus.SUSPENDED,
+    kind: WorkspaceKind = WorkspaceKind.SELLER,
+    due: datetime | None = None,
+) -> str:
+    c = services.container
+    created = create_workspace(c.uow, c.platform, name, kind=kind)
+    if status is not WorkspaceStatus.ACTIVE:
+        with c.platform() as p:
+            p.workspaces.set_status(created.id, status, deletion_due_at=due)
+            p.commit()
+    return created.id
+
+
+def staff_bell(services: Services) -> list[dict[str, Any]]:
+    with services.container.identity() as ids:
+        staff = next(u for u in ids.users.all() if u.email == STAFF)
+        return [
+            n.data
+            for n in ids.notifications.for_user(staff.id)
+            if str(n.data.get("key", "")).startswith("nobody:")
+        ]
+
+
+def nobody(outbox: LogEmail) -> list[Any]:
+    return [m for m in outbox.sent if m.to == STAFF and "nobody left" in m.subject]
+
+
+def test_staff_hear_of_a_suspended_empty_workspace_once_a_week_both_kinds(
+    app_and_services: tuple[FastAPI, Services], notices: NoticeService, outbox: LogEmail
+) -> None:
+    _, services = app_and_services
+    seller = empty_workspace(services, NAMES["suspended"])
+    seeker = empty_workspace(services, NAMES["job"], kind=WorkspaceKind.JOB_SEEKER)
+    notice = at(services, outbox, WEEK_ONE)
+    assert notice.run()["staff"] == 2
+    mails = nobody(outbox)
+    assert len(mails) == 2 and {m.subject for m in mails} == {"A customer has nobody left in it"}
+    assert {b["link"] for b in staff_bell(services)} == {
+        f"/admin/customers/{seller}",
+        f"/admin/customers/{seeker}",
+    }
+    assert any(f"https://app.example/admin/customers/{seller}" in m.text for m in mails)
+    notice.run()  # the same week: nothing again
+    assert len(nobody(outbox)) == 2 and len(staff_bell(services)) == 2
+    at(services, outbox, WEEK_ONE + timedelta(days=3)).run()  # still week 49
+    assert len(nobody(outbox)) == 2
+    at(services, outbox, WEEK_TWO).run()  # the next week: told again
+    assert len(nobody(outbox)) == 4 and len(staff_bell(services)) == 4
+
+
+def test_the_notice_names_neither_the_workspace_nor_the_person(
+    app_and_services: tuple[FastAPI, Services], notices: NoticeService, outbox: LogEmail
+) -> None:
+    _, services = app_and_services
+    empty_workspace(services, NAMES["suspended"])
+    empty_workspace(services, NAMES["job"], kind=WorkspaceKind.JOB_SEEKER)
+    at(services, outbox, WEEK_ONE).run()
+    texts = [m.subject + "\n" + m.text for m in nobody(outbox)]
+    texts += [f"{b['title']}\n{b['text']}" for b in staff_bell(services)]
+    assert len(texts) == 4
+    for text in texts:
+        for name in (*NAMES.values(), "Zorblax", "Quentin"):
+            assert name.lower() not in text.lower()
+
+
+def test_no_notice_for_a_workspace_that_is_active_has_a_member_or_is_to_be_deleted(
+    app_and_services: tuple[FastAPI, Services], notices: NoticeService, outbox: LogEmail
+) -> None:
+    app, services = app_and_services
+    empty_workspace(services, "Active Empty", status=WorkspaceStatus.ACTIVE)
+    empty_workspace(services, "Paused Empty", status=WorkspaceStatus.PAUSED)
+    with_member = empty_workspace(services, "Has A Member")
+    add_user(app, "someone@customer.example", with_member, MembershipRole.ADMIN)
+    empty_workspace(
+        services,
+        "Scheduled Away",
+        status=WorkspaceStatus.PENDING_DELETION,
+        due=WEEK_ONE + timedelta(days=30),
+    )
+    assert at(services, outbox, WEEK_ONE).run()["staff"] == 0
+    assert nobody(outbox) == [] and staff_bell(services) == []
+
+
+def test_the_notice_stops_when_the_workspace_is_restored_or_gets_a_member(
+    app_and_services: tuple[FastAPI, Services], notices: NoticeService, outbox: LogEmail
+) -> None:
+    app, services = app_and_services
+    c = services.container
+    restored, joined = empty_workspace(services, "First"), empty_workspace(services, "Second")
+    at(services, outbox, WEEK_ONE).run()
+    assert len(nobody(outbox)) == 2
+    with c.platform() as p:
+        p.workspaces.set_status(restored, WorkspaceStatus.ACTIVE)
+        p.commit()
+    add_user(app, "back@customer.example", joined, MembershipRole.ADMIN)
+    at(services, outbox, WEEK_TWO).run()
+    assert len(nobody(outbox)) == 2  # neither is told of again
+
+
+def test_a_deleted_account_that_leaves_a_workspace_empty_reaches_staff_end_to_end(
+    api: Api,
+    app_and_services: tuple[FastAPI, Services],
+    notices: NoticeService,
+    outbox: LogEmail,
+) -> None:
+    _, services = app_and_services
+    assert at(services, outbox, WEEK_ONE).run()["staff"] == 0
+    assert api.post("/api/auth/account/delete", json={"password": PASSWORD}).status_code == 204
+    assert at(services, outbox, WEEK_ONE).run()["staff"] == 1
+    [mail] = nobody(outbox)
+    assert services.workspace_id in mail.text and "acme" not in (mail.subject + mail.text).lower()
+    [bell] = staff_bell(services)
+    assert bell["link"] == f"/admin/customers/{services.workspace_id}"
+    assert at(services, outbox, WEEK_ONE).run()["staff"] == 0  # once this week

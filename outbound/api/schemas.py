@@ -22,6 +22,7 @@ from outbound.domain.enums import (
     EngineStop,
     FailureKind,
     HoldReason,
+    LeadOutcome,
     PlanChoice,
     PolicyRule,
     PolicyStage,
@@ -332,6 +333,21 @@ class PlanOut(Out):
     updated_at: datetime | None
 
 
+class OutcomeOut(Out):
+    """What came of a company, as a job seeker recorded it. Never read by the engine."""
+
+    outcome: LeadOutcome
+    updated_at: datetime | None
+
+
+class OutcomeIn(In):
+    outcome: LeadOutcome | None  # None clears it
+
+
+class OutcomeAnswer(Out):
+    outcome: OutcomeOut | None
+
+
 class PlanIn(In):
     choice: PlanChoice | None  # None clears it
     note: str = Field(default="", max_length=500)
@@ -378,6 +394,8 @@ class LeadSummaryOut(Out):
 class CompanyRowOut(CompanyOut):
     summary: LeadSummaryOut | None = None  # only with ``include=summary``
     plan: PlanOut | None = None  # a person's own next step, if one is set
+    # A job seeker's record of what came of it; left out when none, so a seller's list is as it was.
+    outcome: OutcomeOut | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class CompanyPage(Out):
@@ -443,6 +461,7 @@ class LeadOut(Out):
     messages: list[MessageOut]
     notes: list[NoteOut]
     plan: PlanOut | None = None  # a person's own next step, if one is set
+    outcome: OutcomeOut | None = Field(default=None, exclude_if=lambda v: v is None)
     held_at: str | None = None  # the stage whose country check held the lead
 
 
@@ -1085,6 +1104,15 @@ class StatusOut(Out):
     buckets: dict[str, int]  # ready, working, decision, screened_out, done
 
 
+class OutcomeCountsOut(Out):
+    contacted: int  # companies reached by a sent email or LinkedIn message, or with an outcome
+    waiting: int  # contacted, no outcome yet
+    replied: int
+    interview: int
+    not_here: int
+    no: int
+
+
 class QualityOut(Out):
     written: int
     flagged: int
@@ -1095,6 +1123,8 @@ class QualityOut(Out):
     unedited_share: float | None
     flag_rate: float | None
     catch_all_share: float | None
+    # A job seeker's outcomes, in companies; left out for a seller, so the answer is as it was.
+    outcomes: OutcomeCountsOut | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class SourceYieldOut(Out):

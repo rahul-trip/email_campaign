@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { client, ok } from "../api/client";
+import { client, ok, type Schemas } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
-import { Card, Label, PageHeader, Problem, Sections, Segmented, Skeleton, Stat, Table, Td, Th } from "../ui/compat";
+import { Card, Label, PageHeader, Problem, Sections, Segmented, Skeleton, Stat, Table, Td, Th, buttonClass } from "../ui/compat";
 import { percent, credits } from "../lib/format";
 import { callOutcome, candidateVerdict, describe, describeHold, discoverySource, leadOutcome, serviceName } from "../lib/status";
+import { OUTCOMES, OUTCOME_LABELS } from "../lib/outcome";
 import { useKind, useSay } from "../lib/words";
 import { BudgetMeter, ProviderBars } from "../components/Charts";
 import { ReportsGuide } from "./SeekerGuides";
@@ -49,6 +51,8 @@ export function ReportsPage() {
         />
         <ReportsGuide quality={q} />
         <Problem error={cost.error ?? quality.error} className="mb-4" />
+
+        {kind === "job_seeker" && q?.outcomes && <OutcomesCard outcomes={q.outcomes} />}
 
         <Label className="mb-2">Quality, since the start</Label>
         <div data-tour="reports-quality" className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -251,5 +255,51 @@ export function ReportsPage() {
           </Card>
         </div>
     </Sections>
+  );
+}
+
+/** A job seeker's: what came of the companies they contacted, as counts. Each row opens its companies. */
+function OutcomesCard({ outcomes }: { outcomes: NonNullable<Schemas["QualityOut"]["outcomes"]> }) {
+  const { contacted, waiting } = outcomes;
+  const rows = [...OUTCOMES.map((o) => ({ filter: o as string, label: OUTCOME_LABELS[o], n: outcomes[o], bar: "bg-primary" })), { filter: "none", label: "Still waiting", n: waiting, bar: "bg-stopped-dot" }];
+  return (
+    <div data-testid="report-outcomes" className="mb-6">
+      <Card
+        title="What came of it"
+        subtitle={!contacted ? undefined : waiting === contacted ? "No answer recorded yet. When one comes, open the company and tap it." : "What you recorded, since the start."}
+        actions={
+          contacted ? (
+            <span className="text-small text-muted">
+              <span className="tnum text-heading font-semibold text-ink">{contacted}</span> {contacted === 1 ? "company" : "companies"} contacted
+            </span>
+          ) : undefined
+        }
+      >
+        {!contacted ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-body text-muted">No company contacted yet. Send a note or a LinkedIn message, then tap what came of it on the company&apos;s page.</p>
+            <Link to="/leads" className={buttonClass("secondary", "sm")}>
+              Open companies
+            </Link>
+          </div>
+        ) : (
+          <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-5">
+            {rows.map((row) => (
+              <li key={row.filter}>
+                <Link to="/leads" search={{ outcome: row.filter }} className="block rounded-md py-1.5 hover:text-primary">
+                  <span className="flex justify-between text-small">
+                    <span>{row.label}</span>
+                    <span className="tnum font-semibold">{row.n}</span>
+                  </span>
+                  <span aria-hidden className="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3">
+                    <span className={`block h-full ${row.bar}`} style={{ width: `${(row.n / contacted) * 100}%` }} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
   );
 }

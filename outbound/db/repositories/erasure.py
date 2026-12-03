@@ -26,6 +26,7 @@ from outbound.db.models import (
     ImportBatchRow,
     ImportRowRow,
     InboundMessageRow,
+    LeadOutcomeRow,
     LeadPlanRow,
     LinkedInMessageRow,
     MailboxRow,
@@ -75,8 +76,8 @@ def redact(value: Any, needles: list[str]) -> Any:
 # A deleted customer's own data, children before parents. What is not here is kept on purpose:
 # the cost ledger (provider_calls, scrubbed below), usage, plan, grants and the audit log.
 _PURGED = (
-    InboundMessageRow, CandidateSourceRow, LeadPlanRow, ProofPageRow, LinkedInMessageRow,
-    MessageRow,
+    InboundMessageRow, CandidateSourceRow, LeadPlanRow, LeadOutcomeRow, ProofPageRow,
+    LinkedInMessageRow, MessageRow,
     ConsentRow, ContactEmailRow, NoteRow, ImportRowRow, ImportBatchRow, ContactRow,
     DiscoveryCandidateRow, CompanyRow, RunRow,
     EventRow, CampaignRow, CredentialRow, MailboxRow, SuppressionRow, CountryPolicyRow,
@@ -250,6 +251,11 @@ class ErasureRepository(ScopedRepository):
         run(
             delete(LeadPlanRow).where(
                 LeadPlanRow.workspace_id == ws, LeadPlanRow.company_id == company_id
+            )
+        )
+        run(
+            delete(LeadOutcomeRow).where(
+                LeadOutcomeRow.workspace_id == ws, LeadOutcomeRow.company_id == company_id
             )
         )
         run(  # its public page goes with it: the address answers 404 from now on

@@ -40,6 +40,7 @@ Drafting one: `outbound.db.migrate.generate(url, message)` runs Alembic autogene
 | `0046` | 2026-12-03 | Creates `proof_pages`, with row-level security | Create | Drops the table |
 | `0047` | 2026-12-03 | Adds `companies.matching_roles` (nullable) | Add column | Drops the column |
 | `0048` | 2026-12-03 | Several sources of a kind: kind `document`, unique per link, one résumé and one LinkedIn by a partial index | Widen | Keeps the oldest row of each kind and drops documents |
+| `0049` | 2026-12-03 | Creates `lead_outcomes`, with row-level security | Create | Drops the table |
 
 All five are compatible with the release before them: old code runs on the new schema. 0002 drops a constraint, but only a stricter one that old code never relied on to be absent.
 

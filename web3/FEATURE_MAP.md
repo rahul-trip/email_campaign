@@ -110,6 +110,7 @@ Same pages and paths, other words (`src/lib/words.ts`). Only in a job-seeker wor
 | Job search | `settings/campaigns` | Onboarding → What you want · Job search |
 | Open roles, check again, filter | `companies/{id}/open-roles`, `companies?matching_roles` | Company → Fit · Companies · Notes ready |
 | Proof-of-work page: preview, edit, take down | `review/{id}/page`, `companies/{id}/proof-page*` | Notes ready · Company |
+| What came of a company: set, clear, filter, count | `companies/{id}/outcome`, `companies?outcome`, `reports/quality` | Company · Companies · Reports |
 
 ## Admin console → web3 home
 

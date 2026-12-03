@@ -1,4 +1,4 @@
-import { STAFF, emailedToken, expect, signIn, test, unique } from "./helpers";
+import { STAFF, emailedToken, expect, signInWithForm as signIn, test, unique } from "./helpers";
 
 const NEW_PASSWORD = "violet harbour quietly sixteen";
 const WRITE = { "X-Requested-With": "outbound" };
