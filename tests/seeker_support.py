@@ -79,19 +79,6 @@ SEEKER_BODY = (
 SEEKER_DRAFT = {"subject": "payments api refunds", "body": SEEKER_BODY, "based_on": ""}
 assert 50 <= count_words(SEEKER_BODY) <= 125
 
-# One distinctive line of each system prompt, for the role it plays, by kind.
-SEEKER_NEEDLES = {
-    "You write the first note from one engineer": "actor",
-    "You check a note from an engineer": "critic",
-    "You revise a note from an engineer": "revise",
-    "You plan web searches that find employers": "discovery",
-    "You write the brief that says which employers": "brief",
-    "You decide which companies could employ": "screen",
-    "You do two things for an engineer": "news_signals",
-    "You judge how well a company suits a person": "fit",
-    "You suggest which employers a person should write to": "campaign_draft",
-    "You read what a person gives about themselves": "seeker_profile",
-}
 _SEEKER_CONSTANTS = {
     value
     for name, value in vars(seeker_prompts).items()
@@ -120,12 +107,35 @@ class KindLlm(FakeLlm):
     """The shared fake model, taught the job seeker's prompts too, that records each call with
     the kind of the system prompt it got. Replies are the fake model's, by role."""
 
-    ROLES = {**FakeLlm.ROLES, **SEEKER_NEEDLES}  # noqa: RUF012
-
     def __init__(self, replies: dict[str, Any] | None = None) -> None:
-        super().__init__(replies)
-        self.replies.setdefault("seeker_profile", {"signature_name": "Jo Rao"})
+        super().__init__(None)
+        self._defaults = dict(self.replies)
+        self.replies.update(replies or {})
         self.log: list[Call] = []
+
+    @property
+    def given(self) -> dict[str, Any]:
+        """Replies a test set by a plain role name ("actor"), at construction or afterwards."""
+        return {k: v for k, v in self.replies.items() if v is not self._defaults.get(k, self)}
+
+    def _one(self, role: str, user: str) -> Any:
+        plain = role.removeprefix("seeker_")
+        if role != plain and plain in self.given:
+            reply = self.given[plain]
+            return reply(user) if callable(reply) else reply
+        return super()._one(role, user)
+
+    def _reply(self, role: str, user: str) -> Any:
+        # A test that sets the old "news" or "signals" reply gets them laid over the seeker's
+        # combined answer, as the seller's combined call does.
+        if role == "seeker_news_signals" and ("news" in self.given or "signals" in self.given):
+            both = super()._reply(role, user)
+            parts = [self.given[k] for k in ("news", "signals") if k in self.given]
+            if isinstance(both, dict) and all(isinstance(p, dict) for p in parts):
+                for part in parts:
+                    both = {**both, **part}
+            return both if all(isinstance(p, dict) for p in parts) else parts[-1]
+        return super()._reply(role, user)
 
     def complete(
         self,
@@ -139,7 +149,10 @@ class KindLlm(FakeLlm):
         result = super().complete(
             system, user, json_mode=json_mode, temperature=temperature, max_tokens=max_tokens
         )
-        self.log.append(Call(self.calls[-1], kind_of(system), system, user))
+        role = self.calls[-1].removeprefix("seeker_")
+        self.calls[-1] = role  # tests name a role plainly, whatever the kind
+        self.users[role] = user
+        self.log.append(Call(role, kind_of(system), system, user))
         return result
 
     def kinds(self, role: str) -> set[str]:
