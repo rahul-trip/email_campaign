@@ -14,11 +14,11 @@ import io
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from outbound.db.errors import NotFound
 from outbound.db.identity import IdentityUnitOfWorkFactory
-from outbound.db.platform import PlatformUnitOfWork, PlatformUnitOfWorkFactory
+from outbound.db.platform import PlatformUnitOfWork, PlatformUnitOfWorkFactory, WorkspaceProgress
 from outbound.db.repositories.workspaces import MailboxView
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
@@ -41,6 +41,7 @@ from outbound.domain.platform_settings import PlatformSettings
 from outbound.logging import get_logger
 from outbound.services.intake import IntakeService
 from outbound.services.resume import Released, ResumeService
+from outbound.services.setup import SetupService
 
 log = get_logger(__name__)
 
@@ -81,6 +82,28 @@ class CustomerDetail:
     mailboxes: list[MailboxView]
     requests: list[dict[str, Any]]
     activity: list[dict[str, Any]]
+
+
+PlaybookStage = Literal["day0", "day1", "day3", "day5"]  # day5: no reply yet, offer a call
+
+
+@dataclass(frozen=True)
+class CustomerProgress:
+    """How a new customer is getting on, for staff who help it along by hand: counts and times,
+    never a lead's content or anyone's name."""
+
+    workspace: Workspace
+    setup_done: int
+    setup_total: int
+    figures: WorkspaceProgress
+    credits_remaining_milli: int | None  # None: no limit
+    stage: PlaybookStage  # which playbook message fits now
+
+
+def playbook_stage(created_at: datetime | None, now: datetime) -> PlaybookStage:
+    """Day 0 on the first day, then day 1, day 3 and from the fifth day a call."""
+    days = (now - created_at).days if created_at else 0
+    return "day0" if days < 1 else "day1" if days < 3 else "day3" if days < 5 else "day5"
 
 
 @dataclass(frozen=True)
@@ -295,6 +318,25 @@ class AdminService:
             row, assignment, overrides, grants, members, mailboxes,
             [a for a in activity if a["action"] == "credits_requested"][:5], activity,
         )  # fmt: skip
+
+    def progress(self, workspace_id: str) -> CustomerProgress:
+        now = self._now()
+        with self._platform() as p:
+            workspace = p.workspaces.get(workspace_id)
+            if workspace is None:
+                raise NotFound(f"workspace {workspace_id}")
+            settings, _ = p.settings.get()
+            quota = self._quota(p, settings, workspace, now)
+            figures = p.figures.progress(workspace_id)
+        items = SetupService(self._uow, workspace_id).report().items
+        return CustomerProgress(
+            workspace,
+            sum(1 for i in items if i.status == "ok"),
+            len(items),
+            figures,
+            quota.credits.remaining_milli,
+            playbook_stage(workspace.created_at, now),
+        )
 
     # ------------------------------------------------------------------ plan, access, status
 
@@ -854,15 +896,8 @@ class AdminService:
             requested = _open_requests(ids.audit.recent(limit=1000))
         rows = []
         for workspace in p.workspaces.all():
-            assignment = p.plans.assignment(workspace.id) or PlanAssignment(
-                UNLIMITED.code, workspace.created_at or now, None
-            )
-            plan = settings.plan(assignment.plan_code)
-            start, end = period_bounds(assignment.started_at, now)
-            quota = compute_quota(
-                assignment, plan, p.plans.overrides(workspace.id), p.plans.grants(workspace.id),
-                p.plans.credits_used(workspace.id, start, end), workspace.status, now,
-            )  # fmt: skip
+            quota = self._quota(p, settings, workspace, now)
+            plan = quota.plan
             total, bad = mailboxes.get(workspace.id, (0, 0))
             rows.append(
                 CustomerRow(
@@ -881,6 +916,20 @@ class AdminService:
                 )
             )
         return rows
+
+    @staticmethod
+    def _quota(
+        p: PlatformUnitOfWork, settings: PlatformSettings, workspace: Workspace, now: datetime
+    ) -> Quota:
+        assignment = p.plans.assignment(workspace.id) or PlanAssignment(
+            UNLIMITED.code, workspace.created_at or now, None
+        )
+        plan = settings.plan(assignment.plan_code)
+        start, end = period_bounds(assignment.started_at, now)
+        return compute_quota(
+            assignment, plan, p.plans.overrides(workspace.id), p.plans.grants(workspace.id),
+            p.plans.credits_used(workspace.id, start, end), workspace.status, now,
+        )  # fmt: skip
 
 
 def _open_requests(entries: list[dict[str, Any]]) -> set[str]:

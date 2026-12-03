@@ -473,6 +473,7 @@ function Overview({ d, onChange }: { d: Detail; onChange: () => void }) {
   });
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <GettingStarted d={d} />
       <Card title="This period" subtitle={`Renews ${new Date(d.row.period_end).toLocaleDateString()}`}>
         <Meters d={d} />
       </Card>
@@ -499,6 +500,90 @@ function Overview({ d, onChange }: { d: Detail; onChange: () => void }) {
         </dl>
       </Card>
     </div>
+  );
+}
+
+type Progress = Schemas["CustomerProgressOut"];
+type Stage = Progress["stage"];
+
+/** The playbook's messages (docs/CUSTOMER_PLAYBOOK.md): the same words and {placeholders}. */
+const MESSAGES: Record<Stage, [string, string]> = {
+  day0: ["Day 0", "Hi, welcome to Outbound! Your workspace is ready: {app_link}. So far we have found {companies} companies that may fit and made {leads} leads. I will check in tomorrow with how it is going."],
+  day1: ["Day 1", "Hi, a quick update from Outbound: {leads} leads so far, and {in_review} emails are waiting for you in Emails ready. Today shows the best ones first: {app_link}"],
+  day3: ["Day 3", "Hi, one tip for Outbound: approve your first five emails in Emails ready ({app_link}/review). Each one you approve is saved as a draft in your mailbox, and you send it yourself. {approved} approved so far."],
+  day5: ["Day 5: offer a call", "Hi, how is Outbound going for you? {approved} emails approved and {in_review} waiting so far. Would a 15-minute call help? Tell me a time that suits you and I will walk you through it."],
+};
+
+function fillMessage(stage: Stage, p: Progress, origin: string): string {
+  const values: Record<string, string> = {
+    app_link: `${origin}/w/${p.slug}`,
+    companies: String(p.candidates),
+    leads: String(p.leads),
+    in_review: String(p.in_review),
+    approved: String(p.approved),
+  };
+  return MESSAGES[stage][1].replace(/\{(\w+)\}/g, (all, key: string) => values[key] ?? all);
+}
+
+function GettingStarted({ d }: { d: Detail }) {
+  const progress = useQuery({
+    queryKey: ["admin", "customer", d.row.id, "progress"],
+    queryFn: () => ok(client.GET("/api/admin/customers/{workspace_id}/progress", { params: { path: { workspace_id: d.row.id } } })),
+  });
+  const [chosen, setChosen] = useState<Stage | null>(null);
+  const [copied, setCopied] = useState(false);
+  return (
+    <Card
+      className="lg:col-span-2"
+      title="Getting started"
+      subtitle="How they are getting on. Counts only; message them by hand, only if they agreed to be messaged."
+      collapsible
+      defaultOpen
+    >
+      <QueryState query={progress} rows={4}>
+        {(p) => {
+          const stage = chosen ?? p.stage;
+          const text = fillMessage(stage, p, window.location.origin);
+          return (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <dl className="space-y-1.5 text-body">
+                <Line label="Setup steps done" value={`${p.setup_done} of ${p.setup_total}`} />
+                <Line label="First run" value={p.first_run_at ? `${new Date(p.first_run_at).toLocaleString()} · ${p.first_run_status ?? ""}` : "not yet"} />
+                <Line label="Companies found" value={p.candidates} />
+                <Line label="Leads" value={p.leads} />
+                <Line label="Emails waiting in Emails ready" value={p.in_review} />
+                <Line label="Emails approved" value={p.approved} />
+                <Line label="Last active" value={p.last_active ? new Date(p.last_active).toLocaleString() : "never"} />
+                <Line label="AI credits left" value={p.credits_remaining_milli == null ? "No limit" : credits(p.credits_remaining_milli)} />
+              </dl>
+              <div className="space-y-2">
+                <p className="text-small font-medium">Suggested next message</p>
+                <div role="group" aria-label="Which message" className="flex flex-wrap gap-1">
+                  {(Object.keys(MESSAGES) as Stage[]).map((s) => (
+                    <Button key={s} size="sm" variant={s === stage ? "primary" : "ghost"} aria-pressed={s === stage} onClick={() => { setChosen(s); setCopied(false); }}>
+                      {MESSAGES[s][0]}
+                    </Button>
+                  ))}
+                </div>
+                <Textarea readOnly rows={4} value={text} aria-label="Message to send" className="w-full" />
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(text);
+                      setCopied(true);
+                    }}
+                  >
+                    Copy message
+                  </Button>
+                  {copied && <span role="status" className="text-small text-muted">Copied. Send it yourself on WhatsApp.</span>}
+                </div>
+              </div>
+            </div>
+          );
+        }}
+      </QueryState>
+    </Card>
   );
 }
 
