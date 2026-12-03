@@ -417,7 +417,7 @@ function AutoDiscoveryLine() {
   );
 }
 
-const SOURCE_LABEL: Record<string, string> = { yc_directory: "YC directory", techeu: "Tech.eu", companies_house: "Companies House", exa: "Exa", articles: "Web lists" };
+const SOURCE_LABEL: Record<string, string> = { yc_directory: "YC directory", techeu: "Tech.eu", hn_hiring: "HN Who is hiring", hiring_boards: "Company job boards", companies_house: "Companies House", exa: "Exa", articles: "Web lists" };
 
 /** The start-run slide-over: what to run, how many companies to find (1–50, as the API takes),
  * the sources the brief will use (chosen by the engine, shown read-only), and the one switch the

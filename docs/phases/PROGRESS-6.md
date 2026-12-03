@@ -275,10 +275,13 @@ A first customer's 12 leads failed at the copy step with "the sender profile nee
 
 **S6 outcomes (branch `phase-6/seeker-outcomes`, migration 0049, decision 56):** what came of each company, recorded by the person; with it a weekly staff reminder of a suspended customer nobody is left in (`NoticeService._nobody_left`), and browser tests split by measured time.
 
+**S7 hiring sources (branch `phase-6/hiring-sources`, no migration, decision 57):** for job seekers only, discovery also asks this month's Hacker News "Who is hiring?" thread and a curated list of public job boards ([R-72](../technical/tech-debt-and-risks.md)). No Indian index: the access check found none whose terms allow it.
+
 **Left**
 - The richer page, open roles and several accounts have only run with fake vendors.
 - The gate: ten live notes, a draft in a real mailbox, its page opened from the draft.
-- MCP answers in job-seeker words, and setting an outcome from a chat app; S7 more hiring sources and an Indian index.
+- MCP answers in job-seeker words, and setting an outcome from a chat app.
+- The DPIIT list's licence (Dataful), if India needs more than the current sources; the board list re-checked every few months.
 - Page not viewed in Safari, Firefox, Windows or Android, nor by a screen reader.
 
 ## web3 redesign (2026-11-17, branch `phase-6/web3-redesign`)

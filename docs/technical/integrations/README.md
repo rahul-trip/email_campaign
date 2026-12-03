@@ -18,6 +18,8 @@ Every outside system Outbound depends on: what it is for, how it is reached, wha
 | Exa | Company search and lookalikes for discovery | `LeadSource` | — | `EXA_API_KEY` (optional) | `find` (30 days) | Not live-checked | [exa](exa.md) |
 | Y Combinator directory | Start-up directory for discovery (public yc-oss mirror) | `LeadSource` | — (always on) | none | the directory in memory for a day; `find` (30 days) | Not yet | [yc-directory](yc-directory.md) |
 | Tech.eu Funding Explorer | European start-up index for discovery (recent funding rounds, CC BY 4.0) | `LeadSource` | — (always on; Europe briefs) | none | `find` (30 days) | Not yet | [techeu](techeu.md) |
+| Hacker News "Who is hiring?" | Hiring source for job seekers (this month's thread) | `LeadSource` | — (always on; job seekers) | none | `find` (1 day) | Thread read 2026-12-04 | [hn-hiring](hn-hiring.md) |
+| Company job boards | Hiring source for job seekers (a curated list of public boards) | `LeadSource` | — (always on; job seekers) | none | `find` (6 hours) | Each board checked when added | [hiring-boards](hiring-boards.md) |
 | GitHub | A job seeker's public account facts | `CodeHost` | — (always on) | `GITHUB_TOKEN` (optional) | `profile` | Works (2026-12-03) | [github](github.md) |
 | Job boards (Ashby, Greenhouse, Lever) | A company's open roles, for job seekers | `JobBoard` | — (always on) | none | `postings` (6 hours) | The three feeds answer (2026-12-03); not yet through the engine | [job-boards](job-boards.md) |
 | Hunter | Finder and verifier | `EmailFinder`, `EmailVerifier` | `hunter` | `HUNTER_API_KEY` | `find`, `verify` (90 days) | Verifier works | [hunter](hunter.md) |

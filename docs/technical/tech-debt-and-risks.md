@@ -353,6 +353,13 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 
 ## Closed entries
 
+
+### R-72 · P3 · Vendors: no Indian company index, and the hiring sources rest on public feeds without written terms — open
+
+- **What:** (1) **India:** an access check (2026-12-04) found no Indian source to build: Entrackr and Inc42 forbid automated collection and commercial reuse; Cutshort, Wellfound and Naukri forbid scraping and offer no jobs feed; Startup India publishes only counts (a third party, Dataful, sells a per-company DPIIT list with websites, licence unconfirmed); YourStory, Instahyre and Foundit terms could not be read. India rests on the Y Combinator directory, Exa, the curated job boards and web lists read by a model. (2) **Hacker News:** the Algolia API states only a rate limit; most posts are US roles, so an India brief finds few. (3) **Job boards:** Greenhouse, Lever and Ashby publish no terms on reuse of their public feeds (Lever's README expects third parties to read them); the list is curated by hand and goes stale.
+- **Next:** ask Dataful (or DPIIT) about the DPIIT list's licence; re-check the board list every few months (`scripts/check_hiring_boards.py`).
+- **Read:** `outbound/providers/adapters/hn_hiring.py`, `outbound/providers/adapters/hiring_boards.py`, `outbound/providers/data/hiring_boards.json`.
+- **Links:** [HN "Who is hiring?"](integrations/hn-hiring.md), [company job boards](integrations/hiring-boards.md), decision 57 in [PLAN](../PLAN.md).
 ### R-66 · P2 · Logs: tracebacks held local variables, and expected failures were logged as errors — closed 2026-12-03
 
 - **Was:** in production (JSON logs) structlog's `dict_tracebacks` wrote every frame's local variables, so a traceback could hold a lead, a person's name or an email's text; the redaction masks addresses and secret-named fields, not names. And every failed stage was an ERROR with a traceback, even for a blank legal name in the sender profile.

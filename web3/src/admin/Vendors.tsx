@@ -213,6 +213,8 @@ const FREE_NAMES: Record<string, string> = {
   job_boards: "Job boards (open roles)",
   yc_directory: "Y Combinator directory",
   techeu: "Tech.eu",
+  hn_hiring: "HN Who is hiring",
+  hiring_boards: "Company job boards",
   directory: "Our lead directory",
 };
 

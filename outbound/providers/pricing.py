@@ -43,6 +43,8 @@ DEFAULT_PRICES: dict[str, int | None] = {
     "companies_house:lookup": 0,  # free, rate-limited
     "yc_directory:find": 0,  # the public yc-oss mirror: free, filtered locally
     "techeu:find": 0,  # Tech.eu Funding Explorer: free, no key, rate-limited per IP
+    "hn_hiring:find": 0,  # the public Algolia HN API: free, no key
+    "hiring_boards:find": 0,  # public Ashby, Greenhouse and Lever feeds: free, no key
     "github:profile": 0,  # the public REST API: free, rate-limited (an optional token raises it)
     "job_boards:postings": 0,  # Ashby, Greenhouse and Lever public feeds: free, no key
     "companies_house:find": 0,  # advanced search: free, rate-limited

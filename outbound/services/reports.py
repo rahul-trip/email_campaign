@@ -11,6 +11,7 @@ from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.brief import Brief, CompanyType
 from outbound.domain.discovery import (
     CH,
+    SEEKER_SOURCES,
     SOURCE_ORDER,
     STARTUP_SOURCES,
     TECHEU,
@@ -312,6 +313,8 @@ class ReportService:
             for name in order
         ]
         for name in SOURCE_ORDER:
+            if name in SEEKER_SOURCES and kind is not WorkspaceKind.JOB_SEEKER:
+                continue  # a seller's plan never mentions them
             if name not in order:
                 why = (
                     "only for a brief whose regions include Europe or a European country"
@@ -321,6 +324,8 @@ class ReportService:
                     if name in STARTUP_SOURCES
                     else "only for a UK brief with industry (SIC) codes"
                     if name == CH
+                    else "only for a job seeker's search for companies that are hiring"
+                    if name in SEEKER_SOURCES
                     else "not suited to this brief"
                 )
                 planned.append(PlannedSource(name, False, why, 0.0, yields.get(name)))

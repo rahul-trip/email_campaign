@@ -25,7 +25,7 @@
 | S5b | A company's open roles from its public job board; shown on the company, in Notes ready and as a filter; used for the fit and the note | `domain/job_boards.py`, `domain/job_roles.py`, `services/open_roles.py`, `web3/src/components/OpenRoles.tsx` |
 | S5c | Several GitHub accounts and websites, and other documents, with the two-of-four rule counted by kind; a redesigned page the person can edit for each company | `services/candidate.py`, `domain/proof_page.py`, `api/proof_html.py` |
 | S6 | An outcome for each company: replied, interview, not hiring in my country, no; a filter and a count in Reports (chat apps later) | `db/repositories/outcomes_lead.py`, `web3/src/components/LeadOutcome.tsx` |
-| S7, after the first release | Hacker News "Who is hiring", public job boards, and an Indian index once its access and terms are checked | `providers/registry.py` |
+| S7 | Hacker News "Who is hiring" and a curated list of public job boards as hiring sources for job seekers. No Indian index: none checked offers a feed its terms let us read (decision 57) | `providers/adapters/hn_hiring.py`, `providers/adapters/hiring_boards.py`, `providers/data/hiring_boards.json` |
 
 ## Also changed on the way
 

@@ -38,7 +38,15 @@ BY_CODE: dict[str, Vendor] = {v.code: v for v in VENDORS}
 # Services that cost nothing and have no key an admin manages here. Their names are on the cost
 # ledger, but they are never the language model's: a call of theirs is not the model's refusal
 # or spend. ("github" may carry an optional token from the environment, ``GITHUB_TOKEN``.)
-FREE_SERVICES: tuple[str, ...] = ("github", "job_boards", "yc_directory", "techeu", "directory")
+FREE_SERVICES: tuple[str, ...] = (
+    "github",
+    "job_boards",
+    "yc_directory",
+    "techeu",
+    "hn_hiring",
+    "hiring_boards",
+    "directory",
+)
 
 # How many keys one "Add keys" request may carry. A vendor may have any number of live keys
 # (each call uses one at random, ``providers/keypool.py``); this only bounds one request.

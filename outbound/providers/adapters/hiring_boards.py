@@ -1,0 +1,212 @@
+"""A curated list of companies' public job boards (Greenhouse, Lever, Ashby), read for open roles.
+
+The list is ``providers/data/hiring_boards.json`` (kept by hand, checked by
+``scripts/check_hiring_boards.py``): each row names a company, its website and the board it
+uses, with the places it hires in. A search picks the rows that suit the query's regions
+(a remote row suits any), ranks them by the query's words in their name and tags, reads at most
+``MAX_BOARDS`` boards through ``JobBoards`` (public feeds, fixed hosts, no key, no charge) and
+keeps the companies with an open engineering role or one that names a query word. A board that
+fails is skipped; the search goes on.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+import httpx
+
+from outbound.domain.discovery import HIRING_BOARDS
+from outbound.domain.job_boards import BoardRef, valid_name
+from outbound.logging import get_logger
+from outbound.providers.adapters.hn_hiring import suits_regions
+from outbound.providers.adapters.jobboards import JobBoards
+from outbound.providers.adapters.yc_directory import _stems, _terms, _word
+from outbound.providers.errors import ProviderError
+from outbound.providers.ports import CompanyMention, JobPosting, SourceQuery
+
+log = get_logger(__name__)
+
+DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "hiring_boards.json"
+MAX_BOARDS = 12  # boards read per search
+MAX_TITLES = 3
+ENGINEERING_WORDS = (
+    "engineer", "developer", "sre", "devops", "data", "ml", "backend", "frontend", "full stack",
+    "fullstack", "platform", "mobile", "security",
+)  # fmt: skip
+_DOMAIN = re.compile(r"^[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+$")
+
+
+class _Boards(Protocol):
+    def postings(self, board: BoardRef) -> list[JobPosting]: ...
+
+
+@dataclass(frozen=True)
+class Board:
+    name: str
+    domain: str
+    ref: BoardRef
+    regions: tuple[str, ...] = ()
+    remote: bool = False
+    tags: tuple[str, ...] = ()
+
+
+def _strings(value: Any, where: str) -> tuple[str, ...]:
+    if not isinstance(value, list) or not all(isinstance(v, str) and v.strip() for v in value):
+        raise ValueError(f"{where} must be a list of non-empty strings")
+    return tuple(v.strip() for v in value)
+
+
+def load_boards(path: Path = DATA_FILE) -> list[Board]:
+    """The list, every row checked; a bad row is an error that names it (a list is edited by
+    hand, so a typo must be found at once, not skipped)."""
+    rows = json.loads(path.read_text())
+    if not isinstance(rows, list):
+        raise ValueError("the hiring boards file must hold a list")
+    boards: list[Board] = []
+    for n, row in enumerate(rows):
+        where = f"hiring boards row {n}"
+        if not isinstance(row, dict):
+            raise ValueError(f"{where} is not an object")
+        name, domain, board = row.get("name"), row.get("domain"), row.get("board")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"{where} has no name")
+        where = f"hiring boards row {n} ({name})"
+        if not isinstance(domain, str) or not _DOMAIN.match(domain.strip().lower()):
+            raise ValueError(f"{where} has no valid domain")
+        if not isinstance(board, str) or not valid_name(board):
+            raise ValueError(f"{where} has no valid board name")
+        eu = row.get("eu", False)
+        if not isinstance(eu, bool):
+            raise ValueError(f"{where}: eu must be true or false")
+        if not isinstance(row.get("vendor"), str):
+            raise ValueError(f"{where} has no vendor")
+        ref = BoardRef.from_json({"vendor": row.get("vendor"), "name": board, "eu": eu})
+        if ref is None:
+            raise ValueError(f"{where} has an unknown vendor (or region) for its board")
+        remote = row.get("remote", False)
+        if not isinstance(remote, bool):
+            raise ValueError(f"{where}: remote must be true or false")
+        boards.append(
+            Board(
+                name.strip(),
+                domain.strip().lower(),
+                ref,
+                _strings(row.get("regions", []), f"{where}: regions"),
+                remote,
+                _strings(row.get("tags", []), f"{where}: tags"),
+            )
+        )
+    return boards
+
+
+class HiringBoards:
+    name = HIRING_BOARDS
+
+    def __init__(
+        self,
+        *,
+        client: httpx.Client | None = None,
+        boards: _Boards | None = None,
+        path: Path = DATA_FILE,
+    ) -> None:
+        self._boards = boards or JobBoards(client=client)
+        self._list = load_boards(path)
+
+    def find(self, query: SourceQuery, *, limit: int) -> list[CompanyMention]:
+        terms = _terms(query.keywords)
+        skip = {d.lower() for d in query.exclude_domains}
+        candidates: list[tuple[int, int, int, Board]] = []
+        for order, board in enumerate(self._list):
+            if board.domain in skip:
+                continue
+            named = bool(query.regions) and suits_regions(query.regions, " ".join(board.regions))
+            if query.regions and not (board.remote or named):
+                continue
+            stems = _stems(f"{board.name} {' '.join(board.tags)}")
+            # keyword hits first, then rows that name the region before rows that only suit by
+            # being remote, then the file's order
+            candidates.append((-sum(t in stems for t in terms), 0 if named else 1, order, board))
+        candidates.sort(key=lambda item: item[:3])
+        counted: list[tuple[int, int, CompanyMention]] = []
+        for rank, (*_, board) in enumerate(candidates[:MAX_BOARDS]):
+            try:
+                postings = self._boards.postings(board.ref)
+            except ProviderError as error:
+                log.warning(
+                    "hiring_board_failed",
+                    board=board.ref.name,
+                    vendor=board.ref.vendor,
+                    reason=str(error)[:200],
+                )
+                continue
+            titles = [p.title for p in postings if _counts(p, terms, query.regions)]
+            titles.sort(key=lambda t: _example_rank(t, terms))  # stable: the feed's order last
+            if titles:
+                counted.append((-len(titles), rank, _mention(board, titles)))
+        counted.sort(key=lambda item: item[:2])  # most roles first, then the rank
+        return [mention for *_, mention in counted[:limit]]
+
+
+NOT_ENGINEERING = re.compile(
+    r"\b(?:sales|solutions?|support|customer|pre-?sales|field|it|success)\s+engineer",
+    re.IGNORECASE,
+)
+
+
+# Not engineering roles unless a word of the query is in the title.
+NOT_ENGINEERING_UNLESS_ASKED = re.compile(
+    r"\b(?:consultants?|graduate\s+programs?|graduate\s+programmes?|interns?|internships?"
+    r"|recruiters?)\b",
+    re.IGNORECASE,
+)
+SENIOR = re.compile(
+    r"\b(?:manager|director|head|vp|vice\s+president|lead)\b|\bheads?\s+of\b", re.IGNORECASE
+)
+
+
+def _example_rank(title: str, terms: Sequence[str]) -> tuple[bool, bool]:
+    """Titles that name a query word first, then individual contributors before managers."""
+    stems = _stems(title)
+    return (not any(t in stems for t in terms), bool(SENIOR.search(title)))
+
+
+def _wanted(title: str, terms: Sequence[str]) -> bool:
+    if NOT_ENGINEERING.search(title):
+        return False
+    if NOT_ENGINEERING_UNLESS_ASKED.search(title) and not any(t in _stems(title) for t in terms):
+        return False
+    low = title.lower()
+    if any(_word(w, low) for w in ENGINEERING_WORDS):
+        return True
+    stems = _stems(title)
+    return any(t in stems for t in terms)
+
+
+def _counts(posting: JobPosting, terms: Sequence[str], regions: Sequence[str]) -> bool:
+    """An engineering (or keyword) role whose place suits the regions: a remote role counts
+    when its place names a region, or says worldwide, global or anywhere."""
+    if not _wanted(posting.title, terms):
+        return False
+    if not regions:
+        return True
+    place = f"{posting.place} remote" if posting.remote == "yes" else posting.place
+    return suits_regions(regions, place, remote_anywhere=True)
+
+
+def _mention(board: Board, titles: list[str]) -> CompanyMention:
+    shown = "; ".join(titles[:MAX_TITLES])
+    ref = board.ref
+    return CompanyMention(
+        name=board.name,
+        domain=board.domain,
+        tags=board.tags[:10],
+        country=board.regions[0] if board.regions else "",
+        source=HIRING_BOARDS,
+        source_url=f"https://{ref.page_host}/{ref.name}",
+        evidence=f"{len(titles)} open engineering roles on their job board, e.g. {shown}",
+    )

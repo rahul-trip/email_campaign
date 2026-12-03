@@ -343,7 +343,15 @@ def test_free_services_are_never_the_language_models_refusals_or_spend(
     assert notices.run()["staff"] == 0 and not outbox.sent
     # ... and their calls and failures are listed on their own
     free = {f["name"]: f for f in listing["free_services"]}
-    assert set(free) == {"github", "job_boards", "yc_directory", "techeu", "directory"}
+    assert set(free) == {
+        "github",
+        "job_boards",
+        "yc_directory",
+        "techeu",
+        "hn_hiring",
+        "hiring_boards",
+        "directory",
+    }
     assert free["job_boards"]["calls_24h"] == 4 and free["job_boards"]["errors_24h"] == 4
     assert free["github"] == {"name": "github", "calls_24h": 0, "errors_24h": 0}
 
