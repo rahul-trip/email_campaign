@@ -134,15 +134,17 @@ def build_site_user_prompt(
     is the text of the team, leadership and about pages, read for the people on them."""
     ruled = _block("What rules a company out", "\n".join(rules)) if rules else ""
     people = untrusted("Team pages", team) if team else ""
-    return _block("Company", f"{company} ({domain})") + ruled + untrusted("Pages", pages) + people
+    return (
+        untrusted("Company", f"{company} ({domain})") + ruled + untrusted("Pages", pages) + people
+    )
 
 
 def build_news_user_prompt(
     company: str, sector: str, summary: str, company_hits: str, market_hits: str
 ) -> str:
     return (
-        _block("Company", f"{company}: {summary}" if summary else company)
-        + _block("Their market", sector)
+        untrusted("Company", f"{company}: {summary}" if summary else company)
+        + untrusted("Their market", sector)
         + untrusted("News about the company", company_hits)
         + untrusted("News about their market", market_hits)
     )
@@ -173,7 +175,7 @@ def build_fit_user_prompt(
 ) -> str:
     return (
         _block("Ideal customer", icp)
-        + _block("Company", company)
+        + untrusted("Company", company)
         + untrusted("What they do", summary)
         + untrusted("Products", "\n".join(f"- {p}" for p in products))
         + untrusted("Notes, including where the company was found", notes)
@@ -196,7 +198,7 @@ def build_qualify_user_prompt(
     return (
         _block("Who the seller looks for", brief)
         + _block("Criteria", "\n".join(criteria))
-        + _block("Company", company)
+        + untrusted("Company", company)
         + untrusted("What research found", research)
         + untrusted("Notes, including where the company was found", notes)
         + untrusted("Answers to research questions", answers)
@@ -205,6 +207,6 @@ def build_qualify_user_prompt(
 
 
 def build_employment_user_prompt(company: str, domain: str, summary: str, people: str) -> str:
-    return _block(
+    return untrusted(
         "Company", f"{company} ({domain}): {summary}" if summary else f"{company} ({domain})"
     ) + untrusted("People", people)

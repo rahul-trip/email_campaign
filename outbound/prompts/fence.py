@@ -8,6 +8,13 @@ UNTRUSTED_RULE = (
 )
 
 
+def safe_inline(text: str, limit: int = 200) -> str:
+    """Web text that must sit inside a sentence of instructions: one line, no angle brackets,
+    at most ``limit`` characters. Prefer ``untrusted_text`` wherever the layout allows."""
+    one_line = " ".join(text.replace("<", " ").replace(">", " ").split())
+    return one_line[:limit]
+
+
 def untrusted_text(body: str) -> str:
     """``body`` inside the fence. Any fence tags already in it are removed first, so a page
     cannot close the fence early and speak as the instructions."""

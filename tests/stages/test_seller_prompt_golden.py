@@ -146,7 +146,9 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-# Taken from the code at commit 5500797 (before 6j S3).
+# Taken from the code at commit 5500797 (before 6j S3). The user prompts that fence web text
+# (company, domain, summary, sector, people found) were re-taken after that fence was added;
+# only the fence lines moved.
 GOLDEN: dict[str, str] = {
     "brief.SYSTEM_PROMPT": ("512af372adc9e981d8f36443fe2ccdd4fa86afe6ce2b19c16f689c4beef2ee85"),
     "brief.UNTRUSTED_RULE": ("a4f8885365b22dcfebc86b171d555296e2a06f174aa7b4d89744d6132aa57e8f"),
@@ -168,10 +170,10 @@ GOLDEN: dict[str, str] = {
         "6a72a4e6eea94e60d840c83cfe89331139c09c374f679acf5ff1d9e4322c85e3"
     ),
     "copy.build_actor_user_prompt": (
-        "a64bca3c947c266ec344f7aa316dd282ba9e6a2fededd2b49b7d07e3426f44f0"
+        "8671e639b2c0e616f8b1eb2581be2325ae3060cbf6933164b0e1256d33d2414b"
     ),
     "copy.build_critic_user_prompt": (
-        "40a420d900e1b921ed35eeb4ed7324fd5a1b41a01eb484f15a3d791a407704e3"
+        "2f1c87b65f58029ffa61182b4edf7f02bf88364e872cef0d528ae7bfe3000da7"
     ),
     "copy.build_revise_user_prompt": (
         "fd8f1f1d6c0755bfb68ebf9f5c6efb4d319637b71ac370ec6391120f20f4bad0"
@@ -206,7 +208,7 @@ GOLDEN: dict[str, str] = {
     ),
     "linkedin.UNTRUSTED_RULE": ("a4f8885365b22dcfebc86b171d555296e2a06f174aa7b4d89744d6132aa57e8f"),
     "linkedin.build_linkedin_user_prompt": (
-        "83a3ae98dcb95cf601b763f3fdd14151f94a42c360e613a9aa349cbc79b1c7d0"
+        "1db922b8a6097085bc1194df5c1c2da145af78401ffbdbaab0b19c865060822b"
     ),
     "linkedin.feedback_for": ("4e11985d599fbbf978c25d40a56777b17b1f399b68a59ed9c1971fa2e35cc281"),
     "research.EMPLOYMENT_SYSTEM_PROMPT": (
@@ -231,22 +233,22 @@ GOLDEN: dict[str, str] = {
     "research._GROUNDED": ("78c2934df5a12991b687e43f0044d15d023ee66dea619dacf1419b7ab6798713"),
     "research._JSON_ONLY": ("054208bdc0f394b23683d7014bd69691369366d7c279fdc95c67aedfd8e24e2b"),
     "research.build_employment_user_prompt": (
-        "d078cebfc89c71fbb93dd884f31e90d104d670049b3146de089588a3922a8ffb"
+        "247fa7207375c0dfbd23b39e861b8712de029e8139924f0b0b28899ef61e76f3"
     ),
     "research.build_fit_user_prompt": (
-        "28359ea307cec7739bc47b8ac3f66498c301ce57ba583235b204b1037c57016e"
+        "e3fc1c3a941bd7c77dfddecc4b65554bbd2f2bf560a055a106f2792086e6ee59"
     ),
     "research.build_news_signals_user_prompt": (
-        "84eb6863569ab60e5853572ad733447c10449d4bc1b49b2c1cde5c76509ca428"
+        "4d18421154cdb906a52821607db3a80308fc54ed65b465dd637adf891bfc23d4"
     ),
     "research.build_news_user_prompt": (
-        "4e9271e9925293989c85b594bc8e3acae757473725d7af673057afd540560a20"
+        "beff73f1119b97c1fe4992e01d98242c97c1a1bd9accc2ed633bfbbb54487d9f"
     ),
     "research.build_qualify_user_prompt": (
-        "ba824cc0a76ecd340fc2e26fc5bd1bf0981f461ed300e6c25d10daa82d34a2a9"
+        "0f87d0577904dd7625208ca4bcb813ec26105c495761551d90718fe6ee0c6058"
     ),
     "research.build_site_user_prompt": (
-        "1ee943537fe23c7911913c40d58590c48e004076cfe6ef8194a0f27254d264a7"
+        "2647b4c4b7d9bb61306eb054e27b4c1c2365dfe8120475aec86b16633f1764fe"
     ),
     "setup.CAMPAIGN_SYSTEM_PROMPT": (
         "9dc22cecbba95ffb89520c1b5335a022e568269f26e307bddce374d467cb3d7a"

@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from outbound.domain.brief import Brief
-from outbound.prompts.fence import UNTRUSTED_RULE, untrusted_text
+from outbound.prompts.fence import UNTRUSTED_RULE, safe_inline, untrusted_text
 
 SYSTEM_PROMPT = f"""\
 You plan web searches that find companies a salesperson should write to. You are given the
@@ -102,7 +102,7 @@ def user_prompt(brief: Brief, used: Sequence[str], count: int) -> str:
 
 
 def extract_user_prompt(url: str, text: str) -> str:
-    return f"The page ({url}):\n{untrusted_text(text)}"
+    return f"The page ({safe_inline(url)}):\n{untrusted_text(text)}"
 
 
 def screen_user_prompt(brief: Brief, companies: Sequence[tuple[str, str, str, str]]) -> str:

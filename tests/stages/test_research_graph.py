@@ -315,8 +315,8 @@ def test_web_text_is_fenced_as_untrusted_in_every_prompt() -> None:
         prompt = llm.users[role]
         assert "<untrusted>" in prompt, role
         assert prompt.count("</untrusted>") == prompt.count("<untrusted>"), role
-    # Two fences, the pages and the team pages: the page could not close one early.
-    assert llm.users["site"].count("</untrusted>") == 2
+    # Three fences, the company, the pages and the team pages: the page could not close one early.
+    assert llm.users["site"].count("</untrusted>") == 3
 
 
 def test_a_german_company_never_reaches_companies_house() -> None:
