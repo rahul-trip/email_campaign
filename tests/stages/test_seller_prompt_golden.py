@@ -1,0 +1,273 @@
+"""Golden guard: a seller's prompts are byte-identical to what they were before job seekers
+(phase 6j, commit 5500797). Each hash is the SHA-256 of one prompt constant, or of a user-prompt
+builder's output for fixed inputs. This file imports only ``outbound``, so the sample builder can
+also be run against an older copy of the code to take the hashes."""
+
+from __future__ import annotations
+
+import hashlib
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from outbound.domain.brief import Brief
+from outbound.prompts import brief as p_brief
+from outbound.prompts import copy as p_copy
+from outbound.prompts import discovery as p_discovery
+from outbound.prompts import linkedin as p_linkedin
+from outbound.prompts import research as p_research
+from outbound.prompts import setup as p_setup
+
+MESSAGE = "A seller prompt changed. If that was intended, update the hash here."
+
+SENDER = {
+    "company_name": "Quantra",
+    "narrative": "We forecast renewable output.",
+    "value_propositions": ["Cuts forecast error 20-35%"],
+    "case_studies": ["Halved imbalance cost for a UK trader"],
+    "technologies": ["Python"],
+    "target_verticals": ["utilities"],
+    "industry": "energy software",
+    "mission": "Cheaper clean power",
+    "geographic_focus": "UK, Germany",
+    "signature_name": "Sam Lee",
+    "outreach_goal": "a short call",
+    "style_examples": ["Hi Jo, quick one."],
+}
+RESEARCH: dict[str, Any] = {
+    "summary": "Solar fleet operator",
+    "news_items": [
+        {
+            "date": "2026-10-10",
+            "headline": "Acme wins Leeds grid contract",
+            "detail": "A three-year deal.",
+            "matters": "More sites",
+            "url": "https://news.example.com/acme",
+        }
+    ],
+    "triggers": [{"headline": "Grid rules change", "url": "https://x.example/rules"}],
+    "products": ["Forecaster"],
+    "news": ["Opened a Leeds office"],
+    "hooks": ["Their Leeds office"],
+    "hiring": "Two data scientists",
+}
+CAMPAIGN = SimpleNamespace(
+    icp_description="Utilities that need forecasts",
+    target_titles=("CTO", "VP Engineering"),
+    research_questions=("Do they trade power?",),
+)
+BRIEF = Brief.from_json(
+    {
+        "summary": "Grid operators",
+        "company_type": "startup",
+        "keywords": ["grid forecasting"],
+        "segments": ["utilities"],
+        "regions": ["UK"],
+        "must_haves": [{"text": "operates on the grid", "weight": 3}],
+        "disqualifiers": ["sells forecasting software"],
+        "buying_signals": ["new grid project"],
+        "source_hints": ["association member lists"],
+    }
+)
+COMPANIES = [("Gridcast", "gridcast.io", "Grid software", "YC W22"), ("Acme", "", "", "")]
+
+
+def samples() -> dict[str, str]:
+    """Every seller prompt constant and each seller builder's output for fixed inputs."""
+    out: dict[str, str] = {}
+    for label, module in (
+        ("brief", p_brief),
+        ("discovery", p_discovery),
+        ("research", p_research),
+        ("copy", p_copy),
+        ("linkedin", p_linkedin),
+        ("setup", p_setup),
+    ):
+        for name in sorted(vars(module)):
+            value = getattr(module, name)
+            if name.isupper() and isinstance(value, str) and name != "SEEKER_PROFILE_SYSTEM_PROMPT":
+                out[f"{label}.{name}"] = value
+    out["copy.actor_system_prompt(120,200)"] = p_copy.actor_system_prompt(120, 200)
+    out["copy.actor_system_prompt(50,125)"] = p_copy.actor_system_prompt(50, 125)
+    out["brief.user_prompt"] = p_brief.user_prompt(CAMPAIGN, SENDER)  # type: ignore[arg-type]
+    out["discovery.brief_text"] = p_discovery.brief_text(BRIEF)
+    out["discovery.user_prompt"] = p_discovery.user_prompt(BRIEF, ["grid start-ups"], 3)
+    out["discovery.extract_user_prompt"] = p_discovery.extract_user_prompt(
+        "https://x.example/list", "Gridcast builds grid software."
+    )
+    out["discovery.screen_user_prompt"] = p_discovery.screen_user_prompt(BRIEF, COMPANIES)
+    out["discovery.website_user_prompt"] = p_discovery.website_user_prompt(
+        "Acme", "grid firm", [("acme.com", "Acme", "We build things")]
+    )
+    out["research.build_site_user_prompt"] = p_research.build_site_user_prompt(
+        "Acme", "acme.com", "page text", ["D1. sells forecasting"], team="team text"
+    )
+    out["research.build_news_user_prompt"] = p_research.build_news_user_prompt(
+        "Acme", "grid", "summary", "company hits", "market hits"
+    )
+    out["research.build_news_signals_user_prompt"] = p_research.build_news_signals_user_prompt(
+        company="Acme", sector="grid", summary="s", company_hits="c", market_hits="m",
+        questions=["Do they trade?"], pages="pages", search_snippets="snips",
+    )  # fmt: skip
+    out["research.build_fit_user_prompt"] = p_research.build_fit_user_prompt(
+        "Utilities", "Acme", "does grid", ["Forecaster"], "notes", "answers"
+    )
+    out["research.build_qualify_user_prompt"] = p_research.build_qualify_user_prompt(
+        brief="Grid", criteria=["M1. grid (counts 3)"], company="Acme", research="r",
+        notes="n", answers="a", pages="p",
+    )  # fmt: skip
+    out["research.build_employment_user_prompt"] = p_research.build_employment_user_prompt(
+        "Acme", "acme.com", "summary", "Jane Doe, CTO"
+    )
+    out["copy.research_notes"] = p_copy.research_notes(RESEARCH)
+    out["copy.build_actor_user_prompt"] = p_copy.build_actor_user_prompt(
+        sender=SENDER, recipient="Jane", title="CTO", company="Acme", research=RESEARCH,
+        answers={"Do they trade?": "Yes"}, notes="met at expo",
+        examples=[("generated", "sent")], feedback="too long", previous="old draft",
+    )  # fmt: skip
+    out["copy.build_critic_user_prompt"] = p_copy.build_critic_user_prompt(
+        "Acme", SENDER, RESEARCH, "the body", "https://news.example.com/acme", "notes"
+    )
+    out["copy.build_revise_user_prompt"] = p_copy.build_revise_user_prompt(
+        email="Hi Jane", instructions="shorter", research=RESEARCH, sender=SENDER
+    )
+    out["linkedin.build_linkedin_user_prompt"] = p_linkedin.build_linkedin_user_prompt(
+        sender=SENDER, recipients=[("Jane", "CTO"), ("Al", "")], company="Acme",
+        research=RESEARCH, notes="n", rewrites={2: ("note", "message", "fix")},
+    )  # fmt: skip
+    out["linkedin.feedback_for"] = p_linkedin.feedback_for(["a", "b"])
+    out["setup.profile_user_prompt"] = p_setup.profile_user_prompt("acme.com", {"u": "text"})
+    out["setup.campaign_user_prompt"] = p_setup.campaign_user_prompt(SENDER)
+    return out
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+# Taken from the code at commit 5500797 (before 6j S3).
+GOLDEN: dict[str, str] = {
+    "brief.SYSTEM_PROMPT": ("512af372adc9e981d8f36443fe2ccdd4fa86afe6ce2b19c16f689c4beef2ee85"),
+    "brief.UNTRUSTED_RULE": ("a4f8885365b22dcfebc86b171d555296e2a06f174aa7b4d89744d6132aa57e8f"),
+    "brief.user_prompt": ("9c4c7d40e09ef9fb0aa3b3843d7131d029e49e6d9bdc55d18a14cb235d2b9edf"),
+    "copy.CRITIC_SYSTEM_PROMPT": (
+        "ceaaba47c88c8eba0a485f32745c2229c675fca1cb551234a14e3ce7fe7dd8c1"
+    ),
+    "copy.REVISE_SYSTEM_PROMPT": (
+        "5475d1e7cec7fea0d8c3c6ac235d44383981988622ffdede09398c2c1e55b71b"
+    ),
+    "copy.STYLE_EXAMPLES_NOTE": (
+        "7d880b1865e24f6567511c521a176fd810f760d6162ad690e6b82630d297bd7a"
+    ),
+    "copy.UNTRUSTED_RULE": ("a4f8885365b22dcfebc86b171d555296e2a06f174aa7b4d89744d6132aa57e8f"),
+    "copy.actor_system_prompt(120,200)": (
+        "43cf78d11e8b6ed491303dfe1b731a8e607d369a863b77ac7954f41bff918945"
+    ),
+    "copy.actor_system_prompt(50,125)": (
+        "6a72a4e6eea94e60d840c83cfe89331139c09c374f679acf5ff1d9e4322c85e3"
+    ),
+    "copy.build_actor_user_prompt": (
+        "a64bca3c947c266ec344f7aa316dd282ba9e6a2fededd2b49b7d07e3426f44f0"
+    ),
+    "copy.build_critic_user_prompt": (
+        "40a420d900e1b921ed35eeb4ed7324fd5a1b41a01eb484f15a3d791a407704e3"
+    ),
+    "copy.build_revise_user_prompt": (
+        "fd8f1f1d6c0755bfb68ebf9f5c6efb4d319637b71ac370ec6391120f20f4bad0"
+    ),
+    "copy.research_notes": ("8cabb331efe5276ae7de84cc2e9d274b0dd99d02a7569fafab40f543b422e700"),
+    "discovery.EXTRACT_SYSTEM_PROMPT": (
+        "629b5507c125bbcff206ff4521d77ed851cabb7ea23f66cd4704f23e78c5b4d0"
+    ),
+    "discovery.SCREEN_SYSTEM_PROMPT": (
+        "13b4dd8ac92d7dc6839f02bda82659812ee5b378e3d7ac3040f00b6228b126b5"
+    ),
+    "discovery.SYSTEM_PROMPT": ("ebaf6c627460fdbe6aa73aab2fe2647f5abe29d3d5cf7a399517627030e0974d"),
+    "discovery.UNTRUSTED_RULE": (
+        "a4f8885365b22dcfebc86b171d555296e2a06f174aa7b4d89744d6132aa57e8f"
+    ),
+    "discovery.WEBSITE_SYSTEM_PROMPT": (
+        "bb9e1230b18752618e92e2f42420f890a7199dd828a4811fb0ef936e4dfc654d"
+    ),
+    "discovery.brief_text": ("ccf0b3582ee7286748cf9d35ecc25649963d478d5eaccdb94b77c9e6d790ce6a"),
+    "discovery.extract_user_prompt": (
+        "508e11d1231ba78d56f2f2ca483000506340a45ca06860f855d30cfde60db669"
+    ),
+    "discovery.screen_user_prompt": (
+        "b02859fded7dc19d6a35046136188196904af4e186afd1d159fef6e5e9081007"
+    ),
+    "discovery.user_prompt": ("7500e8e2b1f536d80d7e1e5a530f9f62f3890e8ccd7aa13642ceb732dc2d4dc3"),
+    "discovery.website_user_prompt": (
+        "47f125bb479cd30a049a7bd17e6f81abaa40bbaac1a2399e3dc8ff1ed1b44a91"
+    ),
+    "linkedin.LINKEDIN_SYSTEM_PROMPT": (
+        "f2adcbbdbd95eed3b2c3dbd5a86231ba6a39f97e192b152feacff75771909b58"
+    ),
+    "linkedin.UNTRUSTED_RULE": ("a4f8885365b22dcfebc86b171d555296e2a06f174aa7b4d89744d6132aa57e8f"),
+    "linkedin.build_linkedin_user_prompt": (
+        "83a3ae98dcb95cf601b763f3fdd14151f94a42c360e613a9aa349cbc79b1c7d0"
+    ),
+    "linkedin.feedback_for": ("4e11985d599fbbf978c25d40a56777b17b1f399b68a59ed9c1971fa2e35cc281"),
+    "research.EMPLOYMENT_SYSTEM_PROMPT": (
+        "4feabcfe764f2f85c02e105f7c8da6a07cf2a8d1c2ae5d79045967f5326ac454"
+    ),
+    "research.FIT_SYSTEM_PROMPT": (
+        "b37767ee16b34c5d4714db07aa588dd23e186c970ca7f810cfa4b6ba1efd1ac9"
+    ),
+    "research.NEWS_SIGNALS_SYSTEM_PROMPT": (
+        "2e4f0169daf286e8ec832210b3d55b4780d79e2ab2db649e17115481671fb766"
+    ),
+    "research.NEWS_SYSTEM_PROMPT": (
+        "e3433263b0e5efad2c017b55a130951dddafa85dae64bae41e41a892bda1165b"
+    ),
+    "research.QUALIFY_SYSTEM_PROMPT": (
+        "bae69a78aaf6b654cb63b8b764bc34bf39ba2c064c16cbdafdd0e102fa38d2ce"
+    ),
+    "research.SITE_SYSTEM_PROMPT": (
+        "9cdd2ea7677511ea48ddf8615912ea198e5f0416dae1783cc0466ffb685c12e1"
+    ),
+    "research.UNTRUSTED_RULE": ("a4f8885365b22dcfebc86b171d555296e2a06f174aa7b4d89744d6132aa57e8f"),
+    "research._GROUNDED": ("78c2934df5a12991b687e43f0044d15d023ee66dea619dacf1419b7ab6798713"),
+    "research._JSON_ONLY": ("054208bdc0f394b23683d7014bd69691369366d7c279fdc95c67aedfd8e24e2b"),
+    "research.build_employment_user_prompt": (
+        "d078cebfc89c71fbb93dd884f31e90d104d670049b3146de089588a3922a8ffb"
+    ),
+    "research.build_fit_user_prompt": (
+        "28359ea307cec7739bc47b8ac3f66498c301ce57ba583235b204b1037c57016e"
+    ),
+    "research.build_news_signals_user_prompt": (
+        "84eb6863569ab60e5853572ad733447c10449d4bc1b49b2c1cde5c76509ca428"
+    ),
+    "research.build_news_user_prompt": (
+        "4e9271e9925293989c85b594bc8e3acae757473725d7af673057afd540560a20"
+    ),
+    "research.build_qualify_user_prompt": (
+        "ba824cc0a76ecd340fc2e26fc5bd1bf0981f461ed300e6c25d10daa82d34a2a9"
+    ),
+    "research.build_site_user_prompt": (
+        "1ee943537fe23c7911913c40d58590c48e004076cfe6ef8194a0f27254d264a7"
+    ),
+    "setup.CAMPAIGN_SYSTEM_PROMPT": (
+        "9dc22cecbba95ffb89520c1b5335a022e568269f26e307bddce374d467cb3d7a"
+    ),
+    "setup.PROFILE_SYSTEM_PROMPT": (
+        "bde71119e28936bb968c9adc6a5c496d1cf97a0dd5ded5c34f38698058d2e8df"
+    ),
+    "setup.UNTRUSTED_RULE": ("a4f8885365b22dcfebc86b171d555296e2a06f174aa7b4d89744d6132aa57e8f"),
+    "setup.campaign_user_prompt": (
+        "146439dbaa1a8cb0760a11e25aaf530091d2f80eb14bbb2edb05f66f621e3d3d"
+    ),
+    "setup.profile_user_prompt": (
+        "cadf31c06ca8e2754e0817a0c2bf6cfe69e74a80805eb77ef02fd6de8a0e96ad"
+    ),
+}
+
+
+def test_the_golden_list_covers_exactly_the_samples() -> None:
+    assert sorted(GOLDEN) == sorted(samples()), "a prompt was added or removed: " + MESSAGE
+
+
+@pytest.mark.parametrize("name", sorted(GOLDEN))
+def test_a_seller_prompt_is_byte_identical_to_what_it_was(name: str) -> None:
+    assert digest(samples()[name]) == GOLDEN[name], f"{name}: {MESSAGE}"

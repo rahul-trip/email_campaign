@@ -105,7 +105,8 @@ class SourceYield:
 
 
 INDIA_CITIES = frozenset(
-    {"bengaluru", "bangalore", "hyderabad", "pune", "mumbai", "delhi", "chennai"}
+    {"bengaluru", "bangalore", "hyderabad", "pune", "mumbai", "delhi", "chennai", "new delhi",
+     "gurugram", "gurgaon", "noida", "kolkata", "ahmedabad", "delhi ncr"}
 )  # fmt: skip
 
 

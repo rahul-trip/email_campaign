@@ -112,7 +112,11 @@ class CopyStage:
         footer: str | None = None
         if ctx.workspace.settings.get("footer_enabled", True):
             footer = default_footer(sender, kind)
-            if decision.footer_template:
+            # A job seeker's footer is only the opt-out line unless the country rules are in
+            # force: a skipped decision still carries the country's template, never print it.
+            if decision.footer_template and not (
+                kind is WorkspaceKind.JOB_SEEKER and decision.skipped
+            ):
                 # A person has no company: their own name is the one that writes.
                 named = (
                     {**sender, "legal_name": sender.get("legal_name") or sender["signature_name"]}

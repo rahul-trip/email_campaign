@@ -381,7 +381,12 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             else ""
         )
         team = team if len(team) > MIN_TEAM_TEXT else ""
-        user = prompts.build_site_user_prompt(
+        site_builder = (
+            seeker_prompts.build_seeker_site_user_prompt
+            if inp.kind is WorkspaceKind.JOB_SEEKER
+            else prompts.build_site_user_prompt
+        )
+        user = site_builder(
             inp.company_name,
             inp.domain,
             _joined(state["page_text"], without=TEAM_HINTS if team else ()),
@@ -496,7 +501,11 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                     if seeker
                     else prompts.NEWS_SIGNALS_SYSTEM_PROMPT
                 ),
-                prompts.build_news_signals_user_prompt(
+                (
+                    seeker_prompts.build_seeker_news_signals_user_prompt
+                    if seeker
+                    else prompts.build_news_signals_user_prompt
+                )(
                     company=name,
                     sector=site.sector,
                     summary=site.summary,

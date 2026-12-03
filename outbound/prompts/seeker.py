@@ -33,7 +33,9 @@ _GROUNDED = (
 def _field(value: object, *, items: int = 10, chars: int = 1_500) -> str:
     if isinstance(value, list | tuple):
         return "; ".join(str(v) for v in value[:items])
-    return str(value or "")[:chars]
+    if value is None or value == "":  # 0 (a new graduate's years) is an answer, not a blank
+        return ""
+    return str(value)[:chars]
 
 
 # (label, key) of a job seeker's profile as the models read it.
@@ -243,6 +245,44 @@ def seeker_screen_user_prompt(brief: Brief, companies: Sequence[tuple[str, str, 
 
 
 # --------------------------------------------------------------------------- research
+
+
+def build_seeker_site_user_prompt(
+    company: str, domain: str, pages: str, rules: Sequence[str] = (), *, team: str = ""
+) -> str:
+    """As the seller's, but the company's name and domain (they can come from the web) are
+    fenced too. ``rules`` are the brief's disqualifiers, written by the person's own brief."""
+    ruled = _block("What rules a company out", "\n".join(rules)) if rules else ""
+    people = untrusted("Team pages", team) if team else ""
+    return (
+        untrusted("Company", f"{company} ({domain})") + ruled + untrusted("Pages", pages) + people
+    )
+
+
+def build_seeker_news_signals_user_prompt(
+    *,
+    company: str,
+    sector: str,
+    summary: str,
+    company_hits: str,
+    market_hits: str,
+    questions: Sequence[str],
+    pages: str,
+    search_snippets: str,
+) -> str:
+    """As the seller's, but the company name, the summary and sector the site read extracted,
+    all from the web, are inside the fence."""
+    asked = "\n".join(f"- {q}" for q in questions)
+    return (
+        untrusted("Company", f"{company}: {summary}" if summary else company)
+        + untrusted("Their market", sector)
+        + untrusted("News about the company", company_hits)
+        + untrusted("News about their market", market_hits)
+        + _block("Questions", asked)
+        + untrusted("Pages", pages)
+        + untrusted("Search results (hiring, technology)", search_snippets)
+    )
+
 
 SEEKER_SITE_SYSTEM_PROMPT = f"""\
 You read a company's own web pages and report what an engineer needs before writing to the

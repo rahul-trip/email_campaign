@@ -93,6 +93,7 @@ class LintRules:
         if kind is WorkspaceKind.JOB_SEEKER:
             return cls(
                 first_touch_words=(low, high),
+                questions=(1, 1),  # the note asks exactly one thing
                 banned_phrases=BANNED_PHRASES
                 + tuple(p for p in JOB_SEEKER_PHRASES if p not in BANNED_PHRASES),
             )
