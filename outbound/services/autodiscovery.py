@@ -8,9 +8,10 @@ searches: this only decides, and queues.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
@@ -65,6 +66,11 @@ def interval_for(per_day: int) -> timedelta:
     return timedelta(hours=24) / max(1, min(6, per_day))
 
 
+def review_limit(settings: Mapping[str, Any]) -> int:
+    """How many drafts may wait in Review before the automatic search pauses."""
+    return max(1, int(settings.get(LIMIT_SETTING) or REVIEW_LIMIT))
+
+
 @dataclass(frozen=True)
 class DiscoveryState:
     """Whether the next search can be queued, and if not, why: what the Runs page says."""
@@ -92,7 +98,7 @@ class AutoDiscovery:
             workspace = uow.workspace()
             settings = workspace.settings if workspace else {}
             per_day = max(1, min(6, int(settings.get(PER_DAY_SETTING) or PER_DAY)))
-            limit = max(1, int(settings.get(LIMIT_SETTING) or REVIEW_LIMIT))
+            limit = review_limit(settings)
             waiting = uow.messages.count_in_state(MessageState.GENERATED)
             campaign = next(
                 (

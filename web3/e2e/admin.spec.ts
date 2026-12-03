@@ -89,3 +89,23 @@ test("staff add an AI model with everything it needs, make it the default, and g
   await page.getByRole("row", { name: /E2E DeepSeek/ }).getByRole("button", { name: "Remove" }).click();
   await expect(page.getByText("E2E DeepSeek")).toHaveCount(0);
 });
+
+test("staff change how many drafts may wait before a customer's discovery pauses", async ({ page }) => {
+  await signIn(page, STAFF, false);
+  await expect(page.getByRole("heading", { name: "Choose a workspace" })).toBeVisible();
+  const rows = await (await page.request.get("/api/admin/customers")).json();
+  const row = rows.find((r: { name: string }) => r.name === "default");
+  try {
+    await page.goto(`/admin/customers/${row.id}`);
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Stop while Review holds" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("spinbutton", { name: "Stop while Review holds" }).fill("75");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toHaveCount(0);
+    const detail = await (await page.request.get(`/api/admin/customers/${row.id}`)).json();
+    expect(detail.row.review_limit).toBe(75);
+  } finally {
+    await page.request.put(`/api/admin/customers/${row.id}/review-limit`, { data: { limit: row.review_limit }, headers: { "X-Requested-With": "outbound" } });
+  }
+});

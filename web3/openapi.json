@@ -2666,6 +2666,10 @@
             "title": "Plan Name",
             "type": "string"
           },
+          "review_limit": {
+            "title": "Review Limit",
+            "type": "integer"
+          },
           "seats": {
             "anyOf": [
               {
@@ -2701,6 +2705,7 @@
           "access_until",
           "period_start",
           "period_end",
+          "review_limit",
           "credits",
           "credits_milli",
           "cost_micro_usd",
@@ -8258,6 +8263,28 @@
         "title": "ReviewItemOut",
         "type": "object"
       },
+      "ReviewLimitIn": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "limit"
+        ],
+        "title": "ReviewLimitIn",
+        "type": "object"
+      },
       "ReviseIn": {
         "additionalProperties": false,
         "properties": {
@@ -12199,6 +12226,59 @@
           }
         },
         "summary": "Resume",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/review-limit": {
+      "put": {
+        "description": "Change how many drafts may wait in Review before a customer's discovery pauses.",
+        "operationId": "set_review_limit_api_admin_customers__workspace_id__review_limit_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewLimitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Review Limit",
         "tags": [
           "admin"
         ]
