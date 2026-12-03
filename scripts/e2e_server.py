@@ -34,7 +34,7 @@ from outbound.db.crypto import new_key
 from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.session import make_engine, make_session_factory
 from outbound.db.uow import UnitOfWorkFactory
-from outbound.domain.enums import PlatformRole
+from outbound.domain.enums import CountryRulesOverride, PlatformRole
 from outbound.pipeline import assemble
 from outbound.providers.adapters.transactional_email import LogEmail
 from outbound.services.activity_notices import ActivityNotifier
@@ -75,6 +75,8 @@ def build() -> tuple[FastAPI, Worker]:
         # The tests add many leads: this workspace is unlimited. A customer made during a test
         # gets the Free plan, which is what the limits tests use.
         directory.plans.set_plan(workspace.id, "unlimited")
+        # The platform default is off; the tests of held leads need the rules on.
+        directory.workspaces.set_country_rules(workspace.id, CountryRulesOverride.ON)
         directory.commit()
     with factory(workspace.id) as uow:
         uow.own_workspace.set_sender_profile({**workspace.sender_profile, **PROFILE})

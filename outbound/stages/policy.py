@@ -10,11 +10,23 @@ from outbound.db.uow import UnitOfWork
 from outbound.domain.entities import Company, Contact
 from outbound.domain.enums import WORKABLE_CONTACT_STATUSES, Provenance
 from outbound.domain.policies import (
+    CountryRules,
     PolicyDecision,
+    country_rules_state,
     decide_country_policy,
     policy_skipped_at,
     skipped_decision,
 )
+
+
+def country_rules(uow: UnitOfWork) -> CountryRules:
+    """Whether this workspace's country rules apply now, and who switched them off if not."""
+    workspace = uow.workspace()
+    return country_rules_state(
+        platform_on=uow.platform_settings.get()[0].country_rules_enabled,
+        override=workspace.country_rules if workspace else None,
+        workspace_on=bool(uow.workspace_settings().get("country_policy_enabled", True)),
+    )
 
 
 def _primary_provenance(uow: UnitOfWork, contacts: list[Contact]) -> Provenance | None:
@@ -40,14 +52,18 @@ def policy_decision_for(
     the email, copy or deliver step names the recipient, only *their* consent counts: someone
     else's consent never allows writing to this person.
 
-    ``stage`` is the stage asking. When the workspace has country rules switched off, or the
+    ``stage`` is the stage asking. When country rules are switched off (by the
+    platform's staff or by the workspace), or the
     operator skipped the rule for this lead from that stage or an earlier one, the answer is
     ALLOW with ``skipped`` set (and the country's footer, if it has one).
     """
     policy = uow.policies.get(company.country_code) if company.country_code else None
     # The operator's switches come first. Suppression is not part of this decision: it is
     # checked separately everywhere and always wins.
-    if not uow.workspace_settings().get("country_policy_enabled", True):
+    rules = country_rules(uow)
+    if rules is CountryRules.OFF_BY_PLATFORM:
+        return skipped_decision("country rules are off (set by Outbound)", policy)
+    if rules is CountryRules.OFF_BY_WORKSPACE:
         return skipped_decision("country rules are switched off for this workspace", policy)
     if policy_skipped_at(stage, company.policy_skip_from):
         stage_from = company.policy_skip_from.value if company.policy_skip_from else ""

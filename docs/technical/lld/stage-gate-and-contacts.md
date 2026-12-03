@@ -54,7 +54,7 @@ Two free stages sit between research and the paid email search:
 
 ```mermaid
 flowchart TD
-    A["policy_decision_for(company, stage, provenance, recipient)"] --> W{"workspace<br/>country_policy_enabled?"}
+    A["policy_decision_for(company, stage, provenance, recipient)"] --> W{"country_rules(uow):<br/>staff's choice, then the<br/>workspace's own switch"}
     W -- off --> S1["ALLOW, skipped<br/>(country's footer kept)"]
     W -- on --> K{"policy_skipped_at(stage,<br/>company.policy_skip_from)?"}
     K -- yes --> S2["ALLOW, skipped"]
@@ -114,7 +114,8 @@ The stages read inside `ctx.read` and return a `StageResult`; the runner writes 
 ## Configuration
 
 - **Campaign:** `min_fit_score`, `target_titles`.
-- **Workspace settings:** `country_policy_enabled`.
+- **Platform:** `workspaces.country_rules`, else `platform_settings.country_rules_enabled` (off by default, ADR 0044).
+- **Workspace settings:** `country_policy_enabled`, where the staff have the rules on.
 - **Lead:** `policy_skip_from`.
 - **Country policy rows**, editable by the operator.
 

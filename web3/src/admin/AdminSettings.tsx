@@ -48,6 +48,15 @@ function Form({ s }: { s: Settings }) {
         </div>
         <Problem error={patch.error} className="mt-3" />
       </Card>
+      <Card title="Country rules" subtitle="Rules that hold or block leads because of their country (consent, companies only, no cold email). This applies to every customer without a choice of their own; change one customer from their page, More.">
+        <Checkbox label="Apply country rules" checked={s.country_rules_enabled} onChange={(on) => patch.mutate({ country_rules_enabled: on })} />
+        <p className="mt-2 text-small text-muted">
+          {s.country_rules_enabled
+            ? "On: each customer's admins may still switch their own off."
+            : "Off: no lead is held or blocked by its country, and the sender is responsible for following local law. The do-not-contact list, opt-outs and email footers still apply."}
+        </p>
+        <Problem error={patch.error} className="mt-3" />
+      </Card>
       <Card title="Announcement" subtitle="Shown at the top of every workspace. Empty: none.">
         <Field label="Message">
           <Textarea rows={2} value={announcement} onChange={(e) => setAnnouncement(e.target.value)} className="w-full" />

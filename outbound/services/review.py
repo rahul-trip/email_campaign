@@ -26,10 +26,12 @@ from outbound.domain.enums import (
     MessageState,
     UsageStep,
 )
+from outbound.domain.policies import CountryRules
 from outbound.metering.metered import call_scope
 from outbound.metering.quota import credit_left
 from outbound.providers.ports import LlmClient
 from outbound.stages.copy.graph import Revision, revise_email
+from outbound.stages.policy import country_rules
 
 FOOTER_MARK = "\n\n--\n"
 
@@ -136,7 +138,7 @@ class ReviewService:
             companies = uow.companies.get_many({m.company_id for m in messages})
             contacts = uow.contacts.get_many({m.contact_id for m in messages})
             addresses = uow.emails.get_many({m.contact_email_id for m in messages})
-            policy_on = bool(uow.workspace_settings().get("country_policy_enabled", True))
+            rules = country_rules(uow)
             confirmed = _confirmed_by_hand(uow, list(contacts))
             try:
                 return [
@@ -148,7 +150,7 @@ class ReviewService:
                         _skips(
                             companies[m.company_id],
                             addresses[m.contact_email_id],
-                            policy_on=policy_on,
+                            rules=rules,
                             confirmed=m.contact_id in confirmed,
                         ),
                     )
@@ -388,7 +390,7 @@ class ReviewService:
         skips = _skips(
             company,
             address,
-            policy_on=bool(uow.workspace_settings().get("country_policy_enabled", True)),
+            rules=country_rules(uow),
             confirmed=contact.id in _confirmed_by_hand(uow, [contact.id]),
         )
         return QueueItem(message, company, contact, address, skips)
@@ -407,11 +409,13 @@ def _confirmed_by_hand(uow: UnitOfWork, contact_ids: list[str]) -> set[str]:
 
 
 def _skips(
-    company: Company, address: ContactEmail, *, policy_on: bool, confirmed: bool
+    company: Company, address: ContactEmail, *, rules: CountryRules, confirmed: bool
 ) -> tuple[Skip, ...]:
     """The checks the operator skipped that an email to this address relies on."""
     skips: list[Skip] = []
-    if not policy_on:
+    if rules is CountryRules.OFF_BY_PLATFORM:
+        pass  # no rule applies and nobody here skipped one: nothing to acknowledge
+    elif rules is CountryRules.OFF_BY_WORKSPACE:
         skips.append(Skip("country_policy", "country rules are switched off for this workspace"))
     elif company.policy_skip_from:
         skips.append(

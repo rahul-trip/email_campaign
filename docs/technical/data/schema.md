@@ -125,7 +125,9 @@ CREATE TABLE workspaces (
   engine_stop     TEXT CHECK (engine_stop IN ('workspace','platform')),  -- who stopped its automatic
                                   -- work; null: it runs. Runs started by hand still run (0037)
   engine_stopped_at TIMESTAMP,
-  engine_stopped_by TEXT          -- the user who stopped it
+  engine_stopped_by TEXT,         -- the user who stopped it
+  country_rules   TEXT CHECK (country_rules IN ('on','off'))  -- the staff's choice; null: the
+                                  -- platform setting country_rules_enabled (off) applies (0041)
 );
 
 CREATE TABLE campaigns (

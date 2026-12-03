@@ -373,6 +373,14 @@ class EngineStop(StrEnum):
     PLATFORM = "platform"  # the platform's staff; only they may start it again
 
 
+class CountryRulesOverride(StrEnum):
+    """What the platform's staff set for one workspace's country rules, over the setting for
+    every workspace; none means that setting applies."""
+
+    ON = "on"  # the rules apply, unless the workspace switched its own off
+    OFF = "off"  # no country rule applies, whatever the workspace chose
+
+
 class ApiTokenKind(StrEnum):
     """A bearer token for the MCP server: one a person made in Settings, or one a chat app got
     by OAuth (an access token and the refresh token that renews it)."""

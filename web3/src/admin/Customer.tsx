@@ -57,7 +57,7 @@ export function CustomerPage() {
 
 // ------------------------------------------------------------------ header and actions
 
-type Action = "grant" | "extend" | "plan" | "status" | "engine" | "delete" | null;
+type Action = "grant" | "extend" | "plan" | "status" | "engine" | "country-rules" | "delete" | null;
 
 function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
   const me = useMe();
@@ -83,6 +83,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
             <Pill tone="muted">{row.plan_name}</Pill>
             <AccessPill row={row} />
             {row.engine_stop && <Pill tone="attention">{row.engine_stop === "platform" ? "Automatic work stopped by staff" : "Automatic work stopped by the customer"}</Pill>}
+            {row.country_rules && <Pill tone="muted">Country rules {row.country_rules}</Pill>}
             <span>
               {row.members} member{row.members === 1 ? "" : "s"} · {row.mailboxes} mailbox{row.mailboxes === 1 ? "" : "es"} · {credits(row.credits_milli)} used this month ({usd(row.cost_micro_usd)} platform cost)
             </span>
@@ -105,6 +106,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
               button={<>More ▾</>}
               items={[
                 { label: "Change plan", onSelect: () => setAction("plan") },
+                { label: "Country rules", onSelect: () => setAction("country-rules") },
                 ...(row.status === "active"
                   ? [
                       { label: row.engine_stop ? "Start automatic work" : "Stop automatic work", onSelect: () => setAction("engine") },
@@ -131,6 +133,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
       {d.requests.length > 0 && row.open_request && <RequestBanner d={d} onChange={onChange} />}
       {action === "grant" && <GrantDialog d={d} onClose={close} onDone={done} />}
       {action === "engine" && <EngineDialog d={d} onClose={close} onDone={done} />}
+      {action === "country-rules" && <CountryRulesDialog d={d} onClose={close} onDone={done} />}
       {action === "extend" && <ExtendDialog d={d} onClose={close} onDone={done} />}
       {action === "plan" && <PlanDialog d={d} onClose={close} onDone={done} />}
       {action === "status" && <StatusDialog d={d} to={status} onClose={close} onDone={done} />}
@@ -416,6 +419,46 @@ function EngineDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; 
         {starting
           ? "The engine does their work by itself again: research, writing, retries and discovery."
           : "Nothing moves by itself: no research, writing, retries or discovery. Runs they start still run, and their mailboxes are still looked after. Their admins cannot start it again; only staff can."}
+      </p>
+      <Note value={note} onChange={setNote} />
+      <Problem error={change.error} />
+    </Dialog>
+  );
+}
+
+function CountryRulesDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; onDone: () => void }) {
+  const [choice, setChoice] = useState<"platform" | "on" | "off">(d.row.country_rules ?? "platform");
+  const [note, setNote] = useState("");
+  const settings = useQuery({ queryKey: ["admin", "settings"], queryFn: () => ok(client.GET("/api/admin/settings")) });
+  const change = useMutation({
+    mutationFn: () => ok(client.PUT("/api/admin/customers/{workspace_id}/country-rules", { params: { path: { workspace_id: d.row.id } }, body: { choice: choice === "platform" ? null : choice, note } })),
+    onSuccess: onDone,
+  });
+  const everyone = settings.data ? ` (now ${settings.data.country_rules_enabled ? "on" : "off"})` : "";
+  return (
+    <Dialog
+      title={`Country rules · ${d.row.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button busy={change.isPending} disabled={choice === (d.row.country_rules ?? "platform")} onClick={() => change.mutate()}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <Field label="Country rules for this customer">
+        <Select value={choice} onChange={(e) => setChoice(e.target.value as typeof choice)} className="w-full">
+          <option value="platform">Same as every customer{everyone}</option>
+          <option value="off">Off</option>
+          <option value="on">On</option>
+        </Select>
+      </Field>
+      <p className="mt-2 text-small text-muted">
+        Off: no lead is held or blocked by its country. Leads already held go on when someone there presses Release on their Compliance page. On: leads are checked, and their admins may still switch the rules off.
       </p>
       <Note value={note} onChange={setNote} />
       <Problem error={change.error} />

@@ -14,7 +14,9 @@ from typing import Any, Literal
 
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import CampaignStatus, MailboxStatus, PolicyRule
+from outbound.domain.policies import CountryRules
 from outbound.domain.sender import sender_for
+from outbound.stages.policy import country_rules
 
 Status = Literal["ok", "warning", "missing"]
 MAILBOX = "A mailbox connected"
@@ -67,6 +69,7 @@ class SetupService:
             campaigns = uow.campaigns.all()
             policies = uow.policies.all()
             leads = uow.companies.search()[1]
+            rules_on = country_rules(uow) is not CountryRules.OFF_BY_PLATFORM
 
         default = next((m for m in mailboxes if m.is_default), None) or next(iter(mailboxes), None)
         sender = sender_for(profile, default.sender if default else None)
@@ -119,10 +122,10 @@ class SetupService:
                   "Some checks failed: open Mailboxes for what to fix." if checked
                   else "Check SPF, DKIM and DMARC so your emails are not treated as spam.",
                   "settings:mailboxes", required=False),
-            _item("rules", "Country rules reviewed", not unreviewed,
-                  "Every country that allows email has a named reviewer.",
-                  f"Reviewer missing for {', '.join(unreviewed)}. A lawyer should check them.",
-                  "compliance", required=False),
+            *([_item("rules", "Country rules reviewed", not unreviewed,
+                     "Every country that allows email has a named reviewer.",
+                     f"Reviewer missing for {', '.join(unreviewed)}. A lawyer should check them.",
+                     "compliance", required=False)] if rules_on else []),
             _item("leads", "First leads added", leads > 0, f"{leads} lead(s).",
                   "Add a few companies to start.", "targets", required=False),
         ])  # fmt: skip

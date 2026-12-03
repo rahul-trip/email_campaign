@@ -35,7 +35,13 @@ from outbound.domain.entitlements import (
     compute_quota,
     period_bounds,
 )
-from outbound.domain.enums import EngineStop, PlatformRole, UserStatus, WorkspaceStatus
+from outbound.domain.enums import (
+    CountryRulesOverride,
+    EngineStop,
+    PlatformRole,
+    UserStatus,
+    WorkspaceStatus,
+)
 from outbound.domain.errors import InvalidInput
 from outbound.domain.platform_settings import PlatformSettings
 from outbound.logging import get_logger
@@ -363,6 +369,24 @@ class AdminService:
             )  # fmt: skip
             p.commit()
         log.info("engine_started" if running else "engine_stopped", by="platform")
+
+    def set_country_rules(
+        self, workspace_id: str, choice: CountryRulesOverride | None, *, by: str, note: str = ""
+    ) -> None:
+        """Switch one workspace's country rules on or off, or (None) follow the platform's."""
+        with self._platform() as p:
+            before = p.workspaces.get(workspace_id)
+            if before is None:
+                raise NotFound(f"workspace {workspace_id}")
+            p.workspaces.set_country_rules(workspace_id, choice)
+            p.audit.record(
+                "country_rules_switched", actor_user_id=by, workspace_id=workspace_id,
+                target_type="workspace", target_id=workspace_id, note=note or None,
+                data={"from": before.country_rules.value if before.country_rules else "platform",
+                      "to": choice.value if choice else "platform"},
+            )  # fmt: skip
+            p.commit()
+        log.info("country_rules_switched", to=choice.value if choice else "platform")
 
     def set_status(
         self, workspace_id: str, status: WorkspaceStatus, *, by: str, note: str = ""
@@ -751,7 +775,10 @@ class AdminService:
     def update_settings(
         self, *, by: str, version: int, changes: dict[str, Any]
     ) -> tuple[PlatformSettings, int]:
-        allowed = {"kill_runs", "kill_drafts", "superadmin_enabled", "announcement"}
+        allowed = {
+            "kill_runs", "kill_drafts", "superadmin_enabled", "announcement",
+            "country_rules_enabled",
+        }  # fmt: skip
         if set(changes) - allowed:
             raise InvalidInput(f"cannot change {sorted(set(changes) - allowed)}")
         with self._platform() as p:

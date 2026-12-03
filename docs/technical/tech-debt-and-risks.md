@@ -275,6 +275,18 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Read:** `outbound/db/session.py::make_engine`.
 - **Links:** [capacity and limits](operations/capacity-and-limits.md), [runbook: db max clients](operations/runbooks/db-max-clients.md).
 
+### R-61 · P2 · Nothing stops a cold email to a country whose law needs consent — open (accepted, ADR 0044)
+
+- **What:** country rules are off for every workspace unless the platform's staff switch them on, so leads in Germany, Austria, India and the like go ahead. With `auto_approve_cold` on, their drafts may reach the mailbox without a person.
+- **Mitigation:** nothing is sent by the engine (a person sends each draft); suppression, opt-outs and footers still apply; staff can switch the rules on for everyone or one customer at any time.
+- **Revisit:** before automatic sending (Phase 5) and before 6f launch readiness.
+
+### R-62 · P2 · Engine defects the chat tests found: borrowed openings, inflated hot leads, wrong people, loose counts — closed 2026-12-02
+
+- **Emails opened with another company's news.** The sector search has no company filter and its items were used as openings. Fixed by ADR 0042 and `domain/opener.py` (`borrowed_names`, `retells`); flagged emails are never auto-approved. `scripts/flag_borrowed_openers.py` flagged 28 of the 53 waiting in one workspace, each read by a person first. Other workspaces' waiting emails are not rechecked yet.
+- **Hot with a must-have missing; off-brief companies admitted.** ADR 0043, migration 0040, the screen's `core` choice. `tests/domain/test_hot_needs_every_must_have.py`, `tests/db/test_migration_0040.py`.
+- **People.** Founder spellings, the role from the snippet, namesakes, profile links that are not the person's, unconfirmed people found again (`domain/placement.py`, `domain/ranking.py`, `stages/research/stage.py`). `tests/domain/test_placement.py`.
+- **Intake and ledger.** Placeholder websites refused (`domains.py::is_reserved`; a name that only contains "test" still passes), provider waits honour a known reset time, discovery's credits belong to its run and reports show `outside_runs`, the funnel's `became_leads` agrees after a lead is deleted. Credits of runs hidden from the Runs list are still not itemised.
 ### R-59 · P3 · MCP sessions live in the API process's memory, so the API must stay one process — open
 
 - **What:** since [ADR 0039](adr/0039-mcp-sessions-so-apps-refetch-tools.md) the MCP transport keeps sessions so that chat apps refetch their tools after a deploy. The SDK holds them in the API process's memory. With a second API process (another `api` container, or uvicorn `--workers`) or a proxy that spreads requests, a call that lands on a process that did not open the session answers 404, and apps reconnect again and again. A proxy that drops the `Mcp-Session-Id` header, or does not pass `GET` and `DELETE` on `/mcp`, does the same. Today the API is one process, so nothing is wrong; this is a limit on scaling the API out. Separately, an app that keeps its old tool list despite the 404 is told in words to reconnect (`server.py::OutboundServer`), but it cannot be made to.
@@ -395,7 +407,7 @@ Chat tests of the MCP server against the live workspace (2026-12-01 and 02) foun
 
 ### R-43 · P2 · Cold drafts approved without a person reach the mailbox unread (accepted risk, off by default)
 
-- **What:** with the workspace setting `auto_approve_cold` on, the email of every lead scoring 80 or lower is approved by the engine and saved as a mailbox draft, even when the writing check flagged it. See [ADR 0033](adr/0033-cold-drafts-may-be-approved-without-a-person.md).
+- **What:** with the workspace setting `auto_approve_cold` on, the email of every lead scoring 80 or lower is approved by the engine and saved as a mailbox draft, unless the writing check flagged it (since 2026-12-02, ADR 0042). See [ADR 0033](adr/0033-cold-drafts-may-be-approved-without-a-person.md).
 - **Why accepted:** nothing is ever sent for the person; they read each draft in the mailbox. A hot lead, an unscored lead and an email relying on a skipped check never take this path. The suppression and country-rule gates apply as for any approval.
 - **Watch:** the share of automatically approved emails that are edited in the mailbox before they are sent (`SentSync` records `edit_distance` for every sent email, automatic or not).
 
