@@ -95,6 +95,9 @@ A seller's workspace gets `409` or `404` here.
 | `POST /api/candidate/sources/{kind}/upload` | login + CSRF | `PROFILE_WRITE` | A file for resume, linkedin or document, up to 5 MB |
 | `DELETE /api/candidate/sources/id/{source_id}`, `/api/candidate/sources/{kind}` | login + CSRF | `PROFILE_WRITE` | Removes one, or all of a kind |
 | `POST /api/companies/{company_id}/open-roles` | login + CSRF | `LEADS_WRITE` | Reads the job board again; `409` with a plain reason when it cannot |
+| `GET /api/companies/{company_id}/proof-page` | login | `REVIEW_READ` | The company's page: `content`, `state`, `live`, `address`, `views`, `can_restore`, `limits` |
+| `GET /api/companies/{company_id}/proof-page/choices` | login | `REVIEW_READ` | The person's confirmed achievements to add, cut to the limits |
+| `PUT /api/companies/{company_id}/proof-page` | login + CSRF | `REVIEW_WRITE` | Edits, adds, removes and reorders parts, or `{restore: true}`; a live page changes at once. `422 {code: invalid_page, field, detail}`, `409` for a stale `row_version`; `warnings[]` name statements the profile does not give |
 | `GET /p/{workspace_slug}/{token}` | none | — | The public page as HTML, or the same `404` for everything else |
 
 `GET /api/companies` takes `matching_roles=true`; `CompanyOut.matching_roles` and `ReviewItemOut.best_role` are left out when there is nothing to say.

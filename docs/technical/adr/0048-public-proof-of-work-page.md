@@ -9,6 +9,8 @@
   4. **It comes down on its own** when the note is rejected, or cancelled after approval, when the recipient opts out or is erased, when the company is suppressed, and with the lead or the workspace. The person can take it down at any time.
   5. **The route gives nothing away:** every address that is not a published page of an active job-seeker workspace gets the same 404. No script, image, cookie or form; a strict content security policy; `noindex`; no referrer. Views are one counter; no visitor detail is stored, and the token is kept out of the logs.
   6. **Nothing says "verified"** until a person can prove a GitHub account is theirs.
+  7. **The page is rich, and each part is checked on its own** (same day): figures, what was noticed with where it was read, what the company builds beside each piece of work, how it was built, shared technology, a public record, matching open roles. Code builds what it can; a part the model wrote is kept only when one sentence of its source holds its number and its words, and a part that fails is dropped alone. When sources disagree on a number, the confirmed profile wins. Other documents are never used for the page.
+  8. **The person may edit, add, remove and reorder** for that company, at any time; a live page changes at once. Their words are kept over a rewrite, and the engine's version can be brought back. Their own links are https to a public host; a statement the profile does not give is a warning, not a refusal, because the person knows it.
 - **Consequences:**
   - **Good:** the note stays short and its one link is worth opening; the person controls what is public.
   - **Bad:** mail scanners open links, so views overstate interest. The screen says so.
