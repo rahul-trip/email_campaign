@@ -158,7 +158,7 @@ def squash(text: str) -> str:
 
 
 def test_the_constants_under_test_are_the_ones_the_module_has() -> None:
-    assert len(seeker_constants()) == 14  # 12 prompts, the styles note and the actor prompt
+    assert len(seeker_constants()) == 15  # 13 prompts, the styles note and the actor prompt
 
 
 @pytest.mark.parametrize("name", sorted(seeker_constants()))

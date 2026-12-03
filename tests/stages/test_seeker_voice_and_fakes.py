@@ -24,8 +24,9 @@ def squashed(text: str) -> str:
 ACTOR = squashed(p_seeker.seeker_actor_system_prompt(80, 110))
 
 
-def test_the_note_is_one_plain_fact_one_thing_done_and_one_ask() -> None:
-    assert "one plain fact about them, one thing the sender has done, and one ask" in ACTOR
+def test_the_note_is_a_fact_the_closest_work_and_what_the_sender_wants_with_one_question() -> None:
+    assert "one concrete fact about the company; the sender's closest one or two" in ACTOR
+    assert "what the sender wants and the question" in ACTOR
 
 
 def test_an_opening_is_a_fact_not_an_opinion_and_has_no_filler() -> None:

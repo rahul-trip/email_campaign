@@ -32,7 +32,10 @@ RESEARCH = {
 }
 RULES = LintRules.with_length(50, 125, WorkspaceKind.JOB_SEEKER)
 CLAIM = "I'm in Norway and looking for remote work."
-ASK = "Is the backend role still open, and who reads applications for it?"
+ASK = (
+    "I'm looking for a backend engineer role. Is the one on your careers page still open, "
+    "and who reads applications for it?"
+)
 
 
 def with_claim(body: str = SEEKER_BODY) -> str:

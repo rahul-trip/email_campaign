@@ -122,6 +122,9 @@ class _Verdict(BaseModel):
     # A reply that does not say is not a pass: the model must answer both questions.
     grounded: bool = False
     human: bool = False
+    # A job seeker's critic also says whether the note states that a role is wanted; the seller's
+    # critic is never asked, so a missing answer is a pass.
+    wants_role: bool = True
     problem: str = ""
     claims: list[_ClaimLine] = []  # a job seeker's critic lists each claim with its support
 
@@ -346,6 +349,17 @@ def _verdict(llm: LlmClient, draft: Draft, inp: CopyInput) -> _Verdict:
             update={
                 "grounded": False,
                 "problem": f"{verdict.problem} No profile line supports: {said}.".strip(),
+            }
+        )
+    if (
+        seeker and not verdict.wants_role
+    ):  # no plain sentence that a role is wanted, or a wrong kind
+        verdict = verdict.model_copy(
+            update={
+                "human": False,
+                "problem": verdict.problem
+                or "Say plainly that the sender is looking for a role, and which kind the "
+                "profile gives; name no other kind of work.",
             }
         )
     return verdict

@@ -220,10 +220,48 @@ class _Answer(_Reply):
     source: str = ""
 
 
+class _RuleAnswer(_Reply):
+    id: str = ""
+    is_: str = Field(default="", alias="is")
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+
+class RuleCheckFacts(_Reply):
+    answers: list[_RuleAnswer] = Field(default_factory=list)
+
+
 class QualifyFacts(_Reply):
     criteria: list[_Answer] = Field(default_factory=list)
     why_now: str = ""
     risks: list[str] = Field(default_factory=list)
+
+
+def confirm_rule_outs(
+    llm: LlmClient, company: str, summary: str, rules: Sequence[tuple[str, str, str]]
+) -> set[str]:
+    """The ids among ``rules`` (id, rule, evidence) that the model confirms the company really
+    is, from one short call for all of them. Anything but a clear "yes" is not confirmed, and a
+    failed call or an unreadable answer confirms nothing: one unconfirmed answer must not drop a
+    company. No rules, no call."""
+    if not rules:
+        return set()
+    user = seeker_prompts.build_seeker_rule_check_user_prompt(company, summary, rules)
+    try:
+        reply = ask(
+            llm,
+            seeker_prompts.SEEKER_RULE_CHECK_SYSTEM_PROMPT,
+            user,
+            RuleCheckFacts,
+            temperature=EXTRACTION_TEMPERATURE,
+        )
+    except BudgetExceeded:
+        raise
+    except ProviderError as error:
+        log.warning("rule_outs_unconfirmed", rules=len(rules), reason=str(error)[:200])
+        return set()
+    asked = {i for i, _, _ in rules}
+    return {a.id for a in reply.answers if a.id in asked and a.is_.strip().lower() == "yes"}
 
 
 # --------------------------------------------------------------------------- the supervisor
@@ -395,19 +433,31 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             [f"{c.id}. {c.text}" for c in _rules(inp)],
             team=team,
         )
-        return {
-            "site_facts": ask(
+        site = ask(
+            deps.llm,
+            (
+                seeker_prompts.SEEKER_SITE_SYSTEM_PROMPT
+                if inp.kind is WorkspaceKind.JOB_SEEKER
+                else prompts.SITE_SYSTEM_PROMPT
+            ),
+            user,
+            SiteFacts,
+            temperature=EXTRACTION_TEMPERATURE,
+        )
+        if inp.kind is WorkspaceKind.JOB_SEEKER:
+            # The model may read a rule-out the wrong way round: ask once before it counts.
+            met = site_rulings(inp, site)
+            texts = {c.id: c.text for c in _rules(inp)}
+            sure = confirm_rule_outs(
                 deps.llm,
-                (
-                    seeker_prompts.SEEKER_SITE_SYSTEM_PROMPT
-                    if inp.kind is WorkspaceKind.JOB_SEEKER
-                    else prompts.SITE_SYSTEM_PROMPT
-                ),
-                user,
-                SiteFacts,
-                temperature=EXTRACTION_TEMPERATURE,
+                site.company_name.strip() or inp.company_name,
+                site.summary,
+                [(i, texts[i], a["evidence"]) for i, a in met.items()],
             )
-        }
+            site = site.model_copy(
+                update={"ruled_out": [r for r in site.ruled_out if r.id in sure]}
+            )
+        return {"site_facts": site}
 
     def legal_node(state: ResearchState) -> ResearchState:
         inp = state["inp"]
@@ -651,6 +701,8 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                 temperature=EXTRACTION_TEMPERATURE,
             )
             answers = {a.id: a.model_dump() for a in reply.criteria}
+            if inp.kind is WorkspaceKind.JOB_SEEKER:
+                answers = self_checked(state, criteria, answers, early)
             # A disqualifier the site saw stands even if this reply forgot it.
             answers.update({k: v for k, v in early.items() if k not in answers})
             result = qualify(brief, answers, inp.kind)
@@ -660,6 +712,28 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             "fit_facts": FitFacts(score=result.score, reason=result.reason),
             "qualification": {**result.to_json(), "why_now": why_now, "risks": risks},
         }
+
+    def self_checked(
+        state: ResearchState,
+        criteria: list[Check],
+        answers: dict[str, dict[str, Any]],
+        early: dict[str, dict[str, str]],
+    ) -> dict[str, dict[str, Any]]:
+        """A job seeker's rule-outs the reply says are met, each confirmed with one more
+        question; one not confirmed becomes unknown. Those the site gave were confirmed there."""
+        texts = {c.id: c.text for c in criteria if c.kind == "disqualifier"}
+        met = [
+            (i, texts[i], str(a.get("evidence", "")))
+            for i, a in answers.items()
+            if i in texts
+            and i not in early
+            and a.get("verdict") == "met"
+            and not denies(texts[i], str(a.get("evidence", "")))
+        ]
+        site = state.get("site_facts") or SiteFacts()
+        sure = confirm_rule_outs(deps.llm, _company(state), site.summary, met)
+        unsure = {i for i, _, _ in met} - sure
+        return {i: {**a, "verdict": "unknown"} if i in unsure else a for i, a in answers.items()}
 
     def fit_node(state: ResearchState) -> ResearchState:
         inp = state["inp"]

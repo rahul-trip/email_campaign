@@ -45,7 +45,8 @@ SEEKER_BODY = (
     "mostly forecasting pipelines and the APIs on top of them.\n\n"
     "I moved a nightly forecast job from one server to a queue of small workers. It went from "
     "five hours to forty minutes, and the same code now feeds three dashboards.\n\n"
-    "Is the backend role still open, and who reads applications for it?"
+    "I'm looking for a backend engineer role. Is the one on your careers page still open, and "
+    "who reads applications for it?"
 )
 # The note as it was before the seeker length was brought to 80-110 words: 151 words, so over the
 # seeker's 125 and flagged. For the tests that need a flagged note.
@@ -69,6 +70,12 @@ SEEKER_REVISED_BODY = (
 SEEKER_DRAFT = {"subject": "backend role on your team", "body": SEEKER_BODY, "based_on": ""}
 
 
+def confirm_every_rule(user: str) -> dict[str, Any]:
+    """The rule check's default answer: yes to every rule it is asked about."""
+    ids = re.findall(r"^(\w+)\. The company is:", user, flags=re.MULTILINE)
+    return {"answers": [{"id": i, "is": "yes"} for i in ids]}
+
+
 class FakeLlm:
     """Answers by the role named in the system prompt; ``replies`` overrides a role's JSON."""
 
@@ -85,6 +92,7 @@ class FakeLlm:
         "You plan web searches that find employers": "seeker_discovery",
         "You decide which companies could employ a person": "seeker_screen",
         "You read a company's own web pages and report what an engineer needs": "seeker_site",
+        "You double-check rules that would turn a company away": "seeker_rule_check",
         "You do two things for an engineer": "seeker_news_signals",
         "You judge how well a company suits a person": "seeker_fit",
         "You check one company against each criterion of the brief that says which employers": (
@@ -193,6 +201,7 @@ class FakeLlm:
             "news": {"company": [], "market": []},
             "extract": {"companies": []},
             **SEEKER_REPLIES,
+            "seeker_rule_check": confirm_every_rule,  # the earlier reader was right, unless set
             "screen": screen_all(80),
             "revise": {"body": REVISED_EMAIL},
             "actor": GOOD_DRAFT,

@@ -86,6 +86,8 @@ class LintRules:
     # The one address a job seeker's note may carry (its proof-of-work page): exempt from the
     # no-link rule and not counted as words. Any other address is still flagged.
     allowed_url: str | None = None
+    # A job seeker's first note must say that a role is wanted (see ``_WANTS_A_ROLE``).
+    says_role_wanted: bool = False
     # What the message is called in the issues: a job seeker writes a note, not an email.
     noun: str = "email"
 
@@ -100,6 +102,7 @@ class LintRules:
                 first_touch_words=(low, high),
                 questions=(1, 1),  # the note asks exactly one thing
                 noun="note",
+                says_role_wanted=True,
                 banned_phrases=BANNED_PHRASES
                 + tuple(p for p in JOB_SEEKER_PHRASES if p not in BANNED_PHRASES),
             )
@@ -138,6 +141,13 @@ class LintReport:
 _BULLET = re.compile(r"^\s*(?:[•\u2022\-*\u2013]|\d+[.)])\s+\S", re.MULTILINE)
 _EMAIL_ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _URL = re.compile(r"https?://|www\.|\b[a-z0-9-]+\.(?:com|io|co|net|org|ai|uk|de)/", re.IGNORECASE)
+# Any plain way of saying a role is wanted or asking about one. Loose on purpose: it only catches
+# a note that never mentions work at all; the critic judges the rest.
+_WANTS_A_ROLE = re.compile(
+    r"\b(?:looking (?:for|at|to)|open to|hiring|hire|roles?|positions?|openings?|join|"
+    r"vacanc\w+|work(?:ing)? (?:on|as|with))\b",
+    re.IGNORECASE,
+)
 _WORDS = re.compile(r"[A-Za-z0-9][A-Za-z0-9'\u2019-]*")
 
 
@@ -228,6 +238,15 @@ def lint(
                 "call_to_action",
                 f"The {rules.noun} has {questions} question marks; it needs {low_q} to {high_q},"
                 " with a clear ask at the end.",
+            )
+        )
+
+    if step == 0 and rules.says_role_wanted and not _WANTS_A_ROLE.search(main):
+        issues.append(
+            LintIssue(
+                "role_wanted",
+                f"The {rules.noun} must say plainly that the sender is looking for a role, and"
+                " which kind, before the question.",
             )
         )
 

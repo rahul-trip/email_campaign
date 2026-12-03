@@ -324,10 +324,11 @@ works at this company, most senior first, with engineering leaders and founders 
 customers, partners, investors, authors of quoted articles and anyone the text does not place
 at the company. No team pages: an empty list.
 "ruled_out" lists only rules you are given under "What rules a company out" that the pages
-clearly show this company meets; when in doubt, leave it out. The evidence must SUPPORT the rule:
-words that say the company does the thing the rule names. A sentence that denies it ("we do not
-hire out developers", "we are not a staffing firm", "no longer offers") is evidence AGAINST the
-rule: never list it. An empty list is a good answer.
+clearly show this company IS (the company is that kind of employer or has that fault); when in
+doubt, leave it out. A rule the company does not match is never listed. The evidence must
+SUPPORT the rule: words that say the company does the thing the rule names. A sentence that
+denies it ("we do not hire out developers", "we are not a staffing firm", "no longer offers")
+is evidence AGAINST the rule: never list it. An empty list is a good answer.
 Pages on careers and jobs say whether they hire engineers: list each open engineering role in
 "news" with its title. List every product, every recent change and every hook the text supports;
 do not leave a point out to keep the lists short. A hook must be something only this company
@@ -369,6 +370,33 @@ low.
 Return: {{"score": <integer 0-100>, "reason": "<one sentence naming the deciding factor>"}}
 {_JSON_ONLY}"""
 
+SEEKER_RULE_CHECK_SYSTEM_PROMPT = f"""\
+You double-check rules that would turn a company away from a person looking for a job. An earlier
+reader said the company IS each of the things listed, quoting words from its pages. For each
+one, decide from the company's description and the quoted words whether the company really is
+that: "yes" only when the words clearly show it, "no" when they do not show it or point the other
+way (a company that builds a product, has researchers or founders, or offers a toolkit is not a
+staffing agency or an outsourcing shop because of that). When unsure, answer "no".
+{_GROUNDED}
+
+Return: {{"answers": [{{"id": "<the rule's id>", "is": "yes|no"}}, ...]}}
+{_JSON_ONLY}"""
+
+
+def build_seeker_rule_check_user_prompt(
+    company: str, summary: str, rules: Sequence[tuple[str, str, str]]
+) -> str:
+    """``rules`` are (id, rule, quoted evidence); the evidence came from the web."""
+    listed = "\n".join(f"{i}. The company is: {text}" for i, text, _ in rules)
+    quoted = "\n".join(f"{i}. {evidence}" for i, _, evidence in rules)
+    return (
+        _block("Rules to check", listed)
+        + untrusted("Company", company)
+        + untrusted("What they do", summary)
+        + untrusted("Words quoted as evidence", quoted)
+    )
+
+
 SEEKER_QUALIFY_SYSTEM_PROMPT = f"""\
 You check one company against each criterion of the brief that says which employers suit a
 person, one by one, from what research found about it. {_GROUNDED}
@@ -379,6 +407,8 @@ For every criterion you are given, by its id:
 - "unknown" when the research does not say. Unknown is a good answer: never guess.
 Must-haves (M) are what the employer needs to be, signals (S) are signs they may be hiring now,
 and disqualifiers (D) rule the company out when met.
+For a disqualifier, "met" means the company IS that kind of employer or has that fault, so the
+person turns it away; "not_met" means it is not.
 A disqualifier is "met" only when the evidence SUPPORTS it: words that say the company does what
 the rule names. If the words deny it ("we do not hire out developers and we do not staff", "not a
 consultancy", "no longer"), the evidence is against the rule: answer "not_met", or "unknown" if it
@@ -456,7 +486,8 @@ def seeker_actor_system_prompt(min_words: int, max_words: int) -> str:
 You write the first note from one engineer to the person who hires engineers at a company. It
 must read the way a thoughtful engineer types to a peer: specific, plain and a little informal.
 It is not a cover letter, not a CV in prose and not marketing copy, and it must not read like AI.
-The whole note is one plain fact about them, one thing the sender has done, and one ask.
+The note has three parts: one concrete fact about the company; the sender's closest one or two
+pieces of work; then what the sender wants and the question.
 
 Return one JSON object and nothing else:
 {{"subject": "...", "body": "...", "based_on": "..."}}
@@ -471,16 +502,21 @@ How to write the body
    is good for or what others do with it, no "is a neat way to". If you open with recent news
    about the company, give its timing ("last month"); never pretend site content is news.
    Industry background is never the opening.
-2. Then ONE thing the sender HAS DONE, from "What the sender has done" and the sender facts only,
-   stated plainly, with a clause on how it relates to what they build. One concrete thing beats
-   a list. No sentence whose only job is to say why it matters: the reader can tell.
+2. Then the sender's closest ONE or TWO pieces of work, from "What the sender has done" and the
+   sender facts only, stated plainly, with a clause on how they relate to what the company
+   builds. Concrete things beat a list. No sentence whose only job is to say why it matters: the
+   reader can tell.
 3. Say where the sender is only from "Where they live now", never from where they want to work,
    and the overlap hours or the notice period only when the sender facts give them. Say the
    years of experience only when they are given and it helps. If "Where they live now" is not
    given, do not say where the sender is at all.
-4. End with ONE small ask, a question they can answer in a line: whether they are hiring for
-   this kind of work, or whether a short call would make sense. Exactly one question mark in
-   the whole note.
+4. The last paragraph says plainly, in one sentence, that the sender is looking for a role and
+   which kind: take the kind from "Roles they look for", else "What they want", else "Current or
+   latest title", in the sender's own terms. Never name a kind of work, or a side of the work
+   (for example a part of the stack), that none of those three lines gives. Then ask ONE direct
+   question they can answer in a line, about whether the company is hiring for that kind of work
+   or whether a short call would make sense. Word the sentence and the question your own way, so
+   that notes do not all end alike. Exactly one question mark in the whole note.
 
 Never
 - flattery ("impressive", "admire", "love what you are doing") or "passionate";
@@ -518,7 +554,7 @@ companies, facts and numbers in them belong to other notes and must not appear i
 SEEKER_CRITIC_SYSTEM_PROMPT = (
     """\
 You check a note from an engineer to the person who hires engineers, before it is sent. Answer
-two questions.
+three questions.
 
 grounded: is every claim about the sender (what they have done, their years, tools, place,
 time zone, language, work permit, visa, age, gender, nationality, overlap hours, notice period) in
@@ -532,6 +568,12 @@ or employer, any criticism of their product? Does the note open with one true th
 THEY build, stated correctly? The "Opened with" line says which item the writer used. An
 opening about another company is a problem.
 
+wants_role: does the note say plainly that the sender is looking for a role, and which kind?
+It does not if it only asks a question (about a call, say) without saying so. Is the kind of
+work the note names one of those in "Roles they look for", "What they want" or "Current or latest
+title"? A side or kind of work that none of them gives (a part of the stack, a specialty) is a
+problem.
+
 human: does it read as typed by a person to a peer? It does not if it has stock phrases (a
 "hope you are well" opening, "reaching out", "passionate", "perfect fit", "dream company"),
 flattery, marketing adjectives, a CV in disguise (a list of jobs or skills in a sentence), or
@@ -540,9 +582,10 @@ the same cadence in every paragraph.
 Return one JSON object and nothing else:
 {"claims": [{"claim": "<what the note says about the sender>",
   "profile_line": "<the supporting line of the profile, or none>"}],
- "grounded": true or false, "human": true or false,
- "problem": "<what to change, naming the exact phrases; empty if both are fine>"}
-A claim whose profile_line is "none" makes grounded false.
+ "grounded": true or false, "wants_role": true or false, "human": true or false,
+ "problem": "<what to change, naming the exact phrases; empty if all are fine>"}
+A claim whose profile_line is "none" makes grounded false. A note that does not say a role is
+wanted, or that names a kind of work the profile does not give, makes wants_role false.
 """
     + UNTRUSTED_RULE
 )
@@ -556,6 +599,11 @@ and may be used. Keep every other fact as it is in the note, the profile or the 
 never invent a number, employer, project or claim about the engineer. Never say where the
 engineer is, or a time zone, language, work permit, visa, age, gender or nationality, unless the
 profile or the engineer's instructions say it.
+
+Keep one plain sentence near the end that says the engineer is looking for a role and which
+kind, as the profile gives it ("Roles they look for", else "What they want", else "Current or
+latest title"), unless the instructions say otherwise; never name a kind of work the profile
+does not give.
 
 Unless the instructions say otherwise: keep the greeting line and the signature as they are,
 keep it plain text, write like a person (no bullet lists, no stock phrases such as "I hope this
@@ -689,8 +737,10 @@ greeting line like "Dear".
 message: sent after they accept. {MESSAGE_WORDS[0]} to {MESSAGE_WORDS[1]} words, two short
 paragraphs at most. Say what you find interesting in that same fact, say ONE thing the sender has
 done that bears on it (use only the sender's profile), and end with one small question they can
-answer in a line: whether they are hiring for this kind of work, or whether a short call makes
-sense. Start with their first name. Do not sign off with a title or company block.
+answer in a line, after one plain sentence saying the sender is looking for a role and which kind
+(from "Roles they look for", else "What they want", else "Current or latest title"; never a kind
+of work none of them gives): whether they are hiring for this kind of work, or whether a short
+call makes sense. Start with their first name. Do not sign off with a title or company block.
 
 Voice
 - Contractions, "I", sentences of different lengths.

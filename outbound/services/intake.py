@@ -44,6 +44,7 @@ from outbound.domain.enums import (
     NoteSource,
     Provenance,
     UsageStep,
+    WorkspaceKind,
 )
 from outbound.domain.errors import InvalidInput
 from outbound.domain.names import (
@@ -388,6 +389,8 @@ class IntakeService:
             credits = _Credits(uow)
             if campaign_id:
                 uow.campaigns.get(campaign_id)  # NotFound unless it is one of ours
+            else:
+                campaign_id = _seeker_default_campaign(uow)
             batch_id = uow.imports.create_batch(
                 source, actor, campaign_id=campaign_id, filename=filename
             )
@@ -748,3 +751,14 @@ class IntakeService:
 
 def _version(uow: UnitOfWork, company_id: str) -> int:
     return uow.companies.get(company_id).row_version
+
+
+def _seeker_default_campaign(uow: UnitOfWork) -> str | None:
+    """A job seeker's entry that names no campaign joins the workspace's one active campaign, so
+    it is judged against that brief and its target titles are searched. Sellers and a workspace
+    with no active campaign keep no campaign. A merge never changes an existing lead's campaign."""
+    workspace = uow.workspace()
+    if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
+        return None
+    active = uow.campaigns.active()
+    return active.id if active else None
