@@ -17,6 +17,8 @@ type GuideProps = {
   steps: string[];
   /** The step the person is on, from 1. One past the last step means all are done. */
   step: number;
+  /** Which steps are really done, when they need not be done in order. Without it, the ones before `step` are. */
+  done?: (step: number) => boolean;
   state?: "waiting" | "failed";
   /** The one next action. */
   now: ReactNode;
@@ -31,7 +33,7 @@ const NOW = {
   failed: { icon: AlertCircle, box: "border-line bg-error-soft", tint: "text-error", says: "Did not work" },
 };
 
-export function Guide({ value, steps, step, state, now, then, action }: GuideProps) {
+export function Guide({ value, steps, step, done: isDone, state, now, then, action }: GuideProps) {
   const id = useId();
   const look = NOW[state ?? "todo"];
   const Icon = look.icon;
@@ -63,8 +65,8 @@ export function Guide({ value, steps, step, state, now, then, action }: GuidePro
         </div>
         <ol aria-labelledby={id} className="mt-3 grid gap-x-2 gap-y-3 @2xs:grid-cols-2 @sm:grid-cols-3 @3xl:grid-cols-6">
           {steps.map((name, i) => {
-            const done = i + 1 < step;
             const here = i + 1 === step;
+            const done = !here && (isDone ? isDone(i + 1) : i + 1 < step);
             return (
               <li key={name} aria-current={here ? "step" : undefined}>
                 <span aria-hidden className={cx("block h-1 rounded-full", done ? "bg-good-dot" : here ? (state === "failed" ? "bg-error-dot" : "bg-primary") : "bg-surface-3")} />

@@ -12,6 +12,7 @@ import { cx } from "../lib/cx";
 import { lines } from "../lib/format";
 import { Button, Callout, Card, Field, Input, Problem, Textarea } from "../ui/core";
 import { useToast } from "../ui/overlay";
+import { SeekerGate } from "../pages/onboarding/seeker/SeekerGate";
 import { useCurrent, useIsAdmin } from "./session";
 
 /** Realistic starting points. They only pre-fill the form; nothing is saved until you press Save. */
@@ -48,7 +49,12 @@ export const STARTERS = [
   },
 ] as const;
 
+/** A job seeker has their own gate and starters; a seller's is below. */
 export function CampaignGate() {
+  return useCurrent().workspace.kind === "job_seeker" ? <SeekerGate /> : <SellerGate />;
+}
+
+function SellerGate() {
   const admin = useIsAdmin();
   return (
     <div data-tour="campaign-gate" className="animate-rise">

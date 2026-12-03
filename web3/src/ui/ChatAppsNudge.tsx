@@ -29,8 +29,8 @@ export function ChatAppsNudge() {
     <Card className="flex flex-wrap items-center gap-4 p-4">
       <MessageSquare className="size-5 text-primary" aria-hidden />
       <div className="min-w-0 flex-1">
-        <div className="font-semibold text-ink">Ask about your leads from Claude, ChatGPT or Gemini</div>
-        <div className="text-small text-muted">Connect your chat app once, then ask “what's waiting for me?” or “why did this lead stop?” without opening Outbound.</div>
+        <div className="font-semibold text-ink">Ask about your {workspace.kind === "job_seeker" ? "companies" : "leads"} from Claude, ChatGPT or Gemini</div>
+        <div className="text-small text-muted">Connect your chat app once, then ask “what's waiting for me?” or “why did this {workspace.kind === "job_seeker" ? "company" : "lead"} stop?” without opening Outbound.</div>
       </div>
       <Link to="/settings" search={{ tab: "integrations" }} className={buttonClass("primary", "sm")}>
         Connect a chat app

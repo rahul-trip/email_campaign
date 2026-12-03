@@ -11,6 +11,8 @@ import { PlanAndUsage } from "./SettingsPlan";
 import { Integrations } from "./SettingsIntegrations";
 import { Account, Team } from "./SettingsTeam";
 import { AboutFields, FooterPreview, LegalFields, SignatureFields, VoiceFields, useSenderProfile, type Profile } from "./SenderProfileParts";
+import { useCurrent } from "../app/session";
+import { SeekerSettings } from "./onboarding/seeker/SeekerSettings";
 import type { SettingsTab } from "./settingsTabs";
 
 type Tab = SettingsTab;
@@ -18,10 +20,11 @@ type Tab = SettingsTab;
 export function SettingsPage() {
   const { tab = "setup" } = useSearch({ from: "/settings" });
   const navigate = useNavigate();
+  const seeker = useCurrent().workspace.kind === "job_seeker";
   const setTab = (next: Tab) => void navigate({ to: "/settings", search: { tab: next === "setup" ? undefined : next }, replace: true });
   return (
     <>
-      <PageHeader title="Settings" subtitle="Who you are in every email, the limits the engine works within, and who works here." />
+      <PageHeader title="Settings" subtitle={seeker ? "Who you are in every note, the limits Outbound works within, and your account." : "Who you are in every email, the limits the engine works within, and who works here."} />
       <Tabs
         label="Settings"
         tour="settings-tabs"
@@ -29,7 +32,7 @@ export function SettingsPage() {
         onChange={setTab}
         tabs={[
           ["setup", "Setup check"],
-          ["profile", "Sender profile"],
+          ["profile", seeker ? "Your profile" : "Sender profile"],
           ["mailboxes", "Mailboxes"],
           ["limits", "Limits and budget"],
           ["plan", "Plan and usage"],
@@ -39,7 +42,7 @@ export function SettingsPage() {
         ]}
       >
         {tab === "setup" && <Setup />}
-        {tab === "profile" && <SenderProfile />}
+        {tab === "profile" && (seeker ? <SeekerSettings /> : <SenderProfile />)}
         {tab === "mailboxes" && <Mailboxes />}
         {tab === "limits" && <Limits />}
         {tab === "plan" && <PlanAndUsage />}
@@ -57,6 +60,7 @@ export function SettingsPage() {
 function Setup() {
   const setup = useSetup();
   const open = useOpen();
+  const seeker = useCurrent().workspace.kind === "job_seeker";
   const missing = setup.data?.items.filter((i) => i.status !== "ok").length ?? 0;
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -69,7 +73,7 @@ function Setup() {
       <Card title="Elsewhere" className="h-fit">
         <ul className="space-y-2 text-body">
           {[
-            ["/campaigns", "Campaigns", "Job titles, ideal customer, questions"],
+            seeker ? ["/campaigns", "Job search", "Which companies to look for, and who to write to"] : ["/campaigns", "Campaigns", "Job titles, ideal customer, questions"],
             ["/compliance", "Policies and privacy", "Country rules, do not contact, erasure"],
           ].map(([to, title, detail]) => (
             <li key={to}>

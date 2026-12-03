@@ -20,6 +20,7 @@ import { useSetup } from "../lib/setup";
 import { CopyNoteButton } from "../components/LinkedInDraft";
 import { LeadIcon } from "../ui/lead";
 import { isViewing } from "../app/session";
+import { SeekerToday } from "./SeekerToday";
 import { Button, buttonClass, Card, Chip, Empty, Skeleton } from "../ui/core";
 import { ChatAppsNudge } from "../ui/ChatAppsNudge";
 import { EngineStopped } from "../ui/EngineNotice";
@@ -30,6 +31,12 @@ import { CountUp, Delta, FitRing, Ring, Sparkline } from "../ui/viz";
 const SOURCE_LABEL: Record<string, string> = { yc_directory: "YC directory", techeu: "Tech.eu", companies_house: "Companies House", exa: "Exa", articles: "Web lists" };
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+/** The seller's words or the job seeker's, by the workspace's kind. */
+function useSay() {
+  const seeker = useCurrent().workspace.kind === "job_seeker";
+  return (seller: string, jobSeeker: string) => (seeker ? jobSeeker : seller);
+}
 
 function greeting(name: string) {
   const h = new Date().getHours();
@@ -53,6 +60,8 @@ export function TodayPage() {
   const setup = useSetup();
   const { workspace } = useCurrent();
   const viewing = isViewing(workspace);
+  const seeker = workspace.kind === "job_seeker";
+  const say = useSay();
   const hotLeads = useQuery({ queryKey: ["linkedin", "drafted", "hot", 10], queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", hot: true, limit: 10 } } })), refetchInterval: 30000 });
 
   const days = daily.data?.days ?? [];
@@ -67,8 +76,9 @@ export function TodayPage() {
   return (
     <div className="space-y-6">
       <EngineStopped where="on Discovery runs" />
+      {seeker && setup.data && <SeekerToday items={setup.data.items} counts={counts} searching={auto.data?.reason === "run_in_progress"} viewing={viewing} />}
       <ChatAppsNudge />
-      {setup.data && !setup.data.done && setup.data.next && (
+      {!seeker && setup.data && !setup.data.done && setup.data.next && (
         <Card className="flex flex-wrap items-center gap-4 border-primary-line bg-primary-soft p-4">
           <Sparkles className="size-5 text-primary" aria-hidden />
           <div className="min-w-0 flex-1">
@@ -90,11 +100,11 @@ export function TodayPage() {
             <h1 className="mt-2 max-w-[26ch] text-display font-semibold text-ink">
               {counts.review > 0 ? (
                 <>
-                  <CountUp value={counts.review} /> {counts.review === 1 ? "email is" : "emails are"} ready for you
+                  <CountUp value={counts.review} /> {counts.review === 1 ? say("email is", "note is") : say("emails are", "notes are")} ready for you
                 </>
               ) : hotLeads.data?.total ? (
                 <>
-                  <CountUp value={hotLeads.data.total} /> hot {hotLeads.data.total === 1 ? "lead is" : "leads are"} ready to message
+                  <CountUp value={hotLeads.data.total} /> {hotLeads.data.total === 1 ? say("hot lead is", "strong match is") : say("hot leads are", "strong matches are")} ready to message
                 </>
               ) : (
                 "You are all caught up."
@@ -105,13 +115,13 @@ export function TodayPage() {
                 <>
                   {hot > 0 && (
                     <>
-                      <Flame className="inline size-4 text-attention-dot" aria-hidden /> {hot} {hot === 1 ? "is a hot lead" : "are hot leads"} (fit above 75) ·{" "}
+                      <Flame className="inline size-4 text-attention-dot" aria-hidden /> {hot} {hot === 1 ? say("is a hot lead", "is a strong match") : say("are hot leads", "are strong matches")} (fit above 75) ·{" "}
                     </>
                   )}
                   Approve them and they land in your mailbox as drafts. Nothing is sent without you.
                 </>
               ) : (
-                <>New emails appear here as the engine writes them. {auto.data?.next_search ? `Next discovery ${relative(auto.data.next_search)}.` : ""}</>
+                <>{say("New emails appear here as the engine writes them.", "New notes appear here as they are written.")} {auto.data?.next_search ? `Next discovery ${relative(auto.data.next_search)}.` : ""}</>
               )}
             </p>
             {top.length === 0 && review.isPending && counts.review > 0 && (
@@ -125,7 +135,7 @@ export function TodayPage() {
               // On a phone the emails are a row to swipe (up to ten); from a tablet up, the best three side by side.
               <div
                 role="region"
-                aria-label="Emails ready, swipe sideways on a phone"
+                aria-label={`${say("Emails", "Notes")} ready, swipe sideways on a phone`}
                 tabIndex={0}
                 className="-mx-5 mt-5 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto scroll-px-5 px-5 pb-2 outline-none focus-visible:ring-2 focus-visible:ring-primary sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-3 [&>*]:w-[85%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-auto sm:[&>*:nth-child(n+4)]:hidden"
                 data-tour="ready-drafts"
@@ -179,11 +189,11 @@ export function TodayPage() {
       {/* The week's wins, with the last two weeks behind them. */}
       <div data-tour="kpis" className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <Kpi
-          label="Emails approved this week"
+          label={say("Emails approved this week", "Notes approved this week")}
           value={sum(pick("approved")(thisWeek))}
           before={sum(pick("approved")(lastWeek))}
           series={pick("approved")(days)}
-          why="Each approved email is one draft in your mailbox, ready to send."
+          why={say("Each approved email is one draft in your mailbox, ready to send.", "Each approved note is one draft in your mailbox, ready to send.")}
           tone="good"
           loading={daily.isPending}
         />
@@ -197,11 +207,11 @@ export function TodayPage() {
           loading={quality.isPending}
         />
         <Kpi
-          label="New leads this week"
+          label={say("New leads this week", "New companies this week")}
           value={sum(pick("leads")(thisWeek))}
           before={sum(pick("leads")(lastWeek))}
           series={pick("leads")(days)}
-          why="Companies that became leads, by discovery or by you."
+          why={say("Companies that became leads, by discovery or by you.", "Companies added, by a search or by you.")}
           loading={daily.isPending}
         />
       </div>
@@ -235,7 +245,16 @@ const AUTO_REASON: Record<string, string> = {
   backlog: "Paused: plenty of leads still wait for their emails.",
 };
 
+/** The reasons that name a campaign or leads, in a job seeker's words. */
+const SEEKER_AUTO_REASON: Record<string, string> = {
+  no_campaign: "Waiting for your job search.",
+  recent_run: "Waiting a few hours after your own search, so its companies are worked first.",
+  review_full: "Paused: enough notes wait for you. Work through them and it starts again.",
+  backlog: "Paused: plenty of companies still wait for their notes.",
+};
+
 function EngineCard({ auto }: { auto?: Schemas["AutoDiscoveryOut"] }) {
+  const say = useSay();
   const share = auto ? Math.min(1, auto.waiting_for_review / Math.max(1, auto.review_limit)) : 0;
   return (
     <Card className="p-5" data-tour="engine">
@@ -249,12 +268,12 @@ function EngineCard({ auto }: { auto?: Schemas["AutoDiscoveryOut"] }) {
       ) : (
         <>
           <p className="mt-2 text-small text-ink-2">
-            {auto.reason && auto.reason !== "not_yet" ? AUTO_REASON[auto.reason] : auto.next_search ? `Next search ${relative(auto.next_search)}.` : "A search is due now."}
+            {auto.reason && auto.reason !== "not_yet" ? say(AUTO_REASON[auto.reason]!, SEEKER_AUTO_REASON[auto.reason] ?? AUTO_REASON[auto.reason]!) : auto.next_search ? `Next search ${relative(auto.next_search)}.` : "A search is due now."}
             {auto.last_search && <span className="text-muted"> Last one {ago(auto.last_search)}.</span>}
           </p>
           <div className="mt-3">
             <div className="flex justify-between text-label text-muted">
-              <span>Drafts in Review</span>
+              <span>{say("Drafts in Review", "Notes ready")}</span>
               <span className="tnum">
                 {auto.waiting_for_review} / {auto.review_limit}
               </span>
@@ -315,6 +334,9 @@ function Kpi({
 // ------------------------------------------------------------------ sections
 
 function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
+  const say = useSay();
+  const one = say("lead", "company");
+  const many = say("leads", "companies");
   const usage = useQuery({ queryKey: ["usage"], queryFn: () => ok(client.GET("/api/usage")) });
   const waitingRows = useQuery({ queryKey: ["waiting"], queryFn: () => ok(client.GET("/api/targets/waiting")) });
   // A catch-all being resolved waits for the resolver, not for you.
@@ -324,10 +346,10 @@ function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
   const credit = Object.values(usage.data?.waiting_leads ?? {}).reduce((a, b) => a + b, 0) + (usage.data?.waiting_rows ?? 0);
   const sites = waitingRows.data?.length ?? 0;
   const items = [
-    ...held.map(([reason, n]) => ({ key: reason, tone: "stopped" as const, label: describeHold(reason).label, text: `${n} lead${n === 1 ? "" : "s"}. ${describeHold(reason).why || "Waiting for your decision."}`, to: "/attention" })),
-    ...(stopped ? [{ key: "stopped", tone: "error" as const, label: "Stopped", text: `${stopped} lead${stopped === 1 ? "" : "s"} stopped after every try. Check the cause, then retry.`, to: "/attention" }] : []),
+    ...held.map(([reason, n]) => ({ key: reason, tone: "stopped" as const, label: describeHold(reason).label, text: `${n} ${n === 1 ? one : many}. ${describeHold(reason).why || "Waiting for your decision."}`, to: "/attention" })),
+    ...(stopped ? [{ key: "stopped", tone: "error" as const, label: "Stopped", text: `${stopped} ${stopped === 1 ? one : many} stopped after every try. Check the cause, then retry.`, to: "/attention" }] : []),
     ...(sites ? [{ key: "sites", tone: "stopped" as const, label: "Websites to confirm", text: `${sites} uploaded row${sites === 1 ? "" : "s"} need${sites === 1 ? "s" : ""} a website before research.`, to: "/attention" }] : []),
-    ...(credit ? [{ key: "credit", tone: "stopped" as const, label: "Waiting for credits", text: `${credit} lead${credit === 1 ? "" : "s"} paused until credits renew or more are granted.`, to: "/attention" }] : []),
+    ...(credit ? [{ key: "credit", tone: "stopped" as const, label: "Waiting for credits", text: `${credit} ${credit === 1 ? one : many} paused until credits renew or more are granted.`, to: "/attention" }] : []),
   ];
   const total = heldCount + stopped + sites + credit;
   return (
@@ -335,7 +357,7 @@ function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
       id="needs"
       tour="needs-you"
       icon={<TriangleAlert className="size-5" />}
-      title="Failed leads"
+      title={say("Failed leads", "Failed companies")}
       summary={items.length ? items.map((i) => i.label).join(" · ") : "Nothing needs a decision."}
       chip={items.length ? <Chip tone="stopped">{total} to decide</Chip> : <Chip tone="good">All clear</Chip>}
     >
@@ -362,6 +384,7 @@ function NeedsYou({ status }: { status?: Schemas["StatusOut"] }) {
 
 /** Leads whose saved plan's date has come ("wait until 3 Dec"): Outbound's reminder. */
 function PlansDue() {
+  const say = useSay();
   const due = useQuery({
     queryKey: ["companies", "plans-due"],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { plan: "any", plan_due: true, sort: "updated", limit: 5 } } })),
@@ -376,7 +399,7 @@ function PlansDue() {
       tour="plans-due"
       icon={<CalendarClock className="size-5" />}
       title="Plans due"
-      summary={`${total} lead${total === 1 ? "" : "s"} whose plan's date has come`}
+      summary={`${total} ${total === 1 ? say("lead", "company") : say("leads", "companies")} whose plan's date has come`}
       chip={<Chip tone="attention">{total} due</Chip>}
     >
       <ul className="divide-y divide-line" data-testid="plans-due">
@@ -394,7 +417,7 @@ function PlansDue() {
         ))}
       </ul>
       <Link to="/leads" search={{ plan: "due" }} className="mt-2 inline-flex items-center gap-1 text-small font-semibold text-primary hover:underline">
-        {total > items.length ? `See all ${total}` : "Open in Leads"} <ArrowRight className="size-3.5" aria-hidden />
+        {total > items.length ? `See all ${total}` : say("Open in Leads", "Open in Companies")} <ArrowRight className="size-3.5" aria-hidden />
       </Link>
     </Section>
   );
@@ -405,13 +428,14 @@ function PlansDue() {
  * how the list stays sharp, so it is grey, not red.
  */
 function BehindTheScenes({ status }: { status?: Schemas["StatusOut"] }) {
+  const say = useSay();
   const b = status?.buckets ?? {};
   const total = sum(Object.values(b));
   const reached = (b.ready ?? 0) + (b.done ?? 0);
   const parts = [
     { key: "ready", label: "Reached you", n: reached, bucket: undefined as string | undefined, color: "var(--good-dot)" },
     { key: "working", label: "Being worked on", n: b.working ?? 0, bucket: "working", color: "var(--working-dot)" },
-    { key: "decision", label: "Failed leads", n: b.decision ?? 0, bucket: "decision", color: "var(--attention-dot)" },
+    { key: "decision", label: say("Failed leads", "Failed companies"), n: b.decision ?? 0, bucket: "decision", color: "var(--attention-dot)" },
     { key: "screened_out", label: "Screened out", n: b.screened_out ?? 0, bucket: "screened_out", color: "var(--surface-3)" },
   ];
   return (
@@ -445,7 +469,7 @@ function BehindTheScenes({ status }: { status?: Schemas["StatusOut"] }) {
             ))}
           </ul>
           <p className="mt-4 max-w-[70ch] text-small text-muted">
-            Most companies are meant to drop out: they do not fit your brief, nobody suitable works there, or no address could be proven. Screening them out is how the engine keeps your list sharp, so a long grey bar is a sign it works.
+            Most companies are meant to drop out: they do not fit your {say("brief", "job search")}, nobody suitable works there, or no address could be proven. Screening them out is how the engine keeps your list sharp, so a long grey bar is a sign it works.
           </p>
         </>
       )}
@@ -454,6 +478,7 @@ function BehindTheScenes({ status }: { status?: Schemas["StatusOut"] }) {
 }
 
 function ActiveCampaign() {
+  const say = useSay();
   const campaigns = useQuery({ queryKey: ["campaigns"], queryFn: () => ok(client.GET("/api/settings/campaigns")) });
   const fit = useQuery({ queryKey: ["fit"], queryFn: () => ok(client.GET("/api/reports/fit")) });
   const active = campaigns.data?.find((c) => c.status === "active");
@@ -465,17 +490,17 @@ function ActiveCampaign() {
   return (
     <Section
       id="campaign"
-      title={active ? `Active campaign: ${active.name}` : "Active campaign"}
-      summary={active ? `${active.target_titles.slice(0, 3).join(", ")}${brief.regions?.length ? ` · ${brief.regions.join(", ")}` : ""}${fit.data ? ` · ${above} of ${fit.data.scored} scored pass the fit gate` : ""}` : "No active campaign."}
+      title={active ? `${say("Active campaign", "Job search")}: ${active.name}` : say("Active campaign", "Job search")}
+      summary={active ? `${active.target_titles.slice(0, 3).join(", ")}${brief.regions?.length ? ` · ${brief.regions.join(", ")}` : ""}${fit.data ? ` · ${above} of ${fit.data.scored} scored pass the fit gate` : ""}` : say("No active campaign.", "No active job search.")}
       chip={active ? <Chip tone="good" dot pulse>Active</Chip> : undefined}
       actions={
         <Link to="/campaigns" className={buttonClass("secondary", "sm")}>
-          Edit brief
+          {say("Edit brief", "Edit")}
         </Link>
       }
     >
       {!active ? (
-        <Empty title="No active campaign" action={<Link to="/campaigns" className={buttonClass("primary", "sm")}>Open Campaigns</Link>}>Create one, or switch one on, under Campaigns.</Empty>
+        <Empty title={say("No active campaign", "No active job search")} action={<Link to="/campaigns" className={buttonClass("primary", "sm")}>{say("Open Campaigns", "Open Job search")}</Link>}>{say("Create one, or switch one on, under Campaigns.", "Create one, or switch one on, under Job search.")}</Empty>
       ) : (
         <div className="grid gap-6 lg:grid-cols-5">
           <div className="space-y-4 lg:col-span-3">
@@ -526,14 +551,15 @@ function BriefChips({ label, items, tone }: { label: string; items: string[]; to
 }
 
 function Sources() {
+  const say = useSay();
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => ok(client.GET("/api/reports/sources")) });
   const rows = sources.data ?? [];
   const best = rows[0];
   return (
     <Section
       id="sources"
-      title="Where good leads come from"
-      summary={best ? `${SOURCE_LABEL[best.source] ?? best.source} leads pass the fit gate most often (${percent(best.rate)}) · last ${best.days} days` : "No discovery history yet."}
+      title={say("Where good leads come from", "Where good matches come from")}
+      summary={best ? `${SOURCE_LABEL[best.source] ?? best.source} ${say("leads pass the fit gate", "companies fit")} most often (${percent(best.rate)}) · last ${best.days} days` : "No discovery history yet."}
     >
       {rows.length === 0 ? (
         <Empty title="No discovery yet" action={<Link to="/runs" className={buttonClass("secondary", "sm")}>Start a run</Link>}>After the first runs, each source's record shows here, and discovery asks the best ones first.</Empty>
@@ -546,7 +572,7 @@ function Sources() {
                 <div className="h-full rounded-full bg-gradient-to-r from-primary to-violet transition-[width] duration-700" style={{ width: `${Math.max(2, r.rate * 100)}%` }} />
               </div>
               <span className="tnum text-small text-muted">
-                {percent(r.rate)} · {r.qualified}/{r.leads} leads · {r.found} named
+                {percent(r.rate)} · {r.qualified}/{r.leads} {say("leads", "companies")} · {r.found} named
               </span>
             </div>
           ))}
@@ -557,13 +583,14 @@ function Sources() {
 }
 
 function Activity() {
+  const say = useSay();
   const notices = useQuery({ queryKey: ["notifications"], queryFn: () => ok(client.GET("/api/me/notifications")), refetchInterval: 30000 });
   const { workspace } = useCurrent();
   const items = (notices.data?.items ?? []).filter((n) => !n.workspace_id || n.workspace_id === workspace.id).slice(0, 8);
   return (
     <Section id="activity" title="What happened" summary={items[0] ? `${describeNotice(items[0]).text} · ${ago(items[0].created_at)}` : "Nothing yet."}>
       {items.length === 0 ? (
-        <Empty title="Quiet so far" action={<Link to="/targets" className={buttonClass("secondary", "sm")}>Add leads</Link>}>Runs, drafts and hot leads are reported here as they happen.</Empty>
+        <Empty title="Quiet so far" action={<Link to="/targets" className={buttonClass("secondary", "sm")}>{say("Add leads", "Add companies")}</Link>}>{say("Runs, drafts and hot leads are reported here as they happen.", "Searches, notes and strong matches are reported here as they happen.")}</Empty>
       ) : (
         <ol className="relative space-y-4 border-l border-line pl-5">
           {items.map((n) => {
@@ -637,6 +664,7 @@ function DraftPreview({ item, readOnly }: { item: Schemas["ReviewItemOut"]; read
  * message, editing and "mark sent" are on the LinkedIn ready page.
  */
 function HotLeads({ data, loading, readOnly }: { data?: Schemas["LinkedInDraftPage"]; loading: boolean; readOnly: boolean }) {
+  const say = useSay();
   const track = useRef<HTMLDivElement>(null);
   const scroll = (direction: 1 | -1) => track.current?.scrollBy({ left: direction * track.current.clientWidth * 0.8, behavior: "smooth" });
   if (loading) return <Skeleton shape="stat" />;
@@ -645,16 +673,16 @@ function HotLeads({ data, loading, readOnly }: { data?: Schemas["LinkedInDraftPa
     <section data-tour="hot-leads" aria-labelledby="hot-leads-title" className="min-w-0">
       <div className="mb-2 flex flex-wrap items-center gap-3">
         <h2 id="hot-leads-title" className="flex items-center gap-2 text-heading font-semibold text-ink">
-          <Flame className="size-5 text-attention-dot" aria-hidden /> LinkedIn ready: hot leads to message
+          <Flame className="size-5 text-attention-dot" aria-hidden /> LinkedIn ready: {say("hot leads", "strong matches")} to message
         </h2>
         <Chip tone="attention">
           {data.total} message{data.total === 1 ? "" : "s"} written
         </Chip>
         <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="sm" aria-label="Scroll hot leads left" onClick={() => scroll(-1)} className="hidden sm:inline-flex">
+          <Button variant="ghost" size="sm" aria-label={say("Scroll hot leads left", "Scroll matches left")} onClick={() => scroll(-1)} className="hidden sm:inline-flex">
             <ChevronLeft className="size-4" aria-hidden />
           </Button>
-          <Button variant="ghost" size="sm" aria-label="Scroll hot leads right" onClick={() => scroll(1)} className="hidden sm:inline-flex">
+          <Button variant="ghost" size="sm" aria-label={say("Scroll hot leads right", "Scroll matches right")} onClick={() => scroll(1)} className="hidden sm:inline-flex">
             <ChevronRight className="size-4" aria-hidden />
           </Button>
           <Link to="/linkedin" className="text-small font-semibold text-primary hover:underline">
