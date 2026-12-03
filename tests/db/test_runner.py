@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
@@ -26,13 +27,14 @@ from outbound.domain.enums import (
     Provenance,
     RunStatus,
 )
+from outbound.logging import configure_logging
 from outbound.metering.budget import BudgetPolicy
 from outbound.metering.metered import Meter, MeteredVerifier
 from outbound.providers.ports import VerificationResult, VerificationStatus
 from outbound.runner.guards import Guards
 from outbound.runner.runner import Outcome, Runner
 from outbound.runner.tick import Tick
-from outbound.stages.base import StageContext, StageResult
+from outbound.stages.base import StageContext, StageFailure, StageResult
 
 C = CompanyStatus
 
@@ -334,6 +336,28 @@ def test_a_failing_lead_is_marked_failed_and_the_run_carries_on(
     assert status_of(factory, ws, good) is C.RESEARCHED
     assert report.count("research", Outcome.FAILED) == 1
     assert report.status is RunStatus.SUCCEEDED
+
+
+def test_a_stages_own_reason_is_a_warning_and_a_bug_is_an_error(
+    factory: UnitOfWorkFactory, ws: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    blank = add_company(factory, ws, "blank.com", priority=1)
+    add_company(factory, ws, "bug.com", priority=2)
+
+    def action(ctx: StageContext) -> StageResult | None:
+        if ctx.company.domain == "blank.com":
+            raise StageFailure("the sender profile needs: legal_name")
+        return boom(ctx)
+
+    configure_logging("INFO", "json", "test")
+    research_runner(factory, ws, action).run_pipeline()
+    logged = [json.loads(x) for x in capsys.readouterr().err.splitlines() if x.startswith("{")]
+    own, bug = [x for x in logged if x["event"] == "stage_failed"]
+    assert own["level"] == "warning" and "exception" not in own
+    assert own["error"] == "the sender profile needs: legal_name" and own["kind"] == "error"
+    assert bug["level"] == "error" and "exception" in bug
+    # The lead fails as before, with the reason for the person to read.
+    assert company(factory, ws, blank).last_error == "the sender profile needs: legal_name"
 
 
 def test_an_illegal_result_from_a_stage_fails_that_lead_not_the_run(
