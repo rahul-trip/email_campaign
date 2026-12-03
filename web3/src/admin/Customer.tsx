@@ -5,8 +5,8 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ApiProblem, client, ok, type Schemas } from "../api/client";
 import { useMe } from "../app/session";
-import { Button, Callout, Card, Checkbox, Confirm, Dialog, Field, Input, Menu, PageHeader, Problem, QueryState, Select, Table, Tabs, Td, Textarea, Th } from "../ui/compat";
-import { credits, usd, wholeCredits } from "../lib/format";
+import { Button, Callout, Card, Checkbox, Confirm, Dialog, Field, Input, Menu, PageHeader, Problem, QueryState, Segmented, Select, Stat, Table, Tabs, Td, Textarea, Th } from "../ui/compat";
+import { ago, credits, usd, wholeCredits } from "../lib/format";
 import { AccessPill, Pill, UseBar, When, stepName } from "./bits";
 import { A, useId } from "./nav";
 
@@ -575,41 +575,51 @@ function GettingStarted({ d }: { d: Detail }) {
   });
   const [chosen, setChosen] = useState<Stage | null>(null);
   const [copied, setCopied] = useState(false);
+  const p = progress.data;
+  // The one-line summary stays visible when the card is closed (Stitch: "Staff Admin: Customer Overview (Getting Started)").
+  const summary = p
+    ? `${MESSAGES[p.stage][0]} · ${p.setup_done} of ${p.setup_total} setup steps · ${p.candidates} companies found`
+    : "How they are getting on";
   return (
-    <Card
-      className="lg:col-span-2"
-      title="Getting started"
-      subtitle="How they are getting on. Counts only; message them by hand, only if they agreed to be messaged."
-      collapsible
-      defaultOpen
-    >
+    <Card className="lg:col-span-2" title="Getting started" subtitle={summary} collapsible defaultOpen>
       <QueryState query={progress} rows={4}>
         {(p) => {
           const stage = chosen ?? p.stage;
           const text = fillMessage(stage, p, window.location.origin);
           return (
-            <div className="grid gap-4 lg:grid-cols-2">
-              <dl className="space-y-1.5 text-body">
-                <Line label="Setup steps done" value={`${p.setup_done} of ${p.setup_total}`} />
-                <Line label="First run" value={p.first_run_at ? `${new Date(p.first_run_at).toLocaleString()} · ${p.first_run_status ?? ""}` : "not yet"} />
-                <Line label="Companies found" value={p.candidates} />
-                <Line label="Leads" value={p.leads} />
-                <Line label="Emails waiting in Emails ready" value={p.in_review} />
-                <Line label="Emails approved" value={p.approved} />
-                <Line label="Last active" value={p.last_active ? new Date(p.last_active).toLocaleString() : "never"} />
-                <Line label="AI credits left" value={p.credits_remaining_milli == null ? "No limit" : credits(p.credits_remaining_milli)} />
-              </dl>
-              <div className="space-y-2">
-                <p className="text-small font-medium">Suggested next message</p>
-                <div role="group" aria-label="Which message" className="flex flex-wrap gap-1">
-                  {(Object.keys(MESSAGES) as Stage[]).map((s) => (
-                    <Button key={s} size="sm" variant={s === stage ? "primary" : "ghost"} aria-pressed={s === stage} onClick={() => { setChosen(s); setCopied(false); }}>
-                      {MESSAGES[s][0]}
-                    </Button>
-                  ))}
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Stat label="Setup steps done" value={`${p.setup_done}/${p.setup_total}`} />
+                <Stat
+                  label="First run"
+                  value={<span className="text-body">{p.first_run_at ? ago(p.first_run_at) : "Not yet"}</span>}
+                  hint={p.first_run_status ?? undefined}
+                />
+                <Stat label="Companies found" value={p.candidates} />
+                <Stat label="Leads" value={p.leads} />
+                <Stat label="Waiting in Emails ready" value={p.in_review} tone={p.in_review > 0 ? "primary" : undefined} />
+                <Stat label="Emails approved" value={p.approved} />
+                <Stat label="Last active" value={<span className="text-body">{p.last_active ? ago(p.last_active) : "Never"}</span>} />
+                <Stat label="AI credits left" value={p.credits_remaining_milli == null ? "No limit" : credits(p.credits_remaining_milli)} />
+              </div>
+              <div className="space-y-3 rounded-xl border border-line p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-small font-medium">Check-in message</p>
+                  <Segmented
+                    label="Which message"
+                    value={stage}
+                    options={(Object.keys(MESSAGES) as Stage[]).map((s) => [s, MESSAGES[s][0]] as const)}
+                    onChange={(s) => {
+                      setChosen(s);
+                      setCopied(false);
+                    }}
+                  />
                 </div>
                 <Textarea readOnly rows={4} value={text} aria-label="Message to send" className="w-full" />
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <span role="status" className="text-small text-muted">
+                    {copied ? "Copied. Send it yourself on WhatsApp." : "Only to customers who agreed to be messaged there."}
+                  </span>
                   <Button
                     size="sm"
                     onClick={() => {
@@ -619,7 +629,6 @@ function GettingStarted({ d }: { d: Detail }) {
                   >
                     Copy message
                   </Button>
-                  {copied && <span role="status" className="text-small text-muted">Copied. Send it yourself on WhatsApp.</span>}
                 </div>
               </div>
             </div>
