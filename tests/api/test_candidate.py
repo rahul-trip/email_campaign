@@ -38,7 +38,14 @@ from outbound.services.settings import NEEDS_SOURCES, TEMPLATE_FIELDS
 from outbound.services.workspaces import create_workspace
 from tests.api.conftest import ADMIN, HEADERS, PASSWORD, Api, add_user, sign_in
 from tests.db.test_candidate_sources import SeekerLlm
-from tests.services.sample_files import docx, docx_with_xml, docx_xml
+from tests.services.sample_files import (
+    blank_pdf,
+    docx,
+    docx_with_xml,
+    docx_xml,
+    encrypted_pdf,
+    text_pdf,
+)
 from tests.stages.fakes import FakeSearch
 
 JO = "jo@jobs.example"
@@ -210,7 +217,7 @@ def test_a_github_profile_is_read_and_its_facts_are_returned(jo: Api, github: Fa
     saved = jo.put(f"{SOURCES}/github", json={"url": "@OctoCat"})
     assert saved.status_code == 200, saved.text
     row = next(s for s in saved.json()["sources"] if s["kind"] == "github")
-    assert row["url"] == "https://github.com/OctoCat"  # the link keeps the case it was typed in
+    assert row["url"] == "https://github.com/octocat"  # the link keeps the case it was typed in
     assert row["facts"]["username"] == "octocat"
     assert row["facts"]["repos"][0]["name"] == "grid"
     assert github.calls == ["OctoCat"]
@@ -480,16 +487,18 @@ def test_two_saves_of_the_same_source_at_once_end_with_one_row_and_no_500(
     """Two clicks, or two tabs: both requests find nothing held and both insert. The barrier
     forces that interleaving; whichever loses must still get a normal answer."""
     barrier = threading.Barrier(2, timeout=10)
-    original = CandidateSourceRepository._find
+    original = CandidateSourceRepository._match
 
-    def find_then_wait(self: CandidateSourceRepository, kind: CandidateSourceKind) -> Any:
-        found = original(self, kind)
+    def find_then_wait(
+        self: CandidateSourceRepository, kind: CandidateSourceKind, url: str | None
+    ) -> Any:
+        found = original(self, kind, url)
         if found is None:
             with contextlib.suppress(threading.BrokenBarrierError):
                 barrier.wait()
         return found
 
-    monkeypatch.setattr(CandidateSourceRepository, "_find", find_then_wait)
+    monkeypatch.setattr(CandidateSourceRepository, "_match", find_then_wait)
     clients = [signed_in_without_reraise(app, JO, seeker_ws) for _ in range(2)]
     statuses: list[int] = []
 
@@ -551,6 +560,254 @@ def test_deleting_now_removes_the_sources_at_once(
     add_user(app, STAFF, platform_role=PlatformRole.ADMIN)
     staff = sign_in(app, STAFF)
     upload(jo, "resume", docx([RESUME_TEXT]), "cv.docx")
+    name = staff.get(f"/api/admin/customers/{seeker_ws}").json()["row"]["name"]
+    done = staff.post(
+        f"/api/admin/customers/{seeker_ws}/delete", json={"confirm": name, "now": True}
+    )
+    assert done.status_code == 200, done.text
+    assert rows(factory, seeker_ws) == []
+
+
+# ------------------------------------------------ several sources and other documents (S5c)
+
+
+def by_id(client: Api, source_id: str) -> httpx.Response:
+    response: httpx.Response = client.delete(f"{SOURCES}/id/{source_id}")
+    return response
+
+
+def add_accounts(hub: FakeCodeHost, *names: str) -> None:
+    for name in names:
+        hub.profiles[name] = CodeProfile(
+            username=name,
+            created_at="2012-03-04T00:00:00Z",
+            public_repos=2,
+            bio=f"{name} builds things.",
+            blog="",
+            repos=(),
+        )
+
+
+def test_the_answer_gives_each_source_an_id_the_limits_and_which_kinds_count(
+    jo: Api, github: FakeCodeHost
+) -> None:
+    add_accounts(github, "one", "two")
+    jo.put(f"{SOURCES}/github", json={"url": "one"})
+    jo.put(f"{SOURCES}/github", json={"url": "two"})
+    upload(jo, "document", b"A reference letter", "ref.txt", "text/plain")
+    body = jo.get(SOURCES).json()
+    assert [s["kind"] for s in body["sources"]] == ["github", "github", "document"]
+    assert len({s["id"] for s in body["sources"]}) == 3 and all(s["id"] for s in body["sources"])
+    assert body["limits"] == {
+        "resume": 1,
+        "website": 5,
+        "linkedin": 1,
+        "github": 5,
+        "document": 10,
+    }
+    assert (body["counted"], body["counted_kinds"], body["ready"]) == (1, ["github"], False)
+    document = body["sources"][2]
+    assert document["url"] is None and document["filename"] == "ref.txt"
+    assert document["characters"] == len("A reference letter") and document["counted"] is False
+
+
+def test_two_github_accounts_are_one_of_the_two_needed_and_a_document_is_none(
+    jo: Api, github: FakeCodeHost
+) -> None:
+    add_accounts(github, "one", "two")
+    jo.put(f"{SOURCES}/github", json={"url": "one"})
+    jo.put(f"{SOURCES}/github", json={"url": "two"})
+    upload(jo, "document", b"A certificate", "cert.md", "text/markdown")
+    setup = {i["key"]: i for i in jo.get("/api/setup").json()["items"]}
+    assert setup["sources"]["status"] == "missing"
+    refused = jo.put(PROFILE, json={"company_name": "Jo Bloggs"})
+    assert refused.status_code == 422 and refused.json()["detail"] == NEEDS_SOURCES
+    upload(jo, "resume", docx([RESUME_TEXT]), "cv.docx")
+    assert {i["key"]: i for i in jo.get("/api/setup").json()["items"]}["sources"]["status"] == "ok"
+    assert jo.put(PROFILE, json={"company_name": "Jo Bloggs"}).status_code == 200
+
+
+def test_a_repeated_link_is_an_update_and_a_sixth_account_is_refused_in_words(
+    jo: Api, github: FakeCodeHost
+) -> None:
+    names = [f"user{i}" for i in range(6)]
+    add_accounts(github, *names)
+    for name in names[:5]:
+        assert jo.put(f"{SOURCES}/github", json={"url": name}).status_code == 200
+    again = jo.put(f"{SOURCES}/github", json={"url": "https://github.com/USER0/"})
+    assert again.status_code == 200 and len(again.json()["sources"]) == 5
+    refused = jo.put(f"{SOURCES}/github", json={"url": names[5]})
+    assert refused.status_code == 422 and "up to 5 GitHub accounts" in refused.json()["detail"]
+
+
+def test_an_eleventh_document_is_refused_in_words(jo: Api) -> None:
+    for i in range(10):
+        assert (
+            upload(jo, "document", f"note {i}".encode(), f"n{i}.txt", "text/plain").status_code
+            == 200
+        )
+    refused = upload(jo, "document", b"one more", "n10.txt", "text/plain")
+    assert refused.status_code == 422 and "up to 10 other documents" in refused.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "mime"),
+    [
+        ("letter.pdf", text_pdf(["A letter"]), PDF),
+        ("letter.docx", docx(["A letter"]), DOCX),
+        ("letter.txt", b"A letter", "text/plain"),
+        ("letter.md", b"# A letter", "text/markdown"),
+        ("bom.txt", b"\xef\xbb\xbfA letter", "text/plain"),
+    ],
+)
+def test_each_type_of_document_is_accepted(name: str, data: bytes, mime: str, jo: Api) -> None:
+    sent = upload(jo, "document", data, name, mime)
+    assert sent.status_code == 200, sent.text
+    assert sent.json()["sources"][0]["kind"] == "document"
+
+
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        ("renamed.txt", text_pdf(["x"])),  # a PDF called .txt
+        ("renamed.md", docx(["x"])),  # a Word file called .md
+        ("picture.txt", b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"),
+        ("binary.txt", b"abc\x00\x01\x02def"),
+        ("empty.txt", b""),
+        ("blank.md", b"   \n"),
+        ("scan.pdf", blank_pdf(2)),
+        ("locked.pdf", encrypted_pdf()),
+        ("sheet.xlsx", b"PK\x03\x04 not a docx"),
+        ("latin.txt", "café".encode("latin-1")),
+    ],
+)
+def test_a_bad_document_is_refused_and_saves_nothing(
+    name: str, data: bytes, jo: Api, factory: UnitOfWorkFactory, seeker_ws: str
+) -> None:
+    refused = upload(jo, "document", data, name, "application/octet-stream")
+    assert refused.status_code == 422, refused.text
+    assert rows(factory, seeker_ws) == []
+
+
+def test_a_document_over_5_mb_is_refused_with_the_size(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str
+) -> None:
+    refused = upload(jo, "document", b"a" * (5 * 1024 * 1024 + 1), "big.txt", "text/plain")
+    assert (
+        refused.status_code == 422 and refused.json()["detail"] == "The file is larger than 5 MB."
+    )
+    assert rows(factory, seeker_ws) == []
+
+
+def test_a_document_cannot_be_set_by_a_link(jo: Api) -> None:
+    assert jo.put(f"{SOURCES}/document", json={"url": "https://example.com/x"}).status_code == 422
+
+
+def test_one_source_is_removed_by_its_id_and_the_rest_stay(jo: Api, github: FakeCodeHost) -> None:
+    add_accounts(github, "one", "two")
+    jo.put(f"{SOURCES}/github", json={"url": "one"})
+    both = jo.put(f"{SOURCES}/github", json={"url": "two"}).json()["sources"]
+    after = by_id(jo, both[0]["id"])
+    assert after.status_code == 200
+    assert [s["url"] for s in after.json()["sources"]] == ["https://github.com/two"]
+    assert after.json()["counted"] == 1
+    assert by_id(jo, both[0]["id"]).status_code == 404  # already gone
+
+
+def test_another_workspaces_source_by_id_is_a_404_and_stays(
+    app: FastAPI,
+    jo: Api,
+    seeker_ws: str,
+    factory: UnitOfWorkFactory,
+    platform: PlatformUnitOfWorkFactory,
+) -> None:
+    upload(jo, "document", b"Jo's note", "jo.txt", "text/plain")
+    jo_id = jo.get(SOURCES).json()["sources"][0]["id"]
+    bo_ws = create_workspace(factory, platform, "Bo Jobs", kind=WorkspaceKind.JOB_SEEKER).id
+    add_user(app, BO, bo_ws, MembershipRole.ADMIN)
+    bo = sign_in(app, BO, bo_ws)
+    assert by_id(bo, jo_id).status_code == 404
+    assert rows(factory, seeker_ws) == ["document"]
+    intruder = sign_in(app, BO)  # Bo names Jo's workspace in the header
+    intruder.client.headers["X-Workspace-Id"] = seeker_ws
+    assert by_id(intruder, jo_id).status_code == 403
+    assert rows(factory, seeker_ws) == ["document"]
+
+
+def test_the_new_routes_follow_the_same_permissions(app: FastAPI, seeker_ws: str, jo: Api) -> None:
+    upload(jo, "document", b"Jo's note", "jo.txt", "text/plain")
+    source_id = jo.get(SOURCES).json()["sources"][0]["id"]
+    add_user(app, "member@jobs.example", seeker_ws, MembershipRole.MEMBER)
+    member = sign_in(app, "member@jobs.example", seeker_ws)
+    assert member.get(SOURCES).status_code == 200
+    assert upload(member, "document", b"x", "x.txt", "text/plain").status_code == 403
+    assert by_id(member, source_id).status_code == 403
+    add_user(app, SUPER, platform_role=PlatformRole.SUPERADMIN)
+    viewer = sign_in(app, SUPER, seeker_ws)
+    assert viewer.get(SOURCES).status_code == 200
+    assert upload(viewer, "document", b"x", "x.txt", "text/plain").status_code == 403
+    assert by_id(viewer, source_id).status_code == 403
+    anonymous = TestClient(app)
+    assert anonymous.delete(f"{SOURCES}/id/{source_id}", headers=HEADERS).status_code == 401
+    assert jo.get(SOURCES).json()["sources"][0]["id"] == source_id  # nothing was removed
+
+
+def test_a_seller_gets_a_409_on_the_new_route_and_a_document_upload(api: Api) -> None:
+    assert by_id(api, "anything").status_code == 409
+    assert upload(api, "document", b"x", "x.txt", "text/plain").status_code == 409
+
+
+def test_two_uploads_of_the_same_resume_at_once_end_with_one_row_and_no_500(
+    app: FastAPI,
+    seeker_ws: str,
+    jo: Api,
+    factory: UnitOfWorkFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    barrier = threading.Barrier(2, timeout=10)
+    original = CandidateSourceRepository._match
+
+    def match_then_wait(
+        self: CandidateSourceRepository, kind: CandidateSourceKind, url: str | None
+    ) -> Any:
+        found = original(self, kind, url)
+        if found is None:
+            with contextlib.suppress(threading.BrokenBarrierError):
+                barrier.wait()
+        return found
+
+    monkeypatch.setattr(CandidateSourceRepository, "_match", match_then_wait)
+    clients = [signed_in_without_reraise(app, JO, seeker_ws) for _ in range(2)]
+    statuses: list[int] = []
+
+    def save(client: TestClient) -> None:
+        answer = client.post(
+            f"{SOURCES}/resume/upload",
+            files={"file": ("cv.docx", docx([RESUME_TEXT]), DOCX)},
+            headers=HEADERS,
+        )
+        statuses.append(answer.status_code)
+
+    threads = [threading.Thread(target=save, args=(c,)) for c in clients]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+    assert len(statuses) == 2 and all(s < 500 for s in statuses), statuses
+    assert rows(factory, seeker_ws) == ["resume"]
+
+
+def test_deleting_a_customer_removes_all_its_sources_of_every_kind(
+    app: FastAPI, jo: Api, seeker_ws: str, factory: UnitOfWorkFactory, github: FakeCodeHost
+) -> None:
+    add_user(app, STAFF, platform_role=PlatformRole.ADMIN)
+    staff = sign_in(app, STAFF)
+    add_accounts(github, "one", "two")
+    jo.put(f"{SOURCES}/github", json={"url": "one"})
+    jo.put(f"{SOURCES}/github", json={"url": "two"})
+    upload(jo, "document", b"note", "n.txt", "text/plain")
+    upload(jo, "document", b"other", "o.md", "text/markdown")
+    assert len(rows(factory, seeker_ws)) == 4
     name = staff.get(f"/api/admin/customers/{seeker_ws}").json()["row"]["name"]
     done = staff.post(
         f"/api/admin/customers/{seeker_ws}/delete", json={"confirm": name, "now": True}

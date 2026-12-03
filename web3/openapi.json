@@ -1110,7 +1110,8 @@
           "resume",
           "website",
           "linkedin",
-          "github"
+          "github",
+          "document"
         ],
         "title": "CandidateSourceKind",
         "type": "string"
@@ -1152,6 +1153,10 @@
             ],
             "title": "Filename"
           },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
           "kind": {
             "$ref": "#/components/schemas/CandidateSourceKind"
           },
@@ -1180,6 +1185,7 @@
           }
         },
         "required": [
+          "id",
           "kind",
           "url",
           "filename",
@@ -1197,6 +1203,20 @@
           "counted": {
             "title": "Counted",
             "type": "integer"
+          },
+          "counted_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateSourceKind"
+            },
+            "title": "Counted Kinds",
+            "type": "array"
+          },
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Limits",
+            "type": "object"
           },
           "needed": {
             "title": "Needed",
@@ -1218,7 +1238,9 @@
           "sources",
           "counted",
           "needed",
-          "ready"
+          "ready",
+          "counted_kinds",
+          "limits"
         ],
         "title": "CandidateSourcesOut",
         "type": "object"
@@ -15230,6 +15252,49 @@
         ]
       }
     },
+    "/api/candidate/sources/id/{source_id}": {
+      "delete": {
+        "description": "Remove one source by its id. Another workspace's source answers 404.",
+        "operationId": "remove_source_by_id_api_candidate_sources_id__source_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateSourcesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Source By Id",
+        "tags": [
+          "candidate"
+        ]
+      }
+    },
     "/api/candidate/sources/{kind}": {
       "delete": {
         "operationId": "remove_source_api_candidate_sources__kind__delete",
@@ -15271,7 +15336,7 @@
         ]
       },
       "put": {
-        "description": "Set the link of a website, LinkedIn or GitHub source. A website and GitHub are read now;\nLinkedIn's address is only checked.",
+        "description": "Add a website or GitHub account (the same link again is read again, not added twice), or\nset the LinkedIn address. A website and GitHub are read now; LinkedIn's address is only\nchecked.",
         "operationId": "set_source_api_candidate_sources__kind__put",
         "parameters": [
           {
@@ -15323,7 +15388,7 @@
     },
     "/api/candidate/sources/{kind}/upload": {
       "post": {
-        "description": "Read a r\u00e9sum\u00e9, or LinkedIn's \"Save to PDF\" export (PDF or Word). Only the text is kept.",
+        "description": "Read a r\u00e9sum\u00e9, LinkedIn's \"Save to PDF\" export (PDF or Word), or another document\n(``kind`` ``document``: PDF, Word, TXT or MD; each one is added). Only the text is kept.",
         "operationId": "upload_source_api_candidate_sources__kind__upload_post",
         "parameters": [
           {

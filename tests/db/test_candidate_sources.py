@@ -731,7 +731,7 @@ def test_the_sources_are_listed_in_the_order_of_the_kinds_whatever_order_they_we
     svc.set_link(Kind.LINKEDIN, "linkedin.com/in/jo-bloggs")
     svc.upload(Kind.RESUME, docx(["Jo"]), "cv.docx")
     assert [s.kind for s in svc.view().sources] == [Kind.RESUME, Kind.LINKEDIN, Kind.GITHUB]
-    assert [k.value for k in Kind] == ["resume", "website", "linkedin", "github"]
+    assert [k.value for k in Kind] == ["resume", "website", "linkedin", "github", "document"]
 
 
 @pytest.mark.parametrize(
@@ -828,16 +828,16 @@ def test_two_people_saving_the_same_source_at_once_end_with_one_row_and_no_error
     """Both find nothing held, then both insert. The barrier forces that interleaving (a real
     race is rare, but the same code runs): the one that loses must not fail."""
     barrier = threading.Barrier(2, timeout=10)
-    original = CandidateSourceRepository._find
+    original = CandidateSourceRepository._match
 
-    def find_then_wait(self: CandidateSourceRepository, kind: Kind) -> Any:
-        found = original(self, kind)
+    def find_then_wait(self: CandidateSourceRepository, kind: Kind, url: str | None) -> Any:
+        found = original(self, kind, url)
         if found is None:
             with contextlib.suppress(threading.BrokenBarrierError):
                 barrier.wait()
         return found
 
-    monkeypatch.setattr(CandidateSourceRepository, "_find", find_then_wait)
+    monkeypatch.setattr(CandidateSourceRepository, "_match", find_then_wait)
     hub = FakeCodeHost({"octocat": profile_of_octocat()})
     errors: list[BaseException] = []
 

@@ -403,6 +403,7 @@ class CandidateSourceKind(StrEnum):
     WEBSITE = "website"  # their own site or portfolio
     LINKEDIN = "linkedin"  # a profile address, or LinkedIn's "Save to PDF" export; never fetched
     GITHUB = "github"  # a public GitHub profile
+    DOCUMENT = "document"  # any other paper about the person (never counts toward the two)
 
 
 class ProofPageState(StrEnum):

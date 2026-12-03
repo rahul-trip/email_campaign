@@ -22,6 +22,7 @@ from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
 from outbound.domain.candidate import cut_clean, split_line
 from outbound.domain.domains import registrable_domain
+from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind, EntityType, WorkspaceKind
 from outbound.domain.errors import InvalidInput
 from outbound.domain.sender_claims import remove_claims
@@ -63,8 +64,16 @@ _SOURCE_LABELS = {
     CandidateSourceKind.RESUME: "Résumé",
     CandidateSourceKind.WEBSITE: "Website",
     CandidateSourceKind.LINKEDIN: "LinkedIn export",
-    CandidateSourceKind.GITHUB: "GitHub",
+    CandidateSourceKind.GITHUB: "GitHub account",
+    CandidateSourceKind.DOCUMENT: "Other document",
 }
+
+
+def _source_label(source: CandidateSource) -> str:
+    """What a source is called in the prompt: its kind and where it came from. A link or a file
+    name may be anyone's text; the prompt builder puts the label inside the fence."""
+    named = (source.url or source.filename or "")[:100]
+    return f"{_SOURCE_LABELS[source.kind]} ({named})" if named else _SOURCE_LABELS[source.kind]
 
 
 class _Reply(BaseModel):
@@ -242,12 +251,9 @@ class SetupDrafts:
             recent = uow.events.latest(EntityType.WORKSPACE, self._workspace_id, EVENT, DAILY_LIMIT)
         if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
             raise InvalidInput("This is only for a job-seeker workspace.")
-        material = {
-            _SOURCE_LABELS[s.kind]: s.text or _github_text(s.facts)
-            for s in sources
-            if s.counted and (s.text or s.facts)
-        }
-        if not material:
+        usable = [s for s in sources if s.usable]
+        material = [(_source_label(s), s.text or _github_text(s.facts)) for s in usable]
+        if not any(s.counted for s in usable):  # a document alone is not a source to start from
             raise InvalidInput(
                 "Add your résumé, website or GitHub first: there is nothing to read yet."
             )
@@ -279,8 +285,8 @@ class SetupDrafts:
         years = _years(reply.years)
         if years is not None:
             fields["years"] = years
-        _without_guesses(fields, "\n".join(material.values()))
-        used = sorted(s.kind.value for s in sources if s.counted and (s.text or s.facts))
+        _without_guesses(fields, "\n".join(text for _, text in material))
+        used = sorted(s.kind.value for s in usable)
         with self._uow(self._workspace_id) as uow:
             uow.events.append(
                 EntityType.WORKSPACE,

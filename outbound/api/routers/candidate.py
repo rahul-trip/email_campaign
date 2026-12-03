@@ -13,12 +13,14 @@ from starlette.concurrency import run_in_threadpool
 from outbound.api.deps import Services, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import CandidateSourceIn, CandidateSourceOut, CandidateSourcesOut
+from outbound.domain.candidate import LIMITS
 from outbound.domain.enums import CandidateSourceKind
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import Permission as P
 from outbound.services.candidate import SourcesView
 from outbound.services.documents import MAX_UPLOAD_BYTES
 
+_ORDER = list(CandidateSourceKind)
 router = APIRouter(prefix="/api/candidate", tags=["candidate"])
 
 
@@ -31,6 +33,7 @@ def _out(view: SourcesView) -> CandidateSourcesOut:
     return CandidateSourcesOut(
         sources=[
             CandidateSourceOut(
+                id=s.id,
                 kind=s.kind,
                 url=s.url,
                 filename=s.filename,
@@ -45,6 +48,8 @@ def _out(view: SourcesView) -> CandidateSourcesOut:
         counted=view.counted,
         needed=view.needed,
         ready=view.ready,
+        counted_kinds=sorted({s.kind for s in view.sources if s.counted}, key=_ORDER.index),
+        limits={kind.value: limit for kind, limit in LIMITS.items()},
     )
 
 
@@ -66,8 +71,9 @@ def set_source(
     body: CandidateSourceIn,
     svc: Annotated[Services, Depends(services)],
 ) -> CandidateSourcesOut:
-    """Set the link of a website, LinkedIn or GitHub source. A website and GitHub are read now;
-    LinkedIn's address is only checked."""
+    """Add a website or GitHub account (the same link again is read again, not added twice), or
+    set the LinkedIn address. A website and GitHub are read now; LinkedIn's address is only
+    checked."""
     _job_seeker(svc)
     # A plain ``def``: FastAPI runs it in a worker thread, where the database check and the
     # network reads of a site or GitHub may block.
@@ -84,9 +90,14 @@ async def upload_source(
     svc: Annotated[Services, Depends(services)],
     file: Annotated[UploadFile, File()],
 ) -> CandidateSourcesOut:
-    """Read a résumé, or LinkedIn's "Save to PDF" export (PDF or Word). Only the text is kept."""
-    if kind not in (CandidateSourceKind.RESUME, CandidateSourceKind.LINKEDIN):
-        raise InvalidInput("Only a résumé or a LinkedIn export can be uploaded.")
+    """Read a résumé, LinkedIn's "Save to PDF" export (PDF or Word), or another document
+    (``kind`` ``document``: PDF, Word, TXT or MD; each one is added). Only the text is kept."""
+    if kind not in (
+        CandidateSourceKind.RESUME,
+        CandidateSourceKind.LINKEDIN,
+        CandidateSourceKind.DOCUMENT,
+    ):
+        raise InvalidInput("Only a résumé, a LinkedIn export or another document can be uploaded.")
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise InvalidInput("The file is larger than 5 MB.")
@@ -112,3 +123,16 @@ def remove_source(
 ) -> CandidateSourcesOut:
     _job_seeker(svc)
     return _out(svc.seeker.remove(kind))
+
+
+@router.delete(
+    "/sources/id/{source_id}",
+    response_model=CandidateSourcesOut,
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def remove_source_by_id(
+    source_id: str, svc: Annotated[Services, Depends(services)]
+) -> CandidateSourcesOut:
+    """Remove one source by its id. Another workspace's source answers 404."""
+    _job_seeker(svc)
+    return _out(svc.seeker.remove_source(source_id))

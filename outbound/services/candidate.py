@@ -1,9 +1,11 @@
 """What a job seeker gives to describe themselves (phase 6j).
 
-Four sources, at most one of each: a résumé, a website, a LinkedIn profile and a GitHub profile.
-At least two must count before the profile can be confirmed. A source counts when it has a link
-or a file and no error. What is read is kept as text (never the uploaded file) and is shown only
-as a count of characters; GitHub's public facts are shown in full.
+Sources of five kinds: a résumé, websites, a LinkedIn profile, GitHub accounts and other
+documents. At least two of the four kinds (résumé, website, LinkedIn, GitHub) must count before
+the profile can be confirmed: two GitHub accounts are one kind, and other documents are none. A
+source counts when it has a link or a file and no error. What is read is kept as text (never the
+uploaded file) and is shown only as a count of characters; GitHub's public facts are shown in
+full. The same link twice is one source, and a person may keep up to ``LIMITS`` of each kind.
 
 LinkedIn is never fetched: its address is only checked, and its "Save to PDF" export is read like
 a résumé. A website is read through the metered search provider, GitHub through the metered code
@@ -15,12 +17,22 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from pathlib import PurePath
 from typing import Any
 from urllib.parse import urlsplit
 
+from outbound.db.errors import NotFound
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
-from outbound.domain.candidate import NEEDED, github_username, linkedin_profile_url
+from outbound.domain.candidate import (
+    LIMITS,
+    NEEDED,
+    github_username,
+    kinds_counted,
+    limit_sentence,
+    link_key,
+    linkedin_profile_url,
+)
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind as Kind
 from outbound.domain.enums import WorkspaceKind
@@ -53,7 +65,8 @@ def is_job_seeker(uow: UnitOfWork) -> bool:
 
 
 def counted_sources(sources: list[CandidateSource]) -> int:
-    return sum(1 for s in sources if s.counted)
+    """How many of the four kinds count (``domain.candidate.kinds_counted``)."""
+    return kinds_counted(sources)
 
 
 def website_url(text: str) -> str | None:
@@ -66,7 +79,7 @@ def website_url(text: str) -> str | None:
     if parts.scheme not in ("http", "https") or parts.username or not _HOST.match(host):
         return None
     path = parts.path.rstrip("/")
-    url = f"https://{host}{path}" + (f"?{parts.query}" if parts.query else "")
+    url = f"https://{host.removeprefix('www.')}{path}" + (f"?{parts.query}" if parts.query else "")
     return url if len(url) <= 500 else None  # the column holds 500
 
 
@@ -115,14 +128,16 @@ class CandidateProfile:
     # ------------------------------------------------------------------ change
 
     def set_link(self, kind: Kind, value: str) -> SourcesView:
-        """Set the link of a website, LinkedIn or GitHub source and read what can be read."""
-        existing = self._existing(kind)
+        """Add a website or GitHub account (the same link again is read again, not added twice),
+        or set the LinkedIn address, and read what can be read."""
         if kind is Kind.WEBSITE:
             url = website_url(value)
             if url is None:
                 raise InvalidInput("Give the address of your website, like https://example.com.")
+            existing = self._link(kind, url)
             self._replace(kind, existing, self._read_website(url))
         elif kind is Kind.LINKEDIN:
+            existing = self._existing(kind)
             url = linkedin_profile_url(value)
             if url is None:
                 raise InvalidInput(
@@ -139,26 +154,56 @@ class CandidateProfile:
                 raise InvalidInput(
                     "Give your GitHub username, like octocat, or your profile address."
                 )
+            existing = self._link(kind, f"https://github.com/{name}")
             self._replace(kind, existing, self._read_github(name))
         else:
             raise InvalidInput("Upload your résumé as a PDF or Word file.")
         return self.view()
 
+    def _link(self, kind: Kind, url: str) -> CandidateSource | None:
+        """The source this link already is; when there is none, refuse if the person already
+        holds as many of ``kind`` as they may."""
+        with self._uow(self._workspace_id) as uow:
+            held = uow.candidate_sources.of_kind(kind)
+        found = next((s for s in held if link_key(s.url) == link_key(url)), None)
+        if found is None and len(held) >= LIMITS[kind]:
+            raise InvalidInput(limit_sentence(kind))
+        return found
+
     def _replace(self, kind: Kind, existing: CandidateSource | None, read: _Read) -> None:
         """Save a link just read. When the same link that already counts fails to read again,
         keep what is held and say why, so an outage never costs the person a source."""
         url, _, _, _, error = read
-        if error and existing is not None and existing.counted and existing.url == url:
+        if (
+            error
+            and existing is not None
+            and existing.counted
+            and link_key(existing.url) == link_key(url)
+        ):
             raise InvalidInput(error)
         self._save(kind, *read)
 
     def upload(self, kind: Kind, data: bytes, filename: str | None) -> SourcesView:
-        """Read a résumé, or LinkedIn's "Save to PDF" export. Only the text is kept."""
-        if kind not in (Kind.RESUME, Kind.LINKEDIN):
-            raise InvalidInput("Only a résumé or a LinkedIn export can be uploaded.")
-        text = read_document(data, filename)  # raises InvalidInput; nothing is saved then
+        """Read a résumé, LinkedIn's "Save to PDF" export, or another document (PDF, Word, TXT
+        or MD). Only the text is kept. A résumé or export replaces the one held; a document is
+        added, and a file already held under the same name and text is not added again."""
+        if kind not in (Kind.RESUME, Kind.LINKEDIN, Kind.DOCUMENT):
+            raise InvalidInput(
+                "Only a résumé, a LinkedIn export or another document can be uploaded."
+            )
+        document = kind is Kind.DOCUMENT
+        name = (PurePath(filename or "").name or ("document" if document else "resume"))[:300]
+        held: list[CandidateSource] = []
+        if document:
+            with self._uow(self._workspace_id) as uow:
+                held = uow.candidate_sources.of_kind(kind)
+            if len(held) >= LIMITS[kind]:  # said before the file is read
+                raise InvalidInput(limit_sentence(kind))
+        # raises InvalidInput; nothing is saved then
+        text = read_document(data, filename, text_files=document)
         existing = self._existing(kind)
-        name = (filename or "resume")[:300]
+        if document and any(s.filename == name and s.text == _clean(text) for s in held):
+            return self.view()  # the same file again
         self._save(
             kind,
             url=existing.url if existing and kind is Kind.LINKEDIN else None,
@@ -168,8 +213,17 @@ class CandidateProfile:
         return self.view()
 
     def remove(self, kind: Kind) -> SourcesView:
+        """Remove every source of ``kind``."""
         with self._uow(self._workspace_id) as uow:
             uow.candidate_sources.remove(kind, actor=self._actor)
+            uow.commit()
+        return self.view()
+
+    def remove_source(self, source_id: str) -> SourcesView:
+        """Remove one source. ``NotFound`` for another workspace's, as for one that is not there."""
+        with self._uow(self._workspace_id) as uow:
+            if not uow.candidate_sources.remove_by_id(source_id, actor=self._actor):
+                raise NotFound(f"Source {source_id}")
             uow.commit()
         return self.view()
 
@@ -190,7 +244,7 @@ class CandidateProfile:
         return url, None, text, {}, None
 
     def _read_github(self, name: str) -> _Read:
-        url = f"https://github.com/{name}"
+        url = f"https://github.com/{name.lower()}"
         if self._code_host is None:
             return url, None, None, {}, "Reading GitHub is not available right now."
         try:

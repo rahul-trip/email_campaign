@@ -104,8 +104,9 @@ def test_a_careers_search_hit_for_another_company_is_not_read() -> None:
     hits = [SearchHit(url="https://boards.greenhouse.io/rival-systems/jobs/5", title="Rival")]
     out = go(FakeLlm(), board, search(hits=hits))
     assert board.asked == []
-    assert out.research["open_roles"] == [] and out.matching_roles == 0
-    assert out.research["open_roles_board"] is None
+    # nothing was read: no list at all, never "no open roles"
+    assert "open_roles" not in out.research and out.matching_roles is None
+    assert "open_roles_board" not in out.research
 
 
 def test_a_careers_hit_that_is_theirs_is_read() -> None:
@@ -146,7 +147,7 @@ def test_a_failing_feed_changes_nothing_else_and_falls_back_to_the_page() -> Non
     board = Board(ProviderError("job_boards", "down"))
     out = go(FakeLlm(), board, search(["https://jobs.lever.co/acme"]))
     assert board.asked and out.fit_score is not None
-    assert out.research["open_roles"] == []
+    assert "open_roles" not in out.research and out.matching_roles is None  # nothing was read
     assert out.research["open_roles_board"] == {"vendor": "lever", "name": "acme", "eu": False}
     assert out.people is not None
 
@@ -242,4 +243,22 @@ def test_page_text_is_not_trusted_for_a_site_that_could_not_be_read() -> None:
         SearchHit(url="https://news.example.com/a", title="t", snippet="Backend Engineer wanted")
     ]
     out = go(llm, None, FakeSearch({}, hits))
-    assert out.research["open_roles"] == []
+    assert "open_roles" not in out.research and out.matching_roles is None
+
+
+def test_a_careers_page_that_lists_nothing_and_no_board_means_nothing_was_read() -> None:
+    out = go(FakeLlm(), None, FakeSearch({**PAGES, f"{HOME}/careers": "We are a small team."}))
+    assert "open_roles" not in out.research and out.matching_roles is None
+    assert "open_roles_read_at" not in out.research
+
+
+def test_the_fit_without_a_brief_also_gets_the_roles_as_evidence() -> None:
+    llm = FakeLlm()
+    out = go(llm, Board(FEED), search(["https://jobs.lever.co/acme"]), inp())
+    assert out.fit_score is not None
+    told = llm.users["seeker_fit"]
+    assert "Backend Engineer (Remote, UK; remote: yes; suits the person)" in told
+    # and with nothing read, the section is not there at all
+    llm = FakeLlm()
+    go(llm, Board(ProviderError("job_boards", "down")), search(["https://jobs.lever.co/acme"]))
+    assert "Open roles the company lists" not in llm.users["seeker_fit"]

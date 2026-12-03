@@ -128,11 +128,23 @@ class CandidateSource:
     facts: dict[str, Any] = field(default_factory=dict)  # GitHub's structured facts
     read_at: datetime | None = None
     error: str | None = None  # a short plain-English reason it could not be read
+    id: str = ""
+    created_at: datetime | None = None
 
     @property
     def counted(self) -> bool:
-        """It counts toward the two a profile needs: a link or a file, and no error."""
-        return bool(self.url or self.filename) and not self.error
+        """It can count toward the two kinds a profile needs: a link or a file, and no error.
+        Another document never does (``domain.candidate.kinds_counted`` does the counting)."""
+        return (
+            self.kind is not CandidateSourceKind.DOCUMENT
+            and bool(self.url or self.filename)
+            and not self.error
+        )
+
+    @property
+    def usable(self) -> bool:
+        """Something was read from it that a profile or a page may use (documents included)."""
+        return bool(self.url or self.filename) and not self.error and bool(self.text or self.facts)
 
 
 @dataclass(frozen=True)

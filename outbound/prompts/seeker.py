@@ -371,7 +371,8 @@ SEEKER_FIT_SYSTEM_PROMPT = f"""\
 You judge how well a company suits a person looking for a job, from 0 (no match) to 100
 (exactly what they look for). Be strict: 80 or more means you would put them at the top of the
 list. A company with no engineering team, or one that only sells other people's hours, scores
-low.
+low. Open roles the company lists, when given, are real postings: they show what it hires for,
+and whether remotely. A company with none listed is never marked down for that.
 {_GROUNDED}
 
 Return: {{"score": <integer 0-100>, "reason": "<one sentence naming the deciding factor>"}}
@@ -435,8 +436,15 @@ Return: {{"criteria": [{{"id": "<M1, S1, D1...>", "verdict": "met|not_met|unknow
 
 
 def build_seeker_fit_user_prompt(
-    wanted: str, company: str, summary: str, products: Sequence[str], notes: str, answers: str
+    wanted: str,
+    company: str,
+    summary: str,
+    products: Sequence[str],
+    notes: str,
+    answers: str,
+    roles: str = "",
 ) -> str:
+    """``roles`` is the open roles as ``roles_evidence`` words them; empty when not read."""
     return (
         _block("What the person looks for", wanted)
         + untrusted("Company", company)
@@ -444,6 +452,7 @@ def build_seeker_fit_user_prompt(
         + untrusted("Products", "\n".join(f"- {p}" for p in products))
         + untrusted("Notes, including where the company was found", notes)
         + untrusted("Answers to research questions", answers)
+        + (untrusted("Open roles the company lists", roles) if roles else "")
     )
 
 

@@ -640,9 +640,11 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
     def open_roles_of(
         state: ResearchState, hits: Sequence[SearchHit], picked: NewsFacts
     ) -> ResearchState:
-        """A job seeker's open roles: the company's own job board when a link names it (a feed
-        that fails or is empty changes nothing else), else the titles read off its careers
-        text. Never a board that is only guessed from the name."""
+        """A job seeker's open roles: the company's own job board when a link names it, else the
+        titles read off its careers text. Never a board that is only guessed from the name.
+        When nothing was read (a feed that failed and no roles on the careers page, or no board
+        and none on the page) there is no ``open_roles`` at all, so that nobody reads "no open
+        roles" where the roles were never seen; only a board that was found is kept."""
         inp = state["inp"]
         name = _company(state)
         board = find_board(
@@ -673,10 +675,10 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             [r.model_dump() for r in picked.roles] if isinstance(picked, NewsSignalFacts) else []
         )
         pages = {} if state.get("thin") else state.get("page_text") or {}
-        return {
-            "open_roles": page_roles(claimed, pages, inp.wish, inp.domain),
-            "open_roles_board": stored,
-        }
+        found = page_roles(claimed, pages, inp.wish, inp.domain)
+        if not found:
+            return {"open_roles_board": stored} if stored else {}
+        return {"open_roles": found, "open_roles_board": stored}
 
     def persona_node(state: ResearchState) -> ResearchState:
         inp = state["inp"]
@@ -814,10 +816,15 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         signals = state.get("signal_facts") or SignalFacts()
         answers = "\n".join(f"{q}: {a}" for q, a in signals.answers.items() if a)
         seeker = inp.kind is WorkspaceKind.JOB_SEEKER
-        build_fit = (
-            seeker_prompts.build_seeker_fit_user_prompt if seeker else prompts.build_fit_user_prompt
-        )
-        user = build_fit(inp.icp, _company(state), site.summary, site.products, inp.notes, answers)
+        if seeker:  # the open roles are evidence here too, as in the qualification
+            user = seeker_prompts.build_seeker_fit_user_prompt(
+                inp.icp, _company(state), site.summary, site.products, inp.notes, answers,
+                roles_evidence(state.get("open_roles")),
+            )  # fmt: skip
+        else:
+            user = prompts.build_fit_user_prompt(
+                inp.icp, _company(state), site.summary, site.products, inp.notes, answers
+            )
         return {
             "fit_facts": ask(
                 deps.llm,
@@ -1105,6 +1112,8 @@ def run_research(graph: Any, inp: ResearchInput) -> ResearchOutput:
                     "open_roles_board": state.get("open_roles_board"),
                 }
                 if seeker_roles is not None
+                else {"open_roles_board": board}
+                if (board := state.get("open_roles_board")) and inp.kind is WorkspaceKind.JOB_SEEKER
                 else {}
             ),
         },

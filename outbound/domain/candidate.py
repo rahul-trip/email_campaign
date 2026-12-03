@@ -3,12 +3,55 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from urllib.parse import urlsplit
+
+from outbound.domain.entities import CandidateSource
+from outbound.domain.enums import CandidateSourceKind
 
 # GitHub's own rule for a username: 1 to 39 letters, digits or single hyphens, none at either end.
 _GITHUB_NAME = re.compile(r"^(?!-)(?!.*--)[A-Za-z0-9-]{1,39}(?<!-)$")
 _LINKEDIN_PATH = re.compile(r"^/in/([^/?#\s]{2,100})/?$")
-NEEDED = 2  # sources a profile needs: of résumé, website, LinkedIn and GitHub
+NEEDED = 2  # kinds a profile needs: of résumé, website, LinkedIn and GitHub
+
+# How many of each a person may keep. Other documents never count toward ``NEEDED``.
+LIMITS: dict[CandidateSourceKind, int] = {
+    CandidateSourceKind.RESUME: 1,
+    CandidateSourceKind.WEBSITE: 5,
+    CandidateSourceKind.LINKEDIN: 1,
+    CandidateSourceKind.GITHUB: 5,
+    CandidateSourceKind.DOCUMENT: 10,
+}
+_NAMES = {
+    CandidateSourceKind.RESUME: "résumé",
+    CandidateSourceKind.WEBSITE: "websites",
+    CandidateSourceKind.LINKEDIN: "LinkedIn profile",
+    CandidateSourceKind.GITHUB: "GitHub accounts",
+    CandidateSourceKind.DOCUMENT: "other documents",
+}
+
+
+def kinds_counted(sources: Iterable[CandidateSource]) -> int:
+    """How many of the four kinds (résumé, website, LinkedIn, GitHub) have a source that counts.
+    Counted by kind: two GitHub accounts are one, and other documents are none. The one place
+    this is worked out, for the setup list, the profile's confirmation and the draft."""
+    return len({s.kind for s in sources if s.counted})
+
+
+def limit_sentence(kind: CandidateSourceKind) -> str:
+    """The refusal when a person already holds as many of ``kind`` as they may."""
+    more = LIMITS[kind]
+    if more == 1:
+        return f"You can have one {_NAMES[kind]}. Remove it first, or add it again to replace it."
+    return f"You can add up to {more} {_NAMES[kind]}. Remove one first."
+
+
+def link_key(url: str | None) -> str:
+    """What makes two links the same source: case, a leading ``www.`` and a trailing slash do
+    not tell them apart."""
+    value = (url or "").strip().casefold().rstrip("/")
+    value = value.partition("://")[2] or value
+    return value.removeprefix("www.")
 
 
 def github_username(text: str) -> str | None:

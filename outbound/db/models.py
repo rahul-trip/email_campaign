@@ -1035,12 +1035,23 @@ class LeadPlanRow(Mutable, Base):
 
 
 class CandidateSourceRow(Mutable, Base):
-    """One thing a job seeker gave to describe themselves (migration 0045, phase 6j): a résumé,
-    a website, a LinkedIn address or export, a GitHub profile. One per kind per workspace. Holds
-    the text read from it (never the uploaded file) and GitHub's structured facts."""
+    """One thing a job seeker gave to describe themselves (migrations 0045 and 0048, phase 6j): a
+    résumé, a website, a LinkedIn address or export, a GitHub profile, or another document. Up to
+    one résumé and LinkedIn, several of the rest. Holds the text read from it (never the uploaded
+    file) and GitHub's structured facts."""
 
     __tablename__ = "candidate_sources"
-    __table_args__ = (UniqueConstraint("workspace_id", "kind"),)
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "kind", "url"),  # the same link twice is one source
+        Index(  # a résumé and a LinkedIn profile: one each
+            "uq_candidate_sources_one_per_kind",
+            "workspace_id",
+            "kind",
+            unique=True,
+            postgresql_where=text("kind IN ('resume', 'linkedin')"),
+            sqlite_where=text("kind IN ('resume', 'linkedin')"),
+        ),
+    )
 
     kind: Mapped[CandidateSourceKind] = mapped_column(
         enum_type(CandidateSourceKind, "candidate_source_kind")

@@ -228,3 +228,89 @@ def test_nothing_comes_out_but_text() -> None:
     assert text == "<b>not markup</b>"  # escaped markup is text; real tags never survive
     stripped = read_document(docx(["a<w:footnoteReference/>b"]), None)
     assert stripped == "ab"
+
+
+# ----------------------------------------------------------------------- other documents (S5c)
+
+OTHER = "Upload a PDF, a Word (.docx), a .txt or a .md file."
+
+
+def other(data: bytes, filename: str | None) -> str:
+    return read_document(data, filename, text_files=True)
+
+
+def refusal_of_other(data: bytes, filename: str | None) -> str:
+    with pytest.raises(InvalidInput) as info:
+        read_document(data, filename, text_files=True)
+    return str(info.value)
+
+
+@pytest.mark.parametrize(
+    ("data", "name", "expected"),
+    [
+        (b"Talk notes\nline two", "notes.txt", "Talk notes\nline two"),
+        (
+            b"# Portfolio\n\nA **bold** claim",
+            "portfolio.md",
+            "# Portfolio\n\nA **bold** claim",
+        ),
+        (b"\xef\xbb\xbfWith a byte order mark", "bom.txt", "With a byte order mark"),
+        ("Zoë wrote it ✓".encode(), "ZOE.TXT", "Zoë wrote it ✓"),
+        (b"tab\there\r\nwindows lines", "win.md", "tab\there\r\nwindows lines"),
+        (text_pdf(["A certificate"]), "cert.pdf", "A certificate"),
+        (docx(["A letter"]), "letter.docx", "A letter"),
+    ],
+    ids=["txt", "md", "bom", "upper_case_name", "tab_and_crlf", "pdf", "docx"],
+)
+def test_each_type_of_other_document_is_read(data: bytes, name: str, expected: str) -> None:
+    assert other(data, name) == expected
+
+
+def test_a_text_file_is_not_a_résumé_type() -> None:
+    assert refusal(b"plain words", "cv.txt") == GENERIC  # a résumé stays PDF or Word
+
+
+@pytest.mark.parametrize(
+    ("data", "name"),
+    [
+        (text_pdf(["x"]), "notes.txt"),  # a PDF with a text name
+        (docx(["x"]), "notes.md"),  # a Word file with a text name
+        (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", "notes.txt"),  # an image with a text name
+        (b"abc\x00def", "notes.txt"),  # a NUL byte
+        (b"abc\x1b[31mred", "notes.md"),  # an escape control
+        (b"\xff\xfe\x00\x00 text", "utf16.txt"),  # not UTF-8
+        ("café".encode("latin-1"), "latin.txt"),  # not UTF-8
+    ],
+    ids=["pdf_named_txt", "docx_named_md", "png_named_txt", "nul", "escape", "utf16", "latin1"],
+)
+def test_binary_content_is_refused_whatever_the_file_is_called(data: bytes, name: str) -> None:
+    assert refusal_of_other(data, name) != ""
+    with pytest.raises(InvalidInput):
+        other(data, name)
+
+
+def test_text_in_a_file_named_as_a_pdf_or_with_no_type_is_refused() -> None:
+    assert refusal_of_other(b"plain words", "notes.pdf") == OTHER
+    assert refusal_of_other(b"plain words", None) == OTHER
+    assert refusal_of_other(b"plain words", "notes.rtf") == OTHER
+
+
+@pytest.mark.parametrize("data", [b"", b"   \n\t ", b"\xef\xbb\xbf"], ids=["empty", "blank", "bom"])
+def test_an_empty_text_file_is_refused_in_plain_words(data: bytes) -> None:
+    assert refusal_of_other(data, "empty.txt") == UNREADABLE
+
+
+def test_a_scan_or_an_image_without_text_is_refused_without_ocr() -> None:
+    assert refusal_of_other(blank_pdf(3), "scan.pdf") == UNREADABLE
+    assert "scan" in UNREADABLE and "image" in UNREADABLE
+
+
+def test_an_encrypted_pdf_is_refused_as_a_document_too() -> None:
+    assert refusal_of_other(encrypted_pdf(), "locked.pdf") == UNREADABLE
+
+
+def test_a_text_file_has_the_same_size_and_text_limits() -> None:
+    assert refusal_of_other(b"a" * (MAX_UPLOAD_BYTES + 1), "big.txt") == TOO_BIG
+    exactly = b"a" * MAX_UPLOAD_BYTES
+    assert len(other(exactly, "big.txt")) == MAX_TEXT_CHARS
+    assert len(other(b"word " * 100_000, "long.md")) == MAX_TEXT_CHARS

@@ -120,7 +120,7 @@ BUILDERS: dict[str, Callable[[str], str]] = {
     "seeker.linkedin": lambda h: p_seeker.build_seeker_linkedin_user_prompt(
         sender=_sender("x"), recipients=[(h, h)], company=h, research=_research(h), notes=h
     ),
-    "seeker.profile": lambda h: p_setup.seeker_profile_user_prompt({h: h}),
+    "seeker.profile": lambda h: p_setup.seeker_profile_user_prompt([(h, h)]),
     "seeker.campaign": lambda h: p_seeker.seeker_campaign_user_prompt({"narrative": h}),
 }  # fmt: skip
 

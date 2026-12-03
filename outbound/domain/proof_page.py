@@ -211,12 +211,17 @@ class ProofPageContent:
 
 def options_from(sources: Sequence[CandidateSource]) -> tuple[Option, ...]:
     """The things a ``done`` item may cite, numbered from 1: the person's own saved links, then
-    their most recent repositories (GitHub's facts). An uploaded résumé has no address."""
+    their most recent repositories (GitHub's facts). An uploaded résumé or document has no
+    address. With several accounts or sites each link is named by its account or host."""
     found: list[Option] = []
     labels = {
         CandidateSourceKind.WEBSITE: "Website",
         CandidateSourceKind.LINKEDIN: "LinkedIn",
         CandidateSourceKind.GITHUB: "GitHub",
+    }
+    several = {
+        kind: sum(1 for s in sources if s.kind is kind and safe_url(s.url) and not s.error) > 1
+        for kind in labels
     }
     for source in sources:
         url = safe_url(source.url)
@@ -229,16 +234,16 @@ def options_from(sources: Sequence[CandidateSource]) -> tuple[Option, ...]:
                 if website
                 else ""
             )
-            found.append(
-                Option(
-                    len(found) + 1, labels[source.kind], url, detail, cite=website and bool(detail)
-                )
-            )
+            label = labels[source.kind]
+            if several[source.kind]:
+                label = f"{label} ({url.split('//', 1)[-1].removeprefix('www.')[:60]})"
+            found.append(Option(len(found) + 1, label, url, detail, cite=website and bool(detail)))
+    repos_left = MAX_REPOS_OFFERED
     for source in sources:
         if source.kind is not CandidateSourceKind.GITHUB or source.error:
             continue
         for repo in (source.facts.get("repos") or [])[:MAX_REPOS_OFFERED]:
-            if not isinstance(repo, Mapping):
+            if not isinstance(repo, Mapping) or repos_left <= 0:
                 continue
             url, name = safe_url(repo.get("url")), one_line(repo.get("name"), 100)
             if url and name:
@@ -252,14 +257,15 @@ def options_from(sources: Sequence[CandidateSource]) -> tuple[Option, ...]:
                     if x
                 )
                 found.append(Option(len(found) + 1, name, url, said, repo=True))
+                repos_left -= 1
     return tuple(found)
 
 
-def _github(sources: Sequence[CandidateSource]) -> Mapping[str, Any]:
-    for source in sources:
-        if source.kind is CandidateSourceKind.GITHUB and not source.error and source.facts:
-            return source.facts
-    return {}
+def _github(sources: Sequence[CandidateSource]) -> list[Mapping[str, Any]]:
+    """The facts of every GitHub account that was read, oldest saved first."""
+    return [
+        s.facts for s in sources if s.kind is CandidateSourceKind.GITHUB and not s.error and s.facts
+    ]
 
 
 def build_facts(profile: Mapping[str, Any], sources: Sequence[CandidateSource]) -> tuple[Fact, ...]:
@@ -276,15 +282,27 @@ def build_facts(profile: Mapping[str, Any], sources: Sequence[CandidateSource]) 
                     f"{label} year of experience" if one else f"{label} years of experience",
                 )
             )
-    github = _github(sources)
-    since = str(github.get("created_at") or "")[:4]
-    if since.isdigit() and 1990 <= int(since) <= datetime.now(UTC).year:
-        facts.append(Fact("github_since", f"GitHub account since {since}"))
-    repos = github.get("public_repos")
-    if isinstance(repos, int) and repos > 0:
-        facts.append(
-            Fact("github_repos", f"{repos} public {'repository' if repos == 1 else 'repositories'}")
-        )
+    accounts = _github(sources)
+    # The oldest account sets "since". Counts are never added unless the code adds them here,
+    # and then they say so: "across 2 accounts".
+    years_since = [
+        int(y)
+        for g in accounts
+        if (y := str(g.get("created_at") or "")[:4]).isdigit()
+        and 1990 <= int(y) <= datetime.now(UTC).year
+    ]
+    if years_since:
+        facts.append(Fact("github_since", f"GitHub account since {min(years_since)}"))
+    counts = [
+        g["public_repos"]
+        for g in accounts
+        if isinstance(g.get("public_repos"), int) and g["public_repos"] > 0
+    ]
+    if counts:
+        repos = sum(counts)
+        noun = "repository" if repos == 1 else "repositories"
+        across = f" across {len(counts)} accounts" if len(counts) > 1 else ""
+        facts.append(Fact("github_repos", f"{repos} public {noun}{across}"))
     for key, label in (("overlap_hours", "Overlap hours"), ("notice_period", "Notice period")):
         said = one_line(profile.get(key), 80)
         if said and not _ADDRESS.search(said) and not _TAG.search(said):

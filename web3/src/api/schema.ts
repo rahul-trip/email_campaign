@@ -1254,6 +1254,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidate/sources/id/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Source By Id
+         * @description Remove one source by its id. Another workspace's source answers 404.
+         */
+        delete: operations["remove_source_by_id_api_candidate_sources_id__source_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidate/sources/{kind}": {
         parameters: {
             query?: never;
@@ -1264,8 +1284,9 @@ export interface paths {
         get?: never;
         /**
          * Set Source
-         * @description Set the link of a website, LinkedIn or GitHub source. A website and GitHub are read now;
-         *     LinkedIn's address is only checked.
+         * @description Add a website or GitHub account (the same link again is read again, not added twice), or
+         *     set the LinkedIn address. A website and GitHub are read now; LinkedIn's address is only
+         *     checked.
          */
         put: operations["set_source_api_candidate_sources__kind__put"];
         post?: never;
@@ -1287,7 +1308,8 @@ export interface paths {
         put?: never;
         /**
          * Upload Source
-         * @description Read a résumé, or LinkedIn's "Save to PDF" export (PDF or Word). Only the text is kept.
+         * @description Read a résumé, LinkedIn's "Save to PDF" export (PDF or Word), or another document
+         *     (``kind`` ``document``: PDF, Word, TXT or MD; each one is added). Only the text is kept.
          */
         post: operations["upload_source_api_candidate_sources__kind__upload_post"];
         delete?: never;
@@ -4062,7 +4084,7 @@ export interface components {
          * @description Where a job seeker's profile is read from (``candidate_sources``, phase 6j).
          * @enum {string}
          */
-        CandidateSourceKind: "resume" | "website" | "linkedin" | "github";
+        CandidateSourceKind: "resume" | "website" | "linkedin" | "github" | "document";
         /** CandidateSourceOut */
         CandidateSourceOut: {
             /** Characters */
@@ -4077,6 +4099,8 @@ export interface components {
             };
             /** Filename */
             filename: string | null;
+            /** Id */
+            id: string;
             kind: components["schemas"]["CandidateSourceKind"];
             /** Read At */
             read_at: string | null;
@@ -4087,6 +4111,12 @@ export interface components {
         CandidateSourcesOut: {
             /** Counted */
             counted: number;
+            /** Counted Kinds */
+            counted_kinds: components["schemas"]["CandidateSourceKind"][];
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
             /** Needed */
             needed: number;
             /** Ready */
@@ -9903,6 +9933,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateSourcesOut"];
+                };
+            };
+        };
+    };
+    remove_source_by_id_api_candidate_sources_id__source_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSourcesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

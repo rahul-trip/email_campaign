@@ -1232,6 +1232,7 @@ class CandidateSourceIn(In):
 
 
 class CandidateSourceOut(Out):
+    id: str  # to remove this one source
     kind: CandidateSourceKind
     url: str | None
     filename: str | None
@@ -1243,10 +1244,12 @@ class CandidateSourceOut(Out):
 
 
 class CandidateSourcesOut(Out):
-    sources: list[CandidateSourceOut]
-    counted: int
+    sources: list[CandidateSourceOut]  # every source, by kind, oldest first within a kind
+    counted: int  # how many of the four kinds count (two GitHub accounts are one)
     needed: int
     ready: bool
+    counted_kinds: list[CandidateSourceKind]  # which of the four count; never "document"
+    limits: dict[str, int]  # how many of each kind may be kept
 
 
 class ProfileDraftOut(Out):
