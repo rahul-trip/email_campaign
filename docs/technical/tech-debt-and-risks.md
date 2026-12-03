@@ -310,6 +310,13 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 
 ## Closed entries
 
+### R-66 · P2 · Logs: tracebacks held local variables, and expected failures were logged as errors — closed 2026-12-03
+
+- **Was:** in production (JSON logs) structlog's `dict_tracebacks` wrote every frame's local variables, so a traceback could hold a lead, a person's name or an email's text; the redaction masks addresses and secret-named fields, not names. And every failed stage was an ERROR with a traceback, even for a blank legal name in the sender profile.
+- **Fixed:** tracebacks name files, lines and functions only (`outbound/logging.py::_TRACEBACKS`); a stage's own reason (`StageFailure`) is a WARNING without a traceback (`outbound/runner/runner.py::Runner._record_failure`). What happens to the lead is unchanged.
+- **Left:** log lines written before this deploy keep what they hold until the containers' logs rotate.
+- **Evidence:** `tests/test_logging.py::test_a_traceback_never_carries_local_variables`, `tests/db/test_runner.py::test_a_stages_own_reason_is_a_warning_and_a_bug_is_an_error`.
+
 ### R-63 · P2 · Credits: a customer could not see where their credits went, and discovery calls had no run — closed 2026-12-02
 
 - **Was:** a new customer saw 20 credits on their first discovery run while about 55 left their balance. An automatic discovery run was queued 7 seconds after their own run ended (the person's run named no campaign, so it did not count as the campaign's last search); follow-up work ran in pipeline runs hidden from the run list; brief drafting, Find more people, LinkedIn and rewrites made calls with no run; and discovery's own searches and screening were recorded with no `run_id`.

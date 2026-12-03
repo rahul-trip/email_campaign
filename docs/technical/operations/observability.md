@@ -82,7 +82,7 @@ The login throttle (5 failures in 60 s from one address) answers 429 and logs no
 | `run_finished` | INFO / ERROR | `status`, `duration_ms`, `cost_micro_usd`, `outcomes` (per stage) | A run ended |
 | `stage_done` | INFO | `stage`, `company_id`, `to_status`, `reason` | A lead moved |
 | `guard_refused` | INFO | `stage`, `company_id`, `kind` (suppressed, hold, budget), `reason`, `outcome` | A guard stopped a lead before a stage |
-| `stage_failed` | ERROR + traceback | `error` | A stage raised; the lead is failed or deferred |
+| `stage_failed` | WARNING with `kind`; ERROR + traceback for an unexpected error | `error` | The lead is failed or deferred. WARNING: a reason a person can act on (`StageFailure`: a blank sender profile field, nobody to write to, no vendor to ask). ERROR: a bug. Tracebacks never hold local variables |
 | `lead_gone_during_run`, `lead_unreadable`, `undo_failed` | INFO / ERROR | `stage`, `company_id` | A lead was deleted mid-run; could not be loaded; an outside effect (a draft) could not be taken back |
 | `catch_all_poll_failed` | ERROR + traceback | `company_id` | Polling one lead failed |
 | `vendor_failed_trying_next`, `realtime_resolver_failed` | WARNING | `role`, `vendor`, `error`, `status_code` | An email vendor failed; the waterfall goes on |

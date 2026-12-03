@@ -485,7 +485,12 @@ class Runner:
         # decision-maker"); only an unexpected error needs its class name, for whoever debugs it.
         own = isinstance(error, StageFailure)
         message = (str(error) if own else f"{type(error).__name__}: {error}")[:MAX_ERROR_LENGTH]
-        log.exception("stage_failed", error=message)
+        if isinstance(error, StageFailure):
+            # A reason a person can act on (a blank sender profile field, nobody to write to, no
+            # vendor to ask), not a bug: no traceback, and not an ERROR for staff to chase.
+            log.warning("stage_failed", error=message, kind=error.kind.value)
+        else:
+            log.exception("stage_failed", error=message)
         try:
             with self._uow(self._workspace_id) as uow:
                 current = uow.companies.get(company.id)

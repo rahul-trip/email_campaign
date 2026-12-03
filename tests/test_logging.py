@@ -109,6 +109,25 @@ def test_an_exception_is_structured_and_its_message_is_masked(
     assert "ValueError" in dumped and "j***@acme.com" in dumped and "jane@acme.com" not in dumped
 
 
+@pytest.mark.parametrize("fmt", ["json", "console"])
+def test_a_traceback_never_carries_local_variables(
+    capsys: pytest.CaptureFixture[str], fmt: str
+) -> None:
+    configure_logging("INFO", fmt, "test")
+
+    def write_to(person: str) -> None:
+        note = f"met {person} in Leeds"
+        raise RuntimeError(f"could not save {len(note)} characters")
+
+    try:
+        write_to("".join(["Jane", " ", "Doe"]))
+    except RuntimeError:
+        get_logger("t").exception("stage_failed")
+    err = capsys.readouterr().err
+    assert "RuntimeError" in err and "write_to" in err  # still enough to find the bug
+    assert "Jane Doe" not in err and "in Leeds" not in err.replace('f"met {person} in Leeds"', "")
+
+
 def test_a_terminal_gets_readable_lines_when_asked(capsys: pytest.CaptureFixture[str]) -> None:
     configure_logging("INFO", "console", "test")
     get_logger("t").info("run_finished", status="succeeded", duration_ms=812)

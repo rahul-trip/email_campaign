@@ -128,7 +128,7 @@ A refusal on a stage that cannot fail a lead is deferred instead.
 | `ConcurrencyConflict` (the operator or another run changed the lead) | `undo()`; **skipped**: tried again next run |
 | `NotFound`, and the lead no longer exists (deleted mid-run) | Logged as `lead_gone_during_run`; skipped |
 | The lead could not even be loaded | Logged as `lead_unreadable`; skipped |
-| Anything else | `undo()`; logged as `stage_failed` with the error (≤ 300 characters). If the lead's status has moved meanwhile: skipped. Otherwise a stage in `STAGE_INPUT_STATUS` (research, gate, contacts, email, copy) → **failed**; deliver → **deferred** |
+| Anything else | `undo()`; logged as `stage_failed` with the error (≤ 300 characters), a WARNING for the stage's own reason (`StageFailure`), an ERROR with a traceback for anything else. If the lead's status has moved meanwhile: skipped. Otherwise a stage in `STAGE_INPUT_STATUS` (research, gate, contacts, email, copy) → **failed**; deliver → **deferred** |
 
 - **Failed:** `failed_stage`, `last_error` and `failure_kind` are set, `attempts` is incremented, and `next_action_at` is `now + 15 min × 2^attempts` (15 min, 30, 1 h, 2 h, 4 h; a day at most) for a broken step (`StageFailure.kind = error`, the default), `now + 24 h` when the stage said `no_person` or `no_email` (`outcome_delay`), or the growing vendor wait below when no vendor could answer (`vendor_wait`, no attempt counted).
 - **Deferred:** the status is unchanged, `next_action_at = now + 1 h`, and a `deferred` event is written only when the reason differs from the last one, so an hourly retry does not fill the timeline.

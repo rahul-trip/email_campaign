@@ -13,6 +13,9 @@ Nothing sensitive may reach a log line. A processor runs on every record and:
 * masks email addresses wherever they appear in text, including exception messages;
 * masks API keys, tokens and passwords that appear in URLs or ``Authorization`` values.
 
+A traceback names files, lines and functions, never the values of local variables: those hold
+whole leads, people and emails, which no masking by field name or pattern can be trusted to catch.
+
 Log events, not sentences: ``log.info("run_finished", status="succeeded", duration_ms=812)``.
 Put ids and counts in fields; never put a person's name, address or an email's text in one.
 """
@@ -134,6 +137,11 @@ def redact(_logger: Any, _method: str, event_dict: EventDict) -> EventDict:
 # ------------------------------------------------------------------ configuration
 
 
+# structlog's own ``dict_tracebacks`` writes every frame's local variables.
+_TRACEBACKS = structlog.processors.ExceptionRenderer(
+    structlog.tracebacks.ExceptionDictTransformer(show_locals=False)
+)
+
 _LEAD_KEYS = ("timestamp", "level", "logger", "event")
 
 
@@ -193,9 +201,7 @@ def configure_logging(
         if as_json
         else structlog.dev.ConsoleRenderer(colors=sys.stderr.isatty())
     )
-    exceptions: Processor = (
-        structlog.processors.dict_tracebacks if as_json else structlog.processors.format_exc_info
-    )
+    exceptions: Processor = _TRACEBACKS if as_json else structlog.processors.format_exc_info
 
     structlog.configure(
         processors=[
