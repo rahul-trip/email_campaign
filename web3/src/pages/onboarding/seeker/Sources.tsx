@@ -15,8 +15,8 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 export const useSources = () => useQuery({ queryKey: ["candidate-sources"], queryFn: () => ok(client.GET("/api/candidate/sources")) });
 
-/** "2 of 4 added. You can continue." */
-export const sourcesLine = (view: View) => `${view.counted} of 4 added. ${view.ready ? "You can continue." : `Add ${view.needed - view.counted} more to continue.`}`;
+/** "2 of 4 added", and how many are still needed. */
+export const sourcesLine = (view: View) => `${view.counted} of 4 added${view.ready ? "" : `, add ${view.needed - view.counted} more`}`;
 
 type Change = { url: string } | { file: File } | "remove";
 
@@ -58,7 +58,7 @@ export function SourceCards({ view }: { view: View }) {
   const of = (kind: SourceKind) => view.sources.find((s) => s.kind === kind);
   return (
     <div className="@container">
-      <ul className="grid items-stretch gap-4 @2xl:grid-cols-2">
+      <ul className="grid items-stretch gap-3 @2xl:grid-cols-2">
         <Resume source={of("resume")} />
         <LinkSource
           kind="github"
@@ -67,7 +67,6 @@ export function SourceCards({ view }: { view: View }) {
           source={of("github")}
           label="GitHub username"
           placeholder="octocat"
-          hint="We read your public profile and repositories."
         />
         <LinkSource
           kind="website"
@@ -76,7 +75,6 @@ export function SourceCards({ view }: { view: View }) {
           source={of("website")}
           label="Website address"
           placeholder="https://example.com"
-          hint="A portfolio, blog or project page."
         />
         <LinkedIn source={of("linkedin")} />
       </ul>
@@ -96,15 +94,15 @@ function SourceCard({ title, icon, source, change, reading, children }: { title:
   // The same thing again: what was just sent, or the saved address that could not be read.
   const again = change.error && change.variables ? change.variables : source?.error && source.url ? { url: source.url } : null;
   return (
-    <li aria-labelledby={id} className="card flex min-w-0 flex-col gap-4 p-5">
+    <li aria-labelledby={id} className="card flex min-w-0 flex-col gap-3 p-4">
       <div className="flex items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-3 text-primary">{icon}</span>
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-primary">{icon}</span>
         <h3 id={id} className="text-heading font-semibold text-ink">
           {title}
         </h3>
         {added && (
-          <span className="ml-auto inline-flex items-center gap-1.5 text-body font-semibold text-good">
-            <CheckCircle2 className="size-5" aria-hidden /> Added
+          <span className="ml-auto inline-flex items-center gap-1.5 text-small font-semibold text-good">
+            <CheckCircle2 className="size-4" aria-hidden /> Added
           </span>
         )}
       </div>
@@ -115,11 +113,11 @@ function SourceCard({ title, icon, source, change, reading, children }: { title:
             {removing ? `Removing ${title}…` : reading}
           </p>
         ) : added && source ? (
-          <div className="flex items-center gap-3 rounded-xl bg-surface-2 px-4 py-3">
+          <div className="flex items-center gap-3 rounded-xl bg-surface-2 px-3 py-2">
             <div className="min-w-0 flex-1 text-body">
               {source.filename && <p className="truncate font-medium text-ink">{source.filename}</p>}
               {source.url && <p className="truncate font-medium text-ink">{shortUrl(source.url)}</p>}
-              <p className="text-muted">{whatWasRead(source)}</p>
+              <p className="text-small text-muted">{whatWasRead(source)}</p>
             </div>
             <Button variant="ghost" aria-label={`Remove ${title}`} className="-mr-2 px-3" onClick={() => change.mutate("remove")}>
               Remove
@@ -135,17 +133,17 @@ function SourceCard({ title, icon, source, change, reading, children }: { title:
           </p>
           <div className="mt-2 flex flex-wrap gap-2 pl-6.5">
             {again && !(file && change.error) && (
-              <Button variant="secondary" size="sm" className="!text-body" onClick={() => change.mutate(again)}>
+              <Button variant="secondary" size="sm" onClick={() => change.mutate(again)}>
                 Try again
               </Button>
             )}
-            <Button variant="secondary" size="sm" className="!text-body" aria-label={added ? "Dismiss this message" : `Remove ${title}`} onClick={() => (source && !added ? change.mutate("remove") : change.reset())}>
+            <Button variant="secondary" size="sm" aria-label={added ? "Dismiss this message" : `Remove ${title}`} onClick={() => (source && !added ? change.mutate("remove") : change.reset())}>
               {added ? "Dismiss" : "Remove"}
             </Button>
           </div>
         </div>
       )}
-      {!change.isPending && children && <div className="space-y-4">{children}</div>}
+      {!change.isPending && children && <div className="space-y-3">{children}</div>}
     </li>
   );
 }
@@ -183,7 +181,7 @@ function LinkForm({ title, label, placeholder, hint, initial, change, failed }: 
   );
 }
 
-function LinkSource({ kind, title, icon, source, label, placeholder, hint }: { kind: "github" | "website"; title: string; icon: ReactNode; source?: Source; label: string; placeholder: string; hint: string }) {
+function LinkSource({ kind, title, icon, source, label, placeholder, hint }: { kind: "github" | "website"; title: string; icon: ReactNode; source?: Source; label: string; placeholder: string; hint?: string }) {
   const change = useChange(kind);
   const typed = change.variables && change.variables !== "remove" && "url" in change.variables ? change.variables.url : undefined;
   return (
@@ -199,8 +197,15 @@ function LinkedIn({ source }: { source?: Source }) {
   return (
     <SourceCard title="LinkedIn" icon={<Briefcase className="size-5" aria-hidden />} source={source} change={change} reading="Saving your LinkedIn…">
       {!source?.url && <LinkForm title="LinkedIn" label="LinkedIn address" placeholder="https://linkedin.com/in/you" initial={typed} change={change} failed={Boolean(change.error) && typed !== undefined} />}
-      {!source?.filename && <FileBox compact label="Add the “Save to PDF” export (optional)" line="On your LinkedIn profile, open More, then Save to PDF." accept={DOCUMENTS} describedBy={change.error && typed === undefined ? errorId("linkedin") : undefined} onFile={(file) => change.mutate({ file })} />}
-      <p className="flex items-center gap-2 text-body text-muted">
+      {!source?.filename && (
+        <details open={Boolean(change.error && typed === undefined) || undefined}>
+          <summary className="w-fit cursor-pointer text-small font-semibold text-primary">Add PDF export</summary>
+          <div className="mt-2">
+            <FileBox compact label="Choose the export, or drop it here" line="On LinkedIn: More, then Save to PDF." accept={DOCUMENTS} describedBy={change.error && typed === undefined ? errorId("linkedin") : undefined} onFile={(file) => change.mutate({ file })} />
+          </div>
+        </details>
+      )}
+      <p className="flex items-center gap-2 text-small text-muted">
         <Link2 className="size-4 shrink-0" aria-hidden /> We never open your LinkedIn profile.
       </p>
     </SourceCard>

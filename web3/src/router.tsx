@@ -77,7 +77,7 @@ const lead = createRoute({
   getParentRoute: () => root,
   path: "/leads/$companyId",
   component: lazy(() => import("./pages/LeadDetail"), "LeadDetailPage"),
-  validateSearch: (s: Record<string, unknown>): { tab?: "overview" | "journey" | "activity" } => ({ tab: s.tab === "journey" || s.tab === "activity" ? s.tab : undefined }),
+  validateSearch: (s: Record<string, unknown>): { tab?: "overview" | "people" | "journey" | "activity" } => ({ tab: s.tab === "people" || s.tab === "journey" || s.tab === "activity" ? s.tab : undefined }),
 });
 // The journey is a tab on the lead page now; the old address opens it.
 const journey = createRoute({

@@ -77,7 +77,7 @@ function Setup() {
         <ul className="space-y-2 text-body">
           {[
             seeker ? ["/campaigns", "Job search", "Which companies to look for, and who to write to"] : ["/campaigns", "Campaigns", "Job titles, ideal customer, questions"],
-            ["/compliance", "Policies and privacy", "Country rules, do not contact, erasure"],
+            ["/compliance", "Policies and privacy", seeker ? "Your public pages, do not contact, erasure" : "Country rules, do not contact, erasure"],
           ].map(([to, title, detail]) => (
             <li key={to}>
               <Link to={to} className="group flex items-center justify-between rounded-lg border border-line px-3 py-2 hover:bg-surface-2">
@@ -273,13 +273,13 @@ function Limits() {
             <Field label={say("Budget per lead (AI credits)", "Budget per company (AI credits)")} hint={say("A lead that has used this many AI credits gets no more paid calls. Blank means no limit; 0 means no paid calls at all.", "A company that has used this many AI credits gets no more paid calls. Blank means no limit; 0 means no paid calls at all.")}>
               <Input type="number" step="1" min="0" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="no limit" />
             </Field>
-            <Field label={say("Shortest first email (words)", "Shortest first note (words)")} hint="The writer is asked for this many at least; the check flags anything shorter. 40 to 600.">
+            <Field label={say("Shortest first email (words)", "Shortest first note (words)")} hint={say("The writer is asked for this many at least; the check flags anything shorter. 40 to 600.", "Notes are written with at least this many; a shorter one is flagged. 40 to 600.")}>
               <Input type="number" min={40} max={600} value={minWords} onChange={(e) => setMinWords(Number(e.target.value))} />
             </Field>
-            <Field label={say("Longest first email (words)", "Longest first note (words)")} hint={say("Greeting, sign-off and footer are not counted. 120 to 200 reads like a real note.", "Greeting, sign-off and footer are not counted. 50 to 125 is enough for a first note.")}>
+            <Field label={say("Longest first email (words)", "Longest first note (words)")} hint={say("Greeting, sign-off and footer are not counted. 120 to 200 reads like a real note.", "Greeting, sign-off and last line are not counted. 50 to 125 is enough for a first note.")}>
               <Input type="number" min={40} max={600} value={maxWords} onChange={(e) => setMaxWords(Number(e.target.value))} />
             </Field>
-            <Field label="Earlier edits shown to the writer" hint={say("Your last N corrected emails in the campaign teach the writer your style (0 to 20).", "Your last N corrected notes teach the writer your style (0 to 20).")}>
+            <Field label={say("Earlier edits shown to the writer", "Your earlier edits to learn from")} hint={say("Your last N corrected emails in the campaign teach the writer your style (0 to 20).", "New notes follow the style of this many notes you corrected. 0 to 20.")}>
               <Input type="number" min={0} max={20} value={examples} onChange={(e) => setExamples(Number(e.target.value))} />
             </Field>
           </div>
@@ -291,8 +291,8 @@ function Limits() {
             <Checkbox
               checked={footer}
               onChange={setFooter}
-              label={say("Add a footer to every email (recommended)", "Add a footer to every note (recommended)")}
-              hint={say("Your company, your postal address when given, and a plain way to say no: the country's footer, or a short default where it has none. Kept when a country rule is skipped. The US, UK, EU and Canada expect an address and an opt-out even when no consent is needed.", "Your name, your postal address when given, and a plain way to say no: the country's footer, or a short default where it has none. Kept when a country rule is skipped.")}
+              label={say("Add a footer to every email (recommended)", "End every note with a way to say no (recommended)")}
+              hint={say("Your company, your postal address when given, and a plain way to say no: the country's footer, or a short default where it has none. Kept when a country rule is skipped. The US, UK, EU and Canada expect an address and an opt-out even when no consent is needed.", "One last line that lets the reader ask you not to write again. While country rules are on, a country's own footer takes its place.")}
             />
           </div>
           <div className="mt-4" data-tour="settings-auto-discovery">

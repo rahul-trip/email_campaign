@@ -10,7 +10,7 @@ import { Check, Copy, ExternalLink, Eye, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ApiProblem, client, isConflict, ok, type Schemas } from "../api/client";
 import { cx } from "../lib/cx";
-import { when } from "../lib/format";
+import { day } from "../lib/usage";
 import { Card, Confirm } from "../ui/compat";
 import { Button, buttonClass, Callout, Checkbox, Chip, Input, Problem, Skeleton, Textarea } from "../ui/core";
 import { Dialog } from "../ui/overlay";
@@ -129,11 +129,10 @@ export type PageEdit = ReturnType<typeof usePageEdit>;
 
 /** What pressing Approve does, in the Approve button's hint. */
 export function approveHint({ page, linked, dirty }: Pick<PageEdit, "page" | "linked" | "dirty">): string {
-  const saves = "Approving saves the note as a draft in your mailbox";
-  if (page?.state === "draft" && linked) return `${saves} and makes the page public at this address.${dirty ? " Your changes to the page are saved first." : ""}`;
-  if (page?.state === "draft") return `${saves}. The page is not published, because its address is not in the note.`;
-  if (page?.state === "published") return `${saves}. The page is live already.`;
-  return `${saves} within 15 minutes. Nothing is sent.`;
+  if (page?.state === "draft" && linked) return `Saves a draft in your mailbox and makes the page public.${dirty ? " Your page changes are saved first." : ""}`;
+  if (page?.state === "draft") return "Saves a draft in your mailbox. The page stays private: its address is not in the note.";
+  if (page?.state === "published") return "Saves a draft in your mailbox. The page is live already.";
+  return "Saves a draft in your mailbox. Nothing is sent.";
 }
 
 /** The field a 422 is about, from how its sentence starts ("Title 2 is empty."). */
@@ -150,12 +149,12 @@ const quietLink = "inline-flex max-w-full items-center gap-1.5 text-body font-me
 const shown = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
 function State({ page, linked = true }: { page: Page; linked?: boolean }) {
-  if (page.state === "published") return <Chip tone="good" dot className="h-7 !text-body">Live</Chip>;
-  if (page.state === "withdrawn") return <Chip tone="stopped" dot className="h-7 !text-body">Taken down</Chip>;
+  if (page.state === "published") return <Chip tone="good" dot>Live</Chip>;
+  if (page.state === "withdrawn") return <Chip tone="stopped" dot>Taken down</Chip>;
   return linked ? (
-    <Chip tone="working" dot className="h-7 !text-body">Goes live when you approve</Chip>
+    <Chip tone="working" dot>Goes live when you approve</Chip>
   ) : (
-    <Chip tone="attention" dot className="h-7 !text-body">Will not go live</Chip>
+    <Chip tone="attention" dot>Will not go live</Chip>
   );
 }
 
@@ -277,7 +276,7 @@ export function ProofPanel({ edit, readOnly }: { edit: PageEdit; readOnly: boole
 
   return (
     <div ref={box} className="space-y-5">
-      <div className="space-y-3">
+      <div className="space-y-2">
         <State page={page} linked={linked} />
         <Address page={page} />
         {page.state === "draft" && !linked && page.address && <p className="text-body text-ink-2">Its address is not in the note, so approving will not publish the page.</p>}
@@ -330,31 +329,10 @@ export function ProofPanel({ edit, readOnly }: { edit: PageEdit; readOnly: boole
           </div>
         </>
       ) : (
-        <>
-          <div>
-            <h3 className={heading}>What I noticed</h3>
-            <p className="mt-1.5 text-body text-ink-2 [overflow-wrap:anywhere]">{content.noticed}</p>
-          </div>
-          <div>
-            <h3 className={heading}>Where I have done this</h3>
-            <ul className="mt-2 space-y-2">
-              {content.done.map((d, n) => (
-                <li key={n} className="rounded-xl border border-line bg-surface-2 p-3 [overflow-wrap:anywhere]">
-                  <p className="text-body font-semibold text-ink">{d.title}</p>
-                  <p className="mt-1 text-body text-ink-2">{d.text}</p>
-                  {d.source && (
-                    <a href={d.source.url} target="_blank" rel="noreferrer" className={cx(quietLink, "mt-2")}>
-                      {shown(d.source.url)} <ExternalLink className="size-4 shrink-0" aria-label="(opens in a new tab)" />
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </>
+        <ProofSheet content={content} small />
       )}
 
-      {content.facts.length > 0 && (
+      {editing && open && content.facts.length > 0 && (
         <fieldset disabled={!open || busy}>
           <legend className={heading}>Plain facts</legend>
           <p className="mt-0.5 mb-2 text-body text-muted">From your profile and GitHub. Show on the page:</p>
@@ -444,35 +422,46 @@ export function AddressGone({ edit, item, text, setText }: { edit: PageEdit; ite
  * outbound/api/proof_html.py. Change one with the other.
  */
 function ProofPreview({ content, live, unsaved, onClose }: { content: Content; live: boolean; unsaved: boolean; onClose: () => void }) {
+  return (
+    <Dialog wide title="Preview" onClose={onClose} footer={<Button onClick={onClose}>Close the preview</Button>}>
+      <p className="mb-3 text-small text-muted">
+        {live ? "This page is live." : "Not public yet."}
+        {unsaved && " It shows your unsaved changes."}
+      </p>
+      <ProofSheet content={content} />
+    </Dialog>
+  );
+}
+
+/** `small` is the same page beside the note, in this app's text sizes. */
+function ProofSheet({ content, small }: { content: Content; small?: boolean }) {
   const inline = new Set(content.done.map((d) => d.source?.url));
   const facts = content.facts.filter((f) => !content.facts_hidden.includes(f.key));
   const links = content.links.filter((l) => !inline.has(l.url));
-  const label = "text-[0.8125rem] font-semibold tracking-[0.06em] uppercase";
+  const label = cx("font-semibold tracking-[0.06em] uppercase", small ? "text-label" : "text-[0.8125rem]");
+  const text = small ? "text-body" : "text-[1.0625rem]";
+  const minor = small ? "text-small" : "text-[0.9375rem]";
+  const Part = ({ children }: { children: ReactNode }) => <div className={small ? "mt-4" : "mt-9"}>{children}</div>;
   const out = { target: "_blank", rel: "nofollow noopener noreferrer" };
   return (
-    <Dialog wide title="Preview" onClose={onClose} footer={<Button onClick={onClose}>Close the preview</Button>}>
-      <p className="mb-4 text-body text-muted">
-        {live ? "The page is live. This is what the reader sees." : "This is what the reader will see. The page is not public yet."}
-        {unsaved && " It shows your changes, which are not saved yet."}
-      </p>
-      <div role="region" aria-label="The page as the reader sees it" tabIndex={0} className="rounded-xl border border-line-strong bg-bg px-4 py-8 text-[1rem] leading-[1.6] text-ink [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-primary sm:px-6 [font-family:system-ui,-apple-system,'Segoe_UI',Roboto,'Helvetica_Neue',Arial,sans-serif]">
-        <p className={cx(label, "mb-3 flex items-center gap-2 text-primary")}>
+      <div role="region" aria-label="The page as the reader sees it" data-true-size={small ? undefined : ""} tabIndex={0} className={cx("rounded-xl border border-line-strong bg-bg text-ink [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-primary", small ? "p-4 text-body" : "px-4 py-8 text-[1rem] leading-[1.6] sm:px-6", "[font-family:system-ui,-apple-system,'Segoe_UI',Roboto,'Helvetica_Neue',Arial,sans-serif]")}>
+        <p className={cx(label, small ? "mb-1" : "mb-3", "flex items-center gap-2 text-primary")}>
           <span aria-hidden className="size-2 shrink-0 rounded-full bg-primary" /> Written for {content.company}
         </p>
-        <h3 className="text-[2.25rem] leading-[1.15] font-bold tracking-[-0.01em]">{content.person}</h3>
-        {content.headline && <p className="mt-2 text-[1.0625rem] text-muted">{content.headline}</p>}
+        <h3 className={cx("font-bold tracking-[-0.01em]", small ? "text-title" : "text-[2.25rem] leading-[1.15]")}>{content.person}</h3>
+        {content.headline && <p className={cx("text-muted", small ? "text-small" : "mt-2 text-[1.0625rem]")}>{content.headline}</p>}
         <Part>
-          <h4 className={cx(label, "mb-3 text-muted")}>What I noticed</h4>
-          <p className="rounded-[0.875rem] border border-line-strong bg-surface p-5 text-[1.0625rem]">{content.noticed}</p>
+          <h4 className={cx(label, "text-muted", small ? "mb-1.5" : "mb-3")}>What I noticed</h4>
+          <p className={cx("rounded-[0.875rem] border border-line-strong bg-surface", text, small ? "p-3" : "p-5")}>{content.noticed}</p>
         </Part>
         <Part>
-          <h4 className={cx(label, "mb-3 text-muted")}>Where I have done this</h4>
+          <h4 className={cx(label, "text-muted", small ? "mb-1.5" : "mb-3")}>Where I have done this</h4>
           {content.done.map((d, n) => (
-            <div key={n} className="mb-3 rounded-[0.875rem] border border-line-strong bg-surface-2 px-5 py-[1.125rem]">
-              <h5 className="text-[1.0625rem] leading-[1.35] font-semibold">{d.title}</h5>
-              <p className="mt-1.5 text-ink-2">{d.text}</p>
+            <div key={n} className={cx("rounded-[0.875rem] border border-line-strong bg-surface-2", small ? "mb-2 p-3" : "mb-3 px-5 py-[1.125rem]")}>
+              <h5 className={cx("leading-[1.35] font-semibold", text)}>{d.title}</h5>
+              <p className={cx("text-ink-2", small ? "mt-1" : "mt-1.5")}>{d.text}</p>
               {d.source && (
-                <a href={d.source.url} {...out} className="mt-2 inline-block text-[0.9375rem] text-primary underline underline-offset-[0.2em]">
+                <a href={d.source.url} {...out} className={cx("inline-block text-primary underline underline-offset-[0.2em]", minor, small ? "mt-1" : "mt-2")}>
                   {shown(d.source.url)}
                 </a>
               )}
@@ -481,9 +470,9 @@ function ProofPreview({ content, live, unsaved, onClose }: { content: Content; l
         </Part>
         {facts.length > 0 && (
           <Part>
-            <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(14rem,100%),1fr))] gap-2">
+            <ul className={small ? "flex flex-wrap gap-1.5" : "grid grid-cols-[repeat(auto-fit,minmax(min(14rem,100%),1fr))] gap-2"}>
               {facts.map((f) => (
-                <li key={f.key} className="rounded-[0.625rem] border border-line-strong bg-surface px-3.5 py-2.5 text-[0.9375rem] text-ink-2">
+                <li key={f.key} className={cx("rounded-[0.625rem] border border-line-strong bg-surface text-ink-2", minor, small ? "px-2 py-0.5" : "px-3.5 py-2.5")}>
                   {f.text}
                 </li>
               ))}
@@ -494,20 +483,17 @@ function ProofPreview({ content, live, unsaved, onClose }: { content: Content; l
           <Part>
             <div className="flex flex-wrap gap-2.5">
               {links.map((l, n) => (
-                <a key={l.url} href={l.url} {...out} className={cx("rounded-[0.625rem] border px-4 py-2 font-semibold", n === 0 ? "border-primary bg-primary text-primary-ink" : "border-line-strong bg-surface text-ink")}>
+                <a key={l.url} href={l.url} {...out} className={cx("rounded-[0.625rem] border font-semibold", small ? "px-3 py-1 text-small" : "px-4 py-2", n === 0 && !small ? "border-primary bg-primary text-primary-ink" : "border-line-strong bg-surface text-ink")}>
                   {l.label}
                 </a>
               ))}
             </div>
           </Part>
         )}
-        <p className="mt-12 text-[0.8125rem] text-muted">Made with Outbound. {content.person.split(" ")[0] || "The author"} reviewed this page before sharing it.</p>
+        <p className={cx("text-muted", small ? "mt-4 text-label" : "mt-12 text-[0.8125rem]")}>Made with Outbound. {content.person.split(" ")[0] || "The author"} reviewed this page before sharing it.</p>
       </div>
-    </Dialog>
   );
 }
-
-const Part = ({ children }: { children: ReactNode }) => <div className="mt-9">{children}</div>;
 
 // ------------------------------------------------------------------ on the company's page
 
@@ -546,7 +532,7 @@ export function ProofSection({ companyId, noteId, written, readOnly }: { company
         <NoPage />
       ) : (
         <div className="space-y-4 text-body">
-          {page.state === "draft" && !noteId ? <Chip tone="stopped" dot className="h-7 !text-body">Not public</Chip> : <State page={page} />}
+          {page.state === "draft" && !noteId ? <Chip tone="stopped" dot>Not public</Chip> : <State page={page} />}
           <Address page={page} />
           {page.state === "draft" && noteId && (
             <p className="text-ink-2">
@@ -565,7 +551,7 @@ export function ProofSection({ companyId, noteId, written, readOnly }: { company
             </div>
           )}
           <p role="status" className="text-muted">
-            {page.state === "withdrawn" ? `Taken down ${when(page.withdrawn_at)}.` : page.state === "published" ? `Live since ${when(page.published_at)}.` : ""}
+            {page.state === "withdrawn" ? `Taken down ${day(page.withdrawn_at)}.` : page.state === "published" ? `Live since ${day(page.published_at)}.` : ""}
           </p>
           {page.state === "published" && !readOnly && (
             <Button variant="danger" onClick={() => setAsking(true)}>

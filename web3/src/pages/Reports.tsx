@@ -4,7 +4,7 @@ import { client, ok } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
 import { Card, Label, PageHeader, Problem, Sections, Segmented, Skeleton, Stat, Table, Td, Th } from "../ui/compat";
 import { percent, credits } from "../lib/format";
-import { callOutcome, candidateVerdict, describe, describeHold, discoverySource, leadOutcome } from "../lib/status";
+import { callOutcome, candidateVerdict, describe, describeHold, discoverySource, leadOutcome, serviceName } from "../lib/status";
 import { useKind, useSay } from "../lib/words";
 import { BudgetMeter, ProviderBars } from "../components/Charts";
 import { ReportsGuide } from "./SeekerGuides";
@@ -129,7 +129,7 @@ export function ReportsPage() {
                       const spent = c?.by_provider?.[vendor] ?? 0;
                       return (
                         <tr key={vendor}>
-                          <Td className="font-medium">{vendor}</Td>
+                          <Td className="font-medium">{say(vendor, serviceName(vendor))}</Td>
                           <Td className="tnum text-right text-small">{n}</Td>
                           <Td className="tnum text-right text-small">{credits(spent)}</Td>
                           <Td className="tnum text-right text-small">{n ? credits(spent / n) : "–"}</Td>
@@ -200,7 +200,7 @@ export function ReportsPage() {
                   <ul className="space-y-1 text-sm">
                     {funnel.data.vendors.map((v) => (
                       <li key={v.provider} className="flex justify-between gap-2">
-                        <span>{v.provider}</span>
+                        <span>{say(v.provider, serviceName(v.provider))}</span>
                         <span className={`tnum text-small ${v.error_rate >= 0.25 ? "text-error" : ""}`}>
                           {v.errors} of {v.calls} ({percent(v.error_rate)})
                         </span>

@@ -12,12 +12,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
 import { cx } from "../lib/cx";
-import { ago, when, words } from "../lib/format";
-import { useKind, useSay } from "../lib/words";
+import { ago, words } from "../lib/format";
+import { useNoCountryRules } from "../lib/setup";
+import { useKind, useSay, useWhen } from "../lib/words";
 import { Button, Callout, Card, Checkbox, Chip, Empty, Field, Input, Kbd, Label, Mono, PageHeader, Problem, Skeleton, Textarea } from "../ui/core";
 import { AddressGone, approveHint, ProofPanel, usePageDrafts, usePageEdit, type PageDraft, type PageEdit } from "../components/ProofPage";
 import { EmailChip, FitBreakdown, LeadIcon, qualificationOf } from "../ui/lead";
-import { Dialog, useToast } from "../ui/overlay";
+import { Dialog, Tabs, useToast } from "../ui/overlay";
 import { Section, SectionGroup } from "../ui/sections";
 import { FitRing } from "../ui/viz";
 import { ReviewGuide } from "./SeekerGuides";
@@ -30,7 +31,7 @@ const SUGGESTIONS = ["More formal.", "Warmer and more personal.", "Shorter.", "M
 const SEEKER_SUGGESTIONS = ["More formal.", "Warmer and more personal.", "Shorter.", "More specific about my work.", "Softer ask."];
 
 /** The checks a job seeker reads in their own words. */
-const SEEKER_CHECK: Record<string, string> = { links: "No links, except to your page", grounded: "Every fact is in the research notes or your profile" };
+const SEEKER_CHECK: Record<string, string> = { links: "No links, except to your page", grounded: "Every fact is in the research notes or your profile", footer: "Says how to ask you not to write again" };
 
 const checksFor = (low: number, high: number): [string, string][] => [
   ["length", `Length ${low}–${high} words, greeting, sign-off and footer excluded`],
@@ -52,6 +53,7 @@ const checksFor = (low: number, high: number): [string, string][] => [
 
 export function ReviewPage() {
   const say = useSay();
+  const tour = useKind() === "job_seeker" ? "seeker-notes" : undefined; // the job seeker's tour points at the list, or at the empty card
   const queue = useQuery({ queryKey: ["review"], queryFn: () => ok(client.GET("/api/review")), refetchInterval: 10000 });
   const daily = useQuery({ queryKey: ["daily", 14], queryFn: () => ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })) });
   const { message } = useSearch({ from: "/review" });
@@ -62,7 +64,6 @@ export function ReviewPage() {
   // Hot leads first, so the emails that always need you are not buried; the rest keep their order.
   const items = [...(queue.data ?? [])].sort((a, b) => Number(b.company.hot) - Number(a.company.hot));
   const pages = usePageDrafts(items.map((item) => item.message.id)); // a job seeker's unsaved page changes
-  const [unlinked, setUnlinked] = useState<string | null>(null); // the note whose page address was taken out
   const index = Math.max(0, items.findIndex((item) => item.message.id === selected));
   const current = items[index] as Item | undefined;
   const reviewedToday = daily.data?.days.at(-1)?.reviewed ?? 0;
@@ -92,11 +93,11 @@ export function ReviewPage() {
     <>
       <PageHeader
         title={say("Emails ready", "Notes ready")}
-        subtitle={queue.isSuccess ? (items.length ? `${items.length} ${say("email", "note")}${items.length === 1 ? "" : "s"} waiting. Nothing reaches your mailbox until you approve it.` : "Nothing is waiting for you.") : "Loading…"}
+        subtitle={say(queue.isSuccess ? (items.length ? `${items.length} email${items.length === 1 ? "" : "s"} waiting. Nothing reaches your mailbox until you approve it.` : "Nothing is waiting for you.") : "Loading…", "Read it, then approve.")}
         actions={
           items.length > 0 && (
             <>
-              <Chip tone="good" title={`Best day in the last two weeks: ${best}`}>
+              <Chip tone="good" className={say(undefined, "max-sm:hidden")} title={`Best day in the last two weeks: ${best}`}>
                 {reviewedToday} reviewed today{best > reviewedToday ? ` · best ${best}` : ""}
               </Chip>
               <span className="tnum text-small text-muted">
@@ -108,19 +109,19 @@ export function ReviewPage() {
               <Button variant="secondary" size="sm" aria-label={say("Next email (J)", "Next note (J)")} onClick={() => go(1)}>
                 <ChevronRight className="size-4" />
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => setShowKeys(true)}>
+              <Button variant="ghost" size="sm" className={say(undefined, "max-lg:hidden")} onClick={() => setShowKeys(true)}>
                 <Keyboard className="size-4" aria-hidden /> Shortcuts
               </Button>
             </>
           )
         }
       />
-      <ReviewGuide waiting={queue.data?.length} flagged={current?.flagged} page={current?.proof_page?.state === "draft" ? (unlinked === current.message.id ? "unlinked" : "publishes") : undefined} />
+      <ReviewGuide waiting={queue.data?.length} />
 
       {queue.isPending && <Skeleton rows={8} />}
       {queue.isError && <Problem error={queue.error} />}
       {queue.isSuccess && items.length === 0 && (
-        <Card>
+        <Card data-tour={tour}>
           <Empty art={<CheckCircle2 className="size-12 text-good-dot" />} title={say("The queue is clear ✨", "No note waits for you")} action={<Link to="/runs" className="text-body font-semibold text-primary hover:underline">See discovery runs →</Link>}>
             {say("New emails appear here as runs write them.", "New notes appear here as they are written.")}
             {approved > 0 && (
@@ -134,14 +135,13 @@ export function ReviewPage() {
 
       {current && <QueueStrip items={items} current={current.message.id} onPick={setSelected} />}
       {current && (
-        <div className="mt-4 grid grid-cols-1 gap-5 lg:mt-0 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[296px_minmax(0,1fr)_360px]">
+        <div data-tour={tour} className={cx("mt-4 grid grid-cols-1 gap-5 lg:mt-0", say("lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[296px_minmax(0,1fr)_360px]", "lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1.1fr)_minmax(0,1fr)]"))}>
           <Queue items={items} current={current.message.id} onPick={setSelected} />
           <Reader
             key={current.message.id}
             item={current}
             draft={pages.drafts[current.message.id]}
             setDraft={(draft) => pages.set(current.message.id, draft)}
-            onUnlinked={setUnlinked}
             onDone={(company) => {
               const next = items[index + 1] ?? items[index - 1];
               setSelected(next ? next.message.id : null);
@@ -206,6 +206,7 @@ function StartNow() {
 /** One waiting email, as a card the person can pick. The list and the phone's strip share it. */
 function QueueCard({ item, active, onPick, className }: { item: Item; active: boolean; onPick: (id: string) => void; className?: string }) {
   const say = useSay();
+  const when = useWhen();
   return (
     <button
       type="button"
@@ -225,7 +226,7 @@ function QueueCard({ item, active, onPick, className }: { item: Item; active: bo
             {item.contact.title && <span className="text-muted"> · {item.contact.title}</span>}
           </div>
           <div className="mt-1 flex items-center gap-2 text-label text-muted">
-            {item.message.created_at && <span title={when(item.message.created_at)}>waited {ago(item.message.created_at).replace(" ago", "")}</span>}
+            {item.message.created_at && say(true, false) && <span title={when(item.message.created_at)}>waited {ago(item.message.created_at).replace(" ago", "")}</span>}
             {item.flagged && (
               <span className="inline-flex items-center gap-1 font-semibold text-attention">
                 <Flag className="size-3" aria-hidden /> Flagged
@@ -283,7 +284,23 @@ function QueueStrip({ items, current, onPick }: { items: Item[]; current: string
 /** Approving stopped because the page's changes were refused; its panel says why. */
 class PageNotSaved extends Error {}
 
-function Reader({ item, draft, setDraft, onUnlinked, onDone }: { item: Item; draft?: PageDraft; setDraft: (draft: PageDraft | null) => void; onUnlinked: (message: string | null) => void; onDone: (company: string) => string }) {
+/** Notes whose page was opened on a screen too narrow to show both. Kept while the app is open. */
+const pagesSeen = new Set<string>();
+
+/** Room for the note and its page side by side (Tailwind's `xl`). */
+function useSideBySide() {
+  const query = "(min-width: 80rem)";
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const change = () => setWide(media.matches);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
+  return wide;
+}
+
+function Reader({ item, draft, setDraft, onDone }: { item: Item; draft?: PageDraft; setDraft: (draft: PageDraft | null) => void; onDone: (company: string) => string }) {
   const say = useSay();
   const seeker = useKind() === "job_seeker";
   const queryClient = useQueryClient();
@@ -295,9 +312,22 @@ function Reader({ item, draft, setDraft, onUnlinked, onDone }: { item: Item; dra
   const [acknowledged, setAcknowledged] = useState(false);
   const [flagRead, setFlagRead] = useState(false);
   const edited = text !== item.message.generated_body;
+  const hasFooter = item.message.generated_body.includes("\n\n--\n"); // the server's mark (stages/copy/graph.py)
   const page = usePageEdit({ item, text, draft, setDraft });
-  const unlinked = page.page?.state === "draft" && !page.linked;
-  useEffect(() => onUnlinked(unlinked ? messageId : null), [unlinked, messageId]);
+  // A job seeker sees the page before approving makes it public: beside the note, or under its tab.
+  const wide = useSideBySide();
+  const [view, setView] = useState<"note" | "page">("note");
+  const [seen, setSeen] = useState(pagesSeen.has(messageId));
+  const unseen = seeker && !wide && page.publishes && !seen;
+  const tabbed = seeker && !wide && Boolean(page.page);
+  const onPage = tabbed && view === "page";
+  const openPage = () => {
+    pagesSeen.add(messageId);
+    setSeen(true);
+    setView("page");
+  };
+  const [changing, setChanging] = useState(false);
+  const [more, setMore] = useState(false);
   const skips = item.skips ?? [];
   const opening = (item.message.snippets as { opening?: { headline: string; date?: string; url: string } | null } | null)?.opening;
   const blockedBySkips = skips.length > 0 && !acknowledged;
@@ -336,11 +366,54 @@ function Reader({ item, draft, setDraft, onUnlinked, onDone }: { item: Item; dra
   const lint = (item.message.lint_report ?? {}) as Lint;
   const address = item.contact.emails.find((e) => e.is_primary) ?? item.contact.emails[0];
 
+  // What must be read before approving: above the note for a job seeker, under it for a seller.
+  const warnings = (
+    <>
+      {item.flagged && !edited && (
+        <Callout tone="attention" className="mt-4 seeker:mt-0 seeker:mb-3" title={say("The checker flagged this email", "The checker flagged this note")} icon={<Flag className="size-5 text-attention-dot" />}>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4" data-testid="flag-issues">
+            {flagIssues.map((issue) => (
+              <li key={issue.rule + issue.message}>{issue.message}</li>
+            ))}
+          </ul>
+          <div className="mt-2">
+            <Checkbox checked={flagRead} onChange={setFlagRead} label={say("I read what the checker flagged, and I approve this email anyway", "I read what the checker flagged, and I approve this note anyway")} />
+          </div>
+          <p className="mt-1 text-small text-muted">{say("Editing the email yourself also counts as reading it.", "Editing the note yourself also counts as reading it.")}</p>
+        </Callout>
+      )}
+      {skips.length > 0 && (
+        <Callout tone="attention" className="mt-4 seeker:mt-0 seeker:mb-3" title={say("This email relies on checks you skipped", "This note relies on checks you skipped")} icon={<AlertTriangle className="size-5 text-attention-dot" />}>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4" data-tour="review-skips">
+            {skips.map((skip) => (
+              <li key={skip.kind}>{skip.text.charAt(0).toUpperCase() + skip.text.slice(1)}.</li>
+            ))}
+          </ul>
+          <div className="mt-2">
+            <Checkbox checked={acknowledged} onChange={setAcknowledged} label={say("I know these checks were skipped, and I approve this email anyway", "I know these checks were skipped, and I approve this note anyway")} />
+          </div>
+        </Callout>
+      )}
+    </>
+  );
   return (
     <>
       <div className="flex min-w-0 flex-col gap-4">
-        <Card className="overflow-hidden" data-tour="review-editor">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-surface-2 px-6 py-4">
+        {tabbed && (
+          <Tabs
+            label="The note and its page"
+            value={view}
+            onChange={(next) => (next === "page" ? openPage() : setView(next))}
+            tabs={[
+              { key: "note", label: "Note" },
+              { key: "page", label: "Page" },
+            ]}
+          />
+        )}
+        <Card className={say("overflow-hidden", "overflow-clip")} data-tour="review-editor">
+          {/* Below 1280 px the page takes the note's place; the bar with Approve stays under both. */}
+          {onPage && <PagePane edit={page} bare />}
+          <div hidden={onPage} className="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-surface-2 px-6 py-4 seeker:px-4 seeker:py-3">
             <div className="flex min-w-0 items-start gap-3">
               <LeadIcon domain={item.company.domain} name={name} />
               <div className="min-w-0">
@@ -356,7 +429,7 @@ function Reader({ item, draft, setDraft, onUnlinked, onDone }: { item: Item; dra
                   </Link>{" "}
                   · <Mono>{address?.email ?? "no address"}</Mono>
                 </div>
-                {address && (
+                {address && !seeker && (
                   <div className="mt-0.5 text-label text-faint">
                     {words(address.provenance)}
                     {address.found_by && `, found by ${address.found_by}`}
@@ -366,13 +439,16 @@ function Reader({ item, draft, setDraft, onUnlinked, onDone }: { item: Item; dra
                 )}
               </div>
             </div>
-            <Link to="/leads/$companyId" params={{ companyId: company.id }} className="inline-flex items-center gap-1 text-small font-semibold text-primary hover:underline">
-              {say("Open lead", "Open company")} <ExternalLink className="size-3.5" aria-hidden />
-            </Link>
+            {!seeker && (
+              <Link to="/leads/$companyId" params={{ companyId: company.id }} className="inline-flex items-center gap-1 text-small font-semibold text-primary hover:underline">
+                Open lead <ExternalLink className="size-3.5" aria-hidden />
+              </Link>
+            )}
           </div>
 
-          <div className="px-6 py-5">
-            <div data-tour="review-opening" className={cx("mb-4 flex items-start gap-2 rounded-xl px-3.5 py-2.5 text-small", opening ? "bg-primary-soft text-ink-2" : "bg-surface-2 text-muted")}>
+          <div hidden={onPage} className="px-6 py-5 seeker:p-4">
+            {seeker && warnings}
+            {(opening || !seeker) && <div data-tour="review-opening" className={cx("mb-4 flex items-start gap-2 rounded-xl px-3.5 py-2.5 text-small", opening ? "bg-primary-soft text-ink-2" : "bg-surface-2 text-muted")}>
               <Newspaper className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
               {opening ? (
                 <span>
@@ -385,29 +461,29 @@ function Reader({ item, draft, setDraft, onUnlinked, onDone }: { item: Item; dra
               ) : (
                 <span>Opens with a fact from their own site: research found no dated news about them.</span>
               )}
-            </div>
+            </div>}
 
             <div className="text-label font-semibold tracking-wide text-faint uppercase">Subject</div>
-            <div className="mt-0.5 mb-4 text-title font-semibold text-ink">{item.message.subject}</div>
+            <div className="mt-0.5 mb-4 text-title font-semibold text-ink seeker:mb-3 seeker:text-heading">{item.message.subject}</div>
 
             <label className="block">
-              <span className="mb-1.5 flex items-center justify-between text-label font-semibold tracking-wide text-faint uppercase">
+              <span className={cx("mb-1.5 flex items-center justify-between text-label font-semibold tracking-wide text-faint uppercase", seeker && !edited && "sr-only")}>
                 {say("Email, exactly as it will be drafted", "Note, exactly as it will be drafted")}
                 {edited && <Chip tone="attention">edited by you</Chip>}
               </span>
               <textarea
                 aria-label={say("Email text", "Note text")}
-                rows={16}
+                rows={say(16, Math.max(8, text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 62)), 0)))}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !approve.isPending && !blockedBySkips && !blockedByFlag) approve.mutate();
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !approve.isPending && !blockedBySkips && !blockedByFlag && !unseen) approve.mutate();
                 }}
-                className="email-paper w-full resize-y rounded-2xl border border-line bg-surface p-5 text-ink shadow-[inset_0_1px_2px_rgb(0_0_0/0.03)] outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)]"
+                className="email-paper w-full resize-y rounded-2xl border border-line bg-surface p-5 text-ink seeker:max-w-none seeker:[field-sizing:content] seeker:p-4 shadow-[inset_0_1px_2px_rgb(0_0_0/0.03)] outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)]"
               />
             </label>
             <p className="mt-1.5 text-small text-muted">
-              {lint.word_count != null ? `${lint.word_count} words as written · reading grade ${lint.reading_grade}. ` : ""}The legal footer for the country is part of the text; an edit that removes it is refused.
+              {lint.word_count != null ? `${lint.word_count} words as written · reading grade ${lint.reading_grade}. ` : ""}{say("The legal footer for the country is part of the text; an edit that removes it is refused.", hasFooter ? "The last line lets the reader ask you not to write again; an edit that removes it is refused." : "")}
             </p>
             {seeker && <AddressGone edit={page} item={item} text={text} setText={setText} />}
 
@@ -424,7 +500,7 @@ function Reader({ item, draft, setDraft, onUnlinked, onDone }: { item: Item; dra
               </div>
             )}
 
-            <div data-tour="review-revise" className="mt-5 rounded-2xl border border-line bg-surface-2 p-4">
+            {(!seeker || changing) && <div data-tour="review-revise" className="mt-5 rounded-2xl border border-line bg-surface-2 p-4">
               <div className="flex items-center gap-2 font-semibold text-ink">
                 <Wand2 className="size-4 text-primary" aria-hidden /> Ask for changes
               </div>
@@ -454,63 +530,73 @@ function Reader({ item, draft, setDraft, onUnlinked, onDone }: { item: Item; dra
                   <p className="mt-1">You can still approve it: your instructions come first.</p>
                 </Callout>
               )}
-            </div>
+            </div>}
 
-            {item.flagged && !edited && (
-              <Callout tone="attention" className="mt-4" title={say("The checker flagged this email", "The checker flagged this note")} icon={<Flag className="size-5 text-attention-dot" />}>
-                <ul className="mt-1 list-disc space-y-0.5 pl-4" data-testid="flag-issues">
-                  {flagIssues.map((issue) => (
-                    <li key={issue.rule + issue.message}>{issue.message}</li>
-                  ))}
-                </ul>
-                <div className="mt-2">
-                  <Checkbox checked={flagRead} onChange={setFlagRead} label={say("I read what the checker flagged, and I approve this email anyway", "I read what the checker flagged, and I approve this note anyway")} />
-                </div>
-                <p className="mt-1 text-small text-muted">{say("Editing the email yourself also counts as reading it.", "Editing the note yourself also counts as reading it.")}</p>
-              </Callout>
-            )}
-            {skips.length > 0 && (
-              <Callout tone="attention" className="mt-4" title={say("This email relies on checks you skipped", "This note relies on checks you skipped")} icon={<AlertTriangle className="size-5 text-attention-dot" />}>
-                <ul className="mt-1 list-disc space-y-0.5 pl-4" data-tour="review-skips">
-                  {skips.map((skip) => (
-                    <li key={skip.kind}>{skip.text.charAt(0).toUpperCase() + skip.text.slice(1)}.</li>
-                  ))}
-                </ul>
-                <div className="mt-2">
-                  <Checkbox checked={acknowledged} onChange={setAcknowledged} label={say("I know these checks were skipped, and I approve this email anyway", "I know these checks were skipped, and I approve this note anyway")} />
-                </div>
-              </Callout>
-            )}
+            {!seeker && warnings}
           </div>
 
           {/* The action bar stays in view at the bottom of the email. */}
-          <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <Button size="lg" className="flex-1 sm:flex-none" busy={approve.isPending} disabled={blockedBySkips || blockedByFlag} onClick={() => approve.mutate()}>
+          <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur sm:px-6 sm:py-4 seeker:gap-x-2 seeker:gap-y-1 seeker:px-4 seeker:py-2.5">
+            <div className="flex w-full flex-wrap items-center gap-2 seeker:w-auto seeker:max-sm:flex-1 sm:w-auto">
+              <Button size="lg" className="flex-1 sm:flex-none" busy={approve.isPending} disabled={blockedBySkips || blockedByFlag || unseen} onClick={() => approve.mutate()}>
                 <Check className="size-4" aria-hidden /> {edited ? "Approve with my edit" : "Approve"}
                 <span className="hidden sm:inline-flex"><Kbd>Ctrl ↵</Kbd></span>
               </Button>
-              <Button variant="secondary" className="flex-1 sm:flex-none" disabled={!edited} onClick={() => setText(item.message.generated_body)}>
+              {(!seeker || edited) && <Button variant="secondary" className="flex-1 sm:flex-none" disabled={!edited} onClick={() => setText(item.message.generated_body)}>
                 <RotateCcw className="size-4" aria-hidden /> Undo my edits
-              </Button>
+              </Button>}
             </div>
-            <div className="flex w-full items-center gap-1 sm:w-auto">
+            {seeker ? (
+              <div className="flex flex-wrap items-center gap-1">
+                <Button variant="ghost" aria-expanded={changing} onClick={() => {
+                    setView("note");
+                    setChanging(onPage || !changing);
+                  }}>
+                  Change it
+                </Button>
+                <Button variant="ghost" aria-expanded={more} onClick={() => setMore(!more)}>
+                  More
+                </Button>
+                {more && (
+                  <>
+                    <Button variant="ghost" busy={rewrite.isPending} onClick={() => rewrite.mutate()}>
+                      Write it again
+                    </Button>
+                    <Button variant="ghost" className="text-error hover:text-error" onClick={() => setRejecting(true)}>
+                      Reject…
+                    </Button>
+                  </>
+                )}
+              </div>
+            ) : <div className="flex w-full items-center gap-1 sm:w-auto">
               <Button variant="ghost" className="flex-1 sm:flex-none" busy={rewrite.isPending} onClick={() => rewrite.mutate()} title={say("Cancel this email and have the next run write a new one to the same person", "Cancel this note and have the next run write a new one to the same person")}>
                 <RotateCcw className="size-4" aria-hidden /> Write it again
               </Button>
               <Button variant="danger" className="flex-1 sm:flex-none" onClick={() => setRejecting(true)}>
                 <X className="size-4" aria-hidden /> Reject…
               </Button>
-            </div>
+            </div>}
             {seeker ? (
-              <p className="basis-full text-body text-muted">{approveHint(page)}</p>
+              <p className="basis-full text-small text-muted">
+                {unseen ? (
+                  <button type="button" onClick={openPage} className="font-semibold text-primary underline underline-offset-4">
+                    See the page first
+                  </button>
+                ) : onPage && (blockedByFlag || blockedBySkips) ? (
+                  <button type="button" onClick={() => setView("note")} className="font-semibold text-primary underline underline-offset-4">
+                    Tick the box on the note first
+                  </button>
+                ) : (
+                  approveHint(page)
+                )}
+              </p>
             ) : (
               <p className="hidden basis-full text-small text-muted sm:block">Approving sends nothing: within 15 minutes it is saved as a draft in your mailbox.</p>
             )}
             {approve.error instanceof PageNotSaved ? (
               page.save.error && (
                 <p role="alert" className="basis-full text-body font-medium text-error">
-                  Nothing was approved, because the page could not be saved. See Your proof-of-work page.
+                  Nothing was approved, because the page could not be saved. See Your page.
                 </p>
               )
             ) : (
@@ -519,21 +605,38 @@ function Reader({ item, draft, setDraft, onUnlinked, onDone }: { item: Item; dra
           </div>
         </Card>
         <div className="xl:hidden">
-          <Context item={item} page={page} detail={detail.data} lint={lint} />
+          <Context item={item} detail={detail.data} lint={lint} />
         </div>
       </div>
       <div className="hidden xl:block">
-        <Context item={item} page={page} detail={detail.data} lint={lint} />
+        {seeker ? wide && <PagePane edit={page} /> : <Context item={item} detail={detail.data} lint={lint} />}
       </div>
+      {seeker && (
+        <div className="hidden xl:col-span-2 xl:col-start-2 xl:block">
+          <Context item={item} detail={detail.data} lint={lint} />
+        </div>
+      )}
       {rejecting && <RejectDialog messageId={messageId} company={name} onClose={() => setRejecting(false)} onDone={() => finished("Rejected")} />}
     </>
   );
 }
 
-function Context({ item, page, detail, lint }: { item: Item; page: PageEdit; detail?: Schemas["ReviewDetailOut"]; lint: Lint }) {
+/** The proof-of-work page, as its reader will see it. */
+function PagePane({ edit, bare }: { edit: PageEdit; /** Inside the note's card, so without one of its own. */ bare?: boolean }) {
+  const { workspace } = useCurrent();
+  return (
+    <Card as="section" className={cx("p-4", bare && "!rounded-none !border-0")} data-tour="review-page" aria-label="Your proof-of-work page">
+      <h2 className="mb-2 text-heading font-semibold text-ink">Your page</h2>
+      <ProofPanel edit={edit} readOnly={isViewing(workspace)} />
+    </Card>
+  );
+}
+
+function Context({ item, detail, lint }: { item: Item; detail?: Schemas["ReviewDetailOut"]; lint: Lint }) {
+  const when = useWhen();
+  const noRules = useNoCountryRules();
   const say = useSay();
   const seeker = useKind() === "job_seeker";
-  const { workspace } = useCurrent();
   const company = item.company;
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const checks = checksFor(Number(settings.data?.email_min_words ?? 120), Number(settings.data?.email_max_words ?? 200));
@@ -550,12 +653,7 @@ function Context({ item, page, detail, lint }: { item: Item; page: PageEdit; det
 
   return (
     <div data-tour="review-checks">
-      <SectionGroup storageKey="review-context" toolbar={false} className="space-y-3">
-        {seeker && (
-          <Section id="page" tour="review-page" title="Your proof-of-work page">
-            <ProofPanel edit={page} readOnly={isViewing(workspace)} />
-          </Section>
-        )}
+      <SectionGroup storageKey={say("review-context", "seeker-review")} toolbar={false} closed={seeker} className={say("space-y-3", "grid items-start gap-3 !space-y-0 xl:grid-cols-2")}>
         <Section
           id="why"
           title={say("Why this lead", "Why this company")}
@@ -571,7 +669,7 @@ function Context({ item, page, detail, lint }: { item: Item; page: PageEdit; det
             </Callout>
           ))}
         </Section>
-        <Section id="found" title="What research found" summary={hooks.length ? `${hooks.length} talking point${hooks.length === 1 ? "" : "s"}${answers.length ? ` · ${answers.length} answers` : ""}` : "Nothing notable"}>
+        <Section id="found" title="What research found" summary={hooks.length ? `${hooks.length} talking point${hooks.length === 1 ? "" : "s"}${answers.length ? ` · ${answers.length} ${say("answers", answers.length === 1 ? "answer" : "answers")}` : ""}` : "Nothing notable"}>
           {hooks.length > 0 && (
             <ul className="list-disc space-y-1 pl-4 text-body text-ink-2">
               {hooks.map((h) => (
@@ -603,7 +701,7 @@ function Context({ item, page, detail, lint }: { item: Item; page: PageEdit; det
               return (
                 <li key={rule} className="flex items-start gap-2">
                   {bad ? <AlertTriangle className="mt-0.5 size-4 shrink-0 text-attention-dot" aria-label="Problem" /> : <Check className="mt-0.5 size-4 shrink-0 text-good-dot" aria-label="Passed" />}
-                  <span className={bad ? "font-medium text-ink" : "text-ink-2"}>{say(label, SEEKER_CHECK[rule] ?? label)}</span>
+                  <span className={bad ? "font-medium text-ink" : "text-ink-2"}>{say(label, SEEKER_CHECK[rule] ?? label.replace("sign-off and footer excluded", "sign-off and last line excluded"))}</span>
                 </li>
               );
             })}
@@ -628,7 +726,7 @@ function Context({ item, page, detail, lint }: { item: Item; page: PageEdit; det
                 <dd>{words(company.legal_entity_type)}</dd>
               </div>
             )}
-            {decision.outcome && (
+            {decision.outcome && !noRules && (
               <div className="flex justify-between gap-2">
                 <dt className="text-muted">Country rule</dt>
                 <dd className="text-right">

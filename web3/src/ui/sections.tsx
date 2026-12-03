@@ -31,7 +31,7 @@ function stored(key: string): Record<string, boolean> {
  * Wraps a page's sections. ``storageKey`` names the page so a person's choices are kept; the
  * page works the same without storage (private windows).
  */
-export function SectionGroup({ storageKey, children, className, toolbar = true }: { storageKey: string; children: ReactNode; className?: string; toolbar?: boolean }) {
+export function SectionGroup({ storageKey, children, className, toolbar = true, closed }: { storageKey: string; children: ReactNode; className?: string; toolbar?: boolean; /** The first section starts closed too. */ closed?: boolean }) {
   const key = `outbound.sections.${storageKey}`;
   const order = useRef<string[]>([]); // the order they first mounted: a guess until the page is read
   const shown = useRef<HTMLDivElement>(null);
@@ -59,7 +59,7 @@ export function SectionGroup({ storageKey, children, className, toolbar = true }
     },
     [onPage],
   );
-  const isOpen = useCallback((id: string, index: number) => (id in state ? state[id]! : index === 0), [state]);
+  const isOpen = useCallback((id: string, index: number) => (id in state ? state[id]! : index === 0 && !closed), [state, closed]);
   const set = useCallback((id: string, open: boolean) => setState((s) => ({ ...s, [id]: open })), []);
   const all = (open: boolean) => {
     setState(Object.fromEntries(order.current.map((id) => [id, open])));
@@ -69,7 +69,7 @@ export function SectionGroup({ storageKey, children, className, toolbar = true }
 
   return (
     <GroupContext.Provider value={value}>
-      <div ref={shown} className={cx("space-y-6", className)}>
+      <div ref={shown} className={cx("space-y-6 seeker:space-y-3", className)}>
         {toolbar && (
           <div className="-mb-2 flex justify-end gap-1 text-label">
             <button type="button" onClick={() => all(true)} className="press inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-muted hover:bg-surface-2 hover:text-ink">
@@ -133,7 +133,7 @@ export function Section({
         className,
       )}
     >
-      <div className={cx("flex items-center gap-3 px-6 py-4", tone === "attention" && open && "bg-attention-soft/60")}>
+      <div className={cx("flex items-center gap-3 px-6 py-4 seeker:px-4 seeker:py-3", tone === "attention" && open && "bg-attention-soft/60")}>
         <h2 className="min-w-0 flex-1">
         <button type="button" onClick={toggle} aria-expanded={open} aria-controls={bodyId} className="group flex w-full min-w-0 items-center gap-3 text-left">
           <ChevronDown aria-hidden className={cx("size-5 shrink-0 text-faint transition-transform duration-300 group-hover:text-ink", !open && "-rotate-90")} />
@@ -149,7 +149,7 @@ export function Section({
       </div>
       <div id={bodyId} className={cx("grid transition-[grid-template-rows] duration-300 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
         <div className="min-h-0 overflow-hidden">
-          <div className={cx("border-t border-line px-6 py-6", open && "animate-fade")} hidden={!open}>
+          <div className={cx("border-t border-line px-6 py-6 seeker:p-4", open && "animate-fade")} hidden={!open}>
             {children}
           </div>
         </div>

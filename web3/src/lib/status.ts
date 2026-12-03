@@ -91,6 +91,9 @@ export const discoverySource: Record<string, string> = {
   articles: "Lists and articles",
 };
 
+/** A service's code as a name: a source by the name above, another without its underscores. */
+export const serviceName = (code: string): string => discoverySource[code] ?? code.replaceAll("_", " ");
+
 export const callOutcome: Vocabulary = {
   hit: s("Hit", "good"),
   miss: s("Miss", "stopped"),

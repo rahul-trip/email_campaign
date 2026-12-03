@@ -7,7 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2, ChevronDown, Clock, Flame, Globe2, RefreshCw, UserPlus, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type ComponentProps } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { cx } from "../lib/cx";
 import { ago, credits as aiCredits, plainError, words } from "../lib/format";
@@ -15,7 +15,7 @@ import { planLabel } from "../lib/plan";
 import { HOLD_REASONS, describeHold } from "../lib/status";
 import { day, stepLabel, useUsage } from "../lib/usage";
 import { useKind, useSay, type Kind } from "../lib/words";
-import { Avatar, Button, buttonClass, Card, Chip, Empty, Input, Mono, PageHeader, Problem, Select, Skeleton } from "../ui/core";
+import { Avatar, Button as AnyButton, buttonClass, Card, Chip, Empty, Input, Mono, PageHeader, Problem, Select, Skeleton } from "../ui/core";
 import { FilterBar, FilterChip, SearchBox, SortControl } from "../ui/filters";
 import { FitBreakdown, qualificationOf } from "../ui/lead";
 import { FitRing } from "../ui/viz";
@@ -60,6 +60,11 @@ const order = (a: Company, b: Company, f: Facets) => {
 const STEP_ORDER = ["research", "gate", "contacts", "email", "copy", "deliver"];
 const STEP_NAMES: Record<string, string> = { research: "research", gate: "qualification", contacts: "people", email: "the email address", copy: "writing the email", deliver: "the mailbox", other: "another step" };
 const stepName = (step: string, kind?: Kind) => (kind === "job_seeker" ? { gate: "the fit check", email: "the work address", copy: "writing the note" }[step] : undefined) ?? STEP_NAMES[step] ?? words(step);
+
+/** The page's buttons. A job seeker's are quiet: the guide's is the main one. */
+function Button(props: ComponentProps<typeof AnyButton>) {
+  return <AnyButton {...props} variant={props.variant ?? (useKind() === "job_seeker" ? "secondary" : "primary")} />;
+}
 
 function useRefresh() {
   const queryClient = useQueryClient();
@@ -106,7 +111,7 @@ export function AttentionPage() {
     <>
       <PageHeader
         title={say("Failed leads", "Failed companies")}
-        subtitle={total ? `${total} ${say(total === 1 ? "lead" : "leads", total === 1 ? "company" : "companies")} stopped for something only you can fix or decide. Retrying costs AI credits, so the engine retries on its own with longer and longer waits, and you can look first.` : say("Holds, websites to confirm and leads waiting for AI credits land here. Companies that do not fit are not a problem: the engine screens most out.", "Holds, websites to confirm and companies waiting for AI credits land here. Companies that do not fit are not a problem: most are screened out.")}
+        subtitle={total ? say(`${total} ${total === 1 ? "lead" : "leads"} stopped for something only you can fix or decide. Retrying costs AI credits, so the engine retries on its own with longer and longer waits, and you can look first.`, `${total} stopped. Retry or leave.`) : say("Holds, websites to confirm and leads waiting for AI credits land here. Companies that do not fit are not a problem: the engine screens most out.", "Only what needs you.")}
         actions={
           filter !== "credits" &&
           failed.length > 1 &&
@@ -135,6 +140,7 @@ export function AttentionPage() {
       </div>
 
       {everyone.length > 0 && (
+        <Folded>
         <Card className="mb-5 overflow-hidden p-0" data-tour="attention-facets">
           <FilterBar
             active={[facets.hot, facets.fit, facets.step, facets.source, facets.country].filter(Boolean).length}
@@ -197,6 +203,7 @@ export function AttentionPage() {
             </p>
           )}
         </Card>
+        </Folded>
       )}
 
       {loading && <Skeleton rows={6} />}
@@ -209,7 +216,7 @@ export function AttentionPage() {
         </Card>
       )}
 
-      <SectionGroup storageKey={`attention-${filter}`} toolbar={total > 0}>
+      <SectionGroup storageKey={`attention-${filter}`} toolbar={say(total > 0, false)}>
         {show("failed") &&
           byStage.map(([stage, list]) => (
             <Section
@@ -221,7 +228,7 @@ export function AttentionPage() {
               chip={<Chip tone="error">{list.length} stopped</Chip>}
               actions={<BulkAction ids={list.map((c) => c.id)} kind="retry" label="Retry all" />}
             >
-              <p className="mb-3 text-small text-muted">This step broke on every try (each {say("lead", "company")} is tried up to 5 times, waiting longer each time). Retry once the cause is fixed.</p>
+              <p className="mb-3 text-small text-muted seeker:hidden">This step broke on every try (each {say("lead", "company")} is tried up to 5 times, waiting longer each time). Retry once the cause is fixed.</p>
               <ul className="divide-y divide-line">
                 {list.map((c) => (
                   <FailedRow key={c.id} company={c} />
@@ -241,7 +248,7 @@ export function AttentionPage() {
                 chip={<Chip tone="attention">{list.length} held</Chip>}
                 actions={reason === "catch_all_unverified" ? <FindAgainAll ids={list.map((c) => c.id)} /> : reason === "linkedin_contacted" ? <BulkAction ids={list.map((c) => c.id)} kind="release" label="Release all" /> : undefined}
               >
-                <p className="mb-3 text-small text-muted">
+                <p className="mb-3 text-small text-muted seeker:hidden">
                   {hold.why} {hold.fix}
                 </p>
                 <ul className="divide-y divide-line">
@@ -254,7 +261,7 @@ export function AttentionPage() {
           })}
         {show("confirm") && confirm.length > 0 && (
           <Section id="confirm" title="Websites to confirm" summary={`${confirm.length} uploaded row${confirm.length === 1 ? "" : "s"} need a website before research`} chip={<Chip tone="attention">{confirm.length}</Chip>}>
-            <p className="mb-3 text-small text-muted">These were added by name, and the website found is not certain. Confirm it, or give the right one.</p>
+            <p className="mb-3 text-small text-muted seeker:hidden">These were added by name, and the website found is not certain. Confirm it, or give the right one.</p>
             <ul className="divide-y divide-line">
               {confirm.map((row) => (
                 <ConfirmRow key={row.id} row={row} />
@@ -265,6 +272,17 @@ export function AttentionPage() {
         {show("credits") && parked.length + rows > 0 && <CreditWait leads={parked} rows={rows} renews={day(usage.data?.period_end)} />}
       </SectionGroup>
     </>
+  );
+}
+
+/** A job seeker's filters open when asked for; a seller's are always there. */
+function Folded({ children }: { children: ReactNode }) {
+  if (useKind() !== "job_seeker") return <>{children}</>;
+  return (
+    <details className="mb-3">
+      <summary className="w-fit cursor-pointer text-small font-semibold text-primary">Filter</summary>
+      <div className="mt-2">{children}</div>
+    </details>
   );
 }
 
@@ -360,6 +378,7 @@ const openLead = (id: string) => (
 );
 
 function FailedRow({ company }: { company: Company }) {
+  const say = useSay();
   const refresh = useRefresh();
   const retry = useMutation({ mutationFn: () => ok(client.POST("/api/companies/{company_id}/retry", { params: { path: { company_id: company.id } } })), onSuccess: refresh });
   return (
@@ -368,7 +387,7 @@ function FailedRow({ company }: { company: Company }) {
       detail={
         <>
           <span className="text-error">{plainError(company.last_error) || "failed"}</span>
-          {company.next_action_at && <span> · automatic retry {new Date(company.next_action_at) > new Date() ? `at ${new Date(company.next_action_at).toLocaleTimeString()}` : "due"}</span>}
+          {company.next_action_at && <span> · automatic retry {new Date(company.next_action_at) > new Date() ? `at ${new Date(company.next_action_at).toLocaleTimeString([], say({}, { hour: "2-digit", minute: "2-digit" }))}` : "due"}</span>}
         </>
       }
     >

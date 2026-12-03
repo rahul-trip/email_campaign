@@ -16,6 +16,13 @@ export const useNeedsCampaign = (): boolean => {
   return setup.data?.items.some((i) => i.key === "campaign" && i.status === "missing") ?? false;
 };
 
+/** A job seeker whose workspace does not use country rules, so its screens leave them out. */
+export function useNoCountryRules(): boolean {
+  const seeker = useCurrent().workspace.kind === "job_seeker";
+  const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")), enabled: seeker });
+  return seeker && (settings.data?.country_rules === "off_by_platform" || settings.data?.country_rules === "off_by_workspace");
+}
+
 /** Open the page an item says to fix it on. */
 export function useOpen() {
   const navigate = useNavigate();

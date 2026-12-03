@@ -5,8 +5,8 @@ import { useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { go, useCurrent, useIsAdmin } from "../app/session";
 import { Avatar, Button, Callout, Card, Confirm, Field, Input, Problem, QueryState, SaveNote, Select, Table, Td, Th } from "../ui/compat";
-import { ago, when } from "../lib/format";
-import { useSay } from "../lib/words";
+import { ago } from "../lib/format";
+import { useSay, useWhen } from "../lib/words";
 
 type Role = "admin" | "member";
 type TeamOut = Schemas["TeamOut"];
@@ -144,6 +144,7 @@ function Invite({ onDone }: { onDone: (team: TeamOut) => void }) {
 
 function Members({ team, admin, onChange }: { team: TeamOut; admin: boolean; onChange: (team: TeamOut) => void }) {
   const say = useSay();
+  const when = useWhen();
   const { me } = useCurrent();
   const [removing, setRemoving] = useState<Schemas["MemberOut"] | null>(null);
   const role = useMutation({

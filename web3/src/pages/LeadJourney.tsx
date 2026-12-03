@@ -8,9 +8,10 @@ import { SkipCheck } from "../components/SkipCheck";
 import { StatusBadge } from "../components/StatusBadge";
 import { Callout, Card, Facts, Label, Problem, Skeleton, Table, Td, Th } from "../ui/compat";
 import { cx } from "../lib/cx";
-import { credits, when, words } from "../lib/format";
+import { credits, words } from "../lib/format";
 import { callOutcome, describe, emailStatus, journeyStage } from "../lib/status";
-import { sayFor, useKind, useSay } from "../lib/words";
+import { useNoCountryRules } from "../lib/setup";
+import { sayFor, useKind, useSay, useWhen } from "../lib/words";
 
 type Stage = Schemas["StageOut"];
 type State = Stage["state"];
@@ -33,6 +34,7 @@ function firstStage(stages: Stage[]): string {
 
 /** The journey of one lead, shown as a tab on its page. */
 export function JourneyView({ companyId }: { companyId: string }) {
+  const when = useWhen();
   const say = useSay();
   const path = { params: { path: { company_id: companyId } } };
   const journey = useQuery({ queryKey: ["journey", companyId], queryFn: () => ok(client.GET("/api/companies/{company_id}/journey", path)) });
@@ -147,6 +149,8 @@ function Stepper({ stages, selected, onPick }: { stages: Stage[]; selected: stri
 
 function StagePanel({ stage, lead }: { stage: Stage; lead: Schemas["LeadOut"] }) {
   const kind = useKind();
+  const when = useWhen();
+  const noRules = useNoCountryRules();
   const policyStage = JOURNEY_POLICY_STAGE[stage.key];
   const company = lead.company;
   // Offer the skip where the country rule stopped this lead, or where it is already skipped.
@@ -205,7 +209,7 @@ function StagePanel({ stage, lead }: { stage: Stage; lead: Schemas["LeadOut"] })
           </div>
         )}
 
-        {policyStage && (stoppedHere || skippedFromHere) && (
+        {policyStage && !noRules && (stoppedHere || skippedFromHere) && (
           <div className="mt-4" data-tour="journey-policy-skip">
             <Label className="mb-2">Country rule</Label>
             <PolicySkip company={company} heldAt={lead.held_at} preset={policyStage} />

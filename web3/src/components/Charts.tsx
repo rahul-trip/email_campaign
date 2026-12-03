@@ -1,4 +1,5 @@
 /** AI-credit and run charts shared by Reports and Runs (from web2's dashboard). */
+import { serviceName } from "../lib/status";
 import { cx } from "../lib/cx";
 import { credits } from "../lib/format";
 import { useSay } from "../lib/words";
@@ -31,7 +32,7 @@ export function ProviderBars({ byProvider, calls, total }: { byProvider: Record<
         return (
           <li key={vendor}>
             <div className="flex items-center justify-between gap-2 tnum text-small">
-              <span className="font-medium">{vendor}</span>
+              <span className="font-medium">{say(vendor, serviceName(vendor))}</span>
               <span className="text-muted">
                 {calls[vendor] ?? 0} calls · {credits(micro)} {total > 0 && `(${share}%)`}
               </span>

@@ -6,10 +6,10 @@ import { client, ok, type Schemas } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button, buttonClass, Callout, Card, Empty, Input, PageHeader, Problem, QueryState, Sections, Skeleton, Stat, Table, Td, Th } from "../ui/compat";
 import { cx } from "../lib/cx";
-import { ago, duration, credits, when, words } from "../lib/format";
+import { ago, duration, credits, words } from "../lib/format";
 import { OUTCOME_LABEL, STAGES, countsOf, discoveryLine, phaseLabel, stageLabel, totalsOf } from "../lib/runs";
 import { candidateVerdict, describe, discoverySource, leadStatus, runStatus } from "../lib/status";
-import { sayFor, useKind, useSay, type Kind } from "../lib/words";
+import { sayFor, useKind, useSay, useWhen, type Kind } from "../lib/words";
 import { RunGuide } from "./SeekerGuides";
 
 /** What this run's leads were charged: "N leads reached, M researched". */
@@ -36,6 +36,7 @@ const HIDDEN_PARAMS = new Set(["limit", "only", "automatic"]);
 
 /** One run: what it was asked to do, and every lead it moved, held, failed or put off. */
 export function RunDetailPage() {
+  const when = useWhen();
   const kind = useKind();
   const say = useSay();
   const { runId } = useParams({ from: "/runs/$runId" });

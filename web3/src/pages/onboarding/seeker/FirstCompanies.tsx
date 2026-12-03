@@ -1,6 +1,6 @@
 /** Step 5: start the first search or bring a company, and watch what is found. Same search as a seller's first leads. */
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ListPlus, Loader2, Search } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { useCurrent } from "../../../app/session";
 import { Button, buttonClass, Chip, Problem, type Tone } from "../../../ui/core";
 import { useFirstSearch } from "../FirstLeads";
@@ -35,46 +35,31 @@ export function searchLine(f: FirstSearch): string {
   return t?.alreadyLeads ? "The search found only companies you already have." : "The search found no new companies that fit.";
 }
 
-export function FirstCompanies({ f }: { f: FirstSearch }) {
+/** `quiet`: something was found or is running, so the page's main button is the one that goes on. */
+export function FirstCompanies({ f, quiet }: { f: FirstSearch; quiet: boolean }) {
   const { workspace } = useCurrent();
   return (
-    <div className="@container space-y-4">
-      <div className="grid gap-4 @2xl:grid-cols-2">
-        <section aria-labelledby="find-title" className="card flex flex-col items-start p-5">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-surface-3 text-primary">
-            <Search className="size-5" aria-hidden />
-          </span>
-          <h2 id="find-title" className="mt-3 text-heading font-semibold text-ink">
-            Find companies for me
-          </h2>
-          <p className="mt-1 mb-4 text-body text-muted">Outbound searches the web for companies that match your job search, and adds the ones that fit. It uses AI credits.</p>
-          <Button className="mt-auto" busy={f.start.isPending} disabled={Boolean(f.noCredit) || Boolean(f.working)} onClick={() => f.start.mutate()}>
-            Find up to 10 companies
-          </Button>
-          {f.noCredit && <p className="mt-2 text-body text-muted">A search cannot start now: there are no AI credits left, or the engine is stopped for this workspace. You can still add your own companies.</p>}
-          <Problem error={f.start.error} className="mt-3 !text-body" />
-        </section>
-        <section aria-labelledby="own-title" className="card flex flex-col items-start p-5">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-surface-3 text-primary">
-            <ListPlus className="size-5" aria-hidden />
-          </span>
-          <h2 id="own-title" className="mt-3 text-heading font-semibold text-ink">
-            I have companies in mind
-          </h2>
-          <p className="mt-1 mb-4 text-body text-muted">Type a company's website, paste a list or upload a file.</p>
-          <Link to="/targets" className={buttonClass("secondary", "md", "mt-auto")}>
-            Add companies <ArrowRight className="size-4" aria-hidden />
-          </Link>
-        </section>
+    <div className="space-y-3">
+      <div className="card flex flex-wrap items-center gap-3 p-4">
+        <Search className="size-5 shrink-0 text-primary" aria-hidden />
+        <p className="min-w-0 flex-1 basis-56 text-body text-ink">Find up to 10 companies that fit you. Uses AI credits.</p>
+        <Link to="/targets" className={buttonClass("secondary")}>
+          Add my own
+        </Link>
+        <Button variant={quiet ? "secondary" : "primary"} busy={f.start.isPending} disabled={Boolean(f.noCredit) || Boolean(f.working)} onClick={() => f.start.mutate()}>
+          {f.run && !f.live ? "Search again" : "Start search"}
+        </Button>
+        {f.noCredit && <p className="basis-full text-small text-muted">No search can start: no AI credits are left, or the engine is stopped.</p>}
+        <Problem error={f.start.error} className="basis-full" />
       </div>
       {f.run && (
-        <section aria-labelledby="search-title" className="card p-5">
+        <section aria-labelledby="search-title" className="card p-4">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h2 id="search-title" className="flex items-center gap-2 text-heading font-semibold text-ink">
               {f.live && <Loader2 className="size-4 animate-spin text-working motion-reduce:animate-none" aria-hidden />}
               {f.run.status === "queued" ? "Waiting to start" : f.live ? "Searching now" : f.run.status === "succeeded" ? "The search has finished" : "The search stopped"}
             </h2>
-            <Link to="/runs/$runId" params={{ runId: f.run.id }} className="text-body font-semibold text-primary hover:underline sm:ml-auto">
+            <Link to="/runs/$runId" params={{ runId: f.run.id }} className="text-small font-semibold text-primary hover:underline sm:ml-auto">
               See this search
             </Link>
           </div>
@@ -86,12 +71,12 @@ export function FirstCompanies({ f }: { f: FirstSearch }) {
               {f.companies.map((c) => {
                 const [label, tone] = VERDICT[c.verdict] ?? [c.verdict, "neutral" as Tone];
                 return (
-                  <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
+                  <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                     <div className="min-w-0 flex-1 basis-48">
                       <p className="truncate text-body font-semibold text-ink">{c.name}</p>
-                      {(c.reason || c.domain) && <p className="text-body text-muted">{c.reason || c.domain}</p>}
+                      {(c.reason || c.domain) && <p className="text-small text-muted">{c.reason || c.domain}</p>}
                     </div>
-                    <Chip tone={tone} className="h-auto py-1 !text-body">
+                    <Chip tone={tone}>
                       {label}
                     </Chip>
                   </li>

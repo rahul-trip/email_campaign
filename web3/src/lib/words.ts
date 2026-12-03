@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import type { Schemas } from "../api/client";
 import { CurrentContext } from "../app/session";
+import { moment, when } from "./format";
 
 /** What a workspace is for, fixed when it is made. */
 export type Kind = Schemas["WorkspaceKind"];
@@ -49,3 +50,5 @@ export const sayFor =
 /** The kind of the workspace this page is in. Outside a workspace (staff pages) it is a seller's. */
 export const useKind = (): Kind => useContext(CurrentContext)?.workspace.kind ?? "seller";
 export const useSay = () => sayFor(useKind());
+/** A date and time in this workspace's style: a job seeker's has no seconds. */
+export const useWhen = () => useSay()(when, moment);

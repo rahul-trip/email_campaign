@@ -144,7 +144,7 @@ export function LeadsPage() {
     <>
       <PageHeader
         title={say("Leads", "Companies")}
-        subtitle={leads.isSuccess ? `${total.toLocaleString()} ${filtered ? "matching " : ""}compan${total === 1 ? "y" : "ies"}` : "Loading…"}
+        subtitle={say(false, true) ? "Every company found for you." : leads.isSuccess ? `${total.toLocaleString()} ${filtered ? "matching " : ""}compan${total === 1 ? "y" : "ies"}` : "Loading…"}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {items.length > 0 && !isViewing(workspace) && (
@@ -152,7 +152,7 @@ export function LeadsPage() {
                 <UserSearch className="size-4" aria-hidden /> Find more people{items.length > 1 ? ` (${Math.min(items.length, 20)})` : ""}
               </Button>
             )}
-            <Link to="/targets" className={buttonClass("primary")}>
+            <Link to="/targets" className={buttonClass("primary", "md", say(undefined, "sm:hidden"))}>
               <Plus className="size-4" aria-hidden /> {say("Add leads", "Add companies")}
             </Link>
           </div>
@@ -180,7 +180,7 @@ export function LeadsPage() {
       </div>
 
       {/* Stage ribbon: each segment's width is how many leads sit there; click to filter. */}
-      {ribbonTotal > 0 && (
+      {ribbonTotal > 0 && say(true, false) && (
         <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-surface-3" aria-label={say("Leads by stage", "Companies by stage")}>
           {RIBBON.filter((s) => by[s]).map((s) => (
             <button
@@ -292,7 +292,7 @@ export function LeadsPage() {
             title={filtered ? say("No lead matches", "No company matches") : say("No leads yet", "No companies yet")}
             action={
               filtered ? undefined : (
-                <Link to="/targets" className={buttonClass("primary")}>
+                <Link to="/targets" className={buttonClass(say("primary", "secondary"))}>
                   {say("Add your first lead", "Add your first company")}
                 </Link>
               )

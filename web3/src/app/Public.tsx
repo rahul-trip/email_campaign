@@ -11,9 +11,7 @@ import { ApiProblem, client, ok } from "../api/client";
 import { Button, Callout, Checkbox, Field, Input, Problem } from "../ui/core";
 import { ConnectGuide, FIRST_QUESTIONS, type ChatApp } from "../ui/ConnectGuide";
 import { cx } from "../lib/cx";
-import { SEEKER_STEPS } from "../lib/seeker";
 import type { Kind } from "../lib/words";
-import { Guide } from "../ui/Guide";
 import { go, homeFor, inWorkspace, rememberWorkspace, useMe, type Me } from "./session";
 
 const MIN_PASSWORD = 15;
@@ -50,19 +48,10 @@ const SELLER_SIDE: Side = {
     ["You approve every email", "Approved emails land in your Drafts; you press send."],
   ],
 };
-const SEEKER_SIDE: Side = {
-  line: "The companies, the right person, a short note. You send it.",
-  points: [
-    ["Find companies that fit you", "Outbound looks for companies that match the roles, places and stack you choose."],
-    ["Reach the right person", "It finds their work address and checks it before any note uses it."],
-    ["You check every note", "Approved notes are saved as drafts in your own mailbox. You press send."],
-  ],
-};
-
 /** `wide` is for a page that grows as it is filled in: it starts at the top and the side text stays in view. */
-function Frame({ title, subtitle, wide, side = SELLER_SIDE, children }: { title: string; subtitle?: ReactNode; wide?: boolean; side?: Side; children: ReactNode }) {
+function Frame({ title, subtitle, wide, side = SELLER_SIDE, children }: { title: string; subtitle?: ReactNode; wide?: boolean; side?: Side | null; children: ReactNode }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <div className={cx("grid min-h-screen", side && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]")}>
       <main className={cx("flex justify-center px-5 py-12", wide ? "items-start" : "items-center")}>
         <div className={cx("w-full animate-rise", wide ? "max-w-[560px]" : "max-w-[420px]")}>
           <div className="mb-8 flex items-center gap-2.5">
@@ -74,7 +63,7 @@ function Frame({ title, subtitle, wide, side = SELLER_SIDE, children }: { title:
           <div className="mt-6">{children}</div>
         </div>
       </main>
-      <aside className={cx("relative hidden border-l border-line bg-bg-tint lg:block", wide ? "overflow-clip" : "overflow-hidden")} aria-hidden>
+      {side && <aside className={cx("relative hidden border-l border-line bg-bg-tint lg:block", wide ? "overflow-clip" : "overflow-hidden")} aria-hidden>
         <div className="aurora" />
         <div className="grain absolute inset-0" />
         <div className={cx("flex flex-col justify-center gap-4 px-16", wide ? "sticky top-0 h-screen" : "relative h-full")}>
@@ -86,7 +75,7 @@ function Frame({ title, subtitle, wide, side = SELLER_SIDE, children }: { title:
             </div>
           ))}
         </div>
-      </aside>
+      </aside>}
     </div>
   );
 }
@@ -656,8 +645,12 @@ function Workspaces({ me }: { me: Me }) {
   const staff = me.user.platform_role === "superadmin";
   const none = me.workspaces.length === 0;
   const [kind, setKind] = useState<Kind | null>(null); // nobody is put in a kind they did not pick
+  useEffect(() => {
+    if (kind === "job_seeker") document.documentElement.dataset.kind = kind;
+    else delete document.documentElement.dataset.kind;
+  }, [kind]);
   return (
-    <Frame side={kind === "job_seeker" ? SEEKER_SIDE : undefined} wide={!me.needs_new_workspace} title={none ? "Get started" : "Choose a workspace"} subtitle={`Signed in as ${me.user.email}.`}>
+    <Frame side={kind === "job_seeker" ? null : undefined} wide={!me.needs_new_workspace} title={none ? "Get started" : "Choose a workspace"} subtitle={`Signed in as ${me.user.email}.`}>
       <div className="space-y-5">
         {!none && (
           <ul className="divide-y divide-line rounded-lg border border-line">
@@ -784,12 +777,6 @@ function KindChoice({ value, onChange }: { value: Kind | null; onChange: (kind: 
   );
 }
 
-const SEEKER_VALUE = [
-  "Outbound finds companies that fit you, and the work address of the right person there.",
-  "It writes a short note to that person, with a proof-of-work page when there is something real to show. You check both.",
-  "It saves the note as a draft in your own mailbox. It sends nothing itself.",
-];
-
 /** Make a workspace (and be its admin), or ask to join one with the code its team shares. */
 function GetStarted({ none, askStaff, kind, onKind }: { none: boolean; askStaff: boolean; kind: Kind | null; onKind: (kind: Kind) => void }) {
   const [name, setName] = useState("");
@@ -797,6 +784,7 @@ function GetStarted({ none, askStaff, kind, onKind }: { none: boolean; askStaff:
   const seeker = kind === "job_seeker";
   const problem = useId();
   const [code, setCode] = useState("");
+  const [joining, setJoining] = useState(false);
   const requests = useQuery({
     queryKey: ["join-requests"],
     queryFn: () => ok(client.GET("/api/me/join-requests")),
@@ -831,7 +819,7 @@ function GetStarted({ none, askStaff, kind, onKind }: { none: boolean; askStaff:
   }
   return (
     <div className="space-y-6" data-tour="get-started">
-      {none && <p className="text-body text-muted">You are not in a workspace yet. Start your own, or ask to join your team's.</p>}
+      {none && !seeker && <p className="text-body text-muted">You are not in a workspace yet. Start your own, or ask to join your team's.</p>}
       <form
         className="space-y-5"
         onSubmit={(event) => {
@@ -846,15 +834,6 @@ function GetStarted({ none, askStaff, kind, onKind }: { none: boolean; askStaff:
             create.reset();
           }}
         />
-        {seeker && (
-          <Guide
-            value={SEEKER_VALUE}
-            steps={SEEKER_STEPS}
-            step={1}
-            now="Write your name below, then create your workspace."
-            then="After that comes step 2, About you."
-          />
-        )}
         {kind && (
           <Field label={seeker ? "Your name" : "Company name"}>
             <Input
@@ -880,7 +859,13 @@ function GetStarted({ none, askStaff, kind, onKind }: { none: boolean; askStaff:
         </Button>
         {kind === "seller" && <p className="text-small text-muted">You become its admin and can invite your team and approve requests to join.</p>}
       </form>
+      {seeker && (
+        <button type="button" aria-expanded={joining} onClick={() => setJoining(!joining)} className="text-small font-semibold text-primary hover:underline">
+          I have a join code
+        </button>
+      )}
       <form
+        hidden={seeker && !joining}
         className="space-y-2 rounded-lg border border-line p-3"
         onSubmit={(event) => {
           event.preventDefault();

@@ -28,6 +28,9 @@ export const percent = (share: number | null | undefined): string =>
 /** A local date and time, for tables and tooltips. */
 export const when = (iso?: string | null): string => (iso ? new Date(iso).toLocaleString() : "");
 
+/** The same without seconds: "Dec 3, 2026, 03:25 PM". */
+export const moment = (iso?: string | null): string => (iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+
 /** "3 min ago", for live lists. Falls back to the date after a week. */
 export function ago(iso?: string | null, now: number = Date.now()): string {
   if (!iso) return "";

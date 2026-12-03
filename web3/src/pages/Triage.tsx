@@ -41,13 +41,13 @@ function Target({ row }: { row: Row }) {
   const review = path.match(/^\/review\?message=([^&]+)/);
   if (review) {
     return (
-      <Link to="/review" search={{ message: decodeURIComponent(review[1]) }} className={buttonClass("primary", "sm")}>
+      <Link to="/review" search={{ message: decodeURIComponent(review[1]) }} className={buttonClass(say("primary", "secondary"), "sm")}>
         {label} <ArrowRight className="size-3.5" aria-hidden />
       </Link>
     );
   }
   return (
-    <Link to="/leads/$companyId" params={{ companyId: row.id }} className={buttonClass(row.kind === "wait" || row.kind === "skip" || row.kind === "done" ? "secondary" : "primary", "sm")}>
+    <Link to="/leads/$companyId" params={{ companyId: row.id }} className={buttonClass(row.kind === "wait" || row.kind === "skip" || row.kind === "done" ? "secondary" : say("primary", "secondary"), "sm")}>
       {label} <ArrowRight className="size-3.5" aria-hidden />
     </Link>
   );

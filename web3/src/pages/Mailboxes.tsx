@@ -30,6 +30,7 @@ export function Mailboxes() {
   const [imapOpen, setImapOpen] = useState(false);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["mailboxes"] });
   const gateways = options.data?.gateways ?? ["imap"];
+  const first = seeker && boxes.data?.length === 0; // a job seeker's first mailbox is the one thing to do here
 
   const oauth = useMutation({
     mutationFn: (gateway: "gmail" | "graph") => ok(client.POST("/api/mailboxes/oauth/start", { body: { gateway } })),
@@ -38,28 +39,28 @@ export function Mailboxes() {
 
   return (
     <div className="space-y-4" data-tour="mailboxes-panel">
-      <Callout tone="info" className="text-body">
-        {seeker ? "Notes you approve" : "Approved emails"} are saved as <strong>drafts</strong> in a mailbox you connect here; you read them and press Send in your own mail program. Passwords and sign-in tokens are stored encrypted, and nothing is ever sent without you.
-      </Callout>
+      {!seeker && <Callout tone="info" className="text-body">
+        Approved emails are saved as <strong>drafts</strong> in a mailbox you connect here; you read them and press Send in your own mail program. Passwords and sign-in tokens are stored encrypted, and nothing is ever sent without you.
+      </Callout>}
 
       {!viewing && (
-        <Card tour="mailbox-connect" title="Connect a mailbox" subtitle={seeker ? "The one you want to write from." : "Each person can connect their own; an email is drafted in the campaign's mailbox, or the default one."}>
+        <Card tour="mailbox-connect" title="Connect a mailbox" subtitle={seeker ? "The one you write from. Its password is stored encrypted." : "Each person can connect their own; an email is drafted in the campaign's mailbox, or the default one."}>
           <div className="flex flex-wrap gap-2">
             {gateways.includes("graph") && (
-              <Button variant="secondary" busy={oauth.isPending && oauth.variables === "graph"} onClick={() => oauth.mutate("graph")}>
+              <Button variant={first && !gateways.includes("gmail") ? "primary" : "secondary"} busy={oauth.isPending && oauth.variables === "graph"} onClick={() => oauth.mutate("graph")}>
                 <Plus className="size-4" aria-hidden /> Microsoft 365 / Outlook
               </Button>
             )}
             {gateways.includes("gmail") && (
-              <Button variant="secondary" busy={oauth.isPending && oauth.variables === "gmail"} onClick={() => oauth.mutate("gmail")}>
+              <Button variant={first ? "primary" : "secondary"} busy={oauth.isPending && oauth.variables === "gmail"} onClick={() => oauth.mutate("gmail")}>
                 <Plus className="size-4" aria-hidden /> Google Workspace / Gmail
               </Button>
             )}
-            <Button variant="secondary" onClick={() => setImapOpen(true)}>
-              <Plus className="size-4" aria-hidden /> Any other (IMAP)
+            <Button variant={first && !gateways.includes("graph") && !gateways.includes("gmail") ? "primary" : "secondary"} onClick={() => setImapOpen(true)}>
+              <Plus className="size-4" aria-hidden /> {seeker ? "Other mail (IMAP)" : "Any other (IMAP)"}
             </Button>
           </div>
-          {!gateways.includes("graph") && !gateways.includes("gmail") && <p className="mt-2 text-small text-muted">Signing in with Microsoft or Google is not set up on this server yet, so only IMAP is offered.</p>}
+          {!gateways.includes("graph") && !gateways.includes("gmail") && !seeker && <p className="mt-2 text-small text-muted">Signing in with Microsoft or Google is not set up on this server yet, so only IMAP is offered.</p>}
           <Problem error={oauth.error} className="mt-3" />
         </Card>
       )}
@@ -68,10 +69,10 @@ export function Mailboxes() {
 
       <QueryState query={boxes} shape="cards" rows={3}>
         {(all) =>
-          all.length === 0 ? (
+          all.length === 0 ? seeker ? null : (
             <Card>
               <Empty icon={<Mail className="size-8" />} title="No mailbox connected">
-                Connect one above. Until you do, approved {seeker ? "notes" : "emails"} wait and no draft is saved.
+                Connect one above. Until you do, approved emails wait and no draft is saved.
               </Empty>
             </Card>
           ) : (

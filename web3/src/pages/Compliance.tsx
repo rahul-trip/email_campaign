@@ -5,8 +5,10 @@ import { useState, type ReactNode } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { Button, Callout, Card, Confirm, Empty, Field, Input, PageHeader, Problem, QueryState, SaveNote, Select, Table, Tabs, Td, Textarea, Th } from "../ui/compat";
 import { cx } from "../lib/cx";
-import { when, words } from "../lib/format";
-import { useKind, useSay } from "../lib/words";
+import { words } from "../lib/format";
+import { useNoCountryRules } from "../lib/setup";
+import { useKind, useSay, useWhen } from "../lib/words";
+import { Section } from "../ui/sections";
 import { PrivacyGuide } from "./SeekerGuides";
 
 type Policy = Schemas["PolicyOut"];
@@ -33,13 +35,14 @@ const RULE_TONE: Record<string, string> = {
 };
 
 export function CompliancePage() {
+  const noRules = useNoCountryRules();
   const say = useSay();
   const kind = useKind();
   const [tab, setTab] = useState<Tab>("policies");
   const suppressions = useQuery({ queryKey: ["suppressions"], queryFn: () => ok(client.GET("/api/settings/suppressions")) });
   return (
     <>
-      <PageHeader title="Policies and privacy" subtitle={say("Where cold email is allowed and with what footer, who must never be contacted, and erasure on request.", "Where a first note is allowed and with what footer, who must never be contacted, and erasure on request.")} />
+      <PageHeader title="Policies and privacy" subtitle={say("Where cold email is allowed and with what footer, who must never be contacted, and erasure on request.", noRules ? "Who is never contacted, and what your pages show." : "Where a first note is allowed and with what footer, who must never be contacted, and erasure on request.")} />
       <PrivacyGuide listed={suppressions.data?.length} onAdd={() => setTab("suppressions")} />
       {kind === "job_seeker" && <ProofPrivacy />}
       <Tabs
@@ -71,7 +74,13 @@ export function CompliancePage() {
         {tab === "policies" && (
           <div className="space-y-4">
             <RulesSwitch />
-            <Policies />
+            {noRules ? (
+              <Section id="country-rules" tour="compliance-unused" title="Country rules (not used)" summary="Nothing here applies while country rules are off." defaultOpen={false}>
+                <Policies />
+              </Section>
+            ) : (
+              <Policies />
+            )}
           </div>
         )}
         {tab === "suppressions" && <Suppressions />}
@@ -104,6 +113,9 @@ function ProofPrivacy() {
 
 // ------------------------------------------------------------------ country rules
 
+/** The holds a country rule can cause. */
+const RULE_HOLDS = ["country_unknown", "consent_required", "entity_unknown", "needs_operator"];
+
 /** The workspace-wide switch for country rules, and releasing the leads they were holding. */
 function RulesSwitch() {
   const say = useSay();
@@ -125,20 +137,29 @@ function RulesSwitch() {
       for (const key of ["companies", "status", "lead"]) void queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
+  // A job seeker sees the release button only while something is held that it could release.
+  const seeker = useKind() === "job_seeker";
+  const status = useQuery({ queryKey: ["status"], queryFn: () => ok(client.GET("/api/status")), enabled: seeker });
+  const held = RULE_HOLDS.reduce((n, reason) => n + (status.data?.held?.[reason] ?? 0), 0);
+  const releasable = !seeker || held > 0;
+  const lastLine = settings.data?.footer_enabled === false ? "Your notes end without a line about not writing again, because it is switched off under Settings, Limits and budget." : "Your notes end with one line that lets the reader ask you not to write again.";
+  if (seeker && !settings.data) return settings.isError ? <Problem error={settings.error} /> : null;
   return (
     <Card
       tour="compliance-switch"
       tone={on || byStaff ? undefined : "attention"}
-      title={on ? "Country rules are on" : byStaff ? "Country rules are not used" : "Country rules are switched off"}
+      title={on ? "Country rules are on" : seeker ? "Country rules are off" : byStaff ? "Country rules are not used" : "Country rules are switched off"}
       subtitle={
         on
-          ? say("Every lead is checked against its country's rule at each step. You can also skip the rule for a single lead, from its page.", "Every company is checked against its country's rule at each step. You can also skip the rule for a single company, from its page.")
+          ? say("Every lead is checked against its country's rule at each step. You can also skip the rule for a single lead, from its page.", "Every company is checked against its country's rule at each step. A note ends with its country's footer, which may need your postal address. Without one, no note is written to that country.")
+          : seeker
+            ? `${lastLine} The do-not-contact list still applies.`
           : byStaff
-            ? say("Outbound has them off for this workspace: no lead is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and emails still use each country's footer below. Ask Outbound if you want the rules on.", "Outbound has them off for this workspace: no company is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and notes still use each country's footer below. Ask Outbound if you want the rules on.")
-            : say("No lead", "No company") + " is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and footers follow the setting under Settings, Limits."
+            ? "Outbound has them off for this workspace: no lead is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and emails still use each country's footer below. Ask Outbound if you want the rules on."
+            : "No lead is held, blocked or asked for consent because of its country. The do-not-contact list still applies, and footers follow the setting under Settings, Limits."
       }
     >
-      <div className="flex flex-wrap items-center gap-3">
+      <div className={seeker ? "flex flex-wrap items-center gap-3 empty:hidden" : "flex flex-wrap items-center gap-3"}>
         {byStaff ? null : on ? (
           <Button variant="danger-ghost" onClick={() => setConfirming(true)}>
             Switch country rules off…
@@ -148,9 +169,11 @@ function RulesSwitch() {
             Switch country rules back on
           </Button>
         )}
-        <Button variant="secondary" busy={release.isPending} onClick={() => release.mutate()}>
-          {say("Release leads the rules no longer hold", "Release companies the rules no longer hold")}
-        </Button>
+        {releasable && (
+          <Button variant="secondary" busy={release.isPending} onClick={() => release.mutate()}>
+            {say("Release leads the rules no longer hold", "Release companies the rules no longer hold")}
+          </Button>
+        )}
         {release.data && <span className="text-small text-muted">{release.data.released === 1 ? say("1 lead went on.", "1 company went on.") : `${release.data.released} ${say("leads", "companies")} went on.`}</span>}
         <Problem error={flip.error ?? release.error} />
       </div>
@@ -344,6 +367,7 @@ function Cell({ label, className, children }: { label?: string; className?: stri
 // ------------------------------------------------------------------ do not contact
 
 function Suppressions() {
+  const when = useWhen();
   const say = useSay();
   const queryClient = useQueryClient();
   const entries = useQuery({ queryKey: ["suppressions"], queryFn: () => ok(client.GET("/api/settings/suppressions")) });

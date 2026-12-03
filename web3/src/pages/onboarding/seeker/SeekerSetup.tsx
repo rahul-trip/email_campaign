@@ -2,33 +2,31 @@
  * A job seeker's setup: steps 2 to 6 (step 1 was making the workspace). It opens on the first
  * step the server says is not done, so closing the page loses nothing that was saved.
  */
-import { useIsMutating } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useCurrent } from "../../../app/session";
 import { cx } from "../../../lib/cx";
 import { SEEKER_STEPS, seekerProgress, type SeekerProgress } from "../../../lib/seeker";
 import { useSetup } from "../../../lib/setup";
 import { Button, buttonClass, Callout, Problem, Skeleton } from "../../../ui/core";
-import { Guide, type FullGuide } from "../../../ui/Guide";
+import { Ring } from "../../../ui/viz";
 import { Mailboxes } from "../../Mailboxes";
 import { useFirstSearch } from "../FirstLeads";
 import { Frame } from "../Frame";
-import { FirstCompanies, searchLine } from "./FirstCompanies";
-import { BriefView, useJobSearch, WantForm } from "./JobSearch";
-import { DraftNote, ProfileForm, useSeekerProfile, whyNot, type SeekerProfileState } from "./Profile";
-import { SourceCards, sourcesLine, useSources } from "./Sources";
-
-type GuideText = Omit<FullGuide, "steps" | "step" | "compact">;
+import { FirstCompanies } from "./FirstCompanies";
+import { useJobSearch, WantForm } from "./JobSearch";
+import { DraftNote, ProfileForm, useSeekerProfile, type SeekerProfileState } from "./Profile";
+import { SourceCards, useSources } from "./Sources";
 
 const ALL_DONE = SEEKER_STEPS.length + 1;
+/** The page's name, and one line under it. */
 const TITLES: Record<number, [string, string]> = {
-  2: ["Show us your work", "Add at least two of these four. We read them to draft your profile, and you check every word."],
-  3: ["Check your profile", "Your notes quote this, so every line must be true."],
-  4: ["Say what you want", "Which companies to look for, and who to write to there. You can change it later."],
-  5: ["Find your first companies", "Let Outbound search, or add companies you already like."],
-  6: ["Connect your mailbox", "Notes you approve are saved there as drafts, for you to send."],
+  2: ["About you", "Add at least two. We draft your profile from them."],
+  3: ["Your profile", "Every note quotes it, so it must be true."],
+  4: ["What you want", "Which companies, and who to write to."],
+  5: ["Find your first companies", ""],
+  6: ["Connect your mailbox", "Approved notes become drafts there. You press send."],
 };
 
 export function SeekerSetup() {
@@ -68,39 +66,46 @@ function Steps({ progress }: { progress: SeekerProgress }) {
   const done = [1, 2, 3, 4, 5, 6].filter(progress.done).length;
   const finish = () => (progress.next === ALL_DONE ? open(ALL_DONE) : void navigate({ to: "/" }));
   const back = step > 2 && (
-    <Button variant="secondary" size="lg" className="max-sm:w-full" onClick={() => open(step - 1)}>
+    <Button variant="secondary" onClick={() => open(step - 1)}>
       <ArrowLeft className="size-4" aria-hidden /> Back
     </Button>
   );
-  const [title, line] = TITLES[step] ?? ["You are all set", "Everything is in place. Outbound works from here, and you stay in charge."];
-  /** The step's page: its guide beside its controls on a wide screen, above them on a small one. */
-  const page = (guide: GuideText, children: ReactNode) => (
-    <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="min-w-0 xl:sticky xl:top-22 xl:order-2">
-        <Guide steps={SEEKER_STEPS} step={step} done={progress.done} {...guide} />
-      </div>
-      <div className="min-w-0 space-y-5">{children}</div>
-    </div>
-  );
+  const [title, line] = TITLES[step] ?? ["You are all set", "Outbound works from here. You check every note."];
+  const label = step > SEEKER_STEPS.length ? "All steps done" : `Step ${step} of ${SEEKER_STEPS.length}`;
   return (
-    <Frame finished={step === ALL_DONE} progress={done / SEEKER_STEPS.length} stepLabel={step > SEEKER_STEPS.length ? "All steps done" : `Step ${step} of ${SEEKER_STEPS.length}`}>
-      <div className="mx-auto grid max-w-[1440px] items-start gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[230px_minmax(0,1fr)]">
-        <StepNav step={step} progress={progress} onOpen={open} />
+    <Frame
+      finished={step === ALL_DONE}
+      steps={
+        <details key={step} className="relative mx-auto min-w-0 lg:hidden">
+          <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-surface px-3 text-small font-semibold text-ink">
+            <Ring share={done / SEEKER_STEPS.length} size={20} stroke={3} tone="good" title={`${done} of ${SEEKER_STEPS.length} steps done`} />
+            <span className="truncate">{label}</span>
+            <ChevronDown className="size-4 text-muted" aria-hidden />
+          </summary>
+          <div className="absolute top-11 left-1/2 z-30 w-60 -translate-x-1/2 rounded-xl border border-line bg-surface p-2 shadow-3">
+            <StepNav step={step} progress={progress} onOpen={open} />
+          </div>
+        </details>
+      }
+    >
+      <div className="mx-auto grid max-w-[1080px] items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[200px_minmax(0,1fr)]">
+        <div className="hidden lg:sticky lg:top-22 lg:block">
+          <StepNav step={step} progress={progress} onOpen={open} tour />
+        </div>
         <main className="min-w-0">
-          <div key={step} className="animate-rise">
-            <header className="mb-6">
-              <p className="text-body font-semibold text-primary">{step > SEEKER_STEPS.length ? "Setup done" : `Step ${step} of ${SEEKER_STEPS.length} · ${SEEKER_STEPS[step - 1]}`}</p>
-              <h1 ref={heading} tabIndex={-1} className="mt-1 text-[1.75rem] leading-9 font-semibold tracking-tight text-ink outline-none">
+          <div key={step} className="animate-rise space-y-3">
+            <header>
+              <h1 ref={heading} tabIndex={-1} className="text-title font-semibold text-ink outline-none">
                 {title}
               </h1>
-              <p className="mt-1.5 max-w-[65ch] text-body text-muted">{line}</p>
+              {line && <p className="text-small text-muted">{line}</p>}
             </header>
-            {step === 2 && <AboutYou page={page} profile={profile} onNext={() => open(3)} />}
-            {step === 3 && <YourProfile page={page} profile={profile} back={back} onSources={() => open(2)} onNext={() => open(4)} />}
-            {step === 4 && <WhatYouWant page={page} back={back} onNext={() => open(5)} />}
-            {step === 5 && <First page={page} back={back} done={progress.done(5)} onNext={() => open(6)} />}
-            {step === 6 && <Mailbox page={page} back={back} done={progress.done(6)} onNext={finish} />}
-            {step === ALL_DONE && <AllSet page={page} />}
+            {step === 2 && <AboutYou profile={profile} onNext={() => open(3)} />}
+            {step === 3 && <YourProfile profile={profile} back={back} onSources={() => open(2)} onNext={() => open(4)} />}
+            {step === 4 && <WhatYouWant back={back} onNext={() => open(5)} />}
+            {step === 5 && <First back={back} done={progress.done(5)} onNext={() => open(6)} />}
+            {step === 6 && <Mailbox back={back} done={progress.done(6)} onNext={finish} />}
+            {step === ALL_DONE && <AllSet />}
           </div>
         </main>
       </div>
@@ -108,25 +113,23 @@ function Steps({ progress }: { progress: SeekerProgress }) {
   );
 }
 
-type Page = (guide: GuideText, children: ReactNode) => ReactNode;
-
-/** The steps as a list to jump between. On a small screen the guide already shows them. */
-function StepNav({ step, progress, onOpen }: { step: number; progress: SeekerProgress; onOpen: (step: number) => void }) {
+/** The steps as a list to jump between: beside the page on a wide screen, behind the header's chip on a small one. */
+function StepNav({ step, progress, onOpen, tour }: { step: number; progress: SeekerProgress; onOpen: (step: number) => void; tour?: boolean }) {
   return (
-    <nav aria-label="Setup steps" data-tour="onboarding-steps" className="card hidden p-3 lg:sticky lg:top-22 lg:block">
-      <ol className="space-y-1">
+    <nav aria-label="Setup steps" data-tour={tour ? "onboarding-steps" : undefined}>
+      <ol className="space-y-0.5">
         {SEEKER_STEPS.map((name, i) => {
           const n = i + 1;
           const here = n === step;
           const body = (
             <>
-              <span className={cx("flex size-7 shrink-0 items-center justify-center rounded-full text-small font-bold", progress.done(n) ? "bg-good-soft text-good" : here ? "bg-primary text-primary-ink" : "bg-surface-3 text-ink-2")}>
-                {progress.done(n) ? <Check className="size-4" aria-label="Done:" /> : n}
+              <span className={cx("flex size-6 shrink-0 items-center justify-center rounded-full text-label font-semibold", progress.done(n) ? "bg-good-soft text-good" : here ? "bg-primary-soft text-primary ring-1 ring-primary" : "bg-surface-3 text-ink-2")}>
+                {progress.done(n) ? <Check className="size-3.5" aria-label="Done:" /> : n}
               </span>
               <span className={cx("text-body", here ? "font-semibold text-ink" : "text-ink-2")}>{name}</span>
             </>
           );
-          const row = "flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left";
+          const row = "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left";
           return (
             <li key={name}>
               {n === 1 ? (
@@ -140,9 +143,6 @@ function StepNav({ step, progress, onOpen }: { step: number; progress: SeekerPro
           );
         })}
       </ol>
-      <p className="mt-2 flex gap-2 border-t border-line px-2 pt-3 text-body text-muted">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-good" aria-hidden /> What you save is kept.
-      </p>
     </nav>
   );
 }
@@ -154,169 +154,92 @@ const Footer = ({ back, children }: { back: ReactNode; children?: ReactNode }) =
   </div>
 );
 
-function AboutYou({ page, profile, onNext }: { page: Page; profile: SeekerProfileState; onNext: () => void }) {
+function AboutYou({ profile, onNext }: { profile: SeekerProfileState; onNext: () => void }) {
   const sources = useSources();
   const view = sources.data;
-  const reading = useIsMutating({ mutationKey: ["candidate-source"] }) > 0;
-  const failed = view?.sources.find((s) => s.error);
-  const draft = () => {
-    profile.draft.mutate();
-    onNext();
-  };
-  return page(
-    {
-      value: ["A profile drafted from your own work, so you do not start from a blank page.", "You check every line before any note uses it."],
-      state: reading ? "waiting" : failed && !view?.ready ? "failed" : undefined,
-      now: reading ? "Wait while we read what you added. You can add another meanwhile." : view?.ready ? "Press Draft my profile." : failed ? `Fix or remove the source we could not read, or add another. ${sourcesLine(view!)}` : "Add two of these four: résumé, GitHub, website, LinkedIn.",
-      then: view?.ready ? "A model writes a draft from what you added. You can also add more first." : "With two added, a model can draft your profile.",
-    },
+  if (sources.isError) return <Problem error={sources.error} />;
+  if (!view) return <Skeleton shape="cards" rows={4} />;
+  return (
     <>
-      {sources.isError && <Problem error={sources.error} />}
-      {!view && !sources.isError && <Skeleton shape="cards" rows={4} />}
-      {view && (
-        <>
-          <SourceCards view={view} />
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <p role="status" className="flex items-center gap-2.5 text-body font-medium text-ink">
-              <span aria-hidden className={cx("size-2 rounded-full", view.ready ? "bg-good-dot" : "bg-attention-dot")} />
-              {sourcesLine(view)}
-            </p>
-            <div className="flex flex-wrap gap-3 max-sm:w-full">
-              {profile.confirmedAt && (
-                <Button variant="secondary" size="lg" className="max-sm:w-full" onClick={onNext}>
-                  Keep my profile
-                </Button>
-              )}
-              <Button size="lg" disabled={!view.ready} className="max-sm:w-full" onClick={draft}>
-                Draft my profile <ArrowRight className="size-4" aria-hidden />
-              </Button>
-            </div>
-          </div>
-        </>
-      )}
-    </>,
+      <SourceCards view={view} />
+      <div className="flex flex-wrap items-center gap-3">
+        <p role="status" className="flex items-center gap-2 text-body font-semibold text-ink">
+          <span aria-hidden className={cx("size-2 rounded-full", view.ready ? "bg-good-dot" : "bg-attention-dot")} />
+          {view.counted} of 4 added
+        </p>
+        {profile.confirmedAt && (
+          <Button variant="secondary" className="ml-auto" onClick={onNext}>
+            Keep my profile
+          </Button>
+        )}
+        <Button
+          disabled={!view.ready}
+          className={profile.confirmedAt ? undefined : "ml-auto"}
+          onClick={() => {
+            profile.draft.mutate();
+            onNext();
+          }}
+        >
+          Draft my profile
+        </Button>
+      </div>
+    </>
   );
 }
 
-function YourProfile({ page, profile, back, onSources, onNext }: { page: Page; profile: SeekerProfileState; back: ReactNode; onSources: () => void; onNext: () => void }) {
+function YourProfile({ profile, back, onSources, onNext }: { profile: SeekerProfileState; back: ReactNode; onSources: () => void; onNext: () => void }) {
   const ready = useSources().data?.ready ?? true;
-  const why = whyNot(profile) ?? profile.draft.error?.message;
-  const value = ["One profile that every note draws on, so your notes agree with each other.", "Only what you confirm here is used."];
   if (!ready)
-    return page(
-      { value, now: "Add at least two sources first.", then: "Then a model can draft this, and you can save it.", action: <Button onClick={onSources}>Go to About you</Button> },
-      <Footer back={back} />,
+    return (
+      <div className="card flex flex-wrap items-center gap-3 p-4">
+        <p className="flex-1 text-body text-ink">Add two sources first.</p>
+        <Button onClick={onSources}>Go to About you</Button>
+      </div>
     );
-  return page(
-    {
-      value,
-      state: profile.draft.isPending ? "waiting" : why ? "failed" : undefined,
-      now: profile.draft.isPending ? "Wait while a model reads your sources. Nothing is needed from you." : why ? `${why} Fill in the form yourself.` : "Read every line, correct what is wrong, tick the box and save.",
-      then: profile.draft.isPending ? "The draft appears in the form. Then you check it." : "Saving confirms your profile. After that comes step 4, What you want.",
-    },
+  return (
     <>
       <DraftNote p={profile} ready={ready} />
-      {profile.draft.isPending ? <Skeleton rows={8} className="card p-5" /> : <ProfileForm p={profile} saveLabel="Save my profile" onSaved={onNext} footer={back} />}
-    </>,
+      {profile.draft.isPending ? <Skeleton rows={6} className="card p-4" /> : <ProfileForm p={profile} saveLabel="Save my profile" onSaved={onNext} footer={back} />}
+    </>
   );
 }
 
-function WhatYouWant({ page, back, onNext }: { page: Page; back: ReactNode; onNext: () => void }) {
-  const s = useJobSearch();
-  const shown = s.ready && (s.saving || s.brief.isIdle || s.brief.isSuccess || s.brief.isError);
-  const ready = s.ready && !s.saving;
-  return page(
-    {
-      value: ["Outbound looks only for companies that match what you say here.", "It writes to the job titles you choose, best first."],
-      state: s.saving ? "waiting" : s.save.error ? "failed" : undefined,
-      now: s.saving ? "Wait while your job search is saved and written up." : s.save.error ? "Your job search was not saved. Correct what the message says and save again." : ready ? "Read What we will look for, then continue." : "Pick a starting point or fill in the form, then save it.",
-      then: ready ? "After that comes step 5, First companies." : "You then see what Outbound will look for, before any search starts.",
-    },
-    <>
-      <WantForm s={s} saveLabel={s.ready ? "Save changes" : "Save my job search"} footer={back} />
-      {shown && <BriefView search={s.search} busy={s.saving} error={s.brief.error} />}
-      {s.ready && (
-        <Footer back={null}>
-          <Button size="lg" disabled={s.saving} className="max-sm:w-full" onClick={onNext}>
-            Looks right, continue <ArrowRight className="size-4" aria-hidden />
-          </Button>
-        </Footer>
-      )}
-    </>,
-  );
+function WhatYouWant({ back, onNext }: { back: ReactNode; onNext: () => void }) {
+  return <WantForm s={useJobSearch()} saveLabel="Save and continue" footer={back} onDone={onNext} />;
 }
 
-function First({ page, back, done, onNext }: { page: Page; back: ReactNode; done: boolean; onNext: () => void }) {
+function First({ back, done, onNext }: { back: ReactNode; done: boolean; onNext: () => void }) {
   const f = useFirstSearch({ showLast: true });
-  const stopped = Boolean(f.run && !f.live && f.run.status !== "succeeded");
-  const found = f.added > 0 || done;
-  return page(
-    {
-      value: ["Companies that fit your job search, each with the reason.", "For each one: research, the right person and their work address, then a short note for you to check."],
-      state: f.live ? "waiting" : stopped ? "failed" : undefined,
-      now: f.live ? `${searchLine(f)} Nothing is needed from you, so you can connect your mailbox meanwhile.` : stopped ? searchLine(f) : found ? "Continue to your mailbox." : f.run ? "Search again, add your own companies, or make your job search wider." : "Start a search, or add a company you already like.",
-      then: f.live || found ? "Each company is researched next. Notes to check appear under Notes ready as they are written." : "Companies that fit are added and researched on their own.",
-    },
+  const on = f.added > 0 || done || Boolean(f.live);
+  return (
     <>
-      <FirstCompanies f={f} />
-      {f.waitingOn && f.auto.data && <p className="text-body text-muted">After this, Outbound looks for more by itself, {f.auto.data.per_day === 1 ? "once" : `${f.auto.data.per_day} times`} a day. Change it under Settings, Limits and budget.</p>}
+      <FirstCompanies f={f} quiet={on} />
       <Footer back={back}>
-        <Button size="lg" variant={found || f.live ? "primary" : "secondary"} className="max-sm:w-full" onClick={onNext}>
-          {found || f.live ? "Next: your mailbox" : "Do this later"} <ArrowRight className="size-4" aria-hidden />
+        <Button variant={on ? "primary" : "ghost"} onClick={onNext}>
+          {on ? "Next: your mailbox" : "Do this later"}
         </Button>
       </Footer>
-    </>,
+    </>
   );
 }
 
-function Mailbox({ page, back, done, onNext }: { page: Page; back: ReactNode; done: boolean; onNext: () => void }) {
-  return page(
-    {
-      value: ["Notes you approve are saved as drafts in your own mailbox.", "You read them there and press send. Outbound sends nothing itself."],
-      now: done ? "Your mailbox is connected. Finish setup." : "Connect the mailbox you want to write from.",
-      then: done ? "Then go to Today to see what is ready." : "You can do this later. Until then, notes you approve wait here.",
-    },
+function Mailbox({ back, done, onNext }: { back: ReactNode; done: boolean; onNext: () => void }) {
+  return (
     <>
       <Mailboxes />
       <Footer back={back}>
-        <Button size="lg" variant={done ? "primary" : "secondary"} className="max-sm:w-full" onClick={onNext}>
-          {done ? "Finish setup" : "Do this later"} <ArrowRight className="size-4" aria-hidden />
+        <Button variant={done ? "primary" : "ghost"} onClick={onNext}>
+          {done ? "Finish setup" : "Do this later"}
         </Button>
       </Footer>
-    </>,
+    </>
   );
 }
 
-function AllSet({ page }: { page: Page }) {
-  return page(
-    {
-      value: ["Outbound finds companies that fit you and the work address of the right person there.", "It writes a short note, with a proof-of-work page when there is something real to show. You check both.", "It saves the note as a draft in your own mailbox. It sends nothing itself."],
-      now: "Open Today.",
-      then: "It shows what is ready, what is being worked on and what needs you.",
-    },
-    <div className="card p-6">
-      <h2 className="text-heading font-semibold text-ink">What happens next</h2>
-      <ol className="mt-4 space-y-4">
-        {[
-          ["Companies are found and checked", "Only the ones that fit your job search are added."],
-          ["Each one is researched", "Outbound looks for the right person and checks their work address."],
-          ["A note is written", "It appears under Notes ready. Read it, change it, approve it or leave it."],
-          ["An approved note becomes a draft", "It is saved in your mailbox. You press send."],
-        ].map(([head, body], i) => (
-          <li key={head} className="flex gap-4">
-            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-body font-bold text-primary">
-              {i + 1}
-            </span>
-            <div>
-              <p className="text-body font-semibold text-ink">{head}</p>
-              <p className="text-body text-muted">{body}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <Link to="/" className={buttonClass("primary", "lg", "mt-6 max-sm:w-full")}>
-        Go to Today <ArrowRight className="size-4" aria-hidden />
-      </Link>
-    </div>,
+function AllSet() {
+  return (
+    <Link to="/" className={buttonClass("primary")}>
+      Go to Today <ArrowRight className="size-4" aria-hidden />
+    </Link>
   );
 }

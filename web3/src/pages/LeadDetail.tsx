@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useRouterState, useSearch } from "@tanstack/react-router";
 import { Tabs } from "../ui/overlay";
 import { JourneyView } from "./LeadJourney";
-import { Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, ExternalLink, Flame, GitFork, Globe2, Mail, MessageCircleQuestion, Newspaper, RefreshCw, ShieldOff, Sparkles, Target, Trash2, Unlock, UserPlus, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink, Flame, GitFork, Globe2, Mail, MessageCircleQuestion, Newspaper, RefreshCw, ShieldOff, Sparkles, Target, Trash2, Unlock, UserPlus, X } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { ApiProblem, client, ok, type Schemas } from "../api/client";
 import { DirectoryCard } from "../components/DirectoryCard";
@@ -40,8 +40,9 @@ import { cx } from "../lib/cx";
 import { Chip } from "../ui/core";
 import { LeadIcon } from "../ui/lead";
 import { FitRing } from "../ui/viz";
-import { ago, credits, plainError, when, words } from "../lib/format";
-import { useKind, useSay } from "../lib/words";
+import { ago, credits, plainError, words } from "../lib/format";
+import { useNoCountryRules } from "../lib/setup";
+import { useKind, useSay, useWhen } from "../lib/words";
 import { activityDays } from "../lib/activity";
 import { stoppedWhile } from "../lib/runs";
 import { isViewing, useCurrent } from "../app/session";
@@ -73,8 +74,11 @@ function useRefreshLead() {
 }
 
 export function LeadDetailPage() {
+  const when = useWhen();
+  const noRules = useNoCountryRules();
   const { workspace } = useCurrent();
   const kind = useKind();
+  const seeker = kind === "job_seeker";
   const say = useSay();
   const { companyId } = useParams({ from: "/leads/$companyId" });
   const tab = useSearch({ from: "/leads/$companyId" }).tab ?? "overview";
@@ -102,8 +106,10 @@ export function LeadDetailPage() {
   // Links such as "Add a person with consent" point at a section of this page.
   const hash = useRouterState({ select: (state) => state.location.hash });
   useEffect(() => {
+    // A job seeker's people are under their own tab.
+    if (hash && seeker && tab === "overview") void navigate({ search: { tab: "people" }, hash, replace: true });
     if (hash && lead.isSuccess) document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [hash, lead.isSuccess]);
+  }, [hash, lead.isSuccess, seeker, tab, navigate]);
 
   if (lead.isPending) return <Skeleton rows={8} />;
   if (lead.isError)
@@ -133,6 +139,193 @@ export function LeadDetailPage() {
   const calls = waterfall.data ?? [];
   const spent = calls.reduce((n, c) => n + c.credits_milli, 0);
 
+  // The page's parts. A seller's page has them all in one view; a job seeker's has them under three tabs.
+  const notesCard = (
+    <Card
+      collapsible
+      defaultOpen={messages.some((m) => m.state === "generated")}
+      tour="lead-emails"
+      title={`${say("Emails", "Notes")} (${messages.length})`}
+      subtitle={messages.length === 0 ? "Nothing written yet." : `Latest: ${describe(messageState, messages[messages.length - 1]!.state, kind).label}${messages[messages.length - 1]!.created_at ? `, written ${ago(messages[messages.length - 1]!.created_at)}` : ""}.`}
+    >
+      {messages.length === 0 ? (
+        <p className="text-small text-muted">Nothing written yet.</p>
+      ) : (
+        <div className="space-y-2">
+          {messages.map((m) => (
+            <details key={m.id} className="group rounded-lg border border-line">
+              <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2.5 hover:bg-surface-2">
+                <span className="font-mono text-small font-semibold">{say("Email", "Note")} {m.step + 1}</span>
+                <span className="min-w-0 flex-1 truncate text-body">{m.subject}</span>
+                <StatusBadge status={describe(messageState, m.state, kind)} />
+                {m.edit_distance != null && <span className="text-label text-muted">edited {Math.round(m.edit_distance * 100)}%</span>}
+                {m.created_at && (
+                  <span className="text-label text-muted" title={when(m.created_at)}>
+                    written {ago(m.created_at)}
+                  </span>
+                )}
+                {m.sent_at && <span className="text-label text-muted" title={when(m.sent_at)}>sent {ago(m.sent_at)}</span>}
+                {m.state === "generated" && (
+                  <Link
+                    data-tour="lead-open-review"
+                    to="/review"
+                    search={{ message: m.id }}
+                    onClick={(e) => e.stopPropagation()}
+                    className={buttonClass(say("primary", "secondary"), "sm")}
+                  >
+                    {say("Open in Review", "Open in Notes ready")}
+                  </Link>
+                )}
+              </summary>
+              <pre className="whitespace-pre-wrap border-t border-line bg-surface-2 p-3 font-sans text-body leading-relaxed">{m.final_body ?? m.generated_body}</pre>
+            </details>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+  const peopleCard = (
+    <Card
+      collapsible
+      forceOpen={peopleNeeded || (seeker && company.bucket !== "ready")}
+      tour="lead-people"
+      title={`People and addresses (${contacts.length})`}
+      subtitle={`${recipientName ? `The ${say("email", "note")} is to ${recipientName}. ` : ""}In rank order: the first usable person gets the ${say("email", "note")}.`}
+    >
+      {contacts.length === 0 ? (
+        <Empty title="No people yet">Research finds people on the company's site; or add someone you know below.</Empty>
+      ) : (
+        <>
+          <ul className="divide-y divide-line">
+            {here.map((contact) => (
+              <Person
+                key={contact.id}
+                contact={contact}
+                onChanged={refresh}
+                retryAfterEdit={emailStepFailed}
+                company={company}
+                recipient={liveRecipient === contact.id}
+                writtenTo={messages.some((m) => m.contact_id === contact.id)}
+              />
+            ))}
+          </ul>
+          {away.length > 0 && (
+            <details className="mt-3 rounded-lg border border-line" data-tour="lead-people-away">
+              <summary className="cursor-pointer px-3 py-2 text-small font-medium text-muted hover:bg-surface-2">
+                {away.length} found who work elsewhere (set aside, never written to)
+              </summary>
+              <ul className="divide-y divide-line px-3">
+                {away.map((contact) => (
+                  <Person key={contact.id} contact={contact} onChanged={refresh} retryAfterEdit={false} company={company} recipient={false} writtenTo={false} />
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
+      <CheckPeople company={company} contacts={contacts} onDone={refresh} />
+    </Card>
+  );
+  const callsCard = (
+    <Card collapsible title={say("Vendor and model calls", "Service and model calls")} subtitle={`${calls.length} call${calls.length === 1 ? "" : "s"}, ${credits(spent)} in all. Every call made for this ${say("lead", "company")}, in order; a cache hit reused a stored answer and used no credits.`}>
+      <QueryState query={waterfall}>
+        {(steps) =>
+          steps.length === 0 ? (
+            <p className="text-small text-muted">{say("No vendor calls yet.", "No service was used yet.")}</p>
+          ) : (
+            <Table>
+              <thead>
+                <tr>
+                  <Th>When</Th>
+                  <Th>{say("Vendor", "Service")}</Th>
+                  <Th>Call</Th>
+                  <Th>What was asked</Th>
+                  <Th>Result</Th>
+                  <Th className="text-right">AI credits</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {steps.map((step, i) => (
+                  <tr key={i}>
+                    <Td className="whitespace-nowrap text-small text-muted">{when(step.at)}</Td>
+                    <Td className="font-medium">{step.provider}</Td>
+                    <Td className="text-small">{words(step.operation)}</Td>
+                    <Td className="max-w-xs break-words text-small">
+                      {step.asked ? (
+                        <>
+                          {step.asked}
+                          {step.contact_id && contacts.find((c) => c.id === step.contact_id)?.full_name && <span className="text-muted"> · for {contacts.find((c) => c.id === step.contact_id)?.full_name}</span>}
+                        </>
+                      ) : (
+                        <span className="text-muted">not recorded</span>
+                      )}
+                    </Td>
+                    <Td>
+                      <StatusBadge status={describe(callOutcome, step.outcome)} />
+                      {step.got && <div className="mt-0.5 text-label text-muted">{step.got}</div>}
+                    </Td>
+                    <Td className="tnum text-right text-small">{credits(step.credits_milli)}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )
+        }
+      </QueryState>
+    </Card>
+  );
+  const changesCard = changes.length > 0 && (
+      <Card collapsible title="Your values kept" subtitle="The engine found a different value for something you set. Yours was kept; this is what it found.">
+        <Table>
+          <thead>
+            <tr>
+              <Th>Field</Th>
+              <Th>Engine's value, not applied</Th>
+              <Th>When</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {changes.map((e, i) => (
+              <tr key={i}>
+                <Td>{words(String(e.data.field ?? ""))}</Td>
+                <Td className="max-w-md truncate font-mono text-small">{JSON.stringify(e.data.new ?? e.data.attempted)}</Td>
+                <Td className="whitespace-nowrap text-small text-muted">{when(e.at)}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      </Card>
+    );
+  const activity = (
+    <Activity
+      events={timeline.data ?? []}
+      pending={timeline.isPending}
+      error={timeline.error}
+      names={Object.fromEntries(contacts.map((c) => [c.id, c.full_name ?? "A person"]))}
+      fit={company.fit_score ?? null}
+    />
+  );
+  const ruleCard = !noRules && (
+      <Card tour="lead-policy" title="Country rule" subtitle={`Rule for ${company.country_code ?? "an unknown country"}. You can skip it for this ${say("lead", "company")}.`}>
+        <PolicySkip key={`${company.row_version}`} company={company} heldAt={lead.data.held_at} />
+      </Card>
+    );
+  const alsoCard = notes.length > 0 && (
+      <Card title={say("Notes", "Also known")}>
+        <ul className="space-y-2">
+          {notes.map((note) => (
+            <li key={note.id} className="rounded-lg bg-surface-2 p-2.5 text-body [overflow-wrap:anywhere]">
+              {note.body}
+              <div className="mt-1 text-label text-muted">
+                {words(note.source)}
+                {note.created_at && ` · ${ago(note.created_at)}`}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    );
+
   return (
     <Sections>
         <PageHeader
@@ -160,22 +353,24 @@ export function LeadDetailPage() {
                 Fit <FitBadge score={company.fit_score} hot={company.hot} />
                 {company.fit_score == null && "?"}
               </span>
-              <span className="text-small">Priority {company.priority}</span>
+              {!seeker && <span className="text-small">Priority {company.priority}</span>}
               <span className="text-small">Added {ago(company.created_at)}</span>
             </span>
           }
           actions={
             <>
-              <Link to="/leads/$companyId" params={{ companyId }} search={{ tab: "journey" }} className={buttonClass("secondary")}>
-                <GitFork className="size-3.5" aria-hidden /> Journey
-              </Link>
+              {!seeker && (
+                <Link to="/leads/$companyId" params={{ companyId }} search={{ tab: "journey" }} className={buttonClass("secondary")}>
+                  <GitFork className="size-3.5" aria-hidden /> Journey
+                </Link>
+              )}
               {!NOT_RESEARCHABLE.has(company.status) && (
                 <Button data-tour="lead-research-again" variant="secondary" onClick={() => setResearching(true)}>
                   <RefreshCw className="size-3.5" aria-hidden /> Research again
                 </Button>
               )}
               {company.status === "failed" && (
-                <Button busy={retry.isPending} onClick={() => retry.mutate()}>
+                <Button variant={seeker && company.bucket !== "decision" ? "secondary" : "primary"} busy={retry.isPending} onClick={() => retry.mutate()}>
                   <RefreshCw className="size-3.5" aria-hidden /> Retry
                 </Button>
               )}
@@ -187,7 +382,7 @@ export function LeadDetailPage() {
             </>
           }
         />
-        <CompanyGuide lead={lead.data} />
+        <CompanyGuide lead={lead.data} tab={tab} />
 
         {researching && (
           <Confirm
@@ -205,22 +400,25 @@ export function LeadDetailPage() {
           </Confirm>
         )}
 
-        <div data-tour="lead-header" className="mb-5 flex flex-wrap items-center gap-2">
-          <StatusBadge status={companyStatus(company, kind)} />
-          {hold && <span className="rounded-full bg-attention-soft px-2 py-0.5 text-small font-medium text-attention">{hold.label}</span>}
-          {kind !== "job_seeker" && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-small">company type: {words(company.legal_entity_type)}</span>}
-          {company.created_at && (
-            <span className="text-small text-muted" title={when(company.created_at)}>
-              Added {ago(company.created_at)} ({words(company.source)})
-            </span>
-          )}
-          {company.updated_at && (
-            <span className="text-small text-muted" title={when(company.updated_at)}>
-              · last changed {ago(company.updated_at)}
-            </span>
-          )}
-          {company.manual_fields.length > 0 && <span className="text-small text-muted">Set by you, kept as you set it: {company.manual_fields.map(words).join(", ")}</span>}
-        </div>
+        {/* A job seeker's guide already says where it stands. */}
+        {(!seeker || hold || company.manual_fields.length > 0) && (
+          <div data-tour="lead-header" className="mb-5 seeker:mb-3 flex flex-wrap items-center gap-2">
+            <StatusBadge status={companyStatus(company, kind)} />
+            {hold && <span className="rounded-full bg-attention-soft px-2 py-0.5 text-small font-medium text-attention">{hold.label}</span>}
+            {kind !== "job_seeker" && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-small">company type: {words(company.legal_entity_type)}</span>}
+            {company.created_at && !seeker && (
+              <span className="text-small text-muted" title={when(company.created_at)}>
+                Added {ago(company.created_at)} ({words(company.source)})
+              </span>
+            )}
+            {company.updated_at && (
+              <span className="text-small text-muted" title={when(company.updated_at)}>
+                {seeker ? <>last changed {ago(company.updated_at)}</> : <>· last changed {ago(company.updated_at)}</>}
+              </span>
+            )}
+            {company.manual_fields.length > 0 && <span className="text-small text-muted">Set by you, kept as you set it: {company.manual_fields.map(words).join(", ")}</span>}
+          </div>
+        )}
 
         <LeadPlan companyId={companyId} plan={lead.data.plan} />
 
@@ -233,9 +431,9 @@ export function LeadDetailPage() {
           <Problem error={retry.error ?? requalify.error} />
           {company.status === "failed" && (
             <Callout tone={say("error", company.bucket === "decision" ? "error" : "info")} title={say(`The ${company.failed_stage ? words(company.failed_stage) : ""} step failed`, stoppedWhile(company.failed_stage))}>
-              {plainError(company.last_error)}
+              {say(plainError(company.last_error), emailStepFailed ? plainError(company.last_error).replace(/\.$/, "") : plainError(company.last_error))}
               {emailStepFailed &&
-                " Edit a person below to complete their name or give their work email, and the step is retried. If you know an address works even though the check could not prove it, press Skip the check next to it."}
+                say(" Edit a person below to complete", ". Under People, complete") + " their name or give their work email, and the step is retried. If you know an address works even though the check could not prove it, press Skip the check next to it."}
             </Callout>
           )}
           {company.status === "disqualified" && countryBlocked && (
@@ -262,8 +460,9 @@ export function LeadDetailPage() {
             value={tab}
             onChange={(t) => void navigate({ search: { tab: t === "overview" ? undefined : t }, replace: true })}
             tabs={[
-              { key: "overview", label: "Overview" },
-              { key: "journey", label: "Journey" },
+              { key: "overview", label: say("Overview", "Fit") },
+              ...(seeker ? [{ key: "people" as const, label: "People", count: contacts.length }] : []),
+              ...(seeker && tab !== "journey" ? [] : [{ key: "journey" as const, label: "Journey" }]),
               { key: "activity", label: "Activity", count: timeline.data?.length },
             ]}
           />
@@ -276,212 +475,75 @@ export function LeadDetailPage() {
             error={timeline.error}
             names={Object.fromEntries(contacts.map((c) => [c.id, c.full_name ?? "A person"]))}
             fit={company.fit_score ?? null}
+            open={seeker}
           />
         )}
-        <div hidden={tab !== "overview"} className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="flex min-w-0 flex-col gap-5">
-            <Research company={company} />
-
-            {/* Open when an email waits for the person; otherwise it folds to a line that says where the email stands. */}
-            <Card
-              collapsible
-              defaultOpen={messages.some((m) => m.state === "generated")}
-              tour="lead-emails"
-              title={`${say("Emails", "Notes")} (${messages.length})`}
-              subtitle={messages.length === 0 ? "Nothing written yet." : `Latest: ${describe(messageState, messages[messages.length - 1]!.state, kind).label}${messages[messages.length - 1]!.created_at ? `, written ${ago(messages[messages.length - 1]!.created_at)}` : ""}.`}
-            >
-              {messages.length === 0 ? (
-                <p className="text-small text-muted">Nothing written yet.</p>
-              ) : (
-                <div className="space-y-2">
-                  {messages.map((m) => (
-                    <details key={m.id} className="group rounded-lg border border-line">
-                      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2.5 hover:bg-surface-2">
-                        <span className="font-mono text-small font-semibold">{say("Email", "Note")} {m.step + 1}</span>
-                        <span className="min-w-0 flex-1 truncate text-body">{m.subject}</span>
-                        <StatusBadge status={describe(messageState, m.state, kind)} />
-                        {m.edit_distance != null && <span className="text-label text-muted">edited {Math.round(m.edit_distance * 100)}%</span>}
-                        {m.created_at && (
-                          <span className="text-label text-muted" title={when(m.created_at)}>
-                            written {ago(m.created_at)}
-                          </span>
-                        )}
-                        {m.sent_at && <span className="text-label text-muted" title={when(m.sent_at)}>sent {ago(m.sent_at)}</span>}
-                        {m.state === "generated" && (
-                          <Link
-                            data-tour="lead-open-review"
-                            to="/review"
-                            search={{ message: m.id }}
-                            onClick={(e) => e.stopPropagation()}
-                            className={buttonClass("primary", "sm")}
-                          >
-                            {say("Open in Review", "Open in Notes ready")}
-                          </Link>
-                        )}
-                      </summary>
-                      <pre className="whitespace-pre-wrap border-t border-line bg-surface-2 p-3 font-sans text-body leading-relaxed">{m.final_body ?? m.generated_body}</pre>
-                    </details>
-                  ))}
-                </div>
-              )}
-            </Card>
-
-            <Card
-              collapsible
-              forceOpen={peopleNeeded}
-              tour="lead-people"
-              title={`People and addresses (${contacts.length})`}
-              subtitle={`${recipientName ? `The ${say("email", "note")} is to ${recipientName}. ` : ""}In rank order: the first usable person gets the ${say("email", "note")}.`}
-            >
-              {contacts.length === 0 ? (
-                <Empty title="No people yet">Research finds people on the company's site; or add someone you know below.</Empty>
-              ) : (
-                <>
-                  <ul className="divide-y divide-line">
-                    {here.map((contact) => (
-                      <Person
-                        key={contact.id}
-                        contact={contact}
-                        onChanged={refresh}
-                        retryAfterEdit={emailStepFailed}
-                        company={company}
-                        recipient={liveRecipient === contact.id}
-                        writtenTo={messages.some((m) => m.contact_id === contact.id)}
-                      />
-                    ))}
-                  </ul>
-                  {away.length > 0 && (
-                    <details className="mt-3 rounded-lg border border-line" data-tour="lead-people-away">
-                      <summary className="cursor-pointer px-3 py-2 text-small font-medium text-muted hover:bg-surface-2">
-                        {away.length} found who work elsewhere (set aside, never written to)
-                      </summary>
-                      <ul className="divide-y divide-line px-3">
-                        {away.map((contact) => (
-                          <Person key={contact.id} contact={contact} onChanged={refresh} retryAfterEdit={false} company={company} recipient={false} writtenTo={false} />
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                </>
-              )}
-              <CheckPeople company={company} contacts={contacts} onDone={refresh} />
-            </Card>
-
+        {seeker && tab === "people" && (
+          <div className="flex min-w-0 flex-col gap-3">
+            {peopleCard}
             <AddPerson company={company} onAdded={refresh} />
-
-            <LinkedInCard company={company} contacts={contacts} onChanged={refresh} />
-
-            <DirectoryCard companyId={company.id} />
-
-            <Card collapsible title={say("Vendor and model calls", "Service and model calls")} subtitle={`${calls.length} call${calls.length === 1 ? "" : "s"}, ${credits(spent)} in all. Every call made for this ${say("lead", "company")}, in order; a cache hit reused a stored answer and used no credits.`}>
-              <QueryState query={waterfall}>
-                {(steps) =>
-                  steps.length === 0 ? (
-                    <p className="text-small text-muted">{say("No vendor calls yet.", "No service was used yet.")}</p>
-                  ) : (
-                    <Table>
-                      <thead>
-                        <tr>
-                          <Th>When</Th>
-                          <Th>{say("Vendor", "Service")}</Th>
-                          <Th>Call</Th>
-                          <Th>What was asked</Th>
-                          <Th>Result</Th>
-                          <Th className="text-right">AI credits</Th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {steps.map((step, i) => (
-                          <tr key={i}>
-                            <Td className="whitespace-nowrap text-small text-muted">{when(step.at)}</Td>
-                            <Td className="font-medium">{step.provider}</Td>
-                            <Td className="text-small">{words(step.operation)}</Td>
-                            <Td className="max-w-xs break-words text-small">
-                              {step.asked ? (
-                                <>
-                                  {step.asked}
-                                  {step.contact_id && contacts.find((c) => c.id === step.contact_id)?.full_name && <span className="text-muted"> · for {contacts.find((c) => c.id === step.contact_id)?.full_name}</span>}
-                                </>
-                              ) : (
-                                <span className="text-muted">not recorded</span>
-                              )}
-                            </Td>
-                            <Td>
-                              <StatusBadge status={describe(callOutcome, step.outcome)} />
-                              {step.got && <div className="mt-0.5 text-label text-muted">{step.got}</div>}
-                            </Td>
-                            <Td className="tnum text-right text-small">{credits(step.credits_milli)}</Td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </Table>
-                  )
-                }
-              </QueryState>
-            </Card>
-
-            {changes.length > 0 && (
-              <Card collapsible title="Your values kept" subtitle="The engine found a different value for something you set. Yours was kept; this is what it found.">
-                <Table>
-                  <thead>
-                    <tr>
-                      <Th>Field</Th>
-                      <Th>Engine's value, not applied</Th>
-                      <Th>When</Th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {changes.map((e, i) => (
-                      <tr key={i}>
-                        <Td>{words(String(e.data.field ?? ""))}</Td>
-                        <Td className="max-w-md truncate font-mono text-small">{JSON.stringify(e.data.new ?? e.data.attempted)}</Td>
-                        <Td className="whitespace-nowrap text-small text-muted">{when(e.at)}</Td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </Card>
-            )}
-
-            <Activity
-              events={timeline.data ?? []}
-              pending={timeline.isPending}
-              error={timeline.error}
-              names={Object.fromEntries(contacts.map((c) => [c.id, c.full_name ?? "A person"]))}
-              fit={company.fit_score ?? null}
-            />
+            <LinkedInCard company={company} contacts={contacts} liveNote={messages.some((m) => m.state === "generated")} onChanged={refresh} />
           </div>
-
-          <div className="flex flex-col gap-5">
-            {kind === "job_seeker" && <ProofSection companyId={companyId} noteId={messages.find((m) => m.state === "generated")?.id} written={messages.length > 0} readOnly={isViewing(workspace)} />}
-            <Card tour="lead-policy" title="Country rule" subtitle={`Rule for ${company.country_code ?? "an unknown country"}. You can skip it for this ${say("lead", "company")}.`}>
-              <PolicySkip key={`${company.row_version}`} company={company} heldAt={lead.data.held_at} />
-            </Card>
-            <EditLead key={company.row_version} company={company} campaigns={campaigns.data ?? []} onSaved={refresh} />
-            {notes.length > 0 && (
-              <Card title={say("Notes", "Also known")}>
-                <ul className="space-y-2">
-                  {notes.map((note) => (
-                    <li key={note.id} className="rounded-lg bg-surface-2 p-2.5 text-body [overflow-wrap:anywhere]">
-                      {note.body}
-                      <div className="mt-1 text-label text-muted">
-                        {words(note.source)}
-                        {note.created_at && ` · ${ago(note.created_at)}`}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            )}
-            <DangerZone company={company} />
+        )}
+        {seeker && tab === "activity" && (
+          <div className="mt-3 flex min-w-0 flex-col gap-3">
+            {callsCard}
+            {changesCard}
+            <Link to="/leads/$companyId" params={{ companyId }} search={{ tab: "journey" }} className="w-fit text-small font-semibold text-primary hover:underline">
+              See the journey step by step
+            </Link>
           </div>
-        </div>
+        )}
+        {seeker ? (
+          <div hidden={tab !== "overview"} className="space-y-3">
+            <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <div className="flex min-w-0 flex-col gap-3">
+                <Research company={company} />
+                {notesCard}
+              </div>
+              <ProofSection companyId={companyId} noteId={messages.find((m) => m.state === "generated")?.id} written={messages.length > 0} readOnly={isViewing(workspace)} />
+            </div>
+            <details className="group">
+              <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 py-1 text-body font-semibold text-ink-2 hover:text-ink">
+                <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden /> More
+              </summary>
+              <div className="mt-2 grid items-start gap-3 lg:grid-cols-2">
+                <EditLead key={company.row_version} company={company} campaigns={campaigns.data ?? []} onSaved={refresh} />
+                {alsoCard}
+                {ruleCard}
+                <DirectoryCard companyId={company.id} />
+                <DangerZone company={company} />
+              </div>
+            </details>
+          </div>
+        ) : (
+          <div hidden={tab !== "overview"} className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="flex min-w-0 flex-col gap-5">
+              <Research company={company} />
+              {notesCard}
+              {peopleCard}
+              <AddPerson company={company} onAdded={refresh} />
+              <LinkedInCard company={company} contacts={contacts} liveNote={messages.some((m) => m.state === "generated")} onChanged={refresh} />
+              <DirectoryCard companyId={company.id} />
+              {callsCard}
+              {changesCard}
+              {activity}
+            </div>
+            <div className="flex flex-col gap-5">
+              {ruleCard}
+              <EditLead key={company.row_version} company={company} campaigns={campaigns.data ?? []} onSaved={refresh} />
+              {alsoCard}
+              <DangerZone company={company} />
+            </div>
+          </div>
+        )}
     </Sections>
   );
 }
 
 /** What a held lead is waiting for, and the ways to let it carry on. */
 function HoldPanel({ company, onDone }: { company: Company; onDone: () => void }) {
+  const noRules = useNoCountryRules();
   const kind = useKind();
   const say = useSay();
   const hold = describeHold(company.hold_reason ?? "", kind);
@@ -534,7 +596,7 @@ function HoldPanel({ company, onDone }: { company: Company; onDone: () => void }
       </div>
       {suggestion && hold.action === "country" && <p className="mt-2 text-small text-muted">Suggested from the research: {suggestion.evidence}. It is a suggestion, not proof.</p>}
       <p className="mt-2 text-label text-muted">
-        The stage that held it runs again within 15 minutes. A country-rule hold is refused while nothing has changed; you can also skip the country rule for this {say("lead", "company")} under <em>Country rule</em>.
+        The stage that held it runs again within 15 minutes.{!noRules && <> A country-rule hold is refused while nothing has changed; you can also skip the country rule for this {say("lead", "company")} under <em>Country rule</em>.</>}
       </p>
       <div className="mt-2 flex items-center gap-2">
         <StartNow />
@@ -554,7 +616,7 @@ const EMAIL_RETRY = new Set(["contacts_found", "email_ready", "failed", "held"])
 const WORKABLE = new Set(["candidate", "active"]);
 
 /** The LinkedIn note and message written for each confirmed person, to paste into LinkedIn by hand. */
-function LinkedInCard({ company, contacts, onChanged }: { company: Company; contacts: Contact[]; onChanged: () => void }) {
+function LinkedInCard({ company, contacts, liveNote, onChanged }: { company: Company; contacts: Contact[]; /** A note waits, so reading it is the main thing to do. */ liveNote: boolean; onChanged: () => void }) {
   const say = useSay();
   const { workspace } = useCurrent();
   const queryClient = useQueryClient();
@@ -601,8 +663,8 @@ function LinkedInCard({ company, contacts, onChanged }: { company: Company; cont
             {rows.length === 0 && unwritten.length === 0 && (
               <p className="text-small text-muted">Nothing yet. A message is written for a confirmed {say("decision-maker", "person")} who has a LinkedIn profile; use Find LinkedIn on a person, and confirm that they work here, to get one.</p>
             )}
-            {rows.map((draft) => (
-              <LinkedInDraftCard key={draft.id} draft={draft} person={person(draft.contact_id)?.full_name} profile={person(draft.contact_id)?.linkedin_url} readOnly={viewing} onChanged={refresh} />
+            {rows.map((draft, i) => (
+              <LinkedInDraftCard key={draft.id} draft={draft} person={person(draft.contact_id)?.full_name} profile={person(draft.contact_id)?.linkedin_url} readOnly={viewing} quiet={say(false, i > 0 || company.status === "held" || company.bucket === "decision" || Boolean(liveNote))} onChanged={refresh} />
             ))}
             {!viewing &&
               unwritten.map((c) => (
@@ -637,7 +699,7 @@ function CheckPeople({ company, contacts, onDone }: { company: Company; contacts
   if (isViewing(workspace)) return null;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3" data-tour="lead-check-people">
-      <Button size="sm" variant={nobody || stuck ? "primary" : "secondary"} onClick={() => setFinding(true)} title={say("Search this company for more people: the ones who decide, recruiters, or any role you name. You choose whether to find their email, write a LinkedIn message, or both", "Search this company for more people: the ones who decide, recruiters, or any role you name. You choose whether to find their work address, write a LinkedIn message, or both")}>
+      <Button size="sm" variant={say(nobody || stuck, false) ? "primary" : "secondary"} onClick={() => setFinding(true)} title={say("Search this company for more people: the ones who decide, recruiters, or any role you name. You choose whether to find their email, write a LinkedIn message, or both", "Search this company for more people: the ones who decide, recruiters, or any role you name. You choose whether to find their work address, write a LinkedIn message, or both")}>
         {nobody || stuck ? "Find people again" : "Find more people"}
       </Button>
       <Button size="sm" variant="secondary" busy={check.isPending} onClick={() => check.mutate()} title="One search per person and one model call: sets aside people whose profile says they work elsewhere">
@@ -671,6 +733,7 @@ function Person({
   recipient: boolean;
   writtenTo: boolean;
 }) {
+  const when = useWhen();
   const kind = useKind();
   const say = useSay();
   const companyId = company.id;
@@ -807,7 +870,7 @@ function Person({
         {!gone && (
           <div className="flex flex-wrap gap-1">
             {(unconfirmed || notHere) && (
-              <Button size="sm" variant={notHere ? "secondary" : "primary"} busy={confirm.isPending} onClick={() => confirm.mutate()}>
+              <Button size="sm" variant={say(notHere, true) ? "secondary" : "primary"} busy={confirm.isPending} onClick={() => confirm.mutate()}>
                 {notHere ? "They do work here" : "Confirm they work here"}
               </Button>
             )}
@@ -890,6 +953,7 @@ function Person({
 
 /** Correct a person or give them a new address. If the email step had failed, it is retried after. */
 function EditPerson({ contact, retry, onSaved }: { contact: Contact; retry?: () => Promise<unknown>; onSaved: () => void }) {
+  const say = useSay();
   const [name, setName] = useState(contact.full_name ?? "");
   const [title, setTitle] = useState(contact.title ?? "");
   const [email, setEmail] = useState("");
@@ -934,7 +998,7 @@ function EditPerson({ contact, retry, onSaved }: { contact: Contact; retry?: () 
         </Field>
       </div>
       <div className="mt-3 flex items-center gap-3">
-        <Button size="sm" busy={save.isPending} disabled={!name.trim()} onClick={() => save.mutate()}>
+        <Button size="sm" variant={say("primary", "secondary")} busy={save.isPending} disabled={!name.trim()} onClick={() => save.mutate()}>
           {retry ? "Save and retry the email step" : "Save"}
         </Button>
         <Problem error={save.error} />
@@ -944,6 +1008,7 @@ function EditPerson({ contact, retry, onSaved }: { contact: Contact; retry?: () 
 }
 
 function ConsentForm({ contactId, onClose, onSaved }: { contactId: string; onClose: () => void; onSaved: () => void }) {
+  const say = useSay();
   const [basis, setBasis] = useState<Basis>("express");
   const [evidence, setEvidence] = useState("");
   const save = useMutation({
@@ -967,7 +1032,7 @@ function ConsentForm({ contactId, onClose, onSaved }: { contactId: string; onClo
         </Field>
       </div>
       <div className="mt-3 flex items-center gap-2">
-        <Button size="sm" busy={save.isPending} disabled={!evidence.trim()} onClick={() => save.mutate()}>
+        <Button size="sm" variant={say("primary", "secondary")} busy={save.isPending} disabled={!evidence.trim()} onClick={() => save.mutate()}>
           Save consent
         </Button>
         <Button size="sm" variant="secondary" onClick={onClose}>
@@ -1057,7 +1122,7 @@ function AddPerson({ company, onAdded }: { company: Company; onAdded: () => void
         </div>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Button busy={add.isPending} disabled={!ready} onClick={() => add.mutate()}>
+        <Button variant={say("primary", "secondary")} busy={add.isPending} disabled={!ready} onClick={() => add.mutate()}>
           <UserPlus className="size-3.5" aria-hidden /> {consented && heldForConsent ? "Add person and release the hold" : "Add person"}
         </Button>
         <SaveNote mutation={add} done={doneText} />
@@ -1224,6 +1289,8 @@ function Bullets({ items }: { items: string[] }) {
 
 /** Everything research found, at the top of the page and in four blocks: how well they fit, what we learned, the news, and your own questions. */
 function Research({ company }: { company: Company }) {
+  const noRules = useNoCountryRules();
+  const seeker = useKind() === "job_seeker";
   const say = useSay();
   const research = (company.research ?? {}) as Record<string, unknown>;
   const list = (key: string) => ((research[key] as string[] | undefined) ?? []).filter(Boolean);
@@ -1261,19 +1328,19 @@ function Research({ company }: { company: Company }) {
   };
   const present = (["fit", "learned", "news", "questions"] as const).filter((id) => (id === "fit" ? criteria.length > 0 : id === "learned" ? Boolean(learned) : id === "news" ? news > 0 : answers.length > 0));
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
-  const isOpen = (id: (typeof present)[number]) => (id in chosen ? chosen[id]! : id === present[0] || weight[id] <= 5);
+  const isOpen = (id: (typeof present)[number]) => (id in chosen ? chosen[id]! : (id === present[0] || weight[id] <= 5) && !seeker);
   const flip = (id: (typeof present)[number]) => setChosen((c) => ({ ...c, [id]: !isOpen(id) }));
   const setAll = (open: boolean) => setChosen(Object.fromEntries(present.map((id) => [id, open])));
   const brief = (text: string, n = 110) => (text.length > n ? `${text.slice(0, n).trimEnd()}…` : text);
   const headline = newsItems[0]?.headline ?? triggers[0]?.headline;
 
   return (
-    <section data-tour="lead-research" className="card min-w-0 space-y-5 p-5">
+    <section data-tour="lead-research" className="card min-w-0 space-y-5 p-5 seeker:space-y-3">
       <header className="flex flex-wrap items-start gap-4">
         <FitRing score={company.fit_score} size={64} />
         <div className="min-w-[min(100%,14rem)] flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-title font-semibold text-ink">Research</h2>
+            <h2 className="text-title font-semibold text-ink seeker:text-heading">{say("Research", "How they fit")}</h2>
             {company.hot && (
               <Chip tone="attention" title="A fit score above 75">
                 <Flame className="size-3.5" aria-hidden /> {say("Hot", "Best match")}
@@ -1287,12 +1354,12 @@ function Research({ company }: { company: Company }) {
             {signals > 0 && <Chip tone="good">{signals} {say(signals === 1 ? "sign they may buy" : "signs they may buy", signals === 1 ? "good sign" : "good signs")}</Chip>}
             {hooks.length > 0 && <Chip tone="primary">{hooks.length} worth mentioning</Chip>}
             {news > 0 && <Chip>{news} in the news</Chip>}
-            {company.updated_at && <span className="self-center text-small text-muted">Updated {ago(company.updated_at)}</span>}
+            {company.updated_at && !seeker && <span className="self-center text-small text-muted">Updated {ago(company.updated_at)}</span>}
           </div>
         </div>
       </header>
 
-      {present.length > 1 && (
+      {present.length > 1 && !seeker && (
         <div className="-mb-2 flex justify-end gap-1 text-label">
           <button type="button" onClick={() => setAll(true)} className="press inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-muted hover:bg-surface-2 hover:text-ink">
             <ChevronsUpDown className="size-3.5" aria-hidden /> Expand all
@@ -1306,7 +1373,7 @@ function Research({ company }: { company: Company }) {
       {criteria.length > 0 && (
         <Fold
           icon={<Target className="size-4" aria-hidden />}
-          title="How well they fit"
+          title={say("How well they fit", "Must-haves and signs")}
           open={isOpen("fit")}
           onToggle={() => flip("fit")}
           summary={`${must.length ? `${mustMet} of ${must.length} must-haves met · ` : ""}${signals} ${signals === 1 ? "sign" : "signs"} seen${risks.length ? ` · ${risks.length} ${risks.length === 1 ? "risk" : "risks"}` : ""}`}
@@ -1419,7 +1486,7 @@ function Research({ company }: { company: Company }) {
         </Fold>
       )}
 
-      {decision.outcome && (
+      {decision.outcome && !noRules && (
         <p className="border-t border-line pt-3 text-small text-muted">
           <span className="font-semibold text-ink-2">Country rule: </span>
           {words(decision.rule ?? decision.outcome)}
@@ -1568,7 +1635,8 @@ function DangerZone({ company }: { company: Company }) {
 }
 
 /** What happened to the lead, as sentences, newest first. Minor events are behind a toggle. */
-function Activity({ events, pending, error, names, fit }: { events: Schemas["TimelineOut"][]; pending: boolean; error: unknown; names: Record<string, string>; fit: number | null }) {
+function Activity({ events, pending, error, names, fit, open }: { open?: boolean; events: Schemas["TimelineOut"][]; pending: boolean; error: unknown; names: Record<string, string>; fit: number | null }) {
+  const when = useWhen();
   const kind = useKind();
   const say = useSay();
   const [detailed, setDetailed] = useState(false);
@@ -1577,6 +1645,7 @@ function Activity({ events, pending, error, names, fit }: { events: Schemas["Tim
   return (
     <Card
       collapsible
+      defaultOpen={open}
       tour="lead-activity"
       title="Activity"
       subtitle={latest ? `${latest.line.text}, ${ago(latest.at)}` : say("What has happened to this lead", "What has happened to this company")}

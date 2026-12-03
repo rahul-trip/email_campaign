@@ -2,6 +2,9 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
 
+/* A class that applies only in a job seeker's workspace: <html data-kind> is set from its kind. */
+@custom-variant seeker (&:where([data-kind="job_seeker"] *));
+
 /*
  * Outbound web3 — "Airborne Engine" design system (Stitch project 538951827606035367).
  * Every colour is a token on :root, redefined for dark mode. Tailwind utilities read the tokens
@@ -365,6 +368,34 @@
     max-width: 68ch;
     font-size: 1rem;
     line-height: 1.7;
+  }
+}
+
+/*
+ * A job seeker's screens are quieter: 22 for a page's title, 17 for a card's, 14 for body text, 13
+ * for what is secondary, 12 for chips, 15 only for the note itself. A seller's are as above.
+ */
+[data-kind="job_seeker"] {
+  --text-display: 1.375rem;
+  --text-display--line-height: 1.3;
+  --text-display--letter-spacing: -0.015em;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.55;
+
+  .card.p-5 {
+    padding: 1rem;
+  }
+  .email-paper {
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+  /* Sizes written out in shared components, brought onto the same steps. */
+  :is(.text-\[1\.75rem\], .text-\[2rem\], .text-\[1\.5rem\]) {
+    font-size: 1.375rem;
+    line-height: 1.3;
+  }
+  :is(.text-\[1\.0625rem\], .text-\[1rem\], .text-sm):not([data-true-size] *) {
+    font-size: var(--text-body);
   }
 }
 

@@ -4,13 +4,14 @@
  * Add a section when you add a screen, add a step when you add something worth pointing at, and
  * give the element `data-tour="name"` (or `tour="name"` on a Card or Tabs) matching `target` here.
  * The tour test in e2e/tour.spec.ts fails if a step points at something that no longer exists.
+ * Sellers and job seekers each have their own list (`sectionsFor`).
  * Also update the "Guided tour" part of docs/USER_MANUAL.md.
  */
 
 import type { Kind } from "../lib/words";
 
 /** Where a section lives. The two lead pages need a real lead, so the tour opens the newest one. */
-export type Place = "/" | "/onboarding" | "/targets" | "/campaigns" | "/runs" | "/review" | "/attention" | "/linkedin" | "/leads" | "/reports" | "/settings" | "/compliance" | "lead" | "journey";
+export type Place = "/" | "/onboarding" | "/targets" | "/campaigns" | "/runs" | "/review" | "/attention" | "/linkedin" | "/leads" | "/reports" | "/settings" | "/settings?tab=profile" | "/compliance" | "lead" | "journey";
 
 export type Step = {
   /** The `data-tour` name of the element to point at; none means a centred message. */
@@ -19,6 +20,10 @@ export type Step = {
   icon?: string;
   title: string;
   body: string;
+  /** What to say when the element cannot be shown. Without it, a general line is said. */
+  missing?: string;
+  /** The bottom corner the card takes when there is no room beside the element; right without it. */
+  corner?: "left";
 };
 
 export type Section = {
@@ -77,31 +82,38 @@ export const SECTIONS: Section[] = [
   },
 ];
 
-/** The same stops in a job seeker's words: a section's name, and each of its steps' title and text. */
-const SEEKER: Record<string, { title?: string; steps: [string, string][] }> = {
-  welcome: {
-    steps: [
-      ["Welcome to Outbound", "Seven quick stops, about a minute. See how Outbound finds companies, researches them and writes a note to the right person, and where you stay in charge."],
-      ["Your day starts here", "What is ready, what is being worked on and what needs you. The notes to read come first, with one button to start."],
-      ["⌘K finds anything", "Press ⌘K (Ctrl+K) anywhere to open a company or jump to any page."],
-    ],
-  },
-  review: { title: "Notes ready", steps: [["Read, then approve", "Every note waits here, best matches first. Change it, ask for a rewrite, or approve it. An approved note is saved as a draft in your mailbox; you press send."]] },
-  attention: { title: "Failed companies", steps: [["Only what needs you", "Holds and steps that broke on every try. Each says why in plain words and has the fix. Companies that do not fit are screened out quietly."]] },
-  leads: { title: "Companies", steps: [["Every company in one place", "Saved views, fit and source filters, and the person found at each one. Open one to see its journey."]] },
-  runs: { title: "Discovery", steps: [["Start a search", "Outbound already searches a few times a day. Start one now to watch what it finds."]] },
-  campaigns: { title: "Job search", steps: [["Say what you want", "This decides which companies are kept and how each one is scored. The clearer it is, the better they fit."]] },
-};
+const GATED = "This is not on the screen yet. It opens once your job search is saved and the page has loaded.";
 
-/** The tour for a kind of workspace: the same stops, so the places and targets never differ. */
-export const sectionsFor = (kind: Kind): Section[] =>
-  kind !== "job_seeker"
-    ? SECTIONS
-    : SECTIONS.map((section) => ({
-        ...section,
-        title: SEEKER[section.id]?.title ?? section.title,
-        steps: section.steps.map((step, i) => {
-          const words = SEEKER[section.id]?.steps[i];
-          return words ? { ...step, title: words[0], body: words[1] } : step;
-        }),
-      }));
+/**
+ * The job seeker's tour: four stops, two short sentences each (what it is for, what to do there).
+ * Every target is on its page with data or without; `missing` is said when it cannot be shown.
+ */
+const SEEKER_SECTIONS: Section[] = [
+  {
+    id: "today",
+    title: "Today",
+    place: "/",
+    steps: [{ target: "seeker-today", title: "Start here each day", body: "See what is ready, what is being worked on and what needs you. Its button is your next step.", missing: GATED }],
+  },
+  {
+    id: "notes",
+    title: "Notes ready",
+    place: "/review",
+    steps: [{ target: "seeker-notes", corner: "left", title: "Read the note and its page", body: "Read both: the note, and its proof-of-work page when it has one. Approving saves a draft in your mailbox and makes the page public.", missing: GATED }],
+  },
+  {
+    id: "companies",
+    title: "Companies",
+    place: "/leads",
+    steps: [{ target: "leads-list", title: "See what was found", body: "Every company is here, with how well it fits your job search. Open one to read why.", missing: GATED }],
+  },
+  {
+    id: "profile",
+    title: "Your profile",
+    place: "/settings?tab=profile",
+    steps: [{ target: "seeker-profile", title: "Keep your profile true", body: "Every note draws on what you confirm here. Change a line when it is no longer true, then save.", missing: "Your profile did not load. Open Settings, then Your profile, to try again." }],
+  },
+];
+
+/** The tour for a kind of workspace. */
+export const sectionsFor = (kind: Kind): Section[] => (kind === "job_seeker" ? SEEKER_SECTIONS : SECTIONS);

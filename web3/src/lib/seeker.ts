@@ -23,12 +23,3 @@ export function seekerProgress(items: Schemas["SetupItemOut"][]): SeekerProgress
   const done = (step: number) => step === 1 || (NEEDS[step - 2]?.every((key) => ok.has(key)) ?? false);
   return { done, next: [2, 3, 4, 5, 6].find((n) => !done(n)) ?? 7 };
 }
-
-/** The one thing to do now for a step that is not done, as the gate and Today say it. */
-export const SEEKER_NEXT: Record<number, { now: string; then: string }> = {
-  2: { now: "Add two of these: résumé, GitHub, website, LinkedIn.", then: "After that, a model drafts your profile and you check it." },
-  3: { now: "Check your profile and confirm it.", then: "No note is written until you do." },
-  4: { now: "Say which companies to look for and who to write to.", then: "After that, Outbound can search for companies that fit you." },
-  5: { now: "Start a search, or add a company you already like.", then: "Outbound researches each company, finds the right person and writes a note for you to check." },
-  6: { now: "Connect your mailbox.", then: "Notes you approve are saved there as drafts. You press send." },
-};

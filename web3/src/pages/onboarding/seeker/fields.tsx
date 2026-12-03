@@ -11,15 +11,15 @@ export function FormField({ label, hint, error, badge, className, children }: { 
   const about = [badge && `${id}-badge`, (hint || error) && `${id}-about`].filter(Boolean).join(" ");
   return (
     <div className={cx("min-w-0", className)}>
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <label htmlFor={id} className="text-body font-semibold text-ink">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <label htmlFor={id} className="text-small font-semibold text-ink">
           {label}
         </label>
         {badge && <span id={`${id}-badge`}>{badge}</span>}
       </div>
       {children({ id, "aria-describedby": about || undefined, "aria-invalid": error ? true : undefined })}
       {(hint || error) && (
-        <p id={`${id}-about`} className={cx("mt-1.5 text-body", error ? "font-medium text-error" : "text-muted")}>
+        <p id={`${id}-about`} className={cx("mt-1 text-small", error ? "font-medium text-error" : "text-muted")}>
           {error ?? hint}
         </p>
       )}
@@ -47,7 +47,7 @@ export function TagInput({ value, onChange, placeholder, max = 30, maxLength = 2
   return (
     <div
       className={cx(
-        "flex min-h-11 flex-wrap items-center gap-2 rounded-[var(--radius-control)] border bg-surface p-2 transition focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-soft)]",
+        "flex min-h-10 flex-wrap items-center gap-1.5 rounded-[var(--radius-control)] border bg-surface p-1.5 transition focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-soft)]",
         field["aria-invalid"] ? "border-error" : "border-line-strong",
       )}
       onClick={(event) => event.target === event.currentTarget && input.current?.focus()}
@@ -91,9 +91,9 @@ export function Pills({ label, hint, options, value, onChange }: { label: string
   const all = [...options, ...value.filter((v) => !options.includes(v))];
   return (
     <fieldset aria-describedby={hint ? id : undefined} className="min-w-0">
-      <legend className="text-body font-semibold text-ink">{label}</legend>
+      <legend className="text-small font-semibold text-ink">{label}</legend>
       {hint && (
-        <p id={id} className="mt-0.5 text-body text-muted">
+        <p id={id} className="text-small text-muted">
           {hint}
         </p>
       )}
@@ -104,8 +104,8 @@ export function Pills({ label, hint, options, value, onChange }: { label: string
             <label
               key={option}
               className={cx(
-                "relative flex h-10 cursor-pointer items-center rounded-[var(--radius-control)] border px-4 text-body font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
-                on ? "border-primary bg-primary text-primary-ink" : "border-line-strong bg-surface text-ink-2 hover:bg-surface-2",
+                "relative flex h-8 cursor-pointer items-center rounded-lg border px-3 text-small pointer-coarse:h-11 font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
+                on ? "border-primary bg-primary-soft text-primary" : "border-line-strong bg-surface text-ink-2 hover:bg-surface-2",
               )}
             >
               <input type="checkbox" checked={on} onChange={() => onChange(on ? value.filter((v) => v !== option) : [...value, option])} className="absolute inset-0 cursor-pointer opacity-0" />
@@ -137,14 +137,14 @@ export function FileBox({ label, line, accept, onFile, describedBy, compact }: {
       onDrop={drop}
       className={cx(
         "relative flex cursor-pointer items-center gap-3 rounded-xl border border-dashed px-4 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
-        compact ? "py-3" : "min-h-24 py-4",
+        compact ? "py-2" : "min-h-14 py-2.5",
         over ? "border-primary bg-primary-soft" : "border-line-strong bg-surface-2 hover:border-primary",
       )}
     >
       <FileUp className="size-5 shrink-0 text-primary" aria-hidden />
       <span className="min-w-0">
         <span className="block text-body font-semibold text-ink">{label}</span>
-        <span className="block text-body text-muted">{line}</span>
+        <span className="block text-small text-muted">{line}</span>
       </span>
       <input
         type="file"

@@ -64,7 +64,7 @@ export function RunsPage() {
     <>
       <PageHeader
         title="Discovery runs"
-        subtitle="A run moves every company that is due as far as it can go, step by step, and records what it spent."
+        subtitle={say("A run moves every company that is due as far as it can go, step by step, and records what it spent.", "Each search adds companies that fit.")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <EngineSwitch />
@@ -74,7 +74,7 @@ export function RunsPage() {
           </div>
         }
       />
-      <RunsGuide onStart={() => setDrawer(true)} />
+      <RunsGuide />
       <EngineStopped />
       {drawer && (
         <StartRunDrawer

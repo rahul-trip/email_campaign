@@ -24,15 +24,26 @@ export function ChatAppsNudge() {
     localStorage.setItem(DISMISSED, "1");
     setDismissed(true);
   };
+  if (workspace.kind === "job_seeker")
+    return (
+      <p data-testid="chat-apps-nudge" className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-muted">
+        <Link to="/settings" search={{ tab: "integrations" }} className="font-semibold text-primary hover:underline">
+          Ask about your companies from a chat app
+        </Link>
+        <button type="button" onClick={dismiss} className="hover:text-ink">
+          Not now
+        </button>
+      </p>
+    );
   return (
     <section data-testid="chat-apps-nudge">
     <Card className="flex flex-wrap items-center gap-4 p-4">
       <MessageSquare className="size-5 text-primary" aria-hidden />
       <div className="min-w-0 flex-1">
-        <div className="font-semibold text-ink">Ask about your {workspace.kind === "job_seeker" ? "companies" : "leads"} from Claude, ChatGPT or Gemini</div>
-        <div className="text-small text-muted">Connect your chat app once, then ask “what's waiting for me?” or “why did this {workspace.kind === "job_seeker" ? "company" : "lead"} stop?” without opening Outbound.</div>
+        <div className="font-semibold text-ink">Ask about your {"leads"} from Claude, ChatGPT or Gemini</div>
+        <div className="text-small text-muted">Connect your chat app once, then ask “what's waiting for me?” or “why did this {"lead"} stop?” without opening Outbound.</div>
       </div>
-      <Link to="/settings" search={{ tab: "integrations" }} className={buttonClass(workspace.kind === "job_seeker" ? "secondary" : "primary", "sm")}>
+      <Link to="/settings" search={{ tab: "integrations" }} className={buttonClass("primary", "sm")}>
         Connect a chat app
       </Link>
       <Button variant="secondary" size="sm" onClick={dismiss}>

@@ -8,6 +8,7 @@ import { useCurrent } from "../app/session";
 import { lines } from "../lib/format";
 import { useSay } from "../lib/words";
 import { JobSearchGuide } from "./SeekerGuides";
+import { JobSearchCard } from "./SeekerJobSearch";
 
 type Campaign = Schemas["CampaignOut"];
 
@@ -21,10 +22,10 @@ export function CampaignsPage() {
     <>
       <PageHeader
         title={say("Campaigns", "Job search")}
-        subtitle={say("Who you want to reach and what makes a good customer. Research, ranking and the fit score all read this.", "Which companies to look for, and who to write to there. The search, the research and the fit score all read this.")}
+        subtitle={say("Who you want to reach and what makes a good customer. Research, ranking and the fit score all read this.", "Which companies, and who to write to.")}
         actions={
           !adding && (
-            <Button onClick={() => setAdding(true)}>
+            <Button variant={say("primary", "secondary")} onClick={() => setAdding(true)}>
               <Plus className="size-4" aria-hidden /> {say("New campaign", "New job search")}
             </Button>
           )
@@ -52,7 +53,13 @@ export function CampaignsPage() {
                 </Empty>
               </Card>
             ) : (
-              <Sections>
+              say(false, true) ? (
+              <div className="space-y-8">
+                {[...all].sort((a, b) => Number(b.status === "active") - Number(a.status === "active")).map((c, i) => (
+                  <JobSearchCard key={c.id + JSON.stringify([c.icp_brief, c.target_titles, c.icp_description, c.name, c.min_fit_score, c.research_questions])} campaign={c} active={all.find((x) => x.status === "active")} onSaved={saved} tour={i === 0} />
+                ))}
+              </div>
+              ) : <Sections>
                 {all.map((c, i) => (
                   <div key={c.id} className="space-y-5">
                     <Card
@@ -94,7 +101,7 @@ export function CampaignsPage() {
 }
 
 /** Switch a campaign on (pausing the active one, whose leads then wait) or pause the active one. */
-function CampaignSwitch({ campaign, active, onDone }: { campaign: Campaign; active?: Campaign; onDone: () => void }) {
+export function CampaignSwitch({ campaign, active, onDone }: { campaign: Campaign; active?: Campaign; onDone: () => void }) {
   const say = useSay();
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
@@ -254,19 +261,19 @@ export function CampaignForm({ campaign, onSaved, onCancel, essentials = false, 
 
 /** Mirrors outbound/domain/brief.py; the API sends it as plain JSON. */
 type Criterion = { text: string; weight?: number };
-type Brief = Record<string, unknown> & { summary?: string; company_type?: string; size_range?: string; founded_after?: number | null; must_haves?: Criterion[] };
+export type Brief = Record<string, unknown> & { summary?: string; company_type?: string; size_range?: string; founded_after?: number | null; must_haves?: Criterion[] };
 
-const COMPANY_TYPES = [
+export const COMPANY_TYPES = [
   ["any", "Any"],
   ["startup", "Start-ups"],
   ["sme", "Small and mid-sized"],
   ["enterprise", "Enterprises"],
   ["public_sector", "Public sector"],
 ] as const;
-type CompanyType = (typeof COMPANY_TYPES)[number][0];
+export type CompanyType = (typeof COMPANY_TYPES)[number][0];
 
 /** The one-per-line lists of the brief, with what each is for. */
-const BRIEF_LISTS: [string, string, string][] = [
+export const BRIEF_LISTS: [string, string, string][] = [
   ["keywords", "What they do", "Market, product and technology words that describe these companies. Searches are built from them."],
   ["segments", "Kinds of company", "For example B2B SaaS start-ups, or regional utilities."],
   ["regions", "Where", "Countries or regions."],
@@ -279,7 +286,7 @@ const BRIEF_LISTS: [string, string, string][] = [
 ];
 
 /** The same lists, where a job seeker reads something else. */
-const SEEKER_BRIEF: Record<string, [string, string]> = {
+export const SEEKER_BRIEF: Record<string, [string, string]> = {
   segments: ["Kinds of company", "For example seed-stage AI start-ups, or developer tools."],
   disqualifiers: ["Leave out", "Anything here drops a company, for example agencies."],
   buying_signals: ["Good signs", "For example recent funding, open engineering roles, a new product."],
@@ -287,8 +294,8 @@ const SEEKER_BRIEF: Record<string, [string, string]> = {
 };
 
 /** "Text (3)" means weight 3; no number means 1. */
-const criteriaText = (items: Criterion[] | undefined) => (items ?? []).map((c) => (c.weight && c.weight > 1 ? `${c.text} (${c.weight})` : c.text)).join("\n");
-const criteriaFrom = (text: string) =>
+export const criteriaText = (items: Criterion[] | undefined) => (items ?? []).map((c) => (c.weight && c.weight > 1 ? `${c.text} (${c.weight})` : c.text)).join("\n");
+export const criteriaFrom = (text: string) =>
   lines(text).map((line) => {
     const m = /^(.*?)\s*\(([1-3])\)$/.exec(line);
     return m ? { text: m[1], weight: Number(m[2]) } : { text: line, weight: 1 };

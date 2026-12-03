@@ -6,7 +6,7 @@ import { LogoMark } from "../../ui/Logo";
 import { Ring } from "../../ui/viz";
 
 /** The full-screen frame: logo, progress ring with the step, and a way out (`finished`: nothing is left to finish later). */
-export function Frame({ children, progress, stepLabel, finished }: { children?: ReactNode; progress?: number; stepLabel?: string; finished?: boolean }) {
+export function Frame({ children, progress, stepLabel, finished, steps }: { children?: ReactNode; progress?: number; stepLabel?: string; finished?: boolean; /** What stands in the middle instead of the ring. */ steps?: ReactNode }) {
   return (
     <div className="min-h-screen bg-bg">
       <header className="glass sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line px-4 sm:gap-4 sm:px-6">
@@ -14,7 +14,8 @@ export function Frame({ children, progress, stepLabel, finished }: { children?: 
           <LogoMark size={36} />
           <span className="hidden text-heading font-bold text-ink sm:inline">Outbound</span>
         </span>
-        {progress !== undefined && (
+        {steps}
+        {!steps && progress !== undefined && (
           <span className="mx-auto flex min-w-0 items-center gap-2 rounded-full border border-line bg-surface px-2.5 py-1 sm:gap-3 sm:px-3">
             <Ring share={progress} size={28} stroke={4} tone="good" title={`${Math.round(progress * 100)}% set up`} />
             <span className="truncate text-small font-semibold text-ink">{stepLabel}</span>

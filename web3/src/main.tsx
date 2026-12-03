@@ -1,6 +1,6 @@
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
-import { StrictMode, useEffect, useMemo } from "react";
+import { StrictMode, useEffect, useLayoutEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { SIGNED_OUT, actIn } from "./api/client";
 import { AdminApp } from "./admin/AdminApp";
@@ -39,6 +39,12 @@ function WorkspaceApp({ slug }: { slug: string }) {
     window.addEventListener(SIGNED_OUT, signIn);
     return () => window.removeEventListener(SIGNED_OUT, signIn);
   }, []);
+  // The style sheet reads the kind: a job seeker's screens have their own text sizes.
+  const kind = workspace?.kind;
+  useLayoutEffect(() => {
+    if (kind === "job_seeker") document.documentElement.dataset.kind = kind;
+    else delete document.documentElement.dataset.kind;
+  }, [kind]);
   useEffect(() => {
     if (me.isError) signIn();
   }, [me.isError]);
