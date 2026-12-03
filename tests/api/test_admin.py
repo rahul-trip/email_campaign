@@ -150,16 +150,16 @@ def test_a_lead_added_with_no_credits_waits_and_a_grant_with_resume_now_adds_it(
 
     granted = staff.post(
         f"/api/admin/customers/{free.workspace_id}/grants",
-        json={"amount": 3, "note": "pilot week"},
+        json={"amount": 4, "note": "pilot week"},  # a lead needs 4 to start (ADR 0045)
     )
     assert granted.status_code == 201
     body = granted.json()
-    assert (body["grant"]["amount"], body["grant"]["step"]) == (3, None)
+    assert (body["grant"]["amount"], body["grant"]["step"]) == (4, None)
     assert (body["resumed_rows"], body["resumed_leads"]) == (1, 0)
     assert api.get("/api/usage").json()["waiting_rows"] == 0
     assert api.get("/api/companies?q=sixth.com").json()["total"] == 1
     [entry] = audited(free, "credits_granted", free.workspace_id)
-    assert entry["note"] == "pilot week" and entry["data"]["amount"] == 3
+    assert entry["note"] == "pilot week" and entry["data"]["amount"] == 4
 
 
 def test_a_grant_without_resume_now_leaves_waiting_work_for_the_tick(
@@ -169,7 +169,7 @@ def test_a_grant_without_resume_now_leaves_waiting_work_for_the_tick(
     api.post("/api/targets", json={"website": "lead0.com", "country": "UK"})
     made = staff.post(
         f"/api/admin/customers/{free.workspace_id}/grants",
-        json={"amount": 1, "resume_now": False},
+        json={"amount": 4, "resume_now": False},
     ).json()
     assert made["resumed_rows"] == 0 and api.get("/api/usage").json()["waiting_rows"] == 1
     assert staff.post(f"/api/admin/customers/{free.workspace_id}/resume").status_code == 200

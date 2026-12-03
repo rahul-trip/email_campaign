@@ -464,6 +464,25 @@ def credits(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+CREDIT_GROUPS = {
+    "reached": "Leads reached (an email or LinkedIn message), 10 credits each",
+    "researched": "Leads researched but not reached, 4 credits each",
+    "per_call": "Earlier per-call charges, before per-lead pricing",
+}
+
+
+def credit_groups(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Where this period's credits went, in words; the groups add up to ``used``."""
+    return [
+        {
+            "what": CREDIT_GROUPS.get(r.get("group") or "", r.get("group")),
+            "credits": round((r.get("credits_milli") or 0) / 1000, 1),
+            **({"leads": r["leads"]} if r.get("leads") else {}),
+        }
+        for r in rows
+    ]
+
+
 def credits_left(raw: dict[str, Any]) -> int | None:
     left = raw.get("remaining_milli")
     return None if left is None else max(0, left // 1000)
@@ -490,6 +509,7 @@ DISCOVERY_PAUSED = {
     "no_campaign": "There is no active campaign ready to search for.",
     "no_credits": "No AI credits are left this month; discovery waits for them.",
     "run_in_progress": "A run is going now; the next search waits for it.",
+    "recent_run": "Someone started a search a few hours ago; the next automatic one waits.",
     "review_full": "Review is full; discovery waits until some emails are approved or rejected.",
     "backlog": "Enough leads are still waiting to be worked; discovery waits for them.",
     "not_yet": "It is not time for the next search yet.",
@@ -862,6 +882,8 @@ def run_row(row: dict[str, Any]) -> dict[str, Any]:
         "now": RUN_PHASES.get(row.get("phase") or ""),
         "outcome": summary,
         "ai_credits": round((row.get("credits_milli") or 0) / 1000, 1),
+        "leads_reached": row.get("leads_reached") or None,  # 10 credits each (ADR 0045)
+        "leads_researched": row.get("leads_researched") or None,  # 4 each, not reached
         "started_at": row.get("started_at") or row.get("created_at"),
         "finished_at": row.get("finished_at"),
         "web_url": row.get("web_url"),

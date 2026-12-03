@@ -17,6 +17,7 @@ from outbound.domain.enums import (
     WORKABLE_CONTACT_STATUSES,
     CompanyStatus,
     HoldReason,
+    LeadChargePart,
     LinkedInState,
     MessageState,
 )
@@ -146,6 +147,8 @@ class LinkedInService:
                     issues=list(draft.issues),
                     actor=actor,
                 )
+                # The lead's first LinkedIn message reaches it (ADR 0045); paid once, ever.
+                uow.lead_charges.charge(company.id, LeadChargePart.REACHED)
             else:
                 saved = uow.linkedin.rewrite(
                     current.id,

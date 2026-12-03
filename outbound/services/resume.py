@@ -18,6 +18,7 @@ from datetime import datetime
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import SYSTEM
+from outbound.domain.credits import RESEARCHED_CREDITS, milli
 from outbound.domain.entities import Company
 from outbound.domain.entitlements import Quota
 from outbound.domain.enums import UsageStep
@@ -118,7 +119,7 @@ class ResumeService:
                 raise NoCredits(None, quota.period_end, "this lead is not waiting for credits")
             if not quota.engine:
                 raise NoCredits(step, quota.period_end, _why_stopped(quota))
-            if not quota.has_credits():
+            if not quota.has_credits(milli(RESEARCHED_CREDITS)):
                 raise NoCredits(step, quota.period_end, "no AI credits left")
             uow.companies.release_credit_wait(company_id, actor)
             uow.commit()
@@ -131,7 +132,7 @@ class ResumeService:
         waiting: list[Company],
         actor: str,
     ) -> int:
-        if not quota.has_credits():
+        if not quota.has_credits(milli(RESEARCHED_CREDITS)):
             return 0
         released = 0
         for company in waiting:  # oldest first

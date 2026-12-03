@@ -821,16 +821,39 @@ def test_paid_calls_inside_a_stage_are_attributed_to_the_run_and_the_company(
         factory, ws, [FakeStage("research", C.NEW, C.RESEARCHED, action=action)]
     ).run_pipeline()
     with factory(ws) as uow:
-        assert uow.calls.credits_on_company(cid) == 25  # 250 micro-USD: 0.025 credits
+        [call] = uow.calls.for_company(cid)
+        assert (call.run_id, call.cost_micro_usd, call.credits_milli) == (report.run_id, 250, 0)
         run = uow.session.get(RunRow, report.run_id)
         assert run is not None
+        # The stage earns no part of the lead's price, and a call uses no credits (ADR 0045).
         assert (run.status, run.cost_micro_usd, run.credits_milli, run.counts) == (
             RunStatus.SUCCEEDED,
             250,
-            25,
+            0,
             {"research": {"advanced": 1}},
         )
-    assert report.credits_milli == 25
+    assert report.credits_milli == 0
+
+
+def test_a_stage_result_charges_its_part_once_in_the_run(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    from outbound.domain.enums import LeadChargePart
+
+    cid = add_company(factory, ws, "acme.com")
+
+    def researched(ctx: StageContext) -> StageResult | None:
+        return StageResult(C.RESEARCHED, charges=(LeadChargePart.RESEARCHED,))
+
+    report = make_runner(
+        factory, ws, [FakeStage("research", C.NEW, C.RESEARCHED, action=researched)]
+    ).run_pipeline()
+    with factory(ws) as uow:
+        assert uow.lead_charges.parts(cid) == {LeadChargePart.RESEARCHED}
+        assert uow.lead_charges.charge(cid, LeadChargePart.RESEARCHED) is False  # once, ever
+        run = uow.session.get(RunRow, report.run_id)
+        assert run is not None and run.credits_milli == 4_000
+    assert report.credits_milli == 4_000
 
 
 def test_killed_after_the_third_lead_the_rerun_finishes_without_repeating_a_paid_call(

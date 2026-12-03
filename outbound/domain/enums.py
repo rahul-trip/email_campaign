@@ -248,6 +248,13 @@ class UsageStep(StrEnum):
     REWRITE = "rewrite"  # each "write it again" or "ask for changes": the only step that repeats
 
 
+class LeadChargePart(StrEnum):
+    """The two parts of a lead's flat price (``lead_charges``, ADR 0045): each charged once."""
+
+    RESEARCHED = "researched"  # research finished with a result
+    REACHED = "reached"  # the lead's first email draft or LinkedIn message
+
+
 class CredentialPurpose(StrEnum):
     MAILBOX_OAUTH = "mailbox_oauth"  # access and refresh tokens
     MAILBOX_PASSWORD = "mailbox_password"  # noqa: S105  (a purpose name, not a password)

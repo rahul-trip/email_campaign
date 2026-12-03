@@ -91,6 +91,8 @@ def test_drafts_are_written_for_confirmed_decision_makers_with_a_profile(
     with factory(ws) as uow:
         assert uow.companies.get(cid).status is C.CONTACTS_FOUND
         (draft,) = uow.linkedin.for_company(cid)
+        # A LinkedIn message reaches the lead: its reached part is paid (ADR 0045).
+        assert {p.value for p in uow.lead_charges.parts(cid)} == {"reached"}
     assert len(draft.note) <= 200 and draft.issues == ()
 
 

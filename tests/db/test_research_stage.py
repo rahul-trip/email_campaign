@@ -13,9 +13,10 @@ from outbound.domain.enums import (
     ContactSource,
     ContactStatus,
     HoldReason,
+    LeadChargePart,
     LegalEntityType,
 )
-from outbound.providers.ports import RegistryEntry, SearchHit
+from outbound.providers.ports import PageText, RegistryEntry, SearchHit
 from outbound.runner.guards import Guards
 from outbound.runner.runner import Outcome, Runner
 from outbound.stages.research.graph import ResearchDeps
@@ -283,15 +284,37 @@ def test_a_discovered_lead_its_site_rules_out_is_scored_zero_without_more_resear
     assert company.fit_score == 0
     assert company.fit_reason == "Ruled out: sells forecasting software (Forecaster)"
     assert company.research is not None and company.research["qualification"]["ruled_out"]
+    assert parts(factory, ws, cid) == set()  # stopped after the site read: no charge (ADR 0045)
 
 
 def test_a_lead_the_operator_typed_is_researched_in_full_against_the_brief(
     factory: UnitOfWorkFactory, ws: str
 ) -> None:
-    add(factory, ws, "acme.co.uk", brief=BRIEF)
+    cid = add(factory, ws, "acme.co.uk", brief=BRIEF)
     llm = FakeLlm(RULED_OUT)
     runner_for(factory, ws, FakeSearch(PAGES), llm=llm).run_pipeline()
     assert "qualify" in llm.calls and "news_signals" in llm.calls  # researched in full
+    assert parts(factory, ws, cid) == {LeadChargePart.RESEARCHED}  # 4 credits, once
+
+
+def parts(factory: UnitOfWorkFactory, ws: str, cid: str) -> set[LeadChargePart]:
+    with factory(ws) as uow:
+        return uow.lead_charges.parts(cid)
+
+
+def test_research_that_breaks_charges_nothing(factory: UnitOfWorkFactory, ws: str) -> None:
+    class Broken(FakeSearch):
+        def extract(self, urls: list[str], *, links: bool = False) -> list[PageText]:
+            raise RuntimeError("the engine broke")
+
+        def search(self, query: str, **kwargs: object) -> list[SearchHit]:
+            raise RuntimeError("the engine broke")
+
+    cid = add(factory, ws, "acme.co.uk")
+    runner_for(factory, ws, Broken(PAGES)).run_pipeline()
+    with factory(ws) as uow:
+        assert uow.companies.get(cid).status is CompanyStatus.FAILED
+    assert parts(factory, ws, cid) == set()
 
 
 def test_a_person_found_again_and_now_placed_is_promoted_never_downgraded_or_overwritten(

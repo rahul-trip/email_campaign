@@ -2,9 +2,10 @@
 
 They are the same for every stage, so no stage can forget them: suppression always wins, the
 country policy is re-read (it may have changed since the gate), and a company that has used up
-its budget gets no more paid work. A stage that makes paid calls starts only while the
-workspace has AI credits left; once started it finishes, even if that takes the balance a little
-below nothing.
+its budget gets no more paid work. A lead starts research only while the workspace has its
+researched part (4 AI credits) available, and goes past qualification only while it has its
+reached part (6) available, unless the lead paid that part before (ADR 0045); once started a
+step finishes, even if that takes the balance a little below nothing.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from enum import StrEnum
 
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWork
-from outbound.domain.credits import milli
+from outbound.domain.credits import credits_needed, milli
 from outbound.domain.entities import Company
 from outbound.domain.entitlements import AccessLevel, Quota
 from outbound.domain.enums import HoldReason, UsageStep
@@ -57,10 +58,15 @@ class Guards:
         quota, _ = quota_in(uow, self._now())
         if not quota.engine:
             return Refusal(RefusalKind.ACCESS, _why_not_running(quota))
-        if stage.spends and not quota.has_credits():
+        # A lead starts research only with its researched part affordable, and goes past
+        # qualification only with its reached part affordable; a part it paid before is
+        # included, so that work needs nothing (ADR 0045).
+        need = credits_needed(stage.name, uow.lead_charges.parts(company.id))
+        if need and not quota.has_credits(need):
             return Refusal(
                 RefusalKind.CREDITS,
-                f"no AI credits left until {quota.period_end:%d %b}",
+                f"not enough AI credits left until {quota.period_end:%d %b}"
+                f" ({need // 1000} needed for this lead's next step)",
                 step=WAIT_STEP.get(stage.name, UsageStep.RESEARCH),
             )
 
@@ -78,7 +84,8 @@ class Guards:
 
         ceiling = self._budget.ceiling(uow)
         if ceiling is not None and stage.spends:
-            spent = uow.calls.credits_on_company(company.id)
+            rate = uow.platform_settings.get()[0].credit_value_micro_usd
+            spent = uow.calls.spent_on_company(company.id, rate)
             if spent >= milli(ceiling):
                 return Refusal(
                     RefusalKind.BUDGET,

@@ -143,7 +143,8 @@ class Settings(BaseSettings):
 
     # --- email waterfall (provisional until the bake-off) ---
     # Finders are tried in this order. OrbiSearch is verify-only, so it cannot be a finder.
-    finder_chain: Annotated[list[str], NoDecode] = ["hunter", "zerobounce"]
+    # ZeroBounce's finder ($0.39 an address) left the default chain on 2026-12-02.
+    finder_chain: Annotated[list[str], NoDecode] = ["hunter", "icypeas"]
     verifier: str = "myemailverifier"
     catch_all_resolver: str = "scrubby"
 

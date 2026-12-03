@@ -12,6 +12,7 @@ from outbound.domain.enums import (
     WORKABLE_CONTACT_STATUSES,
     CompanyStatus,
     HoldReason,
+    LeadChargePart,
     LinkedInState,
     MessageState,
 )
@@ -126,6 +127,7 @@ class CopyStage:
             CompanyStatus.COPY_READY,
             reason=_summary(output),
             write=lambda uow: _save(uow, company.id, contact, address, output, mailbox_id),
+            charges=(LeadChargePart.REACHED,),  # its first email draft
         )
 
 

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from outbound.db.identity import IdentityUnitOfWorkFactory
+from outbound.db.repositories.plans import CreditBreakdown
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.entitlements import Grant, Quota
 from outbound.domain.errors import InvalidInput
@@ -21,6 +22,8 @@ class UsageReport:
     waiting_rows: int
     announcement: str
     requested_at: datetime | None  # the latest "ask for more credits" still open
+    # Where this period's credits went; read with the quota, so the groups add up to its Used.
+    breakdown: list[CreditBreakdown] = field(default_factory=list)
 
 
 class UsageService:
@@ -39,11 +42,14 @@ class UsageService:
         self._resume = resume
 
     def report(self) -> UsageReport:
-        quota, settings = self._quota.snapshot()
         with self._uow(self._workspace_id) as uow:
+            quota, settings = self._quota.read(uow)
             grants = uow.usage.grants()
+            breakdown = uow.usage.credit_breakdown(quota.period_start, quota.period_end)
         by_step, rows = self._resume.waiting()
-        return UsageReport(quota, grants, dict(by_step), rows, settings.announcement, None)
+        return UsageReport(
+            quota, grants, dict(by_step), rows, settings.announcement, None, breakdown
+        )
 
     def request_credits(self, user_id: str, amount: int | None, note: str) -> None:
         """Ask the platform's admins for more AI credits. Recorded in the audit log, where the

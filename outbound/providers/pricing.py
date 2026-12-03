@@ -11,6 +11,8 @@ before relying on them, and override with the ``PROVIDER_PRICES`` setting (or
 from __future__ import annotations
 
 DEFAULT_PRICES: dict[str, int | None] = {
+    # Best guess, 2026-12-02 (finder, verifier, search and Exa figures below): what a call costs
+    # the platform, for its own books. Customers pay per lead (ADR 0045), not per call.
     "hunter:find": 24_500,  # Starter: $49 / 2,000 credits, 1 credit per address found
     "hunter:verify": 12_250,  # assumed 0.5 credit; the verifier docs do not state a cost
     # 20 credits per address found: $0.39 at the $39 pack of 2,000 (its smallest), about $0.16
@@ -23,14 +25,14 @@ DEFAULT_PRICES: dict[str, int | None] = {
     "icypeas:find": 19_000,  # $19 for 1,000 credits that do not expire, 1 per address found
     "generect:find": 20_000,  # $0.02 per valid address (its documented example)
     "zerobounce:verify": 8_000,  # $0.008; unknown results are free (billed=False)
-    "myemailverifier:verify": 3_800,  # $4 for 1,050 after the 100 free requests a day
+    "myemailverifier:verify": 3_000,  # best guess, 2026-12-02: about $0.003 a check
     # $39 for 10,000 credits that do not expire; catch-all and unknown are not charged
     # (billed=False), under a goodwill programme the vendor may end.
     "millionverifier:verify": 3_900,
-    # 0.2 credit a check, charged for every answer: $0.003 at the $30 pack of 2,000 credits
-    # ($0.0002 only at the 10-million pack).
-    "orbisearch:verify": 3_000,
-    "orbisearch:resolve": 3_000,  # the same check, asked of an address a verifier called catch-all
+    # Best guess, 2026-12-02: 0.2 credit a check, charged for every answer, about $0.0006 a
+    # check at a mid-size pack. ``resolve`` is also the price of a ``submit`` (metered.py).
+    "orbisearch:verify": 600,
+    "orbisearch:resolve": 600,  # the same check, asked of an address a verifier called catch-all
     # One credit a check. Its pricing page shows no dollar figure without a login: $50 for
     # 10,000 is the higher of the two figures seen elsewhere ($40 in the research report).
     "bounceban:resolve": 5_000,
@@ -42,9 +44,9 @@ DEFAULT_PRICES: dict[str, int | None] = {
     "yc_directory:find": 0,  # the public yc-oss mirror: free, filtered locally
     "techeu:find": 0,  # Tech.eu Funding Explorer: free, no key, rate-limited per IP
     "companies_house:find": 0,  # advanced search: free, rate-limited
-    # One search plus up to two lookalike requests, each $0.005 for up to 25 results plus
-    # $0.001 a page for its text: about $0.09 at most.
-    "exa:find": 90_000,
+    # Best guess, 2026-12-02: one search with page text is about $0.03; lookalike requests
+    # cost extra and are not counted here.
+    "exa:find": 40_000,
 }
 
 # LLM prices per million tokens as ``(input, output)`` in micro-dollars. Unknown models cost 0

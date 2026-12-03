@@ -15,6 +15,7 @@ from outbound.domain.enums import (
     CompanyStatus,
     ContactStatus,
     FailureKind,
+    LeadChargePart,
     Provenance,
 )
 from outbound.domain.ranking import RankedContact, can_be_written_to, rank_contacts
@@ -79,6 +80,8 @@ class ContactsStage:
             CompanyStatus.CONTACTS_FOUND,
             reason=f"{len(ranked)} contact(s) ranked",
             write=lambda uow: _save_ranking(uow, ranked, ctx.company.id, written),
+            # A LinkedIn message reaches the lead as an email draft would (ADR 0036, 0045).
+            charges=(LeadChargePart.REACHED,) if written else (),
         )
 
     def _drafts(

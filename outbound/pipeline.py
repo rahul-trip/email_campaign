@@ -17,6 +17,7 @@ from outbound.config import Settings
 from outbound.db.errors import NotFound
 from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
+from outbound.domain.credits import RESEARCHED_CREDITS, milli
 from outbound.domain.entities import Workspace
 from outbound.domain.enums import (
     CampaignStatus,
@@ -428,13 +429,14 @@ def discover_companies(
         quota, _ = quota_in(uow, utcnow())
     if not quota.engine:
         return Discovery()
-    if count <= 0 or not quota.has_credits():  # searching and screening use AI credits
+    # A lead it adds needs its researched part (ADR 0045); searching itself is free.
+    if count <= 0 or not quota.has_credits(milli(RESEARCHED_CREDITS)):
         log.info("discovery_skipped", reason="no AI credits left")
         return Discovery()
 
     def has_credits() -> bool:
         with container.uow(workspace_id) as uow:
-            return quota_in(uow, utcnow())[0].has_credits()
+            return quota_in(uow, utcnow())[0].has_credits(milli(RESEARCHED_CREDITS))
 
     # Between sources and batches: the run shows it is alive and what it is doing (so the
     # worker does not fail a long discovery as stale), and stops when a person cancels it.

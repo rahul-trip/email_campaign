@@ -11,7 +11,7 @@ from collections.abc import Callable
 from datetime import datetime
 
 from outbound.db.types import utcnow
-from outbound.db.uow import UnitOfWorkFactory
+from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.entitlements import Plan, Quota
 from outbound.domain.enums import UsageStep
 from outbound.domain.platform_settings import PlatformSettings
@@ -37,7 +37,11 @@ class QuotaService:
         """The quota and the platform settings it was computed with (the kill switches, the
         announcement), in one short read."""
         with self._uow(self._workspace_id) as uow:
-            return quota_in(uow, self._now())
+            return self.read(uow)
+
+    def read(self, uow: UnitOfWork) -> tuple[Quota, PlatformSettings]:
+        """``snapshot`` inside a unit of work the caller holds, to read more in the same one."""
+        return quota_in(uow, self._now())
 
     def plan(self) -> Plan:
         return self.quota().plan

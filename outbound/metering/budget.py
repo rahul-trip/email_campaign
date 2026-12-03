@@ -85,8 +85,8 @@ def check_budget(
             return f"{PLATFORM_CAP} {provider} is reached"
     ceiling = policy.ceiling(uow) if company_id is not None else None
     if ceiling is not None and company_id is not None:
-        spent = uow.calls.credits_on_company(company_id)
         rate = uow.platform_settings.get()[0].credit_value_micro_usd
+        spent = uow.calls.spent_on_company(company_id, rate)
         if spent + credits_for(expected_cost, rate) > milli(ceiling):
             used = spent / 1000
             return f"budget per prospect reached ({used:g} of {ceiling} AI credits used)"

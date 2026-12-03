@@ -58,7 +58,7 @@ def test_a_lead_released_when_credits_are_short_waits_again_before_its_next_paid
     engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
 ) -> None:
     ws, pipeline = parked(engine, factory, platform, "acme.co.uk")
-    grant(platform, ws, 1)  # one credit: enough to start, not to finish
+    grant(platform, ws, 4)  # four credits: research, not the 6 to reach it (ADR 0045)
     resume(factory, ws, pipeline).run()
     pipeline.runner.run_pipeline()
     status, waiting_at = status_of(factory, ws, "acme.co.uk")

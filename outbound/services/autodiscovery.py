@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
+from outbound.domain.credits import RESEARCHED_CREDITS, milli
 from outbound.domain.entities import Campaign
 from outbound.domain.enums import (
     CampaignStatus,
@@ -34,6 +35,9 @@ LIMIT_SETTING = "auto_discovery_review_limit"  # no search while Review holds th
 PER_DAY = 4  # about every six hours
 REVIEW_LIMIT = 50
 COUNT = 10  # leads to add per search (capped by the workspace's discovery credits)
+# No automatic search within this many hours of a discovery run a person started (from when it
+# started or finished, whichever is later): their own search already brought leads to work on.
+AFTER_PERSON_HOURS = 6
 BACKLOG = 10  # no search while this many of the campaign's leads still wait for their emails
 # Where a lead still has work to do before it has an email: the backlog a search would add to.
 BEFORE_EMAIL = (
@@ -50,6 +54,7 @@ ENGINE_STOPPED = "engine_stopped"  # the workspace's engine is stopped: no autom
 NO_CAMPAIGN = "no_campaign"
 NO_CREDITS = "no_credits"
 RUN_IN_PROGRESS = "run_in_progress"
+RECENT_RUN = "recent_run"  # a person's own discovery run started or ended in the last hours
 REVIEW_FULL = "review_full"
 BACKLOG_FULL = "backlog"
 NOT_YET = "not_yet"
@@ -113,6 +118,20 @@ class AutoDiscovery:
                 else None
             )
             next_search = last + interval_for(per_day) if last else None
+            # A discovery run a person started (for any campaign) holds the next search back.
+            person = max(
+                (
+                    max(t for t in (r.created_at, r.started_at, r.finished_at) if t is not None)
+                    for r in recent
+                    if r.params
+                    and r.params.get("mode") in _SEARCHING
+                    and not r.params.get("automatic")
+                ),
+                default=None,
+            )
+            after_person = person + timedelta(hours=AFTER_PERSON_HOURS) if person else None
+            if after_person is not None and moment < after_person:
+                next_search = max(next_search or after_person, after_person)
             quota, _ = quota_in(uow, moment)
             backlog = uow.companies.count_in(BEFORE_EMAIL, campaign.id) if campaign else 0
             busy = any(r.status in (RunStatus.QUEUED, RunStatus.RUNNING) for r in recent)
@@ -124,12 +143,14 @@ class AutoDiscovery:
                 reason = ENGINE_STOPPED
             elif campaign is None:
                 reason = NO_CAMPAIGN
-            elif not quota.engine or not quota.has_credits():
+            elif not quota.engine or not quota.has_credits(milli(RESEARCHED_CREDITS)):
                 reason = NO_CREDITS  # nothing could be added, so do not search
             elif busy:
                 reason = RUN_IN_PROGRESS
             elif waiting >= limit:
                 reason = REVIEW_FULL  # enough drafts wait for you; no more until you work them
+            elif after_person is not None and moment < after_person:
+                reason = RECENT_RUN  # the person's own search is enough for now
             elif next_search is not None and moment < next_search:
                 reason = NOT_YET
             elif backlog >= BACKLOG:

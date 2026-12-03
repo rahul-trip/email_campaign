@@ -310,6 +310,11 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 
 ## Closed entries
 
+### R-63 · P2 · Credits: a customer could not see where their credits went, and discovery calls had no run — closed 2026-12-02
+
+- **Was:** a new customer saw 20 credits on their first discovery run while about 55 left their balance. An automatic discovery run was queued 7 seconds after their own run ended (the person's run named no campaign, so it did not count as the campaign's last search); follow-up work ran in pipeline runs hidden from the run list; brief drafting, Find more people, LinkedIn and rewrites made calls with no run; and discovery's own searches and screening were recorded with no `run_id`.
+- **Fixed:** discovery calls carry their run (commit 9675eec; see also R-60, streaming discovery; `outbound/pipeline.py::discover_companies`, with `ReportRepository.credits_outside_runs` for the rest); no automatic search within 6 hours of a person's discovery run (`services/autodiscovery.py::AutoDiscovery.state`, `RECENT_RUN`); and a flat price per lead with *Where your credits went* on the plan page ([ADR 0045](adr/0045-a-flat-price-per-lead.md)). Evidence: `tests/db/test_autodiscovery.py::test_no_automatic_search_soon_after_a_discovery_run_a_person_started`, `tests/db/test_credits.py`, `tests/api/test_usage.py::test_usage_says_where_the_credits_went_in_groups_that_add_up_to_used`.
+
 ### R-58 · P2 · Data: what the chat tests showed the engine records wrongly — closed 2026-12-02
 
 Chat tests of the MCP server against the live workspace (2026-12-01 and 02) found these in the engine and the data. All are fixed (branches `phase-6/r58-runner`, `phase-6/r58-people`, `phase-6/r58-brief`):

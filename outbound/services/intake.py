@@ -31,6 +31,7 @@ from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR, SYSTEM
 from outbound.domain.countries import country_code
+from outbound.domain.credits import RESEARCHED_CREDITS, milli
 from outbound.domain.domains import is_free_mail, is_platform, is_reserved, registrable_domain
 from outbound.domain.enums import (
     CompanySource,
@@ -341,7 +342,7 @@ class _Credits:
 
     def __init__(self, uow: UnitOfWork) -> None:
         quota, _ = quota_in(uow, utcnow())
-        self._any = quota.has_credits()
+        self._any = quota.has_credits(milli(RESEARCHED_CREDITS))
 
     def take(self, step: UsageStep) -> bool:
         """Whether a lead for ``step`` may be added now. A company discovery found and screened

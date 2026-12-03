@@ -1052,9 +1052,10 @@ def register(server: MCPServer, access: Access) -> None:
     def get_usage(
         workspace: WorkspaceArg = None, response_format: ResponseFormat = "concise"
     ) -> dict[str, Any]:
-        """AI credits: the plan, this month's allowance, used and left, when credits renew,
-        what renewing does, and the work waiting for credits. Approving emails and sending
-        LinkedIn messages use no credits; research, finding addresses and writing do."""
+        """AI credits: the plan, this month's allowance, used and left, where they went, when
+        credits renew, what renewing does, and the work waiting for credits. A lead costs 10
+        credits once it reaches an email or LinkedIn message and 4 if it was only researched;
+        approving, sending and searching use none."""
         with access.open("get_usage", workspace) as opened:
             usage = dump(usage_routes.usage(opened.svc))
             return {
@@ -1064,13 +1065,16 @@ def register(server: MCPServer, access: Access) -> None:
                     "renews": usage["period_end"],
                     "on_renewal": present.on_renewal(usage),
                 },
+                "where_credits_went": present.credit_groups(usage.get("breakdown") or []),
                 "plan": usage["plan_name"],
                 "plan_limits": {
                     "seats_allowed": usage["seats"],
                     "mailboxes_allowed": usage["mailboxes"],
                     "active_campaigns_allowed": usage["active_campaigns"],
                 },
-                "costs_no_credits": "approving emails, sending LinkedIn messages, reading here",
+                "costs_no_credits": (
+                    "approving emails, sending LinkedIn messages, searching, setup, reading here"
+                ),
                 "waiting_for_credits": {
                     present.STEPS.get(k, k): v for k, v in usage["waiting_leads"].items() if v
                 },

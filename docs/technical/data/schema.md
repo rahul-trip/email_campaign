@@ -468,6 +468,18 @@ CREATE TABLE lead_plans (                          -- migration 0039, ADR 0041
 -- lead_plan_set / lead_plan_cleared on the company. Deleted with the lead and the workspace.
 -- Row-level security as for every tenant table.
 
+CREATE TABLE lead_charges (                        -- migration 0042, ADR 0045
+  company_id    TEXT NOT NULL,                     -- not a foreign key: deleting a lead keeps its charges
+  part          TEXT NOT NULL CHECK (part IN ('researched','reached')),
+  credits_milli BIGINT NOT NULL,                   -- 4,000 researched; 6,000 reached
+  run_id        TEXT                               -- the run whose short write charged it; NULL outside a run
+);
+-- UNIQUE (workspace_id, company_id, part): each part of a lead's flat price is charged once, ever.
+-- Indexes on (workspace_id, created_at) and run_id. Append-only: the app may SELECT and INSERT.
+-- Used = sum(lead_charges.credits_milli) + sum(provider_calls.credits_milli) over the period;
+-- since this migration a call stamps credits_milli = 0 and keeps cost_micro_usd.
+-- Row-level security as for every tenant table; the platform role reads.
+
 CREATE TABLE contact_emails (
   contact_id     TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
   email          TEXT,                             -- NULL after forget

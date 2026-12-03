@@ -217,3 +217,38 @@ def test_the_state_says_why_nothing_is_queued(factory: UnitOfWorkFactory, ws: st
         uow.commit()
     after = service.state()
     assert after.reason == autodiscovery.NOT_YET and after.next_search is not None
+
+
+def test_no_automatic_search_soon_after_a_discovery_run_a_person_started(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    """Production: an automatic run was queued seconds after a customer's first discovery run
+    (which named no campaign), nearly doubling the first day's spend."""
+    campaign(factory, ws)
+    mine = RunService(factory, ws).queue(RunRequest(mode=RunMode.DISCOVERY))  # no campaign named
+    with factory(ws) as uow:
+        uow.runs.cancel(mine.id)  # it ended now
+        uow.commit()
+    clock = Clock()
+    clock.at += timedelta(seconds=7)
+    service = auto(factory, ws, clock)
+    state = service.state()
+    assert state.reason == autodiscovery.RECENT_RUN
+    assert state.next_search is not None and state.next_search > clock.at
+    assert service.queue_due() is None
+    clock.at += timedelta(hours=autodiscovery.AFTER_PERSON_HOURS)
+    assert service.queue_due() is not None
+
+
+def test_an_automatic_run_does_not_count_as_a_persons_run(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    campaign(factory, ws)
+    clock = Clock()
+    service = auto(factory, ws, clock)
+    first = service.queue_due()
+    assert first is not None
+    with factory(ws) as uow:
+        uow.runs.cancel(first)
+        uow.commit()
+    assert service.state().reason == autodiscovery.NOT_YET

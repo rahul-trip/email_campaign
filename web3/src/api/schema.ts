@@ -3707,7 +3707,7 @@ export interface components {
             /** Per Day */
             per_day: number;
             /** Reason */
-            reason: ("off" | "engine_stopped" | "no_campaign" | "no_credits" | "run_in_progress" | "review_full" | "backlog" | "not_yet") | null;
+            reason: ("off" | "engine_stopped" | "no_campaign" | "no_credits" | "run_in_progress" | "recent_run" | "review_full" | "backlog" | "not_yet") | null;
             /** Review Limit */
             review_limit: number;
             /** Waiting For Review */
@@ -4203,6 +4203,21 @@ export interface components {
              * @default
              */
             website?: string;
+        };
+        /**
+         * CreditGroupOut
+         * @description One line of "Where your credits went"; the lines add up to ``credits.used_milli``.
+         */
+        CreditGroupOut: {
+            /** Credits Milli */
+            credits_milli: number;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "reached" | "researched" | "per_call";
+            /** Leads */
+            leads: number;
         };
         /** CreditValueIn */
         CreditValueIn: {
@@ -6327,6 +6342,16 @@ export interface components {
             id: string;
             /** Kind */
             kind: string;
+            /**
+             * Leads Reached
+             * @default 0
+             */
+            leads_reached?: number;
+            /**
+             * Leads Researched
+             * @default 0
+             */
+            leads_researched?: number;
             /** Params */
             params: {
                 [key: string]: unknown;
@@ -6729,6 +6754,11 @@ export interface components {
             active_campaigns: number | null;
             /** Announcement */
             announcement: string;
+            /**
+             * Breakdown
+             * @default []
+             */
+            breakdown?: components["schemas"]["CreditGroupOut"][];
             credits: components["schemas"]["CreditsOut"];
             /** Engine */
             engine: boolean;

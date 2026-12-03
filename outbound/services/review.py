@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from outbound.db.errors import ConcurrencyConflict, NotFound
-from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import AUTO, OPERATOR
 from outbound.domain.copy_lint import LintRules
@@ -28,7 +27,6 @@ from outbound.domain.enums import (
 )
 from outbound.domain.policies import CountryRules
 from outbound.metering.metered import call_scope
-from outbound.metering.quota import credit_left
 from outbound.providers.ports import LlmClient
 from outbound.stages.copy.graph import Revision, revise_email
 from outbound.stages.policy import country_rules
@@ -295,12 +293,7 @@ class ReviewService:
             workspace = uow.workspace()
             sender = dict(workspace.sender_profile) if workspace else {}
             settings = dict(workspace.settings) if workspace else {}
-            left, renews = credit_left(uow, utcnow())
-        if not left:  # checked before the model is asked, so nothing is spent on a refusal
-            raise ReviewError(
-                f"no AI credits are left; they renew on {renews:%d %b}. "
-                "Ask your admin for more in Settings → Plan and usage."
-            )
+        # A lead with a draft has paid its price: asking for changes is included (ADR 0045).
         low = int(settings.get("email_min_words") or 120)
         high = int(settings.get("email_max_words") or 200)
         with call_scope(company_id=message.company_id, contact_id=message.contact_id):

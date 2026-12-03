@@ -31,6 +31,7 @@ from outbound.db.repositories.contacts import (
 from outbound.db.repositories.directory import DirectoryRepository
 from outbound.db.repositories.erasure import ErasureRepository
 from outbound.db.repositories.imports import ImportRepository
+from outbound.db.repositories.lead_charges import LeadChargeRepository
 from outbound.db.repositories.linkedin import LinkedInRepository
 from outbound.db.repositories.messages import InboundRepository, MessageRepository
 from outbound.db.repositories.plans import PlatformSettingsRepository, UsageRepository
@@ -88,6 +89,7 @@ class UnitOfWork:
         self.mailboxes = MailboxRepository(*args)
         self.credentials = CredentialRepository(*args, self._keyring)
         self.usage = UsageRepository(*args)
+        self.lead_charges = LeadChargeRepository(*args)
         self.platform_settings = PlatformSettingsRepository(self.session)
         self.runs = RunRepository(*args)
         self.calls = ProviderCallRepository(*args)

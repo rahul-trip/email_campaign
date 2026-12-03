@@ -2,7 +2,7 @@
 type: reference
 status: draft
 owner: "@rahul-trip"
-last_verified: 2026-11-18 (phase-6/ai-credits)
+last_verified: 2026-12-02 (phase-6/credit-breakdown)
 applies_to: Phase 6d
 ---
 
@@ -22,7 +22,11 @@ Every workspace has one balance of **AI credits** a month. Every third-party ven
 - Decide `AccessLevel` and whether the worker may run for a workspace (`engine_may_run`), unchanged from before.
 - Give the console the reads and writes it needs, with plan definition and the credit rate reserved to superadmins (`Permission.ADMIN_PLANS`).
 
-## How a call becomes AI credits
+## A flat price per lead (since 2026-12-02)
+
+[ADR 0045](../adr/0045-a-flat-price-per-lead.md) replaces per-call charging. A lead pays `domain/credits.py::RESEARCHED_CREDITS` (4) when research finishes with a result and `REACHED_CREDITS` (6) when it first gets an email draft or a LinkedIn message, each part once ever (`lead_charges`, `db/repositories/lead_charges.py::LeadChargeRepository.charge`, unique per workspace, lead and part). Stages declare the part they earn (`StageResult.charges`: research unless `ResearchOutput.ruled_out_by_site`, copy on `copy_ready`, contacts when it wrote LinkedIn drafts) and `runner.py::Runner._apply` charges it in the same transaction as the status change; `services/linkedin.py::LinkedInService.write` charges `reached` when it saves a lead's first LinkedIn message. `Meter.record` stamps `credits_milli = 0` (cost stays). `UsageRepository.credits_used` and `PlanAdminRepository.credits_used` add lead charges to the per-call credits of earlier rows; `UsageRepository.credit_breakdown` splits the period into `CreditGroup` reached, researched and per_call, which add up to it exactly (`GET /api/usage` → `breakdown`). Gating: `domain/credits.py::credits_needed(stage, parts)` gives 4 for research and 6 for contacts, email and copy unless the lead paid that part; `Guards.check` refuses with `RefusalKind.CREDITS` when `Quota.has_credits(need)` is false. Discovery, intake and resume need 4. Rewrites and asking for changes are included and no longer refused for credits. The budget per lead measures cost at the credit rate (`ProviderCallRepository.spent_on_company`).
+
+## How a call became AI credits (before 2026-12-02)
 
 | Call | AI credits (thousandths, rounded up) |
 |---|---|

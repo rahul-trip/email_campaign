@@ -143,9 +143,13 @@ bounces, the Sent sync) goes on. Starting or stopping it is done in the web app
 (`outbound_web_app_only` with `start_or_stop_engine`). If leads are not moving, check this first.
 
 ## AI credits
-Each workspace has a monthly allowance by plan (Free, Starter, Pro) plus grants. Research,
-writing and finding email addresses use credits. When they run out, leads wait (`outbound_get_usage`
-shows what waits and when credits renew) and resume by themselves.
+Each workspace has a monthly allowance by plan (Free, Starter, Pro) plus grants. A lead costs a
+flat price: 10 credits for a lead that reaches an email or LinkedIn message; 4 for a lead that
+was researched but could not be reached; nothing for companies screened out before they become
+leads. Each part is paid once per lead: retries, finding the email again, more people and
+rewrites are included. Searching, setup and drafting the brief are free. When credits run short,
+leads wait (`outbound_get_usage` shows what waits and when credits renew) and resume by
+themselves.
 """
 
 FIELDS = """\
@@ -257,8 +261,11 @@ overview `blockers` (what stops anything reaching anyone, such as no mailbox: sa
 ## Credits (`outbound_get_usage`, briefing → `credits`)
 - `credits`: `used`, `left`, `allowance`, `over_allowance` (whole AI credits; `unlimited` when
   there is no cap), `period`, `renews`, `on_renewal`. `plan`. `plan_limits`: what the plan
-  allows (seats, mailboxes, active campaigns), not how many there are. Approving emails and
-  sending LinkedIn messages cost no credits; research, finding addresses and writing do. `waiting_for_credits`: leads waiting, by step. `waiting_targets`:
+  allows (seats, mailboxes, active campaigns), not how many there are. A lead costs 10 credits
+  once it reaches an email or LinkedIn message, 4 if it was researched but not reached;
+  approving, sending and searching cost nothing. `where_credits_went`: this period's credits
+  by group (leads reached, leads researched but not reached, earlier per-call charges), adding
+  up to `used`. `waiting_for_credits`: leads waiting, by step. `waiting_targets`:
   imported rows waiting to become leads. `usage` is the raw record (thousandths).
 
 ## Briefing (`outbound_get_briefing`)

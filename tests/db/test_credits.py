@@ -1,12 +1,13 @@
-"""AI credits in the pipeline (Phase 6d): every vendor and model call uses them, a lead waits
-where it is when none are left, and an admin's change applies to the next run."""
+"""AI credits in the pipeline (Phase 6d, ADR 0045): a lead pays a flat price, 4 credits when its
+research is done and 6 more when it first gets an email draft or a LinkedIn message, each once;
+calls keep what they cost the platform but use no credits. A lead waits where it is when its
+next part is not affordable, and an admin's change applies to the next run."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-import pytest
 from sqlalchemy import Engine
 
 from outbound.bootstrap import container_for
@@ -14,6 +15,7 @@ from outbound.config import Settings
 from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import (
+    CompanySource,
     CompanyStatus,
     EntityType,
     ImportRowStatus,
@@ -119,62 +121,104 @@ def status_of(
 # ------------------------------------------------------------------ what uses AI credits
 
 
-def test_every_paid_vendor_call_and_every_model_call_uses_ai_credits(
+def charges(factory: UnitOfWorkFactory, ws: str) -> dict[str, set[str]]:
+    """Each lead's paid parts, by domain."""
+    with factory(ws) as uow:
+        return {
+            c.domain: {p.value for p in uow.lead_charges.parts(c.id)}
+            for c in uow.companies.search()[0]
+        }
+
+
+def test_a_lead_pays_four_when_researched_and_six_more_when_it_gets_a_draft(
     engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
 ) -> None:
     ws, pipeline, _world = started(engine, factory, platform)
     add(pipeline, "acme.co.uk")
     pipeline.runner.run_pipeline()
+    assert status_of(factory, ws, "acme.co.uk") == (CompanyStatus.COPY_READY, None)
+    assert charges(factory, ws) == {"acme.co.uk": {"researched", "reached"}}
+    assert used(factory, ws) == 10_000
     with factory(ws) as uow:
         company = uow.companies.search()[0][0]
         calls = uow.calls.for_company(company.id)
-    by_kind = {(c.provider, c.operation): c.credits_milli for c in calls}
-    assert by_kind[("finder", "find")] == 5000  # its dollar price, at a cent a credit
-    model_calls = [c for c in calls if c.provider == "fake-llm"]
-    assert model_calls and all(c.credits_milli == MODEL_CALL for c in model_calls)
-    assert all(c.credits_milli == 0 for c in calls if c.provider == "fake-search")  # unpriced
-    assert used(factory, ws) == sum(c.credits_milli for c in calls)
+    # Calls keep what they cost the platform, but use no credits.
+    assert any(c.cost_micro_usd == FINDER_PRICE for c in calls if c.provider == "finder")
+    assert all(c.credits_milli == 0 for c in calls)
     assert counted(factory, ws) == {"manual": 1, "research": 1, "email": 1, "copy": 1}
 
 
-def test_a_model_with_no_charge_set_uses_no_credits_and_a_new_charge_applies_from_then_on(
-    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
-) -> None:
-    ws, pipeline, _ = started(engine, factory, platform)
-    with platform() as p:
-        current, version = p.settings.get()
-        p.settings.save(replace(current, llm_charges={}), expected_version=version)
-        p.commit()
-    add(pipeline, "first.co.uk")
-    pipeline.runner.run_pipeline()
-    before = used(factory, ws)
-    assert before == 5000  # only the finder
-    with platform() as p:
-        current, version = p.settings.get()
-        charges = {"fake-model": MODEL_CHARGE}
-        p.settings.save(replace(current, llm_charges=charges), expected_version=version)
-        p.commit()
-    assert used(factory, ws) == before  # calls already made keep what they used
-    add(pipeline, "second.co.uk")
-    pipeline.runner.run_pipeline()
-    assert used(factory, ws) > before + 5000
-
-
-def test_research_again_reuses_stored_answers_without_using_credits_for_them(
+def test_each_part_is_paid_once_however_often_the_work_is_done_again(
     engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
 ) -> None:
     ws, pipeline, _ = started(engine, factory, platform)
     add(pipeline, "acme.co.uk")
     pipeline.runner.run_pipeline()
     [queued] = pipeline.review.queue()
-    first = used(factory, ws)
     pipeline.runner.run_pipeline()  # a rerun with nothing due uses nothing
-    assert used(factory, ws) == first
     LeadService(factory, ws).research_again(queued.company.id)
+    pipeline.runner.run_pipeline()  # researched and written again: included
+    assert status_of(factory, ws, "acme.co.uk")[0] is CompanyStatus.COPY_READY
+    assert used(factory, ws) == 10_000
+
+
+def test_a_failed_lead_retried_to_success_pays_only_the_missing_six(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    from outbound.providers.ports import FinderResult, PersonQuery
+
+    ws, pipeline, world = started(engine, factory, platform)
+    finds = world.finder.find
+
+    def nothing(person: PersonQuery, domain: str) -> FinderResult:
+        world.finder.calls += 1
+        return FinderResult(email=None, provider="finder")
+
+    world.finder.find = nothing  # type: ignore[method-assign]
+    add(pipeline, "acme.co.uk")
     pipeline.runner.run_pipeline()
+    state, _ = status_of(factory, ws, "acme.co.uk")
+    assert state is not CompanyStatus.COPY_READY
+    assert charges(factory, ws) == {"acme.co.uk": {"researched"}}
+    assert used(factory, ws) == 4_000
+    world.finder.find = finds  # type: ignore[method-assign]
     with factory(ws) as uow:
-        finder = [c for c in uow.calls.for_company(queued.company.id) if c.provider == "finder"]
-    assert sum(c.credits_milli for c in finder) == 5000  # the address was not paid for twice
+        company = uow.companies.search()[0][0]
+        [contact, *_] = uow.contacts.for_company(company.id)
+    LeadService(factory, ws).retry_email(contact.id)  # "Find email again"
+    pipeline.runner.run_pipeline()
+    assert status_of(factory, ws, "acme.co.uk") == (CompanyStatus.COPY_READY, None)
+    assert used(factory, ws) == 10_000
+
+
+def test_where_credits_went_adds_up_to_used_with_earlier_per_call_charges(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    from outbound.domain.credits import CreditGroup
+    from outbound.domain.enums import CallOutcome, LeadChargePart
+
+    ws, pipeline, _ = started(engine, factory, platform)
+    add(pipeline, "acme.co.uk")
+    pipeline.runner.run_pipeline()  # reached: 10
+    with factory(ws) as uow:
+        other = uow.companies.create(domain="beta.co.uk", source=CompanySource.MANUAL)
+        uow.lead_charges.charge(other.id, LeadChargePart.RESEARCHED)  # researched only: 4
+        uow.calls.record(  # a call from before per-lead pricing, with its own credits
+            provider="finder", operation="find", request_hash="h", outcome=CallOutcome.HIT,
+            cost_micro_usd=25_000, credits_milli=2_500, response=None, latency_ms=None,
+            run_id=None, company_id=None, contact_id=None, detail=None,
+        )  # fmt: skip
+        uow.commit()
+        groups = {
+            g.group: (g.credits_milli, g.leads) for g in uow.usage.credit_breakdown(*window())
+        }
+        total = uow.usage.credits_used(*window())
+    assert groups == {
+        CreditGroup.REACHED: (10_000, 1),
+        CreditGroup.RESEARCHED: (4_000, 1),
+        CreditGroup.PER_CALL: (2_500, 0),
+    }
+    assert sum(c for c, _ in groups.values()) == total == 16_500
 
 
 # ------------------------------------------------------------------ waiting in place
@@ -196,16 +240,33 @@ def test_a_lead_waits_where_it_is_when_no_credits_are_left_and_goes_on_after_a_g
     assert status_of(factory, ws, "acme.co.uk") == (CompanyStatus.COPY_READY, None)
 
 
-def test_a_step_that_started_with_credits_left_finishes_even_past_the_allowance(
+def test_a_lead_waits_before_research_with_three_credits(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    ws, pipeline, world = started(engine, factory, platform)
+    add(pipeline, "acme.co.uk")
+    monthly(platform, ws, 3)  # research needs 4
+    report = pipeline.runner.run_pipeline()
+    assert report.count("research", Outcome.WAITING) == 1
+    assert status_of(factory, ws, "acme.co.uk") == (CompanyStatus.NEW, UsageStep.RESEARCH)
+    assert not world.search.extracted and used(factory, ws) == 0
+
+
+def test_a_researched_lead_waits_before_reaching_without_six_credits(
     engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
 ) -> None:
     ws, pipeline, _ = started(engine, factory, platform)
-    monthly(platform, ws, 1)  # one credit: less than the email step's finder call alone
+    monthly(platform, ws, 9)  # 4 for research, then 5 left: less than the 6 to reach it
     add(pipeline, "acme.co.uk")
     pipeline.runner.run_pipeline()
     _state, waiting_at = status_of(factory, ws, "acme.co.uk")
-    assert waiting_at is not None  # it stopped before a later paid stage
-    assert used(factory, ws) > 1000  # the stage that started was allowed to finish
+    assert waiting_at is UsageStep.EMAIL
+    assert used(factory, ws) == 4_000
+    grant(platform, ws, 1)
+    ResumeService(factory, ws, pipeline.intake).release_all(actor="test")
+    pipeline.runner.run_pipeline()
+    assert status_of(factory, ws, "acme.co.uk") == (CompanyStatus.COPY_READY, None)
+    assert used(factory, ws) == 10_000
 
 
 def test_a_waiting_lead_is_not_picked_up_again_and_the_wait_is_recorded_once(
@@ -331,42 +392,23 @@ def test_discovery_does_not_search_without_ai_credits(
 # ------------------------------------------------------------------ rewrites
 
 
-def test_write_it_again_uses_model_credits_and_is_refused_when_none_are_left(
+def test_writing_again_and_asking_for_changes_are_included_with_no_credits_left(
     engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
 ) -> None:
-    from outbound.services.leads import LeadError
-
-    ws, pipeline, _ = started(engine, factory, platform)
-    add(pipeline, "acme.co.uk")
-    pipeline.runner.run_pipeline()
-    [queued] = pipeline.review.queue()
-    leads = LeadService(factory, ws)
-    leads.change_recipient(queued.company.id, queued.contact.id)
-    before = used(factory, ws)
-    pipeline.runner.run_pipeline()  # it is written again by the model
-    [again] = pipeline.review.queue()
-    assert used(factory, ws) > before
-    monthly(platform, ws, 0)
-    with pytest.raises(LeadError, match="no AI credits are left"):
-        leads.change_recipient(again.company.id, again.contact.id)
-    grant(platform, ws, 1000)
-    leads.change_recipient(again.company.id, again.contact.id)
-
-
-def test_asking_for_changes_is_refused_before_the_model_is_asked_when_none_are_left(
-    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
-) -> None:
-    from outbound.services.review import ReviewError, ReviewService
+    from outbound.services.review import ReviewService
 
     ws, pipeline, world = started(engine, factory, platform)
     add(pipeline, "acme.co.uk")
     pipeline.runner.run_pipeline()
     [queued] = pipeline.review.queue()
     monthly(platform, ws, 0)
-    calls = len(world.llm.calls)
-    with pytest.raises(ReviewError, match="no AI credits are left"):
-        ReviewService(factory, ws, world.llm).revise(queued.message.id, "shorter please")
-    assert len(world.llm.calls) == calls  # no model call
+    before = used(factory, ws)
+    ReviewService(factory, ws, world.llm).revise(queued.message.id, "shorter please")
+    leads = LeadService(factory, ws)
+    leads.change_recipient(queued.company.id, queued.contact.id)
+    pipeline.runner.run_pipeline()  # written again by the model: the lead paid already
+    assert len(pipeline.review.queue()) == 1
+    assert used(factory, ws) == before
 
 
 def test_a_search_that_finds_only_known_companies_says_so_on_the_run(
