@@ -20,6 +20,18 @@ _NO_WORKSPACE = "-"  # a key no workspace has: the read finds nothing
 _MAX_PART = 100
 
 
+def _storable(text: str) -> bool:
+    """False for text a database cannot hold or compare: a NUL byte, or a lone surrogate (which
+    has no UTF-8 form). Decided before any query, so such an address is a plain not-found."""
+    if "\x00" in text:
+        return False
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 class PublicProofPages:
     def __init__(self, platform: PlatformUnitOfWorkFactory, uow_factory: UnitOfWorkFactory) -> None:
         self._platform = platform
@@ -29,6 +41,8 @@ class PublicProofPages:
         """The published page, or None. ``count`` adds one view (a GET); a HEAD request passes
         False and counts nothing."""
         slug, token = slug[:_MAX_PART], token[:_MAX_PART]
+        if not (_storable(slug) and _storable(token)):
+            return None  # text the database refuses (a NUL byte, a lone surrogate) is no address
         with self._platform() as platform:
             workspace = platform.workspaces.by_slug(slug)
         open_to_the_public = (

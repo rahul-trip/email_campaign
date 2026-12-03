@@ -1766,6 +1766,7 @@ export interface paths {
         /**
          * Proof Choices
          * @description The profile's confirmed achievements a person may add as a piece of work, with the limits.
+         *     Only a job seeker's workspace has pages: a seller's company answers "no proof page".
          */
         get: operations["proof_choices_api_companies__company_id__proof_page_choices_get"];
         put?: never;

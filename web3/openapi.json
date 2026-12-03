@@ -17581,7 +17581,7 @@
     },
     "/api/companies/{company_id}/proof-page/choices": {
       "get": {
-        "description": "The profile's confirmed achievements a person may add as a piece of work, with the limits.",
+        "description": "The profile's confirmed achievements a person may add as a piece of work, with the limits.\nOnly a job seeker's workspace has pages: a seller's company answers \"no proof page\".",
         "operationId": "proof_choices_api_companies__company_id__proof_page_choices_get",
         "parameters": [
           {
