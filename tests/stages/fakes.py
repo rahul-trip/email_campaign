@@ -255,6 +255,44 @@ class FakeLlm:
         return self._one(role, user)
 
 
+PROOF_MINIMAL: dict[str, Any] = {
+    "noticed": "Your team is moving dispatch tooling to Python.",
+    "done": [
+        {
+            "title": "A nightly job moved to workers",
+            "text": "Moved a nightly forecast job from one server to a queue of small "
+            "workers, from five hours to forty minutes.",
+            "source": None,
+        }
+    ],
+}
+PROOF_RICH: dict[str, Any] = {
+    "noticed": "Your team is moving dispatch tooling to Python, which is the kind of "
+    "forecasting work I have been moving to queues.",
+    "noticed_sources": [1],
+    "figures": [],
+    "done": [
+        {
+            **PROOF_MINIMAL["done"][0],
+            "match": "Grid forecasting software in Python for utilities",
+            "metric": None,
+            "how": {
+                "problem": "One server ran the whole nightly forecast job.",
+                "did": "Moved it to a queue of small workers.",
+                "tradeoff": "More moving parts to watch.",
+            },
+        }
+    ],
+    "record": None,
+}
+
+
+def proof_page_reply(user: str) -> dict[str, Any]:
+    """A full page for Acme (the company the browser tests open) and a minimal page for any
+    other company: the same writer, so a screen is seen with and without the richer parts."""
+    return PROOF_RICH if "## Company\nAcme\n" in user else PROOF_MINIMAL
+
+
 # What the fake model answers in a job-seeker workspace, by the roles above. The shapes are the
 # seller's (the seeker prompts reuse them); the words are an engineer's.
 SEEKER_REPLIES: dict[str, Any] = {
@@ -298,17 +336,7 @@ SEEKER_REPLIES: dict[str, Any] = {
     "seeker_qualify": {"criteria": [], "why_now": "", "risks": []},
     # The proof page of a job seeker's note (outbound/prompts/proof.py): one observation from the
     # fake site read, one thing done from the profile, no source.
-    "proof_writer": {
-        "noticed": "Your team is moving dispatch tooling to Python.",
-        "done": [
-            {
-                "title": "A nightly job moved to workers",
-                "text": "Moved a nightly forecast job from one server to a queue of small "
-                "workers, from five hours to forty minutes.",
-                "source": None,
-            }
-        ],
-    },
+    "proof_writer": lambda user: proof_page_reply(user),
     "proof_critic": {
         "grounded": True,
         "respectful": True,

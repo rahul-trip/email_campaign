@@ -18,6 +18,7 @@ from outbound.db.repositories.base import ScopedRepository, snapshot
 from outbound.db.types import utcnow
 from outbound.domain.entities import ProofPage
 from outbound.domain.enums import EntityType, ProofPageState
+from outbound.domain.proof_edit import stored_after_rewrite
 from outbound.domain.state_machines import PROOF_PAGE
 
 TOKEN_BYTES = 24  # 32 URL-safe characters
@@ -94,22 +95,40 @@ class ProofPageRepository(ScopedRepository):
         if row.state is ProofPageState.WITHDRAWN:
             self._move(row, ProofPageState.DRAFT, actor)
             row.token, row.withdrawn_at = token, None
-        row.content = content
+        row.content = stored_after_rewrite(row.content, content)  # the person's edits stay
         self._flush()
         return _page(row)
 
     def edit(
-        self, company_id: str, content: dict[str, Any], *, expected_version: int | None, actor: str
+        self,
+        company_id: str,
+        content: dict[str, Any],
+        *,
+        expected_version: int | None,
+        actor: str,
+        parts: tuple[str, ...] = (),
     ) -> ProofPage | None:
-        """The person's edit of a draft page; None when there is no draft."""
+        """The person's edit of a page, in any state: a published page changes on the spot, a
+        withdrawn page stays down. None when there is no page. ``expected_version`` guards two
+        tabs (409)."""
         row = self._find(company_id)
-        if row is None or row.state is not ProofPageState.DRAFT:
+        if row is None:
             return None
         if expected_version is not None:
             self._check_version(row, expected_version)
         row.content = content
         self._flush()
-        self._events.append(EntityType.COMPANY, company_id, "proof_page_edited", actor, {})
+        self._events.append(
+            EntityType.COMPANY,
+            company_id,
+            "proof_page_edited",
+            actor,
+            {
+                "live": row.state is ProofPageState.PUBLISHED,
+                "state": row.state.value,
+                "parts": list(parts),
+            },
+        )
         return _page(row)
 
     def publish(self, company_id: str, *, actor: str) -> bool:

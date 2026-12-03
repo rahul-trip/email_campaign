@@ -23,14 +23,81 @@ from urllib.parse import urlparse
 
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind
+from outbound.domain.proof_grounding import real_host
 from outbound.domain.sender_claims import claim_issues, remove_claims
 
-MAX_NOTICED = 400
+MAX_NOTICED = 240
+LEGACY_NOTICED = 400  # pages written before the limits came down are still read and kept
+LEGACY_TEXT = 300
 MAX_TITLE = 80
-MAX_TEXT = 300
-MAX_DONE = 3
+MAX_TEXT = 200
+MAX_DONE = 3  # what the model writes
+MAX_DONE_EDIT = 4  # what a person may keep
+MAX_MATCH = 90
+MAX_METRIC_VALUE = 6
+MAX_METRIC_LABEL = 110
+MAX_FIGURES = 2
+MAX_FIGURE_VALUE = 6
+MAX_FIGURE_LABEL = 48
+MAX_PROBLEM, MAX_DID, MAX_TRADEOFF = 160, 280, 200
+MAX_TECH = 6
+MAX_TECH_NAME = 24
+MAX_RECORD = 4
+MAX_RECORD_UNIT = 24
+MAX_RECORD_LABEL = 24
+MAX_RECORD_VALUE = 6
+MAX_LOOKING_FOR = 100
+MAX_ROLE = 100
+MAX_OPEN_ROLES = 2  # what code puts on the page, and what a person may keep
+MAX_OPEN_ROLES_EDIT = 2
+MAX_OPEN_ROLE_TITLE = 60
+MAX_ASK = 120
+MAX_LINKS_EDIT = 12
+MAX_LINK_DETAIL = 90
+MAX_NOTICED_SOURCES = 2
+ASK_DEFAULT = "A reply to my email reaches me."
+PARTS = (
+    "noticed",
+    "figures",
+    "done",
+    "shared_tech",
+    "record",
+    "looking_for",
+    "open_roles",
+    "ask",
+    "links",
+    "facts_hidden",
+)
+LIMITS: dict[str, Any] = {
+    "role": MAX_ROLE,
+    "looking_for": MAX_LOOKING_FOR,
+    "noticed": MAX_NOTICED,
+    "noticed_sources": MAX_NOTICED_SOURCES,
+    "figures": {"max": MAX_FIGURES, "value": MAX_FIGURE_VALUE, "label": MAX_FIGURE_LABEL},
+    "done": {
+        "max": MAX_DONE_EDIT,
+        "model_max": MAX_DONE,
+        "title": MAX_TITLE,
+        "text": MAX_TEXT,
+        "match": MAX_MATCH,
+        "metric": {"value": MAX_METRIC_VALUE, "label": MAX_METRIC_LABEL},
+        "how": {"problem": MAX_PROBLEM, "did": MAX_DID, "tradeoff": MAX_TRADEOFF},
+    },
+    "shared_tech": {"max": MAX_TECH, "name": MAX_TECH_NAME},
+    "record": {
+        "unit": MAX_RECORD_UNIT,
+        "items": MAX_RECORD,
+        "label": MAX_RECORD_LABEL,
+        "value": MAX_RECORD_VALUE,
+    },
+    "open_roles": {"max": MAX_OPEN_ROLES_EDIT, "title": MAX_OPEN_ROLE_TITLE},
+    "ask": MAX_ASK,
+    "links": {"max": MAX_LINKS_EDIT, "detail": MAX_LINK_DETAIL},
+}
+SOURCE_KINDS = ("code", "write_up", "none")
 MAX_REPOS_OFFERED = 10
 MAX_URL = 300
+MAX_SOURCE_TEXT = 20_000
 FACT_KEYS = ("years", "github_since", "github_repos", "overlap_hours", "notice_period")
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -42,6 +109,8 @@ _ADDRESS = re.compile(
 # Only a claim about the person or the page: "verified" ("verified by"). Words such as "verify",
 # "verification" and "verifier" describe work, and an engineer may say they built one.
 _VERIFIED = re.compile(r"\bverified\b", re.I)
+# Markdown: a link, bold, code, a heading, a quote or a list marker at the start. Pages are plain.
+_MARKDOWN = re.compile(r"\[[^\]]*\]\([^)]*\)|\*\*|`|^\s*(?:#{1,6}\s|>\s|[-*+]\s)")
 
 
 class ProofPageError(ValueError):
@@ -72,6 +141,8 @@ def plain(value: object, limit: int, what: str, *, required: bool = True, field:
         )
     if _TAG.search(text):
         raise ProofPageError(f"{what} must be plain text, with no markup.", field)
+    if _MARKDOWN.search(text):
+        raise ProofPageError(f"{what} must be plain text, with no markdown.", field)
     if _ADDRESS.search(text):
         raise ProofPageError(f"{what} must not contain a link: the page adds links itself.", field)
     if _VERIFIED.search(text):
@@ -106,10 +177,21 @@ def safe_url(value: object) -> str | None:
     return url
 
 
+_CODE_HOSTS = ("github.com", "gitlab.com", "bitbucket.org", "codeberg.org")
+
+
+def kind_of(link: Link | None) -> str:
+    """``code`` for a repository host, ``write_up`` for any other address, ``none`` for no link."""
+    if link is None:
+        return "none"
+    return "code" if real_host(link.url) in _CODE_HOSTS else "write_up"
+
+
 @dataclass(frozen=True)
 class Link:
     label: str
     url: str
+    detail: str = ""  # one line about what is there, built by code or typed by the person
 
 
 @dataclass(frozen=True)
@@ -125,6 +207,23 @@ class Option:
     detail: str = ""
     repo: bool = False
     cite: bool = True  # an item may name it; the general profile links are only links
+    text: str = ""  # everything read from it, for the checks (never sent whole to a model)
+
+
+@dataclass(frozen=True)
+class Figure:
+    value: str
+    label: str
+
+
+@dataclass(frozen=True)
+class How:
+    problem: str = ""
+    did: str = ""
+    tradeoff: str = ""
+
+    def __bool__(self) -> bool:
+        return bool(self.problem or self.did or self.tradeoff)
 
 
 @dataclass(frozen=True)
@@ -132,12 +231,78 @@ class Done:
     title: str
     text: str
     source: Link | None = None  # chosen by code from the options, never written by a model
+    match: str = ""  # what the company builds that this work relates to
+    metric: Figure | None = None  # a value with the exact scope its source gives it
+    how: How | None = None
+    source_kind: str = "none"  # code (a repository), write_up (a website) or none
+
+
+@dataclass(frozen=True)
+class NoticedSource:
+    url: str
+    host: str
+    date: str = ""
+
+    @property
+    def text(self) -> str:
+        return f"{self.host} · {self.date}" if self.date else self.host
+
+
+@dataclass(frozen=True)
+class RecordItem:
+    label: str
+    value: str
+
+
+@dataclass(frozen=True)
+class Record:
+    """Counts per project exactly as ONE source states them, never added up."""
+
+    unit: str
+    items: tuple[RecordItem, ...]
+    source: Link | None = None
+
+
+@dataclass(frozen=True)
+class OpenRole:
+    title: str
+    url: str
 
 
 @dataclass(frozen=True)
 class Fact:
     key: str
     text: str
+
+
+def _link_json(item: Link | None) -> dict[str, str] | None:
+    if item is None:
+        return None
+    out = {"label": item.label, "url": item.url}
+    if item.detail:
+        out["detail"] = item.detail
+    return out
+
+
+def _link_from(item: Any) -> Link | None:
+    if isinstance(item, Mapping) and (url := safe_url(item.get("url"))):
+        return Link(
+            one_line(item.get("label"), 60) or url,
+            url,
+            one_line(item.get("detail"), MAX_LINK_DETAIL),
+        )
+    return None
+
+
+def _figure_from(item: Any, label_max: int, value_max: int = MAX_FIGURE_VALUE) -> Figure | None:
+    if isinstance(item, Mapping):
+        value, label = (
+            one_line(item.get("value"), value_max),
+            one_line(item.get("label"), label_max),
+        )
+        if value and label:
+            return Figure(value, label)
+    return None
 
 
 @dataclass(frozen=True)
@@ -150,59 +315,151 @@ class ProofPageContent:
     facts: tuple[Fact, ...] = ()
     links: tuple[Link, ...] = ()
     facts_hidden: tuple[str, ...] = field(default=())
+    figures: tuple[Figure, ...] = ()
+    noticed_sources: tuple[NoticedSource, ...] = ()
+    shared_tech: tuple[str, ...] = ()
+    record: Record | None = None
+    looking_for: str = ""
+    open_roles: tuple[OpenRole, ...] = ()
+    ask: str = ""
+    edited: tuple[str, ...] = ()  # the top-level parts the person changed (``PARTS``)
 
     @property
     def shown_facts(self) -> tuple[Fact, ...]:
         return tuple(f for f in self.facts if f.key not in self.facts_hidden)
 
     def to_json(self) -> dict[str, Any]:
-        def link(item: Link | None) -> dict[str, str] | None:
-            return {"label": item.label, "url": item.url} if item else None
+        def done(d: Done) -> dict[str, Any]:
+            return {
+                "title": d.title,
+                "text": d.text,
+                "source": _link_json(d.source),
+                "match": d.match,
+                "metric": {"value": d.metric.value, "label": d.metric.label} if d.metric else None,
+                "how": (
+                    {"problem": d.how.problem, "did": d.how.did, "tradeoff": d.how.tradeoff}
+                    if d.how
+                    else None
+                ),
+                "source_kind": d.source_kind,
+            }
 
         return {
             "person": self.person,
             "headline": self.headline,
             "company": self.company,
             "noticed": self.noticed,
-            "done": [
-                {"title": d.title, "text": d.text, "source": link(d.source)} for d in self.done
-            ],
+            "done": [done(d) for d in self.done],
             "facts": [{"key": f.key, "text": f.text} for f in self.facts],
-            "links": [link(x) for x in self.links],
+            "links": [_link_json(x) for x in self.links],
             "facts_hidden": list(self.facts_hidden),
+            "figures": [{"value": f.value, "label": f.label} for f in self.figures],
+            "noticed_sources": [
+                {"text": n.text, "url": n.url, "host": n.host, "date": n.date or None}
+                for n in self.noticed_sources
+            ],
+            "shared_tech": list(self.shared_tech),
+            "record": (
+                {
+                    "unit": self.record.unit,
+                    "items": [{"label": i.label, "value": i.value} for i in self.record.items],
+                    "source": _link_json(self.record.source),
+                }
+                if self.record
+                else None
+            ),
+            "looking_for": self.looking_for,
+            "open_roles": [{"title": r.title, "url": r.url} for r in self.open_roles],
+            "ask": self.ask,
+            "edited": list(self.edited),
         }
 
     @classmethod
     def from_json(cls, data: Mapping[str, Any]) -> ProofPageContent:
         """Read stored content again. Stored content was validated when written; this reads it
-        defensively all the same, because the public page prints whatever it finds."""
+        defensively all the same, because the public page prints whatever it finds. A page
+        stored before the richer parts existed has none of them and reads as it always did."""
 
-        def link(item: Any) -> Link | None:
-            if isinstance(item, Mapping) and (url := safe_url(item.get("url"))):
-                return Link(one_line(item.get("label"), 60) or url, url)
-            return None
+        def done(d: Mapping[str, Any]) -> Done:
+            source = _link_from(d.get("source"))
+            kind = d.get("source_kind")
+            if kind not in SOURCE_KINDS:  # an old page: say what the link points at
+                kind = kind_of(source)
+            raw_how = d.get("how")
+            how: Mapping[str, Any] = raw_how if isinstance(raw_how, Mapping) else {}
+            how_in = How(
+                one_line(how.get("problem"), MAX_PROBLEM),
+                one_line(how.get("did"), MAX_DID),
+                one_line(how.get("tradeoff"), MAX_TRADEOFF),
+            )
+            return Done(
+                one_line(d.get("title"), MAX_TITLE),
+                one_line(d.get("text"), LEGACY_TEXT),
+                source,
+                one_line(d.get("match"), MAX_MATCH),
+                _figure_from(d.get("metric"), MAX_METRIC_LABEL, MAX_METRIC_VALUE),
+                how_in if how_in else None,
+                str(kind),
+            )
 
+        record_in = data.get("record")
+        record: Record | None = None
+        if isinstance(record_in, Mapping):
+            items = tuple(
+                RecordItem(
+                    one_line(i.get("label"), MAX_RECORD_LABEL),
+                    one_line(i.get("value"), MAX_RECORD_VALUE),
+                )
+                for i in record_in.get("items") or []
+                if isinstance(i, Mapping) and i.get("label") and i.get("value")
+            )[:MAX_RECORD]
+            unit = one_line(record_in.get("unit"), MAX_RECORD_UNIT)
+            if items and unit:
+                record = Record(unit, items, _link_from(record_in.get("source")))
+        noticed_sources: list[NoticedSource] = []
+        for n in data.get("noticed_sources") or []:
+            if isinstance(n, Mapping) and (url := safe_url(n.get("url"))):
+                noticed_sources.append(
+                    NoticedSource(
+                        url,
+                        one_line(n.get("host"), 100) or real_host(url),
+                        one_line(n.get("date"), 20),
+                    )
+                )
+        ask = one_line(data.get("ask"), MAX_ASK)
         return cls(
             person=one_line(data.get("person"), 120),
             headline=one_line(data.get("headline"), 160),
             company=one_line(data.get("company"), 160),
-            noticed=one_line(data.get("noticed"), MAX_NOTICED),
-            done=tuple(
-                Done(
-                    one_line(d.get("title"), MAX_TITLE),
-                    one_line(d.get("text"), MAX_TEXT),
-                    link(d.get("source")),
-                )
-                for d in data.get("done") or []
-                if isinstance(d, Mapping)
-            )[:MAX_DONE],
+            noticed=one_line(data.get("noticed"), LEGACY_NOTICED),
+            done=tuple(done(d) for d in data.get("done") or [] if isinstance(d, Mapping))[
+                :MAX_DONE_EDIT
+            ],
             facts=tuple(
                 Fact(str(f.get("key")), one_line(f.get("text"), 120))
                 for f in data.get("facts") or []
                 if isinstance(f, Mapping) and f.get("key") in FACT_KEYS and f.get("text")
             ),
-            links=tuple(x for x in map(link, data.get("links") or []) if x),
+            links=tuple(x for x in map(_link_from, data.get("links") or []) if x)[:MAX_LINKS_EDIT],
             facts_hidden=tuple(str(k) for k in data.get("facts_hidden") or [] if k in FACT_KEYS),
+            figures=tuple(
+                x
+                for x in (_figure_from(f, MAX_FIGURE_LABEL) for f in data.get("figures") or [])
+                if x
+            )[:MAX_FIGURES],
+            noticed_sources=tuple(noticed_sources)[:MAX_NOTICED_SOURCES],
+            shared_tech=tuple(
+                one_line(t, MAX_TECH_NAME) for t in data.get("shared_tech") or [] if str(t).strip()
+            )[:MAX_TECH],
+            record=record,
+            looking_for=one_line(data.get("looking_for"), MAX_LOOKING_FOR),
+            open_roles=tuple(
+                OpenRole(one_line(r.get("title"), MAX_OPEN_ROLE_TITLE), url)
+                for r in data.get("open_roles") or []
+                if isinstance(r, Mapping) and r.get("title") and (url := safe_url(r.get("url")))
+            )[:MAX_OPEN_ROLES_EDIT],
+            ask=ask,
+            edited=tuple(str(p) for p in data.get("edited") or [] if p in PARTS),
         )
 
 
@@ -237,7 +494,16 @@ def options_from(sources: Sequence[CandidateSource]) -> tuple[Option, ...]:
             label = labels[source.kind]
             if several[source.kind]:
                 label = f"{label} ({url.split('//', 1)[-1].removeprefix('www.')[:60]})"
-            found.append(Option(len(found) + 1, label, url, detail, cite=website and bool(detail)))
+            full = (
+                one_line(source.text, MAX_SOURCE_TEXT)
+                if website
+                else one_line(source.facts.get("bio"), 200)
+                if source.kind is CandidateSourceKind.GITHUB
+                else ""
+            )
+            found.append(
+                Option(len(found) + 1, label, url, detail, cite=website and bool(detail), text=full)
+            )
     repos_left = MAX_REPOS_OFFERED
     for source in sources:
         if source.kind is not CandidateSourceKind.GITHUB or source.error:
@@ -256,7 +522,7 @@ def options_from(sources: Sequence[CandidateSource]) -> tuple[Option, ...]:
                     )
                     if x
                 )
-                found.append(Option(len(found) + 1, name, url, said, repo=True))
+                found.append(Option(len(found) + 1, name, url, said, repo=True, text=said))
                 repos_left -= 1
     return tuple(found)
 
@@ -369,7 +635,8 @@ def build_content(
         Done(
             plain(title, MAX_TITLE, f"Title {n}", field=f"done[{n - 1}].title"),
             plain(without_why(text), MAX_TEXT, f"Text {n}", field=f"done[{n - 1}].text"),
-            link_of(options, source),
+            (link := link_of(options, source)),
+            source_kind=kind_of(link),
         )
         for n, (title, text, source) in enumerate(items, start=1)
     )
@@ -448,15 +715,17 @@ def edited(
     unknown = sorted(set(facts_hidden) - {f.key for f in current.facts})
     if unknown:
         raise ProofPageError(f"Unknown fact(s): {', '.join(unknown)}.", "facts_hidden")
-    return ProofPageContent(
-        person=current.person,
-        headline=current.headline,
-        company=current.company,
-        noticed=plain(noticed, MAX_NOTICED, "What you noticed", field="noticed"),
-        done=tuple(kept),
-        facts=current.facts,
-        links=current.links,
+    kept_done = tuple(
+        replace(current.done[i], title=k.title, text=k.text)
+        for (i, _, _), k in zip(done, kept, strict=True)
+    )
+    limit = LEGACY_NOTICED if noticed.strip() == current.noticed else MAX_NOTICED
+    return replace(
+        current,
+        noticed=plain(noticed, limit, "What you noticed", field="noticed"),
+        done=kept_done,
         facts_hidden=tuple(sorted(set(facts_hidden))),
+        edited=tuple(sorted(set(current.edited) | {"noticed", "done"})),
     )
 
 

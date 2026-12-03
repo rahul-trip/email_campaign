@@ -9,8 +9,10 @@ refused.
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from outbound.db.errors import ConcurrencyConflict, NotFound
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
@@ -36,12 +38,18 @@ from outbound.domain.enums import (
     WorkspaceKind,
 )
 from outbound.domain.policies import CountryRules
-from outbound.domain.proof_page import (
-    ProofPageContent,
-    proof_address,
+from outbound.domain.proof_edit import (
+    Choice,
+    ClaimWarning,
+    apply_edit,
+    choices,
+    stored_after_edit,
+    stored_restored,
 )
 from outbound.domain.proof_page import (
-    edited as edited_content,
+    ProofPageContent,
+    ProofPageError,
+    proof_address,
 )
 from outbound.domain.words import say
 from outbound.metering.metered import call_scope
@@ -422,38 +430,92 @@ class ReviewService:
     def edit_page(
         self,
         message_id: str,
+        edit: Mapping[str, Any],
         *,
-        noticed: str,
-        done: list[tuple[int, str, str]],
-        facts_hidden: list[str],
+        restore: bool = False,
         expected_version: int | None = None,
         actor: str | None = None,
-    ) -> QueueItem:
-        """The person's edit of the page beside a note waiting for review. Words only: its links
-        and facts are built by code, and the person may leave facts out."""
+    ) -> tuple[QueueItem, list[ClaimWarning]]:
+        """The person's edit of the page beside a note waiting for review (see
+        ``edit_company_page``). 409 once the note is decided."""
         actor = actor or self._actor
         with self._uow(self._workspace_id) as uow:
             message = self._pending(uow, message_id)
-            page = uow.proof_pages.get(message.company_id)
-            if page is None or page.state is not ProofPageState.DRAFT:
+            if uow.proof_pages.get(message.company_id) is None:
                 raise ReviewError("this note has no page waiting to be edited")
-            content = edited_content(  # ProofPageError (422) names what to change
-                ProofPageContent.from_json(page.content),
-                noticed=noticed,
-                done=done,
-                facts_hidden=facts_hidden,
+            warnings = self._edit_page(
+                uow, message.company_id, edit, restore, expected_version, actor
             )
-            saved = uow.proof_pages.edit(
-                message.company_id,
-                content.to_json(),
-                expected_version=expected_version,
-                actor=actor,
-            )
-            if saved is None:
-                raise ReviewError("this note has no page waiting to be edited")
             item = self._item(uow, message)
             uow.commit()
-            return item
+            return item, warnings
+
+    def edit_company_page(
+        self,
+        company_id: str,
+        edit: Mapping[str, Any],
+        *,
+        restore: bool = False,
+        expected_version: int | None = None,
+        actor: str | None = None,
+    ) -> tuple[ProofPage, str | None, list[ClaimWarning]]:
+        """The person's edit of one company's page, in any state: a published page changes at
+        once, a withdrawn page is edited but stays down. Only this company's page changes; nothing
+        goes back to the profile. ``edit`` holds the parts to replace (``domain.proof_edit``);
+        ``restore`` brings the engine's version back instead."""
+        actor = actor or self._actor
+        with self._uow(self._workspace_id) as uow:
+            uow.companies.get(company_id)  # NotFound for another workspace's lead
+            if uow.proof_pages.get(company_id) is None:
+                raise NotFound(f"no proof page for company {company_id}")
+            warnings = self._edit_page(uow, company_id, edit, restore, expected_version, actor)
+            page = uow.proof_pages.get(company_id)
+            if page is None:
+                raise ReviewError("this company has no page")
+            address = self._address(self._slug(uow), page)
+            uow.commit()
+            return page, address, warnings
+
+    def _edit_page(
+        self,
+        uow: UnitOfWork,
+        company_id: str,
+        edit: Mapping[str, Any],
+        restore: bool,
+        expected_version: int | None,
+        actor: str,
+    ) -> list[ClaimWarning]:
+        page = uow.proof_pages.get(company_id)
+        if page is None:
+            raise ReviewError("this note has no page waiting to be edited")
+        if restore:
+            stored = stored_restored(page.content)
+            if stored is None:
+                raise ProofPageError("There is no earlier version to go back to.", "restore")
+            warnings: list[ClaimWarning] = []
+            parts: tuple[str, ...] = ("restored",)
+        else:
+            workspace = uow.workspace()
+            profile = dict(workspace.sender_profile) if workspace else {}
+            current = ProofPageContent.from_json(page.content)
+            content, warnings = apply_edit(current, edit, profile)  # ProofPageError: 422
+            parts = tuple(p for p in content.edited if p not in current.edited) or content.edited
+            stored = stored_after_edit(page.content, content)
+        if (
+            uow.proof_pages.edit(
+                company_id, stored, expected_version=expected_version, actor=actor, parts=parts
+            )
+            is None
+        ):
+            raise ReviewError("this note has no page waiting to be edited")
+        return warnings
+
+    def proof_choices(self, company_id: str) -> list[Choice]:
+        """The profile's confirmed achievements a person may add to this company's page."""
+        with self._uow(self._workspace_id) as uow:
+            uow.companies.get(company_id)
+            workspace = uow.workspace()
+            return choices(dict(workspace.sender_profile) if workspace else {})
 
     def proof_page(self, company_id: str) -> tuple[ProofPage | None, str | None]:
         """A company's page and its address (None without a page, or without https)."""

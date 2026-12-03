@@ -624,17 +624,56 @@ class SkipOut(Out):
 class ProofLinkOut(Out):
     label: str
     url: str
+    detail: str = ""
+
+
+class ProofFigureOut(Out):
+    value: str
+    label: str
+
+
+class ProofHowOut(Out):
+    problem: str = ""
+    did: str = ""
+    tradeoff: str = ""
 
 
 class ProofDoneOut(Out):
     title: str
     text: str
-    source: ProofLinkOut | None = None  # chosen by code, never typed
+    source: ProofLinkOut | None = None  # chosen by code, or an address the person typed
+    match: str = ""
+    metric: ProofFigureOut | None = None
+    how: ProofHowOut | None = None
+    source_kind: Literal["code", "write_up", "none"] = "none"
 
 
 class ProofFactOut(Out):
     key: str
     text: str
+
+
+class ProofNoticedSourceOut(Out):
+    text: str  # host plus date
+    url: str
+    host: str
+    date: str | None = None
+
+
+class ProofRecordItemOut(Out):
+    label: str
+    value: str
+
+
+class ProofRecordOut(Out):
+    unit: str
+    items: list[ProofRecordItemOut]
+    source: ProofLinkOut | None = None
+
+
+class ProofOpenRoleOut(Out):
+    title: str
+    url: str
 
 
 class ProofContentOut(Out):
@@ -644,13 +683,29 @@ class ProofContentOut(Out):
     noticed: str
     done: list[ProofDoneOut]
     facts: list[ProofFactOut]  # built by code from the profile and GitHub
-    links: list[ProofLinkOut]  # built by code from the person's own sources
+    links: list[ProofLinkOut]  # code-built, or typed by the person
     facts_hidden: list[str]  # fact keys the person left out
+    figures: list[ProofFigureOut] = []
+    noticed_sources: list[ProofNoticedSourceOut] = []
+    shared_tech: list[str] = []
+    record: ProofRecordOut | None = None
+    looking_for: str = ""
+    open_roles: list[ProofOpenRoleOut] = []
+    ask: str = ""
+    edited: list[str] = []  # the top-level parts the person changed; a rewrite keeps them
+
+
+class ProofWarningOut(Out):
+    field: str
+    text: str
 
 
 class ProofPageOut(Out):
     """A job seeker's public page for a company. ``address`` is where it is (or will be) public;
-    it is empty when the app has no https address, and then the note has no link."""
+    it is empty when the app has no https address, and then the note has no link. ``live`` is true
+    while the page is published: an edit then changes the public page at once. ``warnings`` is
+    filled only in the answer to an edit. ``limits`` is the one place the edit form reads its
+    limits from; ``can_restore`` says the engine's version is stored beside the edited one."""
 
     state: Literal["draft", "published", "withdrawn"]
     content: ProofContentOut
@@ -659,19 +714,93 @@ class ProofPageOut(Out):
     published_at: datetime | None = None
     withdrawn_at: datetime | None = None
     row_version: int
+    live: bool = False
+    can_restore: bool = False
+    warnings: list[ProofWarningOut] = []
+    limits: dict[str, Any] = {}
+
+
+class ProofFigureIn(In):
+    value: str = Field(max_length=100)
+    label: str = Field(max_length=500)
+
+
+class ProofHowIn(In):
+    problem: str = Field(default="", max_length=1000)
+    did: str = Field(default="", max_length=1000)
+    tradeoff: str = Field(default="", max_length=1000)
+
+
+class ProofLinkIn(In):
+    label: str = Field(default="", max_length=200)
+    url: str = Field(max_length=1000)
+    detail: str | None = Field(default=None, max_length=500)
 
 
 class ProofDoneEdit(In):
-    index: int = Field(ge=0, le=2)  # which item of the current page this is
-    title: str = Field(max_length=200)
-    text: str = Field(max_length=1000)
+    """One piece of work in an edit. ``index`` names an item of the current page (its metric, how
+    and source are kept unless given); without it the item is new: ``achievement`` (a number from
+    the choices) fills the title and text, or both are written by hand. ``source`` null removes
+    the link; a new one is an https address the person types."""
+
+    index: int | None = Field(default=None, ge=0, le=3)
+    achievement: int | None = Field(default=None, ge=0)
+    title: str | None = Field(default=None, max_length=500)
+    text: str | None = Field(default=None, max_length=1500)
+    match: str | None = Field(default=None, max_length=500)
+    metric: ProofFigureIn | None = None
+    how: ProofHowIn | None = None
+    source: ProofLinkIn | None = None
+
+
+class ProofRoleIn(In):
+    title: str = Field(max_length=500)
+    url: str = Field(max_length=1000)
+
+
+class ProofRecordItemIn(In):
+    label: str = Field(max_length=500)
+    value: str = Field(max_length=100)
+
+
+class ProofRecordIn(In):
+    unit: str = Field(max_length=500)
+    items: list[ProofRecordItemIn] = Field(max_length=10)
+    source: ProofLinkIn | None = None
 
 
 class ProofPageEditIn(In):
-    noticed: str = Field(max_length=2000)
-    done: list[ProofDoneEdit] = Field(min_length=1, max_length=3)
-    facts_hidden: list[str] = Field(default_factory=list, max_length=10)
+    """Replace the parts that are present; a part that is absent stays. A list is replaced as a
+    whole, in the order given (that is how items are removed, reordered and added); null or an
+    empty list empties an optional part. Always allowed: ``restore`` alone brings the engine's
+    version back. ``row_version`` makes a second tab's edit fail with 409."""
+
+    noticed: str | None = Field(default=None, max_length=2000)
+    looking_for: str | None = Field(default=None, max_length=500)
+    ask: str | None = Field(default=None, max_length=500)
+    done: list[ProofDoneEdit] | None = Field(default=None, max_length=8)
+    figures: list[ProofFigureIn] | None = Field(default=None, max_length=6)
+    shared_tech: list[str] | None = Field(default=None, max_length=12)
+    record: ProofRecordIn | None = None
+    open_roles: list[ProofRoleIn] | None = Field(default=None, max_length=6)
+    links: list[ProofLinkIn] | None = Field(default=None, max_length=30)
+    facts_hidden: list[str] | None = Field(default=None, max_length=10)
+    restore: bool = False
     row_version: int | None = None
+
+
+class ProofAchievementOut(Out):
+    n: int
+    title: str
+    text: str
+
+
+class ProofChoicesOut(Out):
+    """What a person may add to this company's page: the profile's confirmed achievements, cut to
+    the page's limits, and the limits themselves."""
+
+    achievements: list[ProofAchievementOut]
+    limits: dict[str, Any]
 
 
 class BestRoleOut(Out):

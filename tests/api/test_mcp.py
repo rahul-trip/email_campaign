@@ -563,6 +563,7 @@ NO_TOOL = {
     "/api/settings/sender-profile/template": "an empty form to fill in, not workspace data",
     "/api/mailboxes/options": "the choices for connecting a mailbox, which happens in the web app",
     "/api/candidate/sources": "a job seeker's own résumé and links, added during onboarding",
+    "/api/companies/{company_id}/proof-page/choices": "the edit form's choices, in the web app",
 }
 
 

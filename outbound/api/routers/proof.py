@@ -7,25 +7,45 @@ who may write reviews, and permanent: the page's address answers 404 from then o
 
 from __future__ import annotations
 
-from typing import Annotated
+from collections.abc import Sequence
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 
 from outbound.api.deps import Services, require, services
 from outbound.api.errors import ApiError
-from outbound.api.schemas import ProofContentOut, ProofPageOut
+from outbound.api.schemas import (
+    ProofAchievementOut,
+    ProofChoicesOut,
+    ProofContentOut,
+    ProofPageEditIn,
+    ProofPageOut,
+    ProofWarningOut,
+)
 from outbound.domain.entities import ProofPage
 from outbound.domain.permissions import Permission as P
-from outbound.domain.proof_page import ProofPageContent
+from outbound.domain.proof_edit import ClaimWarning
+from outbound.domain.proof_page import LIMITS, ProofPageContent
 from outbound.domain.words import say
 
 router = APIRouter(prefix="/api/companies", tags=["proof pages"])
 
 
-def page_out(page: ProofPage | None, address: str | None) -> ProofPageOut | None:
+def edit_of(body: ProofPageEditIn) -> dict[str, Any]:
+    """The parts the request names (and only those), as plain data for ``apply_edit``."""
+    return body.model_dump(exclude_unset=True, exclude={"restore", "row_version"})
+
+
+def page_out(
+    page: ProofPage | None, address: str | None, warnings: Sequence[ClaimWarning] = ()
+) -> ProofPageOut | None:
     if page is None:
         return None
     return ProofPageOut(
+        live=page.state.value == "published",
+        can_restore=isinstance(page.content.get("generated"), dict),
+        warnings=[ProofWarningOut(field=w.field, text=w.text) for w in warnings],
+        limits=LIMITS,
         state=page.state.value,
         content=ProofContentOut.model_validate(ProofPageContent.from_json(page.content).to_json()),
         address=address,
@@ -77,3 +97,39 @@ def withdraw_page(company_id: str, svc: Annotated[Services, Depends(services)]) 
             ),
         )
     return found
+
+
+@router.put(
+    "/{company_id}/proof-page",
+    response_model=ProofPageOut,
+    dependencies=[Depends(require(P.REVIEW_WRITE))],
+)
+def edit_company_page(
+    company_id: str, body: ProofPageEditIn, svc: Annotated[Services, Depends(services)]
+) -> ProofPageOut:
+    """Edit this company's page in any state. The parts named in the body are replaced; the
+    person's words win over a rewrite. A published page changes at once (``live``); a withdrawn
+    page is edited but stays down. 409 when ``row_version`` is stale, 422 names the field."""
+    page, address, warnings = svc.review.edit_company_page(
+        company_id, edit_of(body), restore=body.restore, expected_version=body.row_version
+    )
+    found = page_out(page, address, warnings)
+    if found is None:  # edit_company_page refuses a company with no page first
+        raise ApiError(404, "not_found", "This company has no proof page.")
+    return found
+
+
+@router.get(
+    "/{company_id}/proof-page/choices",
+    response_model=ProofChoicesOut,
+    dependencies=[Depends(require(P.REVIEW_READ))],
+)
+def proof_choices(company_id: str, svc: Annotated[Services, Depends(services)]) -> ProofChoicesOut:
+    """The profile's confirmed achievements a person may add as a piece of work, with the limits."""
+    return ProofChoicesOut(
+        achievements=[
+            ProofAchievementOut(n=c.n, title=c.title, text=c.text)
+            for c in svc.review.proof_choices(company_id)
+        ],
+        limits=LIMITS,
+    )

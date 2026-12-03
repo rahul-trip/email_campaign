@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from outbound.api.deps import Services, require, services
-from outbound.api.routers.proof import page_out
+from outbound.api.routers.proof import edit_of, page_out
 from outbound.api.schemas import (
     ApproveIn,
     CompanyOut,
@@ -14,6 +14,7 @@ from outbound.api.schemas import (
     HistoryOut,
     MessageOut,
     ProofPageEditIn,
+    ProofWarningOut,
     RejectIn,
     ReviewDetailOut,
     ReviewItemOut,
@@ -149,13 +150,13 @@ def reject(
 def edit_page(
     message_id: str, body: ProofPageEditIn, svc: Annotated[Services, Depends(services)]
 ) -> ReviewItemOut:
-    """Edit the proof page beside a note that waits for review. Only the words: its links and
-    facts are built by the engine, and facts may be left out. 409 once the note is decided."""
-    item = svc.review.edit_page(
-        message_id,
-        noticed=body.noticed,
-        done=[(d.index, d.title, d.text) for d in body.done],
-        facts_hidden=body.facts_hidden,
-        expected_version=body.row_version,
+    """Edit the proof page beside a note that waits for review (the same edit as
+    ``PUT /api/companies/{id}/proof-page``). 409 once the note is decided; ``proof_page.warnings``
+    names statements about the person that the profile does not give."""
+    item, warnings = svc.review.edit_page(
+        message_id, edit_of(body), restore=body.restore, expected_version=body.row_version
     )
-    return _item(item)
+    out = _item(item)
+    if out.proof_page is not None:
+        out.proof_page.warnings = [ProofWarningOut(field=w.field, text=w.text) for w in warnings]
+    return out

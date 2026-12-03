@@ -8056,8 +8056,59 @@
         "title": "PromoteIn",
         "type": "object"
       },
+      "ProofAchievementOut": {
+        "properties": {
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "n",
+          "title",
+          "text"
+        ],
+        "title": "ProofAchievementOut",
+        "type": "object"
+      },
+      "ProofChoicesOut": {
+        "description": "What a person may add to this company's page: the profile's confirmed achievements, cut to\nthe page's limits, and the limits themselves.",
+        "properties": {
+          "achievements": {
+            "items": {
+              "$ref": "#/components/schemas/ProofAchievementOut"
+            },
+            "title": "Achievements",
+            "type": "array"
+          },
+          "limits": {
+            "additionalProperties": true,
+            "title": "Limits",
+            "type": "object"
+          }
+        },
+        "required": [
+          "achievements",
+          "limits"
+        ],
+        "title": "ProofChoicesOut",
+        "type": "object"
+      },
       "ProofContentOut": {
         "properties": {
+          "ask": {
+            "default": "",
+            "title": "Ask",
+            "type": "string"
+          },
           "company": {
             "title": "Company",
             "type": "string"
@@ -8067,6 +8118,14 @@
               "$ref": "#/components/schemas/ProofDoneOut"
             },
             "title": "Done",
+            "type": "array"
+          },
+          "edited": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Edited",
             "type": "array"
           },
           "facts": {
@@ -8083,6 +8142,14 @@
             "title": "Facts Hidden",
             "type": "array"
           },
+          "figures": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProofFigureOut"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
           "headline": {
             "title": "Headline",
             "type": "string"
@@ -8094,13 +8161,52 @@
             "title": "Links",
             "type": "array"
           },
+          "looking_for": {
+            "default": "",
+            "title": "Looking For",
+            "type": "string"
+          },
           "noticed": {
             "title": "Noticed",
             "type": "string"
           },
+          "noticed_sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProofNoticedSourceOut"
+            },
+            "title": "Noticed Sources",
+            "type": "array"
+          },
+          "open_roles": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProofOpenRoleOut"
+            },
+            "title": "Open Roles",
+            "type": "array"
+          },
           "person": {
             "title": "Person",
             "type": "string"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofRecordOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shared_tech": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Shared Tech",
+            "type": "array"
           }
         },
         "required": [
@@ -8118,34 +8224,130 @@
       },
       "ProofDoneEdit": {
         "additionalProperties": false,
+        "description": "One piece of work in an edit. ``index`` names an item of the current page (its metric, how\nand source are kept unless given); without it the item is new: ``achievement`` (a number from\nthe choices) fills the title and text, or both are written by hand. ``source`` null removes\nthe link; a new one is an https address the person types.",
         "properties": {
+          "achievement": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Achievement"
+          },
+          "how": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofHowIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "index": {
-            "maximum": 2.0,
-            "minimum": 0.0,
-            "title": "Index",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofFigureIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofLinkIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "text": {
-            "maxLength": 1000,
-            "title": "Text",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 1500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
           },
           "title": {
-            "maxLength": 200,
-            "title": "Title",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
-        "required": [
-          "index",
-          "title",
-          "text"
-        ],
         "title": "ProofDoneEdit",
         "type": "object"
       },
       "ProofDoneOut": {
         "properties": {
+          "how": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofHowOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "match": {
+            "default": "",
+            "title": "Match",
+            "type": "string"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofFigureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source": {
             "anyOf": [
               {
@@ -8155,6 +8357,16 @@
                 "type": "null"
               }
             ]
+          },
+          "source_kind": {
+            "default": "none",
+            "enum": [
+              "code",
+              "write_up",
+              "none"
+            ],
+            "title": "Source Kind",
+            "type": "string"
           },
           "text": {
             "title": "Text",
@@ -8190,8 +8402,131 @@
         "title": "ProofFactOut",
         "type": "object"
       },
+      "ProofFigureIn": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "maxLength": 500,
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 100,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "ProofFigureIn",
+        "type": "object"
+      },
+      "ProofFigureOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "ProofFigureOut",
+        "type": "object"
+      },
+      "ProofHowIn": {
+        "additionalProperties": false,
+        "properties": {
+          "did": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Did",
+            "type": "string"
+          },
+          "problem": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Problem",
+            "type": "string"
+          },
+          "tradeoff": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Tradeoff",
+            "type": "string"
+          }
+        },
+        "title": "ProofHowIn",
+        "type": "object"
+      },
+      "ProofHowOut": {
+        "properties": {
+          "did": {
+            "default": "",
+            "title": "Did",
+            "type": "string"
+          },
+          "problem": {
+            "default": "",
+            "title": "Problem",
+            "type": "string"
+          },
+          "tradeoff": {
+            "default": "",
+            "title": "Tradeoff",
+            "type": "string"
+          }
+        },
+        "title": "ProofHowOut",
+        "type": "object"
+      },
+      "ProofLinkIn": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 1000,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "ProofLinkIn",
+        "type": "object"
+      },
       "ProofLinkOut": {
         "properties": {
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -8208,31 +8543,188 @@
         "title": "ProofLinkOut",
         "type": "object"
       },
+      "ProofNoticedSourceOut": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "url",
+          "host"
+        ],
+        "title": "ProofNoticedSourceOut",
+        "type": "object"
+      },
+      "ProofOpenRoleOut": {
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url"
+        ],
+        "title": "ProofOpenRoleOut",
+        "type": "object"
+      },
       "ProofPageEditIn": {
         "additionalProperties": false,
+        "description": "Replace the parts that are present; a part that is absent stays. A list is replaced as a\nwhole, in the order given (that is how items are removed, reordered and added); null or an\nempty list empties an optional part. Always allowed: ``restore`` alone brings the engine's\nversion back. ``row_version`` makes a second tab's edit fail with 409.",
         "properties": {
+          "ask": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask"
+          },
           "done": {
-            "items": {
-              "$ref": "#/components/schemas/ProofDoneEdit"
-            },
-            "maxItems": 3,
-            "minItems": 1,
-            "title": "Done",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProofDoneEdit"
+                },
+                "maxItems": 8,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done"
           },
           "facts_hidden": {
-            "items": {
-              "maxLength": 10000,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "title": "Facts Hidden",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 10000,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facts Hidden"
+          },
+          "figures": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProofFigureIn"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Figures"
+          },
+          "links": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProofLinkIn"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Links"
+          },
+          "looking_for": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Looking For"
           },
           "noticed": {
-            "maxLength": 2000,
-            "title": "Noticed",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noticed"
+          },
+          "open_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProofRoleIn"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Roles"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofRecordIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restore": {
+            "default": false,
+            "title": "Restore",
+            "type": "boolean"
           },
           "row_version": {
             "anyOf": [
@@ -8244,17 +8736,29 @@
               }
             ],
             "title": "Row Version"
+          },
+          "shared_tech": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 10000,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared Tech"
           }
         },
-        "required": [
-          "noticed",
-          "done"
-        ],
         "title": "ProofPageEditIn",
         "type": "object"
       },
       "ProofPageOut": {
-        "description": "A job seeker's public page for a company. ``address`` is where it is (or will be) public;\nit is empty when the app has no https address, and then the note has no link.",
+        "description": "A job seeker's public page for a company. ``address`` is where it is (or will be) public;\nit is empty when the app has no https address, and then the note has no link. ``live`` is true\nwhile the page is published: an edit then changes the public page at once. ``warnings`` is\nfilled only in the answer to an edit. ``limits`` is the one place the edit form reads its\nlimits from; ``can_restore`` says the engine's version is stored beside the edited one.",
         "properties": {
           "address": {
             "anyOf": [
@@ -8267,8 +8771,24 @@
             ],
             "title": "Address"
           },
+          "can_restore": {
+            "default": false,
+            "title": "Can Restore",
+            "type": "boolean"
+          },
           "content": {
             "$ref": "#/components/schemas/ProofContentOut"
+          },
+          "limits": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Limits",
+            "type": "object"
+          },
+          "live": {
+            "default": false,
+            "title": "Live",
+            "type": "boolean"
           },
           "published_at": {
             "anyOf": [
@@ -8300,6 +8820,14 @@
             "title": "Views",
             "type": "integer"
           },
+          "warnings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProofWarningOut"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
           "withdrawn_at": {
             "anyOf": [
               {
@@ -8319,6 +8847,149 @@
           "row_version"
         ],
         "title": "ProofPageOut",
+        "type": "object"
+      },
+      "ProofRecordIn": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProofRecordItemIn"
+            },
+            "maxItems": 10,
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofLinkIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "maxLength": 500,
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "items"
+        ],
+        "title": "ProofRecordIn",
+        "type": "object"
+      },
+      "ProofRecordItemIn": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "maxLength": 500,
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 100,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "ProofRecordItemIn",
+        "type": "object"
+      },
+      "ProofRecordItemOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "ProofRecordItemOut",
+        "type": "object"
+      },
+      "ProofRecordOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProofRecordItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "items"
+        ],
+        "title": "ProofRecordOut",
+        "type": "object"
+      },
+      "ProofRoleIn": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 500,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 1000,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url"
+        ],
+        "title": "ProofRoleIn",
+        "type": "object"
+      },
+      "ProofWarningOut": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "text"
+        ],
+        "title": "ProofWarningOut",
         "type": "object"
       },
       "Provenance": {
@@ -16855,6 +17526,100 @@
         "tags": [
           "proof pages"
         ]
+      },
+      "put": {
+        "description": "Edit this company's page in any state. The parts named in the body are replaced; the\nperson's words win over a rewrite. A published page changes at once (``live``); a withdrawn\npage is edited but stays down. 409 when ``row_version`` is stale, 422 names the field.",
+        "operationId": "edit_company_page_api_companies__company_id__proof_page_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProofPageEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Company Page",
+        "tags": [
+          "proof pages"
+        ]
+      }
+    },
+    "/api/companies/{company_id}/proof-page/choices": {
+      "get": {
+        "description": "The profile's confirmed achievements a person may add as a piece of work, with the limits.",
+        "operationId": "proof_choices_api_companies__company_id__proof_page_choices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofChoicesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Proof Choices",
+        "tags": [
+          "proof pages"
+        ]
       }
     },
     "/api/companies/{company_id}/proof-page/withdraw": {
@@ -19612,7 +20377,7 @@
     },
     "/api/review/{message_id}/page": {
       "put": {
-        "description": "Edit the proof page beside a note that waits for review. Only the words: its links and\nfacts are built by the engine, and facts may be left out. 409 once the note is decided.",
+        "description": "Edit the proof page beside a note that waits for review (the same edit as\n``PUT /api/companies/{id}/proof-page``). 409 once the note is decided; ``proof_page.warnings``\nnames statements about the person that the profile does not give.",
         "operationId": "edit_page_api_review__message_id__page_put",
         "parameters": [
           {

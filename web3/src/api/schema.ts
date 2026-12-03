@@ -1742,6 +1742,32 @@ export interface paths {
         };
         /** Read Page */
         get: operations["read_page_api_companies__company_id__proof_page_get"];
+        /**
+         * Edit Company Page
+         * @description Edit this company's page in any state. The parts named in the body are replaced; the
+         *     person's words win over a rewrite. A published page changes at once (``live``); a withdrawn
+         *     page is edited but stays down. 409 when ``row_version`` is stale, 422 names the field.
+         */
+        put: operations["edit_company_page_api_companies__company_id__proof_page_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{company_id}/proof-page/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proof Choices
+         * @description The profile's confirmed achievements a person may add as a piece of work, with the limits.
+         */
+        get: operations["proof_choices_api_companies__company_id__proof_page_choices_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2901,8 +2927,9 @@ export interface paths {
         get?: never;
         /**
          * Edit Page
-         * @description Edit the proof page beside a note that waits for review. Only the words: its links and
-         *     facts are built by the engine, and facts may be left out. 409 once the note is decided.
+         * @description Edit the proof page beside a note that waits for review (the same edit as
+         *     ``PUT /api/companies/{id}/proof-page``). 409 once the note is decided; ``proof_page.warnings``
+         *     names statements about the person that the profile does not give.
          */
         put: operations["edit_page_api_review__message_id__page_put"];
         post?: never;
@@ -6334,37 +6361,121 @@ export interface components {
             /** Domain */
             domain?: string | null;
         };
-        /** ProofContentOut */
-        ProofContentOut: {
-            /** Company */
-            company: string;
-            /** Done */
-            done: components["schemas"]["ProofDoneOut"][];
-            /** Facts */
-            facts: components["schemas"]["ProofFactOut"][];
-            /** Facts Hidden */
-            facts_hidden: string[];
-            /** Headline */
-            headline: string;
-            /** Links */
-            links: components["schemas"]["ProofLinkOut"][];
-            /** Noticed */
-            noticed: string;
-            /** Person */
-            person: string;
-        };
-        /** ProofDoneEdit */
-        ProofDoneEdit: {
-            /** Index */
-            index: number;
+        /** ProofAchievementOut */
+        ProofAchievementOut: {
+            /** N */
+            n: number;
             /** Text */
             text: string;
             /** Title */
             title: string;
         };
+        /**
+         * ProofChoicesOut
+         * @description What a person may add to this company's page: the profile's confirmed achievements, cut to
+         *     the page's limits, and the limits themselves.
+         */
+        ProofChoicesOut: {
+            /** Achievements */
+            achievements: components["schemas"]["ProofAchievementOut"][];
+            /** Limits */
+            limits: {
+                [key: string]: unknown;
+            };
+        };
+        /** ProofContentOut */
+        ProofContentOut: {
+            /**
+             * Ask
+             * @default
+             */
+            ask?: string;
+            /** Company */
+            company: string;
+            /** Done */
+            done: components["schemas"]["ProofDoneOut"][];
+            /**
+             * Edited
+             * @default []
+             */
+            edited?: string[];
+            /** Facts */
+            facts: components["schemas"]["ProofFactOut"][];
+            /** Facts Hidden */
+            facts_hidden: string[];
+            /**
+             * Figures
+             * @default []
+             */
+            figures?: components["schemas"]["ProofFigureOut"][];
+            /** Headline */
+            headline: string;
+            /** Links */
+            links: components["schemas"]["ProofLinkOut"][];
+            /**
+             * Looking For
+             * @default
+             */
+            looking_for?: string;
+            /** Noticed */
+            noticed: string;
+            /**
+             * Noticed Sources
+             * @default []
+             */
+            noticed_sources?: components["schemas"]["ProofNoticedSourceOut"][];
+            /**
+             * Open Roles
+             * @default []
+             */
+            open_roles?: components["schemas"]["ProofOpenRoleOut"][];
+            /** Person */
+            person: string;
+            record?: components["schemas"]["ProofRecordOut"] | null;
+            /**
+             * Shared Tech
+             * @default []
+             */
+            shared_tech?: string[];
+        };
+        /**
+         * ProofDoneEdit
+         * @description One piece of work in an edit. ``index`` names an item of the current page (its metric, how
+         *     and source are kept unless given); without it the item is new: ``achievement`` (a number from
+         *     the choices) fills the title and text, or both are written by hand. ``source`` null removes
+         *     the link; a new one is an https address the person types.
+         */
+        ProofDoneEdit: {
+            /** Achievement */
+            achievement?: number | null;
+            how?: components["schemas"]["ProofHowIn"] | null;
+            /** Index */
+            index?: number | null;
+            /** Match */
+            match?: string | null;
+            metric?: components["schemas"]["ProofFigureIn"] | null;
+            source?: components["schemas"]["ProofLinkIn"] | null;
+            /** Text */
+            text?: string | null;
+            /** Title */
+            title?: string | null;
+        };
         /** ProofDoneOut */
         ProofDoneOut: {
+            how?: components["schemas"]["ProofHowOut"] | null;
+            /**
+             * Match
+             * @default
+             */
+            match?: string;
+            metric?: components["schemas"]["ProofFigureOut"] | null;
             source?: components["schemas"]["ProofLinkOut"] | null;
+            /**
+             * Source Kind
+             * @default none
+             * @enum {string}
+             */
+            source_kind?: "code" | "write_up" | "none";
             /** Text */
             text: string;
             /** Title */
@@ -6377,33 +6488,162 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** ProofFigureIn */
+        ProofFigureIn: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ProofFigureOut */
+        ProofFigureOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ProofHowIn */
+        ProofHowIn: {
+            /**
+             * Did
+             * @default
+             */
+            did?: string;
+            /**
+             * Problem
+             * @default
+             */
+            problem?: string;
+            /**
+             * Tradeoff
+             * @default
+             */
+            tradeoff?: string;
+        };
+        /** ProofHowOut */
+        ProofHowOut: {
+            /**
+             * Did
+             * @default
+             */
+            did?: string;
+            /**
+             * Problem
+             * @default
+             */
+            problem?: string;
+            /**
+             * Tradeoff
+             * @default
+             */
+            tradeoff?: string;
+        };
+        /** ProofLinkIn */
+        ProofLinkIn: {
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Label
+             * @default
+             */
+            label?: string;
+            /** Url */
+            url: string;
+        };
         /** ProofLinkOut */
         ProofLinkOut: {
+            /**
+             * Detail
+             * @default
+             */
+            detail?: string;
             /** Label */
             label: string;
             /** Url */
             url: string;
         };
-        /** ProofPageEditIn */
+        /** ProofNoticedSourceOut */
+        ProofNoticedSourceOut: {
+            /** Date */
+            date?: string | null;
+            /** Host */
+            host: string;
+            /** Text */
+            text: string;
+            /** Url */
+            url: string;
+        };
+        /** ProofOpenRoleOut */
+        ProofOpenRoleOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * ProofPageEditIn
+         * @description Replace the parts that are present; a part that is absent stays. A list is replaced as a
+         *     whole, in the order given (that is how items are removed, reordered and added); null or an
+         *     empty list empties an optional part. Always allowed: ``restore`` alone brings the engine's
+         *     version back. ``row_version`` makes a second tab's edit fail with 409.
+         */
         ProofPageEditIn: {
+            /** Ask */
+            ask?: string | null;
             /** Done */
-            done: components["schemas"]["ProofDoneEdit"][];
+            done?: components["schemas"]["ProofDoneEdit"][] | null;
             /** Facts Hidden */
-            facts_hidden?: string[];
+            facts_hidden?: string[] | null;
+            /** Figures */
+            figures?: components["schemas"]["ProofFigureIn"][] | null;
+            /** Links */
+            links?: components["schemas"]["ProofLinkIn"][] | null;
+            /** Looking For */
+            looking_for?: string | null;
             /** Noticed */
-            noticed: string;
+            noticed?: string | null;
+            /** Open Roles */
+            open_roles?: components["schemas"]["ProofRoleIn"][] | null;
+            record?: components["schemas"]["ProofRecordIn"] | null;
+            /**
+             * Restore
+             * @default false
+             */
+            restore?: boolean;
             /** Row Version */
             row_version?: number | null;
+            /** Shared Tech */
+            shared_tech?: string[] | null;
         };
         /**
          * ProofPageOut
          * @description A job seeker's public page for a company. ``address`` is where it is (or will be) public;
-         *     it is empty when the app has no https address, and then the note has no link.
+         *     it is empty when the app has no https address, and then the note has no link. ``live`` is true
+         *     while the page is published: an edit then changes the public page at once. ``warnings`` is
+         *     filled only in the answer to an edit. ``limits`` is the one place the edit form reads its
+         *     limits from; ``can_restore`` says the engine's version is stored beside the edited one.
          */
         ProofPageOut: {
             /** Address */
             address?: string | null;
+            /**
+             * Can Restore
+             * @default false
+             */
+            can_restore?: boolean;
             content: components["schemas"]["ProofContentOut"];
+            /**
+             * Limits
+             * @default {}
+             */
+            limits?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Live
+             * @default false
+             */
+            live?: boolean;
             /** Published At */
             published_at?: string | null;
             /** Row Version */
@@ -6418,8 +6658,57 @@ export interface components {
              * @default 0
              */
             views?: number;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings?: components["schemas"]["ProofWarningOut"][];
             /** Withdrawn At */
             withdrawn_at?: string | null;
+        };
+        /** ProofRecordIn */
+        ProofRecordIn: {
+            /** Items */
+            items: components["schemas"]["ProofRecordItemIn"][];
+            source?: components["schemas"]["ProofLinkIn"] | null;
+            /** Unit */
+            unit: string;
+        };
+        /** ProofRecordItemIn */
+        ProofRecordItemIn: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ProofRecordItemOut */
+        ProofRecordItemOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ProofRecordOut */
+        ProofRecordOut: {
+            /** Items */
+            items: components["schemas"]["ProofRecordItemOut"][];
+            source?: components["schemas"]["ProofLinkOut"] | null;
+            /** Unit */
+            unit: string;
+        };
+        /** ProofRoleIn */
+        ProofRoleIn: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** ProofWarningOut */
+        ProofWarningOut: {
+            /** Field */
+            field: string;
+            /** Text */
+            text: string;
         };
         /**
          * Provenance
@@ -10874,6 +11163,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProofPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_company_page_api_companies__company_id__proof_page_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProofPageEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    proof_choices_api_companies__company_id__proof_page_choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofChoicesOut"];
                 };
             };
             /** @description Validation Error */

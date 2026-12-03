@@ -29,7 +29,6 @@ from outbound.domain.opener import borrowed_names, opening_sentence, retells, te
 from outbound.domain.proof_page import (
     ProofPageContent,
     ProofPageError,
-    build_content,
     build_facts,
     can_write_page,
     cleaned_of_claims,
@@ -38,6 +37,13 @@ from outbound.domain.proof_page import (
     options_from,
     put_link_line,
     without_sources,
+)
+from outbound.domain.proof_rich import (
+    Evidence,
+    ItemExtra,
+    Proposed,
+    build_rich_content,
+    evidence_from,
 )
 from outbound.domain.sender_claims import claim_issues, remove_claims
 from outbound.prompts import copy as prompts
@@ -311,13 +317,19 @@ class _ProofItem(BaseModel):
     title: str = ""
     text: str = ""
     source: int | str | None = None
+    match: str | None = None
+    metric: dict[str, Any] | None = None
+    how: dict[str, Any] | None = None
 
 
 class _ProofDraft(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     noticed: str = ""
+    noticed_sources: list[int | str] = []
+    figures: list[dict[str, Any]] = []
     done: list[_ProofItem] = []
+    record: dict[str, Any] | None = None
 
 
 class _ProofVerdict(BaseModel):
@@ -496,6 +508,10 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
     # after the note is settled (passed, or out of tries) and only when there is something to
     # say; a seller's graph is exactly what it was.
     proof_options = options_from(inp.proof.sources) if inp.proof else ()
+    proof_facts = build_facts(inp.sender, inp.proof.sources if inp.proof else ())
+    proof_evidence: Evidence = evidence_from(
+        inp.sender, proof_options, inp.proof.sources if inp.proof else (), inp.research
+    )
     person = str(inp.sender.get("signature_name") or "")
     proof_possible = (
         inp.kind is WorkspaceKind.JOB_SEEKER
@@ -523,6 +539,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 research=inp.research,
                 feedback=state.get("proof_problem", ""),
                 previous=proof_prompts._page_text(*last) if last else "",
+                resumes=proof_evidence.resumes,
+                facts=proof_facts,
             ),
             _ProofDraft,
         )
@@ -538,15 +556,21 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
         if tries >= 1:  # the last try: cut what the profile does not say about the person
             noticed, items = cleaned_of_claims(noticed, items, inp.sender)
         try:
-            content = build_content(
+            content = build_rich_content(
                 person=person,
                 headline=headline_of(inp.sender),
                 company=inp.company_name,
                 noticed=noticed,
                 items=items,
                 options=proof_options,
-                facts=build_facts(inp.sender, inp.proof.sources if inp.proof else ()),
-                sender=inp.sender,
+                facts=proof_facts,
+                evidence=proof_evidence,
+                proposed=Proposed(
+                    items=[ItemExtra(i.match or "", i.metric, i.how) for i in written.done],
+                    figures=written.figures,
+                    noticed_sources=written.noticed_sources,
+                    record=written.record,
+                ),
             )
         except ProofPageError as error:  # the cheap checks first, as for the note
             return {
@@ -581,6 +605,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 research=inp.research,
                 noticed=last[0],
                 done=last[1],
+                content=content,
+                resumes=proof_evidence.resumes,
             ),
             _ProofVerdict,
         )
