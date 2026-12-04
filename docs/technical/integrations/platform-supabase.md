@@ -26,7 +26,7 @@ The production database is a Supabase Postgres project, reached from the VM over
 
 ## Capacity
 
-Small plans allow about **15 pooler clients in total**. Each process keeps up to `DATABASE_POOL_SIZE` connections (default 5, no overflow, pre-pinged, recycled every 300 s):
+Small plans allow about **15 pooler clients in total**. Each process keeps up to `DATABASE_POOL_SIZE` connections (default 5, no overflow, pinged at checkout after 15 s idle, recycled every 300 s):
 
 | Process | Connections |
 |---|---|

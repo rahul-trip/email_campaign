@@ -142,8 +142,8 @@ def update_workspace_settings(
     "/campaigns", response_model=list[CampaignOut], dependencies=[Depends(require(P.SETTINGS_READ))]
 )
 def campaigns(svc: Annotated[Services, Depends(services)]) -> list[CampaignOut]:
-    kind = svc.leads.workspace_kind()
-    return [_campaign(c, kind) for c in svc.settings.campaigns()]
+    found, kind = svc.settings.campaigns_with_kind()
+    return [_campaign(c, kind) for c in found]
 
 
 @router.post(

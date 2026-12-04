@@ -203,10 +203,23 @@ class OwnWorkspaceRepository:
     def __init__(self, session: Session, workspace_id: str) -> None:
         self._session = session
         self._workspace_id = workspace_id
+        self._read: tuple[object, WorkspaceRow] | None = None
 
     def get(self) -> Workspace | None:
+        """The row, read once per transaction: a second read in the same transaction would
+        return the same loaded row anyway (the session's identity map keeps its attributes), so
+        it only cost a round trip. A new transaction (after a commit) reads again."""
+        transaction = self._session.get_transaction()
+        if self._read is not None and transaction is self._read[0]:
+            return snapshot(self._read[1], Workspace)
         row = self._own()
-        return snapshot(row, Workspace) if row else None
+        self._read = None
+        if row is None:
+            return None
+        transaction = self._session.get_transaction()
+        if transaction is not None:
+            self._read = (transaction, row)
+        return snapshot(row, Workspace)
 
     def set_sender_profile(self, profile: dict[str, Any]) -> Workspace:
         row = self._required()

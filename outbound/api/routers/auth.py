@@ -37,6 +37,7 @@ def _client(request: Request) -> str:
 
 
 def _me(ids: IdentityService, user: CurrentUser) -> Me:
+    workspaces, lost = ids.my_workspaces(user)
     return Me(
         user=UserOut(
             id=user.user.id,
@@ -53,9 +54,9 @@ def _me(ids: IdentityService, user: CurrentUser) -> Me:
                 role=role.value if role else None,
                 kind=w.kind,
             )
-            for w, role in ids.workspaces_of(user)
+            for w, role in workspaces
         ],
-        needs_new_workspace=ids.lost_a_workspace(user),
+        needs_new_workspace=lost,
     )
 
 

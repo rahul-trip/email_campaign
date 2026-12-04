@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
-from sqlalchemy import Connection, Engine, create_engine, event, text
+from sqlalchemy import Connection, Engine, create_engine, event, exc, text
 from sqlalchemy.orm import Session, SessionTransaction, sessionmaker
 
 # The row-level-security key (Phase 6a). Set inside every transaction, never for the session:
@@ -33,17 +34,48 @@ def make_engine(
         event.listen(engine, "connect", _configure_sqlite)
         return engine
     # A hosted pooler (Supabase's session pooler) allows few clients and closes idle ones, so
-    # each process keeps a small fixed pool and checks a connection before using it.
-    return create_engine(
+    # each process keeps a small fixed pool. A connection that has sat idle is checked before
+    # it is used (``ping_if_idle``); one used a moment ago is not. SQLAlchemy's own
+    # ``pool_pre_ping`` checks every checkout, which at ~30 ms to the pooler cost one round trip
+    # for each of the several units of work a web request opens.
+    engine = create_engine(
         url,
         echo=echo,
         future=True,
         pool_size=pool_size,
         max_overflow=0,
         pool_timeout=pool_timeout,
-        pool_pre_ping=True,
         pool_recycle=300,
     )
+    ping_if_idle(engine)
+    return engine
+
+
+# Longer than a burst of requests (a page opening fires about twenty at once), far shorter than
+# any idle limit a pooler or a network device applies.
+PING_AFTER_IDLE_SECONDS = 15.0
+
+
+def ping_if_idle(engine: Engine, after: float = PING_AFTER_IDLE_SECONDS) -> None:
+    """Check a pooled connection at checkout only if it was returned more than ``after``
+    seconds ago. A dead one raises ``DisconnectionError``, which makes the pool drop it and
+    open a fresh one for the same checkout, as ``pool_pre_ping`` does. A connection that dies
+    inside the window fails its first statement; the next checkout replaces it."""
+
+    def checked_in(_dbapi: Any, record: Any) -> None:
+        record.info["idle_since"] = time.monotonic()
+
+    def checked_out(dbapi_connection: Any, record: Any, _proxy: Any) -> None:
+        since = record.info.get("idle_since")
+        if since is None or time.monotonic() - since <= after:
+            return
+        try:
+            engine.dialect.do_ping(dbapi_connection)
+        except Exception as error:
+            raise exc.DisconnectionError("pooled connection did not answer") from error
+
+    event.listen(engine, "checkin", checked_in)
+    event.listen(engine, "checkout", checked_out)
 
 
 def _configure_sqlite(dbapi_connection: Any, _record: Any) -> None:

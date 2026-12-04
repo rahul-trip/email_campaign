@@ -194,10 +194,14 @@ def _workspace(container: Container, workspace_id: str) -> Workspace:
     return workspace
 
 
-def build_meter(container: Container, workspace_id: str) -> Meter:
+def build_meter(container: Container, workspace_id: str, *, check: bool = True) -> Meter:
     """The one way to get a meter: with the configured prices, monthly caps and the workspace's
-    per-prospect ceiling, so no path to a paid vendor can skip a cap."""
-    _workspace(container, workspace_id)  # fail early, with a clear message, if it is missing
+    per-prospect ceiling, so no path to a paid vendor can skip a cap.
+
+    ``check=False`` skips the read that proves the workspace exists, for a web request whose
+    sign-in has just proved it (a database read is a round trip to the pooler)."""
+    if check:
+        _workspace(container, workspace_id)  # fail early, with a clear message, if missing
     settings = container.settings
     return Meter(
         container.uow,
@@ -514,14 +518,18 @@ def api_vendors(settings: Settings) -> tuple[SearchProvider | None, LlmClient | 
     return search_or_none(settings), writer_or_none(settings)
 
 
-def meter_writer(container: Container, workspace_id: str, writer: LlmClient) -> LlmClient:
+def meter_writer(
+    container: Container, workspace_id: str, writer: LlmClient, *, meter: Meter | None = None
+) -> LlmClient:
     """The writer behind this workspace's meter (revisions asked for on Review)."""
     prices = {**DEFAULT_LLM_PRICES, **container.settings.llm_prices}
-    return MeteredLlm(writer, build_meter(container, workspace_id), prices=prices)
+    return MeteredLlm(writer, meter or build_meter(container, workspace_id), prices=prices)
 
 
-def meter_search(container: Container, workspace_id: str, search: SearchProvider) -> SearchProvider:
-    return MeteredSearch(search, build_meter(container, workspace_id))
+def meter_search(
+    container: Container, workspace_id: str, search: SearchProvider, *, meter: Meter | None = None
+) -> SearchProvider:
+    return MeteredSearch(search, meter or build_meter(container, workspace_id))
 
 
 def metered_writer_or_none(container: Container, workspace_id: str) -> LlmClient | None:
@@ -547,9 +555,11 @@ def job_board() -> JobBoard:
     return _job_boards[0]
 
 
-def meter_job_board(container: Container, workspace_id: str) -> JobBoard:
+def meter_job_board(
+    container: Container, workspace_id: str, *, meter: Meter | None = None
+) -> JobBoard:
     """Job boards behind this workspace's meter (a job seeker's open roles)."""
-    return MeteredJobBoard(job_board(), build_meter(container, workspace_id))
+    return MeteredJobBoard(job_board(), meter or build_meter(container, workspace_id))
 
 
 _code_hosts: dict[str, CodeHost] = {}
@@ -563,6 +573,10 @@ def code_host(settings: Settings) -> CodeHost:
     return _code_hosts[token]
 
 
-def meter_code_host(container: Container, workspace_id: str) -> CodeHost:
+def meter_code_host(
+    container: Container, workspace_id: str, *, meter: Meter | None = None
+) -> CodeHost:
     """GitHub behind this workspace's meter (a job seeker's profile)."""
-    return MeteredCodeHost(code_host(container.settings), build_meter(container, workspace_id))
+    return MeteredCodeHost(
+        code_host(container.settings), meter or build_meter(container, workspace_id)
+    )

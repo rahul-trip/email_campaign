@@ -15,8 +15,10 @@ from outbound.db.errors import NotFound
 from outbound.db.uow import UnitOfWork
 from outbound.domain.entitlements import (
     UNLIMITED,
+    AccessLevel,
     PlanAssignment,
     Quota,
+    access_level,
     compute_quota,
     period_bounds,
 )
@@ -65,6 +67,18 @@ def quota_in(uow: UnitOfWork, now: datetime) -> tuple[Quota, PlatformSettings]:
     if settings.kill_runs:
         quota = replace(quota, engine=False)  # the platform's kill switch
     return quota, settings
+
+
+def access_in(uow: UnitOfWork, now: datetime) -> tuple[AccessLevel, datetime | None]:
+    """How far the workspace may be used and until when, in two reads. ``quota_in`` answers the
+    same (``Quota.access``) but also reads the credits, which the check before every write
+    does not need."""
+    workspace = uow.workspace()
+    if workspace is None:
+        raise NotFound(f"workspace {uow.workspace_id}")
+    assignment = uow.usage.assignment()
+    until = assignment.access_until if assignment else None
+    return access_level(workspace.status, until, now), until
 
 
 def credit_left(uow: UnitOfWork, now: datetime) -> tuple[bool, datetime]:

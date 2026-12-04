@@ -292,6 +292,12 @@ class SettingsService:
         with self._uow(self._workspace_id) as uow:
             return uow.campaigns.all()
 
+    def campaigns_with_kind(self) -> tuple[list[Campaign], WorkspaceKind | None]:
+        """The campaigns and the workspace's kind (for the words they are shown in), one read."""
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+            return uow.campaigns.all(), workspace.kind if workspace else None
+
     def create_campaign(self, name: str, target_titles: list[str], **fields: Any) -> Campaign:
         with self._uow(self._workspace_id) as uow:
             if not name.strip() or not target_titles:

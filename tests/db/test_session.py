@@ -29,5 +29,6 @@ def test_a_postgres_engine_keeps_a_small_checked_pool() -> None:
     assert engine.dialect.driver == "psycopg"
     assert engine.pool.size() == 3  # type: ignore[attr-defined]
     assert engine.pool._max_overflow == 0  # type: ignore[attr-defined]
-    assert engine.pool._pre_ping is True
+    assert engine.pool._pre_ping is False  # an idle connection is pinged instead (ping_if_idle)
+    assert engine.pool.dispatch.checkout  # the idle check is registered
     engine.dispose()

@@ -46,7 +46,7 @@ class UsageService:
             quota, settings = self._quota.read(uow)
             grants = uow.usage.grants()
             breakdown = uow.usage.credit_breakdown(quota.period_start, quota.period_end)
-        by_step, rows = self._resume.waiting()
+            by_step, rows = self._resume.waiting_in(uow)
         return UsageReport(
             quota, grants, dict(by_step), rows, settings.announcement, None, breakdown
         )
