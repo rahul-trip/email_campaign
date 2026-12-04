@@ -6,6 +6,9 @@
 // the suite changes a lot). A file not listed counts as DEFAULT seconds, so a new file still lands
 // in exactly one shard.
 //
+// E2E_SPECS (comma-separated spec file names, set by CI from scripts/affected_tests.py) limits the
+// run to those files: the shards are then made from that list alone. Unset, every spec runs.
+//
 // Prints one Playwright filter per line, each a regular expression that matches that file only
 // (`mobile.spec.ts` is not also `admin-mobile.spec.ts`). Fails, printing nothing, when the shard
 // would be empty: with no filter Playwright runs every test.
@@ -29,7 +32,14 @@ export function plan(files, weights, total) {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const files = readdirSync(here).filter((name) => name.endsWith(".spec.ts"));
+const everySpec = readdirSync(here).filter((name) => name.endsWith(".spec.ts"));
+const chosen = (process.env.E2E_SPECS ?? "").split(",").map((name) => name.trim()).filter(Boolean);
+const unknown = chosen.filter((name) => !everySpec.includes(name));
+if (unknown.length > 0) {
+  console.error(`E2E_SPECS names files that do not exist: ${unknown.join(", ")}`);
+  process.exit(2);
+}
+const files = chosen.length > 0 ? everySpec.filter((name) => chosen.includes(name)) : everySpec;
 const weights = JSON.parse(readFileSync(join(here, "shard-weights.json"), "utf8"));
 const [index, total] = process.argv.slice(2).map(Number);
 if (!Number.isInteger(index) || !Number.isInteger(total) || index < 1 || index > total) {
