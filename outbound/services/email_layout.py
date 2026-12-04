@@ -62,6 +62,10 @@ def _valid_address(value: str) -> str:
     return value if "@" in value and " " not in value else ""
 
 
+# Who the platform's own emails come from when no legal name and address is configured.
+DEFAULT_COMPANY_LINE = "Outbound Team · thehumanfriend.com"
+
+
 class EmailLayout:
     def __init__(
         self, *, base_url: str, support_email: str = "", company_address: str = ""
@@ -91,7 +95,7 @@ class EmailLayout:
         )
 
     def _footer(self, why: str) -> list[str]:
-        lines = [f"Outbound · {self.company}" if self.company else "Outbound", why]
+        lines = [f"Outbound · {self.company}" if self.company else DEFAULT_COMPANY_LINE, why]
         if self.support:
             lines.append(f"Help: {self.support}. You can also reply to this email.")
         return lines
