@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
-from outbound.db.repositories.reports import DayRow, LeadSummary
+from outbound.db.repositories.reports import DayRow, LeadSummary, WritingStats
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.brief import Brief, CompanyType
@@ -219,6 +219,13 @@ class ReportService:
         return QualityReport(
             touch.written, touch.flagged, touch.sent, touch.unedited, companies, holds, outcomes
         )
+
+    def writing(self, days: int = 30) -> WritingStats:
+        """First emails written in the last ``days`` days, and how they fared (see
+        ``tally_writing``)."""
+        since = utcnow() - timedelta(days=days)
+        with self._uow(self._workspace_id) as uow:
+            return uow.reports.writing(since)
 
     def funnel(self, days: int = 30) -> FunnelReport:
         since = utcnow() - timedelta(days=days)

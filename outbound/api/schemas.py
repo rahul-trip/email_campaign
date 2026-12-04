@@ -14,6 +14,7 @@ from pydantic import (
     field_validator,
 )
 
+from outbound.db.repositories.reports import WritingStats
 from outbound.domain.enums import (
     CandidateSourceKind,
     CandidateVerdict,
@@ -1141,6 +1142,30 @@ class QualityOut(Out):
     outcomes: OutcomeCountsOut | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
+class WritingQualityOut(Out):
+    window_days: int
+    drafts: int  # first emails (notes for a job seeker) written in the window
+    measured: int  # of those, drafts with a recorded attempt count (first_try_rate's base)
+    first_try: int  # of the measured, written right at the first attempt (no rewrite)
+    first_try_rate: float | None  # first_try / drafts with a recorded attempt count; null: none
+    flagged: int  # of those, how many reached Review flagged
+    flagged_rate: float | None  # flagged / drafts; null: no drafts
+
+
+def writing_quality(stats: WritingStats, days: int) -> WritingQualityOut:
+    """The figures for a window. Drafts written before attempts were recorded count in
+    ``drafts`` but are unknown: they are left out of the first-try rate, never counted as wins."""
+    return WritingQualityOut(
+        window_days=days,
+        drafts=stats.drafts,
+        measured=stats.measured,
+        first_try=stats.first_try,
+        first_try_rate=round(stats.first_try / stats.measured, 3) if stats.measured else None,
+        flagged=stats.flagged,
+        flagged_rate=round(stats.flagged / stats.drafts, 3) if stats.drafts else None,
+    )
+
+
 class SourceYieldOut(Out):
     source: str
     found: int  # companies it named
@@ -1696,6 +1721,7 @@ class OverviewOut(Out):
     cost_by_provider: dict[str, int]
     waiting: int
     waiting_customers: int
+    writing: WritingQualityOut  # the last 30 days, all customers
     worker: WorkerOut
     attention: list[AttentionOut]
     activity: list[AuditOut]

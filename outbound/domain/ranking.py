@@ -136,15 +136,35 @@ def _level_index(label: str) -> int:
     return labels.index(label) if label in labels else len(labels)
 
 
+# A seller writes to whoever buys. A title with one of these back-office function words ("Head
+# of IT Operations", "Director of Finance") is not the buyer of a trading or operations pitch,
+# and does not match a wanted title that lacks the word, though all that title's words appear.
+_BACK_OFFICE = re.compile(
+    r"\b(?:it|information|technology|hr|human|people|talent|recruitment|finance|financial|"
+    r"accounting|legal|counsel|compliance|audit|procurement|purchasing|marketing|"
+    r"communications|facilities|payroll)\b"
+)
+
+
+def _back_office(title: str | None) -> frozenset[str]:
+    return frozenset(_BACK_OFFICE.findall(normalise_title(title or "")))
+
+
 def wanted_index(title: str | None, wanted: Sequence[str], *, seeker: bool = False) -> int:
     """Position of the first wanted title the person's title satisfies; ``len(wanted)`` if none.
     For a job seeker, a commercial or recruiting title satisfies only a wanted title of that
-    kind (``_off_side``)."""
+    kind (``_off_side``); for anyone else, a back-office function the wanted title does not
+    name ("IT" in "Head of IT Operations" for "Head of Operations") does not satisfy it."""
     text = _words(title or "")
     for index, target in enumerate(wanted):
         words = _words(target)
-        if words and words <= text and not (seeker and _off_side(title or "", target)):
-            return index
+        if not words or not words <= text:
+            continue
+        if seeker and _off_side(title or "", target):
+            continue
+        if not seeker and not _back_office(title) <= _back_office(target):
+            continue
+        return index
     return len(wanted)
 
 
@@ -220,16 +240,22 @@ def rank_contacts(
     operator left them, so the email goes to the person whose consent or address it relies on.
     """
 
-    def key(contact: Contact) -> tuple[int, int, int, int, int]:
+    asked = frozenset().union(*(_back_office(t) for t in wanted_titles))
+
+    def key(contact: Contact) -> tuple[int, ...]:
         chosen = contact.source is ContactSource.OPERATOR or contact.id in chosen_ids
         if chosen:
-            return (0, 0, contact.rank, 0, 0)
+            return (0, 0, 0, contact.rank, 0, 0)
         level = _level_index(seniority_of(contact.title))
         if seeker and _outranked(contact.title):
             level = _level_index(OTHER)  # founders and CTOs come first, whoever else was found
-        tier = _hirer_tier(contact.title) if seeker else 0  # a seller's order is unchanged
+        tier = _hirer_tier(contact.title) if seeker else 0
         wanted = wanted_index(contact.title, wanted_titles, seeker=seeker)
-        return (1, tier, wanted, level, contact.rank)
+        # A seller's order: a wanted title first, then the buying functions before back-office
+        # ones nobody asked for (IT, HR, finance, legal ...), then seniority.
+        matched = 0 if wanted < len(wanted_titles) else 1
+        off = 0 if seeker else int(bool(_back_office(contact.title) - asked))
+        return (1, tier, matched if not seeker else 0, off, wanted, level, contact.rank)
 
     ordered = sorted(contacts, key=key)
     return [

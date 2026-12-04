@@ -116,6 +116,7 @@ def test_touch_one_is_saved_as_a_generated_message_with_its_working(
     assert message.snippets is not None and message.snippets["subject"] == "Leeds solar forecasts"
     assert message.lint_report is not None and message.lint_report["flagged"] is False
     assert message.final_body is None
+    assert message.lint_report["attempts"] == 1  # right first time: the writing-quality figure
 
 
 def test_the_country_footer_is_filled_from_the_sender_profile(

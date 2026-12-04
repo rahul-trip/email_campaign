@@ -117,10 +117,30 @@ def implied_must_haves(brief: Brief) -> tuple[Criterion, ...]:
     return tuple(implied)
 
 
+SEGMENT_WEIGHT = 3
+
+
+def segment_must_have(brief: Brief) -> Criterion | None:
+    """What the company IS: the brief's segments, checked on their own whatever the must-haves
+    say. A loose sector word ("operates in energy") or a link to the segment (buys from it,
+    supplies it, serves it) does not make a company one of them; a household supplier is not
+    an energy trader because it buys power from generators."""
+    if not brief.segments:
+        return None
+    kinds = " or ".join(brief.segments)
+    return Criterion(
+        f"It is itself one of these kinds of company: {kinds}. This is its own business as its"
+        " pages state it, not a company that only buys from, sells to, supplies or serves them",
+        SEGMENT_WEIGHT,
+    )
+
+
 def checks(brief: Brief) -> list[Check]:
     """The brief's criteria, numbered: must-haves (or, with none, those the brief implies),
-    then signals, then disqualifiers."""
+    the segment the company must itself be, then signals, then disqualifiers."""
     musts = brief.must_haves or implied_must_haves(brief)
+    if (segment := segment_must_have(brief)) is not None:
+        musts = (*musts, segment)
     return [
         *(Check(f"M{n}", "must_have", c.text, c.weight) for n, c in enumerate(musts, 1)),
         *(Check(f"S{n}", "signal", t, 1) for n, t in enumerate(brief.buying_signals, 1)),

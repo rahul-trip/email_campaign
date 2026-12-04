@@ -7,6 +7,7 @@ import { ago, credits, usd } from "../lib/format";
 import type { Kind } from "../lib/words";
 import { A } from "./nav";
 import { KindOptions, Pill, When } from "./bits";
+import { WritingQualityCard } from "../ui/WritingQuality";
 
 const KIND = { credit_request: "Asked for more credits", access_ending: "Access ending", mailbox: "Mailbox needs attention", deletion_due: "Waiting to be deleted", workspace_request: "New workspace" } as const;
 const FIX = { credit_request: "Grant", access_ending: "Extend", mailbox: "Open", deletion_due: "Open", workspace_request: "Open" } as const;
@@ -75,6 +76,12 @@ export function OverviewPage() {
                 <Stat label="Waiting for credits" value={o.waiting} hint={o.waiting_customers ? `${o.waiting_customers} customer${o.waiting_customers === 1 ? "" : "s"}` : undefined} tone={o.waiting ? "attention" : undefined} />
               </div>
               <WorkerCard worker={o.worker} />
+              <WritingQualityCard
+                data={o.writing}
+                pending={false}
+                tickLabel="Needed a tick"
+                meaning="All customers: drafts and notes the writer got right first time, and those that reached Review flagged for someone to check."
+              />
               <WorkspaceRequests />
               <div className="grid gap-5 lg:grid-cols-2">
                 <Card tour="admin-attention" title="Needs attention">

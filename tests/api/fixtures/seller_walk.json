@@ -12,11 +12,11 @@
      "domain": "catchall.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
-     "fit_score": 90,
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
+     "fit_score": 70,
      "has_linkedin": false,
      "hold_reason": "catch_all_unverified",
-     "hot": true,
+     "hot": false,
      "id": "<id>",
      "last_error": null,
      "legal_entity_type": "unknown",
@@ -60,6 +60,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -87,10 +96,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -122,11 +131,11 @@
      "domain": "payco.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
-     "fit_score": 90,
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
+     "fit_score": 70,
      "has_linkedin": false,
      "hold_reason": null,
-     "hot": true,
+     "hot": false,
      "id": "<id>",
      "last_error": null,
      "legal_entity_type": "corporate_subscriber",
@@ -170,6 +179,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -197,10 +215,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -233,7 +251,7 @@
      "domain": "gridpay.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
      "fit_score": 90,
      "has_linkedin": false,
      "hold_reason": null,
@@ -281,6 +299,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -308,10 +335,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -328,7 +355,7 @@
       ]
      },
      "research_answers": {},
-     "row_version": 10,
+     "row_version": 11,
      "source": "discovery",
      "status": "copy_ready",
      "summary": null,
@@ -344,7 +371,7 @@
      "domain": "flagged.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
      "fit_score": 90,
      "has_linkedin": false,
      "hold_reason": null,
@@ -392,6 +419,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -419,10 +455,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -438,7 +474,7 @@
       ]
      },
      "research_answers": {},
-     "row_version": 9,
+     "row_version": 10,
      "source": "manual",
      "status": "copy_ready",
      "summary": null,
@@ -454,8 +490,8 @@
      "domain": "lowfit.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 0 of 1 must-haves; missing: operates or trades on the power grid",
-     "fit_score": 0,
+     "fit_reason": "Meets 0 of 2 must-haves; missing: operates or trades on the power grid; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+     "fit_score": 20,
      "has_linkedin": false,
      "hold_reason": null,
      "hot": false,
@@ -493,6 +529,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -520,10 +565,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 0 of 1 must-haves; missing: operates or trades on the power grid",
+       "reason": "Meets 0 of 2 must-haves; missing: operates or trades on the power grid; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
        "risks": [],
        "ruled_out": false,
-       "score": 0,
+       "score": 20,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -590,11 +635,11 @@
      "domain": "nobody.io",
      "failed_stage": "contacts",
      "failure_kind": "no_person",
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
-     "fit_score": 90,
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
+     "fit_score": 70,
      "has_linkedin": false,
      "hold_reason": null,
-     "hot": true,
+     "hot": false,
      "id": "<id>",
      "last_error": "no decision-maker was found on the site or in a public search",
      "legal_entity_type": "unknown",
@@ -636,6 +681,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -663,10 +717,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -698,7 +752,7 @@
      "domain": "nomail.io",
      "failed_stage": "email",
      "failure_kind": "no_email",
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
      "fit_score": 90,
      "has_linkedin": false,
      "hold_reason": null,
@@ -746,6 +800,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -773,10 +836,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -792,7 +855,7 @@
       ]
      },
      "research_answers": {},
-     "row_version": 7,
+     "row_version": 8,
      "source": "manual",
      "status": "failed",
      "summary": null,
@@ -815,11 +878,11 @@
     "domain": "payco.io",
     "failed_stage": null,
     "failure_kind": null,
-    "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
-    "fit_score": 90,
+    "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
+    "fit_score": 70,
     "has_linkedin": false,
     "hold_reason": null,
-    "hot": true,
+    "hot": false,
     "id": "<id>",
     "last_error": null,
     "legal_entity_type": "corporate_subscriber",
@@ -862,6 +925,15 @@
      "qualification": {
       "criteria": [
        {
+        "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+        "evidence": "",
+        "id": "M2",
+        "kind": "must_have",
+        "source": "",
+        "verdict": "unknown",
+        "weight": 3
+       },
+       {
         "criterion": "competitor: sells forecasting software",
         "evidence": "",
         "id": "D1",
@@ -889,10 +961,10 @@
         "weight": 3
        }
       ],
-      "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+      "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
       "risks": [],
       "ruled_out": false,
-      "score": 90,
+      "score": 70,
       "why_now": ""
      },
      "sector": "grid forecasting software",
@@ -952,6 +1024,7 @@
      "generated_body": "Hi Jane,\n\nAcme's Leeds office opened last month, so your solar fleet now runs across more sites.\n\nFor a UK trader we cut day-ahead forecast error by about a quarter, using data they already held. The models plug into your dispatch tools in days, not months.\n\nDo you want better forecasts across the new sites this year?\n\nBest,\nSam Lee\nCPO, Quantra\nsam@quantra.example\n\n-- \nQuantra Energy Ltd, Company no. 99999999. We found your work address on a professional business directory and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
      "id": "<id>",
      "lint_report": {
+      "attempts": 1,
       "flagged": false,
       "issues": [],
       "reading_grade": 7.2,
@@ -1075,7 +1148,7 @@
       },
       {
        "label": "Fit score",
-       "value": "90 (minimum 60)"
+       "value": "70 (minimum 60)"
       },
       {
        "label": "Legal entity",
@@ -1087,7 +1160,7 @@
       },
       {
        "label": "Why",
-       "value": "Meets 1 of 1 must-haves; signs they may buy now: new grid project"
+       "value": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project"
       }
      ],
      "incidents": [],
@@ -1095,7 +1168,7 @@
      "label": "Qualification",
      "reached_at": "<time>",
      "state": "done",
-     "summary": "Fit 90."
+     "summary": "Fit 70."
     },
     {
      "calls": [],
@@ -1436,7 +1509,7 @@
     "data": {
      "applied": true,
      "field": "fit_reason",
-     "new": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "new": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
      "old": null,
      "source": "system"
     },
@@ -1450,7 +1523,7 @@
     "data": {
      "applied": true,
      "field": "fit_score",
-     "new": 90,
+     "new": 70,
      "old": null,
      "source": "system"
     },
@@ -1538,6 +1611,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -1565,10 +1647,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -1894,11 +1976,11 @@
      "domain": "catchall.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
-     "fit_score": 90,
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
+     "fit_score": 70,
      "has_linkedin": false,
      "hold_reason": "catch_all_unverified",
-     "hot": true,
+     "hot": false,
      "id": "<id>",
      "last_error": null,
      "legal_entity_type": "unknown",
@@ -1942,6 +2024,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -1969,10 +2060,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -2009,11 +2100,11 @@
      "domain": "payco.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
-     "fit_score": 90,
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
+     "fit_score": 70,
      "has_linkedin": false,
      "hold_reason": null,
-     "hot": true,
+     "hot": false,
      "id": "<id>",
      "last_error": null,
      "legal_entity_type": "corporate_subscriber",
@@ -2057,6 +2148,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -2084,10 +2184,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -2125,7 +2225,7 @@
      "domain": "gridpay.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
      "fit_score": 90,
      "has_linkedin": false,
      "hold_reason": null,
@@ -2173,6 +2273,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -2200,10 +2309,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -2220,7 +2329,7 @@
       ]
      },
      "research_answers": {},
-     "row_version": 10,
+     "row_version": 11,
      "source": "discovery",
      "status": "copy_ready",
      "summary": {
@@ -2241,7 +2350,7 @@
      "domain": "flagged.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
      "fit_score": 90,
      "has_linkedin": false,
      "hold_reason": null,
@@ -2289,6 +2398,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -2316,10 +2434,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -2335,7 +2453,7 @@
       ]
      },
      "research_answers": {},
-     "row_version": 9,
+     "row_version": 10,
      "source": "manual",
      "status": "copy_ready",
      "summary": {
@@ -2356,8 +2474,8 @@
      "domain": "lowfit.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 0 of 1 must-haves; missing: operates or trades on the power grid",
-     "fit_score": 0,
+     "fit_reason": "Meets 0 of 2 must-haves; missing: operates or trades on the power grid; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+     "fit_score": 20,
      "has_linkedin": false,
      "hold_reason": null,
      "hot": false,
@@ -2395,6 +2513,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -2422,10 +2549,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 0 of 1 must-haves; missing: operates or trades on the power grid",
+       "reason": "Meets 0 of 2 must-haves; missing: operates or trades on the power grid; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
        "risks": [],
        "ruled_out": false,
-       "score": 0,
+       "score": 20,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -2502,11 +2629,11 @@
      "domain": "nobody.io",
      "failed_stage": "contacts",
      "failure_kind": "no_person",
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
-     "fit_score": 90,
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
+     "fit_score": 70,
      "has_linkedin": false,
      "hold_reason": null,
-     "hot": true,
+     "hot": false,
      "id": "<id>",
      "last_error": "no decision-maker was found on the site or in a public search",
      "legal_entity_type": "unknown",
@@ -2548,6 +2675,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -2575,10 +2711,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -2615,7 +2751,7 @@
      "domain": "nomail.io",
      "failed_stage": "email",
      "failure_kind": "no_email",
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
      "fit_score": 90,
      "has_linkedin": false,
      "hold_reason": null,
@@ -2663,6 +2799,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -2690,10 +2835,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -2709,7 +2854,7 @@
       ]
      },
      "research_answers": {},
-     "row_version": 7,
+     "row_version": 8,
      "source": "manual",
      "status": "failed",
      "summary": {
@@ -2957,11 +3102,11 @@
    "bands": [
     {
      "count": 0,
-     "start": 10
+     "start": 0
     },
     {
      "count": 0,
-     "start": 20
+     "start": 10
     },
     {
      "count": 0,
@@ -2981,18 +3126,18 @@
     },
     {
      "count": 0,
-     "start": 70
-    },
-    {
-     "count": 0,
      "start": 80
     },
     {
      "count": 1,
-     "start": 0
+     "start": 20
     },
     {
-     "count": 6,
+     "count": 3,
+     "start": 70
+    },
+    {
+     "count": 3,
      "start": 90
     }
    ],
@@ -3122,7 +3267,7 @@
      "domain": "gridpay.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
      "fit_score": 90,
      "has_linkedin": false,
      "hold_reason": null,
@@ -3169,6 +3314,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -3196,10 +3350,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -3216,7 +3370,7 @@
       ]
      },
      "research_answers": {},
-     "row_version": 10,
+     "row_version": 11,
      "source": "discovery",
      "status": "copy_ready",
      "updated_at": "<time>"
@@ -3256,6 +3410,7 @@
      "generated_body": "Hi Jane,\n\nAcme's Leeds office opened last month, so your solar fleet now runs across more sites.\n\nFor a UK trader we cut day-ahead forecast error by about a quarter, using data they already held. The models plug into your dispatch tools in days, not months.\n\nDo you want better forecasts across the new sites this year?\n\nBest,\nSam Lee\nCPO, Quantra\nsam@quantra.example\n\n-- \nQuantra Energy Ltd, Company no. 99999999. We found your work address on a professional business directory and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
      "id": "<id>",
      "lint_report": {
+      "attempts": 3,
       "flagged": false,
       "issues": [
        {
@@ -3292,7 +3447,7 @@
      "domain": "flagged.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
      "fit_score": 90,
      "has_linkedin": false,
      "hold_reason": null,
@@ -3339,6 +3494,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -3366,10 +3530,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -3385,7 +3549,7 @@
       ]
      },
      "research_answers": {},
-     "row_version": 9,
+     "row_version": 10,
      "source": "manual",
      "status": "copy_ready",
      "updated_at": "<time>"
@@ -3425,6 +3589,7 @@
      "generated_body": "Hi Jane,\n\nWe build small useful tools for grid teams. And ship them every week we build small. Useful tools for grid teams and ship them. Every week we build small useful tools for. Grid teams and ship them every week we. Build small useful tools for grid teams and. Ship them every week we build small useful. Tools for grid teams and ship them every. Week we build small useful tools for grid. Teams and ship them every week we build. Small useful tools for grid teams and ship. Them every week we build small useful tools. For grid teams and ship them every week. We build small useful tools for grid teams. And ship them every week we build small. Useful tools for grid teams and ship them. Every week we build small useful tools for. Grid teams and ship them every week we. Build small useful tools for grid teams?\n\nBest,\nSam Lee\nCPO, Quantra\nsam@quantra.example\n\n-- \nQuantra Energy Ltd, 1 Main St, Leeds. Reply \"unsubscribe\" and we will stop.",
      "id": "<id>",
      "lint_report": {
+      "attempts": 3,
       "flagged": false,
       "issues": [
        {
@@ -3498,11 +3663,11 @@
      "domain": "payco.io",
      "failed_stage": null,
      "failure_kind": null,
-     "fit_reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
-     "fit_score": 90,
+     "fit_reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
+     "fit_score": 70,
      "has_linkedin": false,
      "hold_reason": null,
-     "hot": true,
+     "hot": false,
      "id": "<id>",
      "last_error": null,
      "legal_entity_type": "corporate_subscriber",
@@ -3545,6 +3710,15 @@
       "qualification": {
        "criteria": [
         {
+         "criterion": "It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them",
+         "evidence": "",
+         "id": "M2",
+         "kind": "must_have",
+         "source": "",
+         "verdict": "unknown",
+         "weight": 3
+        },
+        {
          "criterion": "competitor: sells forecasting software",
          "evidence": "",
          "id": "D1",
@@ -3572,10 +3746,10 @@
          "weight": 3
         }
        ],
-       "reason": "Meets 1 of 1 must-haves; signs they may buy now: new grid project",
+       "reason": "Meets 1 of 2 must-haves; not known: It is itself one of these kinds of company: utilities or grid operators. This is its own business as its pages state it, not a company that only buys from, sells to, supplies or serves them; signs they may buy now: new grid project",
        "risks": [],
        "ruled_out": false,
-       "score": 90,
+       "score": 70,
        "why_now": ""
       },
       "sector": "grid forecasting software",
@@ -3632,6 +3806,7 @@
      "generated_body": "Hi Jane,\n\nAcme's Leeds office opened last month, so your solar fleet now runs across more sites.\n\nFor a UK trader we cut day-ahead forecast error by about a quarter, using data they already held. The models plug into your dispatch tools in days, not months.\n\nDo you want better forecasts across the new sites this year?\n\nBest,\nSam Lee\nCPO, Quantra\nsam@quantra.example\n\n-- \nQuantra Energy Ltd, Company no. 99999999. We found your work address on a professional business directory and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
      "id": "<id>",
      "lint_report": {
+      "attempts": 1,
       "flagged": false,
       "issues": [],
       "reading_grade": 7.2,
@@ -3897,7 +4072,7 @@
     "domain": "lowfit.io",
     "evidence": "Y Combinator Winter 2022",
     "id": "<id>",
-    "lead_fit": 0,
+    "lead_fit": 20,
     "lead_status": "disqualified",
     "name": "Lowfit",
     "rank_score": 80,
@@ -3926,7 +4101,7 @@
     "steps": [
      {
       "at": "<time>",
-      "detail": "fit: score 0, the campaign needs 60",
+      "detail": "fit: score 20, the campaign needs 60",
       "from_status": "researched",
       "kind": "status_changed",
       "to_status": "disqualified"
@@ -4413,8 +4588,7 @@
   "json": {
    "counts": {
     "Approve the email": 2,
-    "Done": 1,
-    "Wait": 3
+    "Wait": 1
    },
    "items": [
     {
@@ -4431,7 +4605,7 @@
      "linkedin_ready": null,
      "linkedin_to": null,
      "message_id": "<id>",
-     "n": 4,
+     "n": 2,
      "name": "Flagged",
      "state": "Email ready to approve",
      "why": "\u201cLeeds solar forecasts\u201d waits in Review.",
@@ -4451,37 +4625,17 @@
      "linkedin_ready": null,
      "linkedin_to": null,
      "message_id": "<id>",
-     "n": 5,
+     "n": 3,
      "name": "Gridpay",
      "state": "Email ready to approve",
      "why": "\u201cLeeds solar forecasts\u201d waits in Review.",
      "your_plan": null
     },
     {
-     "action": "Done",
-     "contact": "Jane Doe",
-     "do_it_at": "/leads/<id>",
-     "email": "Proven",
-     "email_waiting": null,
-     "fit_score": 90,
-     "id": "<id>",
-     "kind": "done",
-     "lead_url": "/leads/<id>",
-     "linkedin_id": null,
-     "linkedin_ready": null,
-     "linkedin_to": null,
-     "message_id": null,
-     "n": 6,
-     "name": "Payco",
-     "state": "Emailed",
-     "why": "Emailed",
-     "your_plan": null
-    },
-    {
      "action": "Wait",
      "contact": "Jane Doe",
      "do_it_at": "/leads/<id>",
-     "email": "Not proven",
+     "email": null,
      "email_waiting": null,
      "fit_score": 90,
      "id": "<id>",
@@ -4492,47 +4646,7 @@
      "linkedin_to": null,
      "message_id": null,
      "n": 1,
-     "name": "CatchAll",
-     "state": "Held: Address not proven",
-     "why": "Use Find email again on the lead page, add another person, or leave it held.",
-     "your_plan": null
-    },
-    {
-     "action": "Wait",
-     "contact": "Jane Doe",
-     "do_it_at": "/leads/<id>",
-     "email": null,
-     "email_waiting": null,
-     "fit_score": 90,
-     "id": "<id>",
-     "kind": "wait",
-     "lead_url": "/leads/<id>",
-     "linkedin_id": null,
-     "linkedin_ready": null,
-     "linkedin_to": null,
-     "message_id": null,
-     "n": 3,
      "name": "NoMail",
-     "state": "Trying again (try 1 of 3)",
-     "why": "It tries again by itself.",
-     "your_plan": null
-    },
-    {
-     "action": "Wait",
-     "contact": null,
-     "do_it_at": "/leads/<id>",
-     "email": null,
-     "email_waiting": null,
-     "fit_score": 90,
-     "id": "<id>",
-     "kind": "wait",
-     "lead_url": "/leads/<id>",
-     "linkedin_id": null,
-     "linkedin_ready": null,
-     "linkedin_to": null,
-     "message_id": null,
-     "n": 2,
-     "name": "Nobody",
      "state": "Trying again (try 1 of 3)",
      "why": "It tries again by itself.",
      "your_plan": null

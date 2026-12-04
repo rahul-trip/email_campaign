@@ -19,6 +19,7 @@ from typing import Any, Literal
 from outbound.db.errors import NotFound
 from outbound.db.identity import IdentityUnitOfWorkFactory
 from outbound.db.platform import PlatformUnitOfWork, PlatformUnitOfWorkFactory, WorkspaceProgress
+from outbound.db.repositories.reports import WritingStats
 from outbound.db.repositories.workspaces import MailboxView
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
@@ -56,6 +57,7 @@ from outbound.services.setup import SetupService
 log = get_logger(__name__)
 
 SOON = timedelta(days=7)
+WRITING_DAYS = 30  # the overview's writing-quality window
 DELETION_GRACE = timedelta(days=30)  # a deleted customer can be restored until then
 SUPER = PlatformRole.SUPERADMIN
 ANSWERED = ("credits_granted", "credits_dismissed")
@@ -177,6 +179,7 @@ class Overview:
     cost_by_provider: dict[str, int]
     waiting: int
     waiting_customers: int
+    writing: WritingStats  # the last 30 days, all workspaces
     worker: WorkerStatus
     attention: list[Attention]
     activity: list[dict[str, Any]]
@@ -236,6 +239,7 @@ class AdminService:
             activity = p.audit.recent(limit=12)
             beat = p.settings.worker_beat()
             queued, oldest = p.scheduler.queue_lag(now)
+            writing = figures.writing(now - timedelta(days=WRITING_DAYS))
         reported = beat[0] if beat else {}
         names = {r.workspace.id: r.workspace.name for r in rows}
         attention = [
@@ -288,6 +292,7 @@ class AdminService:
             cost_by_provider=cost_by_provider,
             waiting=sum(r.waiting for r in rows),
             waiting_customers=sum(1 for r in rows if r.waiting),
+            writing=writing,
             worker=WorkerStatus(
                 alive=bool(beat and now - beat[1] < WORKER_ALIVE_WITHIN),
                 last_beat_at=beat[1] if beat else None,

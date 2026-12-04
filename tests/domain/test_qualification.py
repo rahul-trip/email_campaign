@@ -128,3 +128,50 @@ def test_a_lead_is_hot_only_above_seventy_five() -> None:
     from outbound.domain.qualification import is_hot
 
     assert [is_hot(s) for s in (None, 0, 75, 76, 100)] == [False, False, False, True, True]
+
+
+TRADER_BRIEF = Brief.from_json(
+    {
+        "summary": "Energy traders and renewable generators selling on the day-ahead market.",
+        "segments": ["energy traders", "renewable generators"],
+        "must_haves": [
+            {"text": "Generates or trades renewable power in the UK or EU", "weight": 3}
+        ],
+    }
+)
+
+
+def test_a_brief_with_segments_checks_the_company_is_one_of_them() -> None:
+    segment = checks(TRADER_BRIEF)[-1]
+    assert segment.id == "M2" and segment.kind == "must_have" and segment.weight == 3
+    assert "energy traders or renewable generators" in segment.text
+    assert "not a company that only buys from" in segment.text
+
+
+def test_a_supplier_that_buys_from_generators_is_not_a_trader_so_it_falls_below_the_minimum() -> (
+    None
+):
+    # Good Energy: "matched with 3,000 generators" meets the loose must-have, not the segment.
+    result = qualify(
+        TRADER_BRIEF,
+        {
+            "M1": said("met", "power matched with over 3,000 UK renewable generators"),
+            "M2": said("not_met", "a household energy supplier, not a trader or generator"),
+        },
+    )
+    assert result.score == 40 < 60
+    assert "missing: It is itself one of these kinds of company" in result.reason
+
+
+def test_an_unknown_segment_stays_unknown_and_does_not_pass_the_gate() -> None:
+    result = qualify(TRADER_BRIEF, {"M1": said("met"), "M2": said("unknown", "")})
+    assert result.score == 60  # 80 x (3 + 1.5) / 6, not a pass
+    assert "not known: It is itself one of these kinds" in result.reason
+
+
+def test_a_real_trader_or_generator_still_scores_high() -> None:
+    result = qualify(
+        TRADER_BRIEF,
+        {"M1": said("met", "trades power on EPEX"), "M2": said("met", "Europe's trading arm")},
+    )
+    assert result.score == 80

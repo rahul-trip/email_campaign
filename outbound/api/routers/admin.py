@@ -86,6 +86,8 @@ from outbound.api.schemas import (
     VendorsOut,
     WorkerOut,
     WorkspaceRequestOut,
+    WritingQualityOut,  # noqa: F401
+    writing_quality,
 )
 from outbound.db.errors import NotFound
 from outbound.domain.entitlements import Grant, Plan
@@ -101,6 +103,7 @@ from outbound.domain.permissions import Permission as P
 from outbound.domain.platform_settings import LLM_PROVIDERS, LlmModel, PlatformSettings
 from outbound.providers.adapters.llm import PRESETS
 from outbound.services.admin import (
+    WRITING_DAYS,
     AdminError,
     AdminService,
     CustomerDetail,
@@ -283,6 +286,7 @@ def overview(_: Reader, service: Admin) -> OverviewOut:
         cost_by_provider=found.cost_by_provider,
         waiting=found.waiting,
         waiting_customers=found.waiting_customers,
+        writing=writing_quality(found.writing, WRITING_DAYS),
         worker=WorkerOut(**found.worker.__dict__),
         attention=[
             AttentionOut(

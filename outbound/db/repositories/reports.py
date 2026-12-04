@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import ColumnElement, case, func, select
 
@@ -37,6 +38,32 @@ class TouchOneStats:
     flagged: int  # of those, how many the linter flagged
     sent: int
     unedited: int  # of those sent, how many went out exactly as written
+
+
+@dataclass(frozen=True)
+class WritingStats:
+    """First emails written in a window: how many, how many carry a recorded attempt count
+    (``measured``), how many of those needed no rewrite, and how many reached Review flagged."""
+
+    drafts: int = 0
+    measured: int = 0
+    first_try: int = 0
+    flagged: int = 0
+
+
+def tally_writing(reports: Iterable[dict[str, Any] | None]) -> WritingStats:
+    """Count drafts from their ``lint_report`` JSON. A draft written before attempts were
+    recorded has no ``attempts`` key: it counts as a draft but is unknown, never first-try."""
+    drafts = measured = first_try = flagged = 0
+    for report in reports:
+        report = report or {}
+        drafts += 1
+        flagged += bool(report.get("flagged"))
+        attempts = report.get("attempts")
+        if isinstance(attempts, int) and not isinstance(attempts, bool) and attempts >= 1:
+            measured += 1
+            first_try += attempts == 1
+    return WritingStats(drafts, measured, first_try, flagged)
 
 
 @dataclass(frozen=True)
@@ -194,6 +221,16 @@ class ReportRepository(ScopedRepository):
                 sent += 1
                 unedited += distance == 0
         return TouchOneStats(written, flagged, sent, unedited)
+
+    def writing(self, since: datetime) -> WritingStats:
+        """First emails written since ``since`` (cancelled ones left out)."""
+        stmt = select(MessageRow.lint_report).where(
+            MessageRow.workspace_id == self._workspace_id,
+            MessageRow.step == 0,
+            MessageRow.state != MessageState.CANCELLED,
+            MessageRow.created_at >= since,
+        )
+        return tally_writing(self._session.scalars(stmt))
 
     def company_counts(self) -> tuple[int, dict[HoldReason, int]]:
         """Total companies, and how many are held for each reason."""

@@ -7140,6 +7140,9 @@
           },
           "worker": {
             "$ref": "#/components/schemas/WorkerOut"
+          },
+          "writing": {
+            "$ref": "#/components/schemas/WritingQualityOut"
           }
         },
         "required": [
@@ -7153,6 +7156,7 @@
           "cost_by_provider",
           "waiting",
           "waiting_customers",
+          "writing",
           "worker",
           "attention",
           "activity"
@@ -12773,6 +12777,63 @@
           }
         },
         "title": "WorkspaceSettingsIn",
+        "type": "object"
+      },
+      "WritingQualityOut": {
+        "properties": {
+          "drafts": {
+            "title": "Drafts",
+            "type": "integer"
+          },
+          "first_try": {
+            "title": "First Try",
+            "type": "integer"
+          },
+          "first_try_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Try Rate"
+          },
+          "flagged": {
+            "title": "Flagged",
+            "type": "integer"
+          },
+          "flagged_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flagged Rate"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "integer"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_days",
+          "drafts",
+          "measured",
+          "first_try",
+          "first_try_rate",
+          "flagged",
+          "flagged_rate"
+        ],
+        "title": "WritingQualityOut",
         "type": "object"
       }
     }
@@ -20826,6 +20887,52 @@
           }
         },
         "summary": "Sources",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/reports/writing": {
+      "get": {
+        "description": "How the writer did: drafts right first time, and drafts that reached Review flagged.",
+        "operationId": "writing_api_reports_writing_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WritingQualityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Writing",
         "tags": [
           "runs"
         ]

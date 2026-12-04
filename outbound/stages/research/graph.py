@@ -53,6 +53,7 @@ from outbound.domain.placement import (
     Placement,
     clean_title,
     common_word_employers,
+    confirm_works_here,
     employer_named,
     is_company_entry,
     place_by_rules,
@@ -1062,6 +1063,15 @@ def _judge(
     )
     settled = list(people)
     for i, (placement, reason) in zip(open_, verdicts, strict=True):
+        placement, reason = confirm_works_here(
+            placement,
+            reason,
+            name=people[i].name,
+            headline=people[i].title,
+            evidence=people[i].evidence,
+            company=company,
+            domain=domain,
+        )
         settled[i] = replace(people[i], placement=placement, reason=reason)
     return settled
 
