@@ -67,7 +67,8 @@ export function Mailboxes() {
 
       {imapOpen && <ImapDialog onClose={() => setImapOpen(false)} onDone={() => { setImapOpen(false); refresh(); }} />}
 
-      <QueryState query={boxes} shape="cards" rows={3}>
+      {/* A job seeker's empty list shows nothing: its loading cards would only jump away. */}
+      {seeker && boxes.isPending ? null : <QueryState query={boxes} shape="cards" rows={3}>
         {(all) =>
           all.length === 0 ? seeker ? null : (
             <Card>
@@ -79,7 +80,7 @@ export function Mailboxes() {
             all.map((box) => <MailboxCard key={box.id} box={box} mine={box.owner_user_id === me.user.id} admin={admin} viewing={viewing} onChange={refresh} />)
           )
         }
-      </QueryState>
+      </QueryState>}
     </div>
   );
 }

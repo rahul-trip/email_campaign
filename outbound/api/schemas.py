@@ -1456,6 +1456,15 @@ class CandidateSourceIn(In):
     url: str = Field(max_length=500)  # a website or LinkedIn address, or a GitHub username
 
 
+class ResumeGlanceOut(Out):
+    """What code read from a résumé at a glance (no model); any part may be empty."""
+
+    name: str = ""
+    role: str = ""
+    years: int | None = None
+    skills: list[str] = Field(default_factory=list)
+
+
 class CandidateSourceOut(Out):
     id: str  # to remove this one source
     kind: CandidateSourceKind
@@ -1466,6 +1475,7 @@ class CandidateSourceOut(Out):
     read_at: datetime | None
     error: str | None  # a short reason it could not be read
     counted: bool
+    glance: ResumeGlanceOut | None = None  # a résumé only: name, latest role, years, skills
 
 
 class SuggestedLinkOut(Out):

@@ -90,11 +90,11 @@ function Password({ id, label, value, onChange, autoComplete, hint, autoFocus }:
       </label>
       <div className="relative">
         <Input id={id} type={shown ? "text" : "password"} autoFocus={autoFocus} autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} className="h-9 w-full pr-9" />
-        <button type="button" aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown(!shown)} className="absolute right-2 top-2 text-muted hover:text-ink">
+        <button type="button" aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown(!shown)} className="absolute right-0.5 top-0.5 flex size-8 items-center justify-center rounded-md text-muted hover:text-ink">
           {shown ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </div>
-      {hint && <span className="mt-1 block text-label leading-snug text-muted">{hint}</span>}
+      {hint && <span className="mt-1 block text-small leading-snug text-muted">{hint}</span>}
     </div>
   );
 }

@@ -62,7 +62,7 @@ function Chip({ label, hint, on, onChange }: { label: string; hint?: string; on:
       <Check className={cx("size-3.5 shrink-0 text-primary", !on && "invisible")} aria-hidden />
       <span className="min-w-0 leading-tight">
         <span className={cx("block text-small font-semibold", on ? "text-primary" : "text-ink")}>{label}</span>
-        {hint && <span className="block text-label text-muted">{hint}</span>}
+        {hint && <span className="block text-small text-muted">{hint}</span>}
       </span>
     </label>
   );

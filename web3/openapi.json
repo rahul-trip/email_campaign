@@ -1161,6 +1161,16 @@
             ],
             "title": "Filename"
           },
+          "glance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResumeGlanceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -9653,6 +9663,41 @@
           "password"
         ],
         "title": "ResetIn",
+        "type": "object"
+      },
+      "ResumeGlanceOut": {
+        "description": "What code read from a r\u00e9sum\u00e9 at a glance (no model); any part may be empty.",
+        "properties": {
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "default": "",
+            "title": "Role",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "years": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years"
+          }
+        },
+        "title": "ResumeGlanceOut",
         "type": "object"
       },
       "ResumedOut": {

@@ -5,6 +5,9 @@ import { cx } from "../../../lib/cx";
 
 export type FieldProps = { id: string; "aria-describedby"?: string; "aria-invalid"?: true };
 
+/** Beside a label: this field must be filled before saving. */
+export const Required = () => <span className="text-small font-medium text-muted">Required</span>;
+
 /** A label, its control, and a hint or an error the control points at. `badge` sits beside the label. */
 export function FormField({ label, hint, error, badge, className, children }: { label: string; hint?: ReactNode; error?: string; badge?: ReactNode; className?: string; children: (props: FieldProps) => ReactNode }) {
   const id = useId();
