@@ -49,8 +49,8 @@ export function Dialog({ title, children, onClose, footer, wide }: { title: Reac
   const labelId = useId();
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
-      <div className="absolute inset-0 animate-fade bg-[var(--scrim)] backdrop-blur-[2px]" onClick={onClose} aria-hidden />
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={labelId} tabIndex={-1} className={cx("relative w-full animate-rise rounded-2xl border border-line bg-surface shadow-3", wide ? "max-w-2xl" : "max-w-lg")}>
+      <div className="absolute inset-0 animate-fade bg-scrim backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={labelId} tabIndex={-1} className={cx("relative w-full animate-rise rounded-card border border-line bg-surface shadow-3", wide ? "max-w-2xl" : "max-w-lg")}>
         <div className="flex items-start justify-between gap-4 px-6 pt-5">
           <h2 id={labelId} className="text-heading font-semibold text-ink">
             {title}
@@ -74,7 +74,7 @@ export function Drawer({ title, subtitle, children, onClose, footer, width = 480
   const labelId = useId();
   return createPortal(
     <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 animate-fade bg-[var(--scrim)] backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 animate-fade bg-scrim backdrop-blur-[2px]" onClick={onClose} aria-hidden />
       <div
         ref={ref}
         role="dialog"

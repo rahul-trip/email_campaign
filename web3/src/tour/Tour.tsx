@@ -201,7 +201,7 @@ export function TourProvider({ children, autoStart }: { children: ReactNode; aut
             role="dialog"
             aria-label="Product tour"
             data-target-found={step.target ? String(box !== null) : "none"}
-            className="fixed z-[70] flex animate-rise flex-col overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-3"
+            className="fixed z-[70] flex animate-rise flex-col overflow-hidden rounded-card border border-line bg-surface p-5 shadow-3"
             style={cardPosition(box, seeker ? (step.corner ?? "right") : undefined)}
           >
             <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-violet to-good-dot" />
@@ -217,13 +217,13 @@ export function TourProvider({ children, autoStart }: { children: ReactNode; aut
               {Array.from({ length: total }, (_, i) => (
                 <span key={i} className={`absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ${i < overall ? "bg-primary" : "bg-surface-3 ring-2 ring-surface"}`} style={{ left: `${(i / Math.max(1, total - 1)) * 100}%` }} />
               ))}
-              {!seeker && <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-[18px] transition-all duration-500 [transition-timing-function:cubic-bezier(0.2,0.9,0.3,1.4)]" style={{ left: `${((overall - 1) / Math.max(1, total - 1)) * 100}%` }}>
+              {!seeker && <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-heading transition-all duration-500 [transition-timing-function:cubic-bezier(0.2,0.9,0.3,1.4)]" style={{ left: `${((overall - 1) / Math.max(1, total - 1)) * 100}%` }}>
                 🚀
               </span>}
             </div>
             <div className="min-h-0 overflow-y-auto" aria-live={seeker ? "polite" : undefined}>
             <div key={step.title} className="mt-3 flex animate-rise items-start gap-3">
-              {step.icon && <span className="flex size-12 shrink-0 animate-pop items-center justify-center rounded-2xl bg-gradient-to-br from-primary-soft to-surface-3 text-[26px] shadow-1">{step.icon}</span>}
+              {step.icon && <span className="flex size-12 shrink-0 animate-pop items-center justify-center rounded-card bg-gradient-to-br from-primary-soft to-surface-3 text-title shadow-1">{step.icon}</span>}
               <h2 className="pt-1 text-title font-semibold text-ink">{step.title}</h2>
             </div>
             <p className="mt-1.5 text-body text-ink-2">{step.body}</p>

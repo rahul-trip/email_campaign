@@ -115,7 +115,7 @@ function Frame({ children }: { children: ReactNode }) {
         Skip to content
       </a>
 
-      {menuOpen && <div className="fixed inset-0 z-30 bg-[var(--scrim)] lg:hidden" onClick={() => setMenuOpen(false)} aria-hidden />}
+      {menuOpen && <div className="fixed inset-0 z-30 bg-scrim lg:hidden" onClick={() => setMenuOpen(false)} aria-hidden />}
       <aside className={cx("fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-line bg-surface transition-transform duration-300 lg:translate-x-0", menuOpen ? "translate-x-0" : "-translate-x-full")}>
         <div className="flex items-center gap-2.5 px-5 pt-5 pb-3">
           <LogoMark size={36} />
@@ -205,7 +205,7 @@ function CreditsMeter({ usage }: { usage?: Usage }) {
       type="button"
       data-tour="credits"
       onClick={() => void navigate({ to: "/settings", search: { tab: "plan" } })}
-      className="press m-3 flex items-center gap-3 rounded-2xl border border-line bg-surface-2 p-3 text-left hover:border-line-strong"
+      className="press m-3 flex items-center gap-3 rounded-card border border-line bg-surface-2 p-3 text-left hover:border-line-strong"
     >
       <Ring share={left} size={44} stroke={5} tone={left < 0.2 ? "error" : left < 0.4 ? "attention" : "good"} label={`${Math.round(left * 100)}`} title={`${Math.round(left * 100)}% left`} />
       <span className="min-w-0">

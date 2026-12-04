@@ -128,6 +128,9 @@ jobs:
       - name: Every API route web2 uses is used by web3
         working-directory: web3
         run: npm run check:parity
+      - name: Every colour and font size comes from the design system
+        working-directory: web3
+        run: npm run check:tokens
 
   # The browser tests take about 3.5 minutes in one piece. Each shard is a separate runner with its
   # own server and database (scripts/e2e_server.py), so they cannot disturb each other, and the

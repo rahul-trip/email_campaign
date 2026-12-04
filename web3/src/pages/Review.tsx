@@ -210,7 +210,7 @@ function QueueCard({ item, active, onPick, className }: { item: Item; active: bo
       type="button"
       onClick={() => onPick(item.message.id)}
       aria-current={active ? "true" : undefined}
-      className={cx("press w-full rounded-2xl border p-3.5 text-left transition", active ? "border-primary bg-primary-soft" : "border-line bg-surface hover:border-line-strong hover:bg-surface-2", className)}
+      className={cx("press w-full rounded-card border p-3.5 text-left transition", active ? "border-primary bg-primary-soft" : "border-line bg-surface hover:border-line-strong hover:bg-surface-2", className)}
     >
       <div className="flex items-start gap-3">
         <LeadIcon domain={item.company.domain} name={item.company.name ?? item.company.domain} />
@@ -471,7 +471,7 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !approve.isPending && !blockedBySkips && !blockedByFlag && !unseen) approve.mutate();
                 }}
-                className="email-paper w-full resize-y rounded-2xl border border-line bg-surface p-5 text-ink seeker:max-w-none seeker:[field-sizing:content] seeker:p-4 shadow-[inset_0_1px_2px_rgb(0_0_0/0.03)] outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)]"
+                className="email-paper w-full resize-y rounded-card border border-line bg-surface p-5 text-ink seeker:max-w-none seeker:[field-sizing:content] seeker:p-4 shadow-[inset_0_1px_2px_rgb(0_0_0/0.03)] outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)]"
               />
             </label>
             <p className="mt-1.5 text-small text-muted">
@@ -492,7 +492,7 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
               </div>
             )}
 
-            {(!seeker || changing) && <div data-tour="review-revise" className="mt-5 rounded-2xl border border-line bg-surface-2 p-4">
+            {(!seeker || changing) && <div data-tour="review-revise" className="mt-5 rounded-card border border-line bg-surface-2 p-4">
               <div className="flex items-center gap-2 font-semibold text-ink">
                 <Wand2 className="size-4 text-primary" aria-hidden /> Ask for changes
               </div>

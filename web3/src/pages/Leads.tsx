@@ -211,7 +211,7 @@ export function LeadsPage() {
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               placeholder="Search by company or website"
-              className="h-10 w-full rounded-[var(--radius-control)] border border-line-strong bg-surface pr-3 pl-9 text-body text-ink outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)]"
+              className="h-10 w-full rounded-control border border-line-strong bg-surface pr-3 pl-9 text-body text-ink outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)]"
             />
           </div>
           <Select aria-label="Status" value={search.status ?? ""} onChange={(e) => set({ status: e.target.value || undefined, hold: e.target.value === "held" ? search.hold : undefined })} className="w-full sm:w-auto">
@@ -303,7 +303,7 @@ export function LeadsPage() {
             maxLength={2}
             placeholder="Country"
             onChange={(e) => set({ country: e.target.value.length === 2 ? e.target.value.toUpperCase() : undefined })}
-            className="h-10 w-24 rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-body uppercase outline-none focus:border-primary"
+            className="h-10 w-24 rounded-control border border-line-strong bg-surface px-3 text-body uppercase outline-none focus:border-primary"
           />
           </div>}
         </div>

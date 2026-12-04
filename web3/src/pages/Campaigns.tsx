@@ -346,7 +346,7 @@ function BriefCard({ campaign, onSaved, tour }: { campaign: Campaign; onSaved: (
         }
       >
         {empty ? (
-          <p className="text-sm text-muted">
+          <p className="text-small text-muted">
             {say("Not drafted yet. Draft it from the ideal customer above and your sender profile, then check it; the first discovery run drafts it if you have not.", "Not drafted yet. Draft it from the company you want, above, and your profile, then check it. The first search drafts it if you have not.")}
           </p>
         ) : (

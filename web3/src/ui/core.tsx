@@ -23,8 +23,8 @@ const VARIANT: Record<Variant, string> = {
 };
 const SIZE: Record<Size, string> = {
   sm: "h-8 gap-1.5 rounded-lg px-3 text-small",
-  md: "h-10 gap-2 rounded-[var(--radius-control)] px-4 text-body",
-  lg: "h-12 gap-2 rounded-xl px-6 text-[1rem] seeker:h-10 seeker:px-4",
+  md: "h-10 gap-2 rounded-control px-4 text-body",
+  lg: "h-12 gap-2 rounded-xl px-6 text-body-lg seeker:h-10 seeker:px-4",
 };
 
 export const buttonClass = (variant: Variant = "primary", size: Size = "md", className?: string) =>
@@ -86,7 +86,7 @@ export function PageHeader({ title, subtitle, actions, eyebrow }: { title: React
     <header className="mb-8 seeker:mb-4 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {eyebrow && <div className="mb-1 text-label font-semibold tracking-wide text-muted uppercase">{eyebrow}</div>}
-        <h1 className="text-[1.75rem] leading-9 font-semibold tracking-tight text-ink">{title}</h1>
+        <h1 className="text-page font-semibold text-ink">{title}</h1>
         {subtitle && <p className="mt-1.5 max-w-[65ch] text-body text-muted seeker:mt-0.5 seeker:text-small">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -106,7 +106,7 @@ export const Label = ({ children, className }: { children: ReactNode; className?
   <div className={cx("text-label font-semibold tracking-wide text-faint uppercase", className)}>{children}</div>
 );
 
-export const Mono = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cx("font-mono text-[0.8125rem]", className)}>{children}</span>;
+export const Mono = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cx("font-mono text-small", className)}>{children}</span>;
 
 export function Callout({ tone = "primary", title, children, icon, className, action }: { tone?: Tone; title?: ReactNode; children?: ReactNode; icon?: ReactNode; className?: string; action?: ReactNode }) {
   const bg = tone === "primary" ? "bg-primary-soft border-primary-line" : tone === "neutral" ? "bg-surface-2 border-line" : `${FAMILY[tone].chip.split(" ")[0]} border-line`;
@@ -134,7 +134,7 @@ export function Skeleton({ rows = 3, className, shape = "lines" }: { rows?: numb
       {shape === "cards" && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: Math.max(rows, 3) }, (_, i) => (
-            <div key={i} className="rounded-2xl border border-line p-5">
+            <div key={i} className="rounded-card border border-line p-5">
               <div className={cx(bar, "h-3 w-1/3")} />
               <div className={cx(bar, "mt-4 h-7 w-1/2")} />
               <div className={cx(bar, "mt-4 h-3 w-5/6")} />
@@ -211,7 +211,7 @@ export function Empty({ art, title, children, action, className }: { art?: React
 // ------------------------------------------------------------------ forms
 
 const control =
-  "w-full rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-body text-ink placeholder:text-faint transition focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] focus:outline-none disabled:opacity-60";
+  "w-full rounded-control border border-line-strong bg-surface px-3 text-body text-ink placeholder:text-faint transition focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] focus:outline-none disabled:opacity-60";
 
 export const Input = ({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) => <input className={cx(control, "h-10", className)} {...props} />;
 export const Textarea = ({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cx(control, "min-h-24 py-2", className)} {...props} />;

@@ -72,7 +72,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       group: words.leads,
       label: c.name || c.domain,
       hint: describe(leadStatus, c.status, kind).label,
-      icon: <Avatar name={c.name || c.domain} className="size-6 rounded-md text-[0.625rem]" />,
+      icon: <Avatar name={c.name || c.domain} className="size-6 rounded-md text-label" />,
       run: go(`/leads/${c.id}`),
     }));
     const search: Item[] = q ? [{ key: "search", group: words.leads, label: `Show every ${words.lead} matching “${q}”`, icon: <Search className="size-4" />, run: go("/leads", { q }) }] : [];
@@ -97,8 +97,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   let lastGroup = "";
   return createPortal(
     <div className="fixed inset-0 z-[55] flex items-start justify-center px-4 pt-[12vh]" onKeyDown={onKey}>
-      <div className="absolute inset-0 animate-fade bg-[var(--scrim)] backdrop-blur-[3px]" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-modal="true" aria-label="Search and jump" className="glass relative w-full max-w-xl animate-rise overflow-hidden rounded-2xl border border-line shadow-3">
+      <div className="absolute inset-0 animate-fade bg-scrim backdrop-blur-[3px]" onClick={onClose} aria-hidden />
+      <div role="dialog" aria-modal="true" aria-label="Search and jump" className="glass relative w-full max-w-xl animate-rise overflow-hidden rounded-card border border-line shadow-3">
         <div className="flex items-center gap-3 border-b border-line px-4">
           <Search className="size-5 text-faint" aria-hidden />
           <input
@@ -111,7 +111,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             aria-expanded="true"
             aria-controls="palette-list"
             aria-activedescendant={items[index]?.key}
-            className="h-14 flex-1 bg-transparent text-[1rem] text-ink outline-none placeholder:text-faint"
+            className="h-14 flex-1 bg-transparent text-body-lg text-ink outline-none placeholder:text-faint"
           />
           <Kbd>Esc</Kbd>
         </div>

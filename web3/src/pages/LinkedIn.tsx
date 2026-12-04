@@ -188,7 +188,7 @@ export function LinkedInPage() {
                   maxLength={2}
                   placeholder="Country"
                   onChange={(e) => set({ country: e.target.value.length === 2 ? e.target.value.toUpperCase() : undefined })}
-                  className="h-10 w-24 rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-body uppercase outline-none focus:border-primary"
+                  className="h-10 w-24 rounded-control border border-line-strong bg-surface px-3 text-body uppercase outline-none focus:border-primary"
                 />
               </>
             }
@@ -277,7 +277,7 @@ function QueueCard({ group, active, onPick, className }: { group: Group; active:
       type="button"
       onClick={() => onPick(group.id)}
       aria-current={active ? "true" : undefined}
-      className={cx("press w-full rounded-2xl border p-3.5 text-left transition", active ? "border-primary bg-primary-soft" : "border-line bg-surface hover:border-line-strong hover:bg-surface-2", className)}
+      className={cx("press w-full rounded-card border p-3.5 text-left transition", active ? "border-primary bg-primary-soft" : "border-line bg-surface hover:border-line-strong hover:bg-surface-2", className)}
     >
       <div className="flex items-start gap-3">
         <LeadIcon domain={head.domain} name={name} />

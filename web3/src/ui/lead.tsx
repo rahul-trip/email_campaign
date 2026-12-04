@@ -18,7 +18,7 @@ export function LeadIcon({ domain, name, className, size = "md" }: { domain: str
   const big = size === "lg"; // "lg" is for a page's own header; "md" is for rows and cards
   if (!plain || failed) return <Avatar name={name} className={cx(big && "size-12 text-heading", className)} />;
   return (
-    <span aria-hidden data-lead-logo className={cx("inline-flex shrink-0 items-center justify-center overflow-hidden border border-line bg-surface", big ? "size-12 rounded-2xl" : "size-9 rounded-xl", className)}>
+    <span aria-hidden data-lead-logo className={cx("inline-flex shrink-0 items-center justify-center overflow-hidden border border-line bg-surface", big ? "size-12 rounded-card" : "size-9 rounded-xl", className)}>
       <img src={`https://icons.duckduckgo.com/ip3/${plain}.ico`} alt="" width={big ? 28 : 20} height={big ? 28 : 20} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} className={big ? "size-7" : "size-5"} />
     </span>
   );

@@ -45,7 +45,7 @@ const sizes: Record<Size, string> = { sm: "h-8 px-3 text-small gap-1.5", md: "h-
 /** The class list of a button, for a router Link that should look like one. */
 export const buttonClass = (variant: Variant = "primary", size: Size = "md", className?: string) =>
   cx(
-    "inline-flex shrink-0 items-center justify-center press rounded-[10px] font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-45",
+    "inline-flex shrink-0 items-center justify-center press rounded-control font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-45",
     variants[variant],
     sizes[size],
     className,
@@ -177,7 +177,7 @@ export function PageHeader({ title, subtitle, actions, crumbs }: { title: ReactN
       {crumbs && <div className="mb-2 text-small text-muted">{crumbs}</div>}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[1.75rem] leading-9 font-semibold tracking-tight text-ink">{title}</h1>
+          <h1 className="text-page font-semibold text-ink">{title}</h1>
           {subtitle && <div className="mt-1.5 max-w-[65ch] text-body text-muted seeker:mt-0.5 seeker:text-small">{subtitle}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -197,7 +197,7 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
   return (
     <div className="card card-hover relative overflow-hidden p-5">
       <div className="text-small font-medium text-muted">{label}</div>
-      <div className={cx("tnum mt-2 text-[2rem] leading-10 font-semibold tracking-tight", tone ? colour[tone] : "text-ink")}>{value}</div>
+      <div className={cx("tnum mt-2 text-stat font-semibold", tone ? colour[tone] : "text-ink")}>{value}</div>
       {hint && <div className="mt-1 text-small text-muted">{hint}</div>}
     </div>
   );
@@ -338,7 +338,7 @@ export function Skeleton({ rows = 3, className, shape = "lines" }: { rows?: numb
       {shape === "cards" && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: Math.max(rows, 3) }, (_, i) => (
-            <div key={i} className="rounded-2xl border border-line p-5">
+            <div key={i} className="rounded-card border border-line p-5">
               <div className={cx(bar, "h-3 w-1/3")} />
               <div className={cx(bar, "mt-4 h-7 w-1/2")} />
               <div className={cx(bar, "mt-4 h-3 w-5/6")} />
@@ -540,9 +540,9 @@ export function Dialog({ title, children, onClose, footer, tone }: { title: Reac
   // At the top of the page, so no layer of the page it was opened from can cover or clip it.
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col rounded-xl border border-line bg-surface shadow-xl outline-none">
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col rounded-xl border border-line bg-surface shadow-3 outline-none">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-3.5">
-          <h2 id={titleId} className={cx("text-base font-semibold", tone === "danger" && "text-error")}>
+          <h2 id={titleId} className={cx("text-heading font-semibold", tone === "danger" && "text-error")}>
             {title}
           </h2>
           <button type="button" data-close aria-label="Close" onClick={onClose} className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-ink">

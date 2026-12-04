@@ -47,7 +47,7 @@ export function TagInput({ value, onChange, placeholder, max = 30, maxLength = 2
   return (
     <div
       className={cx(
-        "flex min-h-10 flex-wrap items-center gap-1.5 rounded-[var(--radius-control)] border bg-surface p-1.5 transition focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-soft)]",
+        "flex min-h-10 flex-wrap items-center gap-1.5 rounded-control border bg-surface p-1.5 transition focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-soft)]",
         field["aria-invalid"] ? "border-error" : "border-line-strong",
       )}
       onClick={(event) => event.target === event.currentTarget && input.current?.focus()}

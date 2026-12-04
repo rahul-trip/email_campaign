@@ -212,7 +212,7 @@ function SellerSetup() {
         <main className="min-w-0">
           <div key={step.id} className="animate-rise">
             <div className="mb-5 flex items-start gap-4">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-violet text-white shadow-2">{step.icon}</span>
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-card bg-gradient-to-br from-primary to-violet text-white shadow-2">{step.icon}</span>
               <div>
                 <h1 className="text-title font-semibold text-ink">{step.title}</h1>
                 <p className="mt-1 max-w-[68ch] text-body text-muted">{step.why}</p>
@@ -227,7 +227,7 @@ function SellerSetup() {
               {step.id === "mailbox" && <Mailboxes />}
             </div>
           </div>
-          <div className="sticky bottom-0 mt-5 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface/90 px-4 py-3 backdrop-blur">
+          <div className="sticky bottom-0 mt-5 flex items-center justify-between gap-3 rounded-card border border-line bg-surface/90 px-4 py-3 backdrop-blur">
             <Button variant="ghost" disabled={index === 0} onClick={() => setChosen(STEPS[index - 1]!.id)}>
               <ArrowLeft className="size-4" aria-hidden /> Back
             </Button>
@@ -250,7 +250,7 @@ function Promise({ lines }: { lines: string[] }) {
     return () => window.clearInterval(timer);
   }, [lines.length]);
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-primary-line bg-primary-soft p-5">
+    <div className="relative overflow-hidden rounded-card border border-primary-line bg-primary-soft p-5">
       <div className="aurora opacity-60" aria-hidden />
       <div className="relative">
         <div className="text-label font-semibold tracking-wide text-primary uppercase">What Outbound will do for you</div>
@@ -278,14 +278,14 @@ const PIPELINE = [
 /** A made-up example of what lands in Emails ready, labelled as one: it shows the result before anything is set up. */
 function ExampleDraft() {
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-line bg-surface-2 p-4 shadow-2 sm:p-6" aria-label="An example of a finished draft">
+    <div className="relative overflow-hidden rounded-card border border-line bg-surface-2 p-4 shadow-2 sm:p-6" aria-label="An example of a finished draft">
       <div className="aurora" aria-hidden />
       <div className="relative">
         <div className="flex items-center justify-between gap-3">
           <Chip tone="primary">Example · what you will review</Chip>
           <span className="text-label text-muted">Not real data</span>
         </div>
-        <div className="mt-4 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+        <div className="mt-4 rounded-card border border-line bg-surface p-4 sm:p-5">
           <Chip tone="good" dot>
             Ready to approve
           </Chip>
@@ -342,7 +342,7 @@ function Welcome({ name, goal, onGoal, onStart }: { name: string; goal: Goal; on
             </Chip>
             <p className="mt-5 text-body font-semibold text-primary">Welcome{first ? `, ${first}` : ""}</p>
             <h1 className="mt-1 max-w-[20ch] text-display font-semibold text-ink">Outbound finds the companies, the right person and the first email. You just approve.</h1>
-            <p className="mt-4 max-w-[52ch] text-[1.0625rem] text-muted">We do most of the typing: your company is drafted from your website, and your campaign from your company.</p>
+            <p className="mt-4 max-w-[52ch] text-lead text-muted">We do most of the typing: your company is drafted from your website, and your campaign from your company.</p>
 
             <div className="mt-8">
               <div className="text-body font-semibold text-ink">What do you want first?</div>
@@ -354,7 +354,7 @@ function Welcome({ name, goal, onGoal, onStart }: { name: string; goal: Goal; on
                     role="radio"
                     aria-checked={goal === g.key}
                     onClick={() => onGoal(g.key)}
-                    className={cx("press flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition", goal === g.key ? "border-primary bg-primary-soft ring-2 ring-primary-line" : "border-line bg-surface hover:border-line-strong")}
+                    className={cx("press flex w-full items-start gap-3 rounded-card border p-4 text-left transition", goal === g.key ? "border-primary bg-primary-soft ring-2 ring-primary-line" : "border-line bg-surface hover:border-line-strong")}
                   >
                     <span className={cx("flex size-10 shrink-0 items-center justify-center rounded-xl", goal === g.key ? "bg-primary text-primary-ink" : "bg-surface-3 text-ink-2")}>{icons[g.key]}</span>
                     <span className="min-w-0 flex-1">
@@ -405,7 +405,7 @@ function Celebration({ name, onBack }: { name: string; onBack: () => void }) {
         <div className="relative mx-auto max-w-3xl px-4 py-14 text-center sm:px-6">
           <Orb />
           <h1 className="mt-6 text-display font-semibold text-ink">Your engine is ready{first ? `, ${first}` : ""} 🎉</h1>
-          <p className="mx-auto mt-3 max-w-[56ch] text-[1.0625rem] text-muted">
+          <p className="mx-auto mt-3 max-w-[56ch] text-lead text-muted">
             {live ? "A run is working right now." : auto.data?.reason === "no_campaign" ? "Add who to reach and discovery starts by itself." : auto.data?.next_search ? `Discovery runs by itself; the next search is ${new Date(auto.data.next_search) <= new Date() ? "due now" : `at ${new Date(auto.data.next_search).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}.` : "Discovery runs by itself about four times a day."}
           </p>
 

@@ -58,7 +58,7 @@ function Frame({ title, subtitle, wide, side = SELLER_SIDE, children }: { title:
             <LogoMark size={40} />
             <span className="text-title font-bold tracking-tight text-ink">Outbound</span>
           </div>
-          <h1 className={cx("font-semibold text-ink", wide ? "text-[1.75rem] leading-9 tracking-tight" : "text-title")}>{title}</h1>
+          <h1 className={cx("font-semibold text-ink", wide ? "text-page" : "text-title")}>{title}</h1>
           {subtitle && <p className="mt-1.5 text-body text-muted">{subtitle}</p>}
           <div className="mt-6">{children}</div>
         </div>
@@ -69,7 +69,7 @@ function Frame({ title, subtitle, wide, side = SELLER_SIDE, children }: { title:
         <div className={cx("flex flex-col justify-center gap-4 px-16", wide ? "sticky top-0 h-screen" : "relative h-full")}>
           <p className="max-w-[24ch] text-display font-semibold text-ink">{side.line}</p>
           {side.points.map(([head, body], i) => (
-            <div key={head} className="glass max-w-md animate-rise rounded-2xl border border-line p-5 shadow-2" style={{ animationDelay: `${150 + i * 120}ms` }}>
+            <div key={head} className="glass max-w-md animate-rise rounded-card border border-line p-5 shadow-2" style={{ animationDelay: `${150 + i * 120}ms` }}>
               <div className="text-heading font-semibold text-ink">{head}</div>
               <div className="mt-1 text-body text-muted">{body}</div>
             </div>
@@ -127,7 +127,7 @@ function SignIn({ next, email: given }: { next: string | null; email: string }) 
         <Button type="submit" busy={signIn.isPending} disabled={!email.trim() || !password} className="h-9 w-full">
           Sign in
         </Button>
-        <div className="flex items-center justify-between text-[12px]">
+        <div className="flex items-center justify-between text-label">
           <a href="/forgot-password" className="font-semibold text-primary hover:underline">
             Forgot your password?
           </a>
@@ -177,7 +177,7 @@ function ForgotPassword() {
           </Button>
         </form>
       )}
-      <a href="/sign-in" className="block text-center text-[12px] font-semibold text-primary hover:underline">
+      <a href="/sign-in" className="block text-center text-label font-semibold text-primary hover:underline">
         Back to sign in
       </a>
     </Frame>
@@ -255,7 +255,7 @@ function ResetPassword({ token }: { token: string }) {
         <Password id="again" label="New password again" value={again} onChange={setAgain} autoComplete="new-password" hint={mismatch ? "The two passwords differ." : undefined} />
         <Problem error={reset.error} />
         {reset.error instanceof ApiProblem && reset.error.code === "link_invalid" && (
-          <a href="/forgot-password" className="block text-[12px] font-semibold text-primary hover:underline">
+          <a href="/forgot-password" className="block text-label font-semibold text-primary hover:underline">
             Ask for a new link
           </a>
         )}
@@ -277,7 +277,7 @@ function Invitation({ token }: { token: string }) {
     return (
       <Frame title="This invitation cannot be used">
         <Callout tone="attention">It was used already, replaced by a newer one, withdrawn, or is more than 7 days old. Ask the person who invited you to send it again.</Callout>
-        <a href="/sign-in" className="block text-center text-[12px] font-semibold text-primary hover:underline">
+        <a href="/sign-in" className="block text-center text-label font-semibold text-primary hover:underline">
           Sign in
         </a>
       </Frame>
@@ -403,7 +403,7 @@ function OAuthReturn({ params }: { params: URLSearchParams }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const back = (
-    <a href="/" className="block text-center text-[12px] font-semibold text-primary hover:underline">
+    <a href="/" className="block text-center text-label font-semibold text-primary hover:underline">
       Back to Outbound
     </a>
   );
@@ -743,7 +743,7 @@ function KindChoice({ value, onChange }: { value: Kind | null; onChange: (kind: 
             <label
               key={kind}
               className={cx(
-                "relative flex cursor-pointer flex-col rounded-[var(--radius-card)] border p-4 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
+                "relative flex cursor-pointer flex-col rounded-card border p-4 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
                 chosen ? "border-primary bg-primary-soft ring-1 ring-primary" : "border-line-strong bg-surface hover:bg-surface-2",
               )}
             >
