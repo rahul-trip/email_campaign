@@ -43,7 +43,7 @@ from outbound.domain.enums import (
 from outbound.domain.errors import InvalidInput
 from outbound.domain.names import read_profile_title, same_person, search_name, split_name
 from outbound.domain.outcomes import Bucket
-from outbound.domain.placement import Placement, place_by_rules
+from outbound.domain.placement import Placement, confirm_works_here, place_by_rules
 from outbound.domain.policies import PolicyOutcome
 from outbound.domain.state_machines import (
     COMPANY,
@@ -483,6 +483,15 @@ class LeadService:
                     [Candidate(people[i].name, people[i].evidence) for i in open_],
                 )
                 for i, (placement, reason) in zip(open_, verdicts, strict=True):
+                    placement, reason = confirm_works_here(
+                        placement,
+                        reason,
+                        name=people[i].name,
+                        headline=people[i].title,
+                        evidence=people[i].evidence,
+                        company=name,
+                        domain=company.domain,
+                    )
                     people[i] = replace(people[i], placement=placement, reason=reason)
         kept = tuple(p for p in people if p.placement is not Placement.NOT_HERE)
         with self._uow(self._workspace_id) as uow:
@@ -976,6 +985,15 @@ class LeadService:
                     [Candidate(seen[i][0].full_name or "", seen[i][3]) for i in open_],
                 )
             for i, (placement, reason) in zip(open_, verdicts, strict=True):
+                placement, reason = confirm_works_here(
+                    placement,
+                    reason,
+                    name=seen[i][0].full_name or "",
+                    headline=headlines.get(seen[i][0].id, (seen[i][0].title or "", "", ""))[0],
+                    evidence=seen[i][3],
+                    company=name,
+                    domain=company.domain,
+                )
                 seen[i] = (seen[i][0], placement, reason, seen[i][3])
         counts = {Placement.WORKS_HERE: 0, Placement.NOT_HERE: 0, Placement.UNSURE: 0}
         with self._uow(self._workspace_id) as uow:

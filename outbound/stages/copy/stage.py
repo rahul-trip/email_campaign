@@ -297,7 +297,7 @@ def _save(
         generated_body=output.body,
         state=MessageState.GENERATED,
         snippets=output.snippets,
-        lint_report=output.report.to_json(),
+        lint_report={**output.report.to_json(), "attempts": output.attempts},
         mailbox_id=mailbox_id,
     )
     if output.proof is not None and output.proof_token:  # the note's page, in the same write

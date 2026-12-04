@@ -84,7 +84,7 @@ def test_the_order_of_the_wanted_titles_matters() -> None:
 
 
 def test_seniority_breaks_a_tie_among_unwanted_titles() -> None:
-    people = [contact("mgr", "Office Manager"), contact("dir", "Director of Finance")]
+    people = [contact("mgr", "Office Manager"), contact("dir", "Director of Energy")]
     assert order(people) == ["dir", "mgr"]
 
 

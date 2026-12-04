@@ -7,9 +7,10 @@ import { Card, Label, PageHeader, Problem, Sections, Segmented, Skeleton, Stat, 
 import { percent, credits } from "../lib/format";
 import { callOutcome, candidateVerdict, describe, describeHold, discoverySource, leadOutcome, serviceName } from "../lib/status";
 import { OUTCOMES, OUTCOME_LABELS } from "../lib/outcome";
-import { useKind, useSay } from "../lib/words";
+import { useKind, useSay, wordsFor } from "../lib/words";
 import { BudgetMeter, ProviderBars } from "../components/Charts";
 import { ReportsGuide } from "./SeekerGuides";
+import { WritingQualityCard } from "../ui/WritingQuality";
 
 export function ReportsPage() {
   const kind = useKind();
@@ -18,6 +19,7 @@ export function ReportsPage() {
   const cost = useQuery({ queryKey: ["cost", days], queryFn: () => ok(client.GET("/api/reports/cost", { params: { query: { days } } })) });
   const quality = useQuery({ queryKey: ["quality"], queryFn: () => ok(client.GET("/api/reports/quality")) });
   const funnel = useQuery({ queryKey: ["funnel", days], queryFn: () => ok(client.GET("/api/reports/funnel", { params: { query: { days } } })) });
+  const writing = useQuery({ queryKey: ["report-writing"], queryFn: () => ok(client.GET("/api/reports/writing")) });
   const sources = useQuery({ queryKey: ["report-sources"], queryFn: () => ok(client.GET("/api/reports/sources")) });
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   // The budget per lead is whole AI credits; the figures it is set against are thousandths.
@@ -50,7 +52,7 @@ export function ReportsPage() {
           }
         />
         <ReportsGuide quality={q} />
-        <Problem error={cost.error ?? quality.error} className="mb-4" />
+        <Problem error={cost.error ?? quality.error ?? writing.error} className="mb-4" />
 
         {kind === "job_seeker" && q?.outcomes && <OutcomesCard outcomes={q.outcomes} />}
 
@@ -61,6 +63,19 @@ export function ReportsPage() {
           <Stat label={say("Catch-all addresses", "Servers that accept every address")} value={percent(q?.catch_all_share)} hint={say("Servers that accept any address", "An address there is harder to prove")} />
           <Stat label="Companies" value={q?.companies ?? "–"} hint={q ? `${q.written} ${say("emails", "notes")} written` : undefined} />
         </div>
+
+        <WritingQualityCard
+          tour="reports-writing"
+          className="mb-6"
+          data={writing.data}
+          pending={writing.isPending}
+          noun={say("drafts", "notes")}
+          action={
+            <Link to="/review" className="font-semibold text-primary hover:underline">
+              Check the flagged {say("drafts", "notes")} in {wordsFor(kind).review}
+            </Link>
+          }
+        />
 
         <div className="mb-6 flex items-center justify-between">
           <Label>AI credits, last {days === 365 ? "year" : `${days} days`}</Label>

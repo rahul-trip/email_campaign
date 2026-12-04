@@ -39,6 +39,7 @@ from outbound.db.models import (
 )
 from outbound.db.repositories.directory import DirectoryAdminRepository
 from outbound.db.repositories.plans import PlanAdminRepository, PlatformSettingsRepository
+from outbound.db.repositories.reports import WritingStats, tally_writing
 from outbound.db.repositories.vendors import VendorKeyRepository
 from outbound.db.repositories.workspaces import WorkspaceRepository
 from outbound.db.types import utcnow
@@ -269,6 +270,15 @@ class AdminQueries:
             UsageEventRow.created_at < end,
         )
         return int(self._session.scalar(stmt) or 0)
+
+    def writing(self, since: datetime) -> WritingStats:
+        """First emails written since ``since``, all workspaces."""
+        stmt = select(MessageRow.lint_report).where(
+            MessageRow.step == 0,
+            MessageRow.state != MessageState.CANCELLED,
+            MessageRow.created_at >= since,
+        )
+        return tally_writing(self._session.scalars(stmt))
 
     def waiting_leads(self) -> dict[str, int]:
         """Leads parked for a credit, per workspace."""

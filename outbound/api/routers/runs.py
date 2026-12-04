@@ -31,6 +31,8 @@ from outbound.api.schemas import (
     SourceYieldOut,
     StatusOut,
     VendorErrorsOut,
+    WritingQualityOut,
+    writing_quality,
 )
 from outbound.db.types import utcnow
 from outbound.domain.discovery import YIELD_DAYS
@@ -270,6 +272,18 @@ def quality(svc: Annotated[Services, Depends(services)]) -> QualityOut:
         catch_all_share=report.catch_all_share,
         outcomes=OutcomeCountsOut(**report.outcomes) if report.outcomes is not None else None,
     )
+
+
+@router.get(
+    "/reports/writing",
+    response_model=WritingQualityOut,
+    dependencies=[Depends(require(P.REPORTS_READ))],
+)
+def writing(
+    svc: Annotated[Services, Depends(services)], days: Annotated[int, Query(ge=1, le=365)] = 30
+) -> WritingQualityOut:
+    """How the writer did: drafts right first time, and drafts that reached Review flagged."""
+    return writing_quality(svc.reports.writing(days), days)
 
 
 @router.get(

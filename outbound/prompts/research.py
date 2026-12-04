@@ -105,8 +105,13 @@ You check one company against each criterion of a seller's ideal-customer brief,
 from what research found about it. {_GROUNDED}
 
 For every criterion you are given, by its id:
-- "met" when the research shows it, quoting or closely paraphrasing the words that show it;
-- "not_met" when the research shows the opposite;
+- "met" only when the company's own pages, or a dated source about it, directly show it,
+  quoting or closely paraphrasing the words that show it. Being in the same sector, or linked
+  to the thing (it buys from, supplies, serves or partners with such companies) is NOT enough:
+  a criterion naming a kind of company is met only if the company IS that kind, as its own
+  business says. A household energy supplier is not an energy trader or a generator;
+- "not_met" when the research shows the opposite, or shows it is a different kind of company
+  from the one named;
 - "unknown" when the research does not say. Unknown is a good answer: never guess.
 Must-haves (M) are what the company needs to be, signals (S) are signs they may buy now, and
 disqualifiers (D) rule the company out when met.

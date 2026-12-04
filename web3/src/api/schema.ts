@@ -2905,6 +2905,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/writing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Writing
+         * @description How the writer did: drafts right first time, and drafts that reached Review flagged.
+         */
+        get: operations["writing_api_reports_writing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/review": {
         parameters: {
             query?: never;
@@ -6186,6 +6206,7 @@ export interface components {
             /** Waiting Customers */
             waiting_customers: number;
             worker: components["schemas"]["WorkerOut"];
+            writing: components["schemas"]["WritingQualityOut"];
         };
         /** PendingInviteOut */
         PendingInviteOut: {
@@ -8018,6 +8039,23 @@ export interface components {
             safe_to_send_only?: boolean | null;
             /** Timezone */
             timezone?: string | null;
+        };
+        /** WritingQualityOut */
+        WritingQualityOut: {
+            /** Drafts */
+            drafts: number;
+            /** First Try */
+            first_try: number;
+            /** First Try Rate */
+            first_try_rate: number | null;
+            /** Flagged */
+            flagged: number;
+            /** Flagged Rate */
+            flagged_rate: number | null;
+            /** Measured */
+            measured: number;
+            /** Window Days */
+            window_days: number;
         };
     };
     responses: never;
@@ -13420,6 +13458,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceYieldOut"][];
+                };
+            };
+        };
+    };
+    writing_api_reports_writing_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingQualityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

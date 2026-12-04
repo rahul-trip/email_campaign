@@ -11,7 +11,8 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
-from outbound.domain.names import _plain, company_tokens, domain_label
+from outbound.domain.names import _plain, company_tokens, domain_label, mentions_company
+from outbound.domain.ranking import is_role, normalise_title
 
 
 class Placement(StrEnum):
@@ -71,6 +72,57 @@ def _segments(headline: str) -> list[str]:
         at = _AT.search(chunk)
         found.extend([chunk[: at.start()], at.group(1)] if at else [chunk])
     return [f.strip(" .") for f in found if f.strip(" .")]
+
+
+_ORG_SEGMENT = re.compile(r"^[A-Z0-9][\w&.'-]*(?: [A-Z0-9][\w&.'-]*){0,4}$")
+
+
+# A segment made of these words names a function or a field, not a business ("MD, Operations",
+# "Director, Energy Trading").
+_FUNCTION_WORDS = frozenset(
+    """operations trading sales marketing finance engineering technology product products
+    management strategy development commercial business energy power markets market risk
+    investment investments asset assets portfolio planning delivery growth data analytics
+    infrastructure projects project""".split()  # noqa: SIM905
+)
+
+
+def other_business_named(headline: str, company: str, domain: str) -> str:
+    """The business a headline names after the person's role when it is not this company ("MD,
+    Electric Metals | Capital-light nickel processing" at an energy supplier: "Electric Metals"),
+    else empty. Only a headline that has a role first, then a capitalised name, and names this
+    company nowhere, is read this way."""
+    parts = _segments(headline)
+    if len(parts) < 2 or any(_overlaps(p, company, domain) for p in parts):
+        return ""
+    first = " ".join(normalise_title(parts[0]).split())
+    if not first or not is_role(first):
+        return ""
+    for part in parts[1:]:
+        words = part.split()
+        if is_role(part) or not _ORG_SEGMENT.match(part) or not 2 <= len(words) <= 4:
+            continue
+        if all(w.lower() in _FUNCTION_WORDS for w in words) or words[0].lower() in _FUNCTION_WORDS:
+            continue
+        return part
+    return ""
+
+
+def confirm_works_here(
+    placement: Placement, reason: str, *, name: str, headline: str, evidence: str,
+    company: str, domain: str,
+) -> tuple[Placement, str]:  # fmt: skip
+    """A model's "works_here" stands only when the profile text itself names this company and
+    its headline does not name another business; else the person stays unconfirmed. The model
+    may say that someone works elsewhere, but never confirms from a guess."""
+    if placement is not Placement.WORKS_HERE:
+        return placement, reason
+    other = other_business_named(headline, company, domain)
+    if other:
+        return Placement.UNSURE, f"their headline names another business: {other}"
+    if not mentions_company(without_name(evidence, name), company, domain):
+        return Placement.UNSURE, "the profile text does not name this company"
+    return placement, reason
 
 
 def _overlaps(text: str, company: str, domain: str) -> bool:
