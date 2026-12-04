@@ -1,5 +1,5 @@
 import { emailedToken, expect, test } from "./helpers";
-import { staffLogin } from "./seeker-helpers";
+import { fillFromFound, staffLogin } from "./seeker-helpers";
 
 const WRITE = { "X-Requested-With": "outbound" };
 
@@ -65,6 +65,7 @@ test("a person chooses 'looking for a job', adds what they are, confirms the pro
   await expect(count).toContainText("2 of 4 added");
   await expect(draft).toBeEnabled();
   await draft.click();
+  await fillFromFound(jo);
 
   // 3. Your profile: drafted, two parts read one at a time, then confirmed.
   await expect(jo.getByRole("heading", { name: "Your profile" })).toBeVisible();

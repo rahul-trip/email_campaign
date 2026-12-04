@@ -1461,6 +1461,7 @@ class ResumeGlanceOut(Out):
 
     name: str = ""
     role: str = ""
+    employer: str = ""  # where the role is held, without its legal form (LLC, Ltd)
     years: int | None = None
     skills: list[str] = Field(default_factory=list)
 
@@ -1476,6 +1477,7 @@ class CandidateSourceOut(Out):
     error: str | None  # a short reason it could not be read
     counted: bool
     glance: ResumeGlanceOut | None = None  # a résumé only: name, latest role, years, skills
+    about: str | None = None  # a website only: its first sentence, read by code from the text
 
 
 class SuggestedLinkOut(Out):

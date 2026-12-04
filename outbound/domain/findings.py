@@ -154,9 +154,12 @@ def build_findings(
     origins: Sequence[Origin],
     *,
     accept: Accept | None = None,
+    prefer: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """``{"sources": [{kind, label, facts}], "fields": {key: {status, value?, options?,
-    sources?}}}`` for every key in ``FIELDS`` (and one ``github:<login>`` per account)."""
+    sources?}}}`` for every key in ``FIELDS`` (and one ``github:<login>`` per account).
+    ``prefer``: the drafted value of a fact; where sources disagree it is the first option (the
+    pick when the person makes none), ahead of one more sources give."""
     asked = candidates or {}
     fields: dict[str, dict[str, Any]] = {}
     for key in SCALARS:
@@ -174,7 +177,10 @@ def build_findings(
                 "sources": one["sources"],
             }
         else:
-            ordered = sorted(groups.values(), key=lambda g: -len(g["sources"]))
+            first = norm((prefer or {}).get(key) or "")
+            ordered = sorted(
+                groups.values(), key=lambda g: (norm(g["value"]) != first, -len(g["sources"]))
+            )
             fields[key] = {"status": "choose", "options": ordered}
     github_lines: dict[str, list[str]] = {}
     for origin in origins:

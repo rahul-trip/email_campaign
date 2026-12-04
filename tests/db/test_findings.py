@@ -192,3 +192,46 @@ def test_counts_and_sources_facts() -> None:
     built = build_findings({"signature_name": [cand("Jo Bloggs", 1, "Jo Bloggs")]}, origins)
     assert built["sources"] == [{"kind": "resume", "label": "cv.pdf", "facts": 1}]
     assert built["fields"]["contact_info"] == {"status": "missing"}
+
+
+def test_the_drafted_value_is_the_first_option_even_when_more_sources_give_another() -> None:
+    origins = [
+        Origin(1, "resume", "cv.pdf", "Associate Manager at Acmeworks. I build agent products."),
+        Origin(2, "linkedin", "LinkedIn", "Associate Manager, Acmeworks"),
+    ]
+    candidates = {
+        "signature_title": [
+            cand("AI engineer building agent products", 1, "I build agent products"),
+            cand("Associate Manager", 1, "Associate Manager at Acmeworks"),
+            cand("Associate Manager", 2, "Associate Manager, Acmeworks"),
+        ]
+    }
+    plain = build_findings(candidates, origins)["fields"]["signature_title"]
+    assert plain["options"][0]["value"] == "Associate Manager"  # two sources say it
+    preferred = build_findings(
+        candidates, origins, prefer={"signature_title": "AI engineer building agent products"}
+    )["fields"]["signature_title"]
+    assert preferred["status"] == "choose"
+    assert [o["value"] for o in preferred["options"]] == [
+        "AI engineer building agent products",
+        "Associate Manager",
+    ]
+
+
+def test_the_e2e_fake_draft_gives_candidates_that_stand_in_their_sources() -> None:
+    from outbound.prompts.setup import seeker_profile_user_prompt
+    from tests.stages.world import seeker_profile_found
+
+    cv = "Name: Ana Example\nHeadline: Data Engineer\nSkills: Python, SQL"
+    site = "ana.example builds grid forecasting software."
+    user = seeker_profile_user_prompt([("Résumé (cv.pdf)", cv), ("Website (ana.example)", site)])
+    reply = seeker_profile_found(user)
+    origins = [Origin(1, "resume", "cv.pdf", cv), Origin(2, "website", "ana.example", site)]
+    fields = build_findings(reply["candidates"], origins)["fields"]
+    assert fields["signature_name"]["value"] == "Ana Example"
+    assert [o["value"] for o in fields["signature_title"]["options"]] == [
+        "Data Engineer",
+        "Backend engineer",
+    ]
+    assert fields["technologies"]["value"] == ["Python", "SQL"]
+    assert fields["location"]["status"] == "missing"

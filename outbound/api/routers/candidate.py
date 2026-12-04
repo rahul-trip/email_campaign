@@ -25,7 +25,7 @@ from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import Permission as P
-from outbound.domain.resume_glance import glance
+from outbound.domain.resume_glance import glance, site_glance
 from outbound.services.candidate import SourcesView, suggest_links
 from outbound.services.documents import MAX_UPLOAD_BYTES
 
@@ -60,6 +60,9 @@ def _out(view: SourcesView) -> CandidateSourcesOut:
                 error=s.error,
                 counted=s.counted,
                 glance=_glance(s),
+                about=(site_glance(s.text) or None)
+                if s.kind is CandidateSourceKind.WEBSITE and not s.error
+                else None,
             )
             for s in view.sources
         ],

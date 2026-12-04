@@ -256,14 +256,14 @@ function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startP
         {asking && (
           <>
             <FormField label="Where you want to work, in your words" hint="Optional. Your notes say this; the places above choose where we look.">
-              {(field) => <Input {...field} value={prefs.geographic_focus} maxLength={LIMITS.geographic_focus} placeholder="Remote, or Bengaluru" onChange={(event) => setPref("geographic_focus", event.target.value)} />}
+              {(field) => <Input {...field} value={prefs.geographic_focus} maxLength={LIMITS.geographic_focus} placeholder="Remote, or a city" onChange={(event) => setPref("geographic_focus", event.target.value)} />}
             </FormField>
             <div className="grid gap-3 @lg:grid-cols-2">
               <FormField label="Notice period" hint="Optional.">
-                {(field) => <Input {...field} value={prefs.notice_period} maxLength={LIMITS.notice_period} placeholder="30 days" onChange={(event) => setPref("notice_period", event.target.value)} />}
+                {(field) => <Input {...field} value={prefs.notice_period} maxLength={LIMITS.notice_period} placeholder="e.g. 30 days" onChange={(event) => setPref("notice_period", event.target.value)} />}
               </FormField>
               <FormField label="Overlap hours" hint={`Optional. ${OVERLAP_HINT}.`}>
-                {(field) => <Input {...field} value={prefs.overlap_hours} maxLength={LIMITS.overlap_hours} placeholder="4 hours with UK time" onChange={(event) => setPref("overlap_hours", event.target.value)} />}
+                {(field) => <Input {...field} value={prefs.overlap_hours} maxLength={LIMITS.overlap_hours} placeholder="e.g. 4 hours with UK time" onChange={(event) => setPref("overlap_hours", event.target.value)} />}
               </FormField>
             </div>
           </>
@@ -276,14 +276,14 @@ function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startP
       <Section id="want-more" title="More filters (optional)" summary={more || "Kind of company, stage, stack, what to avoid"} defaultOpen={false}>
         <div className="space-y-3">
           <FormField label="Kind of company">
-            {(field) => <Input {...field} value={want.companies} maxLength={300} placeholder="Startups that build developer tools" onChange={(event) => set("companies", event.target.value)} />}
+            {(field) => <Input {...field} value={want.companies} maxLength={300} placeholder="e.g. startups that build developer tools" onChange={(event) => set("companies", event.target.value)} />}
           </FormField>
           <Pills label="Company stage" hint="None means any stage." options={STAGES} value={want.stages} onChange={(value) => set("stages", value)} />
           <FormField label="Your stack">
-            {(field) => <TagInput {...field} value={want.stack} placeholder="Go, PostgreSQL" onChange={(value) => set("stack", value)} />}
+            {(field) => <TagInput {...field} value={want.stack} placeholder="e.g. Go, PostgreSQL" onChange={(value) => set("stack", value)} />}
           </FormField>
           <FormField label="What to avoid">
-            {(field) => <Input {...field} value={want.avoid} maxLength={1000} placeholder="Agencies, gambling" onChange={(event) => set("avoid", event.target.value)} />}
+            {(field) => <Input {...field} value={want.avoid} maxLength={1000} placeholder="e.g. agencies, gambling" onChange={(event) => set("avoid", event.target.value)} />}
           </FormField>
           {start.more && (
             <FormField label="Anything else">

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from typing import Any
+
 from outbound.domain.job_boards import BoardRef
 from outbound.pipeline import Providers
 from outbound.providers.errors import ProviderError
@@ -18,7 +21,14 @@ from outbound.providers.ports import (
     VerificationResult,
     VerificationStatus,
 )
-from tests.stages.fakes import FakeDirectory, FakeLlm, FakeMailbox, FakeRegistry, FakeSearch
+from tests.stages.fakes import (
+    SEEKER_REPLIES,
+    FakeDirectory,
+    FakeLlm,
+    FakeMailbox,
+    FakeRegistry,
+    FakeSearch,
+)
 
 PROFILE = {
     "reviewed_at": "2026-10-18T00:00:00+00:00",
@@ -60,6 +70,68 @@ class SiteSearch(FakeSearch):
                 text=f"{domain} Ltd. Registered in England and Wales. Company number 01234567.",
             ),
         ]
+
+
+# A line "Key: value" in a résumé or document is a fact the fake model reports, quoting the line.
+_FACT_LINES = {
+    "name": "signature_name",
+    "headline": "signature_title",
+    "location": "location",
+    "years": "years",
+    "skills": "technologies",
+    "roles": "roles_sought",
+    "achievement": "case_studies",
+    "wants": "geographic_focus",
+    "notice": "notice_period",
+    "overlap": "overlap_hours",
+}
+_FACT_LISTS = ("technologies", "roles_sought")
+_SITE_SAYS = "builds grid forecasting software"
+
+
+def seeker_profile_found(user: str) -> dict[str, Any]:
+    """The fake draft of a job seeker's profile, with ``candidates`` so What we found has facts
+    with sources (the e2e server's reply; every quote really stands in the source it names).
+
+    - A line ``Key: value`` in a résumé, LinkedIn export or document (``Name``, ``Headline``,
+      ``Location``, ``Years``, ``Skills``, ``Roles``, ``Achievement``, ``Wants``, ``Notice``,
+      ``Overlap``) is that fact, quoted as the line; the draft's own field takes it too.
+    - A website gives the headline "Backend engineer", so a résumé with another headline is a
+      choice to make.
+    - A drafted fact no line gives is said to come from the first text source (quoting its first
+      line), so a draft from a website and GitHub alone keeps its values.
+    """
+    reply = dict(SEEKER_REPLIES["seeker_profile"])
+    blocks = re.findall(r"--- \[(\d+)\] ([^\n]*)\n(.*?)\n</untrusted>", user, re.DOTALL)
+    found: dict[str, list[dict[str, Any]]] = {key: [] for key in _FACT_LINES.values()}
+    texts = [(int(n), label, text) for n, label, text in blocks if not label.startswith("GitHub")]
+    for n, label, text in texts:
+        for line in text.splitlines():
+            said = re.match(r"\s*(\w+):\s*(\S.*)$", line)
+            key = _FACT_LINES.get(said.group(1).lower()) if said else None
+            if not said or not key:
+                continue
+            value = said.group(2).strip()
+            values = [v.strip() for v in value.split(",")] if key in _FACT_LISTS else [value]
+            found[key] += [{"value": v, "source": n, "quote": line.strip()} for v in values if v]
+            if key in _FACT_LISTS or key == "case_studies":
+                reply[key] = [c["value"] for c in found[key]]
+            elif len(found[key]) == 1:
+                reply[key] = int(value) if key == "years" and value.isdigit() else value
+        if label.startswith("Website") and _SITE_SAYS in text:
+            found["signature_title"].append(
+                {"value": "Backend engineer", "source": n, "quote": _SITE_SAYS}
+            )
+    if texts:
+        n, _, text = texts[0]
+        quote = text.strip().splitlines()[0][:150].strip()
+        for key in ("signature_name", "years", "geographic_focus", *_FACT_LISTS, "case_studies"):
+            if not found[key]:
+                values = reply[key] if isinstance(reply[key], list) else [reply[key]]
+                found[key] = [{"value": v, "source": n, "quote": quote} for v in values if v]
+    reply["company_name"] = reply["signature_name"]
+    reply["candidates"] = found
+    return reply
 
 
 class FakeGitHub:

@@ -1,6 +1,6 @@
 """What code reads from a résumé at a glance. Every person here is invented."""
 
-from outbound.domain.resume_glance import glance
+from outbound.domain.resume_glance import employer_name, glance, site_glance
 
 RESUME = """Jo Onboard
 Senior Backend Engineer | Pune, India
@@ -45,3 +45,41 @@ def test_nothing_readable_is_empty() -> None:
     assert glance("", 2026).empty
     assert glance("   \n", 2026).empty
     assert glance("curriculum vitae\n12345", 2026).empty
+
+
+def test_role_and_employer_on_one_line_are_told_apart() -> None:
+    for line in (
+        "Associate Manager GenAI - Gridco Technologies LLC",
+        "Associate Manager GenAI | Gridco Technologies Pvt Ltd",
+        "Associate Manager GenAI at Gridco Technologies, Inc.",
+        "Associate Manager GenAI \u2013 Gridco Technologies Ltd",
+    ):
+        seen = glance(f"Ana Example\n{line}\n2019 - Present", 2026)
+        assert (seen.role, seen.employer) == ("Associate Manager GenAI", "Gridco Technologies"), (
+            line
+        )
+
+
+def test_what_follows_a_role_is_an_employer_only_when_it_reads_as_one() -> None:
+    assert glance("Ana Example\nBackend Engineer | Pune, India", 2026).employer == ""
+    assert glance("Ana Example\nBackend Engineer - Remote", 2026).employer == ""
+    assert glance("Ana Example\nBackend Engineer | Python | Go", 2026).employer == ""
+    assert glance("Ana Example\nBackend Engineer - 2019 to 2024", 2026).employer == ""
+    assert glance(RESUME, 2026).employer == ""  # the role's own line names no employer
+
+
+def test_employer_name_drops_only_the_legal_form() -> None:
+    assert employer_name("Gridco Private Limited") == "Gridco"
+    assert employer_name("Gridco GmbH") == "Gridco"
+    assert employer_name("Inclusive Labs") == "Inclusive Labs"  # "Inc" inside a word stays
+
+
+def test_a_website_is_read_as_its_first_sentence() -> None:
+    text = (
+        "Home\nAbout\n\nAna builds data tools for energy teams. She writes about them here.\nMore"
+    )
+    assert site_glance(text) == "Ana builds data tools for energy teams."
+    long = "Ana builds " + "very " * 40 + "long tools"
+    cut = site_glance(long, limit=60)
+    assert len(cut) <= 61 and cut.endswith("…") and not cut.endswith(" …")
+    assert site_glance("Home\nAbout") == "" and site_glance(None) == ""

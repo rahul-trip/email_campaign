@@ -1,6 +1,7 @@
 """What a résumé says at a glance, read by code from its text (no model): the person's name, their
-latest role, their years of work and a few skills. Shown on the résumé card right after the upload,
-so the person sees what was understood; the profile drafted later is what they check. No I/O."""
+latest role and employer, their years of work and a few skills. Shown on the résumé card right
+after the upload, so the person sees what was understood; the profile drafted later is what they
+check. A website gets one line the same way: its first sentence. No I/O."""
 
 from __future__ import annotations
 
@@ -31,6 +32,15 @@ _RANGE = re.compile(
     re.IGNORECASE,
 )
 _NAME_WORD = re.compile("^[A-Z][a-zA-Z'\u2019.-]{0,30}$")
+# A company's legal form, dropped where the employer is shown ("Gridco Ltd" reads as "Gridco").
+_LEGAL = re.compile(
+    r"[\s,]+(?:l\.?l\.?c|l\.?l\.?p|ltd|limited|inc|incorporated|corp|corporation|gmbh|plc|"
+    r"pvt\.?\s*ltd|private\s+limited|pty\.?\s*ltd)\.?$",
+    re.IGNORECASE,
+)
+_NOT_EMPLOYER = re.compile(
+    r"\d|,|\b(remote|hybrid|on-?site|full[- ]time|part[- ]time|contract)\b", re.I
+)
 _HEADINGS = {"resume", "résumé", "curriculum vitae", "cv", "profile", "summary", "experience"}
 
 
@@ -40,9 +50,16 @@ class Glance:
     role: str = ""
     years: int | None = None
     skills: list[str] = field(default_factory=list)
+    employer: str = ""  # where the role is held, without its legal form
 
     def as_dict(self) -> dict[str, object]:
-        return {"name": self.name, "role": self.role, "years": self.years, "skills": self.skills}
+        return {
+            "name": self.name,
+            "role": self.role,
+            "employer": self.employer,
+            "years": self.years,
+            "skills": self.skills,
+        }
 
     @property
     def empty(self) -> bool:
@@ -67,18 +84,39 @@ def _name(lines: list[str]) -> str:
     return ""
 
 
-def _role(lines: list[str], name: str) -> str:
-    """The first short line (or the part after the name) that names a role."""
+def employer_name(text: str) -> str:
+    """An employer as it is shown: no legal form ("Gridco Technologies LLC" is "Gridco
+    Technologies"), or empty when the words do not read as an employer."""
+    name = text.strip(f" ,.|{_DASH}-")
+    while (cut := _LEGAL.sub("", name)) != name:
+        name = cut.strip(" ,.")
+    known = {s.lower() for s in SKILLS}
+    if not 2 <= len(name) <= 60 or not name[0].isupper() or name.lower() in known:
+        return ""
+    if _ROLE_WORDS.search(name) or _NOT_EMPLOYER.search(name):
+        return ""
+    return name
+
+
+def _role(lines: list[str], name: str) -> tuple[str, str]:
+    """The first short line (or the part after the name) that names a role, and the employer
+    written beside it: "Role - Employer", "Role | Employer" or "Role at Employer"."""
     for line in lines[:40]:
         part = line
         if name and line.startswith(name):
             part = line[len(name) :].strip(f" ,|{_DASH}-")
-        for piece in re.split(rf"\s*[|•·]\s*|\s+[{_DASH}]\s+", part):
-            piece = re.split(r"\s+(?:with|at|for|in|since)\s+", piece.strip(" ,."))[0]
+        pieces = re.split(rf"\s*[|•·]\s*|\s+[-{_DASH}]\s+", part)
+        for at, whole in enumerate(pieces):
+            halves = re.split(r"\s+(?:with|at|for|in|since|@)\s+", whole.strip(" ,."), maxsplit=1)
+            piece = halves[0]
             dated = re.search(r"\d{4}", piece)
             if 3 <= len(piece) <= 60 and _ROLE_WORDS.search(piece) and not dated:
-                return piece[0].upper() + piece[1:]
-    return ""
+                held = re.search(r"\s+(?:at|@)\s+", whole)
+                beside = halves[1] if held and len(halves) > 1 else ""
+                if not beside and len(halves) == 1 and at + 1 < len(pieces):
+                    beside = pieces[at + 1]
+                return piece[0].upper() + piece[1:], employer_name(beside)
+    return "", ""
 
 
 def _years(text: str, year: int) -> int | None:
@@ -123,9 +161,25 @@ def glance(text: str | None, year: int, *, most_skills: int = 5) -> Glance:
         return Glance()
     lines = _lines(text)
     name = _name(lines)
+    role, employer = _role(lines, name)
     return Glance(
         name=name,
-        role=_role(lines, name),
+        role=role,
         years=_years(text, year),
         skills=_skills(text, most_skills),
+        employer=employer,
     )
+
+
+def site_glance(text: str | None, limit: int = 120) -> str:
+    """What a website is about, in its own first words: the first sentence of the stored page
+    text that reads as one (four words or more), cut at a word. Empty when there is none."""
+    for line in (text or "").splitlines():
+        line = re.sub(r"\s+", " ", line).strip()
+        if len(line.split()) < 4:
+            continue  # a menu, a title of one or two words
+        sentence = re.split(r"(?<=[.!?])\s", line, maxsplit=1)[0]
+        if len(sentence) <= limit:
+            return sentence
+        return sentence[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return ""
