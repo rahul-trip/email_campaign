@@ -761,7 +761,8 @@ CREATE TABLE directory_companies (
   id TEXT PRIMARY KEY, domain TEXT NOT NULL UNIQUE, name TEXT, country_code TEXT,
   email_pattern TEXT, pattern_confidence INTEGER NOT NULL, -- how many observations agree
   status TEXT NOT NULL,        -- verified | disputed | invalid
-  last_confirmed_at TIMESTAMP NOT NULL
+  last_confirmed_at TIMESTAMP NOT NULL,
+  details JSON                 -- 0051: job board {vendor, name}, careers_url; nullable
 );
 CREATE TABLE directory_people (
   id TEXT PRIMARY KEY, company_domain TEXT NOT NULL, full_name TEXT NOT NULL,

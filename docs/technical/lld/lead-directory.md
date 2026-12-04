@@ -82,6 +82,25 @@ Reporting one of `REPORT_FIELDS` (`email`, `still_works`, `title`, `linkedin`, `
 
 Every value this module can return to a customer — `DirectoryHit`, `DirectoryBadge`, `verified_month` — is built from fields that structurally cannot identify a contributor: `month()` discards the day, and nothing in `DirectoryHit`/`DirectoryBadge` carries a workspace id, a run id or a contributor reference at all. There is no "hide the contributor" filter applied at serving time to redact something that was stored with it — the contributing workspace is simply never written into the shared fact's row in the first place.
 
+### People first from the directory (decision 65)
+
+Research's persona node asks in this order: the people the company's own site names, then the directory (`DirectoryRepository.people_at(domain, now)`: a VERIFIED person, not LEFT, with at least one VERIFIED, unblocked address within `RETENTION`; name, title and LinkedIn only), then the paid people search. When a directory person is a decision-maker for this workspace (`ranking.is_decision_maker`: a target title, founder or C-level for a seller; a hirer or recruiter for a job seeker) and the site named none, the search is skipped and the research event says so ("people from the shared directory; people search not needed"). Directory people are saved as `ContactSource.DATABASE` candidates and get no paid LinkedIn lookup; the email waterfall then serves their address by name at no cost. *Find more people* asks the directory first too. `company.skip_directory` turns all of it off for one company. `DirectoryRepository.company_facts(domain)` gives a known name, country, job board and careers page, used only where research found none.
+
+### Learning from every step, and after (decision 65)
+
+Contributions go through observations folded later (`outbound/stages/contribute.py`: `share_person`, `share_company`); the contributor is never written into a shared fact.
+
+| When | What the directory learns |
+|---|---|
+| An address is verified (email stage, *Find email again*) | the address, the person's full name, title, LinkedIn and employment (CURRENT when research placed them) |
+| Research reads a company (unless its own site ruled it out) | the site's name, country, job board and careers page (`directory_companies.details`); `manual_fields` are not shared |
+| A LinkedIn profile is found, or the operator corrects a title or LinkedIn | the person's LinkedIn / title (only for a proven primary address) |
+| The person replies to our email (inbox, the sender is the address used) | the address re-verified and employment CURRENT |
+| A hard bounce | the held address flagged (`email`), so it is not served until staff decide |
+| An opt-out | every address of that person removed and blocked from being learned again (`remove_person`) |
+
+Folding takes title, LinkedIn and employment from the newest observation; "unknown" never overwrites, and LEFT stands until a newer CURRENT. People with no verified address are never contributed (open decision for the owner).
+
 ## Invariants
 
 - A served address is always `VERIFIED` and within `RETENTION`; nothing serves `DISPUTED` or `INVALID` facts, or anything older than the window.

@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from outbound.db.uow import UnitOfWork
-from outbound.domain.directory import CONTRIBUTABLE, DIRECTORY
+from outbound.domain.directory import DIRECTORY
 from outbound.domain.entities import Company, Contact, ContactEmail
 from outbound.domain.enums import (
     WORKABLE_CONTACT_STATUSES,
@@ -33,6 +33,7 @@ from outbound.metering.metered import call_scope
 from outbound.providers.ports import CatchAllResolver, EmailFinder, EmailVerifier
 from outbound.stages.base import StageContext, StageFailure, StageResult, VendorUnavailable
 from outbound.stages.contacts import operator_chosen
+from outbound.stages.contribute import share_person
 from outbound.stages.email.patterns import infer_pattern
 from outbound.stages.email.waterfall import Record, Target, Verdict, Waterfall
 from outbound.stages.policy import policy_decision_for
@@ -273,25 +274,17 @@ class EmailStage:
 def _contribute(
     uow: UnitOfWork, company: Company, contact: Contact, chosen: Record, now: datetime
 ) -> None:
-    """Share a verified address with the directory. An address the operator typed in is not
-    shared unless the workspace has opted in."""
-    if chosen.status not in CONTRIBUTABLE or not (contact.first_name and contact.last_name):
-        return
-    if chosen.provenance is Provenance.OPERATOR_GIVEN and not bool(
-        uow.workspace_settings().get("directory_share_operator_contacts", False)
-    ):
-        return
-    uow.directory.observe_email(
+    """Share a verified address, and what is known of its person, with the directory."""
+    share_person(
+        uow,
+        company,
+        contact,
         email=chosen.email,
-        domain=company.domain,
-        first_name=contact.first_name,
-        last_name=contact.last_name,
-        full_name=contact.full_name or f"{contact.first_name} {contact.last_name}",
-        title=contact.title,
-        provenance=chosen.provenance.value,
+        status=chosen.status,
+        provenance=chosen.provenance,
         source=chosen.found_by or chosen.provenance.value,
         verified_by=chosen.verified_by,
-        observed_at=now,
+        now=now,
     )
 
 

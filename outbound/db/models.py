@@ -241,6 +241,8 @@ class DirectoryCompanyRow(Identified, Base):
     country_code: Mapped[str | None] = mapped_column(String(2))
     email_pattern: Mapped[str | None] = mapped_column(String(100))
     pattern_confidence: Mapped[int] = mapped_column(Integer, default=0)  # agreeing observations
+    # What runs found about the company itself: the job board and careers page (newest wins).
+    details: Mapped[dict[str, Any] | None] = mapped_column(Json, nullable=True)
     status: Mapped[DirectoryStatus] = mapped_column(
         enum_type(DirectoryStatus, "directory_status"), default=DirectoryStatus.VERIFIED
     )

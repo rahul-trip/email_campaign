@@ -42,3 +42,27 @@ class DirectoryHit:
     email: str
     source: str
     verified_month: str
+
+
+@dataclass(frozen=True)
+class DirectoryPerson:
+    """A person the directory serves for a company: verified, still working there as far as is
+    known, with at least one verified address. Never says who contributed it or when."""
+
+    full_name: str
+    first_name: str
+    last_name: str
+    title: str | None
+    linkedin_url: str | None
+
+
+@dataclass(frozen=True)
+class DirectoryCompany:
+    """What the directory holds about a company itself, for a run to start from."""
+
+    name: str | None
+    country_code: str | None
+    board_vendor: str | None = None  # the job board found (ashby, greenhouse, lever ...)
+    board_name: str | None = None
+    board_eu: bool = False
+    careers_url: str | None = None

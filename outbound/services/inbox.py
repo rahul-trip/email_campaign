@@ -20,18 +20,33 @@ from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import SYSTEM
 from outbound.domain.entities import ContactEmail, Message
-from outbound.domain.enums import InboundCategory
+from outbound.domain.enums import (
+    ContactStatus,
+    EmailStatus,
+    EmploymentStatus,
+    InboundCategory,
+)
 from outbound.domain.inbox import classify
 from outbound.logging import get_logger
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import InboundMessage
 from outbound.services.privacy import PrivacyService
+from outbound.stages.contribute import share_person
 from outbound.stages.mailboxes import Mailboxes, MailboxUnavailable
 
 log = get_logger(__name__)
 
 FIRST_LOOK = timedelta(days=7)
 OVERLAP = timedelta(hours=1)
+# Categories where a person wrote back themselves (an auto-reply or a bounce is not one).
+_A_PERSONS_WORDS = frozenset(
+    {
+        InboundCategory.POSITIVE,
+        InboundCategory.QUESTION,
+        InboundCategory.REFERRAL,
+        InboundCategory.OTHER,
+    }
+)
 _ID = re.compile(r"<[^<>\s]+>")
 
 
@@ -126,12 +141,38 @@ class InboxSync:
         elif verdict.category is InboundCategory.HARD_BOUNCE and address is not None:
             self._privacy.bounced(address.id, actor=SYSTEM)
             acted = True
+        if verdict.category in _A_PERSONS_WORDS and address is not None:
+            self._confirm_in_directory(item, address)
         if acted and inbound_id is not None:
             with self._uow(self._workspace_id) as uow:
                 uow.inbound.mark_handled(inbound_id, self._now())
                 uow.commit()
         log.info("inbound_handled", category=verdict.category.value, acted=acted)
         return verdict.category
+
+    def _confirm_in_directory(self, item: InboundMessage, address: ContactEmail) -> None:
+        """A person writing back from the address we used proves it is live and that they are
+        there: the directory learns it (the address's verification and their employment)."""
+        if not address.email or item.from_address.strip().lower() != address.email.lower():
+            return
+        with self._uow(self._workspace_id) as uow:
+            contact = uow.contacts.get(address.contact_id)
+            if contact.status in (ContactStatus.FORGOTTEN, ContactStatus.OPTED_OUT):
+                return
+            company = uow.companies.get(contact.company_id)
+            if share_person(
+                uow,
+                company,
+                contact,
+                email=address.email,
+                status=EmailStatus.VALID,  # they answered from it
+                provenance=address.provenance,
+                source="reply",
+                verified_by="reply",
+                now=self._now(),
+                employment=EmploymentStatus.CURRENT,
+            ):
+                uow.commit()
 
     def _match(
         self, item: InboundMessage, failed_recipient: str | None

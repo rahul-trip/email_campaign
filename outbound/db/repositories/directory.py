@@ -32,7 +32,9 @@ from outbound.domain.directory import (
     CONTRIBUTABLE,
     DIRECTORY,
     RETENTION,
+    DirectoryCompany,
     DirectoryHit,
+    DirectoryPerson,
     month,
     person_key,
 )
@@ -82,6 +84,55 @@ class DirectoryRepository:
                 return DirectoryHit(row.email, row.source, month(row.verified_at))
         return None
 
+    def people_at(self, domain: str, now: datetime) -> list[DirectoryPerson]:
+        """The people the directory serves at a company: verified, not known to have left, with
+        a verified address within retention that is not disputed or removed. Newest first. Says
+        nothing about who contributed them or when."""
+        stmt = (
+            select(DirectoryPersonRow, DirectoryEmailRow)
+            .join(DirectoryEmailRow, DirectoryPersonRow.id == DirectoryEmailRow.person_id)
+            .where(
+                DirectoryPersonRow.company_domain == domain.lower(),
+                DirectoryPersonRow.status == DirectoryStatus.VERIFIED,
+                DirectoryPersonRow.employment_status != EmploymentStatus.LEFT,
+                DirectoryEmailRow.status == DirectoryStatus.VERIFIED,
+                DirectoryEmailRow.verified_at >= now - RETENTION,
+            )
+            .order_by(DirectoryEmailRow.verified_at.desc())
+        )
+        served: dict[str, DirectoryPerson] = {}
+        for person, email in self._session.execute(stmt):
+            if person.id in served or self._blocked(email.email):
+                continue
+            served[person.id] = DirectoryPerson(
+                person.full_name,
+                person.first_name,
+                person.last_name,
+                person.title,
+                person.linkedin_url,
+            )
+        return list(served.values())
+
+    def company_facts(self, domain: str) -> DirectoryCompany | None:
+        """What the directory knows about the company itself, if it is undisputed."""
+        row = self._session.scalars(
+            select(DirectoryCompanyRow).where(
+                DirectoryCompanyRow.domain == domain.lower(),
+                DirectoryCompanyRow.status == DirectoryStatus.VERIFIED,
+            )
+        ).first()
+        if row is None:
+            return None
+        board = (row.details or {}).get("board") or {}
+        return DirectoryCompany(
+            row.name,
+            row.country_code,
+            board.get("vendor"),
+            board.get("name"),
+            bool(board.get("eu", False)),
+            (row.details or {}).get("careers_url"),
+        )
+
     def pattern(self, domain: str) -> str | None:
         stmt = select(DirectoryCompanyRow.email_pattern).where(
             DirectoryCompanyRow.domain == domain.lower(),
@@ -129,6 +180,8 @@ class DirectoryRepository:
         source: str,
         verified_by: str | None,
         observed_at: datetime,
+        linkedin_url: str | None = None,
+        employment: EmploymentStatus | None = None,
     ) -> None:
         self._observe(
             DirectoryTarget.EMAIL,
@@ -141,10 +194,37 @@ class DirectoryRepository:
                 "title": title,
                 "provenance": provenance,
                 "verified_by": verified_by,
+                "linkedin_url": linkedin_url,
+                "employment": employment.value if employment else None,
             },
             source,
             observed_at,
         )
+
+    def observe_company(
+        self,
+        domain: str,
+        *,
+        name: str | None,
+        country_code: str | None,
+        board: dict[str, Any] | None,
+        careers_url: str | None,
+        source: str,
+        observed_at: datetime,
+    ) -> None:
+        """What a run found about the company itself. Nothing is recorded when nothing was."""
+        data: dict[str, Any] = {
+            k: v
+            for k, v in {
+                "name": name,
+                "country_code": country_code,
+                "board": board,
+                "careers_url": careers_url,
+            }.items()
+            if v
+        }
+        if data:
+            self._observe(DirectoryTarget.COMPANY, domain.lower(), data, source, observed_at)
 
     def observe_pattern(
         self, domain: str, pattern: str, source: str, observed_at: datetime
@@ -306,7 +386,7 @@ class DirectoryAdminRepository:
         """Apply every new observation to the served facts. Removed people are skipped; a fact
         confirmed wrong is not learned again."""
         removed = set(self._session.scalars(select(DirectorySuppressionRow.value_hash)))
-        counts = {"emails": 0, "patterns": 0, "skipped": 0}
+        counts = {"emails": 0, "patterns": 0, "companies": 0, "skipped": 0}
         stmt = (
             select(DirectoryObservationRow)
             .where(DirectoryObservationRow.folded_at.is_(None))
@@ -322,6 +402,9 @@ class DirectoryAdminRepository:
             elif obs.target_type is DirectoryTarget.PATTERN:
                 self._fold_pattern(obs)
                 counts["patterns"] += 1
+            elif obs.target_type is DirectoryTarget.COMPANY:
+                self._fold_company(obs)
+                counts["companies"] += 1
             self._session.flush()
         return counts
 
@@ -343,14 +426,21 @@ class DirectoryAdminRepository:
                 first_name=first,
                 last_name=last,
                 title=data.get("title"),
+                linkedin_url=data.get("linkedin_url"),
+                employment_status=EmploymentStatus(data.get("employment") or "unknown"),
                 last_confirmed_at=obs.observed_at,
             )
             self._session.add(person)
             self._session.flush()
         else:
+            newest = obs.observed_at >= person.last_confirmed_at
             person.last_confirmed_at = max(person.last_confirmed_at, obs.observed_at)
             if data.get("title"):
                 person.title = data["title"]
+            if newest and data.get("linkedin_url"):
+                person.linkedin_url = data["linkedin_url"]
+            if newest and data.get("employment") in ("current", "left"):
+                person.employment_status = EmploymentStatus(data["employment"])
         known = self._session.scalars(
             select(DirectoryEmailRow).where(DirectoryEmailRow.email == obs.target_key)
         ).first()
@@ -371,6 +461,31 @@ class DirectoryAdminRepository:
             known.verified_at = max(known.verified_at, obs.observed_at)
             known.verified_by = data.get("verified_by") or known.verified_by
         return True
+
+    def _fold_company(self, obs: DirectoryObservationRow) -> None:
+        """Company facts: the newest observation of each fact wins; a missing one changes
+        nothing."""
+        data = obs.data
+        company = self._session.scalars(
+            select(DirectoryCompanyRow).where(DirectoryCompanyRow.domain == obs.target_key)
+        ).first()
+        if company is None:
+            company = DirectoryCompanyRow(
+                domain=obs.target_key, pattern_confidence=0, last_confirmed_at=obs.observed_at
+            )
+            self._session.add(company)
+        if data.get("name"):
+            company.name = str(data["name"])[:300]
+        if data.get("country_code"):
+            company.country_code = str(data["country_code"])[:2]
+        details = dict(company.details or {})
+        if data.get("board"):
+            details["board"] = data["board"]
+        if data.get("careers_url"):
+            details["careers_url"] = data["careers_url"]
+        if details:
+            company.details = details  # a new dict, so the change is saved
+        company.last_confirmed_at = max(company.last_confirmed_at, obs.observed_at)
 
     def _fold_pattern(self, obs: DirectoryObservationRow) -> None:
         pattern = str(obs.data["pattern"])

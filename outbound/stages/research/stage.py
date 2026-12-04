@@ -16,11 +16,14 @@ from outbound.domain.enums import (
     LegalEntityType,
     WorkspaceKind,
 )
+from outbound.domain.job_boards import BoardRef
 from outbound.domain.job_roles import Wish
 from outbound.domain.names import display_name, same_person
 from outbound.domain.placement import Placement
 from outbound.domain.policies import OPERATOR_CHOSEN
+from outbound.logging import get_logger
 from outbound.stages.base import StageContext, StageResult
+from outbound.stages.contribute import share_company
 from outbound.stages.research.graph import (
     Person,
     ResearchDeps,
@@ -28,6 +31,8 @@ from outbound.stages.research.graph import (
     build_research_graph,
     run_research,
 )
+
+log = get_logger(__name__)
 
 
 class ResearchStage:
@@ -45,6 +50,25 @@ class ResearchStage:
             lambda uow: (uow.contacts.for_company(company.id), uow.notes.for_company(company.id))
         )
         contacts, notes = known
+        # The shared directory first (unless the lead skips it): what it holds costs nothing.
+        # Nothing about who contributed it comes back.
+        facts, held = (
+            (None, [])
+            if company.skip_directory
+            else ctx.read(
+                lambda uow: (
+                    uow.directory.company_facts(company.domain),
+                    uow.directory.people_at(company.domain, ctx.now),
+                )
+            )
+        )
+        board = (
+            BoardRef.from_json(
+                {"vendor": facts.board_vendor, "name": facts.board_name, "eu": facts.board_eu}
+            )
+            if facts and facts.board_vendor
+            else None
+        )
         campaign = ctx.campaign
         icp = (campaign.icp_description if campaign else None) or str(
             ctx.workspace.sender_profile.get("narrative") or ""
@@ -68,6 +92,8 @@ class ResearchStage:
                 wish=Wish.from_profile(ctx.workspace.sender_profile)
                 if ctx.workspace.kind is WorkspaceKind.JOB_SEEKER
                 else Wish(),
+                directory_people=tuple(held),
+                directory_board=board if ctx.workspace.kind is WorkspaceKind.JOB_SEEKER else None,
             ),
         )
 
@@ -96,15 +122,38 @@ class ResearchStage:
             updates["name"] = output.company_name
         if output.country_code and not company.country_code:
             updates["country_code"] = output.country_code
+        elif facts and facts.country_code and not (company.country_code or output.country_code):
+            updates["country_code"] = facts.country_code  # research could not tell; others did
+        if facts and facts.name and not (company.name or output.company_name):
+            updates["name"] = facts.name
         if output.legal_entity_type is not LegalEntityType.UNKNOWN:
             updates["legal_entity_type"] = output.legal_entity_type
 
         def write(uow: UnitOfWork) -> None:
             save_people(uow, company.id, output.people)
+            if not output.ruled_out_by_site:
+                share_company(
+                    uow,
+                    company,
+                    name=output.company_name,
+                    country_code=output.country_code,
+                    research=research,
+                    now=ctx.now,
+                )
 
+        reason = "researched"
+        if output.people_from_directory:
+            log.info(
+                "people_from_directory",
+                company_id=company.id,
+                people=output.people_from_directory,
+                search_skipped=output.people_search_skipped,
+            )
+            if output.people_search_skipped:
+                reason += " (people from the shared directory; people search not needed)"
         return StageResult(
             CompanyStatus.RESEARCHED,
-            reason="researched",
+            reason=reason,
             company_updates=updates,
             write=write,
             # A discovered lead its own site rules out stops after the site read: no charge.
@@ -116,6 +165,12 @@ _STATUS = {
     Placement.WORKS_HERE: ContactStatus.CANDIDATE,
     Placement.UNSURE: ContactStatus.UNCONFIRMED,
     Placement.NOT_HERE: ContactStatus.NOT_HERE,
+}
+
+
+_SOURCE = {
+    "search": ContactSource.SEARCH,
+    "directory": ContactSource.DATABASE,
 }
 
 
@@ -154,7 +209,7 @@ def save_people(uow: UnitOfWork, company_id: str, people: tuple[Person, ...]) ->
         uow.contacts.add(
             company_id,
             rank=rank,
-            source=ContactSource.SEARCH if person.source == "search" else ContactSource.SITE,
+            source=_SOURCE.get(person.source, ContactSource.SITE),
             full_name=person.name,
             first_name=first or None,
             last_name=last or None,

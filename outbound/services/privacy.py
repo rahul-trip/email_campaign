@@ -17,6 +17,7 @@ from outbound.domain.enums import (
     WORKABLE_CONTACT_STATUSES,
     CompanyStatus,
     ContactStatus,
+    DirectoryTarget,
     EmailStatus,
     MessageState,
     SuppressionKind,
@@ -93,6 +94,9 @@ class PrivacyService:
                         SuppressionKind.EMAIL, address.email, SuppressionReason.OPT_OUT, actor=actor
                     )
             cancelled, draft_ids = stop_contact(uow, contact_id, actor)
+            for address in uow.emails.for_contact(contact_id):
+                if address.email:  # an opt-out is never served to anyone again
+                    uow.directory.remove_person(address.email)
             if CONTACT.allows(contact.status, ContactStatus.OPTED_OUT):
                 uow.contacts.transition(
                     contact_id, ContactStatus.OPTED_OUT, actor=actor, reason="suppressed"
@@ -122,6 +126,10 @@ class PrivacyService:
                 uow.suppressions.add(
                     SuppressionKind.EMAIL, address.email, SuppressionReason.HARD_BOUNCE, actor=actor
                 )
+                if uow.directory.holds(address.email):  # staff decide before it is served again
+                    uow.directory.report(
+                        DirectoryTarget.EMAIL, address.email, "email", "hard bounce"
+                    )
             for sent in uow.messages.sent_to(contact_email_id)[:1]:
                 uow.messages.transition(
                     sent.id, MessageState.BOUNCED, expected_version=sent.row_version, actor=actor

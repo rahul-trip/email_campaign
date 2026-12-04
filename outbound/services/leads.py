@@ -8,8 +8,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 from outbound.db.errors import NotFound
+from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
+from outbound.domain.directory import CONTRIBUTABLE
 from outbound.domain.entities import (
     Company,
     Consent,
@@ -45,6 +47,7 @@ from outbound.domain.names import read_profile_title, same_person, search_name, 
 from outbound.domain.outcomes import Bucket
 from outbound.domain.placement import Placement, confirm_works_here, place_by_rules
 from outbound.domain.policies import PolicyOutcome
+from outbound.domain.ranking import wanted_index
 from outbound.domain.state_machines import (
     COMPANY,
     CONTACT,
@@ -54,14 +57,16 @@ from outbound.domain.state_machines import (
     resume_status_for,
     retry_status_for,
 )
+from outbound.logging import get_logger
 from outbound.metering.metered import call_scope
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import LlmClient, SearchProvider
 from outbound.services.journey import Journey, JourneyData, build_journey
 from outbound.services.voice import say_in as _say
+from outbound.stages.contribute import share_person
 from outbound.stages.policy import policy_decision_for
 from outbound.stages.research.employment import Candidate, judge_people
-from outbound.stages.research.graph import search_people
+from outbound.stages.research.graph import Person, search_people
 from outbound.stages.research.linkedin import NAMES_PER_SEARCH, find_linkedin, profile_address
 from outbound.stages.research.stage import save_people
 
@@ -115,6 +120,9 @@ _HOW_TO_FIX = {
         " Settings, Country policies."
     ),
 }
+
+
+log = get_logger(__name__)
 
 
 class LeadError(Exception):
@@ -444,6 +452,7 @@ class LeadService:
             if uow.contacts.linkedin_taken(link):
                 return None  # another person on this workspace already has that profile
             uow.contacts.update_fields(contact_id, {"linkedin_url": link}, actor=actor)
+            _share_details(uow, contact_id, utcnow())
             uow.commit()
         return link
 
@@ -464,25 +473,37 @@ class LeadService:
         search: people of a role you chose are written to, or not, as you decide.
         """
         actor = actor or self._actor
-        if self._search is None:
-            raise LeadError("searching is not set up (no Tavily key), so people cannot be found")
         with self._uow(self._workspace_id) as uow:
             company = uow.companies.get(company_id)
             campaign = uow.campaigns.get(company.campaign_id) if company.campaign_id else None
+            workspace = uow.workspace()
+            # The shared directory first, unless this lead skips it (it costs nothing).
+            known = (
+                [] if company.skip_directory else uow.directory.people_at(company.domain, utcnow())
+            )
         asked_roles = [r.strip() for r in roles if r.strip()]
         titles = (
             asked_roles or [*(campaign.target_titles if campaign else ())] or list(_FOUNDER_TITLES)
         )
+        seeker = bool(workspace and workspace.kind is WorkspaceKind.JOB_SEEKER)
+        held = [
+            Person(d.full_name, d.title or "", d.linkedin_url, "directory")
+            for d in known
+            if wanted_index(d.title, titles, seeker=seeker) < len(titles)
+        ]
+        if self._search is None and not held:
+            raise LeadError("searching is not set up (no Tavily key), so people cannot be found")
         name = search_name(company.name or "") or company.name or company.domain
         site_text = str((company.research or {}).get("summary") or "")
         with call_scope(company_id=company_id):
-            people = search_people(
-                self._search,
-                name,
-                company.domain,
-                titles,
-                site_text,
+            # A person the directory holds for these roles makes the paid search unnecessary.
+            people = (
+                held
+                if held or self._search is None
+                else search_people(self._search, name, company.domain, titles, site_text)
             )
+            if held:
+                log.info("people_from_directory", company_id=company_id, people=len(held))
             # The same profile can come back from both searches: once each.
             people = list({p.linkedin_url or p.name.lower(): p for p in people}.values())
             open_ = [i for i, p in enumerate(people) if p.placement is Placement.UNSURE]
@@ -873,6 +894,7 @@ class LeadService:
             if address:
                 _give_address(uow, contact_id, address, actor)
                 uow.contacts.make_first(contact_id)
+            _share_details(uow, contact_id, utcnow())
             uow.commit()
             return ContactWithEmails(
                 uow.contacts.get(updated.id), uow.emails.for_contact(contact_id)
@@ -1471,6 +1493,33 @@ def _clean_profile(uow: UnitOfWork, contact_id: str, url: str) -> str | None:
     if plain != uow.contacts.get(contact_id).linkedin_url and uow.contacts.linkedin_taken(plain):
         raise InvalidInput("another person in this workspace already has that LinkedIn profile")
     return plain
+
+
+def _share_details(uow: UnitOfWork, contact_id: str, now: datetime) -> None:
+    """A person's corrected title or profile reaches the directory too, for a person whose
+    address a verifier proved (the directory serves nothing about anyone else)."""
+    contact = uow.contacts.get(contact_id)
+    proven = next(
+        (
+            e
+            for e in uow.emails.for_contact(contact_id)
+            if e.email and e.is_primary and e.status in CONTRIBUTABLE
+        ),
+        None,
+    )
+    if proven is None:
+        return
+    share_person(
+        uow,
+        uow.companies.get(contact.company_id),
+        contact,
+        email=proven.email or "",
+        status=proven.status,
+        provenance=proven.provenance,
+        source=proven.found_by or proven.provenance.value,
+        verified_by=proven.verified_by,
+        now=now,
+    )
 
 
 def _clean_address(email: str | None) -> str | None:

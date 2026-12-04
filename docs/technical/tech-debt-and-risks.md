@@ -351,6 +351,12 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Instead:** `MONTHLY_CAPS_MICRO_USD` (dollars, from the environment) still works; watch the dollar column.
 - **Read:** `outbound/services/vendors.py::VendorService.enforce_caps`, `outbound/metering/metered.py::Meter.record`.
 
+### R-75 · P2 · Directory: facts the pipeline finds but does not keep or share
+
+- **What:** from the decision 65 survey of every fact the pipeline finds: (1) the people search's evidence (what a profile snippet showed) is read once and never saved; (2) "this domain is catch-all" is kept per address only, so other workspaces verify the domain again; (3) the finders' confidence and raw status live only in `provider_calls`; (4) "no finder found anyone at this domain" is not recorded for others; (5) research computes no size class per company, so none is shared; (6) an auto-reply saying the person has left is not detected (the inbox rules know out-of-office only), so the directory never learns LEFT from it.
+- **Also:** an opt-out removes the person from the shared directory for good, stricter than a per-workspace opt-out (owner asked for "never served again"). People with no verified address are not contributed: open decision for the owner (richer directory-first versus sharing unverified named people).
+- **Next:** a domain-level catch-all fact and a "left the company" inbox rule are the cheapest wins.
+
 ## Closed entries
 
 
