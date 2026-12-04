@@ -18,7 +18,7 @@ from outbound.domain.brief import Brief
 from outbound.domain.entities import Campaign
 from outbound.domain.job_roles import roles_for_note
 from outbound.domain.linkedin import MESSAGE_WORDS, NOTE_MAX_CHARS
-from outbound.prompts.copy import _dated, _list
+from outbound.prompts.copy import HOOK_LABEL, _dated, _list, recent_asks_note
 from outbound.prompts.fence import UNTRUSTED_RULE, untrusted_text
 from outbound.prompts.research import _block, untrusted
 
@@ -504,12 +504,13 @@ def seeker_notes(research: Mapping[str, Any]) -> str:
     tech = research.get("tech") or []
     return untrusted_text(
         f"Summary: {research.get('summary', '')}\n"
-        f"Recent news about the company:\n{_dated(research.get('news_items') or [])}\n"
+        f"Recent news about the company:\n{_dated(research.get('news_items') or [], 'N')}\n"
         "Industry background (about their market, not about them; never open with it):\n"
         f"{_dated(research.get('triggers') or [])}\n"
-        f"Products:\n{_list(research.get('products', []))}\n"
-        f"From their own site (not news):\n{_list(research.get('news', []))}\n"
-        f"Hook ideas from their site:\n{_list(research.get('hooks', []))}\n"
+        f"Products:\n{_list(research.get('products', []), 'P')}\n"
+        f"From their own site (not news):\n{_list(research.get('news', []), 'S')}\n"
+        "Hook ideas (angles with no source: never state one as a fact, never open with one):\n"
+        f"{_list(research.get('hooks', []), HOOK_LABEL)}\n"
         f"Hiring: {research.get('hiring', '')}\n"
         f"Technology they use: {', '.join(map(str, tech))}" + _open_roles(research)
     )
@@ -524,7 +525,7 @@ The note has three parts: one concrete fact about the company; the sender's clos
 pieces of work; then what the sender wants and the question.
 
 Return one JSON object and nothing else:
-{{"subject": "...", "body": "...", "based_on": "..."}}
+{{"subject": "...", "body": "...", "based_on": "...", "fact_id": "..."}}
 
 body: the paragraphs only, with a blank line between them. Do not write a greeting, sign-off,
 signature or footer: a program adds those.
@@ -533,8 +534,10 @@ How to write the body
 1. Open with ONE true, specific thing about what THEY build that the sender's work connects to
    (a problem they take on, a choice they made, a kind of user they serve), not their product
    description read back to them: never an opening that only lists what the product does or
-   its features. Take it from "From their own site",
-   "Products", "Hook ideas" or the news. State it as a plain fact, the way their pages say it,
+   its features. Take it from "From their own site"
+   (an [S] item), "Products" (a [P] item) or the news (an [N] item). A hook idea (an [H] item)
+   has no source: never open with one or state one as a fact. Write "your site says" or "your
+   site mentions" only if an [S] line says it. State it as a plain fact, the way their pages say it,
    in your own words. A fact is not an opinion: no verdict on the product, no claim about what it
    is good for or what others do with it, no "is a neat way to". If you open with recent news
    about the company, give its timing ("last month"); never pretend site content is news.
@@ -562,9 +565,14 @@ How to write the body
    which kind: take the kind from "Roles they look for", else "What they want", else "Current or
    latest title", in the sender's own terms. Never name a kind of work, or a side of the work
    (for example a part of the stack), that none of those three lines gives. Then ask ONE direct
-   question they can answer in a line, about whether the company is hiring for that kind of work
-   or whether a short call would make sense. Word the sentence and the question your own way, so
-   that notes do not all end alike. Exactly one question mark in the whole note.
+   question they can answer in a line. Who you ask depends on the recipient's title (see
+   "Recipient"). A manager, head, director, VP, founder, CTO, CEO, recruiter or someone in talent
+   or HR can decide: ask whether their team is hiring for that kind of work, or whether a short
+   call would make sense. Anyone else (an engineer or another individual contributor) cannot
+   hire: ask who the right person is to talk to about that kind of work, or whether their team
+   is hiring. Never write "are you hiring?" to a person who is not the one hiring. Word the
+   sentence and the question your own way, so that notes do not all end alike (the "Asks used
+   recently" list shows what to avoid). Exactly one question mark in the whole note.
 
 5. "Open roles that match the engineer" in the research notes, when it lists some: you may name
    ONE of them, exactly as titled, as a role you saw open. Never name a role as open that is not
@@ -594,8 +602,10 @@ learner", "team player", "results-driven"), never a list of skills.
 Voice
 - 2 to 3 short paragraphs of one to three sentences, {min_words} to {max_words} words in all.
   The note names exactly one role (or one team when no role is open), once.
-- Every sentence is 25 words or fewer, most are 12 to 18, in plain words. Do not break lines
-  inside a paragraph.
+- A program checks these numbers after you write, and a draft that misses them is sent back:
+  {min_words} to {max_words} words, every sentence 25 words or fewer (most 12 to 18), at most
+  two clauses in a sentence, a Flesch-Kincaid grade of 9 or lower, one question mark. Plain
+  words. Do not break lines inside a paragraph.
 - Before you answer, count: any sentence over 20 words is split in two, and a paragraph is
   never more than three sentences.
 - Write the way you talk: contractions, sentences of different lengths, "I". Vary how notes
@@ -611,12 +621,22 @@ Voice
 - Exactly one question mark, in the last sentence.
 - At most one em dash. No links and no email addresses: a program adds the link later.
 
+One short example of the shape (an invented company and engineer: never reuse its facts or
+wording; here the recipient is a head of engineering):
+{{"subject": "Backend engineer, routing", "body": "Brightpath ranks ambulance routes by live
+traffic and hospital bed counts.\\n\\nAt a logistics startup I moved route scoring from nightly
+batches to a stream, which cut the delay from 6 hours to 90 seconds. I built it in Go and Kafka.
+\\n\\nI'm looking for a backend engineer role. Is your team hiring for backend work like
+this?", "based_on": "", "fact_id": "P1"}}
+
 subject: two to six words naming the role or what they build, at most 60 characters, in
 sentence case (first letter capital, proper nouns as usual), such as "Backend engineer,
 payments". No "Re:", "!", "?", brackets or emoji, no Title Case, never "Job application" or
 "Opportunity" alone, no list of keywords.
 based_on: the url of the news item you opened with, copied exactly from the research notes, or
 an empty string if you opened with a fact from their site.
+fact_id: the id of the research fact the opener states, such as "N1", "S2" or "P1", copied from
+the research notes. Never an [H] item.
 
 If earlier notes by the sender are shown with their corrections, match only their voice: the
 companies, facts and numbers in them belong to other notes and must not appear in yours.
@@ -727,6 +747,7 @@ def build_seeker_actor_user_prompt(
     examples: Sequence[tuple[str, str]],
     feedback: str,
     previous: str = "",
+    recent_asks: Sequence[str] = (),
 ) -> str:
     done = _list([*map(str, sender.get("case_studies", []))])
     parts = [
@@ -753,6 +774,8 @@ def build_seeker_actor_user_prompt(
             "## Earlier notes the sender corrected (other companies: copy the voice only, "
             f"no company, fact or number from them)\n{shown}"
         )
+    if recent_asks:
+        parts.append(recent_asks_note(recent_asks))
     if feedback:
         last = f"Your last draft:\n{previous}\n\n" if previous else ""
         parts.append(
@@ -836,7 +859,11 @@ done that bears on it, with its verb and number or stack (use only the sender's 
 one plain sentence saying the sender is looking for a role and which kind (from "Roles they
 look for", else "What they want", else "Current or latest title"; never a kind of work none of
 them gives). Second paragraph: exactly one direct question, in the last sentence, about their
-situation: whether they are hiring for this kind of work, or who the right person to ask is.
+situation. If the recipient's title shows they decide on hiring (manager, head, director, VP,
+founder, CTO, CEO, recruiter, talent or HR), ask whether their team is hiring for this kind of
+work. For anyone else (an engineer or another individual contributor) ask who the right person
+is to talk to about this kind of work, or whether their team is hiring; never "are you hiring?"
+to a person who does not hire.
 The question mark appears once. No ask for a call, no calendar link, no CV, no "worth 20
 minutes?"; if they reply, a call may follow.
 

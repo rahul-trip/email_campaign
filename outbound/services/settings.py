@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from outbound.db.errors import NotFound
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
@@ -42,6 +43,7 @@ SENDER_FIELDS = frozenset(
         "target_verticals", "case_studies", "geographic_focus", "signature_name",
         "signature_title", "legal_name", "postal_address", "registration_details",
         "contact_info", "narrative", "greeting", "outreach_goal", "style_examples",
+        "privacy_url",
     }
 )  # fmt: skip
 # Only a job seeker's profile has these (phase 6j); a seller sending one is refused as unknown.
@@ -58,12 +60,22 @@ REVIEWED_KEY = "reviewed_at"
 # The fixed format of the downloadable profile file: every key, in the order the screen asks them,
 # with what an empty one looks like. A file with other keys is refused when it is uploaded.
 TEMPLATE_FIELDS: dict[str, Any] = {
-    "legal_name": "", "company_name": "", "domain": "", "postal_address": "",
+    "legal_name": "", "company_name": "", "domain": "", "postal_address": "", "privacy_url": "",
     "registration_details": "", "contact_info": "", "signature_name": "", "signature_title": "",
     "greeting": "Hi", "industry": "", "mission": "", "narrative": "", "geographic_focus": "",
     "value_propositions": [], "technologies": [], "target_verticals": [], "case_studies": [],
     "outreach_goal": "", "style_examples": [],
 }  # fmt: skip
+
+
+def valid_privacy_url(value: Any) -> bool:
+    """An https address of at most 300 characters; empty clears the link."""
+    if value == "":
+        return True
+    if not isinstance(value, str) or len(value) > 300 or any(c.isspace() for c in value):
+        return False
+    parts = urlsplit(value)
+    return parts.scheme == "https" and bool(parts.hostname)
 
 
 def profile_template(
@@ -72,7 +84,11 @@ def profile_template(
     """The profile file: all the keys, empty (or filled from ``current``). A job seeker's has
     five more keys at the end; a seller's is unchanged."""
     have = current or {}
-    keys = {**TEMPLATE_FIELDS, **SEEKER_TEMPLATE_FIELDS} if job_seeker else TEMPLATE_FIELDS
+    if job_seeker:  # a person has no privacy page to link
+        keys = {**{k: v for k, v in TEMPLATE_FIELDS.items() if k != "privacy_url"}}
+        keys.update(SEEKER_TEMPLATE_FIELDS)
+    else:
+        keys = TEMPLATE_FIELDS
     return {key: have.get(key, empty) for key, empty in keys.items()}
 
 
@@ -159,6 +175,11 @@ class SettingsService:
             unknown = set(changes) - (SENDER_FIELDS | SEEKER_FIELDS if seeker else SENDER_FIELDS)
             if unknown:
                 raise SettingsError(f"unknown sender profile field(s): {sorted(unknown)}")
+            if "privacy_url" in changes:
+                if seeker:
+                    raise SettingsError("a job seeker's profile has no privacy policy link")
+                if not valid_privacy_url(changes["privacy_url"]):
+                    raise SettingsError("the privacy policy link must be an https address")
             if seeker and counted_sources(uow.candidate_sources.all()) < NEEDED:
                 raise SettingsError(NEEDS_SOURCES)
             merged = {

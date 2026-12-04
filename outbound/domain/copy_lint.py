@@ -46,6 +46,12 @@ BANNED_PHRASES = (
     "i'll keep this short",
     "allow me to introduce",
     "pick your brain",
+    # the stock closing ask a model reaches for every time (live check, 2026-12-04)
+    "something you want to improve",
+    "something you'd like to improve",
+    "something you're looking to improve",
+    "improve this year",
+    "on your radar this year",
     "caught my eye",
     "i noticed",
     "we believe",
@@ -337,6 +343,11 @@ class LintRules:
     # invented. ``None`` skips the check (the revise path knows no research).
     known_text: str | None = None
     signature_lines: int = 4
+    # The closing questions of this workspace's latest drafts: a new one must not repeat them.
+    recent_asks: tuple[str, ...] = ()
+    # The reader is a peer, not someone who hires (a job seeker's note asks who the right person
+    # is, never "are you hiring?").
+    peer_recipient: bool = False
 
     @classmethod
     def with_length(
@@ -374,6 +385,8 @@ ADVISORY_RULES = frozenset(
         "opener",
         "caps",
         "typography",
+        "ask_repeat",
+        "ask_target",
     }
 )
 
@@ -551,6 +564,69 @@ def _subject_issues(subject: str, rules: LintRules) -> list[LintIssue]:
     ]
 
 
+# Titles of people who decide on hiring or can pass a note to one; anyone else with a title is a
+# peer (an individual contributor). An empty title is unknown, so nobody is called a peer.
+_DECIDER = re.compile(
+    r"\b(?:manager|managers|head|director|directors|vp|vice president|founder|co-?founder|cto|ceo|"
+    r"coo|cpo|chief|president|owner|partner|recruit\w*|talent|sourc(?:er|ing)|hr|human resources|"
+    r"people (?:operations|partner|team|ops)|hiring|staffing|acquisition|principal)\b",
+    re.IGNORECASE,
+)
+
+
+def is_peer_title(title: str) -> bool:
+    """Whether a recipient with this title is an individual contributor: titled, and not a
+    manager, head, director, VP, founder, CTO, recruiter or talent role."""
+    return bool(title.strip()) and not _DECIDER.search(title)
+
+
+_ASKS_HIRING = re.compile(
+    r"\b(?:are|do|can|will) you\b[^?.]*\b(?:hiring|hire|recruit\w*|have (?:any )?(?:open|roles?|"
+    r"openings?|positions?|vacanc\w+))\b",
+    re.IGNORECASE,
+)
+_ASKS_WHO = re.compile(
+    r"\b(?:who|whom|whose|someone|anyone|somebody|the right person|your team|the team|"
+    r"which team|point me|introduce|pass this)\b",
+    re.IGNORECASE,
+)
+
+
+def peer_ask_problem(ask: str) -> str | None:
+    """What is wrong with a closing question put to a peer: it asks them whether THEY are
+    hiring, or it does not ask who the right person is (or whether their team is hiring)."""
+    if _ASKS_HIRING.search(ask):
+        return (
+            "The reader is an engineer, not the person who hires: do not ask whether they are"
+            " hiring. Ask who the right person is to talk to, or whether their team is hiring."
+        )
+    if not _ASKS_WHO.search(ask):
+        return (
+            "The reader is an engineer, not the person who hires: ask who the right person is"
+            " to talk to about this kind of work, or whether their team is hiring."
+        )
+    return None
+
+
+_ASK_WORDS = re.compile(r"[a-z']{3,}")
+_ASK_FILLER = frozenset(
+    """the and you your are for that this with what how does have has any who not but can
+    will""".split()  # noqa: SIM905
+)
+
+
+def repeats_ask(ask: str, recent: tuple[str, ...]) -> str | None:
+    """The recent ask this one repeats (most of its content words are the same), if any."""
+    words = {w for w in _ASK_WORDS.findall(ask.lower()) if w not in _ASK_FILLER}
+    if len(words) < 3:
+        return None
+    for old in recent:
+        before = {w for w in _ASK_WORDS.findall(old.lower()) if w not in _ASK_FILLER}
+        if before and len(words & before) / len(words | before) >= 0.6:
+            return old
+    return None
+
+
 def lint(
     *,
     body: str,
@@ -660,6 +736,18 @@ def lint(
         issues.append(
             LintIssue("call_to_action", 'Ask a real question about their work, not "Thoughts?".')
         )
+
+    if step == 0 and sentences and sentences[-1].endswith("?"):
+        if (repeated := repeats_ask(sentences[-1], rules.recent_asks)) is not None:
+            issues.append(
+                LintIssue(
+                    "ask_repeat",
+                    f"The closing question repeats one used recently ({repeated!r}). Ask it"
+                    " another way, about the fact you opened with.",
+                )
+            )
+        if rules.peer_recipient and (problem := peer_ask_problem(sentences[-1])) is not None:
+            issues.append(LintIssue("ask_target", problem))
 
     if step == 0 and rules.says_role_wanted and not _WANTS_A_ROLE.search(main):
         issues.append(

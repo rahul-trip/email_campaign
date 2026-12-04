@@ -34,7 +34,7 @@ GOOD_DRAFT = {"subject": "Leeds solar forecasts", "body": GOOD_BODY, "based_on":
 # workspace). Written the way the seeker prompts ask: one true fact about them, one thing the
 # sender did, a small question, no stock phrases.
 SEEKER_BODY = (
-    "Your careers page says the team is moving dispatch tooling to Python and hiring a backend "
+    "Your team is moving dispatch tooling to Python and is hiring a backend "
     "engineer. That move is close to work I have done.\n\n"
     "I have spent six years writing Python services for energy companies. I moved a nightly "
     "forecast job to a queue of small workers. It went from five hours to forty minutes, and "
@@ -45,7 +45,7 @@ SEEKER_BODY = (
 # The note as it was before the seeker length was brought to 80-110 words: 151 words, so over the
 # seeker's 125 and flagged. For the tests that need a flagged note.
 SEEKER_LONG_BODY = (
-    "Your careers page says the team is moving dispatch tooling to Python and that a backend "
+    "Your team is moving dispatch tooling to Python and a backend "
     "engineer is wanted. I have spent six years writing Python services for energy companies, "
     "mostly forecasting pipelines and the APIs that sit on top of them, so that stood out.\n\n"
     "One project is close to what you describe. I moved a nightly forecast job from a single "

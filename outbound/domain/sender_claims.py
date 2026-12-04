@@ -132,6 +132,25 @@ _NOT_PLACES = frozenset(
     fastapi rails spring kafka redis terraform""".split()  # noqa: SIM905 - a long word list reads better as text
 )
 
+# Availability the profile must give: the hours the person offers ("overlap_hours") and the
+# notice they serve ("notice_period"). "I'm in Lisbon, so the hours work fine" says the first
+# without a line behind it; "I can start in two weeks" says the second.
+_OVERLAP = re.compile(
+    r"\b(?:overlap\w*|same\s+time\s*zones?|"
+    r"(?:your|their|similar|compatible|close)\s+time\s*zones?|"
+    r"(?:hours|time\s*zones?|time difference)\b[^.?!]{0,40}?\b"
+    r"(?:work|works|fine|easy|fit|fits|line|lines|match|suit|suits|no problem)|"
+    r"(?:work|working|available|online)\s+(?:in\s+)?(?:your|their)\s+"
+    r"(?:business\s+)?(?:hours|time)|"
+    r"(?:your|their)\s+(?:working|business|office)\s+hours)",
+    re.IGNORECASE,
+)
+_NOTICE = re.compile(
+    r"\b(?:notice\s+period|(?:\d+|one|two|three|four|a)[- ](?:day|week|month)s?'?\s+notice|"
+    r"serving\s+notice)",
+    re.IGNORECASE,
+)
+
 _ZONES = re.compile(
     r"\b(IST|CET|CEST|EET|EEST|GMT|UTC|BST|PST|PDT|EST|EDT|CST|CDT|MST|MDT|JST|AEST|AEDT|SGT|"
     r"HKT|PT|ET)\b(?:\s*[+-]\s*\d{1,2}(?::\d\d)?)?"
@@ -285,12 +304,19 @@ _COMMON = frozenset(
 
 @dataclass(frozen=True)
 class Claim:
-    kind: str  # place, time zone, language, permit, age, gender or nationality
+    kind: str  # place, time zone, overlap, notice, language, permit, age, gender, nationality
     what: str  # the words that say it
     start: int  # where its sentence starts in the text
     end: int  # where it ends (after the last punctuation mark)
 
     def issue(self) -> str:
+        if self.kind in ("overlap", "notice"):
+            given = "overlap hours" if self.kind == "overlap" else "notice period"
+            return (
+                f"It says “{self.what}” about the sender ({self.kind}), but the profile gives no"
+                f" {given}. Never claim time-zone overlap, working hours or a notice period"
+                " unless the profile gives them: take it out."
+            )
         return (
             f"It says “{self.what}” about the sender ({self.kind}), but the profile does"
             " not give that. Never say where the sender is, which time zone, language, permit,"
@@ -453,6 +479,8 @@ def _claims_in(sentence: str, third: bool, subject: bool = False) -> list[tuple[
             ("nationality", next(g for g in m.groups() if g), m.group(0))
             for m in _NATIONAL.finditer(sentence)
         ]
+    found += [("overlap", m.group(0), m.group(0)) for m in _OVERLAP.finditer(sentence)]
+    found += [("notice", m.group(0), m.group(0)) for m in _NOTICE.finditer(sentence)]
     return found
 
 
@@ -472,6 +500,14 @@ def _supported(
         )
         return _located(detail, f"{_text_of(profile.get('location'))} {stated}") or _has(
             done, _words(detail)
+        )
+    if kind == "overlap":  # only the hours the profile offers, or what the person typed
+        return bool(_text_of(profile.get("overlap_hours")).strip()) or bool(
+            re.search(r"overlap|hours|time ?zone", typed)
+        )
+    if kind == "notice":
+        return bool(_text_of(profile.get("notice_period")).strip()) or bool(
+            re.search(r"notice|start|available", typed)
         )
     if kind == "time zone":
         own = _words(

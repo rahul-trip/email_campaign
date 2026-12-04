@@ -76,9 +76,10 @@ def default_footer(sender: Mapping[str, Any], kind: WorkspaceKind = WorkspaceKin
     """The footer when the country has none of its own (country rules off, or skipped): a plain
     way out, then who is writing and where if the profile says, and the privacy page when it has
     one. Never fails: the legal name falls back to the company name and the postal address is
-    optional (decision 49, 2026-12-03). A job seeker's is only the way out."""
+    optional (decision 49, 2026-12-03). A job seeker's is the way out, then who they are: name,
+    city and LinkedIn profile, whichever the profile gives."""
     if kind is WorkspaceKind.JOB_SEEKER:
-        return JOB_SEEKER_OPT_OUT
+        return seeker_footer(sender)
 
     def value(key: str) -> str:
         return str(sender.get(key) or "").strip()
@@ -90,6 +91,38 @@ def default_footer(sender: Mapping[str, Any], kind: WorkspaceKind = WorkspaceKin
     if privacy:
         identity = f"{identity} \u00b7 Privacy: {privacy}" if identity else f"Privacy: {privacy}"
     return f"{OPT_OUT}\n{identity}" if identity else OPT_OUT
+
+
+_LINKEDIN = re.compile(r"(?:https?://)?(?:[\w-]+\.)?linkedin\.com/(?:in|pub)/[^\s,;<>\"')]+", re.I)
+
+
+def linkedin_url(sender: Mapping[str, Any]) -> str:
+    """The person's LinkedIn profile address, when the profile's contact line holds one."""
+    found = _LINKEDIN.search(str(sender.get("contact_info") or ""))
+    return found.group(0).rstrip(".") if found else ""
+
+
+def seeker_footer(sender: Mapping[str, Any]) -> str:
+    """The opt-out line, then ``name \u00b7 city \u00b7 LinkedIn`` from the profile. A missing part
+    is left out, never invented."""
+
+    def value(key: str) -> str:
+        return " ".join(str(sender.get(key) or "").split())
+
+    name = value("signature_name")
+    if name.startswith("["):
+        name = ""
+    who = " \u00b7 ".join(p for p in (name, value("location"), linkedin_url(sender)) if p)
+    return f"{JOB_SEEKER_OPT_OUT}\n{who}" if who else JOB_SEEKER_OPT_OUT
+
+
+def with_privacy(footer: str, sender: Mapping[str, Any]) -> str:
+    """A seller's footer plus ``Privacy: <link>`` when the profile has a privacy page and the
+    footer does not show it yet."""
+    privacy = str(sender.get("privacy_url") or "").strip()
+    if not privacy or privacy in footer:
+        return footer
+    return f"{footer}\nPrivacy: {privacy}"
 
 
 class MissingProfileField(ValueError):

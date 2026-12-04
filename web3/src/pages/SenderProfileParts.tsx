@@ -14,7 +14,22 @@ export const LEGAL: [string, string, string?][] = [
   ["postal_address", "Postal address", "Optional. Printed in the footer when given; the US, EU and Canada expect one in cold email."],
   ["registration_details", "Registration details", "Company number and where registered, for the UK footer."],
   ["contact_info", "Contact details", "A way to reach you, for the Canadian footer."],
+  ["privacy_url", "Privacy policy link", "Optional. Shown in the footer of every email you send."],
 ];
+
+/** Why a privacy link cannot be saved, or null. Blank is fine; otherwise an https address of up to 300 characters. */
+export function privacyProblem(value: unknown): string | null {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  if (text.length > 300) return "Keep the privacy link to 300 characters or fewer.";
+  try {
+    const url = new URL(text);
+    if (url.protocol === "https:" && url.hostname.includes(".")) return null;
+  } catch {
+    // Not an address at all: the message below says what is wanted.
+  }
+  return "Enter the full https address of your privacy policy, such as https://example.com/privacy.";
+}
 export const SIGNATURE: [string, string][] = [
   ["signature_name", "Your name"],
   ["signature_title", "Your title"],
@@ -63,9 +78,13 @@ export function useSenderProfile() {
 
   const save = useMutation({
     mutationFn: () => {
+      const problem = privacyProblem(draft.privacy_url);
+      if (problem) return Promise.reject(new Error(problem));
       const listed = Object.fromEntries(LISTS.map(([key]) => [key, lines(typed[key] ?? "")]));
       const style_examples = examples.map((e) => e.trim()).filter(Boolean);
-      return ok(client.PUT("/api/settings/sender-profile", { body: { ...draft, ...listed, style_examples } }));
+      // The server refuses spaces in the link, so the one typed is trimmed; blank clears it.
+      const privacy = "privacy_url" in draft ? { privacy_url: String(draft.privacy_url ?? "").trim() } : {};
+      return ok(client.PUT("/api/settings/sender-profile", { body: { ...draft, ...listed, style_examples, ...privacy } }));
     },
     onSuccess: () => {
       for (const key of ["sender", "status", "setup"]) void queryClient.invalidateQueries({ queryKey: [key] });
@@ -102,11 +121,21 @@ export type SenderProfileState = ReturnType<typeof useSenderProfile>;
 export function LegalFields({ p }: { p: SenderProfileState }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      {LEGAL.map(([key, label, hint]) => (
-        <Field key={key} label={label} hint={hint}>
-          {key === "postal_address" ? <Textarea rows={2} value={p.text(key)} onChange={p.set(key)} /> : <Input value={p.text(key)} onChange={p.set(key)} />}
-        </Field>
-      ))}
+      {LEGAL.map(([key, label, hint]) => {
+        if (key === "privacy_url") {
+          const problem = privacyProblem(p.text(key));
+          return (
+            <Field key={key} label={label} hint={problem ? <span className="text-error">{problem}</span> : hint}>
+              <Input type="url" inputMode="url" maxLength={300} placeholder="https://example.com/privacy" aria-invalid={problem ? true : undefined} value={p.text(key)} onChange={p.set(key)} />
+            </Field>
+          );
+        }
+        return (
+          <Field key={key} label={label} hint={hint}>
+            {key === "postal_address" ? <Textarea rows={2} value={p.text(key)} onChange={p.set(key)} /> : <Input value={p.text(key)} onChange={p.set(key)} />}
+          </Field>
+        );
+      })}
     </div>
   );
 }
@@ -205,6 +234,7 @@ export function FooterPreview({ profile }: { profile: Profile }) {
   const chosen = withFooter.find((p) => p.country_code === code) ?? withFooter.find((p) => p.country_code === "US") ?? withFooter[0];
   if (!chosen) return null;
   const parts = (chosen.footer_template ?? "").split(/(\{\w+\})/g);
+  const privacy = privacyProblem(profile.privacy_url) ? "" : String(profile.privacy_url ?? "").trim();
   return (
     <Card title="Footer preview" className="h-fit xl:sticky xl:top-[72px]" subtitle="As this profile fills the country's footer. The server builds the real one.">
       <Segmented label="Country" value={chosen.country_code} onChange={setCode} options={withFooter.slice(0, 6).map((p) => [p.country_code, p.country_code] as const)} />
@@ -227,6 +257,11 @@ export function FooterPreview({ profile }: { profile: Profile }) {
             </span>
           );
         })}
+        {privacy && (
+          <span className="mt-1.5 block">
+            Privacy: <span className="font-medium break-all">{privacy}</span>
+          </span>
+        )}
       </div>
       <p className="mt-2 text-label text-muted">A missing field stops the email from being written for that country.</p>
     </Card>

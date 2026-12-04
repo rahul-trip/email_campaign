@@ -142,3 +142,36 @@ def test_the_people_search_reads_it_as_one_person() -> None:
     )
     people = search_people(FakeSearch({}, [hit]), "Acme", "acme.example", ["CTO"])
     assert [p.name for p in people] == ["Jane Doe"]
+
+
+# ------------------------------------------------------------------ hirers before engineers
+
+
+def test_a_seeker_reaches_a_hirer_before_an_individual_contributor() -> None:
+    people = [
+        contact("Ivy Ic", "Senior Software Engineer", rank=1),
+        contact("Rae Rec", "Technical Recruiter", rank=2),
+        contact("Eli Em", "Engineering Manager", rank=3),
+        contact("Dee Dir", "Director of Engineering", rank=4),
+        contact("Cy Tee", "CTO", rank=5),
+        contact("Pat Peer", "Staff Engineer", rank=6),
+    ]
+    ranked = [r.contact.id for r in rank_contacts(people, WANTED, seeker=True)]
+    assert set(ranked[:4]) == {"Rae Rec", "Eli Em", "Dee Dir", "Cy Tee"}
+    assert ranked[4:] == ["Ivy Ic", "Pat Peer"]
+
+
+def test_an_individual_contributor_is_used_when_nobody_better_is_found() -> None:
+    people = [contact("Ivy Ic", "Software Engineer", rank=1), contact("Pat", None, rank=2)]
+    ranked = [r.contact.id for r in rank_contacts(people, WANTED, seeker=True)]
+    assert ranked == ["Ivy Ic", "Pat"]
+
+
+def test_a_sellers_order_of_individual_contributors_and_recruiters_is_unchanged() -> None:
+    people = [
+        contact("Ivy Ic", "Senior Software Engineer", rank=1),
+        contact("Rae Rec", "Technical Recruiter", rank=2),
+        contact("Eli Em", "Engineering Manager", rank=3),
+    ]
+    # by seniority level, then the finder's rank: the manager first, as before this change
+    assert [r.contact.id for r in rank_contacts(people, WANTED)] == ["Eli Em", "Ivy Ic", "Rae Rec"]

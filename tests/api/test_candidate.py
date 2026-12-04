@@ -312,7 +312,8 @@ def test_a_seller_profile_save_template_and_draft_work_as_before(api: Api) -> No
     assert template.status_code == 200
     assert list(template.json()) == list(TEMPLATE_FIELDS)
     assert list(template.json()) == [
-        "legal_name", "company_name", "domain", "postal_address", "registration_details",
+        "legal_name", "company_name", "domain", "postal_address", "privacy_url",
+        "registration_details",
         "contact_info", "signature_name", "signature_title", "greeting", "industry", "mission",
         "narrative", "geographic_focus", "value_propositions", "technologies",
         "target_verticals", "case_studies", "outreach_goal", "style_examples",

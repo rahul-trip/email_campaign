@@ -7295,6 +7295,8 @@ export interface components {
             overlap_hours?: string | null;
             /** Postal Address */
             postal_address?: string | null;
+            /** Privacy Url */
+            privacy_url?: string | null;
             /** Registration Details */
             registration_details?: string | null;
             /** Reviewed At */

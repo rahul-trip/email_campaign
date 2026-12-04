@@ -131,7 +131,7 @@ step per screen that matters. Give the element `data-tour="name"` and use that n
 
 ## 4. A first email, start to finish
 
-1. **Settings → Sender profile:** fill in your signature, and your legal name, postal address and registration details if you have them (optional while country rules are off). Press **Confirm and save**.
+1. **Settings → Sender profile:** fill in your signature, and your legal name, postal address, registration details and an optional **privacy policy link** (shown in every email's footer) if you have them (optional while country rules are off). Press **Confirm and save**.
 2. **Campaigns:** set the wanted job titles (best first) and describe your ideal customer.
 3. **Add leads:** add a company, for example just a website.
 4. **Runs:** press **Start run**. Watch the row until it says *Succeeded*.
@@ -761,7 +761,7 @@ A workspace can be for **selling** or for **looking for a job**; it is chosen wh
 ### Every day
 
 - **Today** shows what is ready and the next step. Once your sources, profile and job search are done it leads with what is ready (for example a note to read), and a missing mailbox is one line with its button. The short tour starts then. A member of the workspace who is not its admin sees that the admin is finishing setup.
-- **Notes ready** shows each note with its page beside it. Read both, then approve. Approving saves a draft in your mailbox **and makes the page public**. Without a connected mailbox the screen says so before and after you approve: the note is kept and saved as a draft once a mailbox is connected. A note flagged by the checker needs your tick.
+- **Notes ready** shows each note with its page beside it. Read both, then approve. Approving saves a draft in your mailbox **and makes the page public**. A note ends with your name, city and LinkedIn link from your profile under the opt-out line. Written to someone who does not hire (an engineer rather than a manager or recruiter), a note asks who the right person is instead of asking them if they are hiring; recruiters and engineering managers are chosen first when they can be found. Without a connected mailbox the screen says so before and after you approve: the note is kept and saved as a draft once a mailbox is connected. A note flagged by the checker needs your tick.
 - **LinkedIn ready** holds messages to paste yourself, first choice first.
 - A company's **Fit** tab shows its **open roles**, matches first, with *Check again*. No open role does not count against a company: many small ones hire without posting.
 - **Companies → Matching roles** lists those with a role that suits you.

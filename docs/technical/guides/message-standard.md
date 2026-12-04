@@ -407,6 +407,11 @@ Everything in 7.1 except:
 | J6 | Subject 2–6 words, names the role | MUST ≤ 8 words / 60 chars | |
 | J7 | No §3.2 banned phrase | MUST | |
 | J8 | Footer: opt-out line + name, city, LinkedIn URL (counts as the signature URL) | MUST | |
+| J9 | FK grade ≤ 9 (owner's exception to S3, 2026-12-04: stack and product names push the grade up) | SHOULD | textstat-style formula |
+| J10 | Subject 2–6 words, at most 60 characters (owner's exception to S7, 2026-12-04: a role title needs the room) | SHOULD | count |
+| J11 | Ask fits the reader: an individual contributor is asked who the right person is (or whether their team is hiring), never "are you hiring?" | MUST (prompt) | recipient title |
+
+The two exceptions (J9, J10) were decided by the owner on 2026-12-04; the product's job-seeker lint uses them. The job seeker's footer shows their name, city and LinkedIn profile from the confirmed profile, never invented; the LinkedIn URL is the note's one allowed link besides the proof page.
 
 ### 7.3 LinkedIn
 

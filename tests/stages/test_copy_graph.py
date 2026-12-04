@@ -9,6 +9,7 @@ import pytest
 from outbound.domain.copy_lint import LintRules
 from outbound.providers.errors import ProviderError
 from outbound.stages.copy.graph import (
+    EXTRA_REWRITES,
     MAX_REWRITES,
     CopyInput,
     Draft,
@@ -119,8 +120,9 @@ def test_a_draft_that_breaks_the_rules_is_rewritten_with_the_reasons_and_its_las
 def test_a_draft_that_never_passes_stops_after_two_rewrites_and_is_flagged() -> None:
     llm = ScriptedLlm([too_short()], [FINE])
     out = run_copy(llm, inp())
+    # Only the last attempt is also shown to the model, so a draft is never saved unchecked. The
+    # critic says FINE, so there is no blocking human/grounded issue and no extra rewrite.
     assert out.attempts == MAX_REWRITES + 1 == 3
-    # Only the last attempt is also shown to the model, so a draft is never saved unchecked.
     assert llm.calls == ["actor"] * 3 + ["critic"]
     # Length is advice for the writer and the person: it never stops an approval.
     assert not out.report.flagged and out.report.issues
@@ -136,7 +138,7 @@ def test_a_fact_that_is_not_in_the_notes_is_sent_back_with_the_problem() -> None
 
 def test_a_draft_that_stays_wrong_is_flagged_for_the_operator() -> None:
     out = run_copy(ScriptedLlm([GOOD_DRAFT], [INVENTED]), inp())
-    assert out.attempts == 3
+    assert out.attempts == MAX_REWRITES + EXTRA_REWRITES + 1  # one more try, then flagged
     assert [i.rule for i in out.report.issues] == ["grounded"]
     out = run_copy(ScriptedLlm([GOOD_DRAFT], [STIFF]), inp())
     assert [i.rule for i in out.report.issues] == ["human"]
