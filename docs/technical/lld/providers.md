@@ -62,6 +62,8 @@ All result models extend `_Model`: Pydantic, `frozen=True`, `extra="forbid"`. Mo
 | Companies House | `outbound/providers/adapters/companies_house.py::CompaniesHouse` | `CompanyRegistry` | [companies-house](../integrations/companies-house.md) |
 | Y Combinator directory | `outbound/providers/adapters/yc_directory.py::YcDirectory` | `LeadSource` | [yc-directory](../integrations/yc-directory.md) |
 | Tech.eu Funding Explorer | `outbound/providers/adapters/techeu.py::TechEuFunding` | `LeadSource` | [techeu](../integrations/techeu.md) |
+| Hacker News "Who is hiring?" | `outbound/providers/adapters/hn_hiring.py::HnWhoIsHiring` | `LeadSource` | [hn-hiring](../integrations/hn-hiring.md) |
+| Company job boards | `outbound/providers/adapters/hiring_boards.py::HiringBoards` | `LeadSource` | [hiring-boards](../integrations/hiring-boards.md) |
 | Companies House (discovery) | `outbound/providers/adapters/companies_house.py::CompaniesHouse.find` | `LeadSource` | [companies-house](../integrations/companies-house.md) |
 | Exa | `outbound/providers/adapters/exa.py::ExaSearch` | `LeadSource` | [exa](../integrations/exa.md) |
 | Any OpenAI-compatible chat API | `outbound/providers/adapters/llm.py::OpenAiCompatibleLlm` | `LlmClient` | [llm](../integrations/llm.md) |

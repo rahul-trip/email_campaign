@@ -32,6 +32,7 @@ from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import SYSTEM
 from outbound.domain.brief import Brief, fill_gaps, lacks_substance
+from outbound.domain.company_size import size_classes
 from outbound.domain.discovery import (
     ARTICLES,
     YIELD_DAYS,
@@ -275,6 +276,8 @@ def source_query(
         seed_domains=tuple(dict.fromkeys([*brief.seed_companies, *examples])),
         exclude_domains=tuple(sorted(set(known))),
         hiring_only=hiring_only,
+        sizes=tuple(size_classes(brief)) if hiring_only else (),
+        remote=brief.remote and hiring_only,
     )
 
 

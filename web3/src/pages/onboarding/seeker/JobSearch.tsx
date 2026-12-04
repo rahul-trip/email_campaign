@@ -7,9 +7,10 @@ import { client, ok, type Schemas } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { cx } from "../../../lib/cx";
 import { Button, Input, Problem, Skeleton, Textarea } from "../../../ui/core";
+import { CompanySize, sizeClasses, type SizeClass } from "../../../ui/CompanySize";
 import { Section } from "../../../ui/sections";
 import { FormField, Pills, TagInput } from "./fields";
-import { compose, parse, PLACES, QUESTIONS, SEEKER_STARTERS, STAGES, type Want } from "./want";
+import { compose, parse, PLACE_LABELS, PLACES, QUESTIONS, SEEKER_STARTERS, STAGES, type Want } from "./want";
 
 type Search = Schemas["CampaignOut"];
 
@@ -24,7 +25,14 @@ export function useJobSearch() {
   const ready = Boolean(search && search.target_titles.length > 0 && search.icp_description);
   const refresh = () => Promise.all(["campaigns", "setup"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
   const brief = useMutation({
-    mutationFn: (id: string) => ok(client.POST("/api/settings/campaigns/{campaign_id}/brief/regenerate", { params: { path: { campaign_id: id } } })),
+    // Sizes and remote are the person's own choices: a brief written again keeps them.
+    mutationFn: async ({ id, sizes, remote }: { id: string; sizes: SizeClass[]; remote: boolean }) => {
+      const path = { params: { path: { campaign_id: id } } };
+      const written = await ok(client.POST("/api/settings/campaigns/{campaign_id}/brief/regenerate", path));
+      const brief = written.icp_brief as { remote?: unknown } | null | undefined;
+      if (!brief || (sizeClasses(brief).join() === sizes.join() && Boolean(brief.remote) === remote)) return written;
+      return ok(client.PATCH("/api/settings/campaigns/{campaign_id}", { ...path, body: { icp_brief: { ...brief, size_classes: sizes, remote } } }));
+    },
     // The gate closes as soon as the setup list is read again, so that waits for the brief.
     onSettled: refresh,
   });
@@ -36,7 +44,7 @@ export function useJobSearch() {
         ? ok(client.PATCH("/api/settings/campaigns/{campaign_id}", { params: { path: { campaign_id: search.id } }, body: { ...body, name } }))
         : ok(client.POST("/api/settings/campaigns", { body: { research_questions: QUESTIONS, ...body, name, min_fit_score: 60, cadence_days: [0, 3, 8] } }));
     },
-    onSuccess: (saved) => brief.mutate(saved.id),
+    onSuccess: (saved, want) => brief.mutate({ id: saved.id, sizes: want.sizes, remote: want.where.includes("Remote") }),
   });
   return { all, search, ready, save, brief, saving: save.isPending || brief.isPending };
 }
@@ -124,7 +132,8 @@ function WantFields({ s, saveLabel, footer, onDone, start }: { s: JobSearchState
         <FormField label="Roles you want" error={errors.roles}>
           {(field) => <TagInput {...field} value={want.roles} max={10} placeholder="Backend Engineer" onChange={(value) => set("roles", value)} />}
         </FormField>
-        <Pills label="Where" hint="None means anywhere." options={PLACES} value={want.where} onChange={(value) => set("where", value)} />
+        <Pills label="Where" hint="None means anywhere. Remote finds remote roles." options={PLACES} labels={PLACE_LABELS} value={want.where} onChange={(value) => set("where", value)} />
+        <CompanySize value={want.sizes} onChange={(value) => set("sizes", value)} />
         <FormField label="Job titles to write to, best first" error={errors.titles}>
           {(field) => <TagInput {...field} value={want.titles} max={12} placeholder="CTO" onChange={(value) => set("titles", value)} />}
         </FormField>

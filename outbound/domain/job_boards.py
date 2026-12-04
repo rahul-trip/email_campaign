@@ -1,8 +1,8 @@
 """Which public job board a company uses, found from a link and never guessed (no I/O).
 
-Three applicant-tracking systems publish a company's open roles as a public, key-free feed:
-Ashby, Greenhouse and Lever. A company's own site (or a careers search result) links to its
-board at one of a few exact addresses. Only such a link names a board:
+Five applicant-tracking systems publish a company's open roles as a public, key-free feed:
+Ashby, Greenhouse, Lever, Workable and Keka. A company's own site (or a careers search result)
+links to its board at one of a few exact addresses. Only such a link names a board:
 
 - the host must be exactly one of ``BOARD_HOSTS`` (a look-alike such as ``jobs.lever.co.evil.com``
   or ``notjobs.lever.co`` is not one), the scheme https (or http), no user name and no odd port;
@@ -32,7 +32,11 @@ BOARD_HOSTS: dict[str, tuple[str, bool]] = {
     "job-boards.eu.greenhouse.io": ("greenhouse", True),
     "jobs.lever.co": ("lever", False),
     "jobs.eu.lever.co": ("lever", True),
+    "apply.workable.com": ("workable", False),
 }
+# Keka gives each company its own host, ``{name}.keka.com``: one DNS label, never ``www``.
+_KEKA_SUFFIX = ".keka.com"
+_KEKA_LABEL = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 # The one public page a board's roles are listed on, by system and region.
 _PAGE_HOST = {
     ("ashby", False): "jobs.ashbyhq.com",
@@ -40,21 +44,34 @@ _PAGE_HOST = {
     ("greenhouse", True): "boards.eu.greenhouse.io",
     ("lever", False): "jobs.lever.co",
     ("lever", True): "jobs.eu.lever.co",
+    ("workable", False): "apply.workable.com",
 }
+_VENDORS = frozenset(_PAGE_HOST) | {("keka", False)}
 _NAME = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 MIN_CONTAINED = 4  # characters a company's name must share with a board's name to count
 
 
 @dataclass(frozen=True)
 class BoardRef:
-    vendor: str  # "ashby", "greenhouse" or "lever"
+    vendor: str  # "ashby", "greenhouse", "lever", "workable" or "keka"
     name: str
     eu: bool = False
 
     @property
     def page_host(self) -> str:
         """The host this board's own role links are on."""
+        if self.vendor == "keka":
+            return f"{self.name}{_KEKA_SUFFIX}"
         return _PAGE_HOST[(self.vendor, self.eu)]
+
+    @property
+    def page_url(self) -> str:
+        """The public page where this board's roles are listed."""
+        if self.vendor == "keka":
+            return f"https://{self.page_host}/careers/"
+        if self.vendor == "workable":
+            return f"https://{self.page_host}/{self.name}/"
+        return f"https://{self.page_host}/{self.name}"
 
     def api_url(self) -> str:
         """The feed's address: fixed hosts, the name only as a path part (it is checked)."""
@@ -63,6 +80,10 @@ class BoardRef:
         if self.vendor == "greenhouse":
             host = "boards-api.eu.greenhouse.io" if self.eu else "boards-api.greenhouse.io"
             return f"https://{host}/v1/boards/{self.name}/jobs"
+        if self.vendor == "workable":
+            return f"https://apply.workable.com/api/v1/widget/accounts/{self.name}"
+        if self.vendor == "keka":  # step one of two: the careers page names the job list
+            return f"https://{self.page_host}/careers/"
         host = "api.eu.lever.co" if self.eu else "api.lever.co"
         return f"https://{host}/v0/postings/{self.name}?mode=json"
 
@@ -75,7 +96,9 @@ class BoardRef:
         if not isinstance(data, dict):
             return None
         vendor, name, eu = data.get("vendor"), data.get("name"), bool(data.get("eu"))
-        if (vendor, eu) not in _PAGE_HOST or not isinstance(name, str) or not valid_name(name):
+        if (vendor, eu) not in _VENDORS or not isinstance(name, str) or not valid_name(name):
+            return None
+        if vendor == "keka" and not _KEKA_LABEL.match(name):
             return None
         return cls(str(vendor), name, eu)
 
@@ -96,11 +119,16 @@ def board_of(url: str) -> BoardRef | None:
         return None
     if port not in (None, 443, 80):
         return None
+    segments = [s for s in parts.path.split("/") if s]
+    if host.endswith(_KEKA_SUFFIX):
+        label = host[: -len(_KEKA_SUFFIX)]
+        if label == "www" or not _KEKA_LABEL.match(label):  # also refuses "a.b.keka.com"
+            return None
+        return BoardRef("keka", label) if segments[:1] == ["careers"] else None
     known = BOARD_HOSTS.get(host)
     if known is None:
         return None
     vendor, eu = known
-    segments = [s for s in parts.path.split("/") if s]
     if vendor == "greenhouse" and segments[:2] == ["embed", "job_board"]:
         values = parse_qs(parts.query).get("for", [])
         raw = values[0] if values else ""
@@ -136,12 +164,16 @@ def find_board(
     company: str, domain: str, *, page_links: Iterable[str], hit_urls: Iterable[str]
 ) -> BoardRef | None:
     """The company's board: the first link on its own pages that names one, else the first
-    careers search result whose board plausibly is theirs; None when neither does."""
+    careers search result whose board plausibly is theirs; None when neither does. Workable and
+    Keka count only from the company's own pages: both have empty or look-alike accounts under
+    well-known names, so a search hit never names one."""
     for url in page_links:
         if (ref := board_of(url)) is not None:
             return ref
     for url in hit_urls:
         ref = board_of(url)
-        if ref is not None and plausibly_theirs(ref.name, company, domain):
+        if ref is None or ref.vendor in ("workable", "keka"):
+            continue
+        if plausibly_theirs(ref.name, company, domain):
             return ref
     return None

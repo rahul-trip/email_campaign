@@ -60,14 +60,18 @@ def regions(profile: Mapping[str, Any]) -> list[str]:
 
 YC = "yc_directory"  # the public Y Combinator company directory
 TECHEU = "techeu"  # the Tech.eu Funding Explorer: European start-ups by funding round
+HN_HIRING = "hn_hiring"  # the monthly Hacker News "Who is hiring?" thread (job seekers only)
+HIRING_BOARDS = "hiring_boards"  # a curated list of companies' public job boards (job seekers only)
 CH = "companies_house"  # the UK register, searched by industry (SIC) code
 EXA = "exa"  # neural company search and lookalikes of example customers
 ARTICLES = "articles"  # lists, rankings and round-ups found by web search, read by a model
 # Structured indexes first: cheaper, and their data is cleaner.
-SOURCE_ORDER = (YC, TECHEU, CH, EXA, ARTICLES)
+SOURCE_ORDER = (YC, HN_HIRING, HIRING_BOARDS, TECHEU, CH, EXA, ARTICLES)
 # A source as a person reads it ("Found in the Y Combinator directory"), for a job seeker's notes.
 SOURCE_NAMES = {
     YC: "the Y Combinator directory",
+    HN_HIRING: "Hacker News Who is hiring",
+    HIRING_BOARDS: "a company job board",
     TECHEU: "the Tech.eu funding explorer",
     CH: "Companies House",
     EXA: "a web search",
@@ -82,6 +86,8 @@ def sources_found_in(sources: Sequence[str]) -> str:
 
 
 STARTUP_SOURCES = frozenset({YC, TECHEU})
+# Sources of companies that are hiring: asked for a job seeker only, whatever the brief says.
+SEEKER_SOURCES = frozenset({HN_HIRING, HIRING_BOARDS})
 UK_PLACES = frozenset(
     {"uk", "gb", "united kingdom", "great britain", "britain", "england", "scotland", "wales",
      "northern ireland"}
@@ -168,6 +174,8 @@ def plan_sources(
     usable = set(available)
     if kind is WorkspaceKind.JOB_SEEKER:
         usable.discard(CH)
+    else:
+        usable -= SEEKER_SOURCES
     if brief.company_type not in {CompanyType.STARTUP, CompanyType.ANY}:
         usable -= STARTUP_SOURCES
     if not (brief.industry_codes and is_uk(brief.regions)):

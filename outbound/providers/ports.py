@@ -183,6 +183,11 @@ class SourceQuery(_Model):
     # Only companies the source says are hiring (a job seeker's discovery). Left out of the
     # metered request while off, so a seller's cached queries still match.
     hiring_only: bool = False
+    # The size classes a job seeker accepts (empty: any). Left out of the metered request
+    # while empty, so every earlier request key is unchanged.
+    sizes: tuple[str, ...] = ()
+    # A job seeker wants remote roles. Left out of the metered request while off.
+    remote: bool = False
 
 
 class CompanyMention(_Model):

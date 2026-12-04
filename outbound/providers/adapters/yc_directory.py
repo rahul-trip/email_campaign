@@ -154,7 +154,7 @@ _PLACE_NAMES = {
     "uk": ("united kingdom",), "gb": ("united kingdom",), "great britain": ("united kingdom",),
     "britain": ("united kingdom",), "england": ("united kingdom",),
     "us": ("united states",), "usa": ("united states",), "u.s.": ("united states",),
-    "america": ("united states",), "eu": ("europe",),
+    "america": ("united states",), "united states": ("usa",), "eu": ("europe",),
     # India, by its main start-up cities as well, in either spelling, so a company the
     # directory places only in "Gurugram, HR" still counts for an India brief.
     "india": _INDIA, "bharat": ("india", *_INDIA),

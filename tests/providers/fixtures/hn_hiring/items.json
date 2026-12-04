@@ -1,0 +1,112 @@
+{
+  "id": 9001,
+  "type": "story",
+  "author": "whoishiring",
+  "created_at_i": 1796137200,
+  "title": "Ask HN: Who is hiring? (December 2026)",
+  "children": [
+    {
+      "id": 1001,
+      "type": "comment",
+      "author": "someone",
+      "created_at_i": 1796138201,
+      "text": "Acme Grid (Series A) | Backend Engineer | Bengaluru, India | ONSITE | <a href=\"https:&#x2F;&#x2F;acmegrid-example.io&#x2F;careers\" rel=\"nofollow\">https:&#x2F;&#x2F;acmegrid-example.io&#x2F;careers</a><p>We build grid forecasting software in Python &amp; Rust. Join a team of 12.<p>Apply by email.",
+      "parent_id": 9001,
+      "story_id": 9001,
+      "children": [
+        {
+          "id": 2001,
+          "type": "comment",
+          "author": "someone",
+          "created_at_i": 1796139201,
+          "text": "Reply: Remote Engineer | Anywhere | https://reply-example.io",
+          "parent_id": 9001,
+          "story_id": 9001,
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": 1002,
+      "type": "comment",
+      "author": "someone",
+      "created_at_i": 1796138202,
+      "text": "Berlin Labs | ML Engineer | Berlin, Germany | <a href=\"https://boards.greenhouse.io/berlinlabs\" rel=\"nofollow\">https://boards.greenhouse.io/berlinlabs</a> | <a href=\"https://berlinlabs-example.io\" rel=\"nofollow\">berlinlabs-example.io</a><p>Machine learning for logistics.",
+      "parent_id": 9001,
+      "story_id": 9001,
+      "children": []
+    },
+    {
+      "id": 1003,
+      "type": "comment",
+      "author": "someone",
+      "created_at_i": 1796138203,
+      "text": "Remote Co | Frontend Engineer | REMOTE (worldwide) | remoteco-example.io<p>Fully distributed frontend team.",
+      "parent_id": 9001,
+      "story_id": 9001,
+      "children": []
+    },
+    {
+      "id": 1004,
+      "type": "comment",
+      "author": "someone",
+      "created_at_i": 1796138204,
+      "text": "Us Only Inc | Backend Engineer | San Francisco, USA | REMOTE (US only)<p>Payments backend. No website here.",
+      "parent_id": 9001,
+      "story_id": 9001,
+      "children": []
+    },
+    {
+      "id": 1005,
+      "type": "comment",
+      "author": "someone",
+      "created_at_i": 1796138205,
+      "text": null,
+      "parent_id": 9001,
+      "story_id": 9001,
+      "children": [],
+      "deleted": true
+    },
+    {
+      "id": 1006,
+      "type": "comment",
+      "author": "someone",
+      "created_at_i": 1796138206,
+      "text": "",
+      "parent_id": 9001,
+      "story_id": 9001,
+      "children": []
+    },
+    {
+      "id": 1007,
+      "type": "comment",
+      "author": "someone",
+      "created_at_i": 1796138207,
+      "text": "<a href=\"https://urlfirst-example.io\" rel=\"nofollow\">https://urlfirst-example.io</a> | Data Engineer | London, UK<p>Analytics platform.",
+      "parent_id": 9001,
+      "story_id": 9001,
+      "children": []
+    },
+    {
+      "id": 1008,
+      "type": "comment",
+      "author": "someone",
+      "created_at_i": 1796138208,
+      "text": "Plain Co | Product Designer | Paris, France<p>Design only, no code roles.",
+      "parent_id": 9001,
+      "story_id": 9001,
+      "children": []
+    },
+    {
+      "id": 1009,
+      "type": "comment",
+      "author": "someone",
+      "created_at_i": 1796138209,
+      "text": "Dead Co | Engineer | Remote worldwide",
+      "parent_id": 9001,
+      "story_id": 9001,
+      "children": [],
+      "dead": true
+    }
+  ]
+}

@@ -494,6 +494,8 @@ VERDICTS = {
 SOURCES = {
     "yc_directory": "Y Combinator directory",
     "techeu": "Tech.eu Funding Explorer",
+    "hn_hiring": "HN Who is hiring",
+    "hiring_boards": "Company job boards",
     "companies_house": "Companies House",
     "exa": "Company search",
     "articles": "Lists and articles",
@@ -1033,6 +1035,8 @@ PROVIDERS = {
     "companies_house": "Companies House",
     "yc_directory": "Y Combinator directory",
     "techeu": "Tech.eu Funding Explorer",
+    "hn_hiring": "HN Who is hiring",
+    "hiring_boards": "Company job boards",
     "directory": "Verified lead directory (free)",
     "zerobounce": "Email finder and checker",
     "openai_compatible": "AI research and writing",

@@ -1050,3 +1050,76 @@ def test_asking_for_changes_in_review_uses_the_workspaces_kind(
     assert_picked(llm, "revise", label)
     told = "must be 50 to 125 words" if kind is SEEKER else "must be 120 to 200 words"
     assert told in revision.report.feedback()  # the fake's short reply is held to its kind's bounds
+
+
+def test_an_empty_sizes_leaves_the_request_unchanged_and_sizes_add_a_key(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    ws = make(factory, platform, SEEKER)
+    source = metered(factory, ws, Directory())
+    seeker = QUERY.model_copy(update={"hiring_only": True})
+    source.find(seeker, limit=5)
+    source.find(seeker.model_copy(update={"sizes": ("startup",)}), limit=5)
+    plain, sized = (h for h, _ in stored(factory, ws))
+    base = {**OLD_REQUEST, "hiring_only": True}
+    assert plain == request_hash("yc_directory", "find", base)
+    assert sized == request_hash("yc_directory", "find", {**base, "sizes": ["startup"]})
+
+
+@pytest.mark.parametrize(("kind", "label"), KINDS)
+def test_regenerating_a_brief_keeps_the_size_classes_a_person_chose(
+    factory: UnitOfWorkFactory,
+    platform: PlatformUnitOfWorkFactory,
+    kind: WorkspaceKind,
+    label: str,
+) -> None:
+    ws = make(factory, platform, kind)
+    cid = campaign_id(factory, ws)
+    with factory(ws) as uow:
+        uow.campaigns.update(cid, {"icp_brief": {"keywords": ["old"], "size_classes": ["startup"]}})
+        uow.commit()
+    SettingsService(factory, ws, llm=KindLlm()).regenerate_brief(cid)
+    with factory(ws) as uow:
+        brief = uow.campaigns.get(cid).icp_brief
+    assert brief is not None and brief["size_classes"] == ["startup"]
+    assert brief["keywords"] != ["old"]  # it was redrafted
+
+
+def test_a_regenerated_brief_without_a_choice_has_no_size_classes_key(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    ws = make(factory, platform, WorkspaceKind.SELLER)
+    cid = campaign_id(factory, ws)
+    SettingsService(factory, ws, llm=KindLlm()).regenerate_brief(cid)
+    with factory(ws) as uow:
+        brief = uow.campaigns.get(cid).icp_brief
+    assert brief is not None and "size_classes" not in brief
+
+
+def test_an_off_remote_leaves_the_request_unchanged_and_on_adds_a_key(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    ws = make(factory, platform, SEEKER)
+    source = metered(factory, ws, Directory())
+    seeker = QUERY.model_copy(update={"hiring_only": True})
+    source.find(seeker, limit=5)
+    source.find(seeker.model_copy(update={"remote": True}), limit=5)
+    plain, remote = (h for h, _ in stored(factory, ws))
+    base = {**OLD_REQUEST, "hiring_only": True}
+    assert plain == request_hash("yc_directory", "find", base)
+    assert remote == request_hash("yc_directory", "find", {**base, "remote": True})
+
+
+@pytest.mark.parametrize("kind", [SEEKER, WorkspaceKind.SELLER])
+def test_regenerating_a_brief_keeps_remote(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, kind: WorkspaceKind
+) -> None:
+    ws = make(factory, platform, kind)
+    cid = campaign_id(factory, ws)
+    with factory(ws) as uow:
+        uow.campaigns.update(cid, {"icp_brief": {"keywords": ["old"], "remote": True}})
+        uow.commit()
+    SettingsService(factory, ws, llm=KindLlm()).regenerate_brief(cid)
+    with factory(ws) as uow:
+        brief = uow.campaigns.get(cid).icp_brief
+    assert brief is not None and brief["remote"] is True and brief["keywords"] != ["old"]

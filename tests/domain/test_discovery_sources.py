@@ -9,6 +9,10 @@ from outbound.domain.discovery import (
     ARTICLES,
     CH,
     EXA,
+    HIRING_BOARDS,
+    HN_HIRING,
+    SEEKER_SOURCES,
+    SOURCE_ORDER,
     TECHEU,
     YC,
     SourceYield,
@@ -22,7 +26,7 @@ from outbound.domain.discovery import (
     share,
     website_from_links,
 )
-from outbound.domain.enums import CandidateVerdict
+from outbound.domain.enums import CandidateVerdict, WorkspaceKind
 
 STARTUPS = Brief.from_json(
     {
@@ -234,3 +238,29 @@ def test_without_keywords_the_telling_words_of_segments_and_summary_are_searched
     assert search_terms(brief) == ("vpp", "der", "grid", "analytics", "energy")
     assert search_terms(Brief()) == ()
     assert search_terms(Brief.from_json({"summary": "Companies and platforms"})) == ()
+
+
+def test_a_job_seeker_is_offered_the_hiring_sources_after_the_yc_directory() -> None:
+    plan = plan_sources(STARTUPS, available=SOURCE_ORDER, kind=WorkspaceKind.JOB_SEEKER)
+    assert plan == [YC, HN_HIRING, HIRING_BOARDS, TECHEU, EXA, ARTICLES]  # no UK register
+
+
+def test_a_job_seeker_gets_them_for_any_company_type() -> None:
+    established = Brief.from_json({"company_type": "enterprise", "regions": ["India"]})
+    plan = plan_sources(established, available=SOURCE_ORDER, kind=WorkspaceKind.JOB_SEEKER)
+    assert plan == [HN_HIRING, HIRING_BOARDS, EXA, ARTICLES]
+
+
+@pytest.mark.parametrize("brief", [STARTUPS, Brief(), Brief.from_json({"company_type": "any"})])
+def test_a_seller_is_never_offered_the_hiring_sources(brief: Brief) -> None:
+    for plan in (
+        plan_sources(brief, available=SOURCE_ORDER),  # the default kind is a seller
+        plan_sources(brief, available=SOURCE_ORDER, kind=WorkspaceKind.SELLER),
+        plan_sources(brief, available=[HN_HIRING, HIRING_BOARDS], kind=WorkspaceKind.SELLER),
+    ):
+        assert not set(plan) & SEEKER_SOURCES
+
+
+def test_the_hiring_sources_sit_between_the_directory_and_the_funding_index_in_the_order() -> None:
+    assert SOURCE_ORDER == (YC, HN_HIRING, HIRING_BOARDS, TECHEU, CH, EXA, ARTICLES)
+    assert {HN_HIRING, HIRING_BOARDS} == SEEKER_SOURCES

@@ -1,0 +1,4499 @@
+[
+  {
+    "name": "Adyen",
+    "domain": "adyen.com",
+    "vendor": "greenhouse",
+    "board": "adyen",
+    "eu": false,
+    "regions": [
+      "India",
+      "Netherlands",
+      "Spain",
+      "UK",
+      "Europe",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "payments"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Atlan",
+    "domain": "atlan.com",
+    "vendor": "ashby",
+    "board": "atlan",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": true,
+    "tags": [
+      "data",
+      "governance"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Bitpanda",
+    "domain": "bitpanda.com",
+    "vendor": "greenhouse",
+    "board": "bitpanda",
+    "eu": false,
+    "regions": [
+      "Spain",
+      "Europe"
+    ],
+    "remote": false,
+    "tags": [
+      "crypto",
+      "investing"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Canonical",
+    "domain": "canonical.com",
+    "vendor": "greenhouse",
+    "board": "canonical",
+    "eu": false,
+    "regions": [
+      "Europe"
+    ],
+    "remote": true,
+    "tags": [
+      "open source",
+      "linux"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Celonis",
+    "domain": "celonis.com",
+    "vendor": "greenhouse",
+    "board": "celonis",
+    "eu": false,
+    "regions": [
+      "India",
+      "France",
+      "Germany",
+      "Spain",
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "process mining",
+      "data"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Coinbase",
+    "domain": "coinbase.com",
+    "vendor": "greenhouse",
+    "board": "coinbase",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "crypto",
+      "fintech"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "commercetools",
+    "domain": "commercetools.com",
+    "vendor": "greenhouse",
+    "board": "commercetools",
+    "eu": false,
+    "regions": [
+      "Germany",
+      "Spain",
+      "UK"
+    ],
+    "remote": false,
+    "tags": [
+      "commerce",
+      "api"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Composio",
+    "domain": "composio.dev",
+    "vendor": "ashby",
+    "board": "composio",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "devtools"
+    ],
+    "checked": "2026-12-04",
+    "size": "startup"
+  },
+  {
+    "name": "Contentful",
+    "domain": "contentful.com",
+    "vendor": "greenhouse",
+    "board": "contentful",
+    "eu": false,
+    "regions": [
+      "Germany",
+      "Ireland",
+      "UK"
+    ],
+    "remote": false,
+    "tags": [
+      "cms",
+      "saas"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Databricks",
+    "domain": "databricks.com",
+    "vendor": "greenhouse",
+    "board": "databricks",
+    "eu": false,
+    "regions": [
+      "India",
+      "France",
+      "Germany",
+      "Ireland",
+      "Netherlands",
+      "Nordics",
+      "Portugal",
+      "Spain",
+      "UK",
+      "Europe",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "data",
+      "ai"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Datadog",
+    "domain": "datadoghq.com",
+    "vendor": "greenhouse",
+    "board": "datadog",
+    "eu": false,
+    "regions": [
+      "France",
+      "Netherlands",
+      "Portugal",
+      "Spain",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "observability",
+      "cloud"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "DeepL",
+    "domain": "deepl.com",
+    "vendor": "ashby",
+    "board": "deepl",
+    "eu": false,
+    "regions": [
+      "Germany",
+      "Netherlands",
+      "UK"
+    ],
+    "remote": true,
+    "tags": [
+      "ai",
+      "translation"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Deliveroo",
+    "domain": "deliveroo.com",
+    "vendor": "greenhouse",
+    "board": "deliveroo",
+    "eu": false,
+    "regions": [
+      "India",
+      "Germany",
+      "UK"
+    ],
+    "remote": false,
+    "tags": [
+      "delivery",
+      "marketplace"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Docker",
+    "domain": "docker.com",
+    "vendor": "ashby",
+    "board": "docker",
+    "eu": false,
+    "regions": [
+      "Germany",
+      "Portugal",
+      "Spain",
+      "UK",
+      "Europe",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "devtools",
+      "containers"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Druva",
+    "domain": "druva.com",
+    "vendor": "greenhouse",
+    "board": "druva",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "saas",
+      "data protection"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Elastic",
+    "domain": "elastic.co",
+    "vendor": "greenhouse",
+    "board": "elastic",
+    "eu": false,
+    "regions": [
+      "Ireland",
+      "Nordics",
+      "Poland",
+      "Portugal",
+      "Spain",
+      "UK",
+      "Europe",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "search",
+      "observability"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "ElevenLabs",
+    "domain": "elevenlabs.io",
+    "vendor": "ashby",
+    "board": "elevenlabs",
+    "eu": false,
+    "regions": [
+      "France",
+      "Germany",
+      "Ireland",
+      "Netherlands",
+      "Nordics",
+      "Poland",
+      "Portugal",
+      "Spain",
+      "UK",
+      "Europe",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "ai",
+      "voice"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "FamPay",
+    "domain": "famapp.in",
+    "vendor": "lever",
+    "board": "fampay",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech"
+    ],
+    "checked": "2026-12-04",
+    "size": "startup"
+  },
+  {
+    "name": "Fivetran",
+    "domain": "fivetran.com",
+    "vendor": "greenhouse",
+    "board": "fivetran",
+    "eu": false,
+    "regions": [
+      "India",
+      "Germany",
+      "Europe",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "data",
+      "integration"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "GitLab",
+    "domain": "gitlab.com",
+    "vendor": "greenhouse",
+    "board": "gitlab",
+    "eu": false,
+    "regions": [
+      "India",
+      "France",
+      "Germany",
+      "Ireland",
+      "Poland",
+      "Spain",
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "devops",
+      "devtools"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Glean",
+    "domain": "glean.com",
+    "vendor": "greenhouse",
+    "board": "gleanwork",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "enterprise search"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "GoCardless",
+    "domain": "gocardless.com",
+    "vendor": "greenhouse",
+    "board": "gocardless",
+    "eu": false,
+    "regions": [
+      "Portugal",
+      "UK",
+      "Europe"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "payments"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Grafana Labs",
+    "domain": "grafana.com",
+    "vendor": "greenhouse",
+    "board": "grafanalabs",
+    "eu": false,
+    "regions": [
+      "Germany",
+      "Ireland",
+      "Nordics",
+      "Spain",
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "observability",
+      "open source"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "HackerRank",
+    "domain": "hackerrank.com",
+    "vendor": "greenhouse",
+    "board": "hackerrank",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "hiring",
+      "devtools"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Harness",
+    "domain": "harness.io",
+    "vendor": "greenhouse",
+    "board": "harnessinc",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "devops",
+      "ci/cd"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "HelloFresh",
+    "domain": "hellofresh.com",
+    "vendor": "greenhouse",
+    "board": "hellofresh",
+    "eu": false,
+    "regions": [
+      "Germany",
+      "Poland",
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "food",
+      "ecommerce"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Helsing",
+    "domain": "helsing.ai",
+    "vendor": "greenhouse",
+    "board": "helsing",
+    "eu": false,
+    "regions": [
+      "France",
+      "Germany",
+      "Nordics",
+      "Spain",
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "defence",
+      "ai"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Hevo Data",
+    "domain": "hevodata.com",
+    "vendor": "lever",
+    "board": "hevodata",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "data",
+      "integration"
+    ],
+    "checked": "2026-12-04",
+    "size": "startup"
+  },
+  {
+    "name": "HighRadius",
+    "domain": "highradius.com",
+    "vendor": "greenhouse",
+    "board": "highradius",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "saas"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Intercom",
+    "domain": "intercom.com",
+    "vendor": "greenhouse",
+    "board": "intercom",
+    "eu": false,
+    "regions": [
+      "Germany",
+      "Ireland",
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "customer service",
+      "ai"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Kong",
+    "domain": "konghq.com",
+    "vendor": "ashby",
+    "board": "kong",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "Europe",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "api",
+      "gateway"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Kraken",
+    "domain": "kraken.com",
+    "vendor": "ashby",
+    "board": "kraken.com",
+    "eu": false,
+    "regions": [
+      "Ireland",
+      "Nordics",
+      "Poland",
+      "Portugal",
+      "Spain",
+      "UK",
+      "Europe"
+    ],
+    "remote": true,
+    "tags": [
+      "crypto",
+      "exchange"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Linear",
+    "domain": "linear.app",
+    "vendor": "ashby",
+    "board": "linear",
+    "eu": false,
+    "regions": [
+      "Europe",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "devtools",
+      "project mgmt"
+    ],
+    "checked": "2026-12-04",
+    "size": "startup"
+  },
+  {
+    "name": "Lovable",
+    "domain": "lovable.dev",
+    "vendor": "ashby",
+    "board": "lovable",
+    "eu": false,
+    "regions": [
+      "Nordics",
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "ai",
+      "devtools"
+    ],
+    "checked": "2026-12-04",
+    "size": "startup"
+  },
+  {
+    "name": "Meesho",
+    "domain": "meesho.com",
+    "vendor": "lever",
+    "board": "meesho",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "ecommerce",
+      "marketplace"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Mindtickle",
+    "domain": "mindtickle.com",
+    "vendor": "lever",
+    "board": "mindtickle",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "saas",
+      "sales enablement"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "MongoDB",
+    "domain": "mongodb.com",
+    "vendor": "greenhouse",
+    "board": "mongodb",
+    "eu": false,
+    "regions": [
+      "India",
+      "France",
+      "Germany",
+      "Ireland",
+      "UK",
+      "Europe",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "database"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Monzo",
+    "domain": "monzo.com",
+    "vendor": "greenhouse",
+    "board": "monzo",
+    "eu": false,
+    "regions": [
+      "Spain",
+      "UK"
+    ],
+    "remote": true,
+    "tags": [
+      "fintech",
+      "neobank"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Mozilla",
+    "domain": "mozilla.org",
+    "vendor": "greenhouse",
+    "board": "mozilla",
+    "eu": false,
+    "regions": [
+      "France",
+      "Germany",
+      "Netherlands",
+      "Nordics",
+      "Poland",
+      "Spain",
+      "UK",
+      "Europe",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "open source",
+      "browser"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "N26",
+    "domain": "n26.com",
+    "vendor": "greenhouse",
+    "board": "n26",
+    "eu": false,
+    "regions": [
+      "Germany"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "neobank"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "n8n",
+    "domain": "n8n.io",
+    "vendor": "ashby",
+    "board": "n8n",
+    "eu": false,
+    "regions": [
+      "Germany",
+      "Ireland",
+      "Netherlands",
+      "Nordics",
+      "Poland",
+      "Portugal",
+      "Spain",
+      "UK",
+      "Europe"
+    ],
+    "remote": true,
+    "tags": [
+      "automation",
+      "devtools"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Netskope",
+    "domain": "netskope.com",
+    "vendor": "greenhouse",
+    "board": "netskope",
+    "eu": false,
+    "regions": [
+      "India",
+      "Spain",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "security",
+      "cloud"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "New Relic",
+    "domain": "newrelic.com",
+    "vendor": "greenhouse",
+    "board": "newrelic",
+    "eu": false,
+    "regions": [
+      "India",
+      "Spain"
+    ],
+    "remote": false,
+    "tags": [
+      "observability"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Nium",
+    "domain": "nium.com",
+    "vendor": "lever",
+    "board": "nium",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "payments"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Okta",
+    "domain": "okta.com",
+    "vendor": "greenhouse",
+    "board": "okta",
+    "eu": false,
+    "regions": [
+      "India",
+      "Ireland",
+      "Spain",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "identity",
+      "security"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Paddle",
+    "domain": "paddle.com",
+    "vendor": "ashby",
+    "board": "paddle",
+    "eu": false,
+    "regions": [
+      "Ireland",
+      "Portugal",
+      "UK"
+    ],
+    "remote": true,
+    "tags": [
+      "fintech",
+      "billing"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Photoroom",
+    "domain": "photoroom.com",
+    "vendor": "ashby",
+    "board": "photoroom",
+    "eu": false,
+    "regions": [
+      "France"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "image"
+    ],
+    "checked": "2026-12-04",
+    "size": "startup"
+  },
+  {
+    "name": "Pigment",
+    "domain": "pigment.com",
+    "vendor": "lever",
+    "board": "pigment",
+    "eu": false,
+    "regions": [
+      "France",
+      "UK"
+    ],
+    "remote": true,
+    "tags": [
+      "saas",
+      "planning"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Plane",
+    "domain": "plane.so",
+    "vendor": "ashby",
+    "board": "plane",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "devtools",
+      "project mgmt"
+    ],
+    "checked": "2026-12-04",
+    "size": "startup"
+  },
+  {
+    "name": "Polygon Labs",
+    "domain": "polygon.technology",
+    "vendor": "ashby",
+    "board": "polygon-labs",
+    "eu": false,
+    "regions": [
+      "Europe",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "crypto",
+      "blockchain"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "PostHog",
+    "domain": "posthog.com",
+    "vendor": "ashby",
+    "board": "posthog",
+    "eu": false,
+    "regions": [
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "analytics",
+      "devtools"
+    ],
+    "checked": "2026-12-04",
+    "size": "startup"
+  },
+  {
+    "name": "PubMatic",
+    "domain": "pubmatic.com",
+    "vendor": "greenhouse",
+    "board": "pubmatic",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "adtech"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Razorpay",
+    "domain": "razorpay.com",
+    "vendor": "greenhouse",
+    "board": "razorpaysoftwareprivatelimited",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "payments"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Rubrik",
+    "domain": "rubrik.com",
+    "vendor": "greenhouse",
+    "board": "rubrik",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "security",
+      "data"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Sarvam AI",
+    "domain": "sarvam.ai",
+    "vendor": "ashby",
+    "board": "sarvam",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "llm"
+    ],
+    "checked": "2026-12-04",
+    "size": "startup"
+  },
+  {
+    "name": "Sentry",
+    "domain": "sentry.io",
+    "vendor": "ashby",
+    "board": "sentry",
+    "eu": false,
+    "regions": [
+      "Europe",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "devtools",
+      "monitoring"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Smallest.ai",
+    "domain": "smallest.ai",
+    "vendor": "ashby",
+    "board": "smallest",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "voice"
+    ],
+    "checked": "2026-12-04",
+    "size": "startup"
+  },
+  {
+    "name": "Spotify",
+    "domain": "spotify.com",
+    "vendor": "lever",
+    "board": "spotify",
+    "eu": false,
+    "regions": [
+      "Nordics",
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "music"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Stripe",
+    "domain": "stripe.com",
+    "vendor": "greenhouse",
+    "board": "stripe",
+    "eu": false,
+    "regions": [
+      "India",
+      "Germany",
+      "Ireland",
+      "Netherlands",
+      "Spain",
+      "UK",
+      "Europe",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "payments"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Sumo Logic",
+    "domain": "sumologic.com",
+    "vendor": "greenhouse",
+    "board": "sumologic",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "observability",
+      "security"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "SumUp",
+    "domain": "sumup.com",
+    "vendor": "greenhouse",
+    "board": "sumup",
+    "eu": false,
+    "regions": [
+      "Germany",
+      "Spain",
+      "Europe"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "payments"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Supabase",
+    "domain": "supabase.com",
+    "vendor": "ashby",
+    "board": "supabase",
+    "eu": false,
+    "regions": [
+      "UK",
+      "Europe"
+    ],
+    "remote": true,
+    "tags": [
+      "database",
+      "devtools"
+    ],
+    "checked": "2026-12-04",
+    "size": "startup"
+  },
+  {
+    "name": "Synthesia",
+    "domain": "synthesia.io",
+    "vendor": "ashby",
+    "board": "synthesia",
+    "eu": false,
+    "regions": [
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "ai",
+      "video"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Tailscale",
+    "domain": "tailscale.com",
+    "vendor": "greenhouse",
+    "board": "tailscale",
+    "eu": false,
+    "regions": [
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "networking",
+      "security"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Trade Republic",
+    "domain": "traderepublic.com",
+    "vendor": "greenhouse",
+    "board": "traderepublicbank",
+    "eu": false,
+    "regions": [
+      "France",
+      "Germany",
+      "UK"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "investing"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "TrueLayer",
+    "domain": "truelayer.com",
+    "vendor": "ashby",
+    "board": "truelayer",
+    "eu": false,
+    "regions": [
+      "Europe"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "open banking"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Twilio",
+    "domain": "twilio.com",
+    "vendor": "greenhouse",
+    "board": "twilio",
+    "eu": false,
+    "regions": [
+      "India",
+      "Ireland",
+      "Europe",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "cpaas",
+      "communications"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Vercel",
+    "domain": "vercel.com",
+    "vendor": "greenhouse",
+    "board": "vercel",
+    "eu": false,
+    "regions": [
+      "Germany",
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "devtools",
+      "cloud"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Wayflyer",
+    "domain": "wayflyer.com",
+    "vendor": "ashby",
+    "board": "wayflyer",
+    "eu": false,
+    "regions": [
+      "Ireland",
+      "Europe"
+    ],
+    "remote": true,
+    "tags": [
+      "fintech",
+      "ecommerce"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Wolt",
+    "domain": "wolt.com",
+    "vendor": "greenhouse",
+    "board": "wolt",
+    "eu": false,
+    "regions": [
+      "Germany",
+      "Nordics",
+      "UK",
+      "Europe"
+    ],
+    "remote": false,
+    "tags": [
+      "delivery"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Yugabyte",
+    "domain": "yugabyte.com",
+    "vendor": "greenhouse",
+    "board": "yugabyte",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "database",
+      "infra"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Zeta",
+    "domain": "zeta.tech",
+    "vendor": "lever",
+    "board": "zeta",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "banking"
+    ],
+    "checked": "2026-12-04",
+    "size": "scaleup"
+  },
+  {
+    "name": "Zscaler",
+    "domain": "zscaler.com",
+    "vendor": "greenhouse",
+    "board": "zscaler",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "Europe",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "security",
+      "cloud"
+    ],
+    "checked": "2026-12-04",
+    "size": "large"
+  },
+  {
+    "name": "Airbnb",
+    "domain": "airbnb.com",
+    "vendor": "greenhouse",
+    "board": "airbnb",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "travel",
+      "marketplace"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Samsara",
+    "domain": "samsara.com",
+    "vendor": "greenhouse",
+    "board": "samsara",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "Poland",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "iot",
+      "fleet"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Toast",
+    "domain": "toasttab.com",
+    "vendor": "greenhouse",
+    "board": "toast",
+    "eu": false,
+    "regions": [
+      "India",
+      "Ireland",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "restaurants",
+      "fintech"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Acceldata",
+    "domain": "acceldata.io",
+    "vendor": "lever",
+    "board": "acceldata",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "data",
+      "observability"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "SAFE Security",
+    "domain": "safe.security",
+    "vendor": "lever",
+    "board": "safe",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "security",
+      "risk"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "ValGenesis",
+    "domain": "valgenesis.com",
+    "vendor": "lever",
+    "board": "valgenesis",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "life sciences",
+      "saas"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "DexCare",
+    "domain": "dexcare.com",
+    "vendor": "lever",
+    "board": "dexcarehealth",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "healthtech",
+      "saas"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "100ms",
+    "domain": "100ms.live",
+    "vendor": "lever",
+    "board": "100ms",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "healthtech"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "zaimler",
+    "domain": "zaimler.com",
+    "vendor": "lever",
+    "board": "zaimler",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "data"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Onehouse",
+    "domain": "onehouse.ai",
+    "vendor": "lever",
+    "board": "Onehouse",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "data",
+      "lakehouse"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Revefi",
+    "domain": "revefi.com",
+    "vendor": "lever",
+    "board": "revefi",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "data",
+      "observability"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Portcast",
+    "domain": "portcast.io",
+    "vendor": "lever",
+    "board": "portcast",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "logistics",
+      "ai"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Bazaarvoice",
+    "domain": "bazaarvoice.com",
+    "vendor": "lever",
+    "board": "bazaarvoice",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "ecommerce",
+      "martech"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Netomi",
+    "domain": "netomi.com",
+    "vendor": "lever",
+    "board": "netomi",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "ai",
+      "customer service"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Enterpret",
+    "domain": "enterpret.com",
+    "vendor": "greenhouse",
+    "board": "enterpret",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "analytics"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "CommerceIQ",
+    "domain": "commerceiq.ai",
+    "vendor": "greenhouse",
+    "board": "commerceiq",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "ecommerce",
+      "retail"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Redwood Software",
+    "domain": "redwood.com",
+    "vendor": "greenhouse",
+    "board": "redwoodsoftware",
+    "eu": false,
+    "regions": [
+      "India",
+      "Netherlands"
+    ],
+    "remote": false,
+    "tags": [
+      "automation",
+      "saas"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "NetBrain",
+    "domain": "netbraintech.com",
+    "vendor": "greenhouse",
+    "board": "netbrain",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "networking",
+      "automation"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Ethernovia",
+    "domain": "ethernovia.com",
+    "vendor": "greenhouse",
+    "board": "ethernovia",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "semiconductors",
+      "automotive"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Anyscale",
+    "domain": "anyscale.com",
+    "vendor": "ashby",
+    "board": "anyscale",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "infra"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Onit",
+    "domain": "onit.com",
+    "vendor": "lever",
+    "board": "onit",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "legal tech",
+      "ai"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Protolabs",
+    "domain": "protolabs.com",
+    "vendor": "lever",
+    "board": "protolabs",
+    "eu": false,
+    "regions": [
+      "India",
+      "Netherlands",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "manufacturing"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Egen",
+    "domain": "egen.ai",
+    "vendor": "lever",
+    "board": "egen",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "data",
+      "ai services"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Model N",
+    "domain": "modeln.com",
+    "vendor": "lever",
+    "board": "modeln",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "life sciences",
+      "saas"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "BlueMatrix",
+    "domain": "bluematrix.com",
+    "vendor": "lever",
+    "board": "BlueMatrix",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "research"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Keyloop",
+    "domain": "keyloop.com",
+    "vendor": "lever",
+    "board": "keyloop",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "Poland"
+    ],
+    "remote": false,
+    "tags": [
+      "automotive",
+      "saas"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Sprinto",
+    "domain": "sprinto.com",
+    "vendor": "lever",
+    "board": "Sprinto",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": true,
+    "tags": [
+      "compliance",
+      "security"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Zimperium",
+    "domain": "zimperium.com",
+    "vendor": "lever",
+    "board": "zimperium",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "security",
+      "mobile"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Foxit",
+    "domain": "foxit.com",
+    "vendor": "lever",
+    "board": "foxitsoftware",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "documents",
+      "pdf"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Level AI",
+    "domain": "thelevel.ai",
+    "vendor": "ashby",
+    "board": "level-ai",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": true,
+    "tags": [
+      "ai",
+      "contact centre"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Brevo",
+    "domain": "brevo.com",
+    "vendor": "lever",
+    "board": "brevo",
+    "eu": false,
+    "regions": [
+      "India",
+      "France"
+    ],
+    "remote": false,
+    "tags": [
+      "crm",
+      "martech"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "HighLevel",
+    "domain": "gohighlevel.com",
+    "vendor": "lever",
+    "board": "gohighlevel",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "crm",
+      "martech"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "FourKites",
+    "domain": "fourkites.com",
+    "vendor": "greenhouse",
+    "board": "fourkites",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": true,
+    "tags": [
+      "logistics",
+      "supply chain"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Blenheim Chalcot India",
+    "domain": "blenheimchalcot.com",
+    "vendor": "greenhouse",
+    "board": "blenheimchalcotindia",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "venture builder",
+      "fintech"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "EarnIn",
+    "domain": "earnin.com",
+    "vendor": "greenhouse",
+    "board": "earnin",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "fintech"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "OpenFX",
+    "domain": "openfx.com",
+    "vendor": "greenhouse",
+    "board": "openfx",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "payments"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Britive",
+    "domain": "britive.com",
+    "vendor": "greenhouse",
+    "board": "britive",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "identity",
+      "security"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "BitGo",
+    "domain": "bitgo.com",
+    "vendor": "greenhouse",
+    "board": "bitgo",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "crypto",
+      "custody"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Emergent",
+    "domain": "emergent.sh",
+    "vendor": "greenhouse",
+    "board": "emergentlabsinc",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "devtools"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Konovo",
+    "domain": "konovo.com",
+    "vendor": "greenhouse",
+    "board": "konovo",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "healthcare",
+      "research"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Sigmoid",
+    "domain": "sigmoid.com",
+    "vendor": "greenhouse",
+    "board": "sigmoid",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "data",
+      "analytics"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Glance",
+    "domain": "glance.com",
+    "vendor": "greenhouse",
+    "board": "glance",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "consumer",
+      "ai"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Graphcore",
+    "domain": "graphcore.ai",
+    "vendor": "greenhouse",
+    "board": "graphcore",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "Poland",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "semiconductors"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Zinier",
+    "domain": "zinier.com",
+    "vendor": "greenhouse",
+    "board": "zinier",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "field service",
+      "saas"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Smartsheet",
+    "domain": "smartsheet.com",
+    "vendor": "greenhouse",
+    "board": "smartsheet",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "saas",
+      "work management"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Everpure (Pure Storage)",
+    "domain": "purestorage.com",
+    "vendor": "greenhouse",
+    "board": "purestorage",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "Spain",
+      "Poland",
+      "France",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "storage",
+      "infra"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Lumilens",
+    "domain": "lumilens.com",
+    "vendor": "ashby",
+    "board": "lumilens",
+    "eu": false,
+    "regions": [
+      "India",
+      "Poland",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "photonics",
+      "ai infra"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "NETGEAR",
+    "domain": "netgear.com",
+    "vendor": "ashby",
+    "board": "netgear",
+    "eu": false,
+    "regions": [
+      "India",
+      "Ireland",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "networking",
+      "hardware"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Josys",
+    "domain": "josys.com",
+    "vendor": "ashby",
+    "board": "josys",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "identity",
+      "saas"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Handshake",
+    "domain": "joinhandshake.com",
+    "vendor": "ashby",
+    "board": "handshake",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "careers",
+      "ai data"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Collinear AI",
+    "domain": "collinear.ai",
+    "vendor": "ashby",
+    "board": "collinear-ai",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "data"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Sardine",
+    "domain": "sardine.ai",
+    "vendor": "ashby",
+    "board": "sardine",
+    "eu": false,
+    "regions": [
+      "India",
+      "Germany",
+      "Ireland",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "fraud"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "qlub",
+    "domain": "qlub.io",
+    "vendor": "ashby",
+    "board": "qlub",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "restaurants"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Glomo",
+    "domain": "glomopay.com",
+    "vendor": "ashby",
+    "board": "glomo",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "payments"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Broccoli AI",
+    "domain": "broccoli.com",
+    "vendor": "ashby",
+    "board": "broccoli",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "home services"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "AiPrise",
+    "domain": "aiprise.com",
+    "vendor": "ashby",
+    "board": "aiprise",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "compliance",
+      "fintech"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Genera",
+    "domain": "withgenera.com",
+    "vendor": "ashby",
+    "board": "genera",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "agents"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Diagrid",
+    "domain": "diagrid.io",
+    "vendor": "ashby",
+    "board": "diagrid",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "devtools",
+      "cloud"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Outmarket AI",
+    "domain": "outmarket.ai",
+    "vendor": "ashby",
+    "board": "outmarket",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "insurtech",
+      "ai"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Certa",
+    "domain": "certa.ai",
+    "vendor": "ashby",
+    "board": "certa",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": true,
+    "tags": [
+      "risk",
+      "saas"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Commure",
+    "domain": "commure.com",
+    "vendor": "ashby",
+    "board": "Commure",
+    "eu": false,
+    "regions": [
+      "India",
+      "Netherlands",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "healthtech",
+      "ai"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Skyflow",
+    "domain": "skyflow.com",
+    "vendor": "ashby",
+    "board": "skyflow",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "privacy",
+      "security"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Entrata",
+    "domain": "entrata.com",
+    "vendor": "lever",
+    "board": "entrata",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "proptech",
+      "saas"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Coupa",
+    "domain": "coupa.com",
+    "vendor": "lever",
+    "board": "coupa",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "procurement",
+      "saas"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Cin7",
+    "domain": "cin7.com",
+    "vendor": "lever",
+    "board": "cin7",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "inventory",
+      "saas"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Brillio",
+    "domain": "brillio.com",
+    "vendor": "lever",
+    "board": "brillio-2",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "it services",
+      "ai"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "PDI Technologies",
+    "domain": "pditechnologies.com",
+    "vendor": "lever",
+    "board": "pditechnologies",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "retail",
+      "fuel"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Extreme Networks",
+    "domain": "extremenetworks.com",
+    "vendor": "lever",
+    "board": "extremenetworks",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "networking"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Megaport",
+    "domain": "megaport.com",
+    "vendor": "lever",
+    "board": "megaport",
+    "eu": false,
+    "regions": [
+      "India",
+      "Germany",
+      "Netherlands",
+      "Spain",
+      "France",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "networking",
+      "cloud"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "ION Group",
+    "domain": "iongroup.com",
+    "vendor": "lever",
+    "board": "ion",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "trading"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "JumpCloud",
+    "domain": "jumpcloud.com",
+    "vendor": "lever",
+    "board": "jumpcloud",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": true,
+    "tags": [
+      "identity",
+      "it management"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "DeepIntent",
+    "domain": "deepintent.com",
+    "vendor": "greenhouse",
+    "board": "deepintent",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "adtech",
+      "healthcare"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Cordance",
+    "domain": "cordance.co",
+    "vendor": "greenhouse",
+    "board": "cordance",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "it services",
+      "nonprofit tech"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "ConnectWise",
+    "domain": "connectwise.com",
+    "vendor": "greenhouse",
+    "board": "connectwise",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK"
+    ],
+    "remote": true,
+    "tags": [
+      "msp",
+      "it management"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "SonicWall",
+    "domain": "sonicwall.com",
+    "vendor": "greenhouse",
+    "board": "sonicwall",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "security",
+      "networking"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "DoorDash India",
+    "domain": "doordash.com",
+    "vendor": "greenhouse",
+    "board": "doordashindia",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": true,
+    "tags": [
+      "delivery",
+      "marketplace"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "GHX",
+    "domain": "ghx.com",
+    "vendor": "greenhouse",
+    "board": "globalhealthcareexchangeinc",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "healthcare",
+      "supply chain"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Cohere Health",
+    "domain": "coherehealth.com",
+    "vendor": "greenhouse",
+    "board": "coherehealth",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "healthtech",
+      "ai"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Zenoti",
+    "domain": "zenoti.com",
+    "vendor": "greenhouse",
+    "board": "zenoti",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "saas",
+      "wellness"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Crunchyroll",
+    "domain": "crunchyroll.com",
+    "vendor": "greenhouse",
+    "board": "crunchyroll",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "streaming",
+      "media"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "dunnhumby",
+    "domain": "dunnhumby.com",
+    "vendor": "greenhouse",
+    "board": "dunnhumby",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "retail",
+      "data science"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Graviton Research Capital",
+    "domain": "gravitontrading.com",
+    "vendor": "greenhouse",
+    "board": "gravitonresearchcapital",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "trading",
+      "quant"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Agoda",
+    "domain": "agoda.com",
+    "vendor": "greenhouse",
+    "board": "agoda",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "travel"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Zinnia",
+    "domain": "zinnia.com",
+    "vendor": "greenhouse",
+    "board": "zinnia",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "insurtech"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Jumio",
+    "domain": "jumio.com",
+    "vendor": "greenhouse",
+    "board": "jumio",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "identity",
+      "fraud"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "AiDash",
+    "domain": "aidash.com",
+    "vendor": "greenhouse",
+    "board": "aidashinc",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "climate",
+      "ai"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Poppulo",
+    "domain": "poppulo.com",
+    "vendor": "greenhouse",
+    "board": "poppulo",
+    "eu": false,
+    "regions": [
+      "India",
+      "Ireland"
+    ],
+    "remote": true,
+    "tags": [
+      "communications",
+      "saas"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Black Duck",
+    "domain": "blackduck.com",
+    "vendor": "greenhouse",
+    "board": "blackduck",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "security",
+      "devtools"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Definitive Healthcare",
+    "domain": "definitivehc.com",
+    "vendor": "greenhouse",
+    "board": "definitivehcindia",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "healthcare",
+      "data"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "AlphaSense",
+    "domain": "alpha-sense.com",
+    "vendor": "greenhouse",
+    "board": "alphasense",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "Ireland",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "market intelligence",
+      "ai"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "SupplyHouse.com",
+    "domain": "supplyhouse.com",
+    "vendor": "greenhouse",
+    "board": "supplyhouse",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "ecommerce"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Oportun",
+    "domain": "oportun.com",
+    "vendor": "greenhouse",
+    "board": "oportun",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": true,
+    "tags": [
+      "fintech",
+      "lending"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Socure",
+    "domain": "socure.com",
+    "vendor": "ashby",
+    "board": "socure",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "identity",
+      "fraud"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Ontic",
+    "domain": "ontic.co",
+    "vendor": "ashby",
+    "board": "ontic",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "security",
+      "saas"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Lyric",
+    "domain": "lyric.tech",
+    "vendor": "ashby",
+    "board": "lyric",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "supply chain",
+      "ai"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Gen Digital",
+    "domain": "gendigital.com",
+    "vendor": "ashby",
+    "board": "gen-digital",
+    "eu": false,
+    "regions": [
+      "India",
+      "Ireland",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "security",
+      "consumer"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Netspend",
+    "domain": "netspend.com",
+    "vendor": "ashby",
+    "board": "Netspend-Careers-Page",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "payments"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Ciroos",
+    "domain": "ciroos.ai",
+    "vendor": "ashby",
+    "board": "ciroos",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "sre"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Cerebras",
+    "domain": "cerebras.ai",
+    "vendor": "ashby",
+    "board": "cerebras",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "ai",
+      "semiconductors"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Granica",
+    "domain": "granica.ai",
+    "vendor": "ashby",
+    "board": "granica",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "data",
+      "ai"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "CertifyOS",
+    "domain": "certifyos.com",
+    "vendor": "ashby",
+    "board": "certifyos",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "healthtech",
+      "credentialing"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Litmus",
+    "domain": "litmus.io",
+    "vendor": "ashby",
+    "board": "litmus",
+    "eu": false,
+    "regions": [
+      "India",
+      "Germany",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "industrial iot",
+      "edge"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Rearc",
+    "domain": "rearc.io",
+    "vendor": "ashby",
+    "board": "rearc",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "cloud",
+      "data"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "WisdomAI",
+    "domain": "wisdom.ai",
+    "vendor": "ashby",
+    "board": "Wisdom-AI",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "analytics"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Parspec",
+    "domain": "parspec.io",
+    "vendor": "ashby",
+    "board": "parspec",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "construction",
+      "ai"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Cloudflare",
+    "domain": "cloudflare.com",
+    "vendor": "greenhouse",
+    "board": "cloudflare",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "Germany",
+      "Netherlands",
+      "Spain",
+      "Portugal",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "networking",
+      "security"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Observe.AI",
+    "domain": "observe.ai",
+    "vendor": "greenhouse",
+    "board": "observeai",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "contact centre"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "MoonPay",
+    "domain": "moonpay.com",
+    "vendor": "lever",
+    "board": "moonpay",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "crypto",
+      "payments"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "MX",
+    "domain": "mx.com",
+    "vendor": "greenhouse",
+    "board": "mxbuildtechnologiesindiaprivatelimited",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "open banking"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Acurus Solutions",
+    "domain": "acurussolutions.com",
+    "vendor": "greenhouse",
+    "board": "acurussolutions",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "healthtech",
+      "it services"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Pico",
+    "domain": "pico.net",
+    "vendor": "greenhouse",
+    "board": "picoquantitativetrading",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "trading infra"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "PayPay India",
+    "domain": "paypay.ne.jp",
+    "vendor": "greenhouse",
+    "board": "pay2dc",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "payments"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Interview Kickstart",
+    "domain": "interviewkickstart.com",
+    "vendor": "ashby",
+    "board": "interview-kickstart",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": true,
+    "tags": [
+      "edtech"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Freehand",
+    "domain": "freehand.ai",
+    "vendor": "ashby",
+    "board": "freehand",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "agents"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Quince",
+    "domain": "quince.com",
+    "vendor": "greenhouse",
+    "board": "quince",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "ecommerce",
+      "retail"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "MerQube",
+    "domain": "merqube.com",
+    "vendor": "greenhouse",
+    "board": "merqube",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "indexing"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "KRAFTON India",
+    "domain": "krafton.com",
+    "vendor": "greenhouse",
+    "board": "kraftonindia",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "gaming"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Tide",
+    "domain": "tide.co",
+    "vendor": "greenhouse",
+    "board": "tide",
+    "eu": false,
+    "regions": [
+      "India",
+      "UK"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "sme banking"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Mesh",
+    "domain": "meshconnect.com",
+    "vendor": "greenhouse",
+    "board": "mesh",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "crypto",
+      "payments"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Bolna",
+    "domain": "bolna.ai",
+    "vendor": "ashby",
+    "board": "bolna",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "voice"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Instawork",
+    "domain": "instawork.com",
+    "vendor": "greenhouse",
+    "board": "instawork",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "marketplace",
+      "staffing"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "InMobi",
+    "domain": "inmobi.com",
+    "vendor": "greenhouse",
+    "board": "inmobi",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "adtech",
+      "mobile"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "SpotDraft",
+    "domain": "spotdraft.com",
+    "vendor": "ashby",
+    "board": "spotdraft",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "legal tech",
+      "ai"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Paytm",
+    "domain": "paytm.com",
+    "vendor": "lever",
+    "board": "paytm",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "payments"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Dozee",
+    "domain": "dozee.io",
+    "vendor": "lever",
+    "board": "dozee",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "healthtech",
+      "medical devices"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Figma",
+    "domain": "figma.com",
+    "vendor": "greenhouse",
+    "board": "figma",
+    "eu": false,
+    "regions": [
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "design",
+      "saas"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Gusto",
+    "domain": "gusto.com",
+    "vendor": "greenhouse",
+    "board": "gusto",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "payroll",
+      "hr"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Brex",
+    "domain": "brex.com",
+    "vendor": "greenhouse",
+    "board": "brex",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "spend"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Ramp",
+    "domain": "ramp.com",
+    "vendor": "ashby",
+    "board": "ramp",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "fintech",
+      "spend"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Vanta",
+    "domain": "vanta.com",
+    "vendor": "ashby",
+    "board": "vanta",
+    "eu": false,
+    "regions": [
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "compliance",
+      "security"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Scale AI",
+    "domain": "scale.com",
+    "vendor": "greenhouse",
+    "board": "scaleai",
+    "eu": false,
+    "regions": [
+      "UK",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "ai",
+      "data"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Replit",
+    "domain": "replit.com",
+    "vendor": "ashby",
+    "board": "replit",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "devtools"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Modal",
+    "domain": "modal.com",
+    "vendor": "ashby",
+    "board": "modal",
+    "eu": false,
+    "regions": [
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "cloud"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Wiz",
+    "domain": "wiz.io",
+    "vendor": "greenhouse",
+    "board": "wizinc",
+    "eu": false,
+    "regions": [
+      "UK",
+      "Ireland",
+      "Netherlands",
+      "Spain",
+      "France",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "security",
+      "cloud"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Perplexity",
+    "domain": "perplexity.ai",
+    "vendor": "ashby",
+    "board": "perplexity",
+    "eu": false,
+    "regions": [
+      "UK",
+      "Ireland",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "ai",
+      "search"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Anthropic",
+    "domain": "anthropic.com",
+    "vendor": "greenhouse",
+    "board": "anthropic",
+    "eu": false,
+    "regions": [
+      "UK",
+      "Germany",
+      "Ireland",
+      "France",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "ai",
+      "llm"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Cockroach Labs",
+    "domain": "cockroachlabs.com",
+    "vendor": "greenhouse",
+    "board": "cockroachlabs",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "database"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "PagerDuty",
+    "domain": "pagerduty.com",
+    "vendor": "greenhouse",
+    "board": "pagerduty",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "devops",
+      "incident response"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Braze",
+    "domain": "braze.com",
+    "vendor": "greenhouse",
+    "board": "braze",
+    "eu": false,
+    "regions": [
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "martech",
+      "saas"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Robinhood",
+    "domain": "robinhood.com",
+    "vendor": "greenhouse",
+    "board": "robinhood",
+    "eu": false,
+    "regions": [
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "investing"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Chime",
+    "domain": "chime.com",
+    "vendor": "greenhouse",
+    "board": "chime",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "neobank"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Affirm",
+    "domain": "affirm.com",
+    "vendor": "greenhouse",
+    "board": "affirm",
+    "eu": false,
+    "regions": [
+      "UK",
+      "Spain",
+      "Poland",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "fintech",
+      "bnpl"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Discord",
+    "domain": "discord.com",
+    "vendor": "greenhouse",
+    "board": "discord",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "social",
+      "communications"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Reddit",
+    "domain": "redditinc.com",
+    "vendor": "greenhouse",
+    "board": "reddit",
+    "eu": false,
+    "regions": [
+      "UK",
+      "Netherlands",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "social",
+      "ads"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Dropbox",
+    "domain": "dropbox.com",
+    "vendor": "greenhouse",
+    "board": "dropbox",
+    "eu": false,
+    "regions": [
+      "Ireland",
+      "Poland",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "storage",
+      "saas"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Pinterest",
+    "domain": "pinterest.com",
+    "vendor": "greenhouse",
+    "board": "pinterest",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "social",
+      "ads"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Lyft",
+    "domain": "lyft.com",
+    "vendor": "greenhouse",
+    "board": "lyft",
+    "eu": false,
+    "regions": [
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "mobility",
+      "marketplace"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Instacart",
+    "domain": "instacart.com",
+    "vendor": "greenhouse",
+    "board": "instacart",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "grocery",
+      "delivery"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "LaunchDarkly",
+    "domain": "launchdarkly.com",
+    "vendor": "greenhouse",
+    "board": "launchdarkly",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "devtools",
+      "feature flags"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Mixpanel",
+    "domain": "mixpanel.com",
+    "vendor": "greenhouse",
+    "board": "mixpanel",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "analytics",
+      "saas"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "PlanetScale",
+    "domain": "planetscale.com",
+    "vendor": "greenhouse",
+    "board": "planetscale",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "database"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Zapier",
+    "domain": "zapier.com",
+    "vendor": "ashby",
+    "board": "zapier",
+    "eu": false,
+    "regions": [
+      "India",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "automation",
+      "saas"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Carta",
+    "domain": "carta.com",
+    "vendor": "greenhouse",
+    "board": "carta",
+    "eu": false,
+    "regions": [
+      "UK",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "equity"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Checkr",
+    "domain": "checkr.com",
+    "vendor": "greenhouse",
+    "board": "checkr",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "hr",
+      "background checks"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Nuro",
+    "domain": "nuro.ai",
+    "vendor": "greenhouse",
+    "board": "nuro",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "autonomous vehicles"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Flexport",
+    "domain": "flexport.com",
+    "vendor": "greenhouse",
+    "board": "flexport",
+    "eu": false,
+    "regions": [
+      "Netherlands",
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "logistics"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Asana",
+    "domain": "asana.com",
+    "vendor": "greenhouse",
+    "board": "asana",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "work management",
+      "saas"
+    ],
+    "size": "large",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Moloco",
+    "domain": "moloco.com",
+    "vendor": "greenhouse",
+    "board": "moloco",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "adtech",
+      "ai"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "SentiLink",
+    "domain": "sentilink.com",
+    "vendor": "ashby",
+    "board": "sentilink",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "identity",
+      "fraud"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "LiveKit",
+    "domain": "livekit.io",
+    "vendor": "ashby",
+    "board": "livekit",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "realtime",
+      "ai infra"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Notion",
+    "domain": "notion.so",
+    "vendor": "ashby",
+    "board": "notion",
+    "eu": false,
+    "regions": [
+      "Ireland",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "productivity",
+      "saas"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Payabli",
+    "domain": "payabli.com",
+    "vendor": "ashby",
+    "board": "payabli",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "fintech",
+      "payments"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Karat",
+    "domain": "karat.com",
+    "vendor": "greenhouse",
+    "board": "karat",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": true,
+    "tags": [
+      "hiring",
+      "interviews"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Workato",
+    "domain": "workato.com",
+    "vendor": "greenhouse",
+    "board": "workato",
+    "eu": false,
+    "regions": [
+      "Germany",
+      "Spain",
+      "Portugal",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "automation",
+      "integration"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Cartesia",
+    "domain": "cartesia.ai",
+    "vendor": "ashby",
+    "board": "cartesia",
+    "eu": false,
+    "regions": [
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "ai",
+      "voice"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "SpotOn",
+    "domain": "spoton.com",
+    "vendor": "ashby",
+    "board": "spoton",
+    "eu": false,
+    "regions": [
+      "Poland",
+      "US"
+    ],
+    "remote": false,
+    "tags": [
+      "restaurants",
+      "payments"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "GoKwik",
+    "domain": "gokwik.co",
+    "vendor": "keka",
+    "board": "gokwik",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "ecommerce",
+      "checkout"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Jupiter",
+    "domain": "jupiter.money",
+    "vendor": "keka",
+    "board": "jupiter",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "neobank"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Signzy",
+    "domain": "signzy.com",
+    "vendor": "keka",
+    "board": "signzy",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "kyc"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Metaplore",
+    "domain": "metaplore.com",
+    "vendor": "keka",
+    "board": "metaplore",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "it services"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Pramana",
+    "domain": "pramana.ai",
+    "vendor": "keka",
+    "board": "pramana",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "healthtech",
+      "pathology"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "SmartStream",
+    "domain": "smartstream-stp.com",
+    "vendor": "workable",
+    "board": "smartstream",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "fintech",
+      "reconciliation"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Zuddl",
+    "domain": "zuddl.com",
+    "vendor": "keka",
+    "board": "zuddl",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "events",
+      "saas"
+    ],
+    "size": "startup",
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Techdome",
+    "domain": "techdome.io",
+    "vendor": "keka",
+    "board": "techdome",
+    "eu": false,
+    "regions": [
+      "India"
+    ],
+    "remote": false,
+    "tags": [
+      "it services",
+      "software"
+    ],
+    "size": "scaleup",
+    "checked": "2026-12-04"
+  }
+]

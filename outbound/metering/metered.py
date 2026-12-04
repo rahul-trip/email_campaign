@@ -21,6 +21,7 @@ from typing import Any
 
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
+from outbound.domain.discovery import HIRING_BOARDS, HN_HIRING
 from outbound.domain.enums import CallOutcome
 from outbound.domain.job_boards import BoardRef
 from outbound.logging import get_logger
@@ -61,6 +62,8 @@ SEARCH_TTL = timedelta(days=30)
 CODE_HOST_TTL = timedelta(days=1)
 JOB_BOARD_TTL = timedelta(hours=6)  # open roles change daily; a re-check asks fresh
 NEWS_TTL = timedelta(days=7)  # "recent" must stay recent when a lead is researched again
+# Sources of who is hiring now are kept no longer than the hiring they report.
+SOURCE_TTL = {HN_HIRING: timedelta(days=1), HIRING_BOARDS: JOB_BOARD_TTL}
 
 log = get_logger(__name__)
 
@@ -529,16 +532,20 @@ class MeteredLeadSource:
     """A company directory or index, cached per query like a search (a directory changes
     slowly; a new run with the same brief asks the same question)."""
 
-    def __init__(self, inner: LeadSource, meter: Meter, *, ttl: timedelta = SEARCH_TTL) -> None:
+    def __init__(self, inner: LeadSource, meter: Meter, *, ttl: timedelta | None = None) -> None:
         self._inner = inner
         self._meter = meter
-        self._ttl = ttl
+        self._ttl = ttl or SOURCE_TTL.get(inner.name, SEARCH_TTL)
         self.name = inner.name
 
     def find(self, query: SourceQuery, *, limit: int) -> list[CompanyMention]:
         asked = query.model_dump(mode="json")
         if not query.hiring_only:
             del asked["hiring_only"]  # the request of every query made before it existed
+        if not query.sizes:
+            del asked["sizes"]
+        if not query.remote:
+            del asked["remote"]
         return self._meter.call(
             provider=self.name,
             operation="find",

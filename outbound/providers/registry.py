@@ -26,6 +26,8 @@ from outbound.providers.adapters.enrichley import EnrichleyResolver
 from outbound.providers.adapters.exa import ExaSearch
 from outbound.providers.adapters.generect import GenerectFinder
 from outbound.providers.adapters.github import GitHub
+from outbound.providers.adapters.hiring_boards import HiringBoards
+from outbound.providers.adapters.hn_hiring import HnWhoIsHiring
 from outbound.providers.adapters.hunter import HunterFinder, HunterVerifier
 from outbound.providers.adapters.icypeas import IcypeasFinder
 from outbound.providers.adapters.jobboards import JobBoards
@@ -282,8 +284,15 @@ def build_company_sources(
     settings: Settings, client: httpx.Client | None = None
 ) -> list[LeadSource]:
     """Where discovery looks besides web search: the Y Combinator directory and the Tech.eu
-    Funding Explorer (no key), then the UK register and Exa when their keys are set."""
-    sources: list[LeadSource] = [YcDirectory(client=client), TechEuFunding(client=client)]
+    Funding Explorer, and for job seekers Hacker News "Who is hiring?" and the curated job
+    boards (no key; discovery asks those two only for a job seeker), then the UK register and
+    Exa when their keys are set."""
+    sources: list[LeadSource] = [
+        YcDirectory(client=client),
+        TechEuFunding(client=client),
+        HnWhoIsHiring(client=client),
+        HiringBoards(client=client),
+    ]
     if _key(settings.companies_house_api_key):
         sources.append(
             _pooled(

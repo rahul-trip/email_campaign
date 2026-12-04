@@ -15,6 +15,7 @@ from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from typing import Any
 
+from outbound.domain.company_size import SizeClass
 from outbound.domain.enums import WorkspaceKind
 from outbound.domain.words import say
 
@@ -57,6 +58,8 @@ class Brief:
     buying_signals: tuple[str, ...] = ()
     source_hints: tuple[str, ...] = ()  # kinds of page that list such companies
     seed_companies: tuple[str, ...] = ()  # examples of an ideal customer, for lookalikes
+    size_classes: tuple[str, ...] = ()  # SizeClass values a job seeker chose; empty: derived
+    remote: bool = False  # a job seeker wants remote roles
 
     @property
     def is_empty(self) -> bool:
@@ -88,10 +91,12 @@ class Brief:
             buying_signals=_texts(data.get("buying_signals")),
             source_hints=_texts(data.get("source_hints")),
             seed_companies=_texts(data.get("seed_companies")),
+            size_classes=_sizes(data.get("size_classes")),
+            remote=data.get("remote") is True,
         )
 
     def to_json(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "summary": self.summary,
             "company_type": self.company_type.value,
             "keywords": list(self.keywords),
@@ -107,6 +112,17 @@ class Brief:
             "source_hints": list(self.source_hints),
             "seed_companies": list(self.seed_companies),
         }
+        if self.size_classes:  # left out while empty: a seller's brief JSON is unchanged
+            out["size_classes"] = list(self.size_classes)
+        if self.remote:  # likewise
+            out["remote"] = True
+        return out
+
+
+def _sizes(value: object) -> tuple[str, ...]:
+    """The known size classes in the value, once each, in enum order."""
+    given = {str(v).strip().lower() for v in value} if isinstance(value, list | tuple) else set()
+    return tuple(c.value for c in SizeClass if c.value in given)
 
 
 def gaps(brief: Brief, kind: WorkspaceKind | None = None) -> tuple[str, ...]:

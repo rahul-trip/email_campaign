@@ -4,11 +4,14 @@
  * writes the brief can too, and the form can be filled from it again.
  */
 import type { Schemas } from "../../../api/client";
+import { sizeClasses, type SizeClass } from "../../../ui/CompanySize";
 
-export type Want = { roles: string[]; stack: string[]; companies: string; stages: string[]; where: string[]; titles: string[]; avoid: string; more: string };
+export type Want = { roles: string[]; stack: string[]; companies: string; stages: string[]; where: string[]; titles: string[]; avoid: string; more: string; sizes: SizeClass[] };
 
+/** How a place is shown where it differs from what is saved. */
+export const PLACE_LABELS: Record<string, string> = { Europe: "Europe (anywhere)" };
 export const STAGES = ["Seed", "Series A", "Series B", "Series C or later"];
-export const PLACES = ["Remote", "India", "Germany", "Netherlands", "Ireland", "United Kingdom", "France", "Spain", "Portugal", "Sweden", "Poland", "Switzerland"];
+export const PLACES = ["Remote", "India", "United States", "Europe", "Germany", "Netherlands", "Ireland", "United Kingdom", "France", "Spain", "Portugal", "Sweden", "Poland", "Switzerland"];
 export const WRITE_TO = ["CTO", "VP Engineering", "Head of Engineering", "Founder"];
 export const QUESTIONS = ["Are they hiring engineers now? For which roles?", "What is their technical stack?"];
 
@@ -55,7 +58,7 @@ export function compose(want: Want): string {
 /** The form for what is saved. Text written elsewhere (or lines added by hand) is kept in `more`. */
 export function parse(search: Schemas["CampaignOut"] | undefined, profile: Record<string, unknown> | undefined): Want {
   const words = (key: string) => (Array.isArray(profile?.[key]) ? (profile[key] as unknown[]).map(String) : []);
-  const want: Want = { roles: [], stack: [], companies: "", stages: [], where: [], titles: search?.target_titles.length ? search.target_titles : WRITE_TO, avoid: "", more: "" };
+  const want: Want = { roles: [], stack: [], companies: "", stages: [], where: [], titles: search?.target_titles.length ? search.target_titles : WRITE_TO, avoid: "", more: "", sizes: sizeClasses(search?.icp_brief) };
   if (!search?.icp_description) return { ...want, roles: words("roles_sought"), stack: words("technologies") };
   const more: string[] = [];
   for (const line of search.icp_description.split("\n")) {
