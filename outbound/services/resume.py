@@ -21,10 +21,10 @@ from outbound.domain.actors import SYSTEM
 from outbound.domain.credits import RESEARCHED_CREDITS, milli
 from outbound.domain.entities import Company
 from outbound.domain.entitlements import Quota
-from outbound.domain.enums import UsageStep
+from outbound.domain.enums import ImportRowStatus, UsageStep
 from outbound.logging import get_logger
 from outbound.metering.quota import quota_in
-from outbound.services.intake import IntakeService
+from outbound.services.intake import WAITING_FOR_CREDITS, IntakeService
 from outbound.services.voice import say_in
 
 log = get_logger(__name__)
@@ -69,8 +69,13 @@ class ResumeService:
     def waiting(self) -> tuple[Counter[str], int]:
         """Leads waiting per step, and manual rows waiting."""
         with self._uow(self._workspace_id) as uow:
-            leads = uow.companies.waiting_for_credits()
-        rows = self._intake.waiting_for_credits()
+            return self.waiting_in(uow)
+
+    def waiting_in(self, uow: UnitOfWork) -> tuple[Counter[str], int]:
+        """``waiting``, inside a unit of work the caller holds (one connection, not three)."""
+        leads = uow.companies.waiting_for_credits()
+        pending = uow.imports.rows_with_status(ImportRowStatus.PENDING, 1000)
+        rows = [r for r in pending if r.reason == WAITING_FOR_CREDITS]
         return Counter(c.credit_wait_step.value for c in leads if c.credit_wait_step), len(rows)
 
     # ------------------------------------------------------------------ releasing

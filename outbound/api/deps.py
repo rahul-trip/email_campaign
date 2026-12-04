@@ -21,11 +21,13 @@ from fastapi import Depends, Request
 from outbound.api.auth import session_token
 from outbound.api.errors import ApiError
 from outbound.bootstrap import Container
+from outbound.db.types import utcnow
 from outbound.domain.actors import OPERATOR
 from outbound.domain.entitlements import AccessLevel
 from outbound.domain.enums import PlatformRole, WorkspaceStatus
 from outbound.domain.permissions import READ, Permission, Principal, can
 from outbound.logging import bind, get_logger
+from outbound.metering.quota import access_in
 from outbound.providers.ports import CodeHost, JobBoard, LlmClient, SearchProvider
 from outbound.providers.registry import build_oauth_apps
 from outbound.services.autodiscovery import AutoDiscovery
@@ -169,6 +171,7 @@ class ServicesFactory:
         self, workspace_id: str, *, actor: str = OPERATOR, read_only: bool = False
     ) -> Services:
         from outbound.pipeline import (
+            build_meter,
             mailboxes_for,
             meter_code_host,
             meter_job_board,
@@ -178,14 +181,18 @@ class ServicesFactory:
 
         container = self.container
         search, writer = self.live() if self.live else (self.search, self.writer)
+        # One meter for all four vendors, and no read to prove the workspace exists: the
+        # request's sign-in (``tenant``) has just proved it. Each meter used to read the
+        # workspace row in a transaction of its own.
+        meter = build_meter(container, workspace_id, check=False)
         return build_services(
             container,
             workspace_id,
-            search=meter_search(container, workspace_id, search) if search else None,
+            search=meter_search(container, workspace_id, search, meter=meter) if search else None,
             mailboxes=mailboxes_for(container, workspace_id),
-            writer=meter_writer(container, workspace_id, writer) if writer else None,
-            code_host=meter_code_host(container, workspace_id),
-            job_board=meter_job_board(container, workspace_id),
+            writer=meter_writer(container, workspace_id, writer, meter=meter) if writer else None,
+            code_host=meter_code_host(container, workspace_id, meter=meter),
+            job_board=meter_job_board(container, workspace_id, meter=meter),
             actor=actor,
             read_only=read_only,
         )
@@ -360,10 +367,11 @@ def _refuse_if_access_ended(request: Request, workspace_id: str) -> None:
 
 def access_ended(container: Container, workspace_id: str) -> str | None:
     """Why the workspace is read-only now that its access date has passed, or None."""
-    quota = QuotaService(container.uow, workspace_id).quota()
-    if quota.access is not AccessLevel.READ_ONLY:
+    with container.uow(workspace_id) as uow:
+        level, until = access_in(uow, utcnow())
+    if level is not AccessLevel.READ_ONLY:
         return None
-    ended = f"{quota.access_until:%d %b %Y}" if quota.access_until else "recently"
+    ended = f"{until:%d %b %Y}" if until else "recently"
     return (
         f"Access to this workspace ended on {ended}, so it is read-only. Everything is kept; "
         "ask your admin for an extension."

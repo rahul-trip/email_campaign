@@ -1071,6 +1071,24 @@ class IdentityService:
         gone = (WorkspaceStatus.PENDING_DELETION, WorkspaceStatus.DELETED)
         return [(w, roles.get(w.id)) for w in found if w.status not in gone]
 
+    def my_workspaces(
+        self, current: CurrentUser
+    ) -> tuple[list[tuple[Workspace, MembershipRole | None]], bool]:
+        """``workspaces_of`` and ``lost_a_workspace`` together, from one read of the person's
+        workspaces (the web app asks both on every page load)."""
+        roles = {m.workspace_id: m.role for m in current.memberships}
+        with self._platform() as directory:
+            own = [w for w in (directory.workspaces.get(i) for i in roles) if w]
+            everyone = (
+                directory.workspaces.all()
+                if current.user.platform_role is PlatformRole.SUPERADMIN
+                else own
+            )
+        gone = (WorkspaceStatus.PENDING_DELETION, WorkspaceStatus.DELETED)
+        statuses = [w.status for w in own]
+        lost = any(s in gone for s in statuses) and all(s in gone for s in statuses)
+        return [(w, roles.get(w.id)) for w in everyone if w.status not in gone], lost
+
     def _workspace(self, workspace_id: str) -> Workspace:
         with self._platform() as directory:
             found = directory.workspaces.get(workspace_id)

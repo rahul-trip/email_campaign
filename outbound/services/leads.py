@@ -336,6 +336,18 @@ class LeadService:
             workspace = uow.workspace()
             return workspace.kind if workspace else None
 
+    def row_extras(
+        self, company_ids: list[str]
+    ) -> tuple[set[str], dict[str, LeadPlan], dict[str, LeadOutcomeRecord]]:
+        """What a list of leads shows beside each row, read in one unit of work: which have a
+        LinkedIn message, each one's own plan, and what came of it."""
+        with self._uow(self._workspace_id) as uow:
+            return (
+                uow.companies.with_linkedin_messages(company_ids),
+                uow.lead_plans.for_companies(company_ids),
+                uow.lead_outcomes.for_companies(company_ids),
+            )
+
     def with_linkedin(self, company_ids: list[str]) -> set[str]:
         """Which of these leads have a LinkedIn message written or sent for someone there."""
         with self._uow(self._workspace_id) as uow:

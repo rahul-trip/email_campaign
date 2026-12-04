@@ -144,9 +144,7 @@ def companies(
         offset=offset,
     )
     summaries = svc.reports.lead_summaries([c.id for c in items]) if include == "summary" else {}
-    reachable = svc.leads.with_linkedin([c.id for c in items])
-    plans = svc.leads.plans([c.id for c in items])
-    outcomes = svc.leads.outcomes([c.id for c in items])
+    reachable, plans, outcomes = svc.leads.row_extras([c.id for c in items])
     rows = []
     for company in items:
         row = CompanyRowOut.model_validate(company)
