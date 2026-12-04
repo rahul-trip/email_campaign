@@ -14,6 +14,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from outbound.domain.copy_lint import is_peer_title
 from outbound.domain.enums import WorkspaceKind
 from outbound.domain.linkedin import lint_linkedin, shorten_note, without_name
 from outbound.domain.sender_claims import claim_issues, remove_claims
@@ -86,6 +87,7 @@ def _without_claims(
     *,
     last: bool,
     first_name: str = "",
+    peer: bool = False,
 ) -> tuple[str, str, list[str]]:
     """A job seeker's pair with the statements about the sender the profile does not give dealt
     with: on the first try they are issues (the pair is written again with the reason); on the
@@ -99,7 +101,9 @@ def _without_claims(
     if last:
         cut_note, cut_message = remove_claims(note, sender), remove_claims(message, sender)
         if cut_note is not None and cut_message is not None:
-            again = lint_linkedin(cut_note, cut_message, first_name=first_name, seeker=True)
+            again = lint_linkedin(
+                cut_note, cut_message, first_name=first_name, seeker=True, peer=peer
+            )
             if len(again) <= len(issues):
                 return cut_note, cut_message, again
     return note, message, [*issues, *why]
@@ -146,8 +150,9 @@ def write_linkedin_many(
             note, message = _clean(item.note), _clean(item.message)
             if attempt == 1:  # the last try: a note still too long loses its last sentences
                 note = shorten_note(note)
+            peer = seeker and is_peer_title(recipients[item.n - 1][1])
             issues = lint_linkedin(
-                note, message, first_name=recipients[item.n - 1][0], seeker=seeker
+                note, message, first_name=recipients[item.n - 1][0], seeker=seeker, peer=peer
             )
             if seeker:  # nothing about the sender that the profile does not give
                 note, message, issues = _without_claims(
@@ -157,6 +162,7 @@ def write_linkedin_many(
                     issues,
                     last=attempt == 1,
                     first_name=recipients[item.n - 1][0],
+                    peer=peer,
                 )
             out[item.n - 1] = LinkedInDraft(note, message, tuple(issues))
             if issues and attempt == 0:

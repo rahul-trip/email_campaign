@@ -17,7 +17,7 @@ links to its board at one of a few exact addresses. Only such a link names a boa
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -160,13 +160,26 @@ def plausibly_theirs(board_name: str, company: str, domain: str) -> bool:
     return False
 
 
+def curated_board(domain: str, curated: Mapping[str, BoardRef] | None) -> BoardRef | None:
+    """The board the hand-kept list names for this registrable domain. Each row's ownership was
+    proven when it was added (``scripts/check_hiring_boards.py``), so a match is trusted."""
+    root = registrable_domain(domain) or domain.strip().lower()
+    return curated.get(root) if curated and root else None
+
+
 def find_board(
-    company: str, domain: str, *, page_links: Iterable[str], hit_urls: Iterable[str]
+    company: str,
+    domain: str,
+    *,
+    page_links: Iterable[str],
+    hit_urls: Iterable[str],
+    curated: Mapping[str, BoardRef] | None = None,
 ) -> BoardRef | None:
     """The company's board: the first link on its own pages that names one, else the first
     careers search result whose board plausibly is theirs; None when neither does. Workable and
     Keka count only from the company's own pages: both have empty or look-alike accounts under
-    well-known names, so a search hit never names one."""
+    well-known names, so a search hit never names one. Only when neither names one, the curated
+    list is asked by the company's registrable domain (``curated``: domain -> board)."""
     for url in page_links:
         if (ref := board_of(url)) is not None:
             return ref
@@ -176,4 +189,4 @@ def find_board(
             continue
         if plausibly_theirs(ref.name, company, domain):
             return ref
-    return None
+    return curated_board(domain, curated)

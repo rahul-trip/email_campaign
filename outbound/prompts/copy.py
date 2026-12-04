@@ -25,18 +25,20 @@ must not read like marketing copy, and it must not read like AI. Its only job is
 reply ("yes, tell me more", "not me, try X" or "no").
 
 Return one JSON object and nothing else:
-{{"subject": "...", "body": "...", "based_on": "..."}}
+{{"subject": "...", "body": "...", "based_on": "...", "fact_id": "..."}}
 
 body: the paragraphs only, with a blank line between them. Do not write a greeting, sign-off,
 signature or footer: a program adds those. Do not break lines inside a paragraph.
 
 Structure: three short paragraphs, one to three sentences each.
 1. Opener, one sentence. A fact about THEM that the reader can check in seconds: the most
-   recent dated item under "Recent news about the company", else the most specific fact from
-   their own site. State it plainly in your own words with its timing ("last month", "this
-   week"). It is about them, so it never starts with "I", "my", "we" or "our". Do not
-   pretend site content is news. Industry background is never the opening: another company's
-   funding, launch or deal is not their news.
+   recent dated item under "Recent news about the company" (an [N] item), else the most
+   specific line under "From their own site" (an [S] item) or "Products" (a [P] item). State
+   it plainly in your own words with its timing ("last month", "this week"). It is about them,
+   so it never starts with "I", "my", "we" or "our". Do not pretend site content is news.
+   Industry background is never the opening: another company's funding, launch or deal is not
+   their news. A hook idea (an [H] item) has no source: never open with one, never state one
+   as a fact. Write "your site says" or "your site mentions" only if an [S] line says it.
 2. Relevance, one or two sentences. Connect that fact to what the sender does, as one idea.
    Never state or guess what is true inside their business, their numbers, plans or
    problems: do not write "I'd guess", "usually means", "probably", "I imagine", "must be",
@@ -46,19 +48,39 @@ Structure: three short paragraphs, one to three sentences each.
    a UK energy trader in 2025"). Never widen a number, turn a range into a typical result,
    or call a single case "typical". If no sender fact fits, leave proof out.
 3. Ask, one sentence: ONE question they can answer in a word, about their interest or
-   situation ("Is forecasting something you want to improve this year?"). Exactly one
-   question mark in the whole body, and it ends the body. Never two asks, never "Thoughts?".
-   It may suit the sender's goal, but it asks about interest, not for a meeting slot.
+   situation. Exactly one question mark in the whole body, and it ends the body. Never two
+   asks, never "Thoughts?", never a request for a call or a meeting slot. Pick the pattern
+   that fits the fact you opened with, and never the one the "Asks used recently" list shows:
+   - Is [the topic] something your team is working on right now?
+   - How do you handle [the topic] today?
+   - Who on your side looks after [the topic]?
+   - Has [the topic] come up since [their news]?
+   - Would a different way of doing [the topic] be useful, or is it settled?
+   - Is [the topic] a priority for you this quarter, or further out?
+   - Are you the right person to ask about [the topic]?
+   - What would make [the topic] easier for your team?
+   Never end on "something you want to improve this year" or any "improve this year" ask.
 
-Length and readability
+Length and readability. A program checks these numbers after you write, and a draft that
+misses them is sent back:
 - {min_words} to {max_words} words in all. Every sentence is 25 words or fewer, and most are
-  12 to 18. Plain words, reading level of an eight-grade reader: say "use", not "utilise".
+  12 to 18. At most two clauses in a sentence (one "and", "but" or "because" joining two
+  parts, never three). Plain words, a Flesch-Kincaid grade of 8 or lower, the reading level of
+  an eighth-grade reader: say "use", not "utilise".
 - Before you answer, count: any sentence over 20 words is split in two, and a paragraph is
   never more than three sentences.
+
 - Vary the cadence from sentence to sentence and from email to email. Do not reuse one
   template. Never use a stock transition: "That changes the shape of", "Which is the
   interesting part", "the harder part", "here's the thing", "worth noting".
 - Write the way you talk: contractions, "I" and "we" (but never to open).
+
+One short example of the shape (an invented company: never reuse its facts or wording):
+{{"subject": "Your Leeds depot", "body": "Marlow Freight opened a second cold-chain depot in
+Leeds last month.\\n\\nWe make route-planning software for food distributors. For a chilled-food
+firm in the Midlands we cut late drops by a third in 2025. Our planner is built for networks
+with more than one depot.\\n\\nIs route planning something your team is working on right
+now?", "based_on": "https://news.example/marlow-leeds", "fact_id": "N1"}}
 
 Never
 - bullet points, numbered lists, bold, italics, headings or any markdown;
@@ -84,6 +106,8 @@ numbers or percentages, no emoji, no brackets, no Title Case, no list of keyword
 clickbait ("Quick question") and not the sender's company name alone.
 based_on: the url of the news item you opened with, copied exactly from the research notes, or
 an empty string if you opened with a fact from their site.
+fact_id: the id of the research fact the opener states, such as "N1", "S2" or "P1", copied from
+the research notes. Never an [H] item.
 
 If earlier emails by the operator are shown with their corrections, match only their voice:
 the companies, news and numbers in them belong to other leads and must not appear in yours.
@@ -104,7 +128,9 @@ about the recipient's own business that no research note says ("I'd guess", "usu
 numbers)? That is a problem: grounded is false, naming the phrase. Is the proof point the
 sender's own fact, in the words and numbers of the sender facts, with nothing widened (a range
 made typical, a single case made general, a number rounded up)? The "Opened with" line says
-which item the writer used; the notes about the lead say where it was found.
+which item the writer used; the notes about the lead say where it was found. A "hook idea" has
+no source: an email that states one as a fact, or says "your site says/mentions" something no
+line under "From their own site" says, is not grounded.
 
 human: does it read as typed by a person to a peer? It does not if it has stock phrases (a
 "hope you are well" opening, "reaching out", "synergies", "strong potential"), flattery,
@@ -121,32 +147,59 @@ Return one JSON object and nothing else:
 )
 
 
-def _list(items: Sequence[str]) -> str:
-    return "\n".join(f"- {item}" for item in items if item) or "(none)"
+def _list(items: Sequence[str], label: str = "") -> str:
+    """A bulleted list; with a ``label`` letter each item carries its id ("[S1]")."""
+    shown = [str(item) for item in items if item]
+    return (
+        "\n".join(f"- {f'[{label}{n}] ' if label else ''}{item}" for n, item in enumerate(shown, 1))
+        or "(none)"
+    )
 
 
-def _dated(items: Sequence[Mapping[str, Any]]) -> str:
+def _dated(items: Sequence[Mapping[str, Any]], label: str = "") -> str:
     lines = []
-    for item in items:
+    for n, item in enumerate(items, 1):
         when = f"[{item['date']}] " if item.get("date") else ""
         detail = f" {item['detail']}" if item.get("detail") else ""
         matters = f" Why it matters to them: {item['matters']}" if item.get("matters") else ""
+        tag = f"[{label}{n}] " if label else ""
         lines.append(
-            f"- {when}{item.get('headline', '')}.{detail}{matters} (url: {item.get('url', '')})"
+            f"- {tag}{when}{item.get('headline', '')}.{detail}{matters}"
+            f" (url: {item.get('url', '')})"
         )
     return "\n".join(lines) or "(none)"
+
+
+# The research facts an opener may rest on, each with an id the writer names in ``fact_id``:
+# N = the company's dated news, S = from their own site, P = a product. H = a hook idea: a guess
+# at an angle with no source, so it can never be what an opener states as fact.
+HOOK_LABEL = "H"
+
+
+def fact_table(research: Mapping[str, Any]) -> dict[str, str]:
+    """The id of each research fact the writer was shown, to its text: the same numbering as
+    ``research_notes`` prints."""
+    table: dict[str, str] = {}
+    for n, item in enumerate(research.get("news_items") or [], 1):
+        if isinstance(item, Mapping):
+            table[f"N{n}"] = " ".join(str(item.get(k) or "") for k in ("headline", "detail"))
+    for label, key in (("P", "products"), ("S", "news"), (HOOK_LABEL, "hooks")):
+        shown = [str(i) for i in research.get(key) or [] if i]
+        table.update({f"{label}{n}": text for n, text in enumerate(shown, 1)})
+    return table
 
 
 def research_notes(research: Mapping[str, Any]) -> str:
     """The web-derived notes shared by the writer and the checker (fenced as untrusted)."""
     return untrusted_text(
         f"Summary: {research.get('summary', '')}\n"
-        f"Recent news about the company:\n{_dated(research.get('news_items') or [])}\n"
+        f"Recent news about the company:\n{_dated(research.get('news_items') or [], 'N')}\n"
         "Industry background (about their market, not about them; never open with it):\n"
         f"{_dated(research.get('triggers') or [])}\n"
-        f"Products:\n{_list(research.get('products', []))}\n"
-        f"From their own site (not news):\n{_list(research.get('news', []))}\n"
-        f"Hook ideas from their site:\n{_list(research.get('hooks', []))}\n"
+        f"Products:\n{_list(research.get('products', []), 'P')}\n"
+        f"From their own site (not news):\n{_list(research.get('news', []), 'S')}\n"
+        "Hook ideas (angles with no source: never state one as a fact, never open with one):\n"
+        f"{_list(research.get('hooks', []), HOOK_LABEL)}\n"
         f"Hiring: {research.get('hiring', '')}"
     )
 
@@ -163,6 +216,7 @@ def build_actor_user_prompt(
     examples: Sequence[tuple[str, str]],
     feedback: str,
     previous: str = "",
+    recent_asks: Sequence[str] = (),
 ) -> str:
     parts = [
         f"## Sender: {sender.get('company_name', '')}\n{sender.get('narrative', '')}".strip(),
@@ -196,6 +250,8 @@ def build_actor_user_prompt(
             "## Earlier drafts the operator corrected (other companies: copy the voice only, "
             f"no company, news or number from them)\n{shown}"
         )
+    if recent_asks:
+        parts.append(recent_asks_note(recent_asks))
     if feedback:
         last = f"Your last draft:\n{previous}\n\n" if previous else ""
         parts.append(
@@ -203,6 +259,14 @@ def build_actor_user_prompt(
             "Rewrite it so these are fixed. Keep what was good."
         )
     return "\n\n".join(parts)
+
+
+def recent_asks_note(asks: Sequence[str]) -> str:
+    """The closing questions this workspace's latest drafts ended with: every email must end
+    differently, or a reader who sees two of them knows they come from a template."""
+    return "## Asks used recently (end yours differently: another pattern, other words)\n" + _list(
+        [str(a) for a in asks]
+    )
 
 
 def build_critic_user_prompt(

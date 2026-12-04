@@ -192,6 +192,20 @@ class RankedContact:
     seniority: str
 
 
+_HIRER_LEVELS = frozenset({"c_level", "vp", "director", "manager"})
+
+
+def _hirer_tier(title: str | None) -> int:
+    """For a job seeker: 0 for who can answer about a role (managers, heads, directors, vice
+    presidents, CTOs and founders, recruiters and talent staff), 1 for everyone else, such as an
+    individual contributor, a title on the customer side or no title."""
+    if is_hiring_role(normalise_title(title or "")):
+        return 0
+    if seniority_of(title) in _HIRER_LEVELS and not _outranked(title):
+        return 0
+    return 1
+
+
 def rank_contacts(
     contacts: Sequence[Contact],
     wanted_titles: Sequence[str],
@@ -206,14 +220,16 @@ def rank_contacts(
     operator left them, so the email goes to the person whose consent or address it relies on.
     """
 
-    def key(contact: Contact) -> tuple[int, int, int, int]:
+    def key(contact: Contact) -> tuple[int, int, int, int, int]:
         chosen = contact.source is ContactSource.OPERATOR or contact.id in chosen_ids
         if chosen:
-            return (0, contact.rank, 0, 0)
+            return (0, 0, contact.rank, 0, 0)
         level = _level_index(seniority_of(contact.title))
         if seeker and _outranked(contact.title):
             level = _level_index(OTHER)  # founders and CTOs come first, whoever else was found
-        return (1, wanted_index(contact.title, wanted_titles, seeker=seeker), level, contact.rank)
+        tier = _hirer_tier(contact.title) if seeker else 0  # a seller's order is unchanged
+        wanted = wanted_index(contact.title, wanted_titles, seeker=seeker)
+        return (1, tier, wanted, level, contact.rank)
 
     ordered = sorted(contacts, key=key)
     return [

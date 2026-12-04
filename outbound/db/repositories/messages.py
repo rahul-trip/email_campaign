@@ -145,6 +145,16 @@ class MessageRepository(ScopedRepository):
         )
         return self._session.scalars(stmt).first() is not None
 
+    def recent_first_touch(self, limit: int) -> list[Message]:
+        """The workspace's latest first emails, newest first (their closing asks are not reused)."""
+        stmt = (
+            select(MessageRow)
+            .where(MessageRow.workspace_id == self._workspace_id, MessageRow.step == 0)
+            .order_by(MessageRow.created_at.desc(), MessageRow.id.desc())
+            .limit(limit)
+        )
+        return [snapshot(row, Message) for row in self._session.scalars(stmt)]
+
     def edited_examples(self, campaign_id: str, limit: int) -> list[Message]:
         """The most recent emails in a campaign that the operator changed before sending."""
         stmt = (

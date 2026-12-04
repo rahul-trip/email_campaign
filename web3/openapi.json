@@ -10518,6 +10518,18 @@
             ],
             "title": "Postal Address"
           },
+          "privacy_url": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Url"
+          },
           "registration_details": {
             "anyOf": [
               {

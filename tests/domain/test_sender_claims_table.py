@@ -57,6 +57,17 @@ TABLE: list[tuple[str, dict[str, Any], bool]] = [
     ("I'm an Indian citizen.", NONE, True),
     ("Sitting in Nairobi, I follow your launches.", NONE, True),
     ("I live in Dublin.", NONE, True),
+    # --- flagged: availability the profile does not give (overlap hours, notice period)
+    ("I can overlap with Europe.", NONE, True),
+    ("I'm in Lisbon, so the hours with your team work fine.", NONE, True),
+    ("We would share the same time zone.", NONE, True),
+    ("The overlap with your team is easy.", NONE, True),
+    ("I have a one-month notice period.", NONE, True),
+    ("I'm on a 30-day notice.", NONE, True),
+    ("The overlap with your team is easy.", {**NONE, "notice_period": "30 days"}, True),
+    # --- not flagged: the profile gives them
+    ("The overlap with your team is easy.", {**NONE, "overlap_hours": "UK mornings"}, False),
+    ("I'm on a 30-day notice.", {**NONE, "notice_period": "30 days"}, False),
     # --- flagged, with a location that is somewhere else
     ("I'm in Norway this month.", LEEDS, True),
     ("I'm an Indian engineer.", LEEDS, True),
@@ -66,7 +77,6 @@ TABLE: list[tuple[str, dict[str, Any], bool]] = [
     ("Your Berlin office opened last month.", NONE, False),
     ("I did a project for a client in Norway.", NONE, False),
     ("I build tools for teams in Oslo.", NONE, False),
-    ("I can overlap with Europe.", NONE, False),
     ("Your team is based in Oslo.", NONE, False),
     ("Berlin-based start-ups often hire early.", NONE, False),
     ("I'm looking for remote work in Europe.", NONE, False),

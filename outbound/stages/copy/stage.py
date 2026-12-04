@@ -8,7 +8,7 @@ from typing import Any
 from outbound.db.repositories.workspaces import MailboxView
 from outbound.db.uow import UnitOfWork
 from outbound.domain.actors import SYSTEM
-from outbound.domain.copy_lint import LintRules
+from outbound.domain.copy_lint import LintRules, core_of, sentences_of
 from outbound.domain.entities import Contact, ContactEmail, LinkedInMessage
 from outbound.domain.enums import (
     WORKABLE_CONTACT_STATUSES,
@@ -19,7 +19,12 @@ from outbound.domain.enums import (
     MessageState,
     WorkspaceKind,
 )
-from outbound.domain.footer import MissingProfileField, default_footer, render_footer
+from outbound.domain.footer import (
+    MissingProfileField,
+    default_footer,
+    render_footer,
+    with_privacy,
+)
 from outbound.domain.policies import PolicyOutcome, is_sendable
 from outbound.domain.proof_page import proof_address
 from outbound.domain.sender import sender_for
@@ -33,6 +38,7 @@ DEFAULT_MIN_WORDS = 50  # standard §2.2: 50 to 90 words; saved workspace limits
 DEFAULT_MAX_WORDS = 90
 SEEKER_MIN_WORDS = 50
 SEEKER_MAX_WORDS = 125
+RECENT_ASKS = 5  # how many of the latest first emails' closing questions the writer must avoid
 
 
 class CopyStage:
@@ -92,6 +98,7 @@ class CopyStage:
             seeker = ctx.workspace.kind is WorkspaceKind.JOB_SEEKER
             token, standing = uow.proof_pages.token_for(company.id) if seeker else (None, False)
             sources = tuple(uow.candidate_sources.all()) if seeker else ()
+            asks = _closing_asks(uow.messages.recent_first_touch(RECENT_ASKS))
             return (
                 chosen,
                 decision,
@@ -101,9 +108,10 @@ class CopyStage:
                 token,
                 standing,
                 sources,
+                asks,
             )
 
-        chosen, decision, notes, shots, mailbox, token, standing, sources = ctx.read(load)
+        chosen, decision, notes, shots, mailbox, token, standing, sources, asks = ctx.read(load)
         # The person signing is the sending mailbox's, where it says; the company is the profile's.
         sender = sender_for(profile, mailbox.sender if mailbox else None)
         kind = ctx.workspace.kind
@@ -149,6 +157,8 @@ class CopyStage:
                 )
                 try:
                     footer = render_footer(decision.footer_template, named, address.provenance)
+                    if kind is WorkspaceKind.SELLER:
+                        footer = with_privacy(footer, sender)
                 except MissingProfileField as error:
                     if not decision.skipped:
                         if kind is WorkspaceKind.JOB_SEEKER:
@@ -186,6 +196,7 @@ class CopyStage:
                 rules=rules,
                 kind=kind,
                 proof=proof,
+                recent_asks=asks,
             ),
         )
         if token and not page_url and not standing:  # a note with no https address has no page
@@ -198,6 +209,17 @@ class CopyStage:
             write=lambda uow: _save(uow, company.id, contact, address, output, mailbox_id),
             charges=(LeadChargePart.REACHED,),  # its first email draft
         )
+
+
+def _closing_asks(messages: list[Any]) -> tuple[str, ...]:
+    """The closing question of each message (as the person sent it, else as written), newest
+    first; a message that does not end in a question has none."""
+    asks: list[str] = []
+    for message in messages:
+        sentences = sentences_of(core_of(message.final_body or message.generated_body))
+        if sentences and sentences[-1].endswith("?"):
+            asks.append(sentences[-1])
+    return tuple(asks)
 
 
 def _with_linkedin(notes: str, message: LinkedInMessage | None) -> str:

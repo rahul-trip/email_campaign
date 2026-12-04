@@ -921,6 +921,8 @@ class SenderProfileIn(In):
     postal_address: str | None = Field(default=None, max_length=500)
     registration_details: str | None = Field(default=None, max_length=500)
     contact_info: str | None = Field(default=None, max_length=500)
+    # A seller's privacy policy page (https), shown in the footer of emails to the UK and EU.
+    privacy_url: str | None = Field(default=None, max_length=300)
     narrative: str | None = Field(default=None, max_length=8000)
     value_propositions: list[str] | None = Field(default=None, max_length=30)
     technologies: list[str] | None = Field(default=None, max_length=30)

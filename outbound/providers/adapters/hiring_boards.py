@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -22,6 +23,7 @@ import httpx
 
 from outbound.domain.company_size import DESCRIPTIONS, LABELS, SizeClass
 from outbound.domain.discovery import HIRING_BOARDS
+from outbound.domain.domains import registrable_domain
 from outbound.domain.job_boards import BoardRef, valid_name
 from outbound.logging import get_logger
 from outbound.providers.adapters.hn_hiring import suits_regions
@@ -109,6 +111,21 @@ def load_boards(path: Path = DATA_FILE) -> list[Board]:
             )
         )
     return boards
+
+
+@lru_cache(maxsize=1)
+def curated_boards() -> Mapping[str, BoardRef]:
+    """The list as registrable domain -> board (the first row for a domain wins), loaded once."""
+    found: dict[str, BoardRef] = {}
+    for board in load_boards():
+        found.setdefault(registrable_domain(board.domain) or board.domain, board.ref)
+    return found
+
+
+def board_for_domain(domain: str) -> BoardRef | None:
+    """The curated board for a company's domain, or None."""
+    root = registrable_domain(domain) or domain.strip().lower()
+    return curated_boards().get(root)
 
 
 class HiringBoards:

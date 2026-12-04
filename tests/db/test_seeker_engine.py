@@ -653,6 +653,8 @@ RICH = {
     "registration_details": "CIN U12345",
     "contact_info": "jo@rao.example",
 }
+# The opt-out line, then who they are: their name and city, no company or address.
+SEEKER_FOOTER = f"{JOB_SEEKER_OPT_OUT}\nJo Rao \u00b7 Pune, India"
 PRIVATE = ("Rao Robotics", "Pvt Ltd", "MG Road", "Bengaluru", "CIN U12345", "jo@rao.example")
 
 
@@ -663,8 +665,8 @@ def test_with_the_rules_off_in_a_country_with_no_footer_of_its_own_the_seekers_n
     cid = copy_lead(factory, ws, country="JP")  # no country policy, so no template
     copy_run(factory, ws, KindLlm({"actor": SEEKER_DRAFT}))
     body = saved(factory, ws, cid).generated_body
-    assert body.endswith(f"\n\n-- \n{JOB_SEEKER_OPT_OUT}")
-    assert body.split("\n-- \n")[-1] == JOB_SEEKER_OPT_OUT
+    assert body.endswith(f"\n\n-- \n{SEEKER_FOOTER}")
+    assert body.split("\n-- \n")[-1] == SEEKER_FOOTER
     for private in PRIVATE:
         assert private not in body, private
     assert SELLER_WORDS.search(body) is None
@@ -681,7 +683,7 @@ def test_with_the_rules_off_in_a_country_that_has_a_template_the_seekers_note_ca
     cid = copy_lead(factory, ws, country="US")
     copy_run(factory, ws, KindLlm({"actor": SEEKER_DRAFT}))
     body = saved(factory, ws, cid).generated_body
-    assert body.split("\n-- \n")[-1] == JOB_SEEKER_OPT_OUT
+    assert body.split("\n-- \n")[-1] == SEEKER_FOOTER
     for private in PRIVATE:
         assert private not in body, private
 
@@ -966,7 +968,7 @@ def test_a_job_seeker_goes_from_discovery_to_a_draft_in_the_mailbox(
     waiting = queue[0]
     body = waiting.message.generated_body
     assert body.startswith("Hi Jane,")
-    assert body.endswith(f"\n-- \n{JOB_SEEKER_OPT_OUT}")
+    assert body.endswith(f"\n-- \n{SEEKER_FOOTER}")
     assert SELLER_WORDS.search(body) is None, SELLER_WORDS.search(body)
     assert SELLER_WORDS.search(waiting.message.subject) is None
     assert waiting.message.lint_report is not None

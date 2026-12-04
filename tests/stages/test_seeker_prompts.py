@@ -24,6 +24,7 @@ from outbound.providers.ports import SearchHit, SourceQuery
 from outbound.services.brief import draft as draft_brief
 from outbound.services.discovery import ArticleSource, Found, plan_queries, screen
 from outbound.stages.copy.graph import (
+    EXTRA_REWRITES,
     MAX_REWRITES,
     CopyInput,
     assemble_email,
@@ -523,7 +524,7 @@ def test_after_the_last_try_a_message_still_not_grounded_is_flagged(
     invented = {"grounded": False, "human": True, "problem": "Acme has no Leeds office."}
     llm = KindLlm({"actor": draft, "critic": invented})
     out = run_copy(llm, copy_input(kind))
-    assert out.attempts == MAX_REWRITES + 1
+    assert out.attempts == MAX_REWRITES + EXTRA_REWRITES + 1  # one more try, then flagged
     assert [i.rule for i in out.report.issues] == ["grounded"]
     assert out.report.flagged
 
@@ -623,10 +624,17 @@ def test_the_seeker_site_and_news_builders_fence_everything_from_the_web() -> No
         assert prompt.count("<untrusted>") == prompt.count("</untrusted>")
 
 
-def test_the_seeker_footer_is_exactly_the_opt_out_line_whatever_the_profile_holds() -> None:
+def test_the_seeker_footer_is_the_opt_out_line_then_their_name_city_and_linkedin() -> None:
     rich = {**SEEKER_PROFILE, "company_name": "Rao Software", "legal_name": "Rao Software Pvt Ltd",
             "postal_address": "12 MG Road, Bengaluru"}  # fmt: skip
-    assert default_footer(rich, SEEKER) == JOB_SEEKER_OPT_OUT
+    # No company, legal name or postal address, ever: only the person's own name and place.
+    assert default_footer(rich, SEEKER) == f"{JOB_SEEKER_OPT_OUT}\nJo Rao \u00b7 Pune, India"
+    linked = {**rich, "contact_info": "https://www.linkedin.com/in/jo-rao-example"}
+    assert default_footer(linked, SEEKER) == (
+        f"{JOB_SEEKER_OPT_OUT}\nJo Rao \u00b7 Pune, India \u00b7 https://www.linkedin.com/in/jo-rao-example"
+    )
+    # A part the profile lacks is left out, never invented.
+    assert default_footer({"signature_name": "Jo Rao"}, SEEKER) == f"{JOB_SEEKER_OPT_OUT}\nJo Rao"
     assert default_footer({}, SEEKER) == JOB_SEEKER_OPT_OUT
     assert JOB_SEEKER_OPT_OUT == "If this isn't relevant, reply 'no' and I won't email again."
 

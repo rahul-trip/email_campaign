@@ -497,3 +497,11 @@ def test_a_keka_board_is_one_check_in_the_script_even_though_it_is_three_request
     assert gone == [] and pauses == []
     assert lines == ["Kk Co\tkeka\tkkco\tok\t1\t1"]
     assert len(seen) == 3
+
+
+def test_board_for_domain_reads_the_shipped_list() -> None:
+    from outbound.providers.adapters.hiring_boards import board_for_domain
+
+    ref = board_for_domain("careers.adyen.com")
+    assert ref is not None and (ref.vendor, ref.name) == ("greenhouse", "adyen")
+    assert board_for_domain("no-such-company.example") is None

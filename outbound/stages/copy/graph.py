@@ -1,6 +1,7 @@
 """Copy as a small actor-critic loop in LangGraph.
 
-    actor -> assemble -> critic -> (done | back to actor, at most twice)
+    actor -> assemble -> critic -> (done | back to actor, at most twice; once more when the
+                                    critic still finds a fact or the voice wrong)
 
 The actor (a model) writes the paragraphs of the email and says which news item it opened with.
 Code adds the greeting, signature and footer, so the legal text and the sign-off never depend on
@@ -27,7 +28,9 @@ from outbound.domain.copy_lint import (
     LintIssue,
     LintReport,
     LintRules,
+    is_peer_title,
     lint,
+    sentences_of,
     unwrap,
 )
 from outbound.domain.entities import CandidateSource
@@ -62,6 +65,10 @@ from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
 
 MAX_REWRITES = 2
+# One more rewrite, with the critic's own words, when the last attempt still has a blocking
+# ``human`` or ``grounded`` issue. If it is still there then, the draft stays flagged.
+JUDGED_RULES = ("human", "grounded")
+EXTRA_REWRITES = 1
 GREETINGS = ("Hi", "Hello", "Dear")
 
 
@@ -90,6 +97,7 @@ class CopyInput:
     rules: LintRules = field(default_factory=LintRules)
     kind: WorkspaceKind = WorkspaceKind.SELLER  # a job seeker's note, not a sales email
     proof: ProofSeed | None = None  # a job seeker's note may link a proof page
+    recent_asks: tuple[str, ...] = ()  # how this workspace's latest drafts ended
 
 
 @dataclass(frozen=True)
@@ -110,6 +118,12 @@ class Draft(BaseModel):
     subject: str
     body: str
     based_on: str = ""
+    fact_id: str = ""  # the research fact the opener states: N1 (news), S2 (site), P1, H1 (hook)
+
+    @field_validator("fact_id", mode="before")
+    @classmethod
+    def _id(cls, value: Any) -> str:
+        return str(value or "").strip().strip("[]").upper()
 
     @field_validator("subject")
     @classmethod
@@ -290,6 +304,69 @@ def opener_issues(draft: Draft, inp: CopyInput) -> list[LintIssue]:
     )
 
 
+_SITE_SAYS = re.compile(
+    r"\b(?:your|the)\s+(?:(?:own|public|company|careers?|about|home)\s*page|site|website|web\s*site|"
+    r"homepage|blog|docs|documentation)\s+(?:mentions?|says?|said|states?|lists?|notes?|shows?|"
+    r"describes?|talks\s+about|highlights?|explains?)\b(.*)",
+    re.IGNORECASE | re.DOTALL,
+)
+_FILLER = frozenset(
+    """that this with your their which have from also about been were they what when into more most
+    such only than then them these those will would could should there where while other some
+    many much very just like over under after before""".split()  # noqa: SIM905
+)
+
+
+def _stem(word: str) -> str:
+    return word[:5]
+
+
+def opener_grounding_issues(draft: Draft, inp: CopyInput) -> list[LintIssue]:
+    """What the opener rests on, checked in code (rule ``grounded``, which blocks approval):
+
+    - the writer names the research fact it opens with (``fact_id``); a hook idea is an angle
+      with no source, so an opener built on one is refused;
+    - "your site says/mentions ..." must be in what research read on their own site (its summary,
+      products and site lines), never in a hook idea or the writer's guess."""
+    out: list[LintIssue] = []
+    if draft.fact_id.startswith(prompts.HOOK_LABEL) and draft.fact_id[1:].isdigit():
+        out.append(
+            LintIssue(
+                "grounded",
+                f"The opener rests on a hook idea ({draft.fact_id}), which has no source. Open with"
+                " a dated news item (N) or a fact listed under 'From their own site' (S) or"
+                " 'Products' (P), and give its id in fact_id.",
+            )
+        )
+    site = " ".join(
+        [
+            str(inp.research.get("summary") or ""),
+            *map(str, inp.research.get("products") or []),
+            *map(str, inp.research.get("news") or []),
+        ]
+    ).lower()
+    known = {_stem(w) for w in re.findall(r"[a-z]{4,}", site)}
+    for sentence in sentences_of(draft.body):
+        said = _SITE_SAYS.search(sentence)
+        if not said:
+            continue
+        words = [w for w in re.findall(r"[a-z]{4,}", said.group(1).lower()) if w not in _FILLER]
+        if not words:
+            continue
+        found = sum(1 for w in words if _stem(w) in known)
+        if found / len(words) < 0.6:
+            out.append(
+                LintIssue(
+                    "grounded",
+                    f"The email says what their site states ({said.group(0).strip()[:80]!r}), but"
+                    " nothing the research read on their site says that. Say only what a line"
+                    " under 'From their own site' or 'Products' says, or drop the claim.",
+                )
+            )
+            break
+    return out
+
+
 def opening_of_email(email: str) -> str:
     """The opening sentence of a whole email as stored (greeting first, footer last)."""
     paragraphs = [p.strip() for p in split_footer(email)[0].split("\n\n") if p.strip()]
@@ -411,6 +488,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
     rules = dataclasses.replace(
         inp.rules,
         known_text=known,
+        recent_asks=inp.recent_asks,
+        peer_recipient=inp.kind is WorkspaceKind.JOB_SEEKER and is_peer_title(inp.title),
         extra_caps=inp.rules.extra_caps | frozenset(re.findall(r"\b[A-Z][A-Z0-9]{2,}\b", known)),
     )
 
@@ -433,6 +512,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             examples=inp.examples,
             feedback=state.get("feedback", ""),
             previous=previous.body if previous else "",
+            recent_asks=inp.recent_asks,
         )
         system = (
             seeker_prompts.seeker_actor_system_prompt(low, high)
@@ -456,7 +536,11 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             core=draft.body,
             rules=rules,
         )
-        extra = [*source_issues(draft, inp.research, inp.kind), *opener_issues(draft, inp)]
+        extra = [
+            *source_issues(draft, inp.research, inp.kind),
+            *opener_issues(draft, inp),
+            *opener_grounding_issues(draft, inp),
+        ]
         if inp.kind is WorkspaceKind.JOB_SEEKER:
             extra += [
                 LintIssue("sender_claim", why)
@@ -501,6 +585,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 "feedback": report.feedback(),
                 "passed": False,
                 "problem": "",
+                "problem_rule": "",
             }
         verdict = _verdict(llm, draft, inp)
         if verdict.grounded and verdict.human:
@@ -511,6 +596,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 "feedback": "",
                 "passed": True,
                 "problem": "",
+                "problem_rule": "",
             }
         problem = verdict.problem or (
             "A fact is not in the research notes." if not verdict.grounded else "It reads as AI."
@@ -543,8 +629,18 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
     )
 
     def route(state: CopyState) -> Literal["actor", "proof_write", "__end__"]:
-        if state["passed"] or state["attempt"] > MAX_REWRITES:
-            return "proof_write" if proof_possible else "__end__"
+        attempt = state["attempt"]
+        done: Literal["proof_write", "__end__"] = "proof_write" if proof_possible else "__end__"
+        if state["passed"] or attempt > MAX_REWRITES + EXTRA_REWRITES:
+            return done
+        if attempt > MAX_REWRITES:
+            # The last ordinary attempt is over. One more try, with the critic's words, only when
+            # it still reads wrong or ungrounded; if that fails too the draft stays flagged.
+            report = state.get("report")
+            judged = state.get("problem_rule") in JUDGED_RULES or (
+                report is not None and any(i.rule in JUDGED_RULES for i in report.issues)
+            )
+            return "actor" if judged and attempt == MAX_REWRITES + 1 else done
         return "actor"
 
     def proof_write(state: CopyState) -> CopyState:
@@ -714,6 +810,7 @@ def run_copy(llm: LlmClient, inp: CopyInput) -> CopyOutput:
             "subject": draft.subject.strip(),
             "based_on": draft.based_on.strip(),
             "opening": opening,
+            **({"fact_id": draft.fact_id} if draft.fact_id else {}),
             **({"proof_page_reason": no_page} if no_page else {}),
         },
         report=report,

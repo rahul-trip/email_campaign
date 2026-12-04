@@ -2798,7 +2798,7 @@
    },
    "calls_by_provider": {
     "directory": 5,
-    "fake-llm": 32,
+    "fake-llm": 34,
     "fake-registry": 3,
     "fake-search": 38,
     "finder": 5,
@@ -2807,11 +2807,11 @@
    },
    "outcomes": {
     "cache_hit": 6,
-    "hit": 66,
+    "hit": 68,
     "miss": 18
    },
    "outside_runs": 0,
-   "paid_calls": 84,
+   "paid_calls": 86,
    "per_prospect": null,
    "prospects": 0,
    "total": 0
@@ -3039,13 +3039,13 @@
      "calls": 32,
      "error_rate": 0.0,
      "errors": 0,
-     "provider": "fake-llm"
+     "provider": "fake-search"
     },
     {
-     "calls": 32,
+     "calls": 34,
      "error_rate": 0.0,
      "errors": 0,
-     "provider": "fake-search"
+     "provider": "fake-llm"
     },
     {
      "calls": 4,
@@ -3257,7 +3257,12 @@
      "id": "<id>",
      "lint_report": {
       "flagged": false,
-      "issues": [],
+      "issues": [
+       {
+        "message": "The closing question repeats one used recently ('Do you want better forecasts across the new sites this year?'). Ask it another way, about the fact you opened with.",
+        "rule": "ask_repeat"
+       }
+      ],
       "reading_grade": 7.2,
       "word_count": 55
      },

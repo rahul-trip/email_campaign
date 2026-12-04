@@ -239,3 +239,37 @@ def test_workable_and_keka_links_on_the_companys_own_pages_count() -> None:
         ("https://rival.keka.com/careers/", BoardRef("keka", "rival")),
     ):
         assert find_board("Acme", "acme.io", page_links=["/x", link], hit_urls=[]) == board
+
+
+# ----------------------------------------------------------------- the curated list
+
+
+def test_the_curated_list_is_the_last_resort_by_registrable_domain() -> None:
+    mine = BoardRef("greenhouse", "adyen")
+    curated = {"adyen.com": mine}
+    assert (
+        find_board("Adyen", "careers.adyen.com", page_links=[], hit_urls=[], curated=curated)
+        == mine
+    )
+    assert find_board("Other", "other.com", page_links=[], hit_urls=[], curated=curated) is None
+    assert find_board("Adyen", "adyen.com", page_links=[], hit_urls=[]) is None
+
+
+def test_a_link_on_their_pages_or_a_careers_hit_wins_over_the_curated_list() -> None:
+    curated = {"acme.com": BoardRef("greenhouse", "acme-old")}
+    page = find_board(
+        "Acme",
+        "acme.com",
+        page_links=["https://jobs.lever.co/acme"],
+        hit_urls=[],
+        curated=curated,
+    )
+    assert page == BoardRef("lever", "acme")
+    hit = find_board(
+        "Acme",
+        "acme.com",
+        page_links=[],
+        hit_urls=["https://jobs.ashbyhq.com/acme"],
+        curated=curated,
+    )
+    assert hit == BoardRef("ashby", "acme")

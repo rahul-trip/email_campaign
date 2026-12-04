@@ -673,6 +673,29 @@ def test_the_sender_profile_is_merged_not_replaced(factory: UnitOfWorkFactory, w
         service.update_sender_profile({"favourite_colour": "teal"})
 
 
+@pytest.mark.parametrize(
+    "bad",
+    ["http://acme.example/privacy", "acme.example/privacy", "https://", "https://a b",
+     "https://acme.example/" + "x" * 300, "javascript:alert(1)"],
+)  # fmt: skip
+def test_the_privacy_link_must_be_an_https_address_of_at_most_300_characters(
+    factory: UnitOfWorkFactory, ws: str, bad: str
+) -> None:
+    service = settings(factory, ws)
+    with pytest.raises(SettingsError, match="https"):
+        service.update_sender_profile({"privacy_url": bad})
+    saved = service.update_sender_profile({"privacy_url": "https://acme.example/privacy"})
+    assert saved["privacy_url"] == "https://acme.example/privacy"
+    assert service.update_sender_profile({"privacy_url": ""})["privacy_url"] == ""  # clears it
+
+
+def test_the_privacy_link_is_in_a_sellers_profile_file_and_not_a_seekers() -> None:
+    from outbound.services.settings import profile_template
+
+    assert profile_template()["privacy_url"] == ""
+    assert "privacy_url" not in profile_template(job_seeker=True)
+
+
 def test_automatic_sending_cannot_be_switched_on_yet(factory: UnitOfWorkFactory, ws: str) -> None:
     service = settings(factory, ws)
     with pytest.raises(SettingsError, match="Phase 5"):

@@ -64,6 +64,7 @@ from outbound.domain.ranking import is_decision_maker, is_role
 from outbound.logging import get_logger
 from outbound.prompts import research as prompts
 from outbound.prompts import seeker as seeker_prompts
+from outbound.providers.adapters.hiring_boards import curated_boards
 from outbound.providers.errors import BudgetExceeded, ProviderError
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import (
@@ -641,7 +642,8 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         state: ResearchState, hits: Sequence[SearchHit], picked: NewsFacts
     ) -> ResearchState:
         """A job seeker's open roles: the company's own job board when a link names it, else the
-        titles read off its careers text. Never a board that is only guessed from the name.
+        titles read off its careers text. Never a board that is only guessed from the name; the
+        curated list (``hiring_boards.json``, ownership proven) is the last resort.
         When nothing was read (a feed that failed and no roles on the careers page, or no board
         and none on the page) there is no ``open_roles`` at all, so that nobody reads "no open
         roles" where the roles were never seen; only a board that was found is kept."""
@@ -652,6 +654,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             inp.domain,
             page_links=state.get("page_links") or [],
             hit_urls=[h.url for h in hits],
+            curated=curated_boards(),  # last: a link on their pages or a careers hit wins
         )
         stored = board.to_json() if board else None
         if board is not None and deps.job_board is not None:
