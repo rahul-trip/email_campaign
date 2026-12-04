@@ -68,3 +68,27 @@ export async function seekerWithNotes(page: Page, stem = "jo", websites = [uniqu
 }
 
 export const inWorkspace = (seeker: Seeker, path = "/") => `/w/${seeker.slug}${path === "/" ? "/" : path}`;
+
+/** A small text PDF whose page carries these links as clickable areas (URI actions). Built here, so nothing is on disk. */
+export function resumePdf(lines: string[], links: string[]): Buffer {
+  const text = lines.map((line, i) => `BT /F1 12 Tf 50 ${740 - i * 18} Td (${line.replace(/[()\\]/g, "")}) Tj ET`).join("\n");
+  const annots = links.map((_, i) => `${6 + i} 0 R`).join(" ");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [${annots}] >>`,
+    `<< /Length ${Buffer.byteLength(text)} >>\nstream\n${text}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ...links.map((url, i) => `<< /Type /Annot /Subtype /Link /Rect [50 ${700 - i * 18} 300 ${715 - i * 18}] /Border [0 0 0] /A << /S /URI /URI (${url}) >> >>`),
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((body, i) => {
+    offsets.push(Buffer.byteLength(out));
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(out);
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out);
+}

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test, unique } from "./helpers";
-import { finishSetup, inWorkspace, seekerWorkspace, type Seeker } from "./seeker-helpers";
+import { finishSetup, inWorkspace, resumePdf, seekerWorkspace, type Seeker } from "./seeker-helpers";
 
 // The rest of the job-seeker onboarding review: links found in the résumé, the profile draft kept on
 // the server, an empty search that says why, a search that finds companies, one company of your own,
@@ -8,30 +8,6 @@ import { finishSetup, inWorkspace, seekerWorkspace, type Seeker } from "./seeker
 const DRAFT_ROUTE = "/api/setup/profile-draft";
 
 test.use({ actionTimeout: 15_000 });
-
-/** A small text PDF whose page carries these links as clickable areas (URI actions). Built here, so nothing is on disk. */
-function resumePdf(lines: string[], links: string[]): Buffer {
-  const text = lines.map((line, i) => `BT /F1 12 Tf 50 ${740 - i * 18} Td (${line.replace(/[()\\]/g, "")}) Tj ET`).join("\n");
-  const annots = links.map((_, i) => `${6 + i} 0 R`).join(" ");
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [${annots}] >>`,
-    `<< /Length ${Buffer.byteLength(text)} >>\nstream\n${text}\nendstream`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    ...links.map((url, i) => `<< /Type /Annot /Subtype /Link /Rect [50 ${700 - i * 18} 300 ${715 - i * 18}] /Border [0 0 0] /A << /S /URI /URI (${url}) >> >>`),
-  ];
-  let out = "%PDF-1.4\n";
-  const offsets: number[] = [];
-  objects.forEach((body, i) => {
-    offsets.push(Buffer.byteLength(out));
-    out += `${i + 1} 0 obj\n${body}\nendobj\n`;
-  });
-  const xref = Buffer.byteLength(out);
-  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
-  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(out);
-}
 
 /** A PDF with a page and no text at all: what a scan is to the reader. */
 const scanPdf = () => resumePdf([], []);
@@ -188,7 +164,7 @@ test("F10: the LinkedIn card says the address is shown on your page and not read
   await page.goto(inWorkspace(seeker, "/onboarding"));
   const linkedin = card(page, "LinkedIn");
   await expect(linkedin).toBeVisible();
-  await expect(linkedin).toContainText(/shown on your page/i);
+  await expect(linkedin).toContainText(/show the address on your proof-of-work page/i);
   await expect(linkedin).toContainText(/(never|not) (open or )?read/i);
   await expect(linkedin).toContainText(/PDF/);
   await expect(linkedin).toContainText(/draft/i);

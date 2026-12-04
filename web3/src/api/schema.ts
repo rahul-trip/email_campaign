@@ -4264,6 +4264,7 @@ export interface components {
             };
             /** Filename */
             filename: string | null;
+            glance?: components["schemas"]["ResumeGlanceOut"] | null;
             /** Id */
             id: string;
             kind: components["schemas"]["CandidateSourceKind"];
@@ -7070,6 +7071,26 @@ export interface components {
             password: string;
             /** Token */
             token: string;
+        };
+        /**
+         * ResumeGlanceOut
+         * @description What code read from a résumé at a glance (no model); any part may be empty.
+         */
+        ResumeGlanceOut: {
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /**
+             * Role
+             * @default
+             */
+            role?: string;
+            /** Skills */
+            skills?: string[];
+            /** Years */
+            years?: number | null;
         };
         /** ResumedOut */
         ResumedOut: {

@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { emailedToken, expect, test, unique } from "./helpers";
-import { finishSetup, inWorkspace, seekerWorkspace, staffLogin, type Seeker } from "./seeker-helpers";
+import { finishSetup, inWorkspace, resumePdf, seekerWorkspace, staffLogin, type Seeker } from "./seeker-helpers";
 
 // A new job seeker's setup, walked as a person walks it, and the rough edges found in production
 // (2026-12-04) each held by a test: the header that let content show through, the long wait with a
@@ -70,7 +70,7 @@ test("a new job seeker walks setup from the invitation to Today, every step asse
   await expect(jo.getByRole("heading", { name: "About you", level: 1 })).toBeVisible();
   await expect(jo).toHaveTitle("About you · Step 2 of 6 · Outbound");
   await expect(stepButton(jo, /About you/)).toHaveAttribute("aria-current", "step");
-  await expect(jo.getByText("Add at least two. We draft your profile from them.")).toBeVisible();
+  await expect(jo.getByText(/Give us at least two of these four\. We read them and write a first draft of your profile; you check every line/)).toBeVisible();
   const count = jo.getByRole("status").filter({ hasText: /of 4 added/ });
   await jo.getByLabel("GitHub username").fill("octocat");
   await jo.getByRole("button", { name: "Add GitHub" }).click();
@@ -88,7 +88,7 @@ test("a new job seeker walks setup from the invitation to Today, every step asse
   await expect(jo).toHaveURL(/step=3/);
   await expect(jo.getByRole("heading", { name: "Your profile", level: 1 })).toBeFocused();
   await expect(jo.getByRole("heading", { name: "Check: You" })).toBeVisible();
-  await expect(jo.getByTestId("profile-state")).toContainText("Not done yet: not confirmed yet");
+  await expect(jo.getByTestId("profile-state")).toContainText("Not done yet. Check both parts");
   await expect(jo.getByLabel("Headline")).toHaveValue("Backend engineer");
   await confirmProfile(jo);
   await expect(stepButton(jo, /Your profile/).getByLabel("Done:")).toBeVisible();
@@ -202,7 +202,7 @@ test("Save and continue says what it does while it waits, cannot be pressed twic
 
   const busy = page.getByRole("button", { name: /Saving…|Writing what we look for…/ });
   await expect(busy).toBeDisabled();
-  await expect(page.getByTestId("want-progress")).toContainText("Step 2 of 2: writing what we look for");
+  await expect(page.getByTestId("want-progress")).toContainText("Writing what we look for from your answers (2 of 2)");
   await expect(page.getByTestId("want-progress")).toContainText("up to a minute");
   // The button stays readable (not faded), and moving away waits.
   expect(Number(await busy.evaluate((el) => getComputedStyle(el).opacity))).toBe(1);
@@ -432,3 +432,154 @@ test("light mode is warm paper: no white page or card", async ({ page }) => {
   const colours = await page.evaluate(() => [document.body, document.querySelector(".card")!].map((el) => getComputedStyle(el).backgroundColor));
   for (const colour of colours) expect(colour).not.toBe("rgb(255, 255, 255)");
 });
+
+// ----------------------------------------------------------------- the 2026-12-04 polish pass
+
+const card = (page: Page, title: string) => page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+
+test("About you: the résumé shows what we read, Add all found adds every link, and the count says what is missing", async ({ page }) => {
+  test.setTimeout(90_000);
+  const seeker = await seekerWorkspace(page, "glance");
+  await page.goto(inWorkspace(seeker, "/onboarding"));
+  const need = page.getByTestId("sources-need");
+  await expect(need).toContainText("0 of 4 added. Add 2 more to draft your profile.");
+  // Each of the four says what it gives; the placeholders are not someone else's name.
+  await expect(card(page, "GitHub")).toContainText("What you build and the languages you use");
+  await expect(page.getByLabel("GitHub username")).toHaveAttribute("placeholder", "your-username");
+  await expect(card(page, "LinkedIn")).toContainText("We show the address on your proof-of-work page");
+  await expect(card(page, "LinkedIn").getByText("Upload your LinkedIn profile as a PDF")).toBeVisible();
+
+  const pdf = resumePdf(["Jo Glance", "Senior Backend Engineer", "Gridco, 2017 - Present", "Skills: Python, Go, PostgreSQL"], ["https://github.com/octocat", "https://www.linkedin.com/in/jo-glance"]);
+  await card(page, "Résumé").locator("input[type=file]").setInputFiles({ name: "jo-glance.pdf", mimeType: "application/pdf", buffer: pdf });
+  const glance = page.getByTestId("resume-glance");
+  await expect(glance).toContainText("We read: Jo Glance · Senior Backend Engineer");
+  await expect(glance).toContainText("Python");
+  await expect(glance).toContainText("Not right? You check every line on the next step.");
+  await expect(card(page, "Résumé")).not.toContainText("characters read");
+  // One more is needed, and the fastest way is named beside the button.
+  await expect(need).toContainText("1 of 4 added. Add one more to draft your profile. The GitHub or LinkedIn found in your résumé are one click.");
+  const all = page.getByRole("button", { name: "Add all found (2)" });
+  await expect(all).toBeVisible();
+  // Single adds stay in their cards.
+  await expect(card(page, "GitHub").getByRole("button", { name: /^Add .*octocat.* to GitHub$/ })).toBeVisible();
+  await all.click();
+  await expect(need).toContainText("3 of 4 added.");
+  await expect(need).toContainText("Ready to draft your profile.");
+  await expect(page.getByTestId("found-all")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Draft my profile" })).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("About you: the Draft button that cannot draft yet is readable, has its reason beside it, and a press says it louder", async ({ page }) => {
+  const seeker = await seekerWorkspace(page, "nudge");
+  await page.goto(inWorkspace(seeker, "/onboarding"));
+  const draft = page.getByRole("button", { name: "Draft my profile" });
+  const need = page.getByTestId("sources-need");
+  await expect(draft).toHaveAttribute("aria-disabled", "true");
+  expect(Number(await draft.evaluate((el) => getComputedStyle(el).opacity))).toBe(1);
+  // The reason is on the same row, right before the button.
+  const [a, b] = [(await need.boundingBox())!, (await draft.boundingBox())!];
+  expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThan(30);
+  expect(b.x - (a.x + a.width)).toBeLessThan(40);
+  const before = await need.evaluate((el) => getComputedStyle(el).color);
+  await draft.click({ force: true });
+  await expect.poll(() => need.evaluate((el) => getComputedStyle(el).color)).not.toBe(before);
+  await expect(page.getByRole("heading", { name: "About you", level: 1 })).toBeVisible();
+});
+
+test("the step list says which steps are needed, which are optional, and which one needs you", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const seeker = await seekerWorkspace(page, "legend");
+  await page.goto(inWorkspace(seeker, "/onboarding"));
+  await expect(steps(page).getByTestId("steps-legend")).toContainText("Steps 2 to 4 are needed before any note is written.");
+  await expect(stepButton(page, /First companies/)).toContainText("Optional");
+  await expect(stepButton(page, /Mailbox/)).toContainText("Optional");
+  await expect(stepButton(page, /About you/)).not.toContainText("Optional");
+  // Each step says what it is for and what happens next.
+  for (const [step, line] of [
+    [4, "We use it to find companies and to choose who to write to."],
+    [5, "Nothing is sent from here. You can skip this and search later."],
+    [6, "Nothing is sent until you press Send there yourself."],
+  ] as const) {
+    await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=${step}`);
+    await expect(page.getByText(line)).toBeVisible();
+  }
+  await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=4`);
+  await expect(page.getByText("Start from an example")).toBeVisible();
+  const roles = page.getByText("Roles you want", { exact: true }).locator("xpath=../..");
+  await expect(roles).toContainText("Required");
+});
+
+/** Every visible text on the page: its size, and its contrast with the colour really behind it (WCAG). */
+const READABILITY = () => {
+  const parse = (c: string) => {
+    const m = c.match(/rgba?\(([^)]+)\)/);
+    const p = m ? m[1]!.split(/[ ,/]+/).filter(Boolean).map(Number) : [0, 0, 0, 1];
+    return [p[0]!, p[1]!, p[2]!, p[3] === undefined ? 1 : p[3]];
+  };
+  const over = (t: number[], u: number[]) => [0, 1, 2].map((i) => t[i]! * t[3]! + u[i]! * (1 - t[3]!)).concat(1);
+  const lum = (c: number[]) => {
+    const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!);
+  };
+  const back = (el: Element) => {
+    const layers: number[][] = [];
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      const c = parse(getComputedStyle(n).backgroundColor);
+      if (c[3]! > 0) {
+        layers.push(c);
+        if (c[3]! >= 1) break;
+      }
+    }
+    let base = layers.length && layers[layers.length - 1]![3]! >= 1 ? layers.pop()! : parse(getComputedStyle(document.body).backgroundColor);
+    for (let i = layers.length - 1; i >= 0; i--) base = over(layers[i]!, base);
+    return base;
+  };
+  const found: string[] = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+    const el = t.parentElement;
+    const text = (t.textContent ?? "").trim();
+    if (!el || !text || el.closest("[aria-hidden=true],.sr-only,[disabled],[aria-disabled=true],script,style")) continue;
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    if (r.width < 1 || r.height < 1 || s.visibility === "hidden") continue;
+    const size = parseFloat(s.fontSize);
+    if (size < 13) found.push(`${size}px: ${text.slice(0, 40)}`);
+    let opacity = 1;
+    for (let n: Element | null = el; n; n = n.parentElement) opacity *= Number(getComputedStyle(n).opacity);
+    const bg = back(el);
+    const fg = parse(s.color);
+    const shown = over([fg[0]!, fg[1]!, fg[2]!, fg[3]! * opacity], bg);
+    const [x, y] = [lum(shown), lum(bg)].sort((m, n) => n - m);
+    const ratio = (x! + 0.05) / (y! + 0.05);
+    const large = size >= 24 || (Number(s.fontWeight) >= 700 && size >= 18.66);
+    if (ratio < (large ? 3 : 4.5)) found.push(`contrast ${ratio.toFixed(2)}: ${text.slice(0, 40)}`);
+  }
+  return found;
+};
+
+for (const theme of ["dark", "light"] as const) {
+  test(`every setup step in ${theme} mode: no text under 13px, and every text passes contrast`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript((t) => localStorage.setItem("outbound.theme", t), theme);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const seeker = await seekerWorkspace(page, `read${theme}`);
+    // About you empty, then with a résumé (its glance and the found links), then the rest set up.
+    await page.goto(inWorkspace(seeker, "/onboarding"));
+    await expect(page.getByRole("heading", { name: "About you", level: 1 })).toBeVisible();
+    await page.waitForTimeout(400); // the step's rise animation
+    expect(await page.evaluate(READABILITY), "About you").toEqual([]);
+    const pdf = resumePdf(["Jo Read", "Data Engineer", "Skills: Python, SQL"], ["https://github.com/octocat"]);
+    await card(page, "Résumé").locator("input[type=file]").setInputFiles({ name: "jo-read.pdf", mimeType: "application/pdf", buffer: pdf });
+    await expect(page.getByTestId("resume-glance")).toBeVisible();
+    expect(await page.evaluate(READABILITY), "About you with a résumé").toEqual([]);
+    await finishSetup(page, seeker);
+    for (const step of [3, 4, 5, 6]) {
+      await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=${step}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
+      await page.waitForTimeout(400); // the step's rise animation
+      expect(await page.evaluate(READABILITY), `step ${step}`).toEqual([]);
+    }
+  });
+}

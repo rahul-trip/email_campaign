@@ -59,7 +59,7 @@ export function OwnCompany() {
         <h2 id={`${id}-title`} className="min-w-0 flex-1 text-heading font-semibold text-ink">
           Your own companies
         </h2>
-        <Link to="/targets" className="text-small font-semibold text-primary hover:underline">
+        <Link to="/targets" className="text-small font-semibold text-primary hover:underline pointer-coarse:py-3">
           Add several at once
         </Link>
       </div>
@@ -91,8 +91,8 @@ export function OwnCompany() {
             {refused}
           </p>
         ) : (
-          <p id={`${id}-about`} className="text-small text-muted">
-            We research it and find who to write to, the same as a company the search finds.
+          <p id={`${id}-about`} className="max-w-[68ch] text-small text-muted">
+            We research it and find who to write to, as we do for a company the search finds.
           </p>
         )}
         <Problem error={add.error} />

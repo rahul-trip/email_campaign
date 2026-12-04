@@ -28,6 +28,27 @@ export const useSourcesBusy = () => useIsMutating({ mutationKey: ["candidate-sou
 /** "2 of 4 added", and how many are still needed. */
 export const sourcesLine = (view: View) => `${view.counted} of 4 added${view.ready ? "" : `, add ${view.needed - view.counted} more`}`;
 
+/** The links found in the résumé that are not added yet (the server leaves out what is held). */
+export const foundLinks = (view: View) => {
+  const have = new Set(view.sources.map((s) => linkKey(s.url)));
+  return (view.suggested_links ?? []).filter((link) => !have.has(linkKey(link.url)));
+};
+
+const KIND_WORD: Record<string, string> = { github: "GitHub", linkedin: "LinkedIn", website: "website" };
+
+/**
+ * What is missing before a draft, and the fastest way to it: "Add one more. The GitHub found in
+ * your résumé is one click." Empty once two kinds count.
+ */
+export function sourcesNeed(view: View): string {
+  if (view.ready) return "Ready to draft your profile.";
+  const more = view.needed - view.counted;
+  const missing = (link: Suggested) => !view.counted_kinds.includes(link.kind);
+  const kinds = [...new Set(foundLinks(view).filter(missing).map((link) => KIND_WORD[link.kind] ?? link.kind))];
+  const found = kinds.length ? ` The ${kinds.join(" or ")} found in your résumé ${kinds.length > 1 ? "are" : "is"} one click.` : "";
+  return `${more === 1 ? "Add one more" : `Add ${more} more`} to draft your profile.${found}`;
+}
+
 type Change = { kind: SourceKind; url: string } | { kind: SourceKind; file: File } | { remove: string };
 
 function useChange() {
@@ -88,8 +109,8 @@ export function SourceCards({ view, confirmed }: { view: View; confirmed: boolea
       <div className="@container">
         <ul className="grid items-stretch gap-3 @2xl:grid-cols-2">
           <Resume />
-          <LinkSources kind="github" title="GitHub" icon={<CodeXml className="size-5" aria-hidden />} label="GitHub username" placeholder="octocat" reading="Reading your GitHub profile…" />
-          <LinkSources kind="website" title="Website" icon={<Globe className="size-5" aria-hidden />} label="Website address" placeholder="https://example.com" reading="Reading your website…" />
+          <LinkSources kind="github" title="GitHub" icon={<CodeXml className="size-5" aria-hidden />} label="GitHub username" placeholder="your-username" reading="Reading your GitHub profile…" about="What you build and the languages you use, from your public repositories." />
+          <LinkSources kind="website" title="Website" icon={<Globe className="size-5" aria-hidden />} label="Website address" placeholder="https://your-site.com" reading="Reading your website…" about="Your projects and writing in your own words, such as a portfolio or a blog." />
           <LinkedIn />
           <Documents />
         </ul>
@@ -99,7 +120,7 @@ export function SourceCards({ view, confirmed }: { view: View; confirmed: boolea
 }
 
 /** One card: its name, whether it is added, what is held, and the ways to add. */
-function SourceCard({ title, icon, sources, adding, reading, children }: { title: string; icon: ReactNode; sources: Source[]; /** The card's own way to add. */ adding: Changing; reading: string; children?: ReactNode }) {
+function SourceCard({ title, icon, sources, adding, reading, about, children }: { title: string; icon: ReactNode; sources: Source[]; /** The card's own way to add. */ adding: Changing; reading: string; /** What it gives the profile, in one line. */ about: string; children?: ReactNode }) {
   const id = useId();
   const { ref, keep } = useKeepFocus();
   const was = useRef(false);
@@ -120,6 +141,7 @@ function SourceCard({ title, icon, sources, adding, reading, children }: { title
           </span>
         )}
       </div>
+      <p className="-mt-1 text-small text-muted">{about}</p>
       <Entries sources={sources} title={title} onRemoved={keep} />
       <Reading on={adding.isPending}>{reading}</Reading>
       {!adding.isPending && children && <div className="space-y-3">{children}</div>}
@@ -184,7 +206,7 @@ function Entry({ source, title, onRemoved }: { source: Source; title: string; on
               {removing ? "Removing…" : "Reading again…"}
             </p>
           ) : (
-            !source.error && <p className="text-small text-muted">{whatWasRead(source)}</p>
+            !source.error && !source.glance && <p className="text-small text-muted">{whatWasRead(source)}</p>
           )}
         </div>
         {!asking && (
@@ -193,6 +215,7 @@ function Entry({ source, title, onRemoved }: { source: Source; title: string; on
           </Button>
         )}
       </div>
+      {!change.isPending && !source.error && source.glance && <Glance glance={source.glance} />}
       {error && (
         <div className="flex flex-wrap items-start justify-between gap-x-3">
           <ErrorLine>{error}</ErrorLine>
@@ -224,13 +247,26 @@ function Entry({ source, title, onRemoved }: { source: Source; title: string; on
 
 const ofKind = (view: View, kind: SourceKind) => view.sources.filter((s) => s.kind === kind);
 
+/** What was understood from the résumé, read by code from its text, so the person sees it at once. */
+function Glance({ glance }: { glance: NonNullable<Source["glance"]> }) {
+  const parts = [glance.name, glance.role, glance.years != null ? `${glance.years} ${glance.years === 1 ? "year" : "years"}` : "", (glance.skills ?? []).join(", ")].filter(Boolean);
+  return (
+    <div data-testid="resume-glance" className="mt-1 text-small">
+      <p className="text-ink-2">
+        <span className="font-semibold text-ink">We read:</span> {parts.join(" · ")}
+      </p>
+      <p className="text-muted">Not right? You check every line on the next step.</p>
+    </div>
+  );
+}
+
 function Resume() {
   const { view } = useView();
   const sources = ofKind(view, "resume");
   const add = useChange();
   const id = useId();
   return (
-    <SourceCard title="Résumé" icon={<FileText className="size-5" aria-hidden />} sources={sources} adding={add} reading="Reading your résumé…">
+    <SourceCard title="Résumé" icon={<FileText className="size-5" aria-hidden />} sources={sources} adding={add} reading="Reading your résumé…" about="Your roles, years and skills. Links in it are offered below.">
       {!sources.some((s) => s.counted) && (
         <>
           <FileBox label={add.error ? "Try again with another file" : "Choose your résumé, or drop it here"} line="PDF or Word (.docx), up to 5 MB" accept={RESUME_FILES} describedBy={add.error ? id : undefined} onFiles={([file]) => file && add.mutate({ kind: "resume", file })} />
@@ -312,8 +348,46 @@ function FromResume({ kind, title, change }: { kind: Suggested["kind"]; title: s
   );
 }
 
+/** Every link found in the résumé, added with one press (each card still offers its own). Beside the count, as the fastest way on. */
+export function FoundAll({ view }: { view: View }) {
+  const add = useChange();
+  const [at, setAt] = useState(0);
+  const [failed, setFailed] = useState(0);
+  const links = foundLinks(view);
+  if (!links.length && !add.isPending) return null;
+  const names = [...new Set(links.map((link) => KIND_WORD[link.kind] ?? link.kind))];
+  const addAll = async () => {
+    setFailed(0);
+    let missed = 0;
+    for (const [i, link] of links.entries()) {
+      setAt(i + 1);
+      // One after another: each answer is the whole list, and the last one wins.
+      await add.mutateAsync({ kind: link.kind, url: link.url }).catch(() => (missed += 1));
+    }
+    setAt(0);
+    setFailed(missed);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-card border border-primary-line bg-primary-soft px-4 py-3" data-testid="found-all">
+      <p className="min-w-0 flex-1 basis-56 text-body text-ink" role="status">
+        {at ? (
+          `Adding ${at} of ${links.length}…`
+        ) : (
+          <>
+            <span className="font-semibold">Found in your résumé:</span> {names.join(", ")}. Add them in one go, or one at a time in each card above.
+          </>
+        )}
+        {failed > 0 && !at && <span className="block text-small text-error">{failed === 1 ? "One could not be added." : `${failed} could not be added.`} Try it again in its card above.</span>}
+      </p>
+      <Button busy={add.isPending} disabled={!links.length} onClick={() => void addAll()}>
+        <Plus className="size-4" aria-hidden /> Add all found ({links.length})
+      </Button>
+    </div>
+  );
+}
+
 /** GitHub and Website: every account or site, and a quiet "Add another" until the limit. */
-function LinkSources({ kind, title, icon, label, placeholder, reading }: { kind: "github" | "website"; title: string; icon: ReactNode; label: string; placeholder: string; reading: string }) {
+function LinkSources({ kind, title, icon, label, placeholder, reading, about }: { kind: "github" | "website"; title: string; icon: ReactNode; label: string; placeholder: string; reading: string; about: string }) {
   const { view } = useView();
   const sources = ofKind(view, kind);
   const add = useChange();
@@ -322,7 +396,7 @@ function LinkSources({ kind, title, icon, label, placeholder, reading }: { kind:
   const full = sources.length >= limit;
   const first = !sources.some((s) => s.counted);
   return (
-    <SourceCard title={title} icon={icon} sources={sources} adding={add} reading={reading}>
+    <SourceCard title={title} icon={icon} sources={sources} adding={add} reading={reading} about={about}>
       {!full && <FromResume kind={kind} title={title} change={add} />}
       {full ? (
         <p className="text-small text-muted">{limit} is the most. Remove one to add another.</p>
@@ -360,21 +434,21 @@ function LinkedIn() {
   const id = useId();
   const fileFailed = Boolean(add.error && add.variables && "file" in add.variables);
   return (
-    <SourceCard title="LinkedIn" icon={<Briefcase className="size-5" aria-hidden />} sources={sources} adding={add} reading="Saving your LinkedIn…">
+    <SourceCard title="LinkedIn" icon={<Briefcase className="size-5" aria-hidden />} sources={sources} adding={add} reading="Saving your LinkedIn…" about="Your work history, read from a PDF of your profile.">
       {!sources.some((s) => s.url) && <FromResume kind="linkedin" title="LinkedIn" change={add} />}
       {!sources.some((s) => s.url) && <LinkForm kind="linkedin" title="LinkedIn" label="LinkedIn address" placeholder="https://linkedin.com/in/you" change={add} />}
       {!sources.some((s) => s.filename) && (
         <details open={fileFailed || undefined}>
-          <summary className="w-fit cursor-pointer text-small font-semibold text-primary pointer-coarse:py-3">Add PDF export</summary>
+          <summary className="w-fit cursor-pointer py-0.5 text-small font-semibold text-primary pointer-coarse:py-3">Upload your LinkedIn profile as a PDF</summary>
           <div className="mt-2 space-y-2">
-            <FileBox compact label="Choose the export, or drop it here" line="On LinkedIn: More, then Save to PDF." accept={RESUME_FILES} describedBy={fileFailed ? id : undefined} onFiles={([file]) => file && add.mutate({ kind: "linkedin", file })} />
+            <FileBox compact label="Choose the PDF, or drop it here" line="On LinkedIn: your profile → More → Save to PDF." accept={RESUME_FILES} describedBy={fileFailed ? id : undefined} onFiles={([file]) => file && add.mutate({ kind: "linkedin", file })} />
             {fileFailed && <ErrorLine id={id}>{add.error!.message}</ErrorLine>}
           </div>
         </details>
       )}
       <p className="flex gap-2 text-small text-muted">
         <Link2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <span className="min-w-0">The address is shown on your page; we never open or read it. Your profile is drafted from the PDF export.</span>
+        <span className="min-w-0">We show the address on your proof-of-work page, so a reader can find you. We never open or read it: your profile is drafted from the PDF.</span>
       </p>
     </SourceCard>
   );
@@ -420,7 +494,7 @@ function Documents() {
             Other documents (optional)
           </h3>
           <p id={`${id}-about`} className="text-small text-muted">
-            Extra details for your profile. These do not count towards the two. Do not upload an employer's confidential papers.
+            More detail for your profile, such as a project write-up. These do not count as one of the four. Leave out anything an employer keeps confidential.
           </p>
         </div>
         {full ? (
