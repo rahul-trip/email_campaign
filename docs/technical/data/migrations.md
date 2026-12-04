@@ -42,6 +42,7 @@ Drafting one: `outbound.db.migrate.generate(url, message)` runs Alembic autogene
 | `0048` | 2026-12-03 | Several sources of a kind: kind `document`, unique per link, one résumé and one LinkedIn by a partial index | Widen | Keeps the oldest row of each kind and drops documents |
 | `0049` | 2026-12-03 | Creates `lead_outcomes`, with row-level security | Create | Drops the table |
 | `0050` | 2026-12-04 | Data only: a seller workspace whose saved email word limits are exactly 120 and 200 (the old defaults) moves to 50 and 90 (decision 61) | Data | Restores 120 and 200 where a seller holds exactly 50 and 90 |
+| `0051` | 2026-12-04 | `directory_companies.details` (nullable JSON): the company's job board and careers page shared through the directory (decision 65) | Additive | Drops the column |
 
 All five are compatible with the release before them: old code runs on the new schema. 0002 drops a constraint, but only a stricter one that old code never relied on to be absent.
 

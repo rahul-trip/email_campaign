@@ -33,9 +33,10 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from outbound.domain.brief import Brief
+from outbound.domain.directory import DirectoryPerson
 from outbound.domain.domains import registrable_domain
 from outbound.domain.enums import LegalEntityType, WorkspaceKind
-from outbound.domain.job_boards import find_board
+from outbound.domain.job_boards import BoardRef, find_board
 from outbound.domain.job_roles import (
     MAX_CAREERS_PAGES,
     Posting,
@@ -136,6 +137,10 @@ class ResearchInput:
     operator_chosen: bool = False  # typed, imported or referred: never ruled out early
     kind: WorkspaceKind = WorkspaceKind.SELLER  # a job seeker reads employers, not buyers
     wish: Wish = field(default_factory=Wish)  # a job seeker's roles, wants and skills (matching)
+    # What the shared directory already holds (read before research spends anything): verified
+    # people at this company, and a job board another run found.
+    directory_people: tuple[DirectoryPerson, ...] = ()
+    directory_board: BoardRef | None = None
 
 
 @dataclass(frozen=True)
@@ -164,6 +169,8 @@ class ResearchOutput:
     matching_roles: int | None = None  # a job seeker's open roles that match; None: not read
     # A discovered lead its own pages rule out: research stopped after the site (``after_site``).
     ruled_out_by_site: bool = False
+    people_from_directory: int = 0  # people the shared directory supplied
+    people_search_skipped: bool = False  # the public search was not made: the directory had one
 
 
 # --------------------------------------------------------------------------- what a model returns
@@ -352,6 +359,7 @@ class ResearchState(TypedDict, total=False):
     news_items: list[dict[str, str]]
     triggers: list[dict[str, str]]
     people_found: list[Person]
+    people_search_skipped: bool
     fit_facts: FitFacts | None
     qualification: dict[str, Any]
 
@@ -665,6 +673,8 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             hit_urls=[h.url for h in hits],
             curated=curated_boards(),  # last: a link on their pages or a careers hit wins
         )
+        if board is None and inp.directory_board is not None:
+            board = inp.directory_board  # one a run for another customer found and proved
         stored = board.to_json() if board else None
         if board is not None and deps.job_board is not None:
             try:
@@ -725,14 +735,21 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                 for (who, aside), m in listed
                 if len(who.split()) >= 2 and not is_company_entry(who, name, inp.domain)
             ]
-        # Nobody on the site who can decide (or nobody at all): ask the public search, which
-        # finds people by the campaign's job titles, and keep both lists.
-        if inp.target_titles and not any(
-            is_decision_maker(
-                p.title, inp.target_titles, seeker=inp.kind is WorkspaceKind.JOB_SEEKER
+        seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+
+        def decides(candidates: Sequence[Person]) -> bool:
+            return any(
+                is_decision_maker(p.title, inp.target_titles, seeker=seeker) for p in candidates
             )
-            for p in people
-        ):
+
+        site_decides = decides(people)
+        people = _with_directory(people, inp.directory_people)
+        # The directory's people count like the site's: when one of them is a decision-maker
+        # (the same test the contacts step applies), the paid public search is not made.
+        skipped = bool(inp.target_titles) and not site_decides and decides(people)
+        # Nobody on the site or in the directory who can decide (or nobody at all): ask the
+        # public search, which finds people by the campaign's job titles, and keep all lists.
+        if inp.target_titles and not decides(people):
             people = [
                 *people,
                 *search_people(
@@ -748,14 +765,18 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         # People with no profile link are looked up a few names per search (a button on the
         # lead page looks again for anyone past the limit, or whose search found nothing).
         wanted = [
-            p.name for p in found if not p.linkedin_url and p.placement is not Placement.NOT_HERE
+            p.name
+            for p in found
+            if not p.linkedin_url
+            and p.placement is not Placement.NOT_HERE
+            and p.source != "directory"
         ][:LINKEDIN_LOOKUPS]
         links = find_linkedin_many(deps.search, wanted, name, inp.domain) if wanted else {}
         found = [
             replace(p, linkedin_url=links[p.name]) if not p.linkedin_url and p.name in links else p
             for p in found
         ]
-        return {"people_found": found}
+        return {"people_found": found, "people_search_skipped": skipped}
 
     def qualify_node(state: ResearchState, criteria: list[Check]) -> ResearchState:
         inp = state["inp"]
@@ -1097,6 +1118,21 @@ def _judge(
     return settled
 
 
+def _with_directory(people: list[Person], directory: Sequence[DirectoryPerson]) -> list[Person]:
+    """The people the site named, then the directory's. Someone in both stays the site's entry
+    (its title is the current one), gaining the directory's profile link if the site gave none."""
+    merged = list(people)
+    for held in directory:
+        at = next(
+            (i for i, p in enumerate(merged) if p.name.lower() == held.full_name.lower()), None
+        )
+        if at is None:
+            merged.append(Person(held.full_name, held.title or "", held.linkedin_url, "directory"))
+        elif not merged[at].linkedin_url and held.linkedin_url:
+            merged[at] = replace(merged[at], linkedin_url=held.linkedin_url)
+    return merged
+
+
 def _unique(people: Sequence[Person]) -> list[Person]:
     seen: set[str] = set()
     unique: list[Person] = []
@@ -1159,6 +1195,8 @@ def run_research(graph: Any, inp: ResearchInput) -> ResearchOutput:
         people=people,
         company_name=(site.company_name.strip() or None),
         ruled_out_by_site=not inp.operator_chosen and bool(site_rulings(inp, site)),
+        people_from_directory=sum(p.source == "directory" for p in people),
+        people_search_skipped=bool(state.get("people_search_skipped")),
         matching_roles=(
             sum(1 for r in seeker_roles if r.get("match")) if seeker_roles is not None else None
         ),
