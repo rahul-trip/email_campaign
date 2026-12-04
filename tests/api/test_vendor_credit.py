@@ -158,3 +158,137 @@ def test_other_vendors_and_failures_are_unknown_never_zero() -> None:
         raise httpx.ConnectError("down")
 
     assert balance("hunter", KEY, httpx.Client(transport=httpx.MockTransport(broken))) is None
+
+
+# ------------------------------------------------------------------ several keys per vendor
+
+KEY_A, KEY_B = "a" * 12, "b" * 12
+
+
+def per_key(services: Services, answers: dict[str, Balance | None]) -> VendorService:
+    """Balances are answered by key, so each of a vendor's keys can say something else."""
+    c = services.container
+    on = c.settings.model_copy(update={"vendor_balance_checks": True})
+    return VendorService(c.platform, on, balance_of=lambda code, key: answers.get(key))
+
+
+EMPTY = Balance(0, "searches")
+FULL = Balance(40, "searches")
+REFUSED = Balance(0, "", refused=True)
+
+
+def two_keys(services: Services, answers: dict[str, Balance | None]) -> VendorService:
+    vendors = per_key(services, answers)
+    vendors.add_keys("hunter", [KEY_A, KEY_B], by=None)
+    return vendors
+
+
+def test_one_empty_key_does_not_pause_a_vendor_that_has_another_with_credit(
+    app_and_services: tuple[FastAPI, Services],
+) -> None:
+    _, services = app_and_services
+    vendors = two_keys(services, {KEY_A: EMPTY, KEY_B: FULL})
+    assert vendors.handle_credit() == ([], [])
+    shown = status(vendors, "hunter")
+    assert not shown.paused
+    assert [(k.slot, k.state) for k in shown.keys] == [(1, "empty"), (2, "ok")]
+    assert shown.balance == 40
+
+
+def test_every_key_empty_pauses_and_any_key_with_credit_resumes(
+    app_and_services: tuple[FastAPI, Services],
+) -> None:
+    _, services = app_and_services
+    answers: dict[str, Balance | None] = {KEY_A: EMPTY, KEY_B: EMPTY}
+    vendors = two_keys(services, answers)
+    assert vendors.handle_credit() == (["hunter"], [])
+    assert status(vendors, "hunter").paused_for_credit
+    answers[KEY_B] = FULL  # one account regains credit; the other stays empty
+    assert vendors.handle_credit() == ([], ["hunter"])
+    assert not status(vendors, "hunter").paused
+
+
+def test_a_refused_key_and_an_empty_key_pause_and_the_refused_one_is_reported(
+    app_and_services: tuple[FastAPI, Services],
+) -> None:
+    _, services = app_and_services
+    vendors = two_keys(services, {KEY_A: REFUSED, KEY_B: EMPTY})
+    assert vendors.handle_credit() == (["hunter"], [])
+    shown = status(vendors, "hunter")
+    assert [(k.slot, k.state) for k in shown.keys] == [(1, "refused"), (2, "empty")]
+    assert shown.keys[0].balance == "refused by the vendor"
+    assert shown.keys[1].balance == "out of credit"
+
+
+def test_a_person_paused_vendor_is_not_resumed_when_a_key_has_credit(
+    app_and_services: tuple[FastAPI, Services],
+) -> None:
+    _, services = app_and_services
+    vendors = two_keys(services, {KEY_A: FULL, KEY_B: FULL})
+    vendors.pause("hunter", True, by="staff")
+    assert vendors.handle_credit() == ([], [])
+    assert status(vendors, "hunter").paused
+
+
+def test_replacing_a_key_of_a_vendor_paused_for_credit_checks_again_and_resumes(
+    app_and_services: tuple[FastAPI, Services],
+) -> None:
+    _, services = app_and_services
+    answers: dict[str, Balance | None] = {KEY_A: EMPTY, KEY_B: EMPTY}
+    vendors = two_keys(services, answers)
+    assert vendors.handle_credit() == (["hunter"], [])
+    fresh = "c" * 12
+    answers[fresh] = FULL
+    vendors.replace_key("hunter", fresh, by="staff", slot=1)
+    shown = status(vendors, "hunter")
+    assert not shown.paused and not shown.paused_for_credit
+
+
+def test_changing_a_key_never_lifts_a_pause_a_person_made(
+    app_and_services: tuple[FastAPI, Services],
+) -> None:
+    _, services = app_and_services
+    vendors = two_keys(services, {KEY_A: FULL, KEY_B: FULL})
+    vendors.pause("hunter", True, by="staff")
+    vendors.replace_key("hunter", "e" * 12, by="staff", slot=1)
+    assert status(vendors, "hunter").paused
+
+
+def test_adding_a_key_to_a_vendor_paused_for_credit_resumes_it(
+    app_and_services: tuple[FastAPI, Services],
+) -> None:
+    _, services = app_and_services
+    answers: dict[str, Balance | None] = {KEY_A: EMPTY}
+    vendors = per_key(services, answers)
+    vendors.replace_key("hunter", KEY_A, by=None)
+    assert vendors.handle_credit() == (["hunter"], [])
+    answers[KEY_B] = FULL
+    vendors.add_keys("hunter", [KEY_B], by="staff")
+    assert not status(vendors, "hunter").paused
+
+
+def test_the_vendor_list_shows_each_key_state_and_never_a_key(
+    app_and_services: tuple[FastAPI, Services],
+) -> None:
+    from outbound.api.schemas import VendorOut
+
+    _, services = app_and_services
+    vendors = two_keys(services, {KEY_A: REFUSED, KEY_B: FULL})
+    out = VendorOut.model_validate(status(vendors, "hunter"))
+    assert [(k.slot, k.state, k.balance) for k in out.keys] == [
+        (1, "refused", "refused by the vendor"),
+        (2, "ok", "40 searches left"),
+    ]
+    text = out.model_dump_json()
+    assert KEY_A not in text and KEY_B not in text
+
+
+def test_a_401_or_403_from_the_vendor_is_a_refused_key_and_zerobounce_minus_one_too() -> None:
+    from outbound.providers.balances import check
+
+    body: dict[str, object] = {"data": {}}
+    assert check("hunter", KEY, answering(body, 401)) == Balance(0, "", refused=True)
+    assert check("hunter", KEY, answering(body, 403)).refused  # type: ignore[union-attr]
+    assert check("zerobounce", KEY, answering({"Credits": "-1"})).refused  # type: ignore[union-attr]
+    assert not Balance(0, "", refused=True).empty
+    assert balance("hunter", KEY, answering(body, 401)) is None

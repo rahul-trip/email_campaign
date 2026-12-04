@@ -110,6 +110,11 @@ export function VendorsPage() {
                                   <span className="text-label text-muted">
                                     key {k.slot} · <When iso={k.set_at} />
                                   </span>
+                                  {k.balance && (
+                                    <span className={k.state === "ok" ? "text-label text-muted" : "text-label font-semibold text-error"}>
+                                      {k.balance}
+                                    </span>
+                                  )}
                                   <Button size="sm" variant="ghost" onClick={() => setReplacing({ vendor: v, slot: k.slot })}>
                                     Replace
                                   </Button>

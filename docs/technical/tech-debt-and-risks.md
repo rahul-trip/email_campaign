@@ -360,6 +360,11 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Next:** ask Dataful (or DPIIT) about the DPIIT list's licence; re-check the board list every few months (`scripts/check_hiring_boards.py`), sizes included. Later candidates: SmartRecruiters (strong Indian reach; robots.txt shuts out bots, ask first); not Darwinbox, Zoho Recruit, Freshteam (closing), Workday or SuccessFactors.
 - **Read:** `outbound/providers/adapters/hn_hiring.py`, `outbound/providers/adapters/hiring_boards.py`, `outbound/providers/data/hiring_boards.json`.
 - **Links:** [HN "Who is hiring?"](integrations/hn-hiring.md), [company job boards](integrations/hiring-boards.md), decision 57 in [PLAN](../PLAN.md).
+### R-73 · P1 · Vendors: a credit pause judged a vendor by its first key only — closed 2026-12-04
+
+- **Was:** `VendorService.balances()` read only slot 1's key, so one empty or dead account paused a finder that had working keys, and it resumed only when that same account showed credit. Hunter (three keys, slot 2 working) and ZeroBounce stayed paused from 2026-11-18; email finding ran without them.
+- **Fixed:** each live key is checked (`outbound/providers/balances.py::check`, `VendorService.key_checks`): a finder is paused for credit only when every key is empty or refused, and resumed when any key shows credit; adding or replacing a key checks again at once; a pause a person made is never changed. The console shows each key as ok, empty, refused or unknown; the audit entries carry `keys`; the log event is `vendor_key_balance`.
+- **Evidence:** `tests/api/test_vendor_credit.py` (`test_one_empty_key_does_not_pause_a_vendor_that_has_another_with_credit`, `test_every_key_empty_pauses_and_any_key_with_credit_resumes`, and seven more).
 ### R-66 · P2 · Logs: tracebacks held local variables, and expected failures were logged as errors — closed 2026-12-03
 
 - **Was:** in production (JSON logs) structlog's `dict_tracebacks` wrote every frame's local variables, so a traceback could hold a lead, a person's name or an email's text; the redaction masks addresses and secret-named fields, not names. And every failed stage was an ERROR with a traceback, even for a blank legal name in the sender profile.

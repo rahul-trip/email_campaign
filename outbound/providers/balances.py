@@ -24,14 +24,24 @@ class Balance:
     remaining: float
     unit: str  # "searches" or "credits"
     note: str = ""  # for example "resets 2026-12-16"
+    refused: bool = False  # the vendor refused this key (401/403): not a balance at all
 
     @property
     def empty(self) -> bool:
-        return self.remaining <= 0
+        return not self.refused and self.remaining <= 0
 
     def label(self) -> str:
         left = f"{self.remaining:g} {self.unit} left"
         return f"{left}, {self.note}" if self.note else left
+
+
+class KeyRefused(Exception):
+    """The vendor answered 401 or 403 to a balance call: that key is not usable."""
+
+
+def _refuse_denied(response: httpx.Response) -> None:
+    if response.status_code in (401, 403):
+        raise KeyRefused
 
 
 def _number(value: object) -> float | None:
@@ -59,7 +69,9 @@ def _zerobounce(key: str, client: httpx.Client) -> Balance | None:
         .get("Credits")
     )
     # -1 is how ZeroBounce answers a key it does not know: that is a refused key, not a balance.
-    return None if left is None or left < 0 else Balance(left, "credits")
+    if left is not None and left < 0:
+        raise KeyRefused
+    return None if left is None else Balance(left, "credits")
 
 
 def _myemailverifier(key: str, client: httpx.Client) -> Balance | None:
@@ -100,19 +112,31 @@ _VENDORS = {
 HAS_BALANCE = frozenset(_VENDORS)
 
 
-def balance(vendor: str, key: str, client: httpx.Client | None = None) -> Balance | None:
-    """The vendor's remaining balance, or ``None`` when it has no balance call, there is no key,
-    or the call failed."""
+def check(vendor: str, key: str, client: httpx.Client | None = None) -> Balance | None:
+    """Like ``balance``, but a key the vendor refuses (401/403, or ZeroBounce's -1) answers
+    ``Balance(0, "", refused=True)`` so a caller can tell it from an empty or unreadable one."""
     ask = _VENDORS.get(vendor)
     if ask is None or not key.strip():
         return None
     http = client or httpx.Client(timeout=TIMEOUT_SECONDS)
+    hooks = http.event_hooks.get("response", [])
+    http.event_hooks = {**http.event_hooks, "response": [*hooks, _refuse_denied]}
     try:
         found = ask(key.strip(), http)
+    except KeyRefused:
+        return Balance(0, "", refused=True)
     except Exception as error:  # noqa: BLE001 - a balance is a convenience: never break a page
         log.warning("vendor_balance_unreadable", vendor=vendor, error_type=type(error).__name__)
         return None
     finally:
+        http.event_hooks = {**http.event_hooks, "response": hooks}
         if client is None:
             http.close()
     return found
+
+
+def balance(vendor: str, key: str, client: httpx.Client | None = None) -> Balance | None:
+    """The vendor's remaining balance, or ``None`` when it has no balance call, there is no key,
+    the key is refused, or the call failed."""
+    found = check(vendor, key, client)
+    return None if found is not None and found.refused else found

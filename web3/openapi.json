@@ -11856,6 +11856,11 @@
       },
       "VendorKeyOut": {
         "properties": {
+          "balance": {
+            "default": "",
+            "title": "Balance",
+            "type": "string"
+          },
           "can_roll_back": {
             "title": "Can Roll Back",
             "type": "boolean"
@@ -11883,6 +11888,17 @@
           "slot": {
             "title": "Slot",
             "type": "integer"
+          },
+          "state": {
+            "default": "unknown",
+            "enum": [
+              "ok",
+              "empty",
+              "refused",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
           },
           "version": {
             "title": "Version",

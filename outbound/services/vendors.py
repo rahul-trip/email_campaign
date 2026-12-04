@@ -38,7 +38,7 @@ from outbound.domain.vendors import (
 )
 from outbound.logging import get_logger
 from outbound.providers.adapters.llm import PRESETS
-from outbound.providers.balances import HAS_BALANCE, Balance, balance
+from outbound.providers.balances import HAS_BALANCE, Balance, check
 from outbound.providers.keycheck import KeyCheck, can_test, check_key
 
 log = get_logger(__name__)
@@ -63,6 +63,23 @@ class KeyView:
     set_at: datetime
     set_by: str | None
     can_roll_back: bool
+    state: str = "unknown"  # ok, empty, refused or unknown (no balance call, or it failed)
+    balance: str = ""  # what the vendor says this key's account has left
+
+
+@dataclass(frozen=True)
+class KeyBalance:
+    """One live key's balance. ``slot`` 0 is the environment's key, in use only while the
+    vendor has none in the database."""
+
+    slot: int
+    found: Balance | None
+
+    @property
+    def state(self) -> str:
+        if self.found is None:
+            return "unknown"
+        return "refused" if self.found.refused else "empty" if self.found.empty else "ok"
 
 
 @dataclass(frozen=True)
@@ -90,6 +107,18 @@ class VendorStatus:
     paused_for_credit: bool = False  # paused by itself because the account ran out
 
 
+def _key_state(checks: list[KeyBalance], slot: int) -> tuple[str, str]:
+    """``(state, balance text)`` of the key in ``slot``; unknown when not checked yet."""
+    for c in checks:
+        if c.slot == slot:
+            if c.found is None:
+                return "unknown", ""
+            if c.found.refused:
+                return "refused", "refused by the vendor"
+            return c.state, "out of credit" if c.found.empty else c.found.label()
+    return "unknown", ""
+
+
 class VendorService:
     def __init__(
         self,
@@ -97,10 +126,10 @@ class VendorService:
         base: Settings,
         *,
         now: Callable[[], datetime] = utcnow,
-        balance_of: Callable[[str, str], Balance | None] = balance,
+        balance_of: Callable[[str, str], Balance | None] = check,
     ) -> None:
         self._balance_of = balance_of
-        self._balances: dict[str, Balance | None] = {}
+        self._checks: dict[str, list[KeyBalance]] = {}
         self._balances_at: datetime | None = None
         self._balance_lock = threading.Lock()
         self._platform = platform
@@ -140,52 +169,107 @@ class VendorService:
     def _env_key(self, code: str) -> str:
         return str(getattr(self._base, BY_CODE[code].setting).get_secret_value())
 
-    def balances(self, *, refresh: bool = False) -> dict[str, Balance | None]:
-        """What each vendor with a balance call says is left. The calls are free; the answer is
+    def _ask(self, job: tuple[str, int, str]) -> Balance | None:
+        # With balance checks off nothing is asked: every key is "unknown".
+        return self._balance_of(job[0], job[2]) if self._base.vendor_balance_checks else None
+
+    def _refresh(self, codes: set[str]) -> None:
+        """Ask every live key of each vendor for its balance: one call per key."""
+        with self._platform() as p:
+            stored = p.vendor_keys.current()
+            slots = {c: [k.slot for k in ks] for c, ks in p.vendor_keys.summaries().items()}
+        # A paused vendor's keys are still read: that is how we see it has credit again.
+        jobs: list[tuple[str, int, str]] = []
+        for code in sorted(codes):
+            if stored.get(code):
+                jobs += [(code, n, k) for n, k in zip(slots[code], stored[code], strict=True)]
+            elif env := self._env_key(code):
+                jobs.append((code, 0, env))
+        found: dict[str, list[KeyBalance]] = {code: [] for code in codes}
+        if jobs:
+            with ThreadPoolExecutor(max_workers=min(len(jobs), 8)) as pool:
+                answers = list(pool.map(self._ask, jobs))
+            for (code, slot, _), answer in zip(jobs, answers, strict=True):
+                check_ = KeyBalance(slot, answer)
+                found[code].append(check_)
+                log.info("vendor_key_balance", vendor=code, slot=slot, state=check_.state)
+        self._checks = {**self._checks, **found}
+
+    def key_checks(self, *, refresh: bool = False) -> dict[str, list[KeyBalance]]:
+        """Each vendor's keys with what each says is left. The calls are free; the answers are
         kept for ten minutes, so opening the console does not ask every time."""
         with self._balance_lock:
             if not self._base.vendor_balance_checks:
                 return {}
             fresh = self._balances_at is not None and self._now() - self._balances_at < BALANCE_TTL
-            if fresh and not refresh:
-                return dict(self._balances)
-            with self._platform() as p:
-                stored = p.vendor_keys.current()
-            # A paused vendor's key is still read: that is how we see it has credit again.
-            keys = {code: (stored.get(code) or [self._env_key(code)])[0] for code in HAS_BALANCE}
-            with ThreadPoolExecutor(max_workers=len(keys)) as pool:
-                answers = pool.map(lambda code: self._balance_of(code, keys[code]), keys)
-                found = dict(zip(keys, answers, strict=True))
-            self._balances, self._balances_at = found, self._now()
-            return dict(found)
+            if refresh or not fresh:
+                self._refresh(set(HAS_BALANCE))
+                self._balances_at = self._now()
+            return dict(self._checks)
 
-    def handle_credit(self) -> tuple[list[str], list[str]]:
-        """Pause finders whose account ran out of credit, and resume the ones that have credit
+    def balances(self, *, refresh: bool = False) -> dict[str, Balance | None]:
+        """What each vendor with a balance call says is left in all its working keys together
+        (``None``: nothing readable)."""
+        out: dict[str, Balance | None] = {}
+        for code, checks in self.key_checks(refresh=refresh).items():
+            seen = [c.found for c in checks if c.found is not None and not c.found.refused]
+            ok = [b for b in seen if not b.empty]
+            if ok:
+                out[code] = Balance(sum(b.remaining for b in ok), ok[0].unit, ok[0].note)
+            else:
+                out[code] = seen[0] if seen else None
+        return out
+
+    def _key_changed(self, vendor: str) -> None:
+        """A key was added or replaced: forget what we knew, and let a vendor that was paused
+        for lack of credit back in at once if the new key has some."""
+        self._balances_at = None
+        with self._platform() as p:
+            current, _ = p.settings.get()
+        if vendor in current.paused_for_credit and vendor in HAS_BALANCE:
+            self.handle_credit(only={vendor})
+
+    def handle_credit(self, *, only: set[str] | None = None) -> tuple[list[str], list[str]]:
+        """Pause finders whose accounts ran out of credit, and resume the ones that have credit
         again. Returns (paused, resumed). Run from the worker.
 
-        A finder is paused when its balance is zero, or when the balance cannot be read and the
-        vendor refused a call for lack of credit in the last hour. A finder is resumed when its
-        balance shows credit. Only finders: pausing the verifier would stop every lead. A vendor
-        staff paused by hand is never resumed here.
+        A vendor may have several keys. It is out of credit only when every live key is empty
+        or refused; when no key's balance can be read, when the vendor refused a call for lack
+        of credit in the last hour and no key shows credit. It is resumed as soon as any key
+        shows credit. Only finders: pausing the verifier would stop every lead. A vendor staff
+        paused by hand is never resumed here.
         """
-        balances = self.balances(refresh=True)
+        with self._balance_lock:
+            self._refresh(set(only) if only is not None else set(HAS_BALANCE))
+            self._balances_at = self._now()
+            checks = dict(self._checks)
+        balances = self.balances()
         with self._platform() as p:
             current, _ = p.settings.get()
             refused = p.figures.key_failures(self._now() - timedelta(hours=1), "BudgetExceeded")
-            stored = p.vendor_keys.current()
         paused: list[str] = []
         for vendor in VENDORS:
             if vendor.role != "finder" or vendor.code in current.paused_vendors:
                 continue
-            seen = balances.get(vendor.code)
-            empty = seen.empty if seen is not None else refused.get(vendor.code, 0) > 0
-            if empty and (stored.get(vendor.code) or self._env_key(vendor.code)):
+            if only is not None and vendor.code not in only:
+                continue
+            keys = checks.get(vendor.code, [])
+            if not keys:
+                continue  # no key at all
+            states = {k.state for k in keys}
+            if "ok" in states:
+                empty = False
+            elif "unknown" in states:
+                empty = refused.get(vendor.code, 0) > 0
+            else:
+                empty = True  # every key is empty or refused
+            if empty:
                 paused.append(vendor.code)
-        resumed = []
-        for code in sorted(current.paused_for_credit):
-            seen = balances.get(code)
-            if seen is not None and not seen.empty:
-                resumed.append(code)
+        resumed = [
+            code
+            for code in sorted(current.paused_for_credit)
+            if (only is None or code in only) and any(k.state == "ok" for k in checks.get(code, []))
+        ]
         if not paused and not resumed:
             return [], []
         with self._platform() as p:
@@ -203,7 +287,11 @@ class VendorService:
                     seen = balances.get(code)
                     p.audit.record(
                         f"vendor_{action}", actor_user_id=None, target_type="vendor",
-                        target_id=code, data={"balance": seen.label() if seen else None},
+                        target_id=code,
+                        data={
+                            "balance": seen.label() if seen and not seen.refused else None,
+                            "keys": {str(k.slot): k.state for k in checks.get(code, [])},
+                        },
                     )  # fmt: skip
             p.commit()
         log.warning("vendors_credit_handled", paused=paused, resumed=resumed)
@@ -211,6 +299,7 @@ class VendorService:
 
     def statuses(self) -> list[VendorStatus]:
         balances = self.balances()
+        checks = self.key_checks()
         with self._platform() as p:
             settings, _ = p.settings.get()
             stored = p.vendor_keys.summaries()
@@ -240,7 +329,7 @@ class VendorService:
                     refused.get(vendor.code, 0), can_test(vendor.code),
                     [
                         KeyView(k.slot, mask(k.last4), k.version, k.set_at, k.set_by,
-                                k.can_roll_back)
+                                k.can_roll_back, *_key_state(checks.get(vendor.code, []), k.slot))
                         for k in live
                     ],
                     seen.remaining if seen else None,
@@ -384,6 +473,7 @@ class VendorService:
             )  # fmt: skip
             p.commit()
         log.info("vendor_key_replaced", vendor=vendor, version=version, slot=slot)
+        self._key_changed(vendor)
         return version
 
     def add_keys(self, vendor: str, keys: list[str], *, by: str | None) -> AddedKeys:
@@ -407,6 +497,8 @@ class VendorService:
                 )  # fmt: skip
             p.commit()
         log.info("vendor_keys_added", vendor=vendor, added=len(slots))
+        if slots:
+            self._key_changed(vendor)
         return AddedKeys(added=len(slots), already_there=len(wanted) - len(slots))
 
     def remove_key(self, vendor: str, slot: int, *, by: str | None) -> None:
