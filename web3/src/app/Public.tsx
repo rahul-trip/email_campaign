@@ -469,7 +469,7 @@ function ConnectApp({ request }: { request: string }) {
       <div className="space-y-5 text-body" data-testid="connect-app">
         {/* Who is asking */}
         <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-heading font-bold text-primary" aria-hidden>
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-heading font-bold text-primary-on-soft" aria-hidden>
             {client_name.slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0">
@@ -759,7 +759,7 @@ function KindChoice({ value, onChange }: { value: Kind | null; onChange: (kind: 
                 className="absolute inset-0 cursor-pointer opacity-0"
               />
               <span className="flex items-center justify-between">
-                <span className={cx("flex size-10 items-center justify-center rounded-xl", chosen ? "bg-primary-soft text-primary" : "bg-surface-3 text-ink-2")}>{icon}</span>
+                <span className={cx("flex size-10 items-center justify-center rounded-xl", chosen ? "bg-primary-soft text-primary-on-soft" : "bg-surface-3 text-ink-2")}>{icon}</span>
                 <span aria-hidden className={cx("flex size-6 items-center justify-center rounded-full border", chosen ? "border-primary bg-primary text-primary-ink" : "border-faint")}>
                   {chosen && <Check className="size-4" strokeWidth={3} />}
                 </span>

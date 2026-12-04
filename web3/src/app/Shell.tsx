@@ -159,14 +159,14 @@ function Frame({ children }: { children: ReactNode }) {
                       to={item.to}
                       activeOptions={{ exact: item.to === "/" }}
                       className="group relative flex items-center gap-3 rounded-xl px-3 py-2 text-body text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
-                      activeProps={{ className: "!bg-primary-soft font-semibold !text-primary before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary" }}
+                      activeProps={{ className: "!bg-primary-soft font-semibold !text-primary-on-soft before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary" }}
                     >
                       <Icon className="size-[18px] shrink-0" aria-hidden />
                       <span className="flex-1">{item.label}</span>
                       {count > 0 && (
                         <span
                           aria-label={`${count} waiting`}
-                          className={cx("tnum min-w-6 rounded-full px-1.5 text-center text-label font-bold", item.badge === "attention" ? "bg-surface-3 text-ink-2" : "bg-primary-soft text-primary")}
+                          className={cx("tnum min-w-6 rounded-full px-1.5 text-center text-label font-bold", item.badge === "attention" ? "bg-surface-3 text-ink-2" : "bg-primary-soft text-primary-on-soft")}
                         >
                           {count}
                         </span>

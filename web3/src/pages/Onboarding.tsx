@@ -212,7 +212,7 @@ function SellerSetup() {
         <main className="min-w-0">
           <div key={step.id} className="animate-rise">
             <div className="mb-5 flex items-start gap-4">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-card bg-gradient-to-br from-primary to-violet text-white shadow-2">{step.icon}</span>
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-card bg-primary text-primary-ink shadow-2">{step.icon}</span>
               <div>
                 <h1 className="text-title font-semibold text-ink">{step.title}</h1>
                 <p className="mt-1 max-w-[68ch] text-body text-muted">{step.why}</p>
@@ -449,9 +449,9 @@ function Orb() {
     <svg width="180" height="180" viewBox="0 0 180 180" className="mx-auto" aria-hidden>
       <defs>
         <radialGradient id="orb" cx="40%" cy="35%">
-          <stop offset="0" stopColor="#c7d2fe" />
+          <stop offset="0" stopColor="var(--primary)" stopOpacity="0.55" />
           <stop offset="0.55" stopColor="var(--primary)" />
-          <stop offset="1" stopColor="var(--violet)" />
+          <stop offset="1" stopColor="var(--primary-hover)" />
         </radialGradient>
       </defs>
       <circle cx="90" cy="90" r="78" fill="none" stroke="var(--primary-line)" strokeDasharray="2 6" />
@@ -468,7 +468,7 @@ function Orb() {
 
 /** A short, light confetti burst. Skipped entirely with "reduce motion". */
 export function Confetti() {
-  const colours = ["var(--primary)", "var(--violet)", "var(--good-dot)", "var(--attention-dot)", "var(--working-dot)", "var(--error-dot)"];
+  const colours = ["var(--primary)", "var(--primary-hover)", "var(--good-dot)", "var(--attention-dot)", "var(--working-dot)", "var(--error-dot)"];
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden motion-reduce:hidden" aria-hidden>
       {Array.from({ length: 48 }, (_, i) => (

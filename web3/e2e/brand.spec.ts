@@ -23,7 +23,7 @@ test("the logo is the favicon, on the sign-in page and in the sidebar", async ({
   await signIn(page);
   const mark = page.locator("aside [data-brand-mark]").first();
   await expect(mark).toBeVisible();
-  // It follows the theme: indigo from the primary token, the arrow from the teal one.
+  // It follows the theme: the loop from the primary (accent) token, the arrow from the teal one.
   await expect(mark.locator("path").first()).toHaveAttribute("stroke", "var(--primary)");
   await expect(mark.locator("path").last()).toHaveAttribute("stroke", "var(--teal)");
 });

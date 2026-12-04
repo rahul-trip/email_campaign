@@ -204,7 +204,7 @@ export function TourProvider({ children, autoStart }: { children: ReactNode; aut
             className="fixed z-[70] flex animate-rise flex-col overflow-hidden rounded-card border border-line bg-surface p-5 shadow-3"
             style={cardPosition(box, seeker ? (step.corner ?? "right") : undefined)}
           >
-            <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-violet to-good-dot" />
+            <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-primary" />
             <div className="flex items-center justify-between gap-2 text-label font-semibold tracking-wide text-primary uppercase">
               <span>{section.title}</span>
               <span className="tnum text-muted normal-case">
@@ -213,7 +213,7 @@ export function TourProvider({ children, autoStart }: { children: ReactNode; aut
             </div>
             <div className="relative mt-3 h-6" aria-hidden>
               <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-surface-3" />
-              <div className="absolute top-1/2 left-0 h-1 -translate-y-1/2 rounded-full bg-gradient-to-r from-primary to-violet transition-all duration-500" style={{ width: `${((overall - 1) / Math.max(1, total - 1)) * 100}%` }} />
+              <div className="absolute top-1/2 left-0 h-1 -translate-y-1/2 rounded-full bg-primary transition-all duration-500" style={{ width: `${((overall - 1) / Math.max(1, total - 1)) * 100}%` }} />
               {Array.from({ length: total }, (_, i) => (
                 <span key={i} className={`absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ${i < overall ? "bg-primary" : "bg-surface-3 ring-2 ring-surface"}`} style={{ left: `${(i / Math.max(1, total - 1)) * 100}%` }} />
               ))}

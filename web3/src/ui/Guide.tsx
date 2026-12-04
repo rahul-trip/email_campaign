@@ -51,7 +51,7 @@ export function Steps({ steps, step, done, action, note }: { steps: string[]; /*
           const ticked = done(i + 1);
           return (
             <li key={name} aria-current={here ? "step" : undefined} className="flex items-center gap-2">
-              <span className={cx("flex size-5 shrink-0 items-center justify-center rounded-full text-label font-semibold", ticked ? "bg-good-soft text-good" : here ? "bg-primary-soft text-primary ring-1 ring-primary" : "bg-surface-3 text-ink-2")}>
+              <span className={cx("flex size-5 shrink-0 items-center justify-center rounded-full text-label font-semibold", ticked ? "bg-good-soft text-good" : here ? "bg-primary-soft text-primary-on-soft ring-1 ring-primary" : "bg-surface-3 text-ink-2")}>
                 {ticked ? <Check className="size-3" aria-label="Done:" /> : i + 1}
               </span>
               <span className={cx("text-small whitespace-nowrap", here ? "font-semibold text-ink" : "text-muted max-xl:sr-only")}>{name}</span>

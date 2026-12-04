@@ -150,7 +150,7 @@ Across the top:
 - **Search** finds a lead by company or domain. Press Enter to open the filtered list; Ctrl+K (Cmd+K on a Mac) jumps to the box from anywhere.
 - A chip shows a run that is queued or in progress. If a run stays queued, a red banner says the worker is not running.
 - The **workspace name**, next to the logo: switch to another workspace you belong to.
-- **Add target**, **Tour**, the **theme** button (dark to start with; or light, or follow the computer) and **your account** (your initials): password, sign out everywhere else, sign out.
+- **Add target**, **Tour**, the **theme** button (it follows the computer to start with; or choose light or dark) and **your account** (your initials): password, sign out everywhere else, sign out.
 - A yellow banner reminds you while the sender profile is not confirmed, because no email is written until it is.
 
 On a narrow screen the menu folds away; open it with the button at the top left.

@@ -234,7 +234,7 @@ function EmptyTrayArt() {
       <defs>
         <linearGradient id="tray" x1="0" x2="1">
           <stop offset="0" stopColor="var(--primary)" />
-          <stop offset="1" stopColor="var(--violet)" />
+          <stop offset="1" stopColor="var(--primary-hover)" />
         </linearGradient>
       </defs>
       <g className="origin-[84px_40px] animate-sweep" style={{ transformBox: "view-box" }}>

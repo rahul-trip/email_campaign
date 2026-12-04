@@ -206,7 +206,7 @@ export function PickMany({ value, onChange, groups, placeholder, max = 30, maxLe
                         onClick={() => toggle(option)}
                         className={cx(
                           "flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-small",
-                          on ? "border-primary-line bg-primary-soft font-semibold text-primary" : "border-line bg-surface text-ink-2 hover:border-line-strong",
+                          on ? "border-primary-line bg-primary-soft font-semibold text-primary-on-soft" : "border-line bg-surface text-ink-2 hover:border-line-strong",
                           active === i && "ring-2 ring-primary",
                         )}
                       >

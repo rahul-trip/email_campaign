@@ -39,7 +39,7 @@ export function FilterChip({ active, onClick, children, count }: { active: boole
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={cx("press inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-semibold", active ? "border-primary bg-primary-soft text-primary" : "border-line-strong bg-surface text-ink-2 hover:text-ink")}
+      className={cx("press inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-semibold", active ? "border-primary bg-primary-soft text-primary-on-soft" : "border-line-strong bg-surface text-ink-2 hover:text-ink")}
     >
       {children}
       {count !== undefined && <span className="tnum text-muted">{count}</span>}
@@ -82,7 +82,7 @@ export function FilterBar({ search, active, controls, trailing }: { search: Reac
           aria-expanded={open}
           aria-controls={panel}
           onClick={() => setOpen(!open)}
-          className={cx("press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-control border px-3 text-small font-semibold sm:hidden", active > 0 ? "border-primary bg-primary-soft text-primary" : "border-line-strong bg-surface text-ink-2")}
+          className={cx("press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-control border px-3 text-small font-semibold sm:hidden", active > 0 ? "border-primary bg-primary-soft text-primary-on-soft" : "border-line-strong bg-surface text-ink-2")}
         >
           <SlidersHorizontal className="size-4" aria-hidden /> Filters
           {active > 0 && <span className="tnum flex size-5 items-center justify-center rounded-full bg-primary text-label text-primary-ink">{active}</span>}

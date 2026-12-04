@@ -59,8 +59,8 @@ function Layout() {
               key={to}
               to={to}
               activeOptions={{ exact: to === "/" }}
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-body text-muted hover:bg-surface-2 hover:text-ink"
-              activeProps={{ className: "bg-primary-soft font-semibold !text-primary hover:bg-primary-soft" }}
+              className="relative flex items-center gap-2 rounded-lg px-3 py-1.5 text-body text-muted hover:bg-surface-2 hover:text-ink"
+              activeProps={{ className: "bg-primary-soft font-semibold !text-primary-on-soft hover:bg-primary-soft before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary" }}
             >
               <Icon size={17} aria-hidden /> {label}
             </Link>
@@ -69,7 +69,7 @@ function Layout() {
       </aside>
       <nav aria-label="Admin sections" className="fixed inset-x-0 top-[76px] z-30 flex gap-1 overflow-x-auto border-b border-line bg-surface px-2 py-1 lg:hidden">
         {NAV.map(({ to, label }) => (
-          <Link key={to} to={to} activeOptions={{ exact: to === "/" }} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-body text-muted" activeProps={{ className: "bg-primary-soft font-semibold !text-primary" }}>
+          <Link key={to} to={to} activeOptions={{ exact: to === "/" }} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-body text-muted" activeProps={{ className: "bg-primary-soft font-semibold !text-primary-on-soft shadow-[inset_0_-2px_0_var(--primary)]" }}>
             {label}
           </Link>
         ))}

@@ -621,7 +621,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
       .map((part) => part[0]!.toUpperCase())
       .join("") || "?";
   return (
-    <span aria-hidden className={cx("flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-label font-semibold text-primary", className)}>
+    <span aria-hidden className={cx("flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-label font-semibold text-primary-on-soft", className)}>
       {initials}
     </span>
   );
