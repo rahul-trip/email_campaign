@@ -14,7 +14,7 @@ Phase 6 plans Supabase for auth and row-level security, so the production databa
 
 ## Decision
 
-Production connects through the **session pooler** on port 5432 with `?sslmode=require`. Plain `postgresql://` URLs are rewritten to the psycopg 3 driver. Each process keeps a small pool (`DATABASE_POOL_SIZE`, default 5, no overflow, recycled every 300 s, a connection idle for 15 s checked before use; since 2026-12-04, before that every checkout was pre-pinged); migrations use no pool. `DATABASE_BACKEND=sqlite|postgres` switches a local install between a SQLite file and a Postgres URL; production compose pins `postgres`.
+Production connects through the **session pooler** on port 5432 with `?sslmode=require`. Plain `postgresql://` URLs are rewritten to the psycopg 3 driver. Each process keeps a small pre-pinged pool (`DATABASE_POOL_SIZE`, default 5, no overflow, recycled every 300 s); migrations use no pool. `DATABASE_BACKEND=sqlite|postgres` switches a local install between a SQLite file and a Postgres URL; production compose pins `postgres`.
 
 ## Consequences
 

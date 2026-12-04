@@ -169,7 +169,7 @@ The other lifecycles follow the same pattern; [state machines](../hld/state-mach
 | | SQLite (development, tests) | Postgres (production) |
 |---|---|---|
 | URL(s) | One file for all three settings | `DATABASE_URL` (`outbound_app`), `PLATFORM_DATABASE_URL` (`outbound_platform`), `MIGRATE_DATABASE_URL` (owner) — each rewritten to `postgresql+psycopg://` |
-| Pool | SQLAlchemy default, one per process | `pool_size = DATABASE_POOL_SIZE` (5), `max_overflow = 0`, a ping at checkout only after 15 s idle (`ping_if_idle`), `pool_recycle = 300`, per connection |
+| Pool | SQLAlchemy default, one per process | `pool_size = DATABASE_POOL_SIZE` (5), `max_overflow = 0`, `pool_pre_ping`, `pool_recycle = 300`, per connection |
 | On connect | `foreign_keys=ON`, `busy_timeout=5000`, `journal_mode=WAL` | — |
 | JSON | text | JSONB |
 | `SKIP LOCKED` | ignored | honoured |
