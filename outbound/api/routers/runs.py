@@ -27,12 +27,14 @@ from outbound.api.schemas import (
     RunIn,
     RunLeadOut,
     RunOut,
+    RunScreeningOut,
     SourceYieldOut,
     StatusOut,
     VendorErrorsOut,
 )
 from outbound.db.types import utcnow
 from outbound.domain.discovery import YIELD_DAYS
+from outbound.domain.enums import CandidateVerdict
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import Permission as P
 from outbound.services.engine import EngineError, EngineState
@@ -141,6 +143,31 @@ def run(run_id: str, svc: Annotated[Services, Depends(services)]) -> RunOut:
     return RunOut.model_validate(svc.runs.get(run_id)).model_copy(
         update={"leads_reached": charged.reached, "leads_researched": charged.researched}
     )
+
+
+@router.get(
+    "/runs/{run_id}/screening",
+    response_model=RunScreeningOut,
+    dependencies=[Depends(require(P.RUNS_READ))],
+)
+def run_screening(run_id: str, svc: Annotated[Services, Depends(services)]) -> RunScreeningOut:
+    """Job seekers: how many companies a discovery run screened and why the rest did not become
+    leads, so an empty search can say so. A seller's workspace answers 409."""
+    if not svc.settings.is_job_seeker():
+        raise ApiError(409, "not_job_seeker", "This is only for a job-seeker workspace.")
+    found = svc.candidates.for_run(run_id)
+    reasons = {
+        CandidateVerdict.REJECTED: "not_a_fit",
+        CandidateVerdict.ALREADY_LEAD: "already_known",
+        CandidateVerdict.UNRESOLVED: "no_website",
+        CandidateVerdict.OVER_LIMIT: "over_limit",
+        CandidateVerdict.UNSCREENED: "not_judged",
+    }
+    left_out = dict.fromkeys(reasons.values(), 0)
+    for c in found:
+        if c.verdict in reasons:
+            left_out[reasons[c.verdict]] += 1
+    return RunScreeningOut(looked_at=len(found), left_out=left_out)
 
 
 @router.get(

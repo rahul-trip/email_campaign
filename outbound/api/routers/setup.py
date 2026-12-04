@@ -14,6 +14,7 @@ from outbound.api.schemas import (
     ProfileDraftOut,
     SetupItemOut,
     SetupOut,
+    StoredProfileDraftOut,
 )
 from outbound.domain.permissions import Permission as P
 
@@ -54,6 +55,24 @@ def profile_draft(
         reason=found.reason,
         fields=found.fields,
         pages=list(found.pages),
+    )
+
+
+@router.get(
+    "/profile-draft",
+    response_model=StoredProfileDraftOut,
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def stored_profile_draft(svc: Annotated[Services, Depends(services)]) -> StoredProfileDraftOut:
+    """A job seeker's newest drafted profile, kept 24 hours, so a reload does not lose it. 404
+    when there is none; 409 for a seller (who has no such draft)."""
+    if not svc.seeker.job_seeker():
+        raise ApiError(409, "not_job_seeker", "This is only for a job-seeker workspace.")
+    found = svc.drafts.latest_seeker_draft()
+    if found is None:
+        raise ApiError(404, "no_draft", "There is no recent draft.")
+    return StoredProfileDraftOut(
+        fields=found.fields, drafted_at=found.drafted_at, sources_signature=found.sources_signature
     )
 
 

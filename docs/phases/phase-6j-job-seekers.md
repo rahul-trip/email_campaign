@@ -27,6 +27,7 @@
 | S6 | An outcome for each company: replied, interview, not hiring in my country, no; a filter and a count in Reports (chat apps later) | `db/repositories/outcomes_lead.py`, `web3/src/components/LeadOutcome.tsx` |
 | S7 | Hacker News "Who is hiring" and a curated list of public job boards as hiring sources for job seekers. No Indian index: none checked offers a feed its terms let us read (decision 57). Size classes, US, Europe-wide and Remote choices (decision 58); Workable and Keka boards | `providers/adapters/hn_hiring.py`, `providers/adapters/hiring_boards.py`, `providers/data/hiring_boards.json` |
 | S8 | A smoother onboarding from the walk-through review of 2026-12-04: a two-part profile tick, the search answers asked once, the draft kept, no search before a confirmed profile, true words without a mailbox, Today leads with what is ready (decision 59) | `web3/src/pages/onboarding/seeker/`, `web3/src/pages/SeekerToday.tsx`, `web3/src/pages/Review.tsx`, `services/settings.py` |
+| S9 | Onboarding, second round: links from the résumé, the draft kept on the server, reasons for an empty search, a company box in setup, the step in the address (decision 60) | `services/documents.py`, `services/candidate.py`, `services/setup_draft.py`, `web3/src/pages/onboarding/seeker/` |
 
 ## Also changed on the way
 

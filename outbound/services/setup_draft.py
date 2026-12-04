@@ -10,6 +10,7 @@ shows the blank form it always had.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -20,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
-from outbound.domain.candidate import cut_clean, split_line
+from outbound.domain.candidate import cut_clean, sources_signature, split_line
 from outbound.domain.domains import registrable_domain
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind, EntityType, WorkspaceKind
@@ -46,6 +47,8 @@ PAGE_PATHS = ("", "/about", "/contact", "/customers", "/products")  # five URLs 
 DAILY_LIMIT = 5
 EVENT = "profile_drafted"
 ITEM_CHARS = 200
+STORED_HOURS = 24  # a job seeker's draft is kept this long for the screen to show again
+MAX_STORED_CHARS = 30_000
 # The same limits as ``SenderProfileIn``.
 _TEXT = {
     "company_name": 200, "industry": 200, "mission": 1000, "geographic_focus": 500,
@@ -129,6 +132,13 @@ class ProfileDraft:
     )  # no_model, no_search, bad_website, site_unreadable, model_failed, daily_limit
     fields: dict[str, Any]
     pages: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class StoredDraft:
+    fields: dict[str, Any]
+    drafted_at: datetime
+    sources_signature: str
 
 
 @dataclass(frozen=True)
@@ -293,11 +303,33 @@ class SetupDrafts:
                 self._workspace_id,
                 EVENT,
                 self._actor,
-                {"sources": used, "fields": sorted(fields)},
+                {
+                    "sources": used,
+                    "fields": sorted(fields),
+                    "draft": fields if len(json.dumps(fields)) <= MAX_STORED_CHARS else None,
+                    "sources_signature": sources_signature(usable),
+                },
             )  # fmt: skip
             uow.commit()
         log.info("profile_drafted", sources=len(material), fields=len(fields))
         return ProfileDraft(True, None, fields, ())
+
+    def latest_seeker_draft(self) -> StoredDraft | None:
+        """The newest drafted profile of a job seeker, if it is under 24 hours old."""
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+            if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
+                raise InvalidInput("This is only for a job-seeker workspace.")
+            events = uow.events.latest(EntityType.WORKSPACE, self._workspace_id, EVENT, DAILY_LIMIT)
+        for event in reversed(events):
+            draft = event.data.get("draft")
+            if not isinstance(draft, dict):
+                continue
+            if self._now() - event.created_at >= timedelta(hours=STORED_HOURS):
+                return None
+            signature = str(event.data.get("sources_signature", ""))
+            return StoredDraft(draft, event.created_at, signature)
+        return None
 
     def campaign(self) -> CampaignDraft:
         with self._uow(self._workspace_id) as uow:

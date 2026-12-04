@@ -17,7 +17,9 @@ import html
 import io
 import re
 import zipfile
+from dataclasses import dataclass
 from pathlib import PurePath
+from urllib.parse import urlsplit
 
 from outbound.domain.errors import InvalidInput
 
@@ -40,19 +42,62 @@ _TABS = re.compile(r"<w:tab\s*/?>")
 _TAGS = re.compile(r"<[^<>]+>")  # no "<" inside, so an unclosed "<" is not rescanned
 
 
+MAX_LINKS = 30
+MAX_LINK_CHARS = 300
+_REL_HYPERLINK = re.compile(rb"<Relationship\b[^>]*>")
+_ATTR_TARGET = re.compile(rb'\bTarget="([^"]*)"')
+_ATTR_MODE = re.compile(rb'\bTargetMode="External"')
+_ATTR_TYPE = re.compile(rb'\bType="[^"]*/hyperlink"')
+
+
+@dataclass(frozen=True)
+class DocumentRead:
+    text: str
+    links: tuple[str, ...] = ()  # distinct http(s) addresses found in the file, never fetched
+
+
+def clean_links(candidates: list[str]) -> tuple[str, ...]:
+    """At most ``MAX_LINKS`` distinct http(s) addresses of at most ``MAX_LINK_CHARS`` characters.
+    ``javascript:``, ``mailto:`` and every other scheme are dropped; the file is hostile."""
+    seen: dict[str, None] = {}
+    for raw in candidates:
+        value = html.unescape(raw).strip()
+        if not value or len(value) > MAX_LINK_CHARS or _BINARY.search(value) or " " in value:
+            continue
+        try:
+            parts = urlsplit(value)
+        except ValueError:
+            continue
+        if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
+            continue
+        seen.setdefault(value)
+        if len(seen) >= MAX_LINKS:
+            break
+    return tuple(seen)
+
+
 def read_document(data: bytes, filename: str | None, *, text_files: bool = False) -> str:
     """The text of a PDF or DOCX (and, with ``text_files``, a TXT or MD file), at most
     ``MAX_TEXT_CHARS`` characters.
 
     Raises ``InvalidInput`` for a file too large, of another type, encrypted, unreadable, or
     without text."""
+    return read_document_with_links(data, filename, text_files=text_files).text
+
+
+def read_document_with_links(
+    data: bytes, filename: str | None, *, text_files: bool = False
+) -> DocumentRead:
+    """``read_document`` and the web links the file holds (a PDF's link annotations, a DOCX's
+    hyperlinks). A link is only ever listed, never fetched."""
     if len(data) > MAX_UPLOAD_BYTES:
         raise InvalidInput("The file is larger than 5 MB.")
     suffix = PurePath(filename or "").suffix.lower()
+    links: list[str] = []
     if data.startswith(b"%PDF-") and suffix in ("", ".pdf"):
-        text = _pdf_text(data)
+        text = _pdf_text(data, links)
     elif data.startswith(b"PK") and suffix in ("", ".docx"):
-        text = _docx_text(data)
+        text = _docx_text(data, links)
     elif text_files and suffix in (".txt", ".md"):
         text = _plain_text(data)
     else:
@@ -60,7 +105,7 @@ def read_document(data: bytes, filename: str | None, *, text_files: bool = False
     text = text.strip()
     if not text:
         raise InvalidInput(UNREADABLE)
-    return text[:MAX_TEXT_CHARS]
+    return DocumentRead(text[:MAX_TEXT_CHARS], clean_links(links))
 
 
 def _plain_text(data: bytes) -> str:
@@ -78,7 +123,7 @@ def _plain_text(data: bytes) -> str:
     return text
 
 
-def _pdf_text(data: bytes) -> str:
+def _pdf_text(data: bytes, links: list[str] | None = None) -> str:
     from pypdf import PdfReader
 
     try:
@@ -91,6 +136,8 @@ def _pdf_text(data: bytes) -> str:
         size = 0
         for page in reader.pages:
             part = page.extract_text() or ""
+            if links is not None:
+                links.extend(_page_links(page))
             parts.append(part)
             size += len(part)
             if size > MAX_TEXT_CHARS:
@@ -102,10 +149,50 @@ def _pdf_text(data: bytes) -> str:
         raise InvalidInput(UNREADABLE) from None
 
 
-def _docx_text(data: bytes) -> str:
+def _page_links(page: object) -> list[str]:
+    """URI actions of a page's link annotations. A page with a damaged annotation gives none."""
+    found: list[str] = []
+    try:
+        for ref in page.get("/Annots") or []:  # type: ignore[attr-defined]
+            action = ref.get_object().get("/A")
+            if action is None:
+                continue
+            action = action.get_object()
+            uri = action.get("/URI")
+            if uri:
+                found.append(str(uri))
+    except Exception:  # noqa: BLE001 - links are a bonus; never fail the read for them
+        return found
+    return found
+
+
+def _docx_links(archive: zipfile.ZipFile) -> list[str]:
+    """External hyperlinks from word/_rels/document.xml.rels (size-capped, no DOCTYPE)."""
+    try:
+        info = archive.getinfo("word/_rels/document.xml.rels")
+        if info.file_size > MAX_XML_BYTES:
+            return []
+        with archive.open(info) as part:
+            xml = part.read(MAX_XML_BYTES)
+    except Exception:  # noqa: BLE001 - no relationships part
+        return []
+    if _DOCTYPE.search(xml):
+        return []
+    found: list[str] = []
+    for tag in _REL_HYPERLINK.findall(xml):
+        if _ATTR_TYPE.search(tag) and _ATTR_MODE.search(tag):
+            target = _ATTR_TARGET.search(tag)
+            if target:
+                found.append(target.group(1).decode("utf-8", errors="replace"))
+    return found
+
+
+def _docx_text(data: bytes, links: list[str] | None = None) -> str:
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             info = archive.getinfo("word/document.xml")
+            if links is not None:
+                links.extend(_docx_links(archive))
             if info.file_size > MAX_XML_BYTES:
                 raise InvalidInput(UNREADABLE)
             with archive.open(info) as part:

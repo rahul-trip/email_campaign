@@ -111,3 +111,36 @@ def docx_xml(text: str, *, pad_to: int | None = None) -> str:
         assert len(xml) <= pad_to
         xml += " " * (pad_to - len(xml))
     return xml
+
+
+def pdf_with_links(text: str, urls: list[str]) -> bytes:
+    """A text PDF whose first page carries one link annotation (a URI action) per address."""
+    from pypdf.annotations import Link
+
+    reader = PdfReader(io.BytesIO(text_pdf([text])))
+    writer = PdfWriter()
+    writer.append(reader)
+    for i, url in enumerate(urls):
+        writer.add_annotation(0, Link(rect=(72, 700 - 20 * i, 200, 715 - 20 * i), url=url))
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
+def docx_with_links(paragraphs: list[str], urls: list[str]) -> bytes:
+    """A Word file with one external hyperlink relationship per address."""
+    rels = "".join(
+        f'<Relationship Id="rId{i + 10}" Type="http://schemas.openxmlformats.org/officeDocument/'
+        f'2006/relationships/hyperlink" Target="{url}" TargetMode="External"/>'
+        for i, url in enumerate(urls)
+    )
+    body = "".join(f"<w:p><w:r><w:t>{p}</w:t></w:r></w:p>" for p in paragraphs)
+    return zip_of(
+        {
+            "word/document.xml": '<?xml version="1.0" encoding="UTF-8"?>'
+            f'<w:document xmlns:w="{WORD_NS}"><w:body>{body}</w:body></w:document>',
+            "word/_rels/document.xml.rels": '<?xml version="1.0" encoding="UTF-8"?>'
+            f'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            f"{rels}</Relationships>",
+        }
+    )

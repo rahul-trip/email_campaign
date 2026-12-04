@@ -46,6 +46,16 @@ def limit_sentence(kind: CandidateSourceKind) -> str:
     return f"You can add up to {more} {_NAMES[kind]}. Remove one first."
 
 
+def sources_signature(sources: Iterable[CandidateSource]) -> str:
+    """Which sources a draft was made from: sorted ``"<id>:<read_at>"`` joined by ``"|"``, with
+    ``read_at`` as the API writes it (ISO 8601). The web app computes the same string."""
+    ids = []
+    for s in sources:
+        stamp = s.read_at.isoformat().replace("+00:00", "Z") if s.read_at else ""
+        ids.append(f"{s.id}:{stamp}")
+    return "|".join(sorted(ids))
+
+
 def link_key(url: str | None) -> str:
     """What makes two links the same source: case, a leading ``www.`` and a trailing slash do
     not tell them apart."""

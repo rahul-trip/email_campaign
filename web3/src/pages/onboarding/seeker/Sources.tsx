@@ -14,6 +14,7 @@ import { FileBox, FormField } from "./fields";
 type Source = Schemas["CandidateSourceOut"];
 type View = Schemas["CandidateSourcesOut"];
 type SourceKind = Schemas["CandidateSourceKind"];
+type Suggested = Schemas["SuggestedLinkOut"];
 
 const RESUME_FILES = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const DOCUMENT_FILES = `${RESUME_FILES},.txt,.md,text/plain,text/markdown`;
@@ -63,6 +64,13 @@ function whatWasRead(source: Source): string {
 }
 
 const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "");
+
+/** A scan has no text to read: the résumé can wait, since any two of the others are enough. */
+const SCAN = "We could not read text in this file.";
+const orOthers = (message: string) => {
+  if (!message.startsWith(SCAN)) return message;
+  return /try again\.$/.test(message) ? message.replace(/try again\.$/, "try again, or add two of the others.") : `${message} Or add two of the others.`;
+};
 
 /** After a control that had the keyboard is gone, the keyboard goes to the card it was in. */
 function useKeepFocus() {
@@ -226,7 +234,7 @@ function Resume() {
       {!sources.some((s) => s.counted) && (
         <>
           <FileBox label={add.error ? "Try again with another file" : "Choose your résumé, or drop it here"} line="PDF or Word (.docx), up to 5 MB" accept={RESUME_FILES} describedBy={add.error ? id : undefined} onFiles={([file]) => file && add.mutate({ kind: "resume", file })} />
-          {add.error && <ErrorLine id={id}>{add.error.message}</ErrorLine>}
+          {add.error && <ErrorLine id={id}>{orOthers(add.error.message)}</ErrorLine>}
         </>
       )}
     </SourceCard>
@@ -267,6 +275,43 @@ function LinkForm({ kind, title, label, placeholder, change, focus, onCancel, on
   );
 }
 
+/** What makes two links the same: case, the scheme, a leading "www." and a trailing slash do not count. */
+const linkKey = (url: string | null) =>
+  (url ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\/+$/, "")
+    .replace(/^[a-z]+:\/\//, "")
+    .replace(/^www\./, "");
+
+/** Links read from the résumé's text (never opened), each added with one press; an added one goes. */
+function FromResume({ kind, title, change }: { kind: Suggested["kind"]; title: string; change: Changing }) {
+  const { view } = useView();
+  const id = useId();
+  const have = new Set(view.sources.map((s) => linkKey(s.url)));
+  const links = (view.suggested_links ?? []).filter((link) => link.kind === kind && !have.has(linkKey(link.url)));
+  if (!links.length) return null;
+  return (
+    <div className="rounded-xl bg-surface-2 px-3 py-2">
+      <p id={id} className="text-small font-semibold text-ink-2">
+        Found in your résumé
+      </p>
+      <ul aria-labelledby={id} className="divide-y divide-line">
+        {links.map((link) => (
+          <li key={link.url} className="flex items-center gap-3 py-1.5">
+            <span className="min-w-0 flex-1 truncate text-body text-ink" title={link.url}>
+              {link.label || shortUrl(link.url)}
+            </span>
+            <Button variant="secondary" size="sm" aria-label={`Add ${link.label || shortUrl(link.url)} to ${title}`} onClick={() => change.mutate({ kind, url: link.url })}>
+              <Plus className="size-4" aria-hidden /> Add
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** GitHub and Website: every account or site, and a quiet "Add another" until the limit. */
 function LinkSources({ kind, title, icon, label, placeholder, reading }: { kind: "github" | "website"; title: string; icon: ReactNode; label: string; placeholder: string; reading: string }) {
   const { view } = useView();
@@ -278,6 +323,7 @@ function LinkSources({ kind, title, icon, label, placeholder, reading }: { kind:
   const first = !sources.some((s) => s.counted);
   return (
     <SourceCard title={title} icon={icon} sources={sources} adding={add} reading={reading}>
+      {!full && <FromResume kind={kind} title={title} change={add} />}
       {full ? (
         <p className="text-small text-muted">{limit} is the most. Remove one to add another.</p>
       ) : first || more ? (
@@ -315,6 +361,7 @@ function LinkedIn() {
   const fileFailed = Boolean(add.error && add.variables && "file" in add.variables);
   return (
     <SourceCard title="LinkedIn" icon={<Briefcase className="size-5" aria-hidden />} sources={sources} adding={add} reading="Saving your LinkedIn…">
+      {!sources.some((s) => s.url) && <FromResume kind="linkedin" title="LinkedIn" change={add} />}
       {!sources.some((s) => s.url) && <LinkForm kind="linkedin" title="LinkedIn" label="LinkedIn address" placeholder="https://linkedin.com/in/you" change={add} />}
       {!sources.some((s) => s.filename) && (
         <details open={fileFailed || undefined}>
@@ -325,8 +372,9 @@ function LinkedIn() {
           </div>
         </details>
       )}
-      <p className="flex items-center gap-2 text-small text-muted">
-        <Link2 className="size-4 shrink-0" aria-hidden /> We never open your LinkedIn profile.
+      <p className="flex gap-2 text-small text-muted">
+        <Link2 className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <span className="min-w-0">The address is shown on your page; we never open or read it. Your profile is drafted from the PDF export.</span>
       </p>
     </SourceCard>
   );

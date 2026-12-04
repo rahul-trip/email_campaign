@@ -1240,6 +1240,13 @@
             },
             "title": "Sources",
             "type": "array"
+          },
+          "suggested_links": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedLinkOut"
+            },
+            "title": "Suggested Links",
+            "type": "array"
           }
         },
         "required": [
@@ -10144,6 +10151,27 @@
         "title": "RunPhase",
         "type": "string"
       },
+      "RunScreeningOut": {
+        "properties": {
+          "left_out": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Left Out",
+            "type": "object"
+          },
+          "looked_at": {
+            "title": "Looked At",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "looked_at",
+          "left_out"
+        ],
+        "title": "RunScreeningOut",
+        "type": "object"
+      },
       "RunStepOut": {
         "properties": {
           "at": {
@@ -11018,6 +11046,60 @@
           "buckets"
         ],
         "title": "StatusOut",
+        "type": "object"
+      },
+      "StoredProfileDraftOut": {
+        "description": "The newest drafted profile fields, kept on the server for 24 hours (job seekers only).",
+        "properties": {
+          "drafted_at": {
+            "format": "date-time",
+            "title": "Drafted At",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          },
+          "sources_signature": {
+            "title": "Sources Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fields",
+          "drafted_at",
+          "sources_signature"
+        ],
+        "title": "StoredProfileDraftOut",
+        "type": "object"
+      },
+      "SuggestedLinkOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "github",
+              "website",
+              "linkedin"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "url",
+          "label"
+        ],
+        "title": "SuggestedLinkOut",
         "type": "object"
       },
       "SuppressionIn": {
@@ -21436,6 +21518,49 @@
         ]
       }
     },
+    "/api/runs/{run_id}/screening": {
+      "get": {
+        "description": "Job seekers: how many companies a discovery run screened and why the rest did not become\nleads, so an empty search can say so. A seller's workspace answers 409.",
+        "operationId": "run_screening_api_runs__run_id__screening_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunScreeningOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Screening",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
     "/api/runs/{run_id}/searches": {
       "get": {
         "description": "The searches a run made to find new companies, and what each found.",
@@ -22206,6 +22331,26 @@
       }
     },
     "/api/setup/profile-draft": {
+      "get": {
+        "description": "A job seeker's newest drafted profile, kept 24 hours, so a reload does not lose it. 404\nwhen there is none; 409 for a seller (who has no such draft).",
+        "operationId": "stored_profile_draft_api_setup_profile_draft_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredProfileDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stored Profile Draft",
+        "tags": [
+          "setup"
+        ]
+      },
       "post": {
         "description": "Read the company's own website and suggest profile fields. Saves nothing. In a\njob-seeker workspace it reads the sources the person gave, and the body may be empty.",
         "operationId": "profile_draft_api_setup_profile_draft_post",

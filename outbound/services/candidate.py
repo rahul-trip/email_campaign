@@ -40,7 +40,7 @@ from outbound.domain.errors import InvalidInput
 from outbound.logging import get_logger
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import CodeHost, SearchProvider
-from outbound.services.documents import MAX_TEXT_CHARS, read_document
+from outbound.services.documents import MAX_TEXT_CHARS, read_document_with_links
 
 log = get_logger(__name__)
 
@@ -98,6 +98,71 @@ def _clean_facts(value: Any) -> Any:
     if isinstance(value, dict):
         return {_CONTROL.sub("", str(k)): _clean_facts(v) for k, v in value.items()}
     return value
+
+
+# Hosts that are a platform, not a person's own site (a subdomain of one is too).
+_PLATFORMS = (
+    "github.com", "linkedin.com", "twitter.com", "x.com", "medium.com", "stackoverflow.com",
+    "google.com", "apple.com", "youtube.com", "youtu.be",
+)  # fmt: skip
+MAX_SUGGESTED_WEBSITES = 3
+
+
+@dataclass(frozen=True)
+class SuggestedLink:
+    kind: Kind
+    url: str
+    label: str
+
+
+def _is_platform(host: str) -> bool:
+    return any(host == p or host.endswith("." + p) for p in _PLATFORMS)
+
+
+def suggest_links(sources: list[CandidateSource]) -> list[SuggestedLink]:
+    """Links found in the résumé that are worth adding as sources: a GitHub account (its owner,
+    never a repository), a LinkedIn profile and up to three personal-looking websites. What the
+    person already added is left out. The links were only listed from the file, never fetched."""
+    resume = next((s for s in sources if s.kind is Kind.RESUME), None)
+    found = [str(x) for x in (resume.facts.get("links") or [])] if resume else []
+    held = {k: [link_key(s.url) for s in sources if s.kind is k] for k in Kind}
+    out: list[SuggestedLink] = []
+    seen: set[str] = set()
+    sites = 0
+    for raw in found:
+        parts = urlsplit(raw)
+        host = (parts.hostname or "").lower().removeprefix("www.")
+        if host == "github.com":
+            segments = [p for p in parts.path.split("/") if p]
+            name = github_username(segments[0]) if segments else None
+            url = f"https://github.com/{name.lower()}" if name else None
+            kind, label = Kind.GITHUB, f"github.com/{name}"
+        elif host == "linkedin.com" or host.endswith(".linkedin.com"):
+            url = linkedin_profile_url(raw)
+            kind, label = Kind.LINKEDIN, "linkedin.com/in/" + (url or "").rsplit("/", 1)[-1]
+        elif _is_platform(host) or host.endswith("play.google.com"):
+            continue
+        else:
+            kind, label = Kind.WEBSITE, host
+            url = website_url(f"https://{host}{parts.path}")
+        if not url or len(held[kind]) >= LIMITS[kind]:
+            continue
+        key = link_key(url)
+        if kind is Kind.WEBSITE:
+            key = host  # one suggestion per site
+        if key in seen or link_key(url) in held[kind]:
+            continue
+        if kind is Kind.WEBSITE and (
+            sites >= MAX_SUGGESTED_WEBSITES
+            or any(link_key(u).partition("/")[0] == host for u in held[kind])
+        ):
+            continue
+        if kind is Kind.LINKEDIN and held[kind]:
+            continue
+        seen.add(key)
+        sites += kind is Kind.WEBSITE
+        out.append(SuggestedLink(kind, url, label))
+    return out
 
 
 class CandidateProfile:
@@ -200,14 +265,16 @@ class CandidateProfile:
             if len(held) >= LIMITS[kind]:  # said before the file is read
                 raise InvalidInput(limit_sentence(kind))
         # raises InvalidInput; nothing is saved then
-        text = read_document(data, filename, text_files=document)
+        read = read_document_with_links(data, filename, text_files=document)
+        text = read.text
         existing = self._existing(kind)
         if document and any(s.filename == name and s.text == _clean(text) for s in held):
             return self.view()  # the same file again
         self._save(
             kind,
             url=existing.url if existing and kind is Kind.LINKEDIN else None,
-            filename=name, text=text, facts={}, error=None,
+            filename=name, text=text, error=None,
+            facts={"links": list(read.links)} if kind is Kind.RESUME and read.links else {},
         )  # fmt: skip
         log.info("candidate_source_read", kind=kind.value, characters=len(text))
         return self.view()

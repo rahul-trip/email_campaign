@@ -3201,6 +3201,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/screening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Screening
+         * @description Job seekers: how many companies a discovery run screened and why the rest did not become
+         *     leads, so an empty search can say so. A seller's workspace answers 409.
+         */
+        get: operations["run_screening_api_runs__run_id__screening_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/searches": {
         parameters: {
             query?: never;
@@ -3501,7 +3522,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Stored Profile Draft
+         * @description A job seeker's newest drafted profile, kept 24 hours, so a reload does not lose it. 404
+         *     when there is none; 409 for a seller (who has no such draft).
+         */
+        get: operations["stored_profile_draft_api_setup_profile_draft_get"];
         put?: never;
         /**
          * Profile Draft
@@ -4219,6 +4245,8 @@ export interface components {
             ready: boolean;
             /** Sources */
             sources: components["schemas"]["CandidateSourceOut"][];
+            /** Suggested Links */
+            suggested_links?: components["schemas"]["SuggestedLinkOut"][];
         };
         /**
          * CandidateVerdict
@@ -7172,6 +7200,15 @@ export interface components {
          * @enum {string}
          */
         RunPhase: "looking" | "screening" | "researching";
+        /** RunScreeningOut */
+        RunScreeningOut: {
+            /** Left Out */
+            left_out: {
+                [key: string]: number;
+            };
+            /** Looked At */
+            looked_at: number;
+        };
         /** RunStepOut */
         RunStepOut: {
             /**
@@ -7424,6 +7461,35 @@ export interface components {
             waiting_for_review: number;
             /** Waiting Hot */
             waiting_hot: number;
+        };
+        /**
+         * StoredProfileDraftOut
+         * @description The newest drafted profile fields, kept on the server for 24 hours (job seekers only).
+         */
+        StoredProfileDraftOut: {
+            /**
+             * Drafted At
+             * Format: date-time
+             */
+            drafted_at: string;
+            /** Fields */
+            fields: {
+                [key: string]: unknown;
+            };
+            /** Sources Signature */
+            sources_signature: string;
+        };
+        /** SuggestedLinkOut */
+        SuggestedLinkOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "github" | "website" | "linkedin";
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
         };
         /** SuppressionIn */
         SuppressionIn: {
@@ -13839,6 +13905,37 @@ export interface operations {
             };
         };
     };
+    run_screening_api_runs__run_id__screening_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunScreeningOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_searches_api_runs__run_id__searches_get: {
         parameters: {
             query?: never;
@@ -14439,6 +14536,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignDraftOut"];
+                };
+            };
+        };
+    };
+    stored_profile_draft_api_setup_profile_draft_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredProfileDraftOut"];
                 };
             };
         };
