@@ -167,7 +167,7 @@ def test_the_footer_is_separate_and_has_company_why_and_help() -> None:
         .customer("a@b.example", ALL["reset"])
         .text.split("\n-- \n")[1]
         .splitlines()[0]
-        == "Outbound"
+        == "Outbound Team · thehumanfriend.com"
     )
 
 

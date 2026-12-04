@@ -76,7 +76,7 @@ Three roles, three URLs — see [tenancy and isolation](../lld/tenancy-and-isola
 | `EXA_API_KEY` | str | — | yes | D | Optional: Exa company search and lookalikes for discovery ([exa](../integrations/exa.md)) |
 | `GITHUB_TOKEN` | str | — | yes | D | Optional: raises GitHub's hourly limit when job seekers add accounts ([github](../integrations/github.md)) |
 | `SUPPORT_EMAIL` | str | — | | D | The address behind *Report this page* on job seekers' public pages (blank: no link), and the Reply-To and "Help" line of the platform's own emails (blank: neither is shown) |
-| `COMPANY_ADDRESS` | str | — | | D | The company line in the footer of the platform's own emails: legal name and postal address, for example `Outbound Labs Ltd, 1 Example Lane, London EC1A 1XX, UK`; blank: just "Outbound" |
+| `COMPANY_ADDRESS` | str | — | | D | The company line in the footer of the platform's own emails: legal name and postal address, for example `Outbound Labs Ltd, 1 Example Lane, London EC1A 1XX, UK`; blank: "Outbound Team · thehumanfriend.com" |
 | `FINDER_CHAIN` | comma list | `hunter,icypeas` | | D | Finders, in order (provisional) |
 | `VERIFIER` | str | `myemailverifier` | | D | The verifier asked first; every other verifier with a key is a backup (PLAN decision 36) |
 | `CATCH_ALL_RESOLVER` | str | `scrubby` | | D | The resolver asked first; the other one, if it has a key, is the backup (or takes its place when this one has none). With neither, catch-alls are held as unverified |

@@ -123,7 +123,8 @@ class Settings(BaseSettings):
     # Where a public page's "Report this page" link writes to. Blank (or not an address): no link.
     # Also the Reply-To and "Help" line of the platform's own emails; blank: neither is shown.
     support_email: str = ""
-    # The company line in those emails' footer (legal name and postal address); blank: "Outbound".
+    # The company line in those emails' footer (legal name and postal address); blank:
+    # "Outbound Team · thehumanfriend.com".
     company_address: str = ""
     superadmin_enabled: bool = True  # alpha only: a superadmin may read any workspace
     terms_version: str = "2026-10"  # the Terms a person accepts when they set a password
