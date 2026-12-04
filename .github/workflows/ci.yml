@@ -1,17 +1,32 @@
 name: ci
 
+# Test impact analysis (scripts/affected_tests.py): a pull request runs the Python tests and browser
+# specs that its changed files can affect; lint, types, import layers, the web build and the
+# security scan always run. The FULL suite runs on a push to main, every night, on a manual run
+# (the default), before a deploy, and on a pull request labelled `full-tests`.
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]  # labeled: `full-tests`
   schedule:
-    - cron: "0 6 * * 1"  # weekly, so a new advisory shows up before deploy day
+    - cron: "0 3 * * *"  # nightly: the full suite, and a new advisory shows up before deploy day
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Run every test (untick to choose them from the branch's changes)
+        type: boolean
+        default: true
   workflow_call:  # the deploy workflow runs these checks first
     inputs:
       ref:
         description: Commit to check (the deploy workflow passes the one it ships)
         type: string
         default: ""
+      full:
+        description: Run every test (a deploy always does)
+        type: boolean
+        default: true
 
 # A newer push to the same pull request replaces the run still going (never on main or a deploy).
 concurrency:
@@ -23,6 +38,44 @@ permissions:
   contents: read
 
 jobs:
+  # Chooses the tests. Everything that is not a pull request runs them all.
+  select:
+    name: Choose the tests
+    runs-on: ubuntu-latest
+    outputs:
+      py_full: ${{ steps.plan.outputs.py_full }}
+      py_files: ${{ steps.plan.outputs.py_files }}
+      py_shards: ${{ steps.plan.outputs.py_shards }}
+      py_total: ${{ steps.plan.outputs.py_total }}
+      e2e_full: ${{ steps.plan.outputs.e2e_full }}
+      e2e_specs: ${{ steps.plan.outputs.e2e_specs }}
+      e2e_shards: ${{ steps.plan.outputs.e2e_shards }}
+      e2e_total: ${{ steps.plan.outputs.e2e_total }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0  # the diff against the merge base with the base branch
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Which tests can this change affect
+        id: plan
+        env:
+          FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-tests') || inputs.full == true }}
+          BASE: origin/${{ github.base_ref || 'main' }}
+        run: |
+          args=""
+          if [ "$FULL" = "true" ]; then args="--full"; fi
+          # If the selection itself breaks, run everything rather than nothing.
+          uv run python -m scripts.affected_tests --base "$BASE" $args --github-output "$GITHUB_OUTPUT" \
+            || uv run python -m scripts.affected_tests --full --github-output "$GITHUB_OUTPUT"
+          {
+            echo "### Tests chosen (full run: $FULL)"
+            grep -E '^(py|e2e)_(reason|total)=' "$GITHUB_OUTPUT" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   checks:
     name: Python lint, types and import layers
     runs-on: ubuntu-latest
@@ -41,14 +94,17 @@ jobs:
         run: uv run lint-imports
 
   tests-sqlite:
-    name: Python tests on SQLite (${{ matrix.shard }}/4)
+    name: Python tests on SQLite (${{ matrix.shard }}/${{ needs.select.outputs.py_total }})
+    needs: select
+    if: needs.select.outputs.py_total != '0'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]  # whole test files per shard (conftest.py), each on its own runner
+        shard: ${{ fromJSON(needs.select.outputs.py_shards) }}  # whole test files per shard (conftest.py), each on its own runner
     env:
-      TEST_SHARD: ${{ matrix.shard }}/4
+      TEST_SHARD: ${{ matrix.shard }}/${{ needs.select.outputs.py_total }}
+      FILES: ${{ needs.select.outputs.py_files }}  # empty: the whole suite
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,15 +113,19 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --frozen
-      - run: uv run pytest -n auto --dist loadfile  # a runner has 4 cores; one database per worker
+      # A runner has 4 cores; one database per worker. $FILES is checked file names (empty: all).
+      # Exit 5 is a shard that collected nothing, which is not a failure.
+      - run: uv run pytest -n auto --dist loadfile $FILES || [ $? -eq 5 ]
 
   tests-postgres:
-    name: Python tests on Postgres 16 (${{ matrix.shard }}/4)
+    name: Python tests on Postgres 16 (${{ matrix.shard }}/${{ needs.select.outputs.py_total }})
+    needs: select
+    if: needs.select.outputs.py_total != '0'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.select.outputs.py_shards) }}
     services:
       postgres:
         image: postgres:16
@@ -82,7 +142,8 @@ jobs:
           --health-retries 10
     env:
       TEST_DATABASE_URL: postgresql+psycopg://outbound:outbound@localhost:5432/outbound_test
-      TEST_SHARD: ${{ matrix.shard }}/4
+      TEST_SHARD: ${{ matrix.shard }}/${{ needs.select.outputs.py_total }}
+      FILES: ${{ needs.select.outputs.py_files }}  # empty: the whole suite
     steps:
       - uses: actions/checkout@v4
         with:
@@ -98,7 +159,11 @@ jobs:
             psql -h localhost -U outbound -d outbound_test -c "ALTER SYSTEM SET $setting = off"
           done
           psql -h localhost -U outbound -d outbound_test -c "SELECT pg_reload_conf()"
-      - run: uv run pytest tests -n auto --dist loadfile  # one database per worker (tests/db/conftest.py)
+      # One database per worker (tests/db/conftest.py). The legacy agent/ tests never ran here.
+      - run: |
+          if [ -z "$FILES" ]; then targets="tests"; else targets=$(printf '%s\n' $FILES | grep '^tests/' || true); fi
+          if [ -z "$targets" ]; then echo "no selected test needs Postgres"; exit 0; fi
+          uv run pytest $targets -n auto --dist loadfile || [ $? -eq 5 ]
 
   web3:
     name: Web types, build, API client and route parity
@@ -136,14 +201,17 @@ jobs:
   # own server and database (scripts/e2e_server.py), so they cannot disturb each other, and the
   # slowest one sets the time. Four shards bring the job to about two minutes.
   web3-browser:
-    name: Web browser tests and tour (${{ matrix.shard }}/4)
+    name: Web browser tests and tour (${{ matrix.shard }}/${{ needs.select.outputs.e2e_total }})
+    needs: select
+    if: needs.select.outputs.e2e_total != '0'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.select.outputs.e2e_shards) }}
     env:
       PLAYWRIGHT_CHANNEL: chrome  # the runner's own Chrome: no browser download, no apt
+      E2E_SPECS: ${{ needs.select.outputs.e2e_specs }}  # empty: every spec (web3/e2e/shard.mjs)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -161,10 +229,10 @@ jobs:
         working-directory: web3
       - run: npm run build
         working-directory: web3
-      # Spec files by measured seconds (web3/e2e/shard.mjs, shard-weights.json); fails if a shard would be empty.
+      # The selected spec files (or all of them) by measured seconds (web3/e2e/shard.mjs, shard-weights.json); fails if a shard would be empty.
       # list: each test's time shows in the log.
       - run: |
-          specs=$(node e2e/shard.mjs ${{ matrix.shard }} 4)  # an assignment: a failure stops the step before Playwright runs everything
+          specs=$(node e2e/shard.mjs ${{ matrix.shard }} ${{ needs.select.outputs.e2e_total }})  # an assignment: a failure stops the step before Playwright runs everything
           npx playwright test --reporter=list $specs
         working-directory: web3
 
@@ -213,3 +281,18 @@ jobs:
         continue-on-error: true
         working-directory: web3
         run: npm audit --audit-level=high
+
+  # The one check to require in branch protection: the test jobs above change in number and name
+  # with the selection, and a skipped job (nothing selected) counts as passed here.
+  ci-result:
+    name: CI result
+    if: always()
+    needs: [select, checks, tests-sqlite, tests-postgres, web3, web3-browser, image, security]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped on purpose
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          if echo "$RESULTS" | grep -Eq '"(failure|cancelled)"'; then exit 1; fi

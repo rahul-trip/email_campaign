@@ -46,6 +46,16 @@ Install once with `uv run pre-commit install`. All hooks are local and run throu
 
 ## CI jobs (`.github/workflows/ci.yml`)
 
+**Only the tests a change can affect (pull requests).** A first job, **select**, runs `scripts/affected_tests.py` on the pull request's diff against `main` and decides what the test jobs run:
+
+- **Python:** a test file runs when it changed, imports a changed module at any depth (the import graph from `grimp`, the library import-linter uses), names a changed module's dotted path (monkeypatch targets), or reads a changed data file. `outbound/api/**` also runs the permission walk, the OpenAPI and MCP route-map tests; `outbound/prompts/**` also runs the seller golden and prompt-fence tests.
+- **Browser:** a changed `web3/src` file maps through the TypeScript import graph to its pages, and pages to the specs that visit their routes (`PAGE_ROUTES`), plus the smoke specs `tour.spec.ts` and `layout.spec.ts`. Shared `ui/`, `app/`, `api/`, `styles.css`, the router, the API's shape (`web3/openapi.json`) or the fake-vendor server run every spec; other backend code runs `loop.spec.ts` as a safety net (`BACKEND_SMOKE`).
+- **Everything** runs when a global file changes (`conftest.py`, `tests/stages/world.py`, `fakes.py`, `outbound/db/models.py`, migrations, `pyproject.toml`, `uv.lock`, `outbound/config.py`, `outbound/bootstrap.py`, CI files, `scripts/pg_tests.py`, shard weights), when a data file nothing names changes, when the diff has more than 150 files, or when the graph cannot be built. Lint, types, import layers, the web build, parity, the image and the security scan always run.
+- **Full runs** also happen on a push to `main`, every night at 03:00 UTC, on a manual run (`full` ticked, the default), when the deploy workflow calls CI, and on a pull request labelled `full-tests`.
+- Shard counts follow the selection (at most four); a shard with nothing to run is skipped. **CI result** (`ci-result`) is the one job to require: it fails if any job failed or was cancelled and treats a skipped job as passed.
+- Locally: `uv run python -m scripts.affected_tests` prints the pytest command for your branch (`--run` runs it, `--e2e` adds the Playwright command, `--base` picks the comparison branch, `--full` selects everything). A new page under `web3/src/pages` must be added to `PAGE_ROUTES`, or a test fails. `web3/e2e/shard.mjs` takes `E2E_SPECS` (comma-separated spec files) to limit its shards.
+
+
 | Job | Steps | Fails when |
 |---|---|---|
 | **Python lint, types and import layers** (`checks`) | `uv sync --frozen`; `ruff check .`; `ruff format --check .`; `mypy`; `lint-imports` | Lint, format, type or layer violations; a lockfile out of date |
@@ -61,9 +71,9 @@ Install once with `uv run pre-commit install`. All hooks are local and run throu
 
 Playwright has two projects: `main` (the existing specs, port 8766) and `seeker` (`seeker-*.spec.ts`, port 8767), each with its own fake-vendor server and database. The second has an https `E2E_BASE_URL`, because a job seeker's notes link a page only then.
 
-**Triggers:** push to `main`, every pull request, a weekly schedule (Monday 06:00 UTC, so a new advisory shows before deploy day) and `workflow_call` (the deploy workflow reuses it).
+**Triggers:** push to `main`, every pull request (also when a label is added or removed, so `full-tests` takes effect), a nightly schedule (03:00 UTC: the full suite and the advisory scan) and `workflow_call` (the deploy workflow reuses it).
 
-**Required checks:** configure branch protection on `main` to require all seven jobs. The repository's settings, not this file, decide that; confirm it there.
+**Required checks:** if branch protection is used, require the single job **CI result**; per-shard jobs may be skipped or change in number. The repository's settings, not this file, decide that; confirm it there.
 
 ## Deploy (`.github/workflows/deploy.yml`)
 
