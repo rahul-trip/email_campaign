@@ -154,20 +154,20 @@ GOLDEN: dict[str, str] = {
     "brief.UNTRUSTED_RULE": ("a4f8885365b22dcfebc86b171d555296e2a06f174aa7b4d89744d6132aa57e8f"),
     "brief.user_prompt": ("9c4c7d40e09ef9fb0aa3b3843d7131d029e49e6d9bdc55d18a14cb235d2b9edf"),
     "copy.CRITIC_SYSTEM_PROMPT": (
-        "ceaaba47c88c8eba0a485f32745c2229c675fca1cb551234a14e3ce7fe7dd8c1"
+        "5e8c28d76d1ff4661f951743f91646416d03331aada1f86b9950256ff798506a"
     ),
     "copy.REVISE_SYSTEM_PROMPT": (
-        "5475d1e7cec7fea0d8c3c6ac235d44383981988622ffdede09398c2c1e55b71b"
+        "5862bac32482c59a67649e2182c2a959a4ccd44f732fb825d48b0714006a59ec"
     ),
     "copy.STYLE_EXAMPLES_NOTE": (
         "7d880b1865e24f6567511c521a176fd810f760d6162ad690e6b82630d297bd7a"
     ),
     "copy.UNTRUSTED_RULE": ("a4f8885365b22dcfebc86b171d555296e2a06f174aa7b4d89744d6132aa57e8f"),
     "copy.actor_system_prompt(120,200)": (
-        "43cf78d11e8b6ed491303dfe1b731a8e607d369a863b77ac7954f41bff918945"
+        "1089c4f8fa950a9751fe0e2ea70545520ad7cf8389cf9009bf35041b4edddcac"
     ),
     "copy.actor_system_prompt(50,125)": (
-        "6a72a4e6eea94e60d840c83cfe89331139c09c374f679acf5ff1d9e4322c85e3"
+        "d7e12470246dc3529491a7c920c6da56ec3d2c2e987ec610693b9e6a56371afc"
     ),
     "copy.build_actor_user_prompt": (
         "8671e639b2c0e616f8b1eb2581be2325ae3060cbf6933164b0e1256d33d2414b"
@@ -204,7 +204,7 @@ GOLDEN: dict[str, str] = {
         "47f125bb479cd30a049a7bd17e6f81abaa40bbaac1a2399e3dc8ff1ed1b44a91"
     ),
     "linkedin.LINKEDIN_SYSTEM_PROMPT": (
-        "f2adcbbdbd95eed3b2c3dbd5a86231ba6a39f97e192b152feacff75771909b58"
+        "58df984eef61a07a3cdfcd314c22558f7ff7d7de6ccd3952d92079e88a129f81"
     ),
     "linkedin.UNTRUSTED_RULE": ("a4f8885365b22dcfebc86b171d555296e2a06f174aa7b4d89744d6132aa57e8f"),
     "linkedin.build_linkedin_user_prompt": (

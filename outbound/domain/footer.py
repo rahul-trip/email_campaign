@@ -28,16 +28,55 @@ _SENDER_KEYS = {
 }
 
 
-OPT_OUT = "If this is not relevant to you, reply and I will not write again."
+# The line between an email and its trailer. The delimiter is "-- " (RFC 3676, with the trailing
+# space) on its own line: mail clients fold what follows it, which is what a legal footer
+# wants. Drafts saved before this layout use "--" without the space, so both are read.
+FOOTER_MARK = "\n\n-- \n"
+_FOOTER_SPLIT = re.compile(r"\n\n--[ ]?\n")
+
+
+def split_footer(email: str) -> tuple[str, str, str]:
+    """``(main, mark, footer)``: the email before its delimiter, the delimiter as written, and
+    the footer after it. With no delimiter the mark and footer are empty."""
+    found = _FOOTER_SPLIT.search(email)
+    if found is None:
+        return email, "", ""
+    return email[: found.start()], found.group(0), email[found.end() :]
+
+
+SIGN_OFF = "Best,"
+OPT_OUT = "If this isn't relevant, reply 'no' and I won't email again."
 # A person writing to an employer has no company name, legal entity or postal address to print.
-JOB_SEEKER_OPT_OUT = "If this is not relevant, reply and I will not write again."
+JOB_SEEKER_OPT_OUT = OPT_OUT
+
+
+def signature_block(sender: Mapping[str, Any], kind: WorkspaceKind = WorkspaceKind.SELLER) -> str:
+    """The sign-off and at most four signature lines: name, title, company, and one contact line
+    when the profile gives one. A job seeker signs with a name and a title, if they have one."""
+
+    def value(key: str) -> str:
+        return " ".join(str(sender.get(key) or "").split())
+
+    lines = [value("signature_name")]
+    title = value("signature_title")
+    if title:
+        lines.append(title)
+    if kind is WorkspaceKind.SELLER:
+        company = value("company_name")
+        if company and company.lower() not in title.lower():
+            lines.append(company)
+        contact = value("contact_info")
+        if contact:
+            lines.append(contact)
+    shown = [line for line in lines if line][:4]
+    return "\n".join([SIGN_OFF, *shown])
 
 
 def default_footer(sender: Mapping[str, Any], kind: WorkspaceKind = WorkspaceKind.SELLER) -> str:
-    """The footer when the country has none of its own (country rules off, or skipped): who is
-    writing, where if the profile says, and a plain way out. Never fails: the legal name falls
-    back to the company name and the postal address is optional (decision 49, 2026-12-03).
-    A job seeker's is only the way out."""
+    """The footer when the country has none of its own (country rules off, or skipped): a plain
+    way out, then who is writing and where if the profile says, and the privacy page when it has
+    one. Never fails: the legal name falls back to the company name and the postal address is
+    optional (decision 49, 2026-12-03). A job seeker's is only the way out."""
     if kind is WorkspaceKind.JOB_SEEKER:
         return JOB_SEEKER_OPT_OUT
 
@@ -46,8 +85,11 @@ def default_footer(sender: Mapping[str, Any], kind: WorkspaceKind = WorkspaceKin
 
     who = value("legal_name") or value("company_name")
     where = value("postal_address")
-    named = ", ".join(part for part in (who, where) if part)
-    return f"{named}. {OPT_OUT}" if named else OPT_OUT
+    identity = ", ".join(part for part in (who, where) if part)
+    privacy = value("privacy_url")
+    if privacy:
+        identity = f"{identity} \u00b7 Privacy: {privacy}" if identity else f"Privacy: {privacy}"
+    return f"{OPT_OUT}\n{identity}" if identity else OPT_OUT
 
 
 class MissingProfileField(ValueError):

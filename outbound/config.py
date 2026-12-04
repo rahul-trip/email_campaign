@@ -121,7 +121,10 @@ class Settings(BaseSettings):
     # --- people and their email (Phase 6b) ---
     app_base_url: str = "http://127.0.0.1:8000"  # links in invitations and resets start with it
     # Where a public page's "Report this page" link writes to. Blank (or not an address): no link.
+    # Also the Reply-To and "Help" line of the platform's own emails; blank: neither is shown.
     support_email: str = ""
+    # The company line in those emails' footer (legal name and postal address); blank: "Outbound".
+    company_address: str = ""
     superadmin_enabled: bool = True  # alpha only: a superadmin may read any workspace
     terms_version: str = "2026-10"  # the Terms a person accepts when they set a password
     # The built web app `outbound serve` hands out: web3, or web2 (the old one, unused).

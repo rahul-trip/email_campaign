@@ -331,7 +331,7 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
   const [acknowledged, setAcknowledged] = useState(false);
   const [flagRead, setFlagRead] = useState(false);
   const edited = text !== item.message.generated_body;
-  const hasFooter = item.message.generated_body.includes("\n\n--\n"); // the server's mark (stages/copy/graph.py)
+  const hasFooter = /\n\n-- ?\n/.test(item.message.generated_body); // the footer mark (domain/footer.py::split_footer)
   const page = pageOf(item, text);
   // A job seeker sees the page before approving makes it public: beside the note, or under its tab.
   const wide = useSideBySide();
@@ -653,7 +653,7 @@ function Context({ item, detail, lint }: { item: Item; detail?: Schemas["ReviewD
   const seeker = useKind() === "job_seeker";
   const company = item.company;
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
-  const checks = checksFor(Number(settings.data?.email_min_words ?? 120), Number(settings.data?.email_max_words ?? 200));
+  const checks = checksFor(Number(settings.data?.email_min_words ?? 50), Number(settings.data?.email_max_words ?? (seeker ? 125 : 90)));
   const failing = new Set((lint.issues ?? []).map((i) => i.rule));
   const research = (company.research ?? {}) as Record<string, unknown>;
   const hooks = (research.hooks as string[] | undefined) ?? [];

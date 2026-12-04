@@ -10,45 +10,56 @@ Admin console → **Customers** → the customer → **Overview** tab → **Gett
 shows, as counts only: setup steps done (x of y), the first run (when, and how it went),
 companies found, leads, emails waiting in Emails ready, emails approved, when they were last
 active and the AI credits they have left. **Suggested next message** picks the message for the
-day (you can pick another); **Copy message** fills in the counts and the link to their workspace
-and copies it. Read it before you send it, and add their first name yourself if you like: the
-console never puts a person's name in a message.
-
-The card fills these placeholders:
-
-| Placeholder | What it is |
-|---|---|
-| `{app_link}` | Their workspace: `https://<the app>/w/<workspace slug>` |
-| `{companies}` | Companies discovery found for them, kept or not |
-| `{leads}` | Their leads |
-| `{in_review}` | Emails written and waiting for them in **Emails ready** |
-| `{approved}` | Emails they have approved |
+day (you can pick another); **Copy message** fills in the names and counts and copies it. Read it
+before you send it. The wording lives in `web3/src/admin/whatsapp.ts`; this page mirrors it.
 
 Which message the card suggests: **Day 0** on the day the workspace was made, **Day 1** on days
-1 and 2, **Day 3** on days 3 and 4, and **Day 5** from the fifth day on.
+1 and 2, **Day 3** on days 3 and 4, and **Day 5** from the fifth day on. If they replied earlier,
+answer them instead of sending the next message.
 
-## Messages
+## How every message is written
 
-Keep them short and plain. Say only what the numbers say; do not promise results.
+The rules come from the [message standard](technical/guides/message-standard.md) (WhatsApp section):
 
-**Day 0: welcome and first companies found**
+- Three short paragraphs separated by a blank line: the greeting, what happened, one question.
+- The greeting names both people: "Hi {first}, it's {staff} from Outbound." (the customer's admin's
+  first name and yours; "Hi, it's {staff} from Outbound." when their name is unknown, "Hi {first},
+  it's the Outbound team." when your account has no name).
+- 60 words at most, one question, *bold* at most once (a screen's name), no emoji, links, files,
+  semicolons or exclamation marks. Counts are digits; a count of zero is never said: the sentence
+  says what has happened instead.
+- Weekdays 09:00 to 18:00 in the customer's time zone, and only to customers who agreed. Move to
+  email or a call for anything that needs a record, a complaint, or more than 100 words.
 
-> Hi, welcome to Outbound! Your workspace is ready: {app_link}. So far we have found {companies} companies that may fit and made {leads} leads. I will check in tomorrow with how it is going.
+## Messages for a seller
 
-**Day 1: progress and the best leads**
+Braces are filled in by the card. Each day has variants; the card picks the first that fits.
 
-> Hi, a quick update from Outbound: {leads} leads so far, and {in_review} emails are waiting for you in Emails ready. Today shows the best ones first: {app_link}
+**Day 0: welcome**
+> Your workspace is ready. It has found {companies} companies that may fit, and you have {leads} leads so far.
+>
+> Does your campaign describe the kind of companies you want to reach?
 
-**Day 3: one tip** (the card's text is the first recipe below; send another recipe instead when it
-fits them better)
+(No companies yet: "Your workspace is ready. The first search for companies hasn't run yet." or "…ran but hasn't found companies that fit yet.")
 
-> Hi, one tip for Outbound: approve your first five emails in Emails ready ({app_link}/review). Each one you approve is saved as a draft in your mailbox, and you send it yourself. {approved} approved so far.
+**Day 1: progress**
+> A quick update: you have {leads} leads, and {in_review} emails are waiting for you in *Emails ready*.
+>
+> Do the first ones read like something you'd send?
 
-**Day 5: no reply yet, offer a call**
+(No emails yet: "…new emails will show up in *Emails ready* as they're written." and "Are these the kind of companies you hoped for?"; nothing yet: "Would it help if I looked over your campaign with you?")
 
-> Hi, how is Outbound going for you? {approved} emails approved and {in_review} waiting so far. Would a 15-minute call help? Tell me a time that suits you and I will walk you through it.
+**Day 3: one tip**
+> One tip: approve your first five emails in *Emails ready*. Each one you approve is saved as a draft in your mailbox, and you send it yourself.
+>
+> Would it help if I went through the first one with you?
 
-If they replied earlier, answer them instead of sending the next message.
+(Some approved: "You've approved {approved} emails so far. Each one is saved as a draft in your mailbox, and you send it yourself." and "Have the drafts shown up in your mailbox?")
+
+**Day 5: offer a call**
+> A quick check-in on how Outbound is going. You've approved {approved} emails, and {in_review} more are waiting in *Emails ready*.
+>
+> Would a 15-minute call help? I can do any time that suits you.
 
 ## Messages for a job seeker
 
@@ -57,36 +68,46 @@ shows their **Next step** in the setup and how many of their **Pages** are **liv
 **Notes ready**, **Companies** and **Job search** where a seller sees Emails ready, Leads and
 Campaigns.
 
-**Day 0: welcome and where to start**
+**Day 0: where to start**
+> Your workspace is ready. The best start is to add two of these: your résumé, website, LinkedIn or GitHub. Then check your profile and set what you want under *Job search*.
+>
+> Which two would be easiest for you to add?
 
-> Hi, welcome to Outbound! Your workspace is ready: {app_link}. Start with two of these: résumé, website, LinkedIn, GitHub. Then check your profile and say what you want under Job search. I will check in tomorrow with how it is going.
+(Setup done: "Your workspace is ready and your setup is done, with {leads} companies picked so far." and "Does your job search describe the roles you want?")
 
 **Day 1: progress**
-
-> Hi, a quick update from Outbound. Companies so far: {leads}; notes waiting for you in Notes ready: {in_review}. Today shows what to do next: {app_link}
+> A quick update: you have {leads} companies, and {in_review} notes are waiting for you in *Notes ready*.
+>
+> Do the first ones sound like you?
 
 **Day 3: one tip**
+> One tip: read your first notes in *Notes ready*, each with its page beside it. Approving a note saves it as a draft in your mailbox and makes its page public. You send the note yourself.
+>
+> Would it help if I went through the first one with you?
 
-> Hi, one tip for Outbound: read your first notes in Notes ready ({app_link}/review), each with its page beside it. Approving a note saves it as a draft in your mailbox and makes its page public; you send the note yourself. {approved} approved so far.
+(Some approved: "You've approved {approved} notes so far, and {pages_live} pages are live. Each note is saved as a draft in your mailbox, and you send it yourself." and "Have the drafts shown up in your mailbox?")
 
-**Day 5: no reply yet, offer a call**
+**Day 5: offer a call**
+> A quick check-in on how your job search is going. You've approved {approved} notes, and {in_review} more are waiting in *Notes ready*.
+>
+> Would a 15-minute call help? I can do any time that suits you.
 
-> Hi, how is your job search going with Outbound? Notes approved so far: {approved}; waiting for you: {in_review}. Would a 15-minute call help? Tell me a time that suits you and I will walk you through it.
+Every message starts with the greeting line above it.
 
 ## Recipes for the Day 3 tip
 
 For sellers. Pick one. Each names the screen as the app names it.
 
-1. **Approve your first five emails.** Open **Emails ready** (`{app_link}/review`), read each
+1. **Approve your first five emails.** Open **Emails ready** (in the app), read each
    email, edit it if you like and approve it. An approved email is saved as a draft in your
    connected mailbox; you send it from there.
 2. **LinkedIn ready.** For some leads the app writes a LinkedIn message as well as, or instead
-   of, an email. Open **LinkedIn ready** (`{app_link}/linkedin`), copy a message, send it on
+   of, an email. Open **LinkedIn ready** (in the app), copy a message, send it on
    LinkedIn yourself and press **Mark sent on LinkedIn**.
 3. **"What needs me today?" from a chat app.** Workspace admins can connect Claude or ChatGPT to
    Outbound (account menu → **Connect a chat app**, or the guide at `/help/chat-apps`) and ask
    "what needs me today?". Only workspace admins can connect; approving and sending stay in the
    web app.
-4. **Tune who we look for.** Open **Campaigns** (`{app_link}/campaigns`) and edit **Who we look
+4. **Tune who we look for.** Open **Campaigns** (in the app) and edit **Who we look
    for**: the must-haves, signs they may buy now and rule-outs that decide which companies become leads.
    Better words there mean better leads on the next discovery.

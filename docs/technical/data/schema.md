@@ -838,7 +838,7 @@ A message may be drafted or sent only when **all** of the following hold:
 
 ## 7. Value conventions the code relies on
 
-Migrations 0006–0009 (Phase 6a) are described above: the run heartbeat and lock, tenant-bound foreign keys, workspace slug and status, and row-level security. Phases 2 and 3 added no tables or columns; migration 0002 (Phase 3b) only changed uniqueness rules, listed in section 3, migration 0003 added `unconfirmed` to `contacts.status`, migration 0004 added `companies.policy_skip_from`, and migration 0005 added `contact_emails.verification_skipped`. The workspace settings `country_policy_enabled` and `footer_enabled` (both default true) live in `workspaces.settings`. They did fix how some columns are used; these conventions are part of the schema contract.
+Migrations 0006–0009 (Phase 6a) are described above: the run heartbeat and lock, tenant-bound foreign keys, workspace slug and status, and row-level security. Phases 2 and 3 added no tables or columns; migration 0002 (Phase 3b) only changed uniqueness rules, listed in section 3, migration 0003 added `unconfirmed` to `contacts.status`, migration 0004 added `companies.policy_skip_from`, and migration 0005 added `contact_emails.verification_skipped`. The workspace settings `country_policy_enabled` and `footer_enabled` (both default true) live in `workspaces.settings`. A seller's `email_min_words` and `email_max_words` default to 50 and 90 (job seekers 50 and 125); migration 0050 moved sellers still on the old 120 and 200 to them (data only). They did fix how some columns are used; these conventions are part of the schema contract.
 
 | Column | Convention |
 |---|---|

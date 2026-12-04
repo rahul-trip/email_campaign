@@ -381,7 +381,7 @@ def copy_input(kind: WorkspaceKind, **more: Any) -> CopyInput:
         "company_name": "Acme",
         "research": RESEARCH,
         "footer": JOB_SEEKER_OPT_OUT if seeker else OPT_OUT,
-        "rules": LintRules.with_length(50 if seeker else 120, 125 if seeker else 200, kind),
+        "rules": LintRules.with_length(50, 125 if seeker else 90, kind),
         "kind": kind,
     }
     values.update(more)
@@ -405,7 +405,7 @@ def test_the_seeker_writer_is_told_its_length_and_the_seller_writer_its_own() ->
     assert "50 to 125 words" in llm.of("actor")[0].system
     llm = KindLlm()
     run_copy(llm, copy_input(SELLER))
-    assert "120 to 200 words" in llm.of("actor")[0].system
+    assert "50 to 90 words" in llm.of("actor")[0].system
 
 
 @pytest.mark.parametrize(("kind", "label"), KINDS)
@@ -595,9 +595,10 @@ def test_a_seekers_note_has_exactly_one_question_mark(questions: int, flagged: b
     assert ("call_to_action" in rules_of(report)) is flagged
 
 
-def test_a_sellers_question_marks_stay_one_or_two() -> None:
-    assert LintRules.with_length(120, 200).questions == (1, 2)
-    assert LintRules.with_length(120, 200, SELLER).questions == (1, 2)
+def test_a_sellers_question_marks_are_exactly_one() -> None:
+    # One ask for everyone since the message standard (§7.1 S5); two question marks fail.
+    assert LintRules.with_length(50, 90).questions == (1, 1)
+    assert LintRules.with_length(50, 90, SELLER).questions == (1, 1)
     assert LintRules.with_length(60, 100, SEEKER).questions == (1, 1)
 
 
@@ -627,19 +628,19 @@ def test_the_seeker_footer_is_exactly_the_opt_out_line_whatever_the_profile_hold
             "postal_address": "12 MG Road, Bengaluru"}  # fmt: skip
     assert default_footer(rich, SEEKER) == JOB_SEEKER_OPT_OUT
     assert default_footer({}, SEEKER) == JOB_SEEKER_OPT_OUT
-    assert JOB_SEEKER_OPT_OUT == "If this is not relevant, reply and I will not write again."
+    assert JOB_SEEKER_OPT_OUT == "If this isn't relevant, reply 'no' and I won't email again."
 
 
 def test_the_seller_footer_is_unchanged_and_still_names_who_writes() -> None:
     rich = {"company_name": "Quantra", "legal_name": "Quantra Ltd", "postal_address": "1 High St"}
-    assert default_footer(rich) == f"Quantra Ltd, 1 High St. {OPT_OUT}"
+    assert default_footer(rich) == f"{OPT_OUT}\nQuantra Ltd, 1 High St"
     assert default_footer(rich, SELLER) == default_footer(rich)
     assert default_footer({}) == OPT_OUT
 
 
 def test_a_seeker_email_is_assembled_with_no_company_in_it_when_the_footer_is_the_opt_out() -> None:
     body = assemble_email(copy_input(SEEKER), SimpleNamespace(**SEEKER_DRAFT))  # type: ignore[arg-type]
-    assert body.endswith(f"\n\n--\n{JOB_SEEKER_OPT_OUT}")
+    assert body.endswith(f"\n\n-- \n{JOB_SEEKER_OPT_OUT}")
     for private in ("Rao Software", "MG Road"):
         assert private not in body
     assert body.rstrip().splitlines()[-4] == "Jo Rao"  # a name, with no title line after it
@@ -907,35 +908,41 @@ def words(n: int) -> str:
     return " ".join(["thing"] * n)
 
 
+def message_of(n: int) -> str:
+    """A message of ``n`` words that breaks no other LinkedIn rule: the first name, two
+    paragraphs, one question."""
+    return f"Jane, {words(n - 7)}.\n\nAre you hiring for this work?"
+
+
 @pytest.mark.parametrize(
     ("chars", "clean"), [(199, True), (200, True), (201, False)], ids=["199", "200", "201"]
 )
 def test_a_seekers_connection_note_is_at_most_200_characters(chars: int, clean: bool) -> None:
     note = "x" * chars
-    out = write(KindLlm(linkedin_replies(note, words(80))))
+    out = write(KindLlm(linkedin_replies(note, message_of(60))))
     assert (not any("characters" in i for i in out.issues)) is clean
 
 
-@pytest.mark.parametrize(("count", "clean"), [(59, False), (60, True), (100, True), (101, False)])
-def test_a_seekers_message_is_60_to_100_words(count: int, clean: bool) -> None:
-    out = write(KindLlm(linkedin_replies("Hello Jane", words(count))))
+@pytest.mark.parametrize(("count", "clean"), [(39, False), (40, True), (90, True), (91, False)])
+def test_a_seekers_message_is_40_to_90_words(count: int, clean: bool) -> None:
+    out = write(KindLlm(linkedin_replies("Jane, hello", message_of(count))))
     assert (not any("words" in i for i in out.issues)) is clean
 
 
 def test_a_note_that_is_too_long_is_written_again_once_with_the_problem_named() -> None:
     llm = KindLlm({"linkedin": queue(
-        {"drafts": [{"n": 1, "note": "x" * 250, "message": words(80)}]},
-        {"drafts": [{"n": 1, "note": "short note", "message": words(80)}]},
+        {"drafts": [{"n": 1, "note": "x" * 250, "message": message_of(60)}]},
+        {"drafts": [{"n": 1, "note": "Jane, short note", "message": message_of(60)}]},
     )})  # fmt: skip
     out = write(llm)
-    assert out.issues == () and out.note == "short note"
+    assert out.issues == () and out.note == "Jane, short note"
     calls = llm.of("linkedin")
     assert len(calls) == 2 and "characters" in calls[1].user
     assert all(c.kind == "seeker" for c in calls)
 
 
 def test_a_pair_that_stays_wrong_after_the_rewrite_keeps_its_issues_for_the_person() -> None:
-    out = write(KindLlm(linkedin_replies("x" * 250, words(80))))
+    out = write(KindLlm(linkedin_replies("x" * 250, message_of(60))))
     assert any("characters" in i for i in out.issues)
 
 

@@ -389,6 +389,8 @@ class OutgoingEmail(_Model):
     to: str
     subject: str
     text: str
+    html: str = ""  # the same message as HTML; blank sends the text alone
+    reply_to: str = ""  # a monitored address, when one is set up
 
 
 class TransactionalEmail(Protocol):

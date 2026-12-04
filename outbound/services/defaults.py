@@ -65,8 +65,8 @@ def _seller_settings() -> dict[str, Any]:
         "timezone": "UTC",
         "country_policy_enabled": True,
         "footer_enabled": True,
-        "email_min_words": 120,  # the first email's length, set under Settings → Limits
-        "email_max_words": 200,
+        "email_min_words": 50,  # the first email's length, set under Settings → Limits
+        "email_max_words": 90,  # standard §2.2; a workspace that saved its own keeps it
         "auto_discovery": True,  # the worker searches for a campaign's customers once a day
         # Off: every email waits for a person. On: a cold lead's email (fit 75 or lower) is
         # approved, and saved as a draft, without one. Nothing is ever sent by the engine.

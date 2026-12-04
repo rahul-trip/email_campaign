@@ -14,6 +14,8 @@ it, and a draft the model could not judge is flagged too, never passed unchecked
 
 from __future__ import annotations
 
+import dataclasses
+import json
 import re
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
@@ -21,9 +23,16 @@ from typing import Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from outbound.domain.copy_lint import LintIssue, LintReport, LintRules, lint
+from outbound.domain.copy_lint import (
+    LintIssue,
+    LintReport,
+    LintRules,
+    lint,
+    unwrap,
+)
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import WorkspaceKind
+from outbound.domain.footer import FOOTER_MARK, signature_block, split_footer
 from outbound.domain.job_roles import role_issues, roles_for_note
 from outbound.domain.opener import borrowed_names, opening_sentence, retells, tells_own_news
 from outbound.domain.proof_page import (
@@ -54,7 +63,6 @@ from outbound.providers.ports import LlmClient
 
 MAX_REWRITES = 2
 GREETINGS = ("Hi", "Hello", "Dear")
-FOOTER_MARK = "\n\n--\n"
 
 
 @dataclass(frozen=True)
@@ -113,7 +121,7 @@ class Draft(BaseModel):
     @classmethod
     def _paragraphs(cls, value: str) -> str:
         """Single blank lines between paragraphs, and nothing before or after them."""
-        return re.sub(r"\n{3,}", "\n\n", value.replace("\r\n", "\n")).strip()
+        return unwrap(re.sub(r"\n{3,}", "\n\n", value.replace("\r\n", "\n")).strip())
 
 
 class _ClaimLine(BaseModel):
@@ -150,17 +158,14 @@ def greeting_for(sender: dict[str, Any]) -> str:
 
 
 def assemble_email(inp: CopyInput, draft: Draft) -> str:
-    """Greeting, the writer's paragraphs, sign-off, then the footer."""
-    sender = inp.sender
-    signature = "\n".join(
-        part
-        for part in (str(sender.get("signature_name", "")), str(sender.get("signature_title", "")))
-        if part
-    )
-    body = f"{greeting_for(sender)} {inp.first_name},\n\n{draft.body}\n\n{signature}"
+    """Greeting, the writer's paragraphs, sign-off and signature, then the footer after the
+    delimiter ("-- " on its own line), which keeps the legal text apart from the signature."""
+    body = f"{greeting_for(inp.sender)} {inp.first_name},\n\n{draft.body}"
     if inp.proof:  # its own line before the sign-off; removed again if no page gets written
-        body = put_link_line(body, inp.proof.url)
-    return f"{body}\n\n--\n{inp.footer}" if inp.footer else body
+        body = put_link_line(f"{body}\n\n{signature_block(inp.sender, inp.kind)}", inp.proof.url)
+    else:
+        body = f"{body}\n\n{signature_block(inp.sender, inp.kind)}"
+    return f"{body}{FOOTER_MARK}{inp.footer}" if inp.footer else body
 
 
 def news_sources(research: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -287,7 +292,7 @@ def opener_issues(draft: Draft, inp: CopyInput) -> list[LintIssue]:
 
 def opening_of_email(email: str) -> str:
     """The opening sentence of a whole email as stored (greeting first, footer last)."""
-    paragraphs = [p.strip() for p in email.split(FOOTER_MARK)[0].split("\n\n") if p.strip()]
+    paragraphs = [p.strip() for p in split_footer(email)[0].split("\n\n") if p.strip()]
     if paragraphs and paragraphs[0].rstrip().endswith(","):  # "Hi Jane,"
         paragraphs = paragraphs[1:]
     return opening_sentence("\n\n".join(paragraphs))
@@ -390,8 +395,24 @@ def _judge(llm: LlmClient, draft: Draft, inp: CopyInput) -> LintIssue | None:
     return LintIssue("grounded" if not verdict.grounded else "human", problem)
 
 
+def _known_text(inp: CopyInput) -> str:
+    """Everything the writer may take a number or a name from: the sender's profile, the research,
+    the answers and the notes about the lead."""
+    return json.dumps(
+        [inp.sender, inp.research, inp.answers, inp.notes, inp.company_name, inp.title],
+        default=str,
+        ensure_ascii=False,
+    )
+
+
 def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped-def]
     low, high = inp.rules.first_touch_words
+    known = _known_text(inp)
+    rules = dataclasses.replace(
+        inp.rules,
+        known_text=known,
+        extra_caps=inp.rules.extra_caps | frozenset(re.findall(r"\b[A-Z][A-Z0-9]{2,}\b", known)),
+    )
 
     def actor(state: CopyState) -> CopyState:
         previous = state.get("draft")
@@ -433,7 +454,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             step=0,
             footer=inp.footer,
             core=draft.body,
-            rules=inp.rules,
+            rules=rules,
         )
         extra = [*source_issues(draft, inp.research, inp.kind), *opener_issues(draft, inp)]
         if inp.kind is WorkspaceKind.JOB_SEEKER:
@@ -465,7 +486,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             after = checked(candidate, assemble_email(inp, candidate))
             if len(after.issues) < len(report.issues):
                 draft, body, report = candidate, assemble_email(inp, candidate), after
-        if report.flagged:
+        if report.issues:  # style issues steer the rewrite too, though they never block approval
             # The last attempt is judged by the model too, so a draft is never saved unchecked.
             if state.get("attempt", 0) > MAX_REWRITES:
                 judged = _judge(llm, draft, inp)
@@ -714,7 +735,7 @@ class _Revision(BaseModel):
     @field_validator("body")
     @classmethod
     def _tidy(cls, value: str) -> str:
-        return re.sub(r"\n{3,}", "\n\n", value.replace("\r\n", "\n")).strip()
+        return unwrap(re.sub(r"\n{3,}", "\n\n", value.replace("\r\n", "\n")).strip())
 
 
 @dataclass(frozen=True)
@@ -740,7 +761,7 @@ def revise_email(
     The operator's instructions win over the usual style rules, so the result is checked (and the
     report shown) but never rewritten again by the engine.
     """
-    main, mark, footer = email.partition(FOOTER_MARK)
+    main, mark, footer = split_footer(email)
     if keep_line:  # the page's address is code's: the model never sees it, and it comes back
         main = drop_link_line(main, keep_line).strip()
     seeker = kind is WorkspaceKind.JOB_SEEKER

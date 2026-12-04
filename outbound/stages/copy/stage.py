@@ -29,8 +29,8 @@ from outbound.stages.base import StageContext, StageFailure, StageResult
 from outbound.stages.copy.graph import CopyInput, CopyOutput, ProofSeed, run_copy
 from outbound.stages.policy import policy_decision_for
 
-DEFAULT_MIN_WORDS = 120
-DEFAULT_MAX_WORDS = 200
+DEFAULT_MIN_WORDS = 50  # standard §2.2: 50 to 90 words; saved workspace limits are kept
+DEFAULT_MAX_WORDS = 90
 SEEKER_MIN_WORDS = 50
 SEEKER_MAX_WORDS = 125
 

@@ -38,7 +38,11 @@ class SmtpEmail:
         message["From"] = self._sender
         message["To"] = email.to
         message["Subject"] = email.subject
+        if email.reply_to:
+            message["Reply-To"] = email.reply_to
         message.set_content(email.text)
+        if email.html:  # multipart/alternative: the text first, the HTML as the richer choice
+            message.add_alternative(email.html, subtype="html")
         try:
             if self._port == 465:
                 with smtplib.SMTP_SSL(

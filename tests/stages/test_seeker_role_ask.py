@@ -32,7 +32,7 @@ NO_ROLE = (
 
 
 def issues(body: str, rules: LintRules = RULES, step: int = 0) -> list[str]:
-    return [i.rule for i in lint(body=body, subject="queue work", step=step, rules=rules).issues]
+    return [i.rule for i in lint(body=body, subject="Queue work", step=step, rules=rules).issues]
 
 
 # ------------------------------------------------------------------ the lint

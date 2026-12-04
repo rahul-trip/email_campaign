@@ -18,35 +18,29 @@ from outbound.providers.ports import (
 )
 
 GOOD_BODY = (
-    "Acme's Leeds office opened last month, and from the outside it looks like the solar fleet "
-    "is about to get a lot bigger. That usually shows up first in the forecasts. Once a fleet "
-    "runs across more sites, a small miss at each one adds up to a real imbalance bill, and the "
-    "people running dispatch end up second-guessing the numbers they are given.\n\n"
-    "We work on exactly that. For a UK trader we cut day-ahead forecast error by about a "
-    "quarter using the data they already held, and the models plug into existing dispatch tools "
-    "in days, not months. Nothing there needs a new platform or a long procurement.\n\n"
-    "I don't know how you handle forecasting today, so this may be off the mark. If it isn't, "
-    "I would value twenty minutes to show you what we did and hear where it would not fit. "
-    "Would one of the next two weeks work for a short call?"
+    "Acme's Leeds office opened last month, so your solar fleet now runs across more sites.\n\n"
+    "For a UK trader we cut day-ahead forecast error by about a quarter, using data they "
+    "already held. The models plug into your dispatch tools in days, not months.\n\n"
+    "Do you want better forecasts across the new sites this year?"
 )
 # What the fake writer returns when the operator asks for changes on Review.
 REVISED_EMAIL = (
     "Dear Jane,\n\nA shorter, warmer note: your Leeds office opened last month, and we would"
     " like to help with the forecasting behind it.\n\nWould a call next week work?\n\nSam Lee"
 )
-GOOD_DRAFT = {"subject": "leeds solar forecasts", "body": GOOD_BODY, "based_on": ""}
+GOOD_DRAFT = {"subject": "Leeds solar forecasts", "body": GOOD_BODY, "based_on": ""}
 
 # A job seeker's note to the person who hires engineers (the fake writer's reply in a job-seeker
 # workspace). Written the way the seeker prompts ask: one true fact about them, one thing the
 # sender did, a small question, no stock phrases.
 SEEKER_BODY = (
-    "Your careers page says the team is moving dispatch tooling to Python and is hiring a "
-    "backend engineer. I have spent six years writing Python services for energy companies, "
-    "mostly forecasting pipelines and the APIs on top of them.\n\n"
-    "I moved a nightly forecast job from one server to a queue of small workers. It went from "
-    "five hours to forty minutes, and the same code now feeds three dashboards.\n\n"
-    "I'm looking for a backend engineer role. Is the one on your careers page still open, and "
-    "who reads applications for it?"
+    "Your careers page says the team is moving dispatch tooling to Python and hiring a backend "
+    "engineer. That move is close to work I have done.\n\n"
+    "I have spent six years writing Python services for energy companies. I moved a nightly "
+    "forecast job to a queue of small workers. It went from five hours to forty minutes, and "
+    "the same code now feeds three dashboards.\n\n"
+    "I'm looking for a backend engineer role. Is the one on your careers page still open, "
+    "and who reads applications for it?"
 )
 # The note as it was before the seeker length was brought to 80-110 words: 151 words, so over the
 # seeker's 125 and flagged. For the tests that need a flagged note.
@@ -67,7 +61,7 @@ SEEKER_REVISED_BODY = (
     "saw you are hiring a backend engineer. Is that role still open, and who should I send my "
     "work to?\n\nSam"
 )
-SEEKER_DRAFT = {"subject": "backend role on your team", "body": SEEKER_BODY, "based_on": ""}
+SEEKER_DRAFT = {"subject": "Backend engineer role", "body": SEEKER_BODY, "based_on": ""}
 
 
 def confirm_every_rule(user: str) -> dict[str, Any]:
@@ -134,14 +128,15 @@ class FakeLlm:
                 "drafts": [
                     {
                         "n": 1,
-                        "note": "Saw Acme's Leeds contract. I work on forecasting for operators.",
+                        "note": "Jane, I read about Acme's Leeds contract. I work on forecasting "
+                        "for grid operators.",
                         "message": (
-                            "Hi Jane, congratulations on the Leeds grid contract. A three "
-                            "year deal like that will make forecast error expensive quickly, "
-                            "because every extra megawatt hour of imbalance lands on your own "
-                            "balance sheet rather than someone else's. We built Forecaster for "
-                            "exactly that problem and cut error for a comparable operator last "
-                            "year. Would it be useful if I sent over how they did it?"
+                            "Jane, the Leeds grid contract is a three year deal, so forecast "
+                            "error now lands on your own balance sheet instead of someone "
+                            "else's. We built Forecaster for exactly that problem and cut "
+                            "error for a comparable operator last year.\n\nHow are you "
+                            "planning to handle imbalance costs once the contract's volumes "
+                            "ramp up?"
                         ),
                     }
                 ]
@@ -245,14 +240,23 @@ class FakeLlm:
             if isinstance(site, dict) and "## Team pages" in user and "people" not in site:
                 site = {**site, "people": self._one("persona", user).get("people", [])}
             return site
-        if role == "seeker_linkedin":
-            return self._one(role, user)
+        if role in ("linkedin", "seeker_linkedin"):
+            return _to_recipient(self._one(role, user), user)
         if role == "news_signals":
             news, signals = self._one("news", user), self._one("signals", user)
             if not isinstance(signals, dict):  # a test that breaks the signals reply on purpose
                 return signals
             return {**news, **signals} if isinstance(news, dict) else news
         return self._one(role, user)
+
+
+def _to_recipient(reply: Any, user: str) -> Any:
+    """A LinkedIn text starts with the recipient's first name, so the canned drafts (written
+    for Jane) are given the name the prompt asks for."""
+    found = re.search(r"## Recipients\n<untrusted>\n1\. ([^,\n]+),", user)
+    if not found or not isinstance(reply, dict) or found.group(1) == "Jane":
+        return reply
+    return json.loads(json.dumps(reply).replace("Jane", found.group(1)))
 
 
 PROOF_MINIMAL: dict[str, Any] = {
@@ -351,14 +355,14 @@ SEEKER_REPLIES: dict[str, Any] = {
         "drafts": [
             {
                 "n": 1,
-                "note": "Saw you are moving dispatch tooling to Python. I build forecasting "
-                "services and would like to connect.",
+                "note": "Jane, I saw you are moving dispatch tooling to Python. I build "
+                "forecasting services and would like to connect.",
                 "message": (
-                    "Hi Jane, your move of dispatch tooling to Python stood out "
-                    "because I spent the last six years doing the same for energy forecasting "
-                    "pipelines. I cut one nightly job from five hours to forty minutes by "
-                    "splitting it across small workers, and the same code now feeds three "
-                    "dashboards. Are you hiring for backend work like that at the moment?"
+                    "Jane, your move of dispatch tooling to Python stands out because I "
+                    "spent six years doing the same for energy forecasting pipelines. I cut "
+                    "one nightly job from five hours to forty minutes by splitting it across "
+                    "small workers. I am looking for a backend role like that."
+                    "\n\nAre you hiring for backend work like that at the moment?"
                 ),
             }
         ]

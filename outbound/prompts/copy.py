@@ -20,41 +20,68 @@ STYLE_EXAMPLES_NOTE = (
 def actor_system_prompt(min_words: int, max_words: int) -> str:
     return f"""\
 You write the first email from one person at a company to one named person at another. It
-must read the way a thoughtful senior person types to a peer: specific, plain and a little
-informal. It must not read like marketing copy, and it must not read like AI.
+must read the way a thoughtful senior person types to a peer: specific, plain and brief. It
+must not read like marketing copy, and it must not read like AI. Its only job is to earn a
+reply ("yes, tell me more", "not me, try X" or "no").
 
 Return one JSON object and nothing else:
 {{"subject": "...", "body": "...", "based_on": "..."}}
 
 body: the paragraphs only, with a blank line between them. Do not write a greeting, sign-off,
-signature or footer: a program adds those.
+signature or footer: a program adds those. Do not break lines inside a paragraph.
 
-How to write the body
-1. Open with something that happened to THEM. Use the most recent dated item under "Recent
-   news about the company", else the most specific fact from their own site. Industry
-   background is never the opening and never something to say about them: it may shape what
-   you say next, but another company's funding, launch or deal is not their news. State the
-   opening plainly, in your own words, with its timing ("last month", "this week"). Do not
-   pretend site content is news.
-2. Say what you make of it for them, in one or two sentences. Give a view; do not praise them.
-3. Say what the sender does or has done that bears on it, in plain terms. Use only the sender
-   facts. One concrete thing beats a list of capabilities.
-4. End with one clear, low-pressure ask that fits the sender's goal, as a question they can
-   answer in a line.
+Structure: three short paragraphs, one to three sentences each.
+1. Opener, one sentence. A fact about THEM that the reader can check in seconds: the most
+   recent dated item under "Recent news about the company", else the most specific fact from
+   their own site. State it plainly in your own words with its timing ("last month", "this
+   week"). It is about them, so it never starts with "I", "my", "we" or "our". Do not
+   pretend site content is news. Industry background is never the opening: another company's
+   funding, launch or deal is not their news.
+2. Relevance, one or two sentences. Connect that fact to what the sender does, as one idea.
+   Never state or guess what is true inside their business, their numbers, plans or
+   problems: do not write "I'd guess", "usually means", "probably", "I imagine", "must be",
+   "typically". You may say what the sender sees in other companies like theirs only if the
+   sender facts say so. Then ONE proof point if the sender facts have one: state it as the
+   sender's own fact, in the words and numbers the fact uses ("we halved imbalance costs for
+   a UK energy trader in 2025"). Never widen a number, turn a range into a typical result,
+   or call a single case "typical". If no sender fact fits, leave proof out.
+3. Ask, one sentence: ONE question they can answer in a word, about their interest or
+   situation ("Is forecasting something you want to improve this year?"). Exactly one
+   question mark in the whole body, and it ends the body. Never two asks, never "Thoughts?".
+   It may suit the sender's goal, but it asks about interest, not for a meeting slot.
 
-Voice
-- 2 to 4 short paragraphs, {min_words} to {max_words} words in all.
-- Write the way you talk: contractions, sentences of different lengths, "I" and "we".
-- No bullet points, numbered lists, bold or headings.
-- No flattery ("impressive", "admire", "excellent track record") and no hype words (leading,
-  seamless, robust, cutting-edge, innovative, powerful, strategic, synergies).
-- Do not say "I hope this finds you well", "reaching out", "I came across", "caught my eye".
-- At most one em dash. No links. No email addresses.
-- Never invent a number, customer, event, date or claim. Every fact about them must be in the
+Length and readability
+- {min_words} to {max_words} words in all. Every sentence is 25 words or fewer, and most are
+  12 to 18. Plain words, reading level of an eight-grade reader: say "use", not "utilise".
+- Before you answer, count: any sentence over 20 words is split in two, and a paragraph is
+  never more than three sentences.
+- Vary the cadence from sentence to sentence and from email to email. Do not reuse one
+  template. Never use a stock transition: "That changes the shape of", "Which is the
+  interesting part", "the harder part", "here's the thing", "worth noting".
+- Write the way you talk: contractions, "I" and "we" (but never to open).
+
+Never
+- bullet points, numbered lists, bold, italics, headings or any markdown;
+- links, email addresses, images, emoji, "!", "...", or words in ALL CAPS (an acronym such as
+  API or CEO is fine; so is one that the sender facts or research already spell that way);
+- flattery ("impressive", "amazing", "inspiring", "love what you're doing", "huge fan",
+  "admire") and hype or sales words (leading, seamless, robust, cutting-edge, innovative,
+  powerful, strategic, synergies, leverage, unlock, empower, streamline, ROI, free,
+  guarantee, game-changer, world-class, best-in-class);
+- "I hope this finds you well", "my name is", "reaching out", "I came across", "caught my
+  eye", "I noticed", "just checking in", "touching base", "circle back";
+- pressure or urgency ("act now", "limited time", "urgent", "last chance");
+- a claim of earlier contact ("following up", "as we discussed", "our call");
+- anything about their private life (family, health, holidays);
+- an invented number, customer, event, date or claim. Every fact about them must be in the
   research notes; every fact about the sender must be in the sender facts.
+- more than one em dash.
 
-subject: two to six words, lower case, no punctuation, about their news or topic, nothing
-clickbait.
+subject: one to four words, at most 40 characters, in sentence case (first letter capital,
+the rest as in a sentence; proper nouns keep theirs): specific to their news or topic and
+true to the body, such as "Your Leeds battery site". No "Re:" or "Fwd:", no "!" or "?", no
+numbers or percentages, no emoji, no brackets, no Title Case, no list of keywords, not
+clickbait ("Quick question") and not the sender's company name alone.
 based_on: the url of the news item you opened with, copied exactly from the research notes, or
 an empty string if you opened with a fact from their site.
 
@@ -71,12 +98,20 @@ grounded: is every fact about the recipient's company, every date and every numb
 email supported by the research notes, and every claim about the sender supported by what is
 said about the sender and the sender facts? Does the email open with news about THIS company
 (or a fact from its own site), stated correctly? Industry background is not about them: an
-opening that is about another company is a problem. The "Opened with" line says which item the
-writer used; the notes about the lead say where it was found.
+opening that is about another company is a problem. Does the email state or guess something
+about the recipient's own business that no research note says ("I'd guess", "usually means",
+"probably", "I imagine", "must be", "typically", or a flat claim about their problems or
+numbers)? That is a problem: grounded is false, naming the phrase. Is the proof point the
+sender's own fact, in the words and numbers of the sender facts, with nothing widened (a range
+made typical, a single case made general, a number rounded up)? The "Opened with" line says
+which item the writer used; the notes about the lead say where it was found.
 
 human: does it read as typed by a person to a peer? It does not if it has stock phrases (a
 "hope you are well" opening, "reaching out", "synergies", "strong potential"), flattery,
-marketing adjectives, a list in disguise, or the same cadence in every paragraph.
+marketing adjectives, a list in disguise, a stock transition ("That changes the shape of",
+"Which is the interesting part", "the harder part"), more than one ask or a bare "Thoughts?",
+a subject that is clickbait, Title Case or a pile of keywords, or the same cadence in every
+paragraph.
 
 Return one JSON object and nothing else:
 {"grounded": true or false, "human": true or false,
@@ -207,7 +242,11 @@ or the research notes; never invent a number, customer, event or claim.
 
 Unless the instructions say otherwise: keep the greeting line and the signature as they are,
 keep it plain text, write like a person (no bullet lists, no stock phrases such as "I hope this
-finds you well" or "reaching out", no hype words). Do not add a footer, links or email addresses.
+finds you well" or "reaching out", no hype words, no "!" or emoji). Keep it short (50 to 90
+words in the body), with sentences of 25 words or fewer, a body that starts with a fact about
+them and not with "I" or "we", and ONE question as its last sentence. Never state or guess
+what is true inside their business ("I'd guess", "probably", "usually means"). Do not add a
+footer, links or email addresses.
 
 Return one JSON object and nothing else:
 {"body": "<the whole revised email, from the greeting to the signature, paragraphs separated by

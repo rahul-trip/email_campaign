@@ -949,24 +949,24 @@
      "created_at": "<time>",
      "edit_distance": null,
      "final_body": null,
-     "generated_body": "Hi Jane,\n\nAcme's Leeds office opened last month, and from the outside it looks like the solar fleet is about to get a lot bigger. That usually shows up first in the forecasts. Once a fleet runs across more sites, a small miss at each one adds up to a real imbalance bill, and the people running dispatch end up second-guessing the numbers they are given.\n\nWe work on exactly that. For a UK trader we cut day-ahead forecast error by about a quarter using the data they already held, and the models plug into existing dispatch tools in days, not months. Nothing there needs a new platform or a long procurement.\n\nI don't know how you handle forecasting today, so this may be off the mark. If it isn't, I would value twenty minutes to show you what we did and hear where it would not fit. Would one of the next two weeks work for a short call?\n\nSam Lee\nCPO, Quantra\n\n--\nQuantra Energy Ltd, Company no. 99999999. We found your work address on a professional business directory and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
+     "generated_body": "Hi Jane,\n\nAcme's Leeds office opened last month, so your solar fleet now runs across more sites.\n\nFor a UK trader we cut day-ahead forecast error by about a quarter, using data they already held. The models plug into your dispatch tools in days, not months.\n\nDo you want better forecasts across the new sites this year?\n\nBest,\nSam Lee\nCPO, Quantra\nsam@quantra.example\n\n-- \nQuantra Energy Ltd, Company no. 99999999. We found your work address on a professional business directory and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
      "id": "<id>",
      "lint_report": {
       "flagged": false,
       "issues": [],
       "reading_grade": 7.2,
-      "word_count": 158
+      "word_count": 55
      },
      "row_version": 3,
      "sent_at": null,
      "snippets": {
       "based_on": "",
       "opening": null,
-      "subject": "leeds solar forecasts"
+      "subject": "Leeds solar forecasts"
      },
      "state": "drafted",
      "step": 0,
-     "subject": "leeds solar forecasts",
+     "subject": "Leeds solar forecasts",
      "updated_at": "<time>"
     }
    ],
@@ -1322,11 +1322,11 @@
      "facts": [
       {
        "label": "Touch 1 checks",
-       "value": "158 words, reading grade 7.2; clean"
+       "value": "55 words, reading grade 7.2; clean"
       },
       {
        "label": "Touch 1",
-       "value": "leeds solar forecasts (drafted)"
+       "value": "Leeds solar forecasts (drafted)"
       }
      ],
      "incidents": [],
@@ -2760,8 +2760,8 @@
       "edited": false,
       "id": "<id>",
       "issues": [],
-      "message": "Hi Jane, congratulations on the Leeds grid contract. A three year deal like that will make forecast error expensive quickly, because every extra megawatt hour of imbalance lands on your own balance sheet rather than someone else's. We built Forecaster for exactly that problem and cut error for a comparable operator last year. Would it be useful if I sent over how they did it?",
-      "note": "Saw Acme's Leeds contract. I work on forecasting for operators.",
+      "message": "John, the Leeds grid contract is a three year deal, so forecast error now lands on your own balance sheet instead of someone else's. We built Forecaster for exactly that problem and cut error for a comparable operator last year.\n\nHow are you planning to handle imbalance costs once the contract's volumes ramp up?",
+      "note": "John, I read about Acme's Leeds contract. I work on forecasting for grid operators.",
       "sent_at": null,
       "state": "drafted"
      },
@@ -2798,7 +2798,7 @@
    },
    "calls_by_provider": {
     "directory": 5,
-    "fake-llm": 30,
+    "fake-llm": 32,
     "fake-registry": 3,
     "fake-search": 38,
     "finder": 5,
@@ -2807,11 +2807,11 @@
    },
    "outcomes": {
     "cache_hit": 6,
-    "hit": 64,
+    "hit": 66,
     "miss": 18
    },
    "outside_runs": 0,
-   "paid_calls": 82,
+   "paid_calls": 84,
    "per_prospect": null,
    "prospects": 0,
    "total": 0
@@ -3036,7 +3036,7 @@
      "provider": "yc_directory"
     },
     {
-     "calls": 30,
+     "calls": 32,
      "error_rate": 0.0,
      "errors": 0,
      "provider": "fake-llm"
@@ -3253,24 +3253,24 @@
      "created_at": "<time>",
      "edit_distance": null,
      "final_body": null,
-     "generated_body": "Hi Jane,\n\nAcme's Leeds office opened last month, and from the outside it looks like the solar fleet is about to get a lot bigger. That usually shows up first in the forecasts. Once a fleet runs across more sites, a small miss at each one adds up to a real imbalance bill, and the people running dispatch end up second-guessing the numbers they are given.\n\nWe work on exactly that. For a UK trader we cut day-ahead forecast error by about a quarter using the data they already held, and the models plug into existing dispatch tools in days, not months. Nothing there needs a new platform or a long procurement.\n\nI don't know how you handle forecasting today, so this may be off the mark. If it isn't, I would value twenty minutes to show you what we did and hear where it would not fit. Would one of the next two weeks work for a short call?\n\nSam Lee\nCPO, Quantra\n\n--\nQuantra Energy Ltd, Company no. 99999999. We found your work address on a professional business directory and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
+     "generated_body": "Hi Jane,\n\nAcme's Leeds office opened last month, so your solar fleet now runs across more sites.\n\nFor a UK trader we cut day-ahead forecast error by about a quarter, using data they already held. The models plug into your dispatch tools in days, not months.\n\nDo you want better forecasts across the new sites this year?\n\nBest,\nSam Lee\nCPO, Quantra\nsam@quantra.example\n\n-- \nQuantra Energy Ltd, Company no. 99999999. We found your work address on a professional business directory and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
      "id": "<id>",
      "lint_report": {
       "flagged": false,
       "issues": [],
       "reading_grade": 7.2,
-      "word_count": 158
+      "word_count": 55
      },
      "row_version": 1,
      "sent_at": null,
      "snippets": {
       "based_on": "",
       "opening": null,
-      "subject": "leeds solar forecasts"
+      "subject": "Leeds solar forecasts"
      },
      "state": "generated",
      "step": 0,
-     "subject": "leeds solar forecasts",
+     "subject": "Leeds solar forecasts",
      "updated_at": "<time>"
     },
     "proof_page": null,
@@ -3417,11 +3417,28 @@
      "created_at": "<time>",
      "edit_distance": null,
      "final_body": null,
-     "generated_body": "Hi Jane,\n\nWe build small useful tools for grid teams. And ship them every week we build small. Useful tools for grid teams and ship them. Every week we build small useful tools for. Grid teams and ship them every week we. Build small useful tools for grid teams and. Ship them every week we build small useful. Tools for grid teams and ship them every. Week we build small useful tools for grid. Teams and ship them every week we build. Small useful tools for grid teams and ship. Them every week we build small useful tools. For grid teams and ship them every week. We build small useful tools for grid teams. And ship them every week we build small. Useful tools for grid teams and ship them. Every week we build small useful tools for. Grid teams and ship them every week we. Build small useful tools for grid teams?\n\nSam Lee\nCPO, Quantra\n\n--\nQuantra Energy Ltd, 1 Main St, Leeds. Reply \"unsubscribe\" and we will stop.",
+     "generated_body": "Hi Jane,\n\nWe build small useful tools for grid teams. And ship them every week we build small. Useful tools for grid teams and ship them. Every week we build small useful tools for. Grid teams and ship them every week we. Build small useful tools for grid teams and. Ship them every week we build small useful. Tools for grid teams and ship them every. Week we build small useful tools for grid. Teams and ship them every week we build. Small useful tools for grid teams and ship. Them every week we build small useful tools. For grid teams and ship them every week. We build small useful tools for grid teams. And ship them every week we build small. Useful tools for grid teams and ship them. Every week we build small useful tools for. Grid teams and ship them every week we. Build small useful tools for grid teams?\n\nBest,\nSam Lee\nCPO, Quantra\nsam@quantra.example\n\n-- \nQuantra Energy Ltd, 1 Main St, Leeds. Reply \"unsubscribe\" and we will stop.",
      "id": "<id>",
      "lint_report": {
       "flagged": false,
-      "issues": [],
+      "issues": [
+       {
+        "message": "A paragraph has more than 3 sentences. Write three short paragraphs (opener, relevance and proof, the ask) with a blank line between them.",
+        "rule": "structure"
+       },
+       {
+        "message": "Do not open about the sender (I, my, we, our). Open with a fact about THEIR company.",
+        "rule": "opener"
+       },
+       {
+        "message": "The email has 1 paragraphs and 19 sentences; use at most 4 paragraphs and 8 sentences.",
+        "rule": "structure"
+       },
+       {
+        "message": "The email is 151 words; it must be 50 to 90 words.",
+        "rule": "length"
+       }
+      ],
       "reading_grade": 2.9,
       "word_count": 151
      },
@@ -3430,11 +3447,11 @@
      "snippets": {
       "based_on": "",
       "opening": null,
-      "subject": "leeds solar forecasts"
+      "subject": "Leeds solar forecasts"
      },
      "state": "generated",
      "step": 0,
-     "subject": "leeds solar forecasts",
+     "subject": "Leeds solar forecasts",
      "updated_at": "<time>"
     },
     "proof_page": null,
@@ -3607,24 +3624,24 @@
      "created_at": "<time>",
      "edit_distance": null,
      "final_body": null,
-     "generated_body": "Hi Jane,\n\nAcme's Leeds office opened last month, and from the outside it looks like the solar fleet is about to get a lot bigger. That usually shows up first in the forecasts. Once a fleet runs across more sites, a small miss at each one adds up to a real imbalance bill, and the people running dispatch end up second-guessing the numbers they are given.\n\nWe work on exactly that. For a UK trader we cut day-ahead forecast error by about a quarter using the data they already held, and the models plug into existing dispatch tools in days, not months. Nothing there needs a new platform or a long procurement.\n\nI don't know how you handle forecasting today, so this may be off the mark. If it isn't, I would value twenty minutes to show you what we did and hear where it would not fit. Would one of the next two weeks work for a short call?\n\nSam Lee\nCPO, Quantra\n\n--\nQuantra Energy Ltd, Company no. 99999999. We found your work address on a professional business directory and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
+     "generated_body": "Hi Jane,\n\nAcme's Leeds office opened last month, so your solar fleet now runs across more sites.\n\nFor a UK trader we cut day-ahead forecast error by about a quarter, using data they already held. The models plug into your dispatch tools in days, not months.\n\nDo you want better forecasts across the new sites this year?\n\nBest,\nSam Lee\nCPO, Quantra\nsam@quantra.example\n\n-- \nQuantra Energy Ltd, Company no. 99999999. We found your work address on a professional business directory and wrote because this relates to your role. Reply \"unsubscribe\" and we will stop. You may also object to us holding your details.",
      "id": "<id>",
      "lint_report": {
       "flagged": false,
       "issues": [],
       "reading_grade": 7.2,
-      "word_count": 158
+      "word_count": 55
      },
      "row_version": 3,
      "sent_at": null,
      "snippets": {
       "based_on": "",
       "opening": null,
-      "subject": "leeds solar forecasts"
+      "subject": "Leeds solar forecasts"
      },
      "state": "drafted",
      "step": 0,
-     "subject": "leeds solar forecasts",
+     "subject": "Leeds solar forecasts",
      "updated_at": "<time>"
     },
     "proof_page": null,
@@ -4282,8 +4299,8 @@
    "catch_all_resolver": "scrubby",
    "country_policy_enabled": true,
    "country_rules": "off_by_platform",
-   "email_max_words": 200,
-   "email_min_words": 120,
+   "email_max_words": 90,
+   "email_min_words": 50,
    "few_shot_examples": 5,
    "footer_enabled": true,
    "guess_verified_addresses": false,
@@ -4412,7 +4429,7 @@
      "n": 4,
      "name": "Flagged",
      "state": "Email ready to approve",
-     "why": "\u201cleeds solar forecasts\u201d waits in Review.",
+     "why": "\u201cLeeds solar forecasts\u201d waits in Review.",
      "your_plan": null
     },
     {
@@ -4432,7 +4449,7 @@
      "n": 5,
      "name": "Gridpay",
      "state": "Email ready to approve",
-     "why": "\u201cleeds solar forecasts\u201d waits in Review.",
+     "why": "\u201cLeeds solar forecasts\u201d waits in Review.",
      "your_plan": null
     },
     {

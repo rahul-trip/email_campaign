@@ -15,8 +15,10 @@ from outbound.db.types import utcnow
 from outbound.domain.enums import MembershipRole, NotificationKind, UserStatus, WorkspaceStatus
 from outbound.logging import get_logger
 from outbound.providers.errors import ProviderError
-from outbound.providers.ports import OutgoingEmail, TransactionalEmail
+from outbound.providers.ports import TransactionalEmail
+from outbound.services import email_templates as templates
 from outbound.services.admin import AdminService
+from outbound.services.email_layout import Action, EmailContent, EmailLayout
 from outbound.services.staff_alerts import StaffAlerts
 
 log = get_logger(__name__)
@@ -38,7 +40,9 @@ class NoticeService:
         app_base_url: str,
         *,
         now: Callable[[], datetime] = utcnow,
+        layout: EmailLayout | None = None,
     ) -> None:
+        self._layout = layout or EmailLayout(base_url=app_base_url)
         self._admin = admin
         self._alerts = StaffAlerts(identity, now=now)
         self._identity = identity
@@ -64,7 +68,14 @@ class NoticeService:
                         "this month."
                     )
                     sent["workspace"] += self._to_admins(
-                        ws.id, f"{ws.name}: AI credits at {level}%", self._ask(text)
+                        ws.id,
+                        templates.credits_notice(
+                            self._layout,
+                            workspace=ws.name,
+                            allowance=allowance,
+                            used=used,
+                            resets_on=quota.period_end,
+                        ),
                     )
                     self._bell(ws.id, ws.slug, ws.name, text, key)
             if quota.access_until:
@@ -80,7 +91,13 @@ class NoticeService:
                     kind = ""
                 if kind and self._once(ws.id, f"{kind}:{day}"):
                     sent["workspace"] += self._to_admins(
-                        ws.id, f"{ws.name}: {text.split('.')[0].lower()}", self._ask(text)
+                        ws.id,
+                        templates.access_notice(
+                            self._layout,
+                            workspace=ws.name,
+                            until=quota.access_until,
+                            ended=kind == "access_ended",
+                        ),
                     )
                     self._bell(ws.id, ws.slug, ws.name, text, f"{kind}:{day}")
             sent["workspace"] += self._grants(ws.id, ws.name, now)
@@ -107,10 +124,7 @@ class NoticeService:
             if self._once(workspace_id, f"grant:{grant['id']}"):
                 data = grant["data"]
                 count += self._to_admins(
-                    workspace_id,
-                    f"{name}: {data.get('amount')} AI credits added",
-                    f"{data.get('amount')} extra AI credits were added to {name}."
-                    f"\n\n{self._open()}",
+                    workspace_id, templates.credits_added(self._layout, name, data.get("amount"))
                 )
         return count
 
@@ -122,7 +136,7 @@ class NoticeService:
             if self._once(ask["workspace_id"], f"request:{ask['id']}"):
                 count += self.to_staff(
                     "A customer asked for more credits",
-                    f"{ask['note'] or 'No note.'}\n\nOpen the admin console: {self._base}/admin",
+                    f"{ask['note'] or 'No note.'}",
                     key=f"request:{ask['id']}",
                 )
         return count
@@ -139,8 +153,7 @@ class NoticeService:
         return self.to_staff(
             "A customer has nobody left in it",
             "A suspended customer has no members, and its data is still kept. Open it to delete "
-            "it, or to restore it and invite someone."
-            f"\n\nOpen it: {self._base}{link}",
+            "it, or to restore it and invite someone.",
             key=key,
             link=link,
         )
@@ -158,14 +171,13 @@ class NoticeService:
                     what = (
                         f"{refused} GitHub lookups in the last day were rejected (401). Set a "
                         "valid GITHUB_TOKEN in the environment and restart. Job seekers cannot "
-                        f"read a GitHub profile meanwhile. See {self._base}/admin/vendors"
+                        "read a GitHub profile meanwhile."
                     )
                 else:
                     title = f"The {vendor} key is being refused"
                     what = (
                         f"{refused} calls in the last day were rejected for a bad key. Replace "
-                        f"it in the admin console, under Vendors and keys: "
-                        f"{self._base}/admin/vendors"
+                        "it in the admin console, under Vendors and keys."
                     )
                 count += self.to_staff(
                     title,
@@ -179,19 +191,13 @@ class NoticeService:
                     f"{vendor} is out of credit",
                     f"{refused} calls in the last day were refused because the {vendor} account "
                     "ran out of credit or reached its plan limit. Top it up, or add another key "
-                    f"under Vendors and keys: {self._base}/admin/vendors",
+                    "under Vendors and keys.",
                     key=f"nocredit:{vendor}:{day}",
                     link="/admin/vendors",
                 )
         return count
 
     # ------------------------------------------------------------------ helpers
-
-    def _ask(self, text: str) -> str:
-        return f"{text}\n\nPlan and usage: {self._base}/"
-
-    def _open(self) -> str:
-        return f"Open the app: {self._base}/"
 
     def _once(self, workspace_id: str | None, key: str) -> bool:
         """Claim the notice ``key``; false when it was already sent."""
@@ -225,14 +231,21 @@ class NoticeService:
                     )
             ids.commit()
 
-    def _to_admins(self, workspace_id: str, subject: str, text: str) -> int:
+    def _to_admins(self, workspace_id: str, content: EmailContent) -> int:
         with self._identity() as ids:
             people = [
-                user.email
+                (user.email, user.name)
                 for m, user in ids.memberships.members(workspace_id)
                 if m.role is MembershipRole.ADMIN and user.status is UserStatus.ACTIVE
             ]
-        return self._send(people, subject, text)
+        sent = 0
+        for address, name in people:
+            try:
+                self._email.send(self._layout.customer(address, content, name=name))
+                sent += 1
+            except ProviderError:
+                log.warning("notice_failed", subject=content.subject)
+        return sent
 
     def to_staff(self, subject: str, text: str, *, key: str, link: str = "/admin") -> int:
         """Email every active staff member, and put it in the admin console's bell."""
@@ -243,13 +256,12 @@ class NoticeService:
                 for u in ids.users.all()
                 if u.platform_role and u.status is UserStatus.ACTIVE
             ]
-        return self._send(people, subject, text)
-
-    def _send(self, addresses: list[str], subject: str, text: str) -> int:
+        facts = (text, f"Time: {self._now():%Y-%m-%d %H:%M} UTC.")
+        action = Action("Open the admin console", self._layout.url(link))
         sent = 0
-        for address in addresses:
+        for address in people:
             try:
-                self._email.send(OutgoingEmail(to=address, subject=subject, text=text))
+                self._email.send(self._layout.staff(address, subject, facts, action=action))
                 sent += 1
             except ProviderError:
                 log.warning("notice_failed", subject=subject)

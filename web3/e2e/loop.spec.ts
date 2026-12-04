@@ -25,7 +25,7 @@ test("targets to review to draft, and an unapproved email is never drafted", asy
   await page.getByRole("navigation", { name: "Emails waiting" }).getByRole("button", { name: new RegExp(approved) }).click();
   const text = page.getByLabel("Email text");
   const original = await text.inputValue();
-  await text.fill(original.replace("Would one of the next two weeks", "Could one of the next two weeks"));
+  await text.fill(original.replace("Do you want better forecasts", "Could you use better forecasts"));
   await expect(page.getByLabel("Changes")).toContainText("Could");
   await page.getByRole("button", { name: "Approve with my edit" }).click();
   await expect(page.getByRole("navigation", { name: "Emails waiting" }).getByRole("button", { name: new RegExp(approved) })).toHaveCount(0);

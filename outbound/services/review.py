@@ -37,6 +37,7 @@ from outbound.domain.enums import (
     UsageStep,
     WorkspaceKind,
 )
+from outbound.domain.footer import split_footer
 from outbound.domain.policies import CountryRules
 from outbound.domain.proof_edit import (
     Choice,
@@ -57,8 +58,6 @@ from outbound.providers.ports import LlmClient
 from outbound.services.voice import kind_in, say_in
 from outbound.stages.copy.graph import Revision, revise_email
 from outbound.stages.policy import country_rules
-
-FOOTER_MARK = "\n\n--\n"
 
 
 class ReviewError(Exception):
@@ -130,7 +129,7 @@ def _history_line(event: Event, kind: WorkspaceKind | None = None) -> HistoryLin
 
 
 def footer_of(body: str) -> str | None:
-    _, mark, footer = body.partition(FOOTER_MARK)
+    _, mark, footer = split_footer(body)
     return footer.strip() if mark else None
 
 
@@ -341,8 +340,8 @@ class ReviewService:
             page_url = self._address(workspace.slug if workspace else "", page)
         # A lead with a draft has paid its price: asking for changes is included (ADR 0045).
         seeker = kind is WorkspaceKind.JOB_SEEKER  # a note is shorter than a sales email
-        low = int(settings.get("email_min_words") or (50 if seeker else 120))
-        high = int(settings.get("email_max_words") or (125 if seeker else 200))
+        low = int(settings.get("email_min_words") or 50)
+        high = int(settings.get("email_max_words") or (125 if seeker else 90))
         with call_scope(company_id=message.company_id, contact_id=message.contact_id):
             revision = revise_email(
                 self._writer,

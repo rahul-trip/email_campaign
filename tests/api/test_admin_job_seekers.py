@@ -430,7 +430,7 @@ def test_an_invitation_to_a_seller_or_to_a_team_keeps_its_words(
     staff.post(
         "/api/admin/customers", json={"name": "Acme Ltd", "admin_email": "boss@acme.example"}
     )
-    assert outbox.sent[-1].subject == "You're invited to Acme Ltd on Outbound"
+    assert outbox.sent[-1].subject == "Your invitation to Acme Ltd on Outbound"
     token = outbox.sent[-1].text.split("/invite/")[1].split()[0]
     shown = Api(TestClient(app)).get(f"/api/auth/invitations/{token}").json()
     assert shown["workspace_kind"] == "seller" and shown["first_person"] is True
@@ -440,7 +440,7 @@ def test_an_invitation_to_a_seller_or_to_a_team_keeps_its_words(
     later = outbox.sent[-1].text.split("/invite/")[1].split()[0]
     got = Api(TestClient(app)).get(f"/api/auth/invitations/{later}").json()
     assert got["first_person"] is False
-    assert outbox.sent[-1].subject.startswith("You're invited to ")
+    assert outbox.sent[-1].subject.startswith("Your invitation to ")
 
 
 def test_a_seekers_second_invitation_keeps_the_ordinary_words(
@@ -448,7 +448,7 @@ def test_a_seekers_second_invitation_keeps_the_ordinary_words(
 ) -> None:
     sent = jo.post("/api/team/invitations", json={"email": "friend@jobs.example"})
     assert sent.status_code in (200, 201), sent.text
-    assert outbox.sent[-1].subject == "You're invited to Jo Jobs on Outbound"
+    assert outbox.sent[-1].subject == "Your invitation to Jo Jobs on Outbound"
 
 
 # ------------------------------------------------------------------ row 17: country rules on
