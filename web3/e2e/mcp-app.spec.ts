@@ -8,7 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const APP = readFileSync(fileURLToPath(new URL("../../outbound/api/mcp/app.html", import.meta.url)), "utf8");
 
@@ -55,6 +55,21 @@ async function open(page: Page, tool: string, structured: unknown, opts: { args?
   return page.frameLocator("#app");
 }
 
+/**
+ * Press a button inside the card. Playwright's own click is a real pointer event, and a real
+ * pointer event has to be routed by the browser process to the right frame. Real Chrome (CI runs
+ * it, `PLAYWRIGHT_CHANNEL=chrome`) puts a sandboxed frame without allow-same-origin in its own
+ * process, and there a click can be lost between the browser's idea of where the frame is and the
+ * renderer's; the card then never hears it (the flake: a chip or "Mark sent" press that never
+ * reaches the host). What these tests check is what the card does when its button is pressed, so
+ * wait until the button is there and enabled, then fire the click inside the card's own page.
+ */
+async function press(button: Locator) {
+  await expect(button).toBeVisible();
+  await expect(button).toBeEnabled();
+  await button.dispatchEvent("click");
+}
+
 const sent = (page: Page) => page.evaluate(() => (window as unknown as { sent: Sent[] }).sent);
 /** postMessage is asynchronous: wait for the app's message to reach the host. */
 const expectSent = (page: Page, message: Sent) => expect.poll(() => sent(page)).toContainEqual(message);
@@ -95,8 +110,8 @@ test("the overview shows the counts, the engine and the way into the web app", a
   await expect(app.getByText("2 · Address not proven")).toBeVisible();
   await expect(app.getByText("Connect a mailbox")).toBeVisible();
   await expect(app.getByText("Not searching by itself now: Review is full", { exact: false })).toBeVisible();
-  await app.getByRole("button", { name: "Open in Outbound" }).click();
-  await app.getByRole("button", { name: "Show emails to approve" }).click();
+  await press(app.getByRole("button", { name: "Open in Outbound" }));
+  await press(app.getByRole("button", { name: "Show emails to approve" }));
   await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/" } });
   await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Show me the emails waiting for approval in Review." } } });
 });
@@ -109,7 +124,7 @@ test("a list of leads pages through the same tool", async ({ page }) => {
   await expect(app.getByText("Company 1")).toBeVisible();
   await expect(app.getByText("Email ready to approve").first()).toBeVisible();
   await expect(app.getByText("Person 1, CTO · email proven")).toBeVisible();
-  await app.getByRole("button", { name: "Next" }).click();
+  await press(app.getByRole("button", { name: "Next" }));
   await expect(app.getByText("3–3 of 3")).toBeVisible();
   await expect(app.getByText("Stopped at research")).toBeVisible();
   await expect(app.getByText("A data provider's usage limit was reached, so this step could not run.")).toBeVisible();
@@ -117,7 +132,7 @@ test("a list of leads pages through the same tool", async ({ page }) => {
   await expect(app.getByRole("button", { name: "Next" })).toHaveCount(0);
   const call = (await sent(page)).find((m) => m.method === "tools/call");
   expect(call?.params).toEqual({ name: "outbound_search_leads", arguments: { hot: true, limit: 2, offset: 2 } });
-  await app.getByRole("button", { name: "Ask about it" }).click();
+  await press(app.getByRole("button", { name: "Ask about it" }));
   await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Tell me about Company 3 (company_id c3)." } } });
 });
 
@@ -155,9 +170,9 @@ test("emails waiting for review show who they are to and open in Review", async 
   await expect(app.getByText("A thought on hiring")).toBeVisible();
   await expect(app.getByText("Check", { exact: true })).toBeVisible();
   await expect(app.getByText("Hi Ada, a short preview of the email…")).toBeVisible();
-  await app.getByRole("button", { name: "Read it all" }).click();
+  await press(app.getByRole("button", { name: "Read it all" }));
   await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Show me the whole email to Ada Park, CEO at Lumen Labs (message_id m1)." } } });
-  await app.getByRole("button", { name: "Open in Review" }).click();
+  await press(app.getByRole("button", { name: "Open in Review" }));
   await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/review?message=m1" } });
 });
 
@@ -182,12 +197,12 @@ test("LinkedIn messages show who they are for, and Mark sent records it through 
   });
   await expect(app.getByText("To send")).toBeVisible();
   await expect(app.getByText("Hi Ada, saw your raise")).toBeVisible();
-  await app.getByRole("button", { name: "Mark sent" }).click();
+  await press(app.getByRole("button", { name: "Mark sent" }));
   await expect(app.getByText("Marked sent. The email to this company now waits.")).toBeVisible();
   await expect(app.getByText("Sent", { exact: true })).toBeVisible();
   await expect(app.getByRole("button", { name: "Mark sent" })).toHaveCount(0);
   await expectSent(page, { method: "tools/call", params: { name: "outbound_mark_linkedin_sent", arguments: { linkedin_id: "l1", workspace: "acme" } } });
-  await app.getByRole("button", { name: "LinkedIn profile" }).click();
+  await press(app.getByRole("button", { name: "LinkedIn profile" }));
   await expectSent(page, { method: "ui/open-link", params: { url: "https://www.linkedin.com/in/ada" } });
 });
 
@@ -196,7 +211,7 @@ test("a refused Mark sent says why and can be tried again", async ({ page }) => 
   const app = await open(page, "outbound_list_linkedin_messages", { items: [item], total: 1, offset: 0, limit: 25, next_offset: null }, {
     replies: { outbound_mark_linkedin_sent: { isError: true, content: [{ type: "text", text: "This connection is read-only, so it cannot change anything." }] } },
   });
-  await app.getByRole("button", { name: "Mark sent" }).click();
+  await press(app.getByRole("button", { name: "Mark sent" }));
   await expect(app.getByText("This connection is read-only, so it cannot change anything.")).toBeVisible();
   await expect(app.getByRole("button", { name: "Mark sent" })).toBeEnabled();
 });
@@ -218,7 +233,7 @@ test("runs list and one run show what happened and what it spent", async ({ page
   await expect(runApp.getByText("Stopped: A website or data provider did not answer in time. (2 times)")).toBeVisible();
   await expect(runApp.locator("main")).not.toContainText("hunter");
   await expect(runApp.getByText("fintech")).toBeVisible();
-  await runApp.getByRole("button", { name: "Show all its leads" }).click();
+  await press(runApp.getByRole("button", { name: "Show all its leads" }));
   await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "List every lead the run r1 moved, held or failed." } } });
 });
 
@@ -284,9 +299,9 @@ test("the briefing is calm: tiles, three rows a section, See all, empty sections
   await expect(app.getByText("Retry it once the provider's limit resets.")).toBeVisible();
   await expect(app.getByText("Connect a mailbox")).toBeVisible();
   await expect(app.locator("main")).not.toContainText("[object");
-  await app.getByRole("button", { name: "See all 5" }).click();
+  await press(app.getByRole("button", { name: "See all 5" }));
   await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Show me all the emails waiting for approval." } } });
-  await app.getByRole("button", { name: "Open in Outbound" }).nth(1).click();
+  await press(app.getByRole("button", { name: "Open in Outbound" }).nth(1));
   await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/review" } });
 });
 
@@ -315,7 +330,7 @@ test("suggested follow-up questions are chips that ask the chat", async ({ page 
   const chips = app.getByRole("group", { name: "Suggested questions" }).getByRole("button");
   await expect(chips).toHaveCount(2);
   await expect(app.getByRole("alert")).toContainText("approved emails wait");
-  await app.getByRole("button", { name: "Why did Greptile stop?" }).click();
+  await press(app.getByRole("button", { name: "Why did Greptile stop?" }));
   await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Why did Greptile stop?" } } });
 });
 
@@ -356,6 +371,6 @@ test("hot-lead triage counts each next action and opens where it is done", async
   await expect(app.getByText("Zep AI")).toBeVisible();
   await expect(app.getByText("The people found could not be confirmed.")).toBeVisible();
   await expect(app.getByRole("button", { name: "Why did maritime stop?" })).toBeVisible();
-  await app.getByRole("button", { name: "Approve the email" }).click();
+  await press(app.getByRole("button", { name: "Approve the email" }));
   await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/review?message=m1" } });
 });
