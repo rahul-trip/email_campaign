@@ -98,7 +98,7 @@ export function NotificationBell() {
     <div ref={root} className="relative" data-tour="notifications">
       <button type="button" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} aria-expanded={open} onClick={() => setOpen(!open)} className="relative press rounded-xl p-2 text-muted hover:bg-surface-2 hover:text-ink">
         <Bell size={18} aria-hidden />
-        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-error-dot px-1 text-center font-mono text-label font-semibold leading-4 text-white">{unread}</span>}
+        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-error-dot px-1 text-center font-mono text-label font-semibold leading-4 text-on-fill">{unread}</span>}
       </button>
       {open && (
         <div

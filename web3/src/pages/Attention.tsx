@@ -63,7 +63,8 @@ const stepName = (step: string, kind?: Kind) => (kind === "job_seeker" ? { gate:
 
 /** The page's buttons. A job seeker's are quiet: the guide's is the main one. */
 function Button(props: ComponentProps<typeof AnyButton>) {
-  return <AnyButton {...props} variant={props.variant ?? (useKind() === "job_seeker" ? "secondary" : "primary")} />;
+  const kind = useKind();
+  return <AnyButton {...props} variant={props.variant ?? (kind === "job_seeker" ? "secondary" : "primary")} />;
 }
 
 function useRefresh() {

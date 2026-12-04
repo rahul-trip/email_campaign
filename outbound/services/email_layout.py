@@ -11,17 +11,23 @@ from __future__ import annotations
 from dataclasses import dataclass
 from html import escape
 
+from outbound.domain import theme_tokens as theme
 from outbound.providers.ports import OutgoingEmail
 
 SIGN_OFF = "The Outbound team"
 MAX_SUBJECT = 50
 MAX_STAFF_SUBJECT = 70
 
-_TEXT = "#1f2328"  # on white: 15.8 to 1
-_MUTED = "#4b5563"  # on white: 7.5 to 1
-_BRAND = "#4f46e5"  # the app's primary (web3 styles.css); on white and white on it: 6.3 to 1
-_BUTTON = _BRAND
-_PAGE = "#f3f4f6"
+# The colours come from theme/theme.toml [email] (scripts/theme.py checks their contrast); an email
+# client needs them inline, as plain hex.
+_TEXT = theme.EMAIL_TEXT
+_MUTED = theme.EMAIL_MUTED
+_BRAND = theme.EMAIL_BRAND
+_BUTTON = theme.EMAIL_BUTTON
+_BUTTON_TEXT = theme.EMAIL_BUTTON_TEXT
+_PAGE = theme.EMAIL_PAGE
+_CARD = theme.EMAIL_CARD
+_BORDER = theme.EMAIL_BORDER
 _FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 
 
@@ -148,7 +154,8 @@ class EmailLayout:
             else ""
         )
         header = (
-            '<tr><td style="padding:20px 28px 12px 28px;border-bottom:1px solid #e5e7eb;'
+            '<tr><td style="padding:20px 28px 12px 28px;'
+            f"border-bottom:1px solid {_BORDER};"
             f'font-family:{_FONT};"><span class="wordmark" style="font-size:18px;'
             f'font-weight:700;color:{_BRAND};">Outbound</span>{label}</td></tr>'
         )
@@ -169,7 +176,7 @@ class EmailLayout:
                 f'<a class="button" href="{escape(content.action.url, quote=True)}" '
                 'style="display:inline-block;min-height:20px;padding:12px 24px;'
                 f"font-family:{_FONT};font-size:16px;font-weight:600;line-height:20px;"
-                'color:#ffffff;text-decoration:none;">'
+                f'color:{_BUTTON_TEXT};text-decoration:none;">'
                 f"{escape(content.action.label)}</a></td></tr></table>"
             )
             body.append(
@@ -199,11 +206,11 @@ class EmailLayout:
             f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
             f'style="background:{_PAGE};"><tr><td align="center" style="padding:24px 16px;">\n'
             '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
-            'style="max-width:600px;background:#ffffff;border-radius:8px;">' + header + "<tr>"
+            f'style="max-width:600px;background:{_CARD};border-radius:8px;">' + header + "<tr>"
             '<td style="padding:32px 28px 16px 28px;">\n'
             + "\n".join(body)
             + '\n</td></tr><tr><td style="padding:8px 28px 28px 28px;'
-            'border-top:1px solid #e5e7eb;">\n'
+            f'border-top:1px solid {_BORDER};">\n'
             + foot
             + "\n</td></tr></table>\n</td></tr></table>\n</body>\n</html>\n"
         )

@@ -52,6 +52,12 @@ export function seekerProgress(items: Schemas["SetupItemOut"][]): SeekerProgress
   };
 }
 
+/**
+ * About you or Your profile is still open and What you want is not saved: setup comes first, so
+ * Today sends the person there (once per visit) and never shows What you want's form ahead of them.
+ */
+export const setupComesFirst = (progress: SeekerProgress) => !progress.done(4) && !(progress.done(2) && progress.done(3));
+
 /** Whether this visit already took the person to setup; `mark` notes that it does now. Storage may be refused: then once per page load. */
 const SENT = new Set<string>();
 export function sentToSetup(workspaceId: string, mark = true): boolean {

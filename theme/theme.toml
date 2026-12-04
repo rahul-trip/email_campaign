@@ -1,0 +1,205 @@
+# Outbound's colours. This is the one place a colour is written down.
+#
+# To change a colour or the whole theme:
+#   1. edit a value below;
+#   2. run `uv run python -m scripts.theme` (it rewrites every file listed under "Outputs");
+#   3. push. CI runs `uv run python -m scripts.theme --check` and `npm run check:tokens`, which fail
+#      when an output is stale, when a colour is written anywhere else, or when the palette breaks
+#      docs/design.md "Choosing colours" (AA contrast, an accent never taken for a status).
+#
+# Outputs (never edit them by hand):
+#   web3/src/theme.generated.css         the web app: light, and dark twice (the system's, the switch's)
+#   outbound/domain/theme_tokens.py      the public proof page and Outbound's own emails
+#   web3/src/components/proof-page.css   the app's preview of the proof page
+#   outbound/api/mcp/app.html            the chat-app card's fallback colours (between its theme marks)
+#   web3/public/favicon.svg              the small logo, and its PNG fallbacks favicon-32.png and
+#                                        apple-touch-icon.png (rendered with web3's Playwright)
+#
+# A value is a colour ("#rrggbb", "rgb(r g b / a)"), a shadow, or "{token}": another token of the
+# same mode. The web app keeps "{token}" as var(--token); the proof page, the emails and the logo
+# get the value itself.
+
+# ------------------------------------------------------------------ the web app's palette
+
+[light]
+# Warm paper, never white (the public site's palette): paper, paper-2, ink, ink-soft, line.
+bg = "#f7f4ee"
+bg-tint = "#f1ede4"           # hero areas and public pages
+surface = "#fbf9f4"           # cards, sidebar, dialogs
+surface-2 = "#efeae0"         # hover, wells, tracks, neutral chips
+surface-3 = "#e7e0d2"
+line = "#ddd5c6"
+line-strong = "#c8bea9"       # inputs, and a border on hover
+ink = "#1b1915"
+ink-2 = "#3a362f"
+muted = "#5c564c"
+faint = "#686256"
+
+# Semantic names for the neutral canvas. They point at the base tokens, so both themes follow.
+surface-base = "{bg}"
+surface-elevated = "{surface}"
+border-subtle = "{line}"
+text-primary = "{ink}"
+text-muted = "{muted}"
+
+# Aubergine, the one accent: primary actions, focus, links, the selected thing. Never a status
+# colour (docs/design.md "Choosing colours").
+primary = "#4e1e61"
+primary-hover = "#421653"
+primary-ink = "#fbf9f4"       # text on a primary fill
+primary-soft = "rgb(78 30 97 / 0.08)"
+primary-line = "rgb(78 30 97 / 0.3)"
+# Text on the primary-soft tint (a selected nav item, a picked filter, a primary chip). The accent
+# in light; ink in dark, where the accent on its own tint is only 4.4:1.
+primary-on-soft = "{primary}"
+# The logo's arrow only (src/ui/Logo.tsx and the favicon). Not a utility, never an accent.
+teal = "#0d9488"
+# Text and marks on a saturated fill: the staff banner, a status dot with an icon, the bell's
+# count, a switch's thumb. The same in both themes.
+on-fill = "#ffffff"
+# The admin console's staff banner: the same deep purple in both themes, white text on it.
+staff = "#5b21b6"
+staff-deep = "#3b0764"
+
+# Status families: a text colour, a -dot and a -soft fill. A status always shows a word too.
+good = "#047857"
+good-dot = "#10b981"
+good-soft = "#ecfdf5"
+attention = "#a16207"
+attention-dot = "#f59e0b"
+attention-soft = "#fffbeb"
+error = "#be123c"
+error-dot = "#f43f5e"
+error-soft = "#fff1f2"
+working = "#0369a1"
+working-dot = "#0ea5e9"
+working-soft = "#f0f9ff"
+stopped = "#57534e"
+stopped-dot = "#a8a29e"
+stopped-soft = "#f1eee8"
+
+shadow-1 = "0 1px 2px rgb(27 25 21 / 0.03), 0 1px 3px rgb(27 25 21 / 0.05)"
+shadow-2 = "0 6px 16px -4px rgb(27 25 21 / 0.08), 0 2px 4px -2px rgb(27 25 21 / 0.04)"
+shadow-3 = "0 24px 48px -12px rgb(27 25 21 / 0.18), 0 8px 16px -8px rgb(27 25 21 / 0.08)"
+shadow-inset = "inset 0 1px 2px rgb(0 0 0 / 0.03)"    # a text box sunk into its card (Review)
+glass = "rgb(247 244 238 / 0.9)"                       # the blurred header
+scrim = "rgb(27 25 21 / 0.32)"                         # behind dialogs
+spotlight = "rgb(10 12 18 / 0.55)"                     # the guided tour dims the page (both themes)
+# The glow behind hero areas: the accent and ink, faint.
+aurora-a = "rgb(78 30 97 / 0.08)"
+aurora-b = "rgb(78 30 97 / 0.05)"
+aurora-c = "rgb(27 25 21 / 0.04)"
+
+[dark]
+# Only what differs from light. Warm graphite: the paper's hue at very low chroma, one step
+# lighter per layer.
+bg = "#13110e"
+bg-tint = "#171511"
+surface = "#1c1a17"
+surface-2 = "#22201d"
+surface-3 = "#2a2825"
+line = "rgb(255 250 240 / 0.07)"
+line-strong = "rgb(255 250 240 / 0.13)"
+ink = "#edebe7"
+ink-2 = "#d0cdca"
+muted = "#a8a6a1"
+faint = "#96938f"
+primary = "#ab74c4"
+primary-hover = "#b988d0"
+primary-ink = "#13110e"       # a bright fill takes dark text (white would be 3.5:1)
+primary-soft = "rgb(171 116 196 / 0.1)"
+primary-line = "rgb(171 116 196 / 0.4)"
+primary-on-soft = "{ink}"
+teal = "#2dd4bf"
+good = "#34d399"
+good-dot = "#34d399"
+good-soft = "rgb(52 211 153 / 0.12)"
+attention = "#fbbf24"
+attention-dot = "#fbbf24"
+attention-soft = "rgb(251 191 36 / 0.12)"
+error = "#fb7185"
+error-dot = "#fb7185"
+error-soft = "rgb(251 113 133 / 0.12)"
+working = "#7dd3fc"
+working-dot = "#7dd3fc"
+working-soft = "rgb(125 211 252 / 0.12)"
+stopped = "#a8a6a1"
+stopped-dot = "#78756f"
+stopped-soft = "rgb(168 166 161 / 0.12)"
+shadow-1 = "0 1px 2px rgb(6 5 3 / 0.4)"
+shadow-2 = "0 8px 20px -6px rgb(6 5 3 / 0.55)"
+shadow-3 = "0 28px 56px -12px rgb(6 5 3 / 0.7)"
+glass = "rgb(28 26 23 / 0.82)"
+scrim = "rgb(6 5 3 / 0.6)"
+aurora-a = "rgb(171 116 196 / 0.14)"
+aurora-b = "rgb(171 116 196 / 0.08)"
+aurora-c = "rgb(237 235 231 / 0.04)"
+
+# ------------------------------------------------------------------ the public proof page
+
+# Its roles, in both modes ("{token}" is the mode's own value). "me" is the person's side and the
+# links; "them" is the company's side.
+[proof]
+bg = "{bg}"
+ink = "{ink}"
+ink-2 = "{ink-2}"
+muted = "{muted}"
+line = "{line}"
+me = "{primary}"
+chip = "{surface-2}"
+
+[proof.light]
+# The logo's teal is too light for text on paper (3.4:1), so the company's side takes a deeper one.
+them = "#0f766e"
+
+[proof.dark]
+line = "{line-strong}"        # the page has no cards, so its rules are the strong hairline
+chip = "{surface-3}"
+them = "#5eead4"
+
+[proof.print]
+# On paper: black on white, the accents a step darker.
+bg = "#ffffff"
+ink = "#000000"
+ink-2 = "#222222"
+muted = "#444444"
+line = "#999999"
+me = "{primary}"
+them = "#0b5c56"
+chip = "#eeeeee"
+
+# ------------------------------------------------------------------ Outbound's own emails
+
+# Invitations, password resets, notices. Light only, every value a plain #rrggbb (email clients
+# ignore CSS variables and rgb() with a slash).
+[email]
+page = "{bg-tint}"            # around the card
+card = "{surface}"
+text = "{ink}"
+muted = "{muted}"
+border = "{line}"
+brand = "{primary}"           # the wordmark
+button = "{primary}"
+button-text = "{primary-ink}"
+
+# ------------------------------------------------------------------ the chat-app card (MCP App)
+
+# Used only when the chat app does not lend its own colours (outbound/api/mcp/app.html).
+[mcp_app]
+bg = "{surface}"
+bg2 = "{surface-2}"
+text = "{ink}"
+muted = "{muted}"
+line = "{line}"
+good = "{good}"
+warn = "{attention}"
+bad = "{error}"
+accent = "{primary}"
+
+# ------------------------------------------------------------------ the small logo
+
+# web3/public/favicon.svg switches with the browser's theme; the PNGs take the light values.
+[favicon]
+loop = "{primary}"
+arrow = "{teal}"
+tile = "{surface}"            # the phone home-screen icon's background

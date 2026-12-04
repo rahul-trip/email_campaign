@@ -2,9 +2,11 @@
  * A job seeker's setup: steps 2 to 6 (step 1 was making the workspace). It opens on the first
  * step the server says is not done, so closing the page loses nothing that was saved. The step is
  * kept in the address (`?step=3`): Back and Forward move between steps, and a reload stays put.
+ * Step 3 has two halves: What we found (`?step=found`: the facts and their sources, nothing saved)
+ * and Your profile (the wording, checked and ticked). The server knows only the second.
  */
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleAlert, ListChecks } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCurrent } from "../../../app/session";
 import { cx } from "../../../lib/cx";
@@ -16,11 +18,15 @@ import { Mailboxes } from "../../Mailboxes";
 import { useFirstSearch } from "../FirstLeads";
 import { Frame } from "../Frame";
 import { FirstCompanies } from "./FirstCompanies";
+import { useFound, WhatWeFound, type FoundState } from "./Found";
 import { useJobSearch, WantForm, wantKey } from "./JobSearch";
 import { DraftNote, OwnAssistant, ProfileForm, useSeekerProfile, type SeekerProfileState } from "./Profile";
 import { FoundAll, SourceCards, sourcesNeed, useSources, useSourcesBusy } from "./Sources";
 
 const ALL_DONE = SEEKER_STEPS.length + 1;
+/** What we found: the first half of step 3, so it sits between 2 and 3 and has no number of its own. */
+const FOUND = 2.5;
+const inAddress = (step: number) => (step === FOUND ? "found" : step);
 /** Why moving away waits while a save runs. */
 const HOLD = "Wait a moment: what you want is being saved.";
 /** The header's height and a little air: a field scrolled or tabbed to stops below it, not under it. */
@@ -28,6 +34,7 @@ const UNDER_HEADER = "80px";
 /** The page's name, and one line under it. */
 const TITLES: Record<number, [string, string]> = {
   2: ["About you", "Give us at least two of these four. We read them and write a first draft of your profile; you check every line before anything is used."],
+  [FOUND]: ["What we found", "Every fact below was read in your sources. Pick where they disagree and add what is missing. Nothing is saved yet: you check the wording on the next step."],
   3: ["Your profile", "Check two short parts: you, and your work. Your notes to companies quote them, so correct anything that is wrong."],
   4: ["What you want", "The jobs you want and the companies to look at. We use it to find companies and to choose who to write to."],
   5: ["Find your first companies", "We look for companies that fit what you want and research each one. Nothing is sent from here. You can skip this and search later."],
@@ -56,6 +63,7 @@ export function SeekerSetup() {
 
 /** The step the address asks for, or null: 2 to 6, and "all set" only once every step is done. */
 function askedStep(value: unknown, progress: SeekerProgress): number | null {
+  if (value === "found") return FOUND;
   const n = Number(value);
   if (!Number.isInteger(n)) return null;
   if (n >= 2 && n <= SEEKER_STEPS.length) return n;
@@ -91,13 +99,14 @@ function Steps({ progress }: { progress: SeekerProgress }) {
     if (asked === null)
       void navigate({
         to: "/onboarding",
-        search: { step: first } as never,
+        search: { step: inAddress(first) } as never,
         replace: true,
       });
   }, [asked, first, navigate]);
   const profile = useSeekerProfile(); // kept here, so moving between steps does not lose what was typed
   const heading = useRef<HTMLHeadingElement>(null);
-  const go = (n: number) => void navigate({ to: "/onboarding", search: { step: n } as never });
+  const found = useFound(profile); // and what was chosen on What we found
+  const go = (n: number, replace = false) => void navigate({ to: "/onboarding", search: { step: inAddress(n) } as never, replace });
   // What the person presses waits for a save in flight; a save that finished moves on itself (`go`).
   const open = (n: number) => {
     if (!busy) go(n);
@@ -112,13 +121,15 @@ function Steps({ progress }: { progress: SeekerProgress }) {
   }, [step]);
   const done = [1, 2, 3, 4, 5, 6].filter(progress.done).length;
   const finish = () => (progress.next === ALL_DONE ? open(ALL_DONE) : void navigate({ to: "/" }));
+  // Back from Your profile is What we found while there is something found to go back to.
+  const before = step === FOUND ? 2 : step === 3 ? (found.data ? FOUND : 2) : step - 1;
   const back = step > 2 && (
-    <Button variant="secondary" disabled={busy} title={busy ? HOLD : undefined} onClick={() => open(step - 1)}>
+    <Button variant="secondary" disabled={busy} title={busy ? HOLD : undefined} onClick={() => open(before)}>
       <ArrowLeft className="size-4" aria-hidden /> Back
     </Button>
   );
   const [title, line] = TITLES[step] ?? ["You are all set", "Outbound works from here. You check every note."];
-  const label = step > SEEKER_STEPS.length ? "All steps done" : `Step ${step} of ${SEEKER_STEPS.length}`;
+  const label = step > SEEKER_STEPS.length ? "All steps done" : `Step ${Math.ceil(step)} of ${SEEKER_STEPS.length}`;
   useEffect(() => {
     const before = document.title;
     document.title = step > SEEKER_STEPS.length ? `${title} · Outbound` : `${title} · ${label} · Outbound`;
@@ -156,8 +167,9 @@ function Steps({ progress }: { progress: SeekerProgress }) {
               </h1>
               {line && <p className="max-w-[68ch] text-body text-ink-2">{line}</p>}
             </header>
-            {step === 2 && <AboutYou profile={profile} onNext={() => open(3)} />}
-            {step === 3 && <YourProfile profile={profile} done={progress.done(3)} missing={progress.missing(3)} back={back} onSources={() => open(2)} onNext={() => open(4)} />}
+            {step === 2 && <AboutYou profile={profile} onFound={() => open(FOUND)} onProfile={() => open(3)} />}
+            {step === FOUND && <WhatWeFound f={found} profile={profile} back={back} onSources={() => open(2)} onProfile={(replace) => go(3, replace)} />}
+            {step === 3 && <YourProfile profile={profile} found={found} onFound={() => open(FOUND)} done={progress.done(3)} missing={progress.missing(3)} back={back} onSources={() => open(2)} onNext={() => open(4)} />}
             {step === 4 && (
               <>
                 {!progress.done(3) && <ProfileOpen missing={progress.missing(3)} onProfile={() => open(3)} />}
@@ -180,6 +192,7 @@ function StepNav({ step, progress, onOpen, busy, tour }: { step: number; progres
     <nav aria-label="Setup steps" data-tour={tour ? "onboarding-steps" : undefined}>
       <ol className="space-y-0.5">
         {SEEKER_STEPS.map((name, i) => {
+          const row = "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left";
           const n = i + 1;
           const here = n === step;
           // A required step left open behind a ticked one says what it lacks, so the ticks do not mislead.
@@ -204,9 +217,25 @@ function StepNav({ step, progress, onOpen, busy, tour }: { step: number; progres
               </span>
             </>
           );
-          const row = "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left";
           return (
             <li key={name}>
+              {n === 3 && (
+                <button
+                  type="button"
+                  aria-current={step === FOUND ? "step" : undefined}
+                  aria-disabled={busy || undefined}
+                  title={busy ? HOLD : undefined}
+                  onClick={() => onOpen(FOUND)}
+                  className={cx("press mb-0.5 transition-colors", row, step === FOUND ? "bg-primary-soft" : "hover:bg-surface-2", busy && step !== FOUND && "cursor-progress opacity-60")}
+                >
+                  <span className="flex size-7 shrink-0 items-center justify-center">
+                    <span className={cx("flex size-5 items-center justify-center rounded-full", progress.done(3) ? "bg-good-soft text-good" : step === FOUND ? "bg-primary text-primary-ink" : "border border-line-strong text-ink-2")}>
+                      {progress.done(3) ? <Check className="size-3" aria-label="Done:" /> : <ListChecks className="size-3" aria-hidden />}
+                    </span>
+                  </span>
+                  <span className={cx("block text-body", step === FOUND ? "font-semibold text-ink" : "text-ink-2")}>What we found</span>
+                </button>
+              )}
               {n === 1 ? (
                 <span className={row}>{body}</span>
               ) : (
@@ -239,7 +268,7 @@ const Footer = ({ back, children }: { back: ReactNode; children?: ReactNode }) =
   </div>
 );
 
-function AboutYou({ profile, onNext }: { profile: SeekerProfileState; onNext: () => void }) {
+function AboutYou({ profile, onFound, onProfile }: { profile: SeekerProfileState; /** What we found: where a draft goes first. */ onFound: () => void; onProfile: () => void }) {
   const sources = useSources();
   const view = sources.data;
   const busy = useSourcesBusy(); // a draft started now would miss what is still being read
@@ -251,13 +280,13 @@ function AboutYou({ profile, onNext }: { profile: SeekerProfileState; onNext: ()
   const blocked = !view.ready || busy;
   const draft = () => {
     profile.draft.mutate();
-    onNext();
+    onFound();
   };
   // A draft from these same sources (made before, or kept from before a reload) is not made again unasked.
   const kept = profile.hasDraft && !profile.confirmedAt;
   const press = () => {
     if (blocked) return setNudged(true);
-    if (kept) onNext();
+    if (kept) onFound();
     else draft();
   };
   return (
@@ -270,7 +299,7 @@ function AboutYou({ profile, onNext }: { profile: SeekerProfileState; onNext: ()
           <span className="font-semibold text-ink">{view.counted} of 4 added.</span> {busy ? "Still reading…" : sourcesNeed(view)}
         </p>
         {(profile.confirmedAt || kept) && (
-          <Button variant="secondary" aria-disabled={(kept && blocked) || undefined} aria-describedby={kept && blocked ? why : undefined} onClick={() => (!kept ? onNext() : blocked ? setNudged(true) : draft())}>
+          <Button variant="secondary" aria-disabled={(kept && blocked) || undefined} aria-describedby={kept && blocked ? why : undefined} onClick={() => (!kept ? onProfile() : blocked ? setNudged(true) : draft())}>
             {kept ? "Draft again" : "Keep my profile"}
           </Button>
         )}
@@ -281,7 +310,7 @@ function AboutYou({ profile, onNext }: { profile: SeekerProfileState; onNext: ()
           aria-describedby={blocked ? why : undefined}
           onClick={press}
         >
-          {kept ? "Next: check your profile" : "Draft my profile"}
+          {kept ? "Next: what we found" : "Draft my profile"}
         </Button>
       </div>
     </>
@@ -307,7 +336,7 @@ function ProfileOpen({ missing, onProfile }: { missing: string | null; onProfile
   );
 }
 
-function YourProfile({ profile, done, missing, back, onSources, onNext }: { profile: SeekerProfileState; done: boolean; missing: string | null; back: ReactNode; onSources: () => void; onNext: () => void }) {
+function YourProfile({ profile, found, onFound, done, missing, back, onSources, onNext }: { profile: SeekerProfileState; found: FoundState; /** A draft started here is waited for, and read, on What we found. */ onFound: () => void; done: boolean; missing: string | null; back: ReactNode; onSources: () => void; onNext: () => void }) {
   const ready = useSources().data?.ready ?? true;
   if (!ready)
     return (
@@ -318,7 +347,7 @@ function YourProfile({ profile, done, missing, back, onSources, onNext }: { prof
     );
   return (
     <>
-      <DraftNote p={profile} ready={ready} />
+      <DraftNote p={profile} ready={ready} onDraft={onFound} />
       {!done && !profile.draft.isPending && (
         <p data-testid="profile-state" className="flex items-start gap-2 text-small text-ink-2">
           <CircleAlert className="mt-0.5 size-4 shrink-0 text-attention" aria-hidden />
@@ -328,7 +357,7 @@ function YourProfile({ profile, done, missing, back, onSources, onNext }: { prof
         </p>
       )}
       {!profile.draft.isPending && <OwnAssistant p={profile} />}
-      {profile.draft.isPending ? <Skeleton rows={6} className="card p-4" /> : <ProfileForm p={profile} saveLabel="Save my profile" onSaved={onNext} footer={back} />}
+      {profile.draft.isPending ? <Skeleton rows={6} className="card p-4" /> : <ProfileForm p={profile} saveLabel="Save my profile" onSaved={onNext} footer={back} chip={found.chip} />}
     </>
   );
 }

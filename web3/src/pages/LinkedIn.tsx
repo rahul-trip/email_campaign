@@ -74,10 +74,10 @@ export function LinkedInPage() {
   const query = { state, q: search.q, hot: search.hot ? true : undefined, no_email: search.email === "none" ? true : search.email === "has" ? false : undefined, min_fit: search.fit, country: search.country, sort, direction, limit } as const;
   const list = useQuery({ queryKey: ["linkedin", "page", query], queryFn: () => ok(client.GET("/api/linkedin", { params: { query } })), placeholderData: (previous) => previous });
   // Header counts for the messages still to send, whatever the filters say.
-  const count = (extra: { hot?: boolean; no_email?: boolean }) => useQuery({ queryKey: ["linkedin", "count", extra], queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", limit: 1, ...extra } } })) }).data?.total;
-  const toSend = count({});
-  const hot = count({ hot: true });
-  const noEmail = count({ no_email: true });
+  const useCount = (extra: { hot?: boolean; no_email?: boolean }) => useQuery({ queryKey: ["linkedin", "count", extra], queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", limit: 1, ...extra } } })) }).data?.total;
+  const toSend = useCount({});
+  const hot = useCount({ hot: true });
+  const noEmail = useCount({ no_email: true });
 
   const rows = list.data?.items ?? [];
   const total = list.data?.total ?? 0;

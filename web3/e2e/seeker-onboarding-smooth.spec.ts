@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { emailedToken, expect, PASSWORD, test, unique } from "./helpers";
-import { inWorkspace, seekerWithNotes, seekerWorkspace, type Seeker } from "./seeker-helpers";
+import { fillFromFound, inWorkspace, seekerWithNotes, seekerWorkspace, type Seeker } from "./seeker-helpers";
 
 // The smoother job-seeker setup: a profile draft that is kept, roles asked once, a two-part
 // profile, no search before the profile is confirmed, plain words where a mailbox is missing.
@@ -35,6 +35,7 @@ const senderProfile = async (page: Page, seeker: Seeker) => (await page.request.
 /** About you, drafted; then the two parts read, the tick and Save. Ends on What you want. */
 async function confirmProfile(page: Page) {
   await page.getByRole("button", { name: "Draft my profile" }).click();
+  await fillFromFound(page);
   await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
   await page.getByRole("button", { name: "Looks right" }).click();
   await expect(page.getByRole("heading", { name: "Check: Your work" })).toBeVisible();
@@ -51,6 +52,7 @@ test("B1: the draft and the person's edit survive a reload and going back; only 
 
   await page.goto(inWorkspace(seeker, "/onboarding"));
   await page.getByRole("button", { name: "Draft my profile" }).click();
+  await fillFromFound(page);
   await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
   const headline = page.getByLabel("Headline");
   await expect(headline).toHaveValue("Backend engineer");
@@ -64,10 +66,14 @@ test("B1: the draft and the person's edit survive a reload and going back; only 
   await expect(page.getByLabel("Headline")).toHaveValue("Staff platform engineer");
   expect(drafts).toHaveLength(1);
 
-  // Back to About you and forward again: still no new request, the edit still there.
+  // Back to What we found, to About you and forward again: still no new request, and filling
+  // the profile again keeps the edit.
+  await page.getByRole("button", { name: "Back" }).first().click();
+  await expect(page.getByRole("heading", { name: "What we found" })).toBeVisible();
   await page.getByRole("button", { name: "Back" }).first().click();
   await expect(page.getByRole("heading", { name: "About you" })).toBeVisible();
-  await page.getByRole("button", { name: "Next: check your profile" }).click();
+  await page.getByRole("button", { name: "Next: what we found" }).click();
+  await fillFromFound(page);
   await expect(page.getByLabel("Headline")).toHaveValue("Staff platform engineer");
   expect(drafts).toHaveLength(1);
 
@@ -115,6 +121,7 @@ test("F3: the profile has two parts, You and Your work, and the tick comes only 
   await addSources(page, seeker);
   await page.goto(inWorkspace(seeker, "/onboarding"));
   await page.getByRole("button", { name: "Draft my profile" }).click();
+  await fillFromFound(page);
 
   const parts = page.getByRole("list", { name: "Parts of your profile" }).getByRole("listitem");
   const tick = page.getByRole("checkbox", { name: "Everything here is true" });

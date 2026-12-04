@@ -206,7 +206,7 @@ function Entry({ source, title, onRemoved }: { source: Source; title: string; on
               {removing ? "Removing…" : "Reading again…"}
             </p>
           ) : (
-            !source.error && !source.glance && <p className="text-small text-muted">{whatWasRead(source)}</p>
+            !source.error && !source.glance && !source.about && <p className="text-small text-muted">{whatWasRead(source)}</p>
           )}
         </div>
         {!asking && (
@@ -216,6 +216,11 @@ function Entry({ source, title, onRemoved }: { source: Source; title: string; on
         )}
       </div>
       {!change.isPending && !source.error && source.glance && <Glance glance={source.glance} />}
+      {!change.isPending && !source.error && !source.glance && source.about && (
+        <p data-testid="site-glance" className="mt-1 text-small text-ink-2 [overflow-wrap:anywhere]">
+          <span className="font-semibold text-ink">We read:</span> {source.about}
+        </p>
+      )}
       {error && (
         <div className="flex flex-wrap items-start justify-between gap-x-3">
           <ErrorLine>{error}</ErrorLine>
@@ -249,7 +254,9 @@ const ofKind = (view: View, kind: SourceKind) => view.sources.filter((s) => s.ki
 
 /** What was understood from the résumé, read by code from its text, so the person sees it at once. */
 function Glance({ glance }: { glance: NonNullable<Source["glance"]> }) {
-  const parts = [glance.name, glance.role, glance.years != null ? `${glance.years} ${glance.years === 1 ? "year" : "years"}` : "", (glance.skills ?? []).join(", ")].filter(Boolean);
+  // "Role at Employer": the employer comes without its legal form (LLC, Ltd).
+  const role = glance.role && glance.employer ? `${glance.role} at ${glance.employer}` : glance.role;
+  const parts = [glance.name, role, glance.years != null ? `${glance.years} ${glance.years === 1 ? "year" : "years"}` : "", (glance.skills ?? []).join(", ")].filter(Boolean);
   return (
     <div data-testid="resume-glance" className="mt-1 text-small">
       <p className="text-ink-2">

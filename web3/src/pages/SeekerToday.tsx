@@ -10,7 +10,7 @@ import { ChevronDown } from "lucide-react";
 import { client, ok, type Schemas } from "../api/client";
 import { useCounts } from "../app/Shell";
 import { isViewing, useCurrent, useIsAdmin } from "../app/session";
-import { SEEKER_STEPS, seekerProgress, sentToSetup } from "../lib/seeker";
+import { SEEKER_STEPS, seekerProgress, sentToSetup, setupComesFirst } from "../lib/seeker";
 import { useSetup, type SetupItem } from "../lib/setup";
 import { ChatAppsNudge } from "../ui/ChatAppsNudge";
 import { buttonClass, Chip, PageHeader, Skeleton } from "../ui/core";
@@ -116,7 +116,7 @@ export function SeekerTodayPage() {
   const notes = useQuery({ queryKey: ["review", "top"], queryFn: () => ok(client.GET("/api/review", { params: { query: { limit: 10, best: true, slim: true } } })), refetchInterval: 30000, enabled: ready });
   const messages = useQuery({ queryKey: ["linkedin", "drafted", "hot", 10], queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", hot: true, limit: 10 } } })), refetchInterval: 30000, enabled: ready });
   // A new job seeker is taken to setup by the frame (`Shell`); until it has, this row waits in its place.
-  const fresh = Boolean(progress && admin && !viewing && [2, 3, 4].every((n) => !progress.done(n)));
+  const fresh = Boolean(progress && admin && !viewing && setupComesFirst(progress));
   const mailbox = setup.data?.items.find((i) => i.key === "mailbox");
   const top = (notes.data ?? []).slice(0, 3);
   const line = [

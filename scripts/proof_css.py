@@ -5,7 +5,8 @@
 ``web3/src/components/proof-page.css`` is ``outbound/api/proof_html.py::STYLE`` inside
 ``.proof-page``: the page's width rules answer to the preview's width, and dark follows the app's
 theme. The few rules above it undo what the app's own base style adds.
-``tests/api/test_proof_html_rich.py`` fails when the file is stale.
+``tests/api/test_proof_html_rich.py`` fails when the file is stale. ``scripts/theme.py`` runs this
+too, when ``theme/theme.toml`` changes the page's colours.
 """
 
 from __future__ import annotations
@@ -19,11 +20,12 @@ TARGET = Path(__file__).resolve().parents[1] / "web3/src/components/proof-page.c
 WIDE = "(min-width:48rem)"
 
 
-def build() -> str:
-    faces = "\n".join(line for line in STYLE.splitlines() if line.startswith("@font-face"))
-    dark = re.search(r"@media \(prefers-color-scheme:dark\)\{:root\{(.*?)\}\}", STYLE)
+def build(style: str = STYLE) -> str:
+    """The preview's stylesheet from the page's ``style`` (the page's own by default)."""
+    faces = "\n".join(line for line in style.splitlines() if line.startswith("@font-face"))
+    dark = re.search(r"@media \(prefers-color-scheme:dark\)\{:root\{(.*?)\}\}", style)
     assert dark, "the style has no dark colours"
-    rules = STYLE[: STYLE.index("@media print")]
+    rules = style[: style.index("@media print")]
     rules = "\n".join(
         line
         for line in rules.splitlines()

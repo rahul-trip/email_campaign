@@ -1296,6 +1296,9 @@ function Research({ company }: { company: Company }) {
   const noRules = useNoCountryRules();
   const seeker = useKind() === "job_seeker";
   const say = useSay();
+  // Every hook comes before the early return below: research that lands after the first render
+  // would otherwise add a hook, and React stops ("Rendered more hooks").
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const research = (company.research ?? {}) as Record<string, unknown>;
   const list = (key: string) => ((research[key] as string[] | undefined) ?? []).filter(Boolean);
   const hooks = list("hooks");
@@ -1331,7 +1334,6 @@ function Research({ company }: { company: Company }) {
     questions: answers.length * 2,
   };
   const present = (["fit", "learned", "news", "questions"] as const).filter((id) => (id === "fit" ? criteria.length > 0 : id === "learned" ? Boolean(learned) : id === "news" ? news > 0 : answers.length > 0));
-  const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const isOpen = (id: (typeof present)[number]) => (id in chosen ? chosen[id]! : (id === present[0] || weight[id] <= 5) && !seeker);
   const flip = (id: (typeof present)[number]) => setChosen((c) => ({ ...c, [id]: !isOpen(id) }));
   const setAll = (open: boolean) => setChosen(Object.fromEntries(present.map((id) => [id, open])));

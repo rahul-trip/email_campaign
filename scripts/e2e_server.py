@@ -43,7 +43,7 @@ from outbound.providers.ports import CodeHost, JobBoard
 from outbound.services.activity_notices import ActivityNotifier
 from outbound.services.seed import seed_defaults
 from outbound.worker import Worker, workspace_names
-from tests.stages.world import PROFILE, World
+from tests.stages.world import PROFILE, World, seeker_profile_found
 
 E2E_EMAIL = "operator@e2e.example"
 E2E_STAFF = "staff@e2e.example"
@@ -94,6 +94,8 @@ def build() -> tuple[FastAPI, Worker]:
     )
     container = container_for(settings, engine)
     world = World(hiring_companies=True)  # invented hiring companies for a job seeker's search
+    # A job seeker's draft names where each fact was read, so What we found has something to show.
+    world.llm.replies["seeker_profile"] = seeker_profile_found
 
     def fake_code_host(settings: Settings) -> CodeHost:
         return cast(CodeHost, world.github)  # GitHub is a fake: no network

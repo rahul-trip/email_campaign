@@ -1,20 +1,25 @@
 // Fails when web3 steps outside the design system (docs/design.md). Two checks. Run from web3/:
 // `node scripts/check-tokens.mjs`.
 //
-// 1. Code: a raw hex colour, a Tailwind palette colour (`bg-blue-500`), Tailwind's own type scale
-//    (`text-sm`) or a hand-written font size (`text-[13px]`). Use the tokens in src/styles.css
-//    instead. A deliberate exception goes in ALLOWED with the reason.
-// 2. Palette: the colour tokens in src/styles.css, in light and in dark, against the rules in
-//    docs/design.md "Choosing colours": AA contrast for text, and an accent that cannot be taken for
-//    a status colour, with normal vision, under a warm night tint and under red-green colour
-//    blindness. The two dark blocks (the system's and the switch's) must hold the same values.
+// 1. Code: a raw colour (hex, rgb(), hsl()), a Tailwind palette colour (`bg-blue-500`), Tailwind's
+//    own type scale (`text-sm`) or a hand-written font size (`text-[13px]`). Use the tokens instead.
+//    A deliberate exception goes in ALLOWED with the reason. (`uv run python -m scripts.theme
+//    --check` looks for stray colours in the rest of the repository too: outbound/, scripts/, CSS,
+//    SVG and HTML.)
+// 2. Palette: the colour tokens, in light and in dark, against the rules in docs/design.md
+//    "Choosing colours": AA contrast for text, and an accent that cannot be taken for a status
+//    colour, with normal vision, under a warm night tint and under red-green colour blindness. The
+//    tokens are written in theme/theme.toml; this reads them from src/theme.generated.css, which
+//    scripts/theme.py makes from it. The two dark blocks (the system's and the switch's) must hold
+//    the same values.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const ALLOWED = new Map([["src/ui/Logo.tsx", "the mark's fixed colours for the favicon-sized version"]]);
+const ALLOWED = new Map();
 
 const RULES = [
   [/#[0-9a-fA-F]{3,8}\b(?![-\w])/g, "raw hex colour"],
+  [/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.]+/g, "raw colour function"],
   [/\b(?:bg|text|border|ring|from|via|to|fill|stroke|outline|divide|shadow)-(?:red|blue|green|amber|emerald|rose|sky|slate|gray|zinc|indigo|violet|purple|yellow|orange|teal|cyan|pink|neutral|stone|lime|fuchsia)-\d{2,3}\b/g, "Tailwind palette colour"],
   [/\btext-(?:xs|sm|base|lg|[2-9]?xl)\b/g, "Tailwind type size"],
   [/\btext-\[\d[^\]]*\]/g, "hand-written font size"],
@@ -51,11 +56,12 @@ const AA_TEXT = 4.5;
 const MIN_DELTA = { normal: 14, warm3400: 10, deutan: 6, protan: 6, "warm+deutan": 6 };
 const STATUSES = ["good", "attention", "error", "working", "stopped"];
 
-const css = readFileSync("src/styles.css", "utf8");
+const THEME = "src/theme.generated.css";
+const css = readFileSync(THEME, "utf8");
 /** The declarations of the block whose selector line matches, as {name: value}. */
 function block(selector) {
   const found = css.match(selector);
-  if (!found) throw new Error(`styles.css has no block ${selector}`);
+  if (!found) throw new Error(`${THEME} has no block ${selector}; run uv run python -m scripts.theme`);
   const open = found.index + found[0].length - 1;
   const close = css.indexOf("}", open);
   const tokens = {};
@@ -126,7 +132,7 @@ const light = block(/^:root \{/m);
 const darkSwitch = block(/^:root\[data-theme="dark"\] \{/m);
 const darkSystem = block(/^\s+:root:not\(\[data-theme="light"\]\) \{/m);
 for (const name of new Set([...Object.keys(darkSwitch), ...Object.keys(darkSystem)])) {
-  if (darkSwitch[name] !== darkSystem[name]) problems.push(`styles.css: --${name} is "${darkSystem[name]}" in the system's dark block but "${darkSwitch[name]}" in [data-theme="dark"]; keep them the same`);
+  if (darkSwitch[name] !== darkSystem[name]) problems.push(`${THEME}: --${name} is "${darkSystem[name]}" in the system's dark block but "${darkSwitch[name]}" in [data-theme="dark"]; keep them the same (theme/theme.toml, then uv run python -m scripts.theme)`);
 }
 
 const report = [];

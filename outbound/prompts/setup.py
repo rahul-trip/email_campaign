@@ -69,11 +69,15 @@ under their name. So:
   achievement, notice period, overlap or place to work, each with the number of the source and
   a short QUOTE copied word for word from that source (at most 160 characters). When two sources
   disagree (two different titles, say) list both. Never quote text that is not in the source.
+  Under "signature_title" list the headline you wrote first, with the quote that best shows it,
+  and then every job title a source gives (their employer's title for them), each with its quote.
 
 Return one JSON object and nothing else:
 {{"company_name": "<their full name>",
 "signature_name": "<their name as they sign>",
-"signature_title": "<their current or most recent job title, or empty>",
+"signature_title": "<a headline for a hiring manager: what they build or do, in a few words, \
+like 'AI engineer building agentic products'; only from what the sources say; not the job title \
+their employer gave them; empty if the sources do not show it>",
 "industry": "<their field, a few words>",
 "mission": "<one sentence on the work they want, only if a source says so, or empty>",
 "geographic_focus": "<where they want to work, only if a source says so, or empty>",

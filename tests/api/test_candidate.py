@@ -206,6 +206,20 @@ def test_a_resume_answers_what_was_read_at_a_glance(jo: Api) -> None:
     assert seen["years"] >= 8
     assert set(seen["skills"]) >= {"Python", "Spark", "SQL"}
     assert by_kind["website"]["glance"] is None  # only a résumé has one
+    # A website's line is its first sentence of four words or more (this page has none); a
+    # résumé never has one. `tests/domain/test_resume_glance.py` holds the reading itself.
+    assert by_kind["website"]["about"] is None and by_kind["resume"]["about"] is None
+    assert seen["employer"] == ""  # the role's line names none
+
+
+def test_a_resume_role_with_its_employer_comes_apart_without_the_legal_form(jo: Api) -> None:
+    text = ["Ana Example", "Data engineer - Gridco Technologies LLC", "2018 \u2013 Present"]
+    assert upload(jo, "resume", docx(text), "cv.docx").status_code == 200
+    [source] = jo.get(SOURCES).json()["sources"]
+    assert (source["glance"]["role"], source["glance"]["employer"]) == (
+        "Data engineer",
+        "Gridco Technologies",
+    )
 
 
 def test_no_answer_holds_what_was_read_from_a_source(jo: Api) -> None:

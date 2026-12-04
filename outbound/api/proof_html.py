@@ -3,9 +3,11 @@ form. One module holds the template and its style, so the page's content securit
 the style by hash; the page's one other request is its font, from this server (``FONT_PATH``).
 
 The design pairs what the company is building (left, teal) with what the person has built (right,
-indigo). One column on a phone, where the third and fourth piece of work and the public record
+the accent). One column on a phone, where the third and fourth piece of work and the public record
 fold; three columns from 48rem, where the folds stand open. Every part but the observation and one
-piece of work is optional and leaves no gap. Light and dark follow ``prefers-color-scheme``.
+piece of work is optional and leaves no gap. Light and dark follow ``prefers-color-scheme``. The
+colours come from ``theme/theme.toml`` (``scripts/theme.py`` writes them into
+``outbound/domain/theme_tokens.py``); none is written here.
 
 Everything printed is escaped. A link is printed only when it is an http(s) address, as an anchor
 with ``rel="nofollow noopener noreferrer"``.
@@ -26,6 +28,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
+from outbound.domain import theme_tokens as theme
 from outbound.domain.proof_grounding import real_host as real
 from outbound.domain.proof_page import (
     ASK_DEFAULT,
@@ -47,10 +50,10 @@ FONT_HEADERS = {
     "X-Content-Type-Options": "nosniff",
 }
 
-STYLE = r"""@font-face{font-family:"Outbound Page Serif";src:url(/fonts/outbound-page-serif.v1.woff2) format("woff2");font-weight:400 600;font-style:normal;font-display:swap}
+_STYLE = r"""@font-face{font-family:"Outbound Page Serif";src:url(/fonts/outbound-page-serif.v1.woff2) format("woff2");font-weight:400 600;font-style:normal;font-display:swap}
 @font-face{font-family:"Page Serif Fallback";src:local("Georgia");size-adjust:100.8%;ascent-override:102.7%;descent-override:33.2%;line-gap-override:0%}
-:root{color-scheme:light dark;--bg:#faf9f7;--ink:#1b1a1f;--ink-2:#3f3e47;--muted:#5f5e68;--line:rgb(27 26 31 / .16);--me:#4338ca;--them:#0f766e;--chip:#e6e9f3;--serif:"Outbound Page Serif","Page Serif Fallback",Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1117;--ink:#eceef3;--ink-2:#c9ccd6;--muted:#a0a6b4;--line:rgb(255 255 255 / .15);--me:#a5b4fc;--them:#5eead4;--chip:#232838}}
+:root{color-scheme:light dark;@LIGHT@--serif:"Outbound Page Serif","Page Serif Fallback",Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+@media (prefers-color-scheme:dark){:root{@DARK@}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 var(--sans);font-synthesis:none;overflow-wrap:anywhere}
@@ -170,7 +173,7 @@ footer a{color:inherit;margin-left:.5rem}
 .wide>dl{margin-top:0}
 }}
 @media print{
-:root{--bg:#fff;--ink:#000;--ink-2:#222;--muted:#444;--line:#999;--me:#1e1b8f;--them:#0b5c56;--chip:#eee}
+:root{@PRINT@}
 .page{padding:0;max-width:none}
 .item,.band{break-inside:avoid}
 details::details-content{display:block;content-visibility:visible}
@@ -179,6 +182,14 @@ summary{display:none}
 }
 """
 
+
+def build_style(light: str, dark: str, print_: str) -> str:
+    """The page's stylesheet with its colours: CSS declarations from ``theme/theme.toml``, made
+    by ``scripts/theme.py`` into ``outbound/domain/theme_tokens.py``."""
+    return _STYLE.replace("@LIGHT@", light).replace("@DARK@", dark).replace("@PRINT@", print_)
+
+
+STYLE = build_style(theme.PROOF_LIGHT, theme.PROOF_DARK, theme.PROOF_PRINT)
 STYLE_HASH = "sha256-" + base64.b64encode(hashlib.sha256(STYLE.encode()).digest()).decode()
 
 CSP = (

@@ -495,7 +495,7 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !approve.isPending && !blockedBySkips && !blockedByFlag && !unseen) approve.mutate();
                 }}
-                className="email-paper w-full resize-y rounded-card border border-line bg-surface p-5 text-ink seeker:max-w-none seeker:[field-sizing:content] seeker:p-4 shadow-[inset_0_1px_2px_rgb(0_0_0/0.03)] outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)]"
+                className="email-paper w-full resize-y rounded-card border border-line bg-surface p-5 text-ink seeker:max-w-none seeker:[field-sizing:content] seeker:p-4 shadow-inset outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)]"
               />
             </label>
             <p className="mt-1.5 text-small text-muted">

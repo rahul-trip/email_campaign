@@ -191,8 +191,8 @@ export function TourProvider({ children, autoStart }: { children: ReactNode; aut
             className="pointer-events-none fixed z-[60] rounded-lg transition-all duration-200"
             style={
               box
-                ? { top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2, boxShadow: "0 0 0 9999px rgba(10,12,18,.55), 0 0 0 6px var(--primary-line), 0 0 32px 8px var(--primary-line)", outline: "2px solid var(--primary)", borderRadius: 14 }
-                : { inset: 0, background: "rgba(10,12,18,.5)" }
+                ? { top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2, boxShadow: "0 0 0 9999px var(--spotlight), 0 0 0 6px var(--primary-line), 0 0 32px 8px var(--primary-line)", outline: "2px solid var(--primary)", borderRadius: 14 }
+                : { inset: 0, background: "var(--spotlight)" }
             }
           />
           {last && !seeker && <Confetti />}

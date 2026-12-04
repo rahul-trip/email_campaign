@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test, unique } from "./helpers";
-import { finishSetup, inWorkspace, resumePdf, seekerWorkspace, type Seeker } from "./seeker-helpers";
+import { fillFromFound, finishSetup, inWorkspace, resumePdf, seekerWorkspace, type Seeker } from "./seeker-helpers";
 
 // The rest of the job-seeker onboarding review: links found in the résumé, the profile draft kept on
 // the server, an empty search that says why, a search that finds companies, one company of your own,
@@ -59,6 +59,7 @@ test("B1-server: with no browser draft, the profile draft kept on the server is 
   await addSources(page, seeker);
   await page.goto(inWorkspace(seeker, "/onboarding"));
   await page.getByRole("button", { name: "Draft my profile" }).click();
+  await fillFromFound(page);
   await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
   await expect(page.getByLabel("Headline")).toHaveValue("Backend engineer");
 
@@ -144,6 +145,7 @@ test("F8: the step is in the address; a reload opens the same step and Back move
   await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=2`);
   await expect(page.getByRole("heading", { name: "About you" })).toBeVisible();
   await page.getByRole("button", { name: "Draft my profile" }).click();
+  await fillFromFound(page);
   await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
   await expect(page).toHaveURL(/step=3/);
 
@@ -151,9 +153,14 @@ test("F8: the step is in the address; a reload opens the same step and Back move
   await expect(page).toHaveURL(/step=3/);
   await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
 
+  // Back moves one step: What we found, then About you.
+  await page.goBack();
+  await expect(page).toHaveURL(/step=found/);
+  await expect(page.getByRole("heading", { name: "What we found" })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/step=2/);
   await expect(page.getByRole("heading", { name: "About you" })).toBeVisible();
+  await page.goForward();
   await page.goForward();
   await expect(page).toHaveURL(/step=3/);
   await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
