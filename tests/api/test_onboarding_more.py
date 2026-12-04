@@ -196,7 +196,8 @@ def test_a_seller_gets_no_screening_and_the_run_answer_is_unchanged(
 
 
 def test_the_fake_world_names_hiring_companies_for_a_job_seeker_only() -> None:
-    world = World()
+    assert len(World().providers().company_sources) == 1  # off unless asked for
+    world = World(hiring_companies=True)
     sources = {s.name: s for s in world.providers().company_sources}
     seeker = SourceQuery(hiring_only=True)
     for name in ("hn_hiring", "hiring_boards"):

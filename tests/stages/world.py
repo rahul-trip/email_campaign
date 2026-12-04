@@ -199,7 +199,10 @@ class AllValid:
 class World:
     """Everything the pipeline talks to, kept so a test can look at what was used."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, hiring_companies: bool = False) -> None:
+        """``hiring_companies`` adds invented hiring companies to a job seeker's discovery (the
+        browser tests' server asks for them); without it a job seeker's sources find nothing,
+        as before."""
         self.search = SiteSearch()
         self.llm = FakeLlm()
         self.finder = AutoFinder()
@@ -212,6 +215,7 @@ class World:
         # invented hiring companies for a job seeker's first search (sellers never see them)
         self.hn_hiring = FakeHiringSource("hn_hiring", HN_COMPANIES)
         self.hiring_boards = FakeHiringSource("hiring_boards", BOARD_COMPANIES)
+        self.hiring_companies = hiring_companies
 
     def providers(self) -> Providers:
         return Providers(
@@ -221,6 +225,8 @@ class World:
             verifier=self.verifier,
             registry=self.registry,
             mailbox=self.mailbox,
-            company_sources=[self.directory, self.hn_hiring, self.hiring_boards],
+            company_sources=[self.directory, self.hn_hiring, self.hiring_boards]
+            if self.hiring_companies
+            else [self.directory],
             job_board=self.job_board,
         )

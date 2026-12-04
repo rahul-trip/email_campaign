@@ -93,7 +93,7 @@ def build() -> tuple[FastAPI, Worker]:
         app_base_url=os.environ.get("E2E_BASE_URL") or f"http://127.0.0.1:{PORT}",
     )
     container = container_for(settings, engine)
-    world = World()
+    world = World(hiring_companies=True)  # invented hiring companies for a job seeker's search
 
     def fake_code_host(settings: Settings) -> CodeHost:
         return cast(CodeHost, world.github)  # GitHub is a fake: no network
