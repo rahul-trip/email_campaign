@@ -91,7 +91,9 @@ def test_provenance_is_kept_only_when_the_quote_is_in_the_source(
     ]
     assert fields["location"]["status"] == "single"
     assert fields["notice_period"] == {"status": "missing"}
-    assert fields["years"] == {"status": "missing"}
+    # a source that does not exist is dropped; code reads the résumé's own "7 years" instead
+    assert fields["years"]["value"] == 7
+    assert fields["years"]["sources"] == [{"kind": "resume", "label": "cv.pdf", "quote": "7 years"}]
     assert fields["overlap_hours"] == {"status": "missing"}
 
 
@@ -190,7 +192,9 @@ def test_fill_follows_the_choices_and_saves_nothing(
 def test_counts_and_sources_facts() -> None:
     origins = [Origin(1, "resume", "cv.pdf", CV)]
     built = build_findings({"signature_name": [cand("Jo Bloggs", 1, "Jo Bloggs")]}, origins)
-    assert built["sources"] == [{"kind": "resume", "label": "cv.pdf", "facts": 1}]
+    assert built["sources"] == [
+        {"kind": "resume", "label": "cv.pdf", "facts": 2}
+    ]  # name, and years read by code
     assert built["fields"]["contact_info"] == {"status": "missing"}
 
 
@@ -235,3 +239,81 @@ def test_the_e2e_fake_draft_gives_candidates_that_stand_in_their_sources() -> No
     ]
     assert fields["technologies"]["value"] == ["Python", "SQL"]
     assert fields["location"]["status"] == "missing"
+
+
+RESUME_5_ROLES = (
+    "Ana Quill\nSenior GenAI Developer - Northwind Labs 2022-Present\n"
+    "Data Engineer - Contoso Data 2019-2022\nETL Developer - Fabrikam 2017-2019\n"
+    "Sr. GenAI Developer - Northwind Labs\nBI Analyst - Tailspin 2015-2017\n"
+    "Support Engineer - Wingtip 2014-2015\nLives in Leeds, UK."
+)
+
+
+def _titles(titles: list[str], text: str, prefer: str | None = None) -> list[str]:
+    origins = [Origin(1, "resume", "cv.pdf", text)]
+    candidates = {"signature_title": [cand(t, 1, t) for t in titles]}
+    prefer_map = {"signature_title": prefer} if prefer else None
+    field = build_findings(candidates, origins, prefer=prefer_map, year=2024)["fields"]
+    options = field["signature_title"]["options"]
+    return [o["value"] for o in options]
+
+
+def test_the_headline_offers_the_drafted_one_the_current_title_and_one_more_never_past_jobs() -> (
+    None
+):
+    text = RESUME_5_ROLES + "\nGenAI architect building LLM platforms."
+    drafted = "GenAI architect building LLM platforms"
+    shown = _titles(
+        [
+            drafted,
+            "Senior GenAI Developer - Northwind Labs",
+            "Sr. GenAI Developer - Northwind Labs",
+            "Data Engineer - Contoso Data",
+            "ETL Developer - Fabrikam",
+            "BI Analyst - Tailspin",
+            "Support Engineer - Wingtip",
+        ],
+        text,
+        prefer=drafted,
+    )
+    assert len(shown) == 3
+    assert shown[0] == drafted
+    assert shown[1] == "Senior GenAI Developer - Northwind Labs"  # "Sr." is the same title
+    assert "Sr. GenAI Developer - Northwind Labs" not in shown
+
+
+def test_titles_that_differ_only_in_abbreviation_case_or_company_are_one_option() -> None:
+    text = (
+        "Ana Quill\nSenior Data Engineer at Northwind\nSr Data Engineer, Contoso\n"
+        "senior data engineer - Contoso\nSr. Data Engineer\nPlatform Lead"
+    )
+    shown = _titles(["Sr. Data Engineer", "senior data engineer - Contoso", "Platform Lead"], text)
+    assert len(shown) == 2
+
+
+def test_other_scalars_offer_at_most_three_options() -> None:
+    cities = ["Leeds", "York", "Hull", "Bath", "Derby"]
+    text = ", ".join(cities)
+    origins = [Origin(1, "resume", "cv.pdf", text)]
+    candidates = {"location": [cand(c, 1, c) for c in cities]}
+    field = build_findings(candidates, origins)["fields"]["location"]
+    assert len(field["options"]) == 3
+
+
+def test_years_the_model_missed_are_read_from_the_resume_with_its_own_words() -> None:
+    for text, years, words in (
+        ("Ana Quill\nData engineer with 8+ years of experience.", 8, "8+ years"),
+        ("Ana Quill\nEngineer, Northwind 2015-2020\nEngineer, Contoso 2020-2024", 9, "2015-2020"),
+    ):
+        origins = [Origin(1, "resume", "cv.pdf", text)]
+        for asked in ({}, {"years": [cand(12, 1, "twelve years")]}):  # none, or a bad quote
+            field = build_findings(asked, origins, year=2026)["fields"]["years"]
+            assert field["status"] == "single" and field["value"] == years
+            [ref] = field["sources"]
+            assert ref["kind"] == "resume" and ref["quote"] == words
+            assert quote_in(ref["quote"], text)
+
+
+def test_years_stay_missing_when_the_resume_gives_none() -> None:
+    origins = [Origin(1, "resume", "cv.pdf", "Ana Quill\nData engineer at Northwind.")]
+    assert build_findings({}, origins, year=2026)["fields"]["years"] == {"status": "missing"}
