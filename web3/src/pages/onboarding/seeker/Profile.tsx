@@ -7,7 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, FileSearch, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { client, ok, type Schemas } from "../../../api/client";
+import { ApiProblem, client, ok, type Schemas } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { cx } from "../../../lib/cx";
 import { lines } from "../../../lib/format";
@@ -68,6 +68,27 @@ const signature = (sources: Schemas["CandidateSourceOut"][]) =>
     .sort()
     .join(",");
 
+/** A read time as one value, whichever way the time is written ("…Z", "+00:00", microseconds). */
+const stamp = (time: string) => {
+  const ms = Date.parse(time);
+  return Number.isNaN(ms) ? time : String(ms);
+};
+const normal = (parts: string[]) =>
+  parts
+    .map((part) => {
+      const at = part.indexOf(":");
+      return at < 0 ? part : `${part.slice(0, at)}:${stamp(part.slice(at + 1))}`;
+    })
+    .sort()
+    .join("|");
+/**
+ * Whether a draft kept on the server was made from the sources there are now. The server signs
+ * only what it could draft from (read, no error, some text or facts): a LinkedIn address alone is not.
+ */
+const draftFits = (signed: string, sources: Schemas["CandidateSourceOut"][]) =>
+  normal(signed ? signed.split("|") : []) ===
+  normal(sources.filter((s) => !s.error && (s.characters > 0 || Object.keys(s.facts ?? {}).length > 0)).map((s) => `${s.id}:${s.read_at ?? ""}`));
+
 type Stored = { sig: string; form: Form; drafted: Form | null };
 const storeKey = (workspaceId: string) => `outbound.seeker-profile.${workspaceId}`;
 /** The browser may refuse storage (private window, blocked site data): then nothing is kept. */
@@ -122,6 +143,8 @@ export function useSeekerProfile() {
   // The sources the current draft was made from, or null when there is no draft.
   const [draftSig, setDraftSig] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // No draft kept in this browser: the server keeps the newest for a day (another browser, cleared storage).
+  const [askServer, setAskServer] = useState(false);
   useEffect(() => {
     // Waits for the sources too, to know whether a kept draft still fits them.
     if (!saved || loaded || (sig === undefined && !sources.isError)) return;
@@ -139,6 +162,7 @@ export function useSeekerProfile() {
     } else {
       if (kept) store.clear(key);
       setForm(start);
+      setAskServer(true);
     }
   }, [saved, loaded, sig, sources.isError, workspace.name, key]);
   // Keep the unconfirmed draft and edits; a draft from other sources is dropped (edits stay in the form).
@@ -153,18 +177,46 @@ export function useSeekerProfile() {
     else store.write(key, { sig, form, drafted: draftSig ? drafted.current : null });
   }, [loaded, sig, draftSig, form, base, key]);
 
+  /** A draft fills what is empty, or what the last draft put in and the person has not changed. */
+  const apply = (fields: Record<string, unknown>) => {
+    const next = toForm(fields);
+    const before = drafted.current;
+    setForm((old) => Object.fromEntries(KEYS.map((key) => [key, (blank(old[key]) || same(old[key], before[key])) && !blank(next[key]) ? next[key] : old[key]])) as Form);
+    drafted.current = next;
+    setDraftSig(sigNow.current ?? "");
+    setIsTrue(false);
+  };
   const draft = useMutation({
     mutationFn: () => ok(client.POST("/api/setup/profile-draft")),
     onSuccess: (found) => {
-      if (!found.drafted) return;
-      const next = toForm(found.fields);
-      const before = drafted.current;
-      setForm((old) => Object.fromEntries(KEYS.map((key) => [key, (blank(old[key]) || same(old[key], before[key])) && !blank(next[key]) ? next[key] : old[key]])) as Form);
-      drafted.current = next;
-      setDraftSig(sigNow.current ?? "");
-      setIsTrue(false);
+      queryClient.removeQueries({ queryKey: ["profile-draft"] }); // the one kept on the server is this one now
+      if (found.drafted) apply(found.fields);
     },
   });
+  const serverDraft = useQuery({
+    queryKey: ["profile-draft", workspace.id],
+    queryFn: async () => {
+      try {
+        return await ok(client.GET("/api/setup/profile-draft"));
+      } catch (error) {
+        if (error instanceof ApiProblem && (error.status === 404 || error.status === 409)) return null; // none kept
+        throw error;
+      }
+    },
+    enabled: askServer,
+    retry: false,
+    staleTime: Infinity,
+  });
+  useEffect(() => {
+    if (!askServer || serverDraft.data === undefined) return;
+    setAskServer(false);
+    const found = serverDraft.data;
+    // Never over a draft made here meanwhile, from other sources, or older than the confirmed profile.
+    if (!found || draftSig || draft.isPending || draft.data || !sources.data || !draftFits(found.sources_signature, sources.data.sources)) return;
+    const reviewed = saved?.reviewed_at ? Date.parse(String(saved.reviewed_at)) : NaN;
+    if (reviewed >= Date.parse(found.drafted_at)) return;
+    apply(found.fields);
+  }, [askServer, serverDraft.data]); // applied once, when the kept draft arrives
   /** `setup`: the "Looking for" fields belong to What you want; a drafted one is kept only where nothing is saved yet. */
   const save = useMutation({
     mutationFn: (scope: "setup" | "all" = "all") => {

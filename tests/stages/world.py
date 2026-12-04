@@ -8,11 +8,13 @@ from outbound.providers.errors import ProviderError
 from outbound.providers.ports import (
     CodeProfile,
     CodeRepo,
+    CompanyMention,
     FinderResult,
     JobPosting,
     PageLink,
     PageText,
     PersonQuery,
+    SourceQuery,
     VerificationResult,
     VerificationStatus,
 )
@@ -124,6 +126,53 @@ class FakeJobBoard:
         ]
 
 
+class FakeHiringSource:
+    """A source of companies that are hiring (Hacker News "Who is hiring?", the curated job
+    boards), with invented ``.test`` companies. It answers only a job seeker's query (the one
+    that asks for hiring companies), so a seller's discovery is unchanged, and it leaves out the
+    websites it is told are known."""
+
+    def __init__(self, name: str, companies: list[tuple[str, str, str]]) -> None:
+        self.name = name
+        self.queries: list[SourceQuery] = []
+        self._mentions = [
+            CompanyMention(
+                name=company,
+                domain=domain,
+                description=blurb,
+                source=name,
+                source_url=f"https://{domain}/jobs",
+                evidence=f"{company} is hiring engineers.",
+            )
+            for company, domain, blurb in companies
+        ]
+
+    def find(self, query: SourceQuery, *, limit: int) -> list[CompanyMention]:
+        self.queries.append(query)
+        if not query.hiring_only:
+            return []
+        known = set(query.exclude_domains)
+        return [m for m in self._mentions if m.domain not in known][:limit]
+
+
+HN_COMPANIES = [
+    ("Fernwick Energy", "fernwick-energy-q7x.com", "Grid analytics in Python, remote-friendly."),
+    (
+        "Lumen Harbour",
+        "lumenharbour-q7x.com",
+        "Battery dispatch software, hiring backend engineers.",
+    ),
+]
+BOARD_COMPANIES = [
+    ("Tidewater Data", "tidewater-data-q7x.com", "Forecasting platform for wind operators."),
+    (
+        "Brightmoor Systems",
+        "brightmoor-q7x.com",
+        "Energy trading tools with a remote engineering team.",
+    ),
+]
+
+
 class AutoFinder:
     name = "finder"
 
@@ -160,6 +209,9 @@ class World:
         self.directory = FakeDirectory()  # a company source, standing in for the YC directory
         self.github = FakeGitHub()
         self.job_board = FakeJobBoard()
+        # invented hiring companies for a job seeker's first search (sellers never see them)
+        self.hn_hiring = FakeHiringSource("hn_hiring", HN_COMPANIES)
+        self.hiring_boards = FakeHiringSource("hiring_boards", BOARD_COMPANIES)
 
     def providers(self) -> Providers:
         return Providers(
@@ -169,6 +221,6 @@ class World:
             verifier=self.verifier,
             registry=self.registry,
             mailbox=self.mailbox,
-            company_sources=[self.directory],
+            company_sources=[self.directory, self.hn_hiring, self.hiring_boards],
             job_board=self.job_board,
         )

@@ -1,8 +1,9 @@
 /**
  * A job seeker's setup: steps 2 to 6 (step 1 was making the workspace). It opens on the first
- * step the server says is not done, so closing the page loses nothing that was saved.
+ * step the server says is not done, so closing the page loses nothing that was saved. The step is
+ * kept in the address (`?step=3`): Back and Forward move between steps, and a reload stays put.
  */
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCurrent } from "../../../app/session";
@@ -47,19 +48,31 @@ export function SeekerSetup() {
   return <Steps progress={seekerProgress(setup.data.items)} />;
 }
 
+/** The step the address asks for, or null: 2 to 6, and "all set" only once every step is done. */
+function askedStep(value: unknown, progress: SeekerProgress): number | null {
+  const n = Number(value);
+  if (!Number.isInteger(n)) return null;
+  if (n >= 2 && n <= SEEKER_STEPS.length) return n;
+  return n === ALL_DONE && progress.next === ALL_DONE ? n : null;
+}
+
 function Steps({ progress }: { progress: SeekerProgress }) {
   const navigate = useNavigate();
-  // Chosen once on opening: a step that becomes done while it is open must not jump away.
-  const [step, setStep] = useState(progress.next);
+  // With no step in the address, the first one not done, chosen once: a step that becomes done while it is open must not jump away.
+  const [first] = useState(progress.next);
+  const asked = askedStep((useSearch({ strict: false }) as { step?: unknown }).step, progress);
+  const step = asked ?? first;
+  useEffect(() => {
+    if (asked === null) void navigate({ to: "/onboarding", search: { step: first } as never, replace: true });
+  }, [asked, first, navigate]);
   const profile = useSeekerProfile(); // kept here, so moving between steps does not lose what was typed
   const heading = useRef<HTMLHeadingElement>(null);
-  const moved = useRef(false);
-  const open = (n: number) => {
-    moved.current = true;
-    setStep(n);
-  };
+  const open = (n: number) => void navigate({ to: "/onboarding", search: { step: n } as never });
+  // Moving to another step (a button, Back or Forward) starts at its top, with the keyboard on its name.
+  const shown = useRef(step);
   useEffect(() => {
-    if (!moved.current) return;
+    if (shown.current === step) return;
+    shown.current = step;
     window.scrollTo({ top: 0 });
     heading.current?.focus({ preventScroll: true });
   }, [step]);
@@ -110,7 +123,7 @@ function Steps({ progress }: { progress: SeekerProgress }) {
             {step === 2 && <AboutYou profile={profile} onNext={() => open(3)} />}
             {step === 3 && <YourProfile profile={profile} back={back} onSources={() => open(2)} onNext={() => open(4)} />}
             {step === 4 && <WhatYouWant profile={profile} back={back} onNext={() => open(5)} />}
-            {step === 5 && <First back={back} done={progress.done(5)} confirmed={Boolean(profile.confirmedAt)} onProfile={() => open(3)} onNext={() => open(6)} />}
+            {step === 5 && <First back={back} done={progress.done(5)} confirmed={Boolean(profile.confirmedAt)} onProfile={() => open(3)} onWiden={() => open(4)} onNext={() => open(6)} />}
             {step === 6 && <Mailbox back={back} done={progress.done(6)} onNext={finish} />}
             {step === ALL_DONE && <AllSet />}
           </div>
@@ -236,12 +249,12 @@ function WhatYouWant({ profile, back, onNext }: { profile: SeekerProfileState; b
   return <WantForm s={useJobSearch()} saveLabel="Save and continue" footer={back} onDone={onNext} prefs seed={{ roles_sought, geographic_focus, notice_period, overlap_hours }} />;
 }
 
-function First({ back, done, confirmed, onProfile, onNext }: { back: ReactNode; done: boolean; confirmed: boolean; onProfile: () => void; onNext: () => void }) {
+function First({ back, done, confirmed, onProfile, onWiden, onNext }: { back: ReactNode; done: boolean; confirmed: boolean; onProfile: () => void; onWiden: () => void; onNext: () => void }) {
   const f = useFirstSearch({ showLast: true });
   const on = f.added > 0 || done || Boolean(f.live);
   return (
     <>
-      <FirstCompanies f={f} quiet={on} confirmed={confirmed} onProfile={onProfile} />
+      <FirstCompanies f={f} quiet={on} confirmed={confirmed} onProfile={onProfile} onWiden={onWiden} />
       <Footer back={back}>
         <Button variant={on ? "primary" : "ghost"} onClick={onNext}>
           {on ? "Next: your mailbox" : "Do this later"}

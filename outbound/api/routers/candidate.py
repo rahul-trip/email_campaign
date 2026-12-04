@@ -12,12 +12,17 @@ from starlette.concurrency import run_in_threadpool
 
 from outbound.api.deps import Services, require, services
 from outbound.api.errors import ApiError
-from outbound.api.schemas import CandidateSourceIn, CandidateSourceOut, CandidateSourcesOut
+from outbound.api.schemas import (
+    CandidateSourceIn,
+    CandidateSourceOut,
+    CandidateSourcesOut,
+    SuggestedLinkOut,
+)
 from outbound.domain.candidate import LIMITS
 from outbound.domain.enums import CandidateSourceKind
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import Permission as P
-from outbound.services.candidate import SourcesView
+from outbound.services.candidate import SourcesView, suggest_links
 from outbound.services.documents import MAX_UPLOAD_BYTES
 
 _ORDER = list(CandidateSourceKind)
@@ -38,7 +43,7 @@ def _out(view: SourcesView) -> CandidateSourcesOut:
                 url=s.url,
                 filename=s.filename,
                 characters=len(s.text or ""),
-                facts=s.facts,
+                facts={k: v for k, v in s.facts.items() if k != "links"},  # links: suggested_links
                 read_at=s.read_at,
                 error=s.error,
                 counted=s.counted,
@@ -50,6 +55,10 @@ def _out(view: SourcesView) -> CandidateSourcesOut:
         ready=view.ready,
         counted_kinds=sorted({s.kind for s in view.sources if s.counted}, key=_ORDER.index),
         limits={kind.value: limit for kind, limit in LIMITS.items()},
+        suggested_links=[
+            SuggestedLinkOut(kind=x.kind.value, url=x.url, label=x.label)
+            for x in suggest_links(view.sources)
+        ],
     )
 
 

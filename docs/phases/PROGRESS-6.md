@@ -279,6 +279,8 @@ A first customer's 12 leads failed at the copy step with "the sender profile nee
 
 **S7 hiring sources (branch `phase-6/hiring-sources`, no migration, decision 57):** for job seekers only, discovery also asks this month's Hacker News "Who is hiring?" thread and a curated list of public job boards ([R-72](../technical/tech-debt-and-risks.md)). No Indian index: the access check found none whose terms allow it. The list holds 247 companies (India 170, US 153, Europe), each a start-up, scale-up or large company; a job seeker picks sizes (decision 58), the United States, Europe (anywhere) and Remote. The job-board reader also reads Workable and Keka (open roles too).
 
+**S9 onboarding, second round (branch `phase-6/seeker-onboarding-more`, no migration, decision 60):** résumé links offered as sources, the draft kept on the server for a day, reasons for an empty search with *Widen my search*, a company box in setup, the step in the address, and test-server companies for a job seeker's first search.
+
 **S8 smoother onboarding (branch `phase-6/seeker-onboarding-smooth`, no migration, decision 59):** from a walk-through review: two-part profile tick, the search answers asked once and saved without the tick, the unconfirmed draft kept, no search before a confirmed profile (server-side too), true words without a mailbox, Today leads with what is ready and the tour starts once sources, profile and search are done.
 
 **Left**

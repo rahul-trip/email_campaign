@@ -1418,6 +1418,12 @@ class CandidateSourceOut(Out):
     counted: bool
 
 
+class SuggestedLinkOut(Out):
+    kind: Literal["github", "website", "linkedin"]
+    url: str
+    label: str
+
+
 class CandidateSourcesOut(Out):
     sources: list[CandidateSourceOut]  # every source, by kind, oldest first within a kind
     counted: int  # how many of the four kinds count (two GitHub accounts are one)
@@ -1425,6 +1431,23 @@ class CandidateSourcesOut(Out):
     ready: bool
     counted_kinds: list[CandidateSourceKind]  # which of the four count; never "document"
     limits: dict[str, int]  # how many of each kind may be kept
+    # Links found in the résumé that are not sources yet (never fetched); at most 3 websites.
+    suggested_links: list[SuggestedLinkOut] = Field(default_factory=list)
+
+
+class StoredProfileDraftOut(Out):
+    """The newest drafted profile fields, kept on the server for 24 hours (job seekers only)."""
+
+    fields: dict[str, Any]
+    drafted_at: datetime
+    sources_signature: str  # sorted "<source id>:<read_at>" joined by "|"
+
+
+class RunScreeningOut(Out):
+    looked_at: int  # companies the run screened
+    # Counts by reason a company did not become a lead: not_a_fit, already_known, no_website,
+    # over_limit, not_judged. Every key is always present.
+    left_out: dict[str, int]
 
 
 class ProfileDraftOut(Out):
