@@ -4,6 +4,10 @@ Every company is invented. Free, so no charge is asked."""
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+from typing import Any
+
 import httpx
 import pytest
 
@@ -211,3 +215,233 @@ def test_a_huge_feed_is_read_only_to_a_thousand_roles() -> None:
     jobs = [{"title": f"Engineer {i}", "isListed": True} for i in range(5000)]
     found = adapter(feed({"jobs": jobs})[0]).postings(BoardRef("ashby", "acme"))
     assert len(found) == MAX_POSTINGS == 1000
+
+
+FIXTURES = Path(__file__).parent / "fixtures" / "job_boards"
+KEKA_PORTAL_PATH = (
+    "/ats/documents/11111111-2222-3333-4444-555555555555/careerportal/"
+    "0123456789abcdef0123456789abcdef.html"
+)
+KEKA_FEED_PATH = "/careers/api/embedjobs/default/active/66666666-7777-8888-9999-000000000000"
+
+
+def _fixture(name: str) -> str:
+    return (FIXTURES / name).read_text()
+
+
+def test_workable_is_mapped_from_the_widget_feed() -> None:
+    handler, seen = feed(json.loads(_fixture("workable_widget.json")))
+    found = adapter(handler).postings(BoardRef("workable", "acme-widgets"))
+    assert [str(r.url) for r in seen] == [
+        "https://apply.workable.com/api/v1/widget/accounts/acme-widgets"
+    ]
+    assert found == [
+        JobPosting(
+            title="Senior Backend Engineer",
+            place="Bengaluru, Karnataka, India",
+            remote="yes",
+            team="Engineering",  # the job's department (checked against a live feed)
+            published="2026-11-20",
+            url="https://apply.workable.com/acme-widgets/j/A1B2C3D4E5/",
+        ),
+        JobPosting(
+            title="Office Manager",
+            place="Leeds, United Kingdom",
+            remote="unknown",
+            published="2026-10-02",
+            url="https://apply.workable.com/j/F6G7H8I9J0",  # no url: the short link
+        ),
+        JobPosting(
+            title="Support Engineer",
+            place="Remote - Europe",
+            remote="yes",  # not flagged, but the place says so
+            url="https://apply.workable.com/acme-widgets/j/K1L2M3N4O5/",
+        ),
+    ]
+
+
+def test_workable_reads_at_most_a_thousand_roles_and_an_unreadable_feed_is_an_error() -> None:
+    jobs = [{"title": f"Engineer {i}"} for i in range(5000)]
+    assert len(adapter(feed({"jobs": jobs})[0]).postings(BoardRef("workable", "a"))) == 1000
+    for payload in ("text", 7, {"nothing": 1}, None):
+        with pytest.raises(ProviderError):
+            adapter(feed(payload)[0]).postings(BoardRef("workable", "a"))
+
+
+def test_a_workable_429_is_retried_like_the_others() -> None:
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(429, headers={"retry-after": "0"}, text="Too many requests")
+        return httpx.Response(200, json={"jobs": [{"title": "Engineer"}]})
+
+    found = adapter(handler).postings(BoardRef("workable", "acme"))
+    assert [p.title for p in found] == ["Engineer"] and len(calls) == 2
+
+
+def keka_site(
+    careers: str | None = None,
+    portal: str | None = None,
+    jobs: Any = None,
+    *,
+    redirect_at: str | None = None,
+) -> tuple[Handler, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+    pages = {
+        "/careers/": careers if careers is not None else _fixture("keka_careers.html"),
+        KEKA_PORTAL_PATH: portal if portal is not None else _fixture("keka_portal.html"),
+    }
+    feed_body = jobs if jobs is not None else json.loads(_fixture("keka_jobs.json"))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        path = request.url.path
+        if path == redirect_at:
+            return httpx.Response(302, headers={"location": "https://evil.example/x"})
+        if path in pages:
+            return httpx.Response(200, text=pages[path])
+        if path == KEKA_FEED_PATH:
+            return httpx.Response(200, json=feed_body)
+        return httpx.Response(404, text="no")
+
+    return handler, seen
+
+
+def test_keka_is_read_in_three_requests_all_on_its_own_host() -> None:
+    handler, seen = keka_site()
+    found = adapter(handler).postings(BoardRef("keka", "acme"))
+    assert [(r.method, str(r.url)) for r in seen] == [
+        ("GET", "https://acme.keka.com/careers/"),
+        ("GET", "https://acme.keka.com" + KEKA_PORTAL_PATH),
+        ("GET", "https://acme.keka.com" + KEKA_FEED_PATH),
+    ]
+    assert found == [
+        JobPosting(
+            title="Senior Customer Success Manager",
+            place="Pune, India; Manila, Philippines",  # the first two places
+            remote="unknown",
+            team="Customer Experience",
+            published="2026-11-24",
+            url="https://acme.keka.com/careers/jobdetails/100001",
+        ),
+        JobPosting(
+            title="Backend Engineer (Remote)",
+            place="Remote - India, India",
+            remote="yes",
+            team="Engineering",
+            published="2026-12-01",
+            url="https://acme.keka.com/careers/jobdetails/100002",
+        ),
+        JobPosting(
+            title="Receptionist",
+            remote="unknown",
+            url="https://acme.keka.com/careers/jobdetails/100003",
+        ),
+    ]
+    assert "NEVER KEPT" not in repr(found)
+
+
+def test_a_keka_portal_link_to_another_host_is_not_followed() -> None:
+    other = _fixture("keka_careers.html").replace('src="/ats', 'src="https://evil.example/ats')
+    handler, seen = keka_site(careers=other)
+    with pytest.raises(ProviderError, match="no job list") as raised:
+        adapter(handler).postings(BoardRef("keka", "acme"))
+    assert raised.value.retryable is False
+    assert {r.url.host for r in seen} == {"acme.keka.com"} and len(seen) == 1
+
+
+def test_keka_with_no_portal_link_or_no_identifier_is_a_failed_board_not_retried() -> None:
+    for kwargs in (
+        {"careers": "<html><body>Careers</body></html>"},
+        {"portal": "<html><body>no list</body></html>"},
+        {"portal": "<script>identifier: '../../etc'</script>"},
+    ):
+        handler, seen = keka_site(**kwargs)
+        with pytest.raises(ProviderError, match="no job list") as raised:
+            adapter(handler).postings(BoardRef("keka", "acme"))
+        assert raised.value.retryable is False
+        assert len(seen) <= 3
+
+
+@pytest.mark.parametrize("jobs", [{"jobs": []}, "text", 7, None])
+def test_keka_with_a_job_list_of_the_wrong_shape_is_a_failed_board_not_retried(
+    jobs: Any,
+) -> None:
+    handler, seen = keka_site(jobs=jobs if jobs is not None else {"x": 1})
+    with pytest.raises(ProviderError) as raised:
+        adapter(handler).postings(BoardRef("keka", "acme"))
+    assert raised.value.retryable is False and len(seen) == 3
+
+
+def test_keka_with_bad_json_is_a_failed_board() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == KEKA_FEED_PATH:
+            return httpx.Response(200, text="<html>not json</html>")
+        return httpx.Response(
+            200,
+            text=_fixture("keka_careers.html")
+            if request.url.path == "/careers/"
+            else _fixture("keka_portal.html"),
+        )
+
+    with pytest.raises(ProviderError):
+        adapter(handler).postings(BoardRef("keka", "acme"))
+
+
+@pytest.mark.parametrize("step", ["/careers/", KEKA_PORTAL_PATH, KEKA_FEED_PATH])
+def test_a_keka_redirect_at_any_step_is_refused_and_never_followed(step: str) -> None:
+    handler, seen = keka_site(redirect_at=step)
+    with pytest.raises(ProviderError, match="redirect") as raised:
+        adapter(handler).postings(BoardRef("keka", "acme"))
+    assert raised.value.retryable is False
+    assert {r.url.host for r in seen} == {"acme.keka.com"}
+
+
+def test_a_keka_careers_page_that_is_switched_off_is_a_failed_board() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, text="forbidden")
+
+    with pytest.raises(ProviderError) as raised:
+        adapter(handler).postings(BoardRef("keka", "acme"))
+    assert raised.value.retryable is False and raised.value.status_code == 403
+
+
+def test_a_keka_page_is_read_only_to_two_megabytes() -> None:
+    padding = "x" * 2_100_000
+    careers = padding + _fixture("keka_careers.html")  # the link is past the limit
+    handler, _ = keka_site(careers=careers)
+    with pytest.raises(ProviderError, match="no job list"):
+        adapter(handler).postings(BoardRef("keka", "acme"))
+
+
+def test_a_keka_board_with_a_badly_made_name_is_refused_before_any_request() -> None:
+    handler, seen = keka_site()
+    for name in ("a.b", "../x", "a_b", "", "-a", "a" * 64):
+        with pytest.raises(ProviderError):
+            adapter(handler).postings(BoardRef("keka", name))
+    assert seen == []
+
+
+def test_keka_and_workable_text_has_its_html_entities_unescaped_once() -> None:
+    jobs = [
+        {
+            "id": 7,
+            "title": "Director - Legal &amp; Compliance",
+            "departmentName": "Risk &amp; Legal",
+            "jobLocations": [{"city": "Land&#39;s End", "countryName": "UK"}],
+        },
+        {"id": 8, "title": "Fish &amp;amp; Chips"},  # unescaped once, not twice
+    ]
+    handler, _ = keka_site(jobs=jobs)
+    keka = adapter(handler).postings(BoardRef("keka", "acme"))
+    assert (keka[0].title, keka[0].team, keka[0].place) == (
+        "Director - Legal & Compliance",
+        "Risk & Legal",
+        "Land's End, UK",
+    )
+    assert keka[1].title == "Fish &amp; Chips"
+    wk = {"jobs": [{"title": "R&amp;D Lead", "city": "St. John&#39;s", "country": "CA"}]}
+    (posting,) = adapter(feed(wk)[0]).postings(BoardRef("workable", "acme"))
+    assert (posting.title, posting.place) == ("R&D Lead", "St. John's, CA")

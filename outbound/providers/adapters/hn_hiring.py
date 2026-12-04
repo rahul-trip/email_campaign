@@ -23,6 +23,7 @@ from typing import Any
 
 import httpx
 
+from outbound.domain.company_size import LABELS, class_of_stage
 from outbound.domain.discovery import EUROPE_PLACES, HN_HIRING
 from outbound.domain.domains import is_platform, registrable_domain
 from outbound.providers.adapters.yc_directory import _in_place, _stems, _terms, _word
@@ -60,6 +61,20 @@ _EUROPE_WIDE = frozenset(
 )  # fmt: skip
 _US = ("us", "usa", "u.s.", "united states", "america")
 _US_WORDS = ("usa", "u.s.", "u.s.a", "united states", "america")  # how a post says the US
+# Whole words only: "us" is not in "Russia", "Columbus" or "status"; "Cambridge" alone is not
+# the US (only "Cambridge, MA").
+_US_NAMED = re.compile(r"(?<![\w.])(?:us|usa|u\.s\.|united states)(?![\w])")
+_US_CITIES = re.compile(
+    r"(?<![\w])(?:san francisco|sf bay area|bay area|palo alto|mountain view|menlo park|sunnyvale"
+    r"|san jose|oakland|seattle|new york|nyc|brooklyn|boston|cambridge,\s*ma|austin|los angeles"
+    r"|chicago|denver|boulder|atlanta|miami|washington,?\s*dc|philadelphia|pittsburgh|raleigh"
+    r"|salt lake city|portland|san diego)(?![\w])"
+)
+# ", TX" after a city, in capitals (", in", ", de" and ", id" are also words and country codes).
+_US_STATE = re.compile(
+    r",\s*(?:AK|AL|AR|AZ|CA|CO|CT|DC|FL|GA|HI|IA|IL|KS|KY|LA|MA|MD|ME|MI|MN|MO|MS|MT|NC|ND|NE"
+    r"|NH|NJ|NM|NV|NY|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VA|VT|WA|WI|WV|WY)\b"
+)
 
 _URL = re.compile(r"https?://[^\s|<>\"')]+", re.IGNORECASE)
 _BARE = re.compile(
@@ -98,6 +113,11 @@ class HnWhoIsHiring:
             if post.domain and post.domain in skip:
                 continue
             if query.regions and not suits_regions(query.regions, post.line, remote_anywhere=True):
+                continue
+            if query.remote and not query.regions and not post.remote:
+                continue
+            size = class_of_stage(post.stage)
+            if query.sizes and size is not None and size not in query.sizes:
                 continue
             stems = _stems(post.text)
             hits = sum(t in stems for t in terms)
@@ -212,11 +232,20 @@ def suits_regions(regions: Iterable[str], places: str, *, remote_anywhere: bool 
     for region in regions:
         if _in_place(region.lower(), text):
             return True
-        if region.strip().lower() in _US and any(w in text for w in _US_WORDS):
+        if region.strip().lower() in _US and (any(w in text for w in _US_WORDS) or _in_us(places)):
             return True
         if region.strip().lower() in _EUROPE_WIDE and any(_word(c, text) for c in EUROPE_PLACES):
             return True
     return False
+
+
+def _in_us(places: str) -> bool:
+    """A place that names the US, a major US tech city, or a city with a state code."""
+    return bool(
+        _US_NAMED.search(places.lower())
+        or _US_CITIES.search(places.lower())
+        or _US_STATE.search(places)
+    )
 
 
 def _mention(post: _Post) -> CompanyMention:
@@ -228,6 +257,7 @@ def _mention(post: _Post) -> CompanyMention:
         description=post.rest[:300],
         tags=tuple(tags[:10]),
         stage=post.stage,
+        size=LABELS[size] if (size := class_of_stage(post.stage)) else "",
         source=HN_HIRING,
         source_url=f"{HN_ITEM}{post.comment_id}",
         evidence=f"Posted in Ask HN: Who is hiring? ({post.month}): {post.line[:200]}",

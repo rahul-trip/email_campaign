@@ -542,6 +542,10 @@ class MeteredLeadSource:
         asked = query.model_dump(mode="json")
         if not query.hiring_only:
             del asked["hiring_only"]  # the request of every query made before it existed
+        if not query.sizes:
+            del asked["sizes"]
+        if not query.remote:
+            del asked["remote"]
         return self._meter.call(
             provider=self.name,
             operation="find",

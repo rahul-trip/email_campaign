@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -301,7 +301,10 @@ class SettingsService:
             kind = workspace.kind
         drafted = draft(self._llm, campaign=campaign, profile=profile, kind=kind)
         with self._uow(self._workspace_id) as uow:
-            updated = uow.campaigns.update(campaign_id, {"icp_brief": drafted.brief.to_json()})
+            # the size classes a person chose are theirs: a redraft keeps them
+            old = Brief.from_json(uow.campaigns.get(campaign_id).icp_brief)
+            brief = replace(drafted.brief, size_classes=old.size_classes, remote=old.remote)
+            updated = uow.campaigns.update(campaign_id, {"icp_brief": brief.to_json()})
             uow.candidates.discard_stale(campaign_id)
             self._record_change(
                 uow,

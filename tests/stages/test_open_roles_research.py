@@ -99,6 +99,37 @@ def test_a_board_linked_from_their_own_pages_gives_the_roles_matches_first() -> 
     assert out.research["open_roles_read_at"].endswith("+00:00")
 
 
+@pytest.mark.parametrize(
+    ("link", "expected"),
+    [
+        ("https://apply.workable.com/acme", BoardRef("workable", "acme")),
+        ("https://acme.keka.com/careers", BoardRef("keka", "acme")),
+    ],
+)
+def test_a_workable_or_keka_board_linked_from_their_own_pages_gives_the_roles(
+    link: str, expected: BoardRef
+) -> None:
+    board = Board(FEED)
+    out = go(FakeLlm(), board, search([link]))
+    assert board.asked == [expected]
+    assert [r["title"] for r in out.research["open_roles"]][:2] == [
+        "Backend Engineer",
+        "Backend Engineer",
+    ]
+    assert out.research["open_roles_board"] == expected.to_json()
+
+
+def test_a_workable_or_keka_search_hit_is_never_read_even_with_their_name() -> None:
+    board = Board(FEED)
+    hits = [
+        SearchHit(url="https://apply.workable.com/acme-energy", title="Acme Energy jobs"),
+        SearchHit(url="https://acmeenergy.keka.com/careers/", title="Acme Energy careers"),
+    ]
+    out = go(FakeLlm(), board, search(hits=hits))
+    assert board.asked == []
+    assert "open_roles_board" not in out.research
+
+
 def test_a_careers_search_hit_for_another_company_is_not_read() -> None:
     board = Board(FEED)
     hits = [SearchHit(url="https://boards.greenhouse.io/rival-systems/jobs/5", title="Rival")]

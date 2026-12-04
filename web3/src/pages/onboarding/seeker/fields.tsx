@@ -85,7 +85,7 @@ export function TagInput({ value, onChange, placeholder, max = 30, maxLength = 2
 }
 
 /** Choices of which any number can be picked: real checkboxes that look like pills. */
-export function Pills({ label, hint, options, value, onChange }: { label: string; hint?: string; options: string[]; value: string[]; onChange: (value: string[]) => void }) {
+export function Pills({ label, hint, options, labels, value, onChange }: { label: string; hint?: string; options: string[]; labels?: Record<string, string>; value: string[]; onChange: (value: string[]) => void }) {
   const id = useId();
   // A choice saved earlier that is no longer offered is still shown, so it can be taken away.
   const all = [...options, ...value.filter((v) => !options.includes(v))];
@@ -109,7 +109,7 @@ export function Pills({ label, hint, options, value, onChange }: { label: string
               )}
             >
               <input type="checkbox" checked={on} onChange={() => onChange(on ? value.filter((v) => v !== option) : [...value, option])} className="absolute inset-0 cursor-pointer opacity-0" />
-              {option}
+              {labels?.[option] ?? option}
             </label>
           );
         })}

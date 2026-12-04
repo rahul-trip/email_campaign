@@ -142,3 +142,100 @@ def test_nothing_is_guessed_from_the_name() -> None:
         find_board("Acme Grid", "acmegrid.io", page_links=["https://acmegrid.io/jobs"], hit_urls=[])
         is None
     )
+
+
+@pytest.mark.parametrize(
+    ("url", "board"),
+    [
+        ("https://apply.workable.com/acme-widgets", BoardRef("workable", "acme-widgets")),
+        ("https://apply.workable.com/acme-widgets/", BoardRef("workable", "acme-widgets")),
+        ("https://apply.workable.com/acme-widgets/j/ABC123/", BoardRef("workable", "acme-widgets")),
+        ("https://acme.keka.com/careers", BoardRef("keka", "acme")),
+        ("https://acme.keka.com/careers/", BoardRef("keka", "acme")),
+        ("https://hr.keka.com/careers/jobdetails/148175", BoardRef("keka", "hr")),
+        ("HTTPS://Acme-Co2.Keka.Com/careers/", BoardRef("keka", "acme-co2")),
+    ],
+)
+def test_workable_and_keka_links_name_their_board(url: str, board: BoardRef) -> None:
+    assert board_of(url) == board
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://apply.workable.com/",  # no account
+        "https://jobs.workable.com/acme",  # another host: not known to be the same account
+        "https://workable.com/acme",
+        "https://apply.workable.com.evil.test/acme",
+        "https://notapply.workable.com/acme",
+        "https://acme.keka.com/",  # not the careers path
+        "https://acme.keka.com/careersfoo",
+        "https://acme.keka.com/login",
+        "https://www.keka.com/careers/",
+        "https://keka.com/careers/",
+        "https://acme.keka.com.evil.test/careers/",
+        "https://keka.com.evil.test/careers/",
+        "https://acme.notkeka.com/careers/",
+        "https://a.b.keka.com/careers/",
+        "https://-acme.keka.com/careers/",
+        "https://" + "a" * 64 + ".keka.com/careers/",
+        "https://user@acme.keka.com/careers/",
+        "https://acme.keka.com:8443/careers/",
+    ],
+)
+def test_look_alikes_and_other_pages_of_workable_and_keka_name_no_board(url: str) -> None:
+    assert board_of(url) is None
+
+
+def test_the_public_page_of_every_board() -> None:
+    assert BoardRef("ashby", "acme").page_url == "https://jobs.ashbyhq.com/acme"
+    assert BoardRef("greenhouse", "acme").page_url == "https://boards.greenhouse.io/acme"
+    assert BoardRef("greenhouse", "acme", True).page_url == "https://boards.eu.greenhouse.io/acme"
+    assert BoardRef("lever", "acme").page_url == "https://jobs.lever.co/acme"
+    assert BoardRef("lever", "acme", True).page_url == "https://jobs.eu.lever.co/acme"
+    assert BoardRef("workable", "acme").page_url == "https://apply.workable.com/acme/"
+    assert BoardRef("keka", "acme").page_url == "https://acme.keka.com/careers/"
+    assert BoardRef("lever", "acme").page_host == "jobs.lever.co"  # still works for callers
+
+
+def test_the_feed_address_of_workable_and_keka_is_ours() -> None:
+    assert (
+        BoardRef("workable", "acme").api_url()
+        == "https://apply.workable.com/api/v1/widget/accounts/acme"
+    )
+    assert BoardRef("keka", "acme").api_url() == "https://acme.keka.com/careers/"
+
+
+def test_a_stored_workable_or_keka_board_is_checked_again_and_has_no_eu_form() -> None:
+    for vendor in ("workable", "keka"):
+        assert BoardRef.from_json({"vendor": vendor, "name": "acme", "eu": False}) == BoardRef(
+            vendor, "acme"
+        )
+        assert BoardRef.from_json({"vendor": vendor, "name": "acme", "eu": True}) is None
+        assert BoardRef.from_json({"vendor": vendor, "name": "../x"}) is None
+    assert BoardRef.from_json({"vendor": "keka", "name": "a.b"}) is None
+    assert BoardRef.from_json({"vendor": "keka", "name": "a_b"}) is None
+
+
+def test_workable_and_keka_search_hits_never_name_a_board_even_when_the_name_fits() -> None:
+    hits = [
+        "https://apply.workable.com/acmegrid",
+        "https://acmegrid.keka.com/careers/",
+    ]
+    assert find_board("Acme Grid", "acmegrid.io", page_links=[], hit_urls=hits) is None
+    # an old vendor after them in the hits is still found
+    found = find_board(
+        "Acme Grid",
+        "acmegrid.io",
+        page_links=[],
+        hit_urls=[*hits, "https://jobs.lever.co/acmegrid"],
+    )
+    assert found == BoardRef("lever", "acmegrid")
+
+
+def test_workable_and_keka_links_on_the_companys_own_pages_count() -> None:
+    for link, board in (
+        ("https://apply.workable.com/rival", BoardRef("workable", "rival")),
+        ("https://rival.keka.com/careers/", BoardRef("keka", "rival")),
+    ):
+        assert find_board("Acme", "acme.io", page_links=["/x", link], hit_urls=[]) == board

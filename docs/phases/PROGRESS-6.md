@@ -275,7 +275,7 @@ A first customer's 12 leads failed at the copy step with "the sender profile nee
 
 **S6 outcomes (branch `phase-6/seeker-outcomes`, migration 0049, decision 56):** what came of each company, recorded by the person; with it a weekly staff reminder of a suspended customer nobody is left in (`NoticeService._nobody_left`), and browser tests split by measured time.
 
-**S7 hiring sources (branch `phase-6/hiring-sources`, no migration, decision 57):** for job seekers only, discovery also asks this month's Hacker News "Who is hiring?" thread and a curated list of public job boards ([R-72](../technical/tech-debt-and-risks.md)). No Indian index: the access check found none whose terms allow it.
+**S7 hiring sources (branch `phase-6/hiring-sources`, no migration, decision 57):** for job seekers only, discovery also asks this month's Hacker News "Who is hiring?" thread and a curated list of public job boards ([R-72](../technical/tech-debt-and-risks.md)). No Indian index: the access check found none whose terms allow it. The list holds 247 companies (India 170, US 153, Europe), each a start-up, scale-up or large company; a job seeker picks sizes (decision 58), the United States, Europe (anywhere) and Remote. The job-board reader also reads Workable and Keka (open roles too).
 
 **Left**
 - The richer page, open roles and several accounts have only run with fake vendors.

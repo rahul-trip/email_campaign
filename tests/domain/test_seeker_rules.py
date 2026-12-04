@@ -247,7 +247,11 @@ def test_a_seller_brief_naming_bengaluru_is_planned_and_queried_as_it_was_before
     ]
     assert plan_queries(llm=None, brief=brief, used=[], count=5, kind=SELLER) == planned
     query = source_query(brief, examples=("x.io",), known=("y.io",))
-    dumped = {k: v for k, v in query.model_dump(mode="json").items() if k != "hiring_only"}
+    dumped = {
+        k: v
+        for k, v in query.model_dump(mode="json").items()
+        if k not in ("hiring_only", "sizes", "remote")
+    }
     assert dumped == {
         "exclude_domains": ["y.io"], "founded_after": None, "industry_codes": ["62012"],
         "keywords": ["payments", "fintech"], "regions": ["UK", "Bengaluru"],
@@ -346,3 +350,16 @@ def test_the_score_is_the_same_for_both_kinds(kind: WorkspaceKind) -> None:
 def test_without_a_met_signal_neither_kind_has_a_signs_sentence() -> None:
     for kind in BOTH:
         assert "signs" not in qualify(SIGNALS, {"M1": MET}, kind).reason
+
+
+def test_a_sellers_query_has_no_sizes_and_a_job_seekers_follows_the_company_type() -> None:
+    assert source_query(Brief.from_json({"company_type": "startup"})).sizes == ()
+    startup = Brief.from_json({"keywords": ["x"], "company_type": "startup"})
+    assert source_query(startup, hiring_only=True).sizes == ("startup", "scaleup")
+    assert source_query(Brief.from_json({"keywords": ["x"]}), hiring_only=True).sizes == ()
+
+
+def test_remote_reaches_a_job_seekers_query_only() -> None:
+    brief = Brief.from_json({"keywords": ["x"], "remote": True})
+    assert source_query(brief, hiring_only=True).remote is True
+    assert source_query(brief).remote is False

@@ -1,9 +1,11 @@
-"""Public job-board feeds of Ashby, Greenhouse and Lever: a company's open roles.
+"""Public job-board feeds of Ashby, Greenhouse, Lever, Workable and Keka: a company's open roles.
 
 Docs: https://developers.ashbyhq.com/docs/public-job-posting-api,
-https://developers.greenhouse.io/job-board.html and
-https://github.com/lever/postings-api
-All three are public and need no key. Only these fixed hosts are ever called (the board's name is
+https://developers.greenhouse.io/job-board.html,
+https://github.com/lever/postings-api and Workable's help article "Using the Workable API to
+create a careers page" (its public widget endpoint). Keka has no public docs: its careers widget
+is read in three steps (see ``_keka``), so that feed can change without notice.
+All are public and need no key. Only these fixed hosts are ever called (the board's name is
 a checked path part, see ``domain.job_boards``) and a redirect is never followed, so a feed
 cannot send the engine elsewhere. Only titles, places, teams, dates and links are mapped: the
 posting text is never read. No charge.
@@ -11,6 +13,8 @@ posting text is never read. No charge.
 
 from __future__ import annotations
 
+import html
+import re
 from datetime import UTC, datetime
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -33,7 +37,19 @@ _HOSTS = frozenset(
         "boards-api.eu.greenhouse.io",
         "api.lever.co",
         "api.eu.lever.co",
+        "apply.workable.com",
     }
+)
+MAX_PAGE_BYTES = 2_000_000  # a Keka page is never read past this
+_PORTAL = re.compile(
+    r"(?:(?:https?:)?//([A-Za-z0-9.-]+))?(/ats/documents/[A-Za-z0-9-]{1,80}/careerportal/"
+    r"[A-Za-z0-9._-]{1,120}\.html)"
+)
+_KEKA_NAME = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+_SAFE_ID = re.compile(r"^[A-Za-z0-9-]{1,40}$")
+_IDENTIFIER = (
+    re.compile(r"/careers/api/embedjobs/js/([A-Za-z0-9-]{1,80})(?![A-Za-z0-9-])"),
+    re.compile(r"identifier:\s*['\"]([A-Za-z0-9-]{1,80})['\"]"),
 )
 
 
@@ -60,6 +76,8 @@ class JobBoards:
     def postings(self, board: BoardRef) -> list[JobPosting]:
         if not valid_name(board.name):
             raise ProviderError(self.name, "the board's name is not a plain name", retryable=False)
+        if board.vendor == "keka":
+            return self._keka(board)
         parts = urlsplit(board.api_url())
         if parts.hostname not in _HOSTS:  # cannot happen from BoardRef; checked where it is used
             raise ProviderError(self.name, "not a job board host", retryable=False)
@@ -69,11 +87,54 @@ class JobBoards:
             return _ashby(payload)
         if board.vendor == "greenhouse":
             return _greenhouse(payload)
+        if board.vendor == "workable":
+            return _workable(payload)
         return _lever(payload)
+
+    def _keka(self, board: BoardRef) -> list[JobPosting]:
+        """Keka's careers widget, read the way a browser does, on the one host ``{name}.keka.com``
+        (built from the checked name, never from a page): the careers page names the portal
+        document, the document names the job list's identifier, and the list is JSON. A page
+        that has changed shape is a failed board (not retried), which callers skip."""
+        host = board.page_host
+        if not _KEKA_NAME.match(board.name):
+            raise ProviderError(self.name, "not a job board host", retryable=False)
+        careers = self._page(host, "/careers/")
+        portal = _portal_path(careers, host)
+        if portal is None:
+            raise ProviderError(self.name, "the careers page has no job list", retryable=False)
+        identifier = _identifier(self._page(host, portal))
+        if identifier is None:
+            raise ProviderError(self.name, "the careers page has no job list", retryable=False)
+        http = HttpClient(self.name, f"https://{host}", client=self._client, attempts=2)
+        payload = http.get_json(f"/careers/api/embedjobs/default/active/{identifier}")
+        if not isinstance(payload, list):
+            raise ProviderError(self.name, "the job list had an unexpected shape", retryable=False)
+        return _keka(host, payload)
+
+    def _page(self, host: str, path: str) -> str:
+        """One page of the board's own host, as text, at most ``MAX_PAGE_BYTES`` of it."""
+        try:
+            response = self._client.request("GET", f"https://{host}{path}")
+        except httpx.TransportError as exc:
+            raise ProviderError(self.name, f"GET {path}: {type(exc).__name__}") from None
+        if response.status_code != 200:
+            raise ProviderError(
+                self.name,
+                f"GET {path}: {response.status_code}",
+                status_code=response.status_code,
+                retryable=False,
+            )
+        return response.content[:MAX_PAGE_BYTES].decode("utf-8", errors="replace")
 
 
 def _text(value: Any, limit: int) -> str:
     return " ".join(str(value or "").split())[:limit]
+
+
+def _plain(value: Any, limit: int) -> str:
+    """Like ``_text``, with HTML entities unescaped once (Keka and Workable send "&amp;")."""
+    return _text(html.unescape(str(value or "")), limit)
 
 
 def _items(payload: Any, key: str | None) -> list[dict[str, Any]]:
@@ -162,6 +223,73 @@ def _lever(payload: Any) -> list[JobPosting]:
                 team=_text(categories.get("team") or categories.get("department"), 100),
                 published=published,
                 url=_text(job.get("hostedUrl"), 500),
+            )
+        )
+    return found
+
+
+def _workable(payload: Any) -> list[JobPosting]:
+    found = []
+    for job in _items(payload, "jobs"):
+        if not _plain(job.get("title"), 200):
+            continue
+        place = ", ".join(
+            part for part in (_plain(job.get(k), 60) for k in ("city", "state", "country")) if part
+        )
+        found.append(
+            JobPosting(
+                title=_plain(job.get("title"), 200),
+                place=_plain(place, 120),
+                remote="yes" if job.get("telecommuting") is True else _remote_words(place),
+                team=_plain(job.get("department"), 100),
+                published=_date(job.get("published_on")),
+                url=_text(job.get("url") or job.get("shortlink"), 500),
+            )
+        )
+    return found
+
+
+def _portal_path(page: str, host: str) -> str | None:
+    """The career-portal document's path, only when it is on this host (or no host is given)."""
+    for match in _PORTAL.finditer(page):
+        if match.group(1) in (None, host):
+            return match.group(2)
+    return None
+
+
+def _identifier(page: str) -> str | None:
+    for pattern in _IDENTIFIER:
+        if match := pattern.search(page):
+            return match.group(1)
+    return None
+
+
+def _keka(host: str, payload: list[Any]) -> list[JobPosting]:
+    found = []
+    for job in [j for j in payload[:MAX_POSTINGS] if isinstance(j, dict)]:
+        if not _plain(job.get("title"), 200):
+            continue
+        locations = job.get("jobLocations")
+        places = []
+        for loc in locations if isinstance(locations, list) else []:
+            if isinstance(loc, dict):
+                one = ", ".join(
+                    p
+                    for p in (_plain(loc.get("city"), 60), _plain(loc.get("countryName"), 60))
+                    if p
+                )
+                if one:
+                    places.append(one)
+        place = _plain("; ".join(places[:2]), 120)
+        job_id = _text(job.get("id"), 40)
+        found.append(
+            JobPosting(
+                title=_plain(job.get("title"), 200),
+                place=place,
+                remote=_remote_words(place),
+                team=_plain(job.get("departmentName"), 100),
+                published=_date(job.get("publishedOn")),
+                url=f"https://{host}/careers/jobdetails/{job_id}" if _SAFE_ID.match(job_id) else "",
             )
         )
     return found

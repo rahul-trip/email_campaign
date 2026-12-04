@@ -20,6 +20,7 @@ from typing import Any, Protocol
 
 import httpx
 
+from outbound.domain.company_size import DESCRIPTIONS, LABELS, SizeClass
 from outbound.domain.discovery import HIRING_BOARDS
 from outbound.domain.job_boards import BoardRef, valid_name
 from outbound.logging import get_logger
@@ -50,6 +51,7 @@ class Board:
     name: str
     domain: str
     ref: BoardRef
+    size: SizeClass
     regions: tuple[str, ...] = ()
     remote: bool = False
     tags: tuple[str, ...] = ()
@@ -91,11 +93,16 @@ def load_boards(path: Path = DATA_FILE) -> list[Board]:
         remote = row.get("remote", False)
         if not isinstance(remote, bool):
             raise ValueError(f"{where}: remote must be true or false")
+        try:
+            size = SizeClass(str(row.get("size")))
+        except ValueError:
+            raise ValueError(f"{where} has no valid size (startup, scaleup or large)") from None
         boards.append(
             Board(
                 name.strip(),
                 domain.strip().lower(),
                 ref,
+                size,
                 _strings(row.get("regions", []), f"{where}: regions"),
                 remote,
                 _strings(row.get("tags", []), f"{where}: tags"),
@@ -124,13 +131,17 @@ class HiringBoards:
         for order, board in enumerate(self._list):
             if board.domain in skip:
                 continue
+            if query.sizes and board.size not in query.sizes:
+                continue
             named = bool(query.regions) and suits_regions(query.regions, " ".join(board.regions))
             if query.regions and not (board.remote or named):
                 continue
             stems = _stems(f"{board.name} {' '.join(board.tags)}")
             # keyword hits first, then rows that name the region before rows that only suit by
             # being remote, then the file's order
-            candidates.append((-sum(t in stems for t in terms), 0 if named else 1, order, board))
+            # a remote search with no region puts the rows flagged remote first
+            first = named or (query.remote and not query.regions and board.remote)
+            candidates.append((-sum(t in stems for t in terms), 0 if first else 1, order, board))
         candidates.sort(key=lambda item: item[:3])
         counted: list[tuple[int, int, CompanyMention]] = []
         for rank, (*_, board) in enumerate(candidates[:MAX_BOARDS]):
@@ -144,7 +155,7 @@ class HiringBoards:
                     reason=str(error)[:200],
                 )
                 continue
-            titles = [p.title for p in postings if _counts(p, terms, query.regions)]
+            titles = [p.title for p in postings if _counts(p, terms, query.regions, query.remote)]
             titles.sort(key=lambda t: _example_rank(t, terms))  # stable: the feed's order last
             if titles:
                 counted.append((-len(titles), rank, _mention(board, titles)))
@@ -187,13 +198,16 @@ def _wanted(title: str, terms: Sequence[str]) -> bool:
     return any(t in stems for t in terms)
 
 
-def _counts(posting: JobPosting, terms: Sequence[str], regions: Sequence[str]) -> bool:
+def _counts(
+    posting: JobPosting, terms: Sequence[str], regions: Sequence[str], remote: bool = False
+) -> bool:
     """An engineering (or keyword) role whose place suits the regions: a remote role counts
-    when its place names a region, or says worldwide, global or anywhere."""
+    when its place names a region, or says worldwide, global or anywhere. A remote search with
+    no regions counts only remote roles; with regions the rule is the same as without ``remote``."""
     if not _wanted(posting.title, terms):
         return False
     if not regions:
-        return True
+        return not remote or posting.remote == "yes" or "remote" in posting.place.lower()
     place = f"{posting.place} remote" if posting.remote == "yes" else posting.place
     return suits_regions(regions, place, remote_anywhere=True)
 
@@ -204,9 +218,12 @@ def _mention(board: Board, titles: list[str]) -> CompanyMention:
     return CompanyMention(
         name=board.name,
         domain=board.domain,
+        description=f"{LABELS[board.size]} ({DESCRIPTIONS[board.size]})."
+        + (f" {', '.join(board.tags)}." if board.tags else ""),
         tags=board.tags[:10],
+        size=LABELS[board.size],
         country=board.regions[0] if board.regions else "",
         source=HIRING_BOARDS,
-        source_url=f"https://{ref.page_host}/{ref.name}",
+        source_url=ref.page_url,
         evidence=f"{len(titles)} open engineering roles on their job board, e.g. {shown}",
     )

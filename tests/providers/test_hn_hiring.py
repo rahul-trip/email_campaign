@@ -8,8 +8,9 @@ import json
 from typing import Any
 
 import httpx
+import pytest
 
-from outbound.providers.adapters.hn_hiring import KEEP_SECONDS, HnWhoIsHiring
+from outbound.providers.adapters.hn_hiring import KEEP_SECONDS, HnWhoIsHiring, suits_regions
 from outbound.providers.ports import SourceQuery
 from tests.providers.helpers import FIXTURES, mock_client
 
@@ -205,3 +206,69 @@ def test_a_first_line_without_pipes_is_cut_at_a_spaced_dash_or_is_hiring() -> No
     assert named("Coca-Cola Labs | Engineer | Remote") == "Coca-Cola Labs"
     assert named("Coca-Cola") == "Coca-Cola"  # an internal hyphen is not a spaced dash
     assert len(named("X" * 200)) == 80
+
+
+def test_sizes_drop_a_known_other_class_and_keep_an_unknown_one() -> None:
+    everyone = names(adapter().find(SourceQuery(), limit=50))
+    large = names(adapter().find(SourceQuery(sizes=("large",)), limit=50))
+    assert "Acme Grid" not in large  # Series A is a start-up
+    assert large == [n for n in everyone if n != "Acme Grid"]  # the rest have no stage: kept
+    assert "Acme Grid" in names(adapter().find(SourceQuery(sizes=("startup",)), limit=50))
+
+
+def test_a_known_stage_sets_the_size_label_and_an_unknown_one_leaves_it_empty() -> None:
+    found = {m.name: m for m in adapter().find(SourceQuery(), limit=50)}
+    assert found["Acme Grid"].size == "Start-up"
+    assert found["Remote Co"].size == ""
+
+
+@pytest.mark.parametrize("region", ["United States", "US", "USA", "U.S.", "America"])
+@pytest.mark.parametrize(
+    "place",
+    ["San Francisco, CA", "New York, NY", "Remote (US)", "Remote - USA", "Austin, TX",
+     "Cambridge, MA", "SF Bay Area", "Washington DC"],
+)  # fmt: skip
+def test_every_spelling_of_the_us_suits_a_us_place(region: str, place: str) -> None:
+    assert suits_regions([region], place)
+
+
+@pytest.mark.parametrize("region", ["United States", "US", "USA", "U.S.", "America"])
+@pytest.mark.parametrize(
+    "place",
+    ["Moscow, Russia", "Cambridge, UK", "London", "Columbus Circle Ltd", "Belarus", "Berlin, DE",
+     "status page", "Pune, India"],
+)  # fmt: skip
+def test_the_us_does_not_suit_other_places(region: str, place: str) -> None:
+    assert not suits_regions([region], place)
+
+
+def test_a_us_post_is_kept_for_the_united_states_and_dropped_for_india() -> None:
+    items = {
+        "id": 9001,
+        "children": [
+            {
+                "id": 3001,
+                "text": "Acme | Backend | San Francisco, CA | Onsite<p>Payments backend.",
+            }
+        ],
+    }
+    found = adapter(items=items)
+    assert names(found.find(SourceQuery(regions=("United States",)), limit=5)) == ["Acme"]
+    assert found.find(SourceQuery(regions=("India",)), limit=5) == []
+
+
+def test_a_remote_search_without_regions_keeps_only_remote_posts() -> None:
+    everyone = names(adapter().find(SourceQuery(), limit=50))
+    remote = names(adapter().find(SourceQuery(remote=True), limit=50))
+    assert "Remote Co" in remote and "Berlin Labs" not in remote and "Acme Grid" not in remote
+    assert set(remote) < set(everyone)
+
+
+def test_a_remote_search_with_regions_is_unchanged() -> None:
+    plain = adapter().find(SourceQuery(regions=("India",)), limit=50)
+    assert adapter().find(SourceQuery(regions=("India",), remote=True), limit=50) == plain
+
+
+def test_europe_suits_a_european_post_and_not_a_us_one() -> None:
+    found = names(adapter().find(SourceQuery(regions=("Europe",)), limit=50))
+    assert "Berlin Labs" in found and "Us Only Inc" not in found

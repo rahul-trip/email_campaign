@@ -31,6 +31,7 @@ def row(name: str, **kw: Any) -> dict[str, Any]:
         "domain": f"{slug}-example.io",
         "vendor": "greenhouse",
         "board": slug,
+        "size": "startup",
         "regions": ["Germany"],
         "remote": False,
         "tags": ["fintech"],
@@ -90,6 +91,8 @@ def test_the_shipped_file_loads_and_every_row_is_valid() -> None:
         {"remote": "yes"},
         {"tags": [3]},
         {"eu": "yes"},
+        {"size": "huge"},
+        {"size": None},
     ],
 )
 def test_a_bad_row_is_rejected_at_load_with_its_name(tmp_path: Path, bad: dict[str, Any]) -> None:
@@ -324,3 +327,173 @@ def test_consultant_graduate_intern_and_recruiter_roles_are_not_engineering_unle
     )
     (asked,) = search(tmp_path, [row("Acme")], fake, SourceQuery(keywords=("intern",)))
     assert asked.evidence.startswith("2 open") and "Software Engineer Intern" in asked.evidence
+
+
+def test_a_row_without_a_size_is_rejected_naming_the_row(tmp_path: Path) -> None:
+    bad = row("Sizeless Co")
+    del bad["size"]
+    with pytest.raises(ValueError, match=r"hiring boards row 1 \(Sizeless Co\)"):
+        load_boards(write(tmp_path, [row("Good Co"), bad]))
+
+
+def sized_rows() -> list[dict[str, Any]]:
+    return [
+        row("Small Co", size="startup"),
+        row("Mid Co", size="scaleup"),
+        row("Big Co", size="large"),
+    ]
+
+
+def test_the_sizes_filter_keeps_only_the_accepted_classes(tmp_path: Path) -> None:
+    def names_for(**kw: Any) -> list[str]:
+        return [m.name for m in search(tmp_path, sized_rows(), FakeBoards({}), SourceQuery(**kw))]
+
+    assert names_for(sizes=("startup",)) == ["Small Co"]
+    assert names_for(sizes=("large",)) == ["Big Co"]
+    assert names_for(sizes=("startup", "scaleup")) == ["Small Co", "Mid Co"]
+    assert names_for(sizes=()) == ["Small Co", "Mid Co", "Big Co"]
+
+
+def test_a_skipped_size_is_never_read(tmp_path: Path) -> None:
+    fake = FakeBoards({})
+    search(tmp_path, sized_rows(), fake, SourceQuery(sizes=("large",)))
+    assert [b.name for b in fake.asked] == ["bigco"]
+
+
+def test_the_mention_carries_the_size_label_and_description(tmp_path: Path) -> None:
+    rows = [row("Big Co", size="large", tags=["fintech", "payments"]), row("Tagless", tags=[])]
+    big, tagless = search(tmp_path, rows, FakeBoards({}), SourceQuery())
+    assert big.size == "Large company"
+    assert big.description == "Large company (more than 2,000 people). fintech, payments."
+    assert tagless.size == "Start-up"
+    assert tagless.description == "Start-up (fewer than 200 people)."
+
+
+def test_the_size_filter_applies_before_the_max_boards_cap(tmp_path: Path) -> None:
+    rows = [row(f"Small{n:02d}", size="startup") for n in range(MAX_BOARDS + 3)]
+    rows.append(row("Last Big", size="large"))
+    fake = FakeBoards({})
+    found = search(tmp_path, rows, fake, SourceQuery(sizes=("large",)))
+    assert [m.name for m in found] == ["Last Big"] and len(fake.asked) == 1
+
+
+def test_a_posting_in_new_york_counts_for_the_united_states(tmp_path: Path) -> None:
+    fake = FakeBoards({"nyco": [post("Backend Engineer", "New York, NY", "no")]})
+    found = search(
+        tmp_path,
+        [row("Ny Co", regions=["US"])],
+        fake,
+        SourceQuery(regions=("United States",)),
+    )
+    assert [m.name for m in found] == ["Ny Co"]
+
+
+def test_europe_suits_a_row_in_any_european_country(tmp_path: Path) -> None:
+    rows = [row("Madrid Co", regions=["Spain"]), row("Oslo Co", regions=["Norway"]),
+            row("Tokyo Co", regions=["Japan"])]  # fmt: skip
+    found = search(tmp_path, rows, FakeBoards({}), SourceQuery(regions=("Europe",)))
+    assert [m.name for m in found] == ["Madrid Co", "Oslo Co"]
+
+
+def remote_rows() -> list[dict[str, Any]]:
+    return [row("Office Co"), row("Remote Co", remote=True)]
+
+
+def test_a_remote_search_without_regions_counts_only_remote_postings(tmp_path: Path) -> None:
+    fake = FakeBoards(
+        {
+            "officeco": [post("Backend Engineer", "Berlin", "no")],
+            "remoteco": [post("Backend Engineer", "Berlin", "no"), post("Data Engineer", "Remote")],
+        }
+    )
+    found = search(tmp_path, remote_rows(), fake, SourceQuery(remote=True))
+    assert [m.name for m in found] == ["Remote Co"]
+    assert "1 open engineering roles" in found[0].evidence
+    both = search(tmp_path, remote_rows(), fake, SourceQuery())
+    assert {m.name for m in both} == {"Office Co", "Remote Co"}  # without remote: as before
+
+
+def test_a_place_that_says_remote_counts_as_remote(tmp_path: Path) -> None:
+    fake = FakeBoards({"officeco": [post("Backend Engineer", "Remote - Europe", "unknown")]})
+    found = search(tmp_path, [row("Office Co")], fake, SourceQuery(remote=True))
+    assert [m.name for m in found] == ["Office Co"]
+
+
+def test_rows_flagged_remote_rank_first_in_a_remote_search_without_regions(tmp_path: Path) -> None:
+    rows = [row("Office Co"), row("Remote Co", remote=True)]
+    fake = FakeBoards(
+        {"remoteco": [post("Backend Engineer")], "officeco": [post("Backend Engineer")]}
+    )
+    ranked = search(tmp_path, rows, fake, SourceQuery(remote=True), limit=1)
+    assert [m.name for m in ranked] == ["Remote Co"]
+    assert next(b.name for b in fake.asked) == "remoteco"
+
+
+def test_a_remote_search_with_regions_keeps_todays_rule(tmp_path: Path) -> None:
+    fake = FakeBoards(
+        {
+            "officeco": [post("Backend Engineer", "Berlin, Germany", "no")],
+            "remoteco": [post("Backend Engineer", "Remote - Japan", "yes")],
+        }
+    )
+    rows = [row("Office Co"), row("Remote Co", remote=True)]
+    query = SourceQuery(regions=("Germany",), remote=True)
+    plain = SourceQuery(regions=("Germany",))
+    assert [m.name for m in search(tmp_path, rows, fake, query)] == ["Office Co"]
+    assert search(tmp_path, rows, fake, query) == search(tmp_path, rows, fake, plain)
+
+
+def test_a_workable_row_and_a_keka_row_load_and_give_mentions_with_their_page(
+    tmp_path: Path,
+) -> None:
+    rows = [
+        row("Wk Co", vendor="workable", board="wkco"),
+        row("Kk Co", vendor="keka", board="kkco"),
+        row("Old Co", vendor="ashby", board="oldco"),
+    ]
+    boards = load_boards(write(tmp_path, rows))
+    assert [b.ref for b in boards] == [
+        BoardRef("workable", "wkco"),
+        BoardRef("keka", "kkco"),
+        BoardRef("ashby", "oldco"),
+    ]
+    found = search(tmp_path, rows, FakeBoards({}), SourceQuery())
+    assert {m.name: m.source_url for m in found} == {
+        "Wk Co": "https://apply.workable.com/wkco/",
+        "Kk Co": "https://kkco.keka.com/careers/",
+        "Old Co": "https://jobs.ashbyhq.com/oldco",
+    }
+
+
+@pytest.mark.parametrize("vendor", ["workable", "keka"])
+def test_a_workable_or_keka_row_has_no_eu_form_and_a_plain_board_name(
+    tmp_path: Path, vendor: str
+) -> None:
+    with pytest.raises(ValueError, match="hiring boards row 0"):
+        load_boards(write(tmp_path, [row("Eu Co", vendor=vendor, board="euco", eu=True)]))
+    if vendor == "keka":
+        with pytest.raises(ValueError, match="hiring boards row 0"):
+            load_boards(write(tmp_path, [row("Dot Co", vendor=vendor, board="a.b")]))
+
+
+def test_a_keka_board_is_one_check_in_the_script_even_though_it_is_three_requests(
+    tmp_path: Path,
+) -> None:
+    seen: list[str] = []
+    portal = "/ats/documents/11111111-2222-3333-4444-555555555555/careerportal/page.html"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.path)
+        if request.url.path == "/careers/":
+            return httpx.Response(200, text=f'<iframe src="{portal}"></iframe>')
+        if request.url.path == portal:
+            return httpx.Response(200, text="identifier: 'abc-123'")
+        return httpx.Response(200, json=[{"id": 1, "title": "Backend Engineer"}])
+
+    lines: list[str] = []
+    pauses: list[float] = []
+    path = write(tmp_path, [row("Kk Co", vendor="keka", board="kkco")])
+    gone = check(path, client=mock_client(handler), sleep=pauses.append, out=lines.append)
+    assert gone == [] and pauses == []
+    assert lines == ["Kk Co\tkeka\tkkco\tok\t1\t1"]
+    assert len(seen) == 3

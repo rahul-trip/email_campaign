@@ -5,7 +5,8 @@ import { useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { lines } from "../lib/format";
 import { Callout, Field, Input, Problem, SaveNote, Segmented, Textarea } from "../ui/compat";
-import { Button, Card, Chip } from "../ui/core";
+import { CompanySize, sizeClasses, type SizeClass } from "../ui/CompanySize";
+import { Button, Card, Checkbox, Chip } from "../ui/core";
 import { Section } from "../ui/sections";
 import { BRIEF_LISTS, CampaignSwitch, COMPANY_TYPES, criteriaFrom, criteriaText, SEEKER_BRIEF, type Brief, type CompanyType } from "./Campaigns";
 
@@ -36,6 +37,8 @@ function toForm(c: Campaign): Form {
     summary: String(brief.summary ?? ""),
     company_type: String(brief.company_type ?? "any"),
     size_range: String(brief.size_range ?? ""),
+    size_classes: sizeClasses(brief).join(","),
+    remote: (brief as { remote?: unknown }).remote === true ? "yes" : "",
     founded_after: brief.founded_after ? String(brief.founded_after) : "",
     must_haves: criteriaText(brief.must_haves),
     ...Object.fromEntries(BRIEF_LISTS.map(([key]) => [key, ((brief[key] as string[] | undefined) ?? []).join("\n")])),
@@ -62,12 +65,14 @@ export function JobSearchCard({ campaign, active, onSaved, tour }: { campaign: C
             min_fit_score: Math.min(100, Math.max(0, Number(form.min_fit) || 0)),
             research_questions: lines(form.questions!),
             // No brief yet and nothing typed into one: leave it to be drafted.
-            ...(campaign.icp_brief || ["summary", "must_haves", ...BRIEF_LISTS.map(([key]) => key)].some((key) => form[key]!.trim())
+            ...(campaign.icp_brief || ["summary", "must_haves", "size_classes", "remote", ...BRIEF_LISTS.map(([key]) => key)].some((key) => form[key]!.trim())
               ? {
                   icp_brief: {
                     summary: form.summary!.trim(),
                     company_type: form.company_type,
                     size_range: form.size_range!.trim(),
+                    size_classes: form.size_classes!.split(",").filter(Boolean),
+                    remote: form.remote === "yes",
                     founded_after: Number.parseInt(form.founded_after!, 10) || null,
                     must_haves: criteriaFrom(form.must_haves!),
                     ...Object.fromEntries(BRIEF_LISTS.map(([key]) => [key, lines(form[key]!)])),
@@ -129,6 +134,11 @@ export function JobSearchCard({ campaign, active, onSaved, tour }: { campaign: C
                   ) : (
                     <span className="text-small text-muted">Any</span>
                   )}
+                  {key === "regions" && (
+                    <div className="mt-2">
+                      <Checkbox label="Remote roles" checked={form.remote === "yes"} onChange={(on) => setForm((old) => ({ ...old, remote: on ? "yes" : "" }))} />
+                    </div>
+                  )}
                 </dd>
                 <dd className="max-sm:col-start-2 max-sm:row-start-1">
                   <Button variant="ghost" size="sm" aria-expanded={open} aria-label={open ? `Close ${label}` : `Edit ${label}`} onClick={() => setEditing(open ? null : key)}>
@@ -139,6 +149,10 @@ export function JobSearchCard({ campaign, active, onSaved, tour }: { campaign: C
             );
           })}
         </dl>
+        {/* A border on the fieldset itself would run through its legend. */}
+        <div className="border-t border-line pt-3">
+          <CompanySize value={form.size_classes!.split(",").filter(Boolean) as SizeClass[]} onChange={(sizes) => setForm((old) => ({ ...old, size_classes: sizes.join(",") }))} />
+        </div>
       </Card>
       <Section id={`advanced-${campaign.id}`} title="Advanced" summary={`Minimum fit ${form.min_fit}`} defaultOpen={false}>
         <div className="grid gap-3 md:grid-cols-2">

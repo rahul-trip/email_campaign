@@ -9,7 +9,7 @@ discovery still has something to search with. The operator can edit either.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from outbound.domain.brief import Brief, for_seeker
@@ -48,7 +48,9 @@ def draft(
                 (seeker_brief_user_prompt if seeker else user_prompt)(campaign, profile),
                 temperature=0.2,
             )
-            brief = Brief.from_json(reply)
+            brief = replace(
+                Brief.from_json(reply), size_classes=(), remote=False
+            )  # a person's choices
             if seeker:  # no must-have nobody can judge
                 brief = for_seeker(
                     brief,

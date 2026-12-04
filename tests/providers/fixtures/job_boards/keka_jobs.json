@@ -1,0 +1,32 @@
+[
+  {
+    "id": 100001,
+    "title": "Senior Customer Success Manager",
+    "description": "<div>NEVER KEPT</div>",
+    "departmentIdentifier": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "departmentName": "Customer Experience",
+    "excerpt": "NEVER KEPT",
+    "jobLocations": [
+      {"id": 1, "name": "Pune", "city": "Pune", "state": "MH", "countryCode": "IN", "countryName": "India"},
+      {"id": 2, "name": "Manila", "city": "Manila", "state": "BUL", "countryCode": "RP", "countryName": "Philippines"},
+      {"id": 3, "name": "Leeds", "city": "Leeds", "state": "ENG", "countryCode": "GB", "countryName": "United Kingdom"}
+    ],
+    "jobType": 2,
+    "experience": "2-4",
+    "jobNumber": "ACME/1",
+    "salaryRange": {"currency": "INR", "salaryPeriod": 0, "cultureInfo": "en-IN"},
+    "salaryRangeFormat": "",
+    "publishedOn": "2026-11-24T05:14:19.903Z",
+    "publishedSinceDays": 10,
+    "skillNames": []
+  },
+  {
+    "id": 100002,
+    "title": "Backend Engineer (Remote)",
+    "departmentName": "Engineering",
+    "jobLocations": [{"id": 4, "name": "Remote", "city": "Remote - India", "state": "", "countryCode": "IN", "countryName": "India"}],
+    "publishedOn": "2026-12-01T00:00:00Z"
+  },
+  {"id": 100003, "title": "Receptionist", "departmentName": "", "jobLocations": [], "publishedOn": null},
+  {"id": 100004, "title": "", "jobLocations": []}
+]

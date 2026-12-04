@@ -1269,3 +1269,20 @@ def test_a_flagged_email_needs_the_flag_acknowledged_unless_the_person_edits_it(
     )
     kinds = [e["type"] for e in api.get(f"/api/companies/{cid}/timeline").json()]
     assert "approved_with_flag" in kinds
+
+
+def test_a_brief_keeps_chosen_size_classes_and_a_brief_without_them_has_no_key(api: Api) -> None:
+    cid = api.post(
+        "/api/settings/campaigns", json={"name": "sized", "target_titles": ["CTO"]}
+    ).json()["id"]
+    plain = api.patch(f"/api/settings/campaigns/{cid}", json={"icp_brief": {"keywords": ["x"]}})
+    assert "size_classes" not in plain.json()["icp_brief"]
+    chosen = api.patch(
+        f"/api/settings/campaigns/{cid}",
+        json={"icp_brief": {"size_classes": ["large", "bogus", "startup", "large"]}},
+    ).json()["icp_brief"]
+    assert chosen["size_classes"] == ["startup", "large"]  # enum order, once each, bad dropped
+    assert api.get("/api/settings/campaigns").json()[0]["icp_brief"]["size_classes"] == [
+        "startup",
+        "large",
+    ]
