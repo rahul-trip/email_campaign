@@ -7682,6 +7682,11 @@ export interface components {
         };
         /** VendorKeyOut */
         VendorKeyOut: {
+            /**
+             * Balance
+             * @default
+             */
+            balance?: string;
             /** Can Roll Back */
             can_roll_back: boolean;
             /** Key */
@@ -7695,6 +7700,12 @@ export interface components {
             set_by: string | null;
             /** Slot */
             slot: number;
+            /**
+             * State
+             * @default unknown
+             * @enum {string}
+             */
+            state?: "ok" | "empty" | "refused" | "unknown";
             /** Version */
             version: number;
         };

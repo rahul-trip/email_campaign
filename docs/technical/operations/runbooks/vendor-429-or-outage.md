@@ -34,7 +34,7 @@ WHERE workspace_id = :ws AND created_at > now() - interval '2 hours' GROUP BY 1,
 
 | Pattern | Meaning |
 |---|---|
-| 401 or 403, `ProviderAuthError` | A key is wrong, expired or out of credit. Not retried |
+| 401 or 403, `ProviderAuthError` | A key is wrong, expired or out of credit. Not retried; another of the vendor's keys is tried. The console marks the key *refused by the vendor*; replace it. A finder is paused for credit only when every key is empty or refused (R-73) |
 | 429 with retries | Rate limiting. Retried up to 3 times, honouring `Retry-After` up to 60 s |
 | 5xx or timeouts | Vendor outage |
 | `the reply was cut off at the token limit` | Raise `LLM_MAX_TOKENS` |
