@@ -13,9 +13,9 @@ import { client, ok, type Schemas } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
 import { cx } from "../lib/cx";
 import { ago, words } from "../lib/format";
-import { useNoCountryRules } from "../lib/setup";
-import { useKind, useSay, useWhen } from "../lib/words";
-import { Button, Callout, Card, Checkbox, Chip, Empty, Field, Input, Kbd, Label, Mono, PageHeader, Problem, Skeleton, Textarea } from "../ui/core";
+import { useNoCountryRules, useSetup } from "../lib/setup";
+import { SEEKER_NO_MAILBOX, useKind, useSay, useWhen } from "../lib/words";
+import { Button, buttonClass, Callout, Card, Checkbox, Chip, Empty, Field, Input, Kbd, Label, Mono, PageHeader, Problem, Skeleton, Textarea } from "../ui/core";
 import { AddressGone, approveHint, pageOf, ProofPanel, type NotePage } from "../components/ProofPage";
 import { BestRole } from "../components/OpenRoles";
 import { EmailChip, FitBreakdown, LeadIcon, qualificationOf } from "../ui/lead";
@@ -52,6 +52,24 @@ const checksFor = (low: number, high: number): [string, string][] => [
   ["footer", "Country footer present"],
 ];
 
+/** A job seeker with no working mailbox: approved notes wait until one is connected. A seller's answer is always false. */
+function useNoMailbox(): boolean {
+  const seeker = useKind() === "job_seeker";
+  const setup = useSetup();
+  return seeker && (setup.data?.items.some((i) => i.key === "mailbox" && i.status !== "ok") ?? false);
+}
+
+/** Where a job seeker connects a mailbox, from Notes ready. */
+function ConnectMailbox({ inline }: { inline?: boolean }) {
+  const { workspace } = useCurrent();
+  if (isViewing(workspace)) return inline ? <>Connect a mailbox</> : null;
+  return (
+    <Link to="/settings" search={{ tab: "mailboxes" }} className={inline ? "font-semibold text-primary underline underline-offset-4" : buttonClass("secondary", "sm")}>
+      Connect a mailbox
+    </Link>
+  );
+}
+
 export function ReviewPage() {
   const say = useSay();
   const tour = useKind() === "job_seeker" ? "seeker-notes" : undefined; // the job seeker's tour points at the list, or at the empty card
@@ -62,6 +80,7 @@ export function ReviewPage() {
   const [showKeys, setShowKeys] = useState(false);
   const status = useQuery({ queryKey: ["status"], queryFn: () => ok(client.GET("/api/status")), refetchInterval: 5000 });
   const approved = status.data?.by_status?.approved ?? 0;
+  const noMailbox = useNoMailbox();
   // Hot leads first, so the emails that always need you are not buried; the rest keep their order.
   const items = [...(queue.data ?? [])].sort((a, b) => Number(b.company.hot) - Number(a.company.hot));
   const index = Math.max(0, items.findIndex((item) => item.message.id === selected));
@@ -124,7 +143,11 @@ export function ReviewPage() {
         <Card data-tour={tour}>
           <Empty art={<CheckCircle2 className="size-12 text-good-dot" />} title={say("The queue is clear ✨", "No note waits for you")} action={<Link to="/runs" className="text-body font-semibold text-primary hover:underline">See discovery runs →</Link>}>
             {say("New emails appear here as runs write them.", "New notes appear here as they are written.")}
-            {approved > 0 && (
+            {noMailbox ? (
+              <span className="mt-3 flex flex-wrap items-center justify-center gap-2" data-testid="no-mailbox">
+                {approved > 0 && `${approved} approved ${approved === 1 ? "note waits" : "notes wait"}.`} {SEEKER_NO_MAILBOX} <ConnectMailbox />
+              </span>
+            ) : approved > 0 && (
               <span className="mt-3 flex flex-wrap items-center justify-center gap-2">
                 {approved} approved {say("email", "note")}{approved === 1 ? " is" : "s are"} saved as drafts within 15 minutes, or now: <StartNow />
               </span>
@@ -298,6 +321,7 @@ function useSideBySide() {
 function Reader({ item, onDone }: { item: Item; onDone: (company: string) => string }) {
   const say = useSay();
   const seeker = useKind() === "job_seeker";
+  const noMailbox = useNoMailbox();
   const queryClient = useQueryClient();
   const toast = useToast();
   const messageId = item.message.id;
@@ -578,6 +602,12 @@ function Reader({ item, onDone }: { item: Item; onDone: (company: string) => str
                   <button type="button" onClick={() => setView("note")} className="font-semibold text-primary underline underline-offset-4">
                     Tick the box on the note first
                   </button>
+                ) : noMailbox ? (
+                  <span data-testid="no-mailbox">
+                    <ConnectMailbox inline />
+                    {SEEKER_NO_MAILBOX.slice("Connect a mailbox".length)}
+                    {page.publishes ? " Approving makes the page public." : ""}
+                  </span>
                 ) : (
                   approveHint(page)
                 )}

@@ -12,6 +12,11 @@ export type Want = { roles: string[]; stack: string[]; companies: string; stages
 export const PLACE_LABELS: Record<string, string> = { Europe: "Europe (anywhere)" };
 export const STAGES = ["Seed", "Series A", "Series B", "Series C or later"];
 export const PLACES = ["Remote", "India", "United States", "Europe", "Germany", "Netherlands", "Ireland", "United Kingdom", "France", "Spain", "Portugal", "Sweden", "Poland", "Switzerland"];
+/** The places named in a person's own words ("Remote, or Bengaluru, India"), to start the pills from. */
+export function placesIn(text: string): string[] {
+  const words = text.toLowerCase();
+  return PLACES.filter((place) => new RegExp(`\\b${place.toLowerCase()}\\b`).test(words));
+}
 export const WRITE_TO = ["CTO", "VP Engineering", "Head of Engineering", "Founder"];
 export const QUESTIONS = ["Are they hiring engineers now? For which roles?", "What is their technical stack?"];
 

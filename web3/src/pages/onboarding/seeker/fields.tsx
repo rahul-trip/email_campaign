@@ -62,7 +62,7 @@ export function TagInput({ value, onChange, placeholder, max = 30, maxLength = 2
               onChange(value.filter((w) => w !== word));
               input.current?.focus();
             }}
-            className="press flex size-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink"
+            className="press flex size-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink pointer-coarse:size-11"
           >
             <X className="size-4" aria-hidden />
           </button>

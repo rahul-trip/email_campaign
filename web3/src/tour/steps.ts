@@ -99,7 +99,7 @@ const SEEKER_SECTIONS: Section[] = [
     id: "notes",
     title: "Notes ready",
     place: "/review",
-    steps: [{ target: "seeker-notes", corner: "left", title: "Read the note and its page", body: "Read both: the note, and its proof-of-work page when it has one. Approving saves a draft in your mailbox and makes the page public.", missing: GATED }],
+    steps: [{ target: "seeker-notes", corner: "left", title: "Read the note and its page", body: "Read both: the note, and its proof-of-work page when it has one. Approving makes the page public and saves the note as a draft in your mailbox once one is connected.", missing: GATED }],
   },
   {
     id: "companies",

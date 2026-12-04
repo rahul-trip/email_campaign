@@ -3362,6 +3362,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/seeker-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Seeker Preferences
+         * @description A job seeker's search wishes, saved without confirming the profile.
+         */
+        patch: operations["update_seeker_preferences_api_settings_seeker_preferences_patch"];
+        trace?: never;
+    };
     "/api/settings/sender-profile": {
         parameters: {
             query?: never;
@@ -7167,6 +7187,20 @@ export interface components {
             kind: string;
             /** To Status */
             to_status: string | null;
+        };
+        /**
+         * SeekerPreferencesIn
+         * @description What a job seeker types on the search step; saved without confirming the profile.
+         */
+        SeekerPreferencesIn: {
+            /** Geographic Focus */
+            geographic_focus?: string | null;
+            /** Notice Period */
+            notice_period?: string | null;
+            /** Overlap Hours */
+            overlap_hours?: string | null;
+            /** Roles Sought */
+            roles_sought?: string[] | null;
         };
         /** SenderIn */
         SenderIn: {
@@ -14111,6 +14145,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_seeker_preferences_api_settings_seeker_preferences_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeekerPreferencesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
             };
             /** @description Validation Error */
             422: {

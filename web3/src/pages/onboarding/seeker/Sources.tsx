@@ -318,7 +318,7 @@ function LinkedIn() {
       {!sources.some((s) => s.url) && <LinkForm kind="linkedin" title="LinkedIn" label="LinkedIn address" placeholder="https://linkedin.com/in/you" change={add} />}
       {!sources.some((s) => s.filename) && (
         <details open={fileFailed || undefined}>
-          <summary className="w-fit cursor-pointer text-small font-semibold text-primary">Add PDF export</summary>
+          <summary className="w-fit cursor-pointer text-small font-semibold text-primary pointer-coarse:py-3">Add PDF export</summary>
           <div className="mt-2 space-y-2">
             <FileBox compact label="Choose the export, or drop it here" line="On LinkedIn: More, then Save to PDF." accept={RESUME_FILES} describedBy={fileFailed ? id : undefined} onFiles={([file]) => file && add.mutate({ kind: "linkedin", file })} />
             {fileFailed && <ErrorLine id={id}>{add.error!.message}</ErrorLine>}

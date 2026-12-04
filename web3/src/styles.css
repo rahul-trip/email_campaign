@@ -400,6 +400,14 @@
   --text-display--letter-spacing: -0.015em;
   --text-body: 0.875rem;
   --text-body--line-height: 1.55;
+  /* The design system's named sizes, brought onto the same steps as the written-out sizes below
+     (they replaced text-[1.75rem], text-[2rem] and text-[1rem] in shared components). */
+  --text-page: 1.375rem;
+  --text-page--letter-spacing: -0.015em;
+  --text-stat: 1.375rem;
+  --text-stat--letter-spacing: -0.015em;
+  --text-body-lg: 0.875rem;
+  --text-body-lg--line-height: 1.55;
 
   .card.p-5 {
     padding: 1rem;

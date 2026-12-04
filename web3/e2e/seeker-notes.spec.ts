@@ -15,7 +15,8 @@ test("a note waits with its page; approving makes the page public; taking it dow
   await expect(page.getByText(websites[0]).locator("visible=true").first()).toBeVisible();
   await expect(page.getByText(/Your page/)).toBeVisible();
   await expect(page.getByText("Goes live when you approve")).toBeVisible();
-  await expect(page.getByText("Saves a draft in your mailbox and makes the page public.")).toBeVisible();
+  // This workspace has no mailbox, so the hint beside Approve says to connect one (the old line comes back with a mailbox).
+  await expect(page.getByTestId("no-mailbox").locator("visible=true").first()).toContainText("Connect a mailbox and approved notes are saved there as drafts.");
   await expect(page.getByText(/Open role: Backend Engineer/)).toBeVisible();
   await expect(page.locator("main")).toContainText(/Backend engineer/i);
   const shown = (await page.locator("main").innerText()).match(ADDRESS);

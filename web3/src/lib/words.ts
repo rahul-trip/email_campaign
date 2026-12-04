@@ -39,7 +39,10 @@ const WORDS: Record<Kind, typeof SELLER> = {
   },
 };
 
-export const wordsFor = (kind?: Kind) => WORDS[kind ?? "seller"];
+/** A job seeker with no working mailbox: where approved notes go once they connect one. */
+export const SEEKER_NO_MAILBOX = "Connect a mailbox and approved notes are saved there as drafts.";
+
+export const wordsFor =(kind?: Kind) => WORDS[kind ?? "seller"];
 
 /** Choose between a seller's phrase and a job seeker's: `sayFor(kind)("Email approved", "Note approved")`. */
 export const sayFor =

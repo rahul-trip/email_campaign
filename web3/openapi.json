@@ -10199,6 +10199,66 @@
         "title": "RunStepOut",
         "type": "object"
       },
+      "SeekerPreferencesIn": {
+        "additionalProperties": false,
+        "description": "What a job seeker types on the search step; saved without confirming the profile.",
+        "properties": {
+          "geographic_focus": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geographic Focus"
+          },
+          "notice_period": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Period"
+          },
+          "overlap_hours": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlap Hours"
+          },
+          "roles_sought": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roles Sought"
+          }
+        },
+        "title": "SeekerPreferencesIn",
+        "type": "object"
+      },
       "SenderIn": {
         "additionalProperties": false,
         "properties": {
@@ -21799,6 +21859,50 @@
           }
         },
         "summary": "Save Policy",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/seeker-preferences": {
+      "patch": {
+        "description": "A job seeker's search wishes, saved without confirming the profile.",
+        "operationId": "update_seeker_preferences_api_settings_seeker_preferences_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeekerPreferencesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update Seeker Preferences Api Settings Seeker Preferences Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Seeker Preferences",
         "tags": [
           "settings"
         ]
