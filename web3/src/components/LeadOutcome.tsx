@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Circle, CircleCheck, Flag } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
 import { ago, when } from "../lib/format";
@@ -19,17 +19,28 @@ export function LeadOutcome({ companyId, outcome }: { companyId: string; outcome
       return queryClient.invalidateQueries({ queryKey: ["lead", companyId] });
     },
   });
-  const chosen = save.isPending ? save.variables : outcome?.outcome;
+  // A tap made while a save is in flight waits for it and is then sent (the last one wins), so a
+  // quick Replied then Clear is never dropped and saves reach the server in the order tapped.
+  const [queued, setQueued] = useState<OutcomeValue | null | undefined>(undefined);
+  const chosen = queued !== undefined ? queued : save.isPending ? save.variables : outcome?.outcome;
+  const saving = save.isPending || queued !== undefined;
   const choose = (value: OutcomeValue | null) => {
-    if (!save.isPending && value !== (outcome?.outcome ?? null)) save.mutate(value);
+    if (value === (chosen ?? null)) return;
+    if (save.isPending) setQueued(value);
+    else save.mutate(value);
   };
+  useEffect(() => {
+    if (save.isPending || queued === undefined) return;
+    setQueued(undefined);
+    if (queued !== (outcome?.outcome ?? null)) save.mutate(queued);
+  }, [save, queued, outcome?.outcome]);
   return (
-    <section data-testid="lead-outcome" aria-label="What came of it?" aria-busy={save.isPending || undefined} className="-mt-2 mb-5 rounded-xl border border-line bg-surface-2 px-3.5 py-3">
+    <section data-testid="lead-outcome" aria-label="What came of it?" aria-busy={saving || undefined} className="-mt-2 mb-5 rounded-xl border border-line bg-surface-2 px-3.5 py-3">
       <div className="flex min-h-8 flex-wrap items-center gap-x-2">
         <Flag className="size-4 text-primary" aria-hidden />
         <span className="text-small font-semibold text-ink">What came of it?</span>
-        <span role="status" className="text-small text-muted" title={outcome && !save.isPending ? when(outcome.updated_at) : undefined}>
-          {save.isPending ? "Saving…" : outcome ? `saved ${ago(outcome.updated_at)}` : "Reports shows what works. Nothing is sent."}
+        <span role="status" className="text-small text-muted" title={outcome && !saving ? when(outcome.updated_at) : undefined}>
+          {saving ? "Saving…" : outcome ? `saved ${ago(outcome.updated_at)}` : "Reports shows what works. Nothing is sent."}
         </span>
         {chosen && (
           <Button
