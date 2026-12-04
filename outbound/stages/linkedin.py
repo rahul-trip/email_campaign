@@ -15,7 +15,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from outbound.domain.enums import WorkspaceKind
-from outbound.domain.linkedin import lint_linkedin
+from outbound.domain.linkedin import lint_linkedin, shorten_note, without_name
 from outbound.domain.sender_claims import claim_issues, remove_claims
 from outbound.prompts import linkedin as prompts
 from outbound.prompts import seeker as seeker_prompts
@@ -79,18 +79,27 @@ def write_linkedin(llm: LlmClient, inp: LinkedInInput) -> LinkedInDraft:
 
 
 def _without_claims(
-    sender: Mapping[str, Any], note: str, message: str, issues: list[str], *, last: bool
+    sender: Mapping[str, Any],
+    note: str,
+    message: str,
+    issues: list[str],
+    *,
+    last: bool,
+    first_name: str = "",
 ) -> tuple[str, str, list[str]]:
     """A job seeker's pair with the statements about the sender the profile does not give dealt
     with: on the first try they are issues (the pair is written again with the reason); on the
     last the sentences are cut where that leaves both texts whole, else they stay as issues."""
-    why = [*claim_issues(note, sender), *claim_issues(message, sender)]
+    why = [
+        *claim_issues(without_name(note, first_name), sender),
+        *claim_issues(without_name(message, first_name), sender),
+    ]
     if not why:
         return note, message, issues
     if last:
         cut_note, cut_message = remove_claims(note, sender), remove_claims(message, sender)
         if cut_note is not None and cut_message is not None:
-            again = lint_linkedin(cut_note, cut_message)
+            again = lint_linkedin(cut_note, cut_message, first_name=first_name, seeker=True)
             if len(again) <= len(issues):
                 return cut_note, cut_message, again
     return note, message, [*issues, *why]
@@ -135,10 +144,19 @@ def write_linkedin_many(
             if item.n not in asked:
                 continue
             note, message = _clean(item.note), _clean(item.message)
-            issues = lint_linkedin(note, message)
+            if attempt == 1:  # the last try: a note still too long loses its last sentences
+                note = shorten_note(note)
+            issues = lint_linkedin(
+                note, message, first_name=recipients[item.n - 1][0], seeker=seeker
+            )
             if seeker:  # nothing about the sender that the profile does not give
                 note, message, issues = _without_claims(
-                    lead.sender, note, message, issues, last=attempt == 1
+                    lead.sender,
+                    note,
+                    message,
+                    issues,
+                    last=attempt == 1,
+                    first_name=recipients[item.n - 1][0],
                 )
             out[item.n - 1] = LinkedInDraft(note, message, tuple(issues))
             if issues and attempt == 0:

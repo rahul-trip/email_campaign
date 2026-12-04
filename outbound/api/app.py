@@ -56,6 +56,7 @@ from outbound.logging import get_logger
 from outbound.providers.ports import TransactionalEmail
 from outbound.services.admin import AdminService
 from outbound.services.directory import DirectoryService, finder_price
+from outbound.services.email_layout import EmailLayout
 from outbound.services.identity import IdentityService
 from outbound.services.public_pages import PublicProofPages
 from outbound.services.staff_alerts import StaffAlerts
@@ -127,6 +128,11 @@ def create_app(
         email,
         base_url=config.app_base_url,
         terms_version=config.terms_version,
+        layout=EmailLayout(
+            base_url=config.app_base_url,
+            support_email=config.support_email,
+            company_address=config.company_address,
+        ),
         disconnect_mailbox=lambda workspace_id, mailbox_id: source.for_tenant(
             workspace_id
         ).mailboxes.disconnect(mailbox_id),

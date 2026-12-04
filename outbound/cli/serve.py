@@ -199,6 +199,7 @@ def register(app: typer.Typer) -> None:
         from outbound.providers.registry import build_transactional_email
         from outbound.services.admin import AdminService
         from outbound.services.directory import DirectoryService, finder_price
+        from outbound.services.email_layout import EmailLayout
         from outbound.services.notices import NoticeService
 
         vendors = VendorService(container.platform, container.settings)
@@ -212,6 +213,11 @@ def register(app: typer.Typer) -> None:
             container.identity,
             build_transactional_email(container.settings),
             container.settings.app_base_url,
+            layout=EmailLayout(
+                base_url=container.settings.app_base_url,
+                support_email=container.settings.support_email,
+                company_address=container.settings.company_address,
+            ),
         )
         activity = ActivityNotifier(container.uow, container.identity, workspace_names(container))
         engine = Worker(

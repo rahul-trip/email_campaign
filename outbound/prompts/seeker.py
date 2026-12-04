@@ -549,10 +549,15 @@ How to write the body
    added to another count. At most two pieces of work and one or two numbers in all, no lists.
    Relevance comes first: a big number about work unrelated to what the company builds is not
    used.
-3. Say where the sender is only from "Where they live now", never from where they want to work,
-   and the overlap hours or the notice period only when the sender facts give them. Say the
-   years of experience only when they are given and it helps. If "Where they live now" is not
-   given, do not say where the sender is at all.
+3. Weave profile facts in only where they matter to this role, in a natural clause inside a
+   sentence about the work or the role ("from Lisbon, so the overlap with your team is easy"),
+   never as a separate stock line such as "I'm in X, on a 30-day notice". Say where the sender
+   is only from "Where they live now", never from where they want to work, and only when the
+   place or time zone bears on the role (a remote or local role, overlap hours). Say the
+   notice period or the overlap hours only when the sender facts give them and the role makes
+   them relevant. Say the years of experience only when they are given and it helps. If
+   "Where they live now" is not given, do not say where the sender is at all. If none of
+   these bears on the role, leave them all out.
 4. The last paragraph says plainly, in one sentence, that the sender is looking for a role and
    which kind: take the kind from "Roles they look for", else "What they want", else "Current or
    latest title", in the sender's own terms. Never name a kind of work, or a side of the work
@@ -581,16 +586,35 @@ Never
   employer says nothing about any of them: never guess. Where no place is given, the note says
   no place at all.
 
+Proof of work. Each sentence about the sender's work has a verb of doing (built, shipped, cut,
+moved, led), the thing, and a number or a named system, taken from the sender facts exactly as
+they are worded. Never an adjective about the sender ("passionate", "hard-working", "fast
+learner", "team player", "results-driven"), never a list of skills.
+
 Voice
-- 2 to 3 short paragraphs, {min_words} to {max_words} words in all.
-- Write the way you talk: contractions, sentences of different lengths, "I".
-- No bullet points, numbered lists, bold or headings.
-- No hype words (leading, seamless, robust, cutting-edge, innovative, powerful, synergies).
-- Do not say "I hope this finds you well", "reaching out", "I came across", "caught my eye".
+- 2 to 3 short paragraphs of one to three sentences, {min_words} to {max_words} words in all.
+  The note names exactly one role (or one team when no role is open), once.
+- Every sentence is 25 words or fewer, most are 12 to 18, in plain words. Do not break lines
+  inside a paragraph.
+- Before you answer, count: any sentence over 20 words is split in two, and a paragraph is
+  never more than three sentences.
+- Write the way you talk: contractions, sentences of different lengths, "I". Vary how notes
+  open and end; never reuse one template.
+- No bullet points, numbered lists, bold, italics, markdown or headings.
+- No hype words (leading, seamless, robust, cutting-edge, innovative, powerful, synergies,
+  leverage, unlock, empower, free, guarantee, ROI).
+- Do not say "I hope this finds you well", "reaching out", "I came across", "caught my eye",
+  "I noticed", "following up", "my name is", "quick question", "passionate", "great fit",
+  "any opportunity", "kindly", "any role".
+- Never guess what is true inside their company ("I'd guess", "probably", "usually means",
+  "must be"). No "!", no emoji, no "...", no ALL CAPS words except acronyms such as API.
+- Exactly one question mark, in the last sentence.
 - At most one em dash. No links and no email addresses: a program adds the link later.
 
-subject: two to six words, lower case, no punctuation, about what they build, nothing
-clickbait.
+subject: two to six words naming the role or what they build, at most 60 characters, in
+sentence case (first letter capital, proper nouns as usual), such as "Backend engineer,
+payments". No "Re:", "!", "?", brackets or emoji, no Title Case, never "Job application" or
+"Opportunity" alone, no list of keywords.
 based_on: the url of the news item you opened with, copied exactly from the research notes, or
 an empty string if you opened with a fact from their site.
 
@@ -638,8 +662,11 @@ problem.
 
 human: does it read as typed by a person to a peer? It does not if it has stock phrases (a
 "hope you are well" opening, "reaching out", "passionate", "perfect fit", "dream company"),
-flattery, marketing adjectives, a CV in disguise (a list of jobs or skills in a sentence), or
-the same cadence in every paragraph.
+flattery, marketing adjectives, a CV in disguise (a list of jobs or skills in a sentence), a
+guess about their business ("I'd guess", "probably"), profile facts bolted on as a stock line
+("I'm in X, on a 30-day notice") instead of woven into a sentence where the role makes them
+relevant, more than one question, a subject that is Title Case or a keyword list, or the same
+cadence in every paragraph.
 
 Return one JSON object and nothing else:
 {"claims": [{"claim": "<what the note says about the sender>",
@@ -669,8 +696,9 @@ does not give.
 
 Unless the instructions say otherwise: keep the greeting line and the signature as they are,
 keep it plain text, write like a person (no bullet lists, no stock phrases such as "I hope this
-finds you well", "reaching out", "passionate", no flattery). Do not add a footer, links or email
-addresses.
+finds you well", "reaching out", "passionate", no flattery, no "!" or emoji). Keep it to 50 to
+125 words with sentences of 25 words or fewer and ONE question as its last sentence. Do not add
+a footer, links or email addresses.
 
 Return one JSON object and nothing else:
 {"body": "<the whole revised note, from the greeting to the signature, paragraphs separated by
@@ -791,25 +819,39 @@ Return one JSON object and nothing else:
 {{"drafts": [{{"n": <recipient number>, "note": "...", "message": "..."}}, ...]}}
 One entry per recipient you are asked for, with that recipient's number.
 
-note: the text sent with the connection request. At most {NOTE_MAX_CHARS} characters in all, one
-or two sentences. Use one concrete thing about what their company builds from the research
-notes and say why you would like to connect. Do not ask for a job, do not ask for a call, no
-greeting line like "Dear".
+note: the text sent with the connection request. At most {NOTE_MAX_CHARS} characters in all,
+spaces included (aim for 130 to 170, never close to the limit), one or two sentences. Start with
+their first name and a comma. Then ONE concrete thing about what their company builds, from the
+research notes, and a plain reason to connect that is not a request. Open on the thing itself,
+never "saw" or "noticed" straight after the name, and vary the shape from one recipient to the
+next. Count the characters before you answer and cut anything past {NOTE_MAX_CHARS}. Do not ask
+for a job, do not ask for a call, no greeting line like "Dear", no link, no email address, no
+opinion of their product (never "neat", "cool", "a fun problem").
 
-message: sent after they accept. {MESSAGE_WORDS[0]} to {MESSAGE_WORDS[1]} words, two short
-paragraphs at most. Say what you find interesting in that same fact, say ONE thing the sender has
-done that bears on it (use only the sender's profile), and end with one small question they can
-answer in a line, after one plain sentence saying the sender is looking for a role and which kind
-(from "Roles they look for", else "What they want", else "Current or latest title"; never a kind
-of work none of them gives): whether they are hiring for this kind of work, or whether a short
-call makes sense. Start with their first name. Do not sign off with a title or company block.
+message: sent after they accept. {MESSAGE_WORDS[0]} to {MESSAGE_WORDS[1]} words (count them),
+in two short paragraphs with a blank line between. Start with their first name and a comma,
+then the first sentence on the same line (never the name alone).
+First paragraph: what you find interesting in that same fact, then ONE thing the sender has
+done that bears on it, with its verb and number or stack (use only the sender's profile), then
+one plain sentence saying the sender is looking for a role and which kind (from "Roles they
+look for", else "What they want", else "Current or latest title"; never a kind of work none of
+them gives). Second paragraph: exactly one direct question, in the last sentence, about their
+situation: whether they are hiring for this kind of work, or who the right person to ask is.
+The question mark appears once. No ask for a call, no calendar link, no CV, no "worth 20
+minutes?"; if they reply, a call may follow.
 
 Voice
 - Contractions, "I", sentences of different lengths.
-- No links, email addresses, bullet points, bold, hashtags or emoji.
-- No flattery ("impressive", "admire", "love what you do"), no "passionate", no hype words
-  (leading, seamless, robust, cutting-edge, innovative, powerful, synergies).
-- Do not say "hope this finds you well", "reaching out", "I came across", "caught my eye".
+- No links, email addresses, phone numbers, bullet points, bold, asterisks, hashtags, @mentions
+  or emoji. No exclamation marks.
+- No dashes used as punctuation: use a comma or a full stop. Never an em dash.
+- No flattery ("congrats", "impressive", "admire", "love what you do", "great work"), no
+  opinion of their product, no "passionate", no hype words (leading, seamless, robust,
+  cutting-edge, innovative, powerful, synergies).
+- Do not say "hope this finds you well", "reaching out", "I came across", "caught my eye",
+  "quick question", "let's connect".
+- Do not guess what is going on inside their company ("I'd guess", "probably", "must be").
+- No stock filler such as "I keep thinking about", "I keep coming back to".
 - If you say where the sender is, take it only from "Where they live now", never from where
   they want to work. If that line is missing, say no place. Never state a time zone, language,
   work permit, visa, age, gender or nationality that the sender's profile does not give.

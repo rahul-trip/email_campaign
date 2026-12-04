@@ -111,9 +111,9 @@ def test_touch_one_is_saved_as_a_generated_message_with_its_working(
     with factory(ws) as uow:
         [message] = uow.messages.for_company(cid)
     assert (message.step, message.state) == (0, MessageState.GENERATED)
-    assert message.subject == "leeds solar forecasts"
+    assert message.subject == "Leeds solar forecasts"
     assert message.generated_body.startswith("Hi Jane,")
-    assert message.snippets is not None and message.snippets["subject"] == "leeds solar forecasts"
+    assert message.snippets is not None and message.snippets["subject"] == "Leeds solar forecasts"
     assert message.lint_report is not None and message.lint_report["flagged"] is False
     assert message.final_body is None
 
@@ -127,7 +127,7 @@ def test_the_country_footer_is_filled_from_the_sender_profile(
     with factory(ws) as uow:
         [message] = uow.messages.for_company(cid)
     assert message.generated_body.endswith(
-        '--\nQuantra Energy Inc, 1 Main St, Austin TX. Reply "unsubscribe" and we will stop.'
+        '-- \nQuantra Energy Inc, 1 Main St, Austin TX. Reply "unsubscribe" and we will stop.'
     )
 
 
@@ -167,12 +167,26 @@ def test_a_draft_that_cannot_pass_the_linter_is_still_handed_over_flagged(
 ) -> None:
     set_profile(factory, ws)
     cid = lead(factory, ws)
-    short = {**GOOD_DRAFT, "body": "Short. Would a call help?"}
-    run_copy_stage(factory, ws, ScriptedLlm([short], [FINE]))
+    linked = {**GOOD_DRAFT, "body": GOOD_DRAFT["body"] + " See https://quantra.example/demo."}
+    run_copy_stage(factory, ws, ScriptedLlm([linked], [FINE]))
     assert company(factory, ws, cid).status is C.COPY_READY
     with factory(ws) as uow:
         [message] = uow.messages.for_company(cid)
     assert message.lint_report is not None and message.lint_report["flagged"] is True
+
+
+def test_a_draft_that_only_breaks_style_rules_is_not_flagged_so_it_can_be_approved(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    set_profile(factory, ws)
+    cid = lead(factory, ws)
+    short = {**GOOD_DRAFT, "subject": "leeds solar", "body": "Short. Would a call help?"}
+    run_copy_stage(factory, ws, ScriptedLlm([short], [FINE]))
+    with factory(ws) as uow:
+        [message] = uow.messages.for_company(cid)
+    report = message.lint_report or {}
+    assert report["flagged"] is False  # no tick needed on Review
+    assert {"length", "subject"} <= {i["rule"] for i in report["issues"]}  # but it is shown
 
 
 def test_recent_operator_edits_in_the_same_campaign_become_examples(
@@ -307,8 +321,8 @@ def test_a_skipped_country_rule_still_gets_a_footer_the_default_one_if_the_count
     with factory(ws) as uow:
         [message] = uow.messages.for_company(cid)
     assert message.generated_body.endswith(
-        "--\nQuantra Energy Inc, 1 Main St, Austin TX. If this is not relevant to you, reply and"
-        " I will not write again."
+        "-- \nIf this isn't relevant, reply 'no' and I won't email again.\n"
+        "Quantra Energy Inc, 1 Main St, Austin TX"
     )
 
 
@@ -323,8 +337,8 @@ def test_without_country_rules_a_blank_legal_name_and_address_do_not_stop_the_em
     assert company(factory, ws, cid).status is C.COPY_READY
     with factory(ws) as uow:
         [message] = uow.messages.for_company(cid)
-    footer = message.generated_body.split("\n--\n")[-1]
-    assert footer == "Quantra. If this is not relevant to you, reply and I will not write again."
+    footer = message.generated_body.split("\n-- \n")[-1]
+    assert footer == "If this isn't relevant, reply 'no' and I won't email again.\nQuantra"
 
 
 def test_with_footers_switched_off_no_footer_is_added(factory: UnitOfWorkFactory, ws: str) -> None:
@@ -334,7 +348,7 @@ def test_with_footers_switched_off_no_footer_is_added(factory: UnitOfWorkFactory
     run_copy_stage(factory, ws, ScriptedLlm([GOOD_DRAFT], [FINE]))
     with factory(ws) as uow:
         [message] = uow.messages.for_company(cid)
-    assert "\n--\n" not in message.generated_body
+    assert "\n-- \n" not in message.generated_body
     assert "unsubscribe" not in message.generated_body
 
 

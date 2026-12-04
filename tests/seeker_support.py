@@ -74,10 +74,10 @@ SEEKER_BODY = (
     "Your payments API handles refunds in one call, and that is the part I would enjoy working "
     "on.\n\n"
     "I spent the last few years on settlement services in Python. One change cut settlement "
-    "time from two days to ten minutes, and the same approach would fit refunds.\n\n"
+    "time from two days to ten minutes. The same approach would fit refunds.\n\n"
     "Are you hiring backend engineers, or would a short call make sense?"
 )
-SEEKER_DRAFT = {"subject": "payments api refunds", "body": SEEKER_BODY, "based_on": ""}
+SEEKER_DRAFT = {"subject": "Payments API refunds", "body": SEEKER_BODY, "based_on": ""}
 assert 50 <= count_words(SEEKER_BODY) <= 125
 
 _SEEKER_CONSTANTS = {

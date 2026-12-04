@@ -65,8 +65,8 @@ def with_news(**changes: Any) -> dict[str, Any]:
 def test_the_email_is_assembled_by_code_with_greeting_signature_and_footer() -> None:
     body = assemble_email(inp(), Draft(**GOOD_DRAFT))
     assert body.startswith("Hi Jane,\n\nAcme's Leeds office opened")
-    assert body.index("short call?") < body.index("Sam Lee\nCPO, Quantra")
-    assert body.endswith(f"\n\n--\n{FOOTER}")
+    assert body.index("this year?") < body.index("Best,\nSam Lee\nCPO, Quantra")
+    assert body.endswith(f"\n\n-- \n{FOOTER}")
 
 
 @pytest.mark.parametrize(
@@ -94,9 +94,9 @@ def test_a_good_first_draft_costs_one_writer_call_and_one_check() -> None:
     out = run_copy(llm, inp())
     assert llm.calls == ["actor", "critic"]
     assert not out.report.flagged, out.report.feedback()
-    assert (out.subject, out.attempts) == ("leeds solar forecasts", 1)
-    assert 120 <= out.report.word_count <= 200
-    assert out.snippets == {"subject": "leeds solar forecasts", "based_on": "", "opening": None}
+    assert (out.subject, out.attempts) == ("Leeds solar forecasts", 1)
+    assert 50 <= out.report.word_count <= 90
+    assert out.snippets == {"subject": "Leeds solar forecasts", "based_on": "", "opening": None}
 
 
 def test_the_length_comes_from_the_rules() -> None:
@@ -110,7 +110,7 @@ def test_a_draft_that_breaks_the_rules_is_rewritten_with_the_reasons_and_its_las
     llm = ScriptedLlm([too_short(), GOOD_DRAFT], [FINE])
     out = run_copy(llm, inp())
     assert out.attempts == 2 and not out.report.flagged
-    assert "must be 120 to 200 words" in llm.prompts["actor"][1]
+    assert "must be 50 to 90 words" in llm.prompts["actor"][1]
     assert "Short. Would a call help?" in llm.prompts["actor"][1]  # the rewrite sees its draft
     assert "Fix these problems" not in llm.prompts["actor"][0]
     assert llm.calls == ["actor", "actor", "critic"]  # the model is not asked about a failing draft
@@ -122,7 +122,8 @@ def test_a_draft_that_never_passes_stops_after_two_rewrites_and_is_flagged() -> 
     assert out.attempts == MAX_REWRITES + 1 == 3
     # Only the last attempt is also shown to the model, so a draft is never saved unchecked.
     assert llm.calls == ["actor"] * 3 + ["critic"]
-    assert out.report.flagged
+    # Length is advice for the writer and the person: it never stops an approval.
+    assert not out.report.flagged and out.report.issues
     assert "length" in {i.rule for i in out.report.issues}
 
 
@@ -145,7 +146,12 @@ def test_a_draft_that_stays_wrong_is_flagged_for_the_operator() -> None:
 
 
 def bad_body(sentence: str) -> dict[str, str]:
-    return {**GOOD_DRAFT, "body": GOOD_BODY.replace("We work on exactly that.", sentence)}
+    return {
+        **GOOD_DRAFT,
+        "body": GOOD_BODY.replace(
+            "The models plug into your dispatch tools in days, not months.", sentence
+        ),
+    }
 
 
 @pytest.mark.parametrize(

@@ -36,6 +36,17 @@ _OPT_OUT = re.compile(
     r"|no (further|more) (emails?|contact|messages)|remove (my|this) (email|address)",
     re.I,
 )
+# A reply that is only a "no": the answer to the footer's "reply 'no' and I won't email again".
+_JUST_NO = re.compile(
+    r"(no( thanks| thank you)?( please)?|not interested( thanks| thank you)?"
+    r"|(please )?(do not|don'?t) (email|contact|write to) me( again)?"
+    r"|(please )?(remove me|unsubscribe( me)?|stop))",
+    re.I,
+)
+_SIGN_OFF = re.compile(
+    r"^(--\s*$|thanks\b|thank you\b|regards\b|kind regards\b|best\b|cheers\b|sent from\b)",
+    re.I | re.M,
+)
 _QUOTE = re.compile(r"^(>|on .+ wrote:|-{2,}\s*original message|from:\s)", re.I | re.M)
 
 
@@ -52,6 +63,16 @@ def _own_words(body: str) -> str:
     return body[: found.start()] if found else body
 
 
+def _is_just_no(body: str) -> bool:
+    """The new text, above any quote or sign-off, is nothing more than a refusal."""
+    new = _own_words(body)
+    found = _SIGN_OFF.search(new)
+    if found:
+        new = new[: found.start()]
+    text = re.sub(r"[^\w' ]+", " ", new.lower().replace("\u2019", "'"))
+    return bool(_JUST_NO.fullmatch(" ".join(text.split())))
+
+
 def classify(from_address: str, subject: str, body: str) -> Classification:
     sender = from_address.split("@")[0]
     if _BOUNCE_SENDER.match(sender) and (
@@ -65,6 +86,6 @@ def classify(from_address: str, subject: str, body: str) -> Classification:
         return Classification(InboundCategory.HARD_BOUNCE, 0.95 if status else 0.7, failed)
     if _OUT_OF_OFFICE.search(subject) or _OUT_OF_OFFICE.search(body[:400]):
         return Classification(InboundCategory.OUT_OF_OFFICE, 0.9)
-    if _OPT_OUT.search(_own_words(body)[:600]) or _OPT_OUT.search(subject):
+    if _OPT_OUT.search(_own_words(body)[:600]) or _OPT_OUT.search(subject) or _is_just_no(body):
         return Classification(InboundCategory.UNSUBSCRIBE, 0.9)
     return Classification(InboundCategory.OTHER, 0.3)

@@ -233,7 +233,7 @@ class SettingsService:
                     "approval publishes it."
                 )
             merged = {**workspace.settings, **changes}
-            low, high = merged.get("email_min_words", 120), merged.get("email_max_words", 200)
+            low, high = merged.get("email_min_words", 50), merged.get("email_max_words", 90)
             if low > high:
                 raise SettingsError(
                     say(

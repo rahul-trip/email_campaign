@@ -117,7 +117,7 @@ def test_the_linters_messages_call_the_message_a_note_for_a_job_seeker() -> None
     seller = lint(
         body=filler(151), subject="a note", step=0, rules=LintRules.with_length(120, 200, SELLER)
     )
-    assert [i.message for i in seller.issues] == []  # in range: nothing to say
+    assert "length" not in [i.rule for i in seller.issues]  # in range: nothing to say about length
 
 
 def test_the_sellers_messages_are_the_ones_they_were() -> None:

@@ -94,3 +94,25 @@ def test_the_log_keeps_what_it_would_have_sent() -> None:
     outbox = LogEmail()
     outbox.send(MESSAGE)
     assert outbox.sent == [MESSAGE]
+
+
+def test_a_message_with_html_goes_out_as_multipart_alternative_with_a_reply_to() -> None:
+    mail = OutgoingEmail(
+        to="pat@customer.example", subject="Hello", text="Plain: https://app.example/x",
+        html="<p>Rich</p>", reply_to="support@outbound.example",
+    )  # fmt: skip
+    SmtpEmail("smtp.relay.example", 587, "", "", "Outbound <no-reply@x.example>").send(mail)
+    [sent] = FakeSmtp.instances[0].sent
+    assert sent.get_content_type() == "multipart/alternative"
+    parts = [part.get_content_type() for part in sent.iter_parts()]
+    assert parts == ["text/plain", "text/html"]  # the plain text first
+    assert "https://app.example/x" in sent.get_body(("plain",)).get_content()  # type: ignore[union-attr]
+    assert "<p>Rich</p>" in sent.get_body(("html",)).get_content()  # type: ignore[union-attr]
+    assert sent["Reply-To"] == "support@outbound.example"
+    assert sent["From"] == "Outbound <no-reply@x.example>"
+
+
+def test_a_text_only_message_stays_single_part_without_a_reply_to() -> None:
+    SmtpEmail("smtp.relay.example", 587, "", "", "x@x.example").send(MESSAGE)
+    [sent] = FakeSmtp.instances[0].sent
+    assert not sent.is_multipart() and sent["Reply-To"] is None

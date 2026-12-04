@@ -10,6 +10,7 @@ import { ago, credits, usd, wholeCredits } from "../lib/format";
 import { KIND_NAME, sayFor, wordsFor, type Kind } from "../lib/words";
 import { AccessPill, Pill, UseBar, When, stepName } from "./bits";
 import { A, useId } from "./nav";
+import { SEEKER_MESSAGES, SELLER_MESSAGES, firstName, message, type Stage } from "./whatsapp";
 
 type Detail = Schemas["CustomerDetailOut"];
 type Tab = "overview" | "limits" | "access" | "members" | "mailboxes" | "activity";
@@ -656,43 +657,21 @@ function Overview({ d, onChange }: { d: Detail; onChange: () => void }) {
   );
 }
 
-type Progress = Schemas["CustomerProgressOut"];
-type Stage = Progress["stage"];
-
-/** The playbook's messages (docs/CUSTOMER_PLAYBOOK.md): the same words and {placeholders}. */
-type Messages = Record<Stage, [string, string]>;
-const SELLER_MESSAGES: Messages = {
-  day0: ["Day 0", "Hi, welcome to Outbound! Your workspace is ready: {app_link}. So far we have found {companies} companies that may fit and made {leads} leads. I will check in tomorrow with how it is going."],
-  day1: ["Day 1", "Hi, a quick update from Outbound: {leads} leads so far, and {in_review} emails are waiting for you in Emails ready. Today shows the best ones first: {app_link}"],
-  day3: ["Day 3", "Hi, one tip for Outbound: approve your first five emails in Emails ready ({app_link}/review). Each one you approve is saved as a draft in your mailbox, and you send it yourself. {approved} approved so far."],
-  day5: ["Day 5: offer a call", "Hi, how is Outbound going for you? {approved} emails approved and {in_review} waiting so far. Would a 15-minute call help? Tell me a time that suits you and I will walk you through it."],
-};
-const SEEKER_MESSAGES: Messages = {
-  day0: ["Day 0", "Hi, welcome to Outbound! Your workspace is ready: {app_link}. Start with two of these: résumé, website, LinkedIn, GitHub. Then check your profile and say what you want under Job search. I will check in tomorrow with how it is going."],
-  day1: ["Day 1", "Hi, a quick update from Outbound. Companies so far: {leads}; notes waiting for you in Notes ready: {in_review}. Today shows what to do next: {app_link}"],
-  day3: ["Day 3", "Hi, one tip for Outbound: read your first notes in Notes ready ({app_link}/review), each with its page beside it. Approving a note saves it as a draft in your mailbox and makes its page public; you send the note yourself. {approved} approved so far."],
-  day5: ["Day 5: offer a call", "Hi, how is your job search going with Outbound? Notes approved so far: {approved}; waiting for you: {in_review}. Would a 15-minute call help? Tell me a time that suits you and I will walk you through it."],
-};
 const messagesFor = (kind?: Kind) => sayFor(kind)(SELLER_MESSAGES, SEEKER_MESSAGES);
 
-function fillMessage(template: string, p: Progress, origin: string): string {
-  const values: Record<string, string> = {
-    app_link: `${origin}/w/${p.slug}`,
-    companies: String(p.candidates),
-    leads: String(p.leads),
-    in_review: String(p.in_review),
-    approved: String(p.approved),
-  };
-  return template.replace(/\{(\w+)\}/g, (all, key: string) => values[key] ?? all);
-}
+/** The customer's first name for the greeting: their first admin with a name, else none ("Hi,"). */
+const customerFirstName = (d: Detail) => firstName(d.members.find((m) => m.role === "admin" && m.name.trim())?.name);
 
 function GettingStarted({ d }: { d: Detail }) {
   const progress = useQuery({
     queryKey: ["admin", "customer", d.row.id, "progress"],
     queryFn: () => ok(client.GET("/api/admin/customers/{workspace_id}/progress", { params: { path: { workspace_id: d.row.id } } })),
   });
+  const me = useMe();
   const [chosen, setChosen] = useState<Stage | null>(null);
   const [copied, setCopied] = useState(false);
+  const customer = customerFirstName(d);
+  const people = { customer, staff: firstName(me.data?.user.name) };
   const p = progress.data;
   const seeker = d.row.kind === "job_seeker";
   const say = sayFor(d.row.kind);
@@ -700,14 +679,14 @@ function GettingStarted({ d }: { d: Detail }) {
   const messages = messagesFor(d.row.kind);
   // The one-line summary stays visible when the card is closed (Stitch: "Staff Admin: Customer Overview (Getting Started)").
   const summary = p
-    ? `${messages[p.stage][0]} · ${p.setup_done} of ${p.setup_total} setup steps · ${p.candidates} companies found`
+    ? `${messages[p.stage].label} · ${p.setup_done} of ${p.setup_total} setup steps · ${p.candidates} companies found`
     : "How they are getting on";
   return (
     <Card className="lg:col-span-2" title="Getting started" subtitle={summary} collapsible defaultOpen>
       <QueryState query={progress} rows={4}>
         {(p) => {
           const stage = chosen ?? p.stage;
-          const text = fillMessage(messages[stage][1], p, window.location.origin);
+          const text = message(messages[stage], p, people);
           return (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -736,14 +715,17 @@ function GettingStarted({ d }: { d: Detail }) {
                   <Segmented
                     label="Which message"
                     value={stage}
-                    options={(Object.keys(messages) as Stage[]).map((s) => [s, messages[s][0]] as const)}
+                    options={(Object.keys(messages) as Stage[]).map((s) => [s, messages[s].label] as const)}
                     onChange={(s) => {
                       setChosen(s);
                       setCopied(false);
                     }}
                   />
                 </div>
-                <Textarea readOnly rows={4} value={text} aria-label="Message to send" className="w-full" />
+                <Textarea readOnly rows={7} value={text} aria-label="Message to send" className="w-full" />
+                <p className="text-small text-muted">
+                  {customer ? `Starts with ${customer}, the first name of their admin.` : "Starts with \u201cHi,\u201d: their admin has no name on record."}{people.staff ? "" : " Your account has no name, so it is signed “the Outbound team”."} WhatsApp shows *words* in bold.
+                </p>
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <span role="status" className="text-small text-muted">
                     {copied ? "Copied. Send it yourself on WhatsApp." : "Only to customers who agreed to be messaged there."}

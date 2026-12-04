@@ -363,3 +363,20 @@ def test_a_members_deletion_leaves_the_workspace_and_the_others_alone(
     assert second.post("/api/auth/account/delete", json={"password": PASSWORD}).status_code == 204
     admin = sign_in(app, ADMIN, ws)
     assert [m["email"] for m in admin.get("/api/team").json()["members"]] == [ADMIN]
+
+
+def test_the_emails_people_get_are_multipart_with_one_link_and_a_greeting(
+    api: Api, outbox: LogEmail
+) -> None:
+    api.post("/api/team/invitations", json={"email": "newcomer@customer.example"})
+    invite = outbox.sent[-1]
+    assert invite.subject.startswith("Your invitation to ") and invite.html
+    assert invite.text.startswith("Hi,\n") and "expires on" in invite.text
+    assert invite.html.count('<a class="button"') == 1 and "<img" not in invite.html
+    assert "invited you to join" in invite.text and "as a member" in invite.text
+    TestClient(api.client.app).post(
+        "/api/auth/password/forgot", json={"email": ADMIN}, headers=HEADERS
+    )
+    reset = outbox.sent[-1]
+    assert reset.subject == "Reset your Outbound password"
+    assert "reset-password?token=" in reset.text and "Your password stays the same." in reset.text

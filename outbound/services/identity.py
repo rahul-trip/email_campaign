@@ -52,7 +52,9 @@ from outbound.domain.passwords import (
     verify_password,
 )
 from outbound.logging import get_logger
-from outbound.providers.ports import OutgoingEmail, TransactionalEmail
+from outbound.providers.ports import TransactionalEmail
+from outbound.services import email_templates as templates
+from outbound.services.email_layout import EmailContent, EmailLayout
 from outbound.services.workspaces import create_workspace
 
 log = get_logger(__name__)
@@ -173,7 +175,9 @@ class IdentityService:
         terms_version: str,
         throttle: AccountThrottle | None = None,
         disconnect_mailbox: Callable[[str, str], None] | None = None,
+        layout: EmailLayout | None = None,
     ) -> None:
+        self._layout = layout or EmailLayout(base_url=base_url)
         self._disconnect_mailbox = disconnect_mailbox  # (workspace id, mailbox id)
         self._identity = identity
         self._platform = platform
@@ -374,7 +378,11 @@ class IdentityService:
             ids.api_tokens.revoke_for_user(current.user.id)  # chat apps must connect again
             ids.audit.record("password_changed", actor_user_id=current.user.id)
             ids.commit()
-        self._send(current.user.email, "Your password was changed", _CHANGED)
+        self._send(
+            current.user.email,
+            templates.password_changed(self._layout, current.user.email, utcnow()),
+            name=current.user.name,
+        )
 
     def forgot(self, email: str) -> None:
         """Email a reset link if the account exists. The caller always says the same thing."""
@@ -387,7 +395,11 @@ class IdentityService:
             ids.tokens.create(AuthTokenPurpose.RESET, user.email, token_hash, utcnow() + RESET_TTL)
             ids.commit()
         link = f"{self._base_url}/reset-password?token={token}"
-        self._send(user.email, "Reset your Outbound password", _RESET.format(link=link))
+        self._send(
+            user.email,
+            templates.password_reset(user.email, link, RESET_TTL, utcnow() + RESET_TTL),
+            name=user.name,
+        )
 
     def request_data_removal(self, email: str) -> None:
         """A person asks to be removed from the lead directory. A link is sent to the address
@@ -403,9 +415,7 @@ class IdentityService:
             )
             ids.commit()
         link = f"{self._base_url}/remove-my-data?token={token}"
-        self._send(
-            address, "Confirm: remove your details from Outbound", _REMOVAL.format(link=link)
-        )
+        self._send(address, templates.data_removal(link, REMOVAL_TTL))
 
     def confirm_data_removal(self, token: str) -> None:
         with self._identity() as ids:
@@ -498,7 +508,7 @@ class IdentityService:
                 target_type="email", data={"role": role.value},
             )  # fmt: skip
             ids.commit()
-        self._send_invite(workspace_id, address, token)
+        self._send_invite(workspace_id, address, token, by=by, role=role)
         return invitation
 
     def resend(self, workspace_id: str, invitation_id: str, *, by: str | None) -> None:
@@ -511,7 +521,9 @@ class IdentityService:
             token, token_hash = new_token()
             ids.tokens.replace_hash(invitation.id, token_hash, utcnow() + INVITE_TTL)
             ids.commit()
-        self._send_invite(workspace_id, invitation.email, token)
+        self._send_invite(
+            workspace_id, invitation.email, token, by=by, role=invitation.role or None
+        )
 
     def revoke_invite(self, workspace_id: str, invitation_id: str, *, by: str | None) -> None:
         with self._identity() as ids:
@@ -601,22 +613,40 @@ class IdentityService:
             raise IdentityError(400, "link_invalid", "This link has expired or was already used.")
         return found
 
-    def _send_invite(self, workspace_id: str, email: str, token: str) -> None:
+    def _send_invite(
+        self,
+        workspace_id: str,
+        email: str,
+        token: str,
+        *,
+        by: str | None = None,
+        role: MembershipRole | None = None,
+    ) -> None:
         link = f"{self._base_url}/invite/{token}"
+        expires_at = utcnow() + INVITE_TTL
         workspace = self._workspace(workspace_id)
-        name = workspace.name
         if workspace.kind is WorkspaceKind.JOB_SEEKER:
             with self._identity() as ids:
                 first = ids.memberships.count(workspace_id) == 0
             if first:  # the name is the person's own: do not "invite" them to themselves
-                self._send(
-                    email,
-                    "Your Outbound workspace is ready",
-                    _SEEKER_READY.format(link=link, days=INVITE_TTL.days),
-                )
+                self._send(email, templates.seeker_ready(link, expires_at))
                 return
-        self._send(email, f"You're invited to {name} on Outbound", _INVITE.format(
-            workspace=name, link=link, days=INVITE_TTL.days))  # fmt: skip
+        inviter = None
+        if by is not None:
+            with self._identity() as ids:
+                inviter = ids.users.get(by)
+        self._send(
+            email,
+            templates.invitation(
+                self._layout,
+                workspace=workspace.name,
+                link=link,
+                expires_at=expires_at,
+                inviter_name=inviter.name if inviter and inviter.name else "",
+                inviter_email=inviter.email if inviter else "",
+                role=(role or MembershipRole.MEMBER).value,
+            ),
+        )
 
     # ------------------------------------------------------------------ teams
 
@@ -705,7 +735,7 @@ class IdentityService:
             ids.commit()
         log.info("account_deleted", user_id=user_id, by=by, mailboxes=len(owned))
         try:  # the account is already gone; a failed goodbye email must not report a failure
-            self._send(user.email, "Your Outbound account was deleted", _DELETED)
+            self._send(user.email, templates.account_deleted(self._layout, user.email))
         except IdentityError:
             log.warning("account_deleted_email_failed", user_id=user_id)
         return DeletedAccount(len(owned), suspended)
@@ -778,8 +808,9 @@ class IdentityService:
             ids.commit()
         self._send(
             address,
-            "You're invited to Outbound",
-            _PLATFORM_INVITE.format(link=f"{self._base_url}/invite/{token}", days=INVITE_TTL.days),
+            templates.platform_invitation(
+                f"{self._base_url}/invite/{token}", utcnow() + INVITE_TTL
+            ),
         )
         return invitation
 
@@ -904,7 +935,11 @@ class IdentityService:
             )  # fmt: skip
             ids.commit()
         try:
-            self._send(user.email, "Your new Outbound workspace is ready", _WORKSPACE_READY)
+            self._send(
+                user.email,
+                templates.workspace_ready(self._layout, created.name),
+                name=user.name,
+            )
         except IdentityError:
             log.warning("workspace_ready_email_failed", user_id=user_id)
         return created
@@ -1063,11 +1098,11 @@ class IdentityService:
             ids.commit()
         return created, self.invite(created.id, admin_email, MembershipRole.ADMIN, by=by)
 
-    def _send(self, to: str, subject: str, text: str) -> None:
+    def _send(self, to: str, content: EmailContent, *, name: str = "") -> None:
         try:
-            self._email.send(OutgoingEmail(to=to, subject=subject, text=text))
+            self._email.send(self._layout.customer(to, content, name=name))
         except Exception:
-            log.exception("email_failed", subject=subject)
+            log.exception("email_failed", subject=content.subject)
             raise IdentityError(
                 502, "email_failed", "The email could not be sent. Try again."
             ) from None
@@ -1095,50 +1130,3 @@ def _invited(token: AuthToken) -> tuple[str, MembershipRole]:
 
 # Verified against on unknown accounts, so a wrong email costs as much time as a wrong password.
 _DUMMY_HASH = hash_password("not-a-real-password-just-for-timing")
-
-_SEEKER_READY = """Your Outbound workspace is ready.
-
-Open this link to set your password and start (it works for {days} days, once):
-{link}
-
-If you were not expecting this, you can ignore this email."""
-
-_PLATFORM_INVITE = """You have been invited to Outbound.
-
-Open this link to set your password (it works for {days} days, once). Then you can start your own
-workspace, or ask to join your team's with the code they share.
-{link}
-
-If you were not expecting this, you can ignore this email."""
-
-_INVITE = """You have been invited to {workspace} on Outbound.
-
-Open this link to join (it works for {days} days, once):
-{link}
-
-If you were not expecting this, you can ignore this email."""
-
-_REMOVAL = """Someone (we hope you) asked for your details to be removed from the lead directory
-that Outbound's customers share, and for your address never to be added again.
-
-To confirm, open this link within a day:
-{link}
-
-If you did not ask for this, ignore this message and nothing changes.
-"""
-
-_RESET = """Someone asked to reset the password for your Outbound account.
-
-Open this link to choose a new one (it works for 30 minutes, once):
-{link}
-
-If it was not you, ignore this email: your password stays as it is."""
-
-_CHANGED = """The password for your Outbound account was just changed, and other browsers were
-signed out. If this was not you, reset your password now from the sign-in page."""
-
-_DELETED = """Your Outbound account was deleted, and its mailboxes were disconnected. If this was
-not you, contact support."""
-
-_WORKSPACE_READY = """The platform team has made you a new Outbound workspace, and you are its
-admin. Sign in to set it up."""

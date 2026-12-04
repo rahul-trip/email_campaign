@@ -39,9 +39,9 @@ ASK = (
 
 
 def with_claim(body: str = SEEKER_BODY) -> str:
-    """The sample note with a sentence about where the sender is added to its second paragraph."""
+    """The sample note with a sentence about where the sender is added to its first paragraph."""
     first, second, ask = body.split("\n\n")
-    return f"{first}\n\n{second} {CLAIM}\n\n{ask}"
+    return f"{first} {CLAIM}\n\n{second}\n\n{ask}"
 
 
 class Script:
@@ -83,7 +83,7 @@ FINE = {"claims": [], "grounded": True, "human": True, "problem": ""}
 
 
 def note(body: str) -> dict[str, str]:
-    return {"subject": "dispatch tooling in python", "body": body, "based_on": ""}
+    return {"subject": "Dispatch tooling in Python", "body": body, "based_on": ""}
 
 
 def copy_input(**changes: Any) -> CopyInput:
@@ -203,7 +203,7 @@ def revise(llm: Script, *, instructions: str = "Shorter, please.") -> Any:
         instructions=instructions,
         sender=PROFILE,
         research=RESEARCH,
-        subject="dispatch tooling in python",
+        subject="Dispatch tooling in Python",
         rules=RULES,
         kind=WorkspaceKind.JOB_SEEKER,
     )
@@ -243,15 +243,15 @@ def pair(note_text: str, message: str) -> dict[str, Any]:
 
 
 GOOD_NOTE = (
-    "Saw you are moving dispatch tooling to Python. I build queue workers and would like to"
-    " connect."
+    "Jane, I saw you are moving dispatch tooling to Python. I build queue workers and would"
+    " like to connect."
 )
 GOOD_MESSAGE = (
     "Hi Jane, your move of dispatch tooling to Python stood out, because I spent the last six "
     "years doing something close for energy forecasting pipelines. I moved a nightly forecast "
-    "job from one server to a queue of small workers, and the same code now feeds three "
-    "dashboards without anyone waking up to restart it. Are you hiring for backend work like "
-    "that at the moment?"
+    "job from one server to a queue of small workers, so it stopped needing a restart. I am "
+    "looking for a backend role like that.\n\n"
+    "Are you hiring for backend work like that at the moment?"
 )
 
 
@@ -260,7 +260,7 @@ def lead() -> LinkedInLead:
 
 
 def test_a_linkedin_text_that_says_where_the_sender_is_is_written_again() -> None:
-    bad = pair(GOOD_NOTE, f"Hi Jane, {CLAIM} {GOOD_MESSAGE[9:]}")
+    bad = pair(GOOD_NOTE, GOOD_MESSAGE.replace("restart. ", f"restart. {CLAIM} "))
     llm = Script(linkedin=[bad, pair(GOOD_NOTE, GOOD_MESSAGE)])
     [draft] = write_linkedin_many(llm, lead(), [("Jane", "CTO")])
     assert draft is not None and "Norway" not in draft.message and not draft.issues
@@ -268,7 +268,7 @@ def test_a_linkedin_text_that_says_where_the_sender_is_is_written_again() -> Non
 
 
 def test_a_linkedin_text_that_keeps_it_is_cut_on_the_last_try() -> None:
-    bad = pair(GOOD_NOTE, f"Hi Jane, {CLAIM} {GOOD_MESSAGE[9:]}")
+    bad = pair(GOOD_NOTE, GOOD_MESSAGE.replace("restart. ", f"restart. {CLAIM} "))
     llm = Script(linkedin=[bad])
     [draft] = write_linkedin_many(llm, lead(), [("Jane", "CTO")])
     assert draft is not None and "Norway" not in draft.message and not draft.issues

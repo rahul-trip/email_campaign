@@ -212,6 +212,7 @@ function ProfileFile({ onUploaded }: { onUploaded: () => void }) {
 
 function Limits() {
   const say = useSay();
+  const seeker = useCurrent().workspace.kind === "job_seeker";
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const [safe, setSafe] = useState(true);
@@ -223,8 +224,8 @@ function Limits() {
   const [autoFind, setAutoFind] = useState(true);
   const [perDay, setPerDay] = useState(4);
   const [reviewLimit, setReviewLimit] = useState(50);
-  const [minWords, setMinWords] = useState(120);
-  const [maxWords, setMaxWords] = useState(200);
+  const [minWords, setMinWords] = useState(50);
+  const [maxWords, setMaxWords] = useState(seeker ? 125 : 90);
   useEffect(() => {
     const s = settings.data;
     if (!s) return;
@@ -238,9 +239,9 @@ function Limits() {
     setAutoFind(s.auto_discovery !== false);
     setPerDay(Number(s.auto_discovery_per_day ?? 4));
     setReviewLimit(Number(s.auto_discovery_review_limit ?? 50));
-    setMinWords(Number(s.email_min_words ?? 120));
-    setMaxWords(Number(s.email_max_words ?? 200));
-  }, [settings.data]);
+    setMinWords(Number(s.email_min_words ?? 50));
+    setMaxWords(Number(s.email_max_words ?? (seeker ? 125 : 90)));
+  }, [settings.data, seeker]);
   const save = useMutation({
     mutationFn: () =>
       ok(
@@ -276,7 +277,7 @@ function Limits() {
             <Field label={say("Shortest first email (words)", "Shortest first note (words)")} hint={say("The writer is asked for this many at least; the check flags anything shorter. 40 to 600.", "Notes are written with at least this many; a shorter one is flagged. 40 to 600.")}>
               <Input type="number" min={40} max={600} value={minWords} onChange={(e) => setMinWords(Number(e.target.value))} />
             </Field>
-            <Field label={say("Longest first email (words)", "Longest first note (words)")} hint={say("Greeting, sign-off and footer are not counted. 120 to 200 reads like a real note.", "Greeting, sign-off and last line are not counted. 50 to 125 is enough for a first note.")}>
+            <Field label={say("Longest first email (words)", "Longest first note (words)")} hint={say("Greeting, sign-off and footer are not counted. 50 to 90 reads like a real note.", "Greeting, sign-off and last line are not counted. 50 to 125 is enough for a first note.")}>
               <Input type="number" min={40} max={600} value={maxWords} onChange={(e) => setMaxWords(Number(e.target.value))} />
             </Field>
             <Field label={say("Earlier edits shown to the writer", "Your earlier edits to learn from")} hint={say("Your last N corrected emails in the campaign teach the writer your style (0 to 20).", "New notes follow the style of this many notes you corrected. 0 to 20.")}>

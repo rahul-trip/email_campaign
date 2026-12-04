@@ -65,14 +65,14 @@ def test_a_workspace_admin_hears_once_when_ai_credits_run_low_and_when_access_ne
     use(services, 85)  # 85 of the Free plan's 100 AI credits
     notices.run()
     subjects = to(outbox, ADMIN)
-    assert any("AI credits at 80%" in s for s in subjects)
-    assert any("access ends" in s for s in subjects)
+    assert "Your AI credits are running low" in subjects
+    assert any(s.startswith("Your access to ") and " ends on " in s for s in subjects)
     before = len(outbox.sent)
     notices.run()
     assert len(outbox.sent) == before  # nothing is sent twice
     use(services, 20)
     notices.run()
-    assert any("AI credits at 100%" in s for s in to(outbox, ADMIN))
+    assert "Your AI credits have run out" in to(outbox, ADMIN)
 
 
 def test_a_grant_reaches_the_customer_and_a_request_reaches_staff(
@@ -89,7 +89,7 @@ def test_a_grant_reaches_the_customer_and_a_request_reaches_staff(
         json={"amount": 10, "note": "", "resume_now": False},
     )
     notices.run()
-    assert any("10 AI credits added" in s for s in to(outbox, ADMIN))
+    assert "AI credits were added to your workspace" in to(outbox, ADMIN)
     assert any("asked for more credits" in s for s in to(outbox, STAFF))
     assert not any("asked for more credits" in s for s in to(outbox, ADMIN))
 
@@ -230,3 +230,21 @@ def test_a_deleted_account_that_leaves_a_workspace_empty_reaches_staff_end_to_en
     [bell] = staff_bell(services)
     assert bell["link"] == f"/admin/customers/{services.workspace_id}"
     assert at(services, outbox, WEEK_ONE).run()["staff"] == 0  # once this week
+
+
+def test_every_notice_is_html_plus_text_and_staff_alerts_name_no_customer(
+    api: Api, app_and_services: tuple[FastAPI, Services], notices: NoticeService, outbox: LogEmail
+) -> None:
+    _, services = app_and_services
+    use(services, 85)
+    notices.run()
+    notices.to_staff("The hunter key is being refused", "9 calls were rejected.", key="k1")
+    assert outbox.sent
+    for mail in outbox.sent:
+        assert mail.html and '<html lang="en"' in mail.html
+        assert "https://app.example/" in mail.text and mail.text.count("-- \n") == 1
+    admin_mail = next(m for m in outbox.sent if m.to == ADMIN and "running low" in m.subject)
+    assert admin_mail.text.startswith("Hi") and "AI credits left" in admin_mail.text
+    alert = next(m for m in outbox.sent if m.to == STAFF and "hunter" in m.subject)
+    assert alert.text.startswith("9 calls were rejected.") and "UTC" in alert.text
+    assert "https://app.example/admin" in alert.text and not alert.text.startswith("Hi")

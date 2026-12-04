@@ -663,8 +663,8 @@ def test_with_the_rules_off_in_a_country_with_no_footer_of_its_own_the_seekers_n
     cid = copy_lead(factory, ws, country="JP")  # no country policy, so no template
     copy_run(factory, ws, KindLlm({"actor": SEEKER_DRAFT}))
     body = saved(factory, ws, cid).generated_body
-    assert body.endswith(f"\n\n--\n{JOB_SEEKER_OPT_OUT}")
-    assert body.split("\n--\n")[-1] == JOB_SEEKER_OPT_OUT
+    assert body.endswith(f"\n\n-- \n{JOB_SEEKER_OPT_OUT}")
+    assert body.split("\n-- \n")[-1] == JOB_SEEKER_OPT_OUT
     for private in PRIVATE:
         assert private not in body, private
     assert SELLER_WORDS.search(body) is None
@@ -681,7 +681,7 @@ def test_with_the_rules_off_in_a_country_that_has_a_template_the_seekers_note_ca
     cid = copy_lead(factory, ws, country="US")
     copy_run(factory, ws, KindLlm({"actor": SEEKER_DRAFT}))
     body = saved(factory, ws, cid).generated_body
-    assert body.split("\n--\n")[-1] == JOB_SEEKER_OPT_OUT
+    assert body.split("\n-- \n")[-1] == JOB_SEEKER_OPT_OUT
     for private in PRIVATE:
         assert private not in body, private
 
@@ -692,8 +692,8 @@ def test_a_sellers_footer_with_the_rules_off_still_names_who_writes(
     ws = make(factory, platform, SELLER, rules=CountryRulesOverride.OFF)
     cid = copy_lead(factory, ws, country="JP")
     copy_run(factory, ws, KindLlm())
-    footer = saved(factory, ws, cid).generated_body.split("\n--\n")[-1]
-    assert footer == f"Quantra Energy Ltd, 1 Main St, Leeds. {OPT_OUT}"
+    footer = saved(factory, ws, cid).generated_body.split("\n-- \n")[-1]
+    assert footer == f"{OPT_OUT}\nQuantra Energy Ltd, 1 Main St, Leeds"
 
 
 def test_with_the_rules_on_and_the_postal_address_missing_the_lead_stops_naming_the_field(
@@ -719,7 +719,7 @@ def test_with_the_rules_on_and_the_address_given_the_countrys_template_is_used(
     cid = copy_lead(factory, ws, country="US")
     copy_run(factory, ws, KindLlm({"actor": SEEKER_DRAFT}))
     assert status_of(factory, ws, cid)[0] is CompanyStatus.COPY_READY
-    footer = saved(factory, ws, cid).generated_body.split("\n--\n")[-1]
+    footer = saved(factory, ws, cid).generated_body.split("\n-- \n")[-1]
     # A person has no company: their own name stands in for the legal name.
     assert footer == 'Jo Rao, 12 MG Road, Bengaluru. Reply "unsubscribe" and we will stop.'
 
@@ -732,7 +732,7 @@ def test_a_legal_name_the_seeker_gave_is_used_by_the_template_over_their_own_nam
     )
     cid = copy_lead(factory, ws, country="US")
     copy_run(factory, ws, KindLlm({"actor": SEEKER_DRAFT}))
-    footer = saved(factory, ws, cid).generated_body.split("\n--\n")[-1]
+    footer = saved(factory, ws, cid).generated_body.split("\n-- \n")[-1]
     assert footer.startswith("Rao Software Pvt Ltd, 12 MG Road.")
 
 
@@ -966,7 +966,7 @@ def test_a_job_seeker_goes_from_discovery_to_a_draft_in_the_mailbox(
     waiting = queue[0]
     body = waiting.message.generated_body
     assert body.startswith("Hi Jane,")
-    assert body.endswith(f"\n--\n{JOB_SEEKER_OPT_OUT}")
+    assert body.endswith(f"\n-- \n{JOB_SEEKER_OPT_OUT}")
     assert SELLER_WORDS.search(body) is None, SELLER_WORDS.search(body)
     assert SELLER_WORDS.search(waiting.message.subject) is None
     assert waiting.message.lint_report is not None
@@ -1022,8 +1022,8 @@ def test_the_same_journey_for_a_seller_gives_its_normal_email(
     [waiting, *_] = j.pipeline.review.queue()
     body = waiting.message.generated_body
     assert body.startswith("Hi Jane,\n\nAcme's Leeds office opened")
-    assert len(body.split()) >= 120 and waiting.message.lint_report is not None
-    assert "Quantra Energy Ltd" in body.split("\n--\n")[-1]  # the sender is named in the footer
+    assert len(body.split()) >= 50 and waiting.message.lint_report is not None
+    assert "Quantra Energy Ltd" in body.split("\n-- \n")[-1]  # the sender is named in the footer
     assert {c.kind for c in j.world.llm.log} == {"seller"}
     j.pipeline.review.approve(waiting.message.id)
     j.pipeline.runner.run_pipeline()
@@ -1048,7 +1048,7 @@ def test_asking_for_changes_in_review_uses_the_workspaces_kind(
     revision = review.revise(waiting.message.id, "make it shorter")
     assert revision.body
     assert_picked(llm, "revise", label)
-    told = "must be 50 to 125 words" if kind is SEEKER else "must be 120 to 200 words"
+    told = "must be 50 to 125 words" if kind is SEEKER else "must be 50 to 90 words"
     assert told in revision.report.feedback()  # the fake's short reply is held to its kind's bounds
 
 

@@ -50,7 +50,7 @@ test("editing a flagged email counts as reading it", async ({ page }) => {
   await page.goto("/review");
   const text = page.getByLabel("Email text");
   const original = await text.inputValue();
-  await text.fill(original.replace("Would one of the next two weeks", "Could one of the next two weeks"));
+  await text.fill(original.replace("Do you want better forecasts", "Could you use better forecasts"));
   await expect(page.getByTestId("flag-issues")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Approve with my edit" })).toBeEnabled();
 });

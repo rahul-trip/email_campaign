@@ -130,8 +130,8 @@ def test_the_default_settings_are_the_sellers_with_the_email_lengths_of_a_sales_
         WorkspaceKind.SELLER
     )
     settings = defaults.default_workspace_settings()
-    assert settings["email_min_words"] == 120
-    assert settings["email_max_words"] == 200
+    assert settings["email_min_words"] == 50
+    assert settings["email_max_words"] == 90
 
 
 def test_a_job_seeker_workspace_has_shorter_emails_and_the_same_other_settings(
@@ -171,5 +171,5 @@ def test_reading_the_job_seeker_settings_does_not_change_the_default() -> None:
     seeker_settings: dict[str, Any] = defaults.default_workspace_settings(WorkspaceKind.JOB_SEEKER)
     seeker_settings["email_min_words"] = 1  # a caller changing what it was given
     again = defaults.default_workspace_settings()
-    assert again["email_min_words"] == 120
-    assert again["email_max_words"] == 200
+    assert again["email_min_words"] == 50
+    assert again["email_max_words"] == 90

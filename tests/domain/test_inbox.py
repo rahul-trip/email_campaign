@@ -50,6 +50,20 @@ OPT_OUT = [
     ("c@acme.com", "Re: hello", "Do not contact me again.\nOn Mon, X wrote:\n> hi"),
     ("d@acme.com", "STOP", "Stop emailing me."),
 ]
+OPT_OUT += [
+    (
+        "k@acme.com",
+        "Re: Quick question",
+        "No\n\nOn Mon, X wrote:\n> If this isn't relevant, reply 'no'",
+    ),
+    ("l@acme.com", "Re: Quick question", "No."),
+    ("m@acme.com", "Re: hello", "No thanks!\n\nThanks,\nSam\n> quoted"),
+    ("n@acme.com", "Re: hello", "No thank you"),
+    ("o@acme.com", "Re: hello", "Not interested."),
+    ("p@acme.com", "Re: hello", "Please don't email again"),
+    ("q@acme.com", "Re: hello", "stop"),
+    ("r@acme.com", "Re: hello", "No\n-- \nSam Example\nCEO"),
+]
 AUTO = [
     ("e@acme.com", "Automatic reply: Quick question", "I am out of the office until Monday."),
     ("f@acme.com", "Out of office", "Thanks for your email. I'm on leave."),
@@ -63,6 +77,9 @@ OTHER = [
         "Re: hi",
         "> unsubscribe link is in the footer of the newsletter\nThanks, call me",
     ),
+    ("s@acme.com", "Re: hello", "No, Thursday doesn't work but Friday does."),
+    ("t@acme.com", "Re: hello", "No\nBut call me tomorrow about pricing."),
+    ("u@acme.com", "Re: hello", "Not interested in the first option, but the second sounds good."),
 ]
 
 

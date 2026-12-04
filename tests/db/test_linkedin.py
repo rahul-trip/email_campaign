@@ -274,7 +274,13 @@ def test_everyone_at_a_lead_is_drafted_in_one_call_and_only_failures_are_rewritt
                 "drafts": [
                     {**good, "n": 1},
                     {**good, "n": 2, "note": "x" * 300},  # too long: rewritten
-                    {**good, "n": 3},
+                    # the note must start with the person's first name (the rule changed)
+                    {
+                        **good,
+                        "n": 3,
+                        "note": good["note"].replace("Jane", "Bo", 1),
+                        "message": good["message"].replace("Jane", "Bo", 1),
+                    },
                 ]
             }
         }
