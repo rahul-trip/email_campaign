@@ -10,12 +10,17 @@ straight from the stored account facts and never need the model.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
+from outbound.domain.resume_glance import glance, years_evidence
+
 QUOTE_CHARS = 160
+MAX_OPTIONS = 3  # a scalar fact offers at most this many choices
 LIST_LIMITS = {"technologies": 8, "roles_sought": 10, "case_studies": 6}
 # key, label, section. "you" is who the person is; "work" is what they do and want.
 FIELDS: tuple[tuple[str, str, str], ...] = (
@@ -98,6 +103,27 @@ def _years(value: Any) -> int | None:
     return years if 0 <= years <= 60 else None
 
 
+_ABBREVIATIONS = {"sr": "senior", "jr": "junior"}
+_COMPANY_TAIL = re.compile(r"\s+(?:[-\u2013\u2014|@]|at)\s+.*$", re.IGNORECASE)
+
+
+def title_key(title: object) -> str:
+    """A job title as compared: case, "Sr." and "Senior", punctuation and a trailing company
+    ("- Acme", "at Acme") do not make two titles different."""
+    text = _COMPANY_TAIL.sub("", " ".join(str(title).split()))
+    words = re.sub(r"[^\w+#]+", " ", text.casefold()).split()
+    return " ".join(_ABBREVIATIONS.get(w, w) for w in words)
+
+
+def _key(field_key: str, value: object) -> str:
+    return title_key(value) if field_key == "signature_title" else norm(value)
+
+
+def _current_years(text: str, year: int) -> tuple[int, str] | None:
+    found = years_evidence(text, year)
+    return found if found and quote_in(found[1], text) else None
+
+
 Accept = Callable[[str, Any, Origin], bool]
 
 
@@ -155,18 +181,30 @@ def build_findings(
     *,
     accept: Accept | None = None,
     prefer: Mapping[str, Any] | None = None,
+    year: int | None = None,
 ) -> dict[str, Any]:
     """``{"sources": [{kind, label, facts}], "fields": {key: {status, value?, options?,
     sources?}}}`` for every key in ``FIELDS`` (and one ``github:<login>`` per account).
     ``prefer``: the drafted value of a fact; where sources disagree it is the first option (the
-    pick when the person makes none), ahead of one more sources give."""
+    pick when the person makes none), then the person's current title (the résumé's first role),
+    then others; a scalar offers at most ``MAX_OPTIONS``, past roles and near-duplicates ("Sr."
+    and "Senior", a trailing company) dropped. A years fact the model missed is read from the
+    résumé by code, quoting its own words."""
+    year = year or datetime.now(UTC).year
     asked = candidates or {}
     fields: dict[str, dict[str, Any]] = {}
+    resumes = [o for o in origins if o.kind == "resume"]
     for key in SCALARS:
         groups: dict[str, dict[str, Any]] = {}
         for value, _origin, ref in _verified(key, asked.get(key), origins, accept):
-            group = groups.setdefault(norm(value), {"value": value, "sources": []})
+            group = groups.setdefault(_key(key, value), {"value": value, "sources": []})
             _merge(group["sources"], [ref])
+        if not groups and key == "years":
+            for o in resumes:
+                found = _current_years(o.text, year)
+                if found:
+                    groups[norm(found[0])] = {"value": found[0], "sources": [_ref(o, found[1])]}
+                    break
         if not groups:
             fields[key] = {"status": "missing"}
         elif len(groups) == 1:
@@ -177,11 +215,18 @@ def build_findings(
                 "sources": one["sources"],
             }
         else:
-            first = norm((prefer or {}).get(key) or "")
+            first = _key(key, (prefer or {}).get(key) or "")
+            now = ""
+            if key == "signature_title":  # the latest role, not every past one
+                now = next((title_key(glance(o.text, year).role) for o in resumes), "")
             ordered = sorted(
-                groups.values(), key=lambda g: (norm(g["value"]) != first, -len(g["sources"]))
+                groups,
+                key=lambda k: (k != first, bool(now) and k != now, -len(groups[k]["sources"])),
             )
-            fields[key] = {"status": "choose", "options": ordered}
+            fields[key] = {
+                "status": "choose",
+                "options": [groups[k] for k in ordered[:MAX_OPTIONS]],
+            }
     github_lines: dict[str, list[str]] = {}
     for origin in origins:
         if origin.kind == "github":
