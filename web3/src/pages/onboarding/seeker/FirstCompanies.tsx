@@ -1,6 +1,7 @@
 /** Step 5: start the first search or bring a company, and watch what is found. Same search as a seller's first leads. */
 import { Link } from "@tanstack/react-router";
-import { Loader2, Search } from "lucide-react";
+import { AlertCircle, Loader2, Search } from "lucide-react";
+import { ApiProblem } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { Button, buttonClass, Chip, Problem, type Tone } from "../../../ui/core";
 import { useFirstSearch } from "../FirstLeads";
@@ -35,9 +36,16 @@ export function searchLine(f: FirstSearch): string {
   return t?.alreadyLeads ? "The search found only companies you already have." : "The search found no new companies that fit.";
 }
 
-/** `quiet`: something was found or is running, so the page's main button is the one that goes on. */
-export function FirstCompanies({ f, quiet }: { f: FirstSearch; quiet: boolean }) {
+/**
+ * `quiet`: something was found or is running, so the page's main button is the one that goes on.
+ * `confirmed`: whether the profile is confirmed; until it is, no search starts (the server refuses
+ * it too) and the button goes to the profile instead.
+ */
+export function FirstCompanies({ f, quiet, confirmed = true, onProfile }: { f: FirstSearch; quiet: boolean; confirmed?: boolean; onProfile?: () => void }) {
   const { workspace } = useCurrent();
+  // The server's refusal for an unconfirmed profile is said as it is, with the way to fix it.
+  const refused = f.start.error instanceof ApiProblem && f.start.error.code === "profile_not_confirmed" ? f.start.error.message : null;
+  const waiting = !confirmed || Boolean(refused);
   return (
     <div className="space-y-3">
       <div className="card flex flex-wrap items-center gap-3 p-4">
@@ -46,11 +54,29 @@ export function FirstCompanies({ f, quiet }: { f: FirstSearch; quiet: boolean })
         <Link to="/targets" className={buttonClass("secondary")}>
           Add my own
         </Link>
-        <Button variant={quiet ? "secondary" : "primary"} busy={f.start.isPending} disabled={Boolean(f.noCredit) || Boolean(f.working)} onClick={() => f.start.mutate()}>
-          {f.run && !f.live ? "Search again" : "Start search"}
-        </Button>
-        {f.noCredit && <p className="basis-full text-small text-muted">No search can start: no AI credits are left, or the engine is stopped.</p>}
-        <Problem error={f.start.error} className="basis-full" />
+        {waiting && onProfile ? (
+          <Button aria-describedby="search-waits" onClick={onProfile}>
+            Confirm your profile first
+          </Button>
+        ) : (
+          <Button variant={quiet ? "secondary" : "primary"} busy={f.start.isPending} disabled={Boolean(f.noCredit) || Boolean(f.working)} onClick={() => f.start.mutate()}>
+            {f.run && !f.live ? "Search again" : "Start search"}
+          </Button>
+        )}
+        {waiting && onProfile && (
+          <p id="search-waits" className="basis-full text-small text-muted">
+            {refused ?? "Every note is written from your profile, so the search starts once you confirm it."}
+          </p>
+        )}
+        {f.noCredit && !waiting && <p className="basis-full text-small text-muted">No search can start: no AI credits are left, or the engine is stopped.</p>}
+        {refused && !onProfile ? (
+          <p role="alert" className="flex basis-full gap-2 text-small text-error">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {refused}
+          </p>
+        ) : (
+          !refused && <Problem error={f.start.error} className="basis-full" />
+        )}
       </div>
       {f.run && (
         <section aria-labelledby="search-title" className="card p-4">

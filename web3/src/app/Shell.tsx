@@ -20,6 +20,7 @@ import { Menu } from "../ui/overlay";
 import { Ring } from "../ui/viz";
 import { TourProvider, useTour } from "../tour/Tour";
 import { useSetup } from "../lib/setup";
+import { seekerProgress } from "../lib/seeker";
 import { NotificationBell } from "./Bell";
 import { CampaignGate } from "./CampaignGate";
 import { CommandPalette, useCommandPalette } from "./Palette";
@@ -47,11 +48,16 @@ export function useCounts() {
   };
 }
 
-/** The tour waits until setup is done, so it never opens on top of onboarding or the campaign gate. */
+/**
+ * The tour waits until setup is done, so it never opens on top of onboarding or the campaign gate.
+ * A job seeker's waits only for About you, Your profile and What you want: the mailbox can come later.
+ */
 export function Shell({ children }: { children: ReactNode }) {
-  const viewing = isViewing(useCurrent().workspace);
+  const { workspace } = useCurrent();
+  const viewing = isViewing(workspace);
   const gated = useNeedsCampaign() && !viewing;
-  const setupDone = useSetup().data?.done === true;
+  const setup = useSetup().data;
+  const setupDone = workspace.kind === "job_seeker" ? Boolean(setup && [2, 3, 4].every(seekerProgress(setup.items).done)) : setup?.done === true;
   return (
     <TourProvider autoStart={!gated && setupDone}>
       <Frame>{children}</Frame>

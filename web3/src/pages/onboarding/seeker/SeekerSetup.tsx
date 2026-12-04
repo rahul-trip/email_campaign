@@ -4,7 +4,7 @@
  */
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCurrent } from "../../../app/session";
 import { cx } from "../../../lib/cx";
 import { SEEKER_STEPS, seekerProgress, type SeekerProgress } from "../../../lib/seeker";
@@ -17,14 +17,14 @@ import { Frame } from "../Frame";
 import { FirstCompanies } from "./FirstCompanies";
 import { useJobSearch, WantForm } from "./JobSearch";
 import { DraftNote, ProfileForm, useSeekerProfile, type SeekerProfileState } from "./Profile";
-import { SourceCards, useSources, useSourcesBusy } from "./Sources";
+import { SourceCards, sourcesLine, useSources, useSourcesBusy } from "./Sources";
 
 const ALL_DONE = SEEKER_STEPS.length + 1;
 /** The page's name, and one line under it. */
 const TITLES: Record<number, [string, string]> = {
   2: ["About you", "Add at least two. We draft your profile from them."],
-  3: ["Your profile", "Every note quotes it, so it must be true."],
-  4: ["What you want", "Which companies, and who to write to."],
+  3: ["Your profile", "Check two parts, you and your work. Every note quotes them, so they must be true."],
+  4: ["What you want", "The roles you want, which companies, and who to write to."],
   5: ["Find your first companies", ""],
   6: ["Connect your mailbox", "Approved notes become drafts there. You press send."],
 };
@@ -72,6 +72,13 @@ function Steps({ progress }: { progress: SeekerProgress }) {
   );
   const [title, line] = TITLES[step] ?? ["You are all set", "Outbound works from here. You check every note."];
   const label = step > SEEKER_STEPS.length ? "All steps done" : `Step ${step} of ${SEEKER_STEPS.length}`;
+  useEffect(() => {
+    const before = document.title;
+    document.title = step > SEEKER_STEPS.length ? `${title} · Outbound` : `${title} · ${label} · Outbound`;
+    return () => {
+      document.title = before;
+    };
+  }, [title, label, step]);
   return (
     <Frame
       finished={step === ALL_DONE}
@@ -102,8 +109,8 @@ function Steps({ progress }: { progress: SeekerProgress }) {
             </header>
             {step === 2 && <AboutYou profile={profile} onNext={() => open(3)} />}
             {step === 3 && <YourProfile profile={profile} back={back} onSources={() => open(2)} onNext={() => open(4)} />}
-            {step === 4 && <WhatYouWant back={back} onNext={() => open(5)} />}
-            {step === 5 && <First back={back} done={progress.done(5)} onNext={() => open(6)} />}
+            {step === 4 && <WhatYouWant profile={profile} back={back} onNext={() => open(5)} />}
+            {step === 5 && <First back={back} done={progress.done(5)} confirmed={Boolean(profile.confirmedAt)} onProfile={() => open(3)} onNext={() => open(6)} />}
             {step === 6 && <Mailbox back={back} done={progress.done(6)} onNext={finish} />}
             {step === ALL_DONE && <AllSet />}
           </div>
@@ -158,31 +165,48 @@ function AboutYou({ profile, onNext }: { profile: SeekerProfileState; onNext: ()
   const sources = useSources();
   const view = sources.data;
   const busy = useSourcesBusy(); // a draft started now would miss what is still being read
+  const why = useId();
   if (sources.isError) return <Problem error={sources.error} />;
   if (!view) return <Skeleton shape="cards" rows={4} />;
+  const blocked = !view.ready || busy;
+  const draft = () => {
+    profile.draft.mutate();
+    onNext();
+  };
+  // A draft from these same sources (made before, or kept from before a reload) is not made again unasked.
+  const kept = profile.hasDraft && !profile.confirmedAt;
   return (
     <>
       <SourceCards view={view} confirmed={Boolean(profile.confirmedAt)} />
       <div className="flex flex-wrap items-center gap-3">
-        <p role="status" className="flex items-center gap-2 text-body font-semibold text-ink">
+        <p id={why} role="status" className="flex items-center gap-2 text-body font-semibold text-ink">
           <span aria-hidden className={cx("size-2 rounded-full", view.ready ? "bg-good-dot" : "bg-attention-dot")} />
-          {view.counted} of 4 added
+          {sourcesLine(view)}
           {busy && <span className="font-normal text-muted">Still reading…</span>}
         </p>
-        {profile.confirmedAt && (
-          <Button variant="secondary" className="ml-auto" onClick={onNext}>
-            Keep my profile
+        {(profile.confirmedAt || kept) && (
+          <Button
+            variant="secondary"
+            className={cx("ml-auto", kept && blocked && "cursor-not-allowed opacity-50")}
+            aria-disabled={(kept && blocked) || undefined}
+            aria-describedby={kept && blocked ? why : undefined}
+            onClick={() => (!kept ? onNext() : !blocked && draft())}
+          >
+            {kept ? "Draft again" : "Keep my profile"}
           </Button>
         )}
         <Button
-          disabled={!view.ready || busy}
-          className={profile.confirmedAt ? undefined : "ml-auto"}
+          // Stays in the keyboard's path while it cannot be pressed, and says why.
+          aria-disabled={blocked || undefined}
+          aria-describedby={blocked ? why : undefined}
+          className={cx(profile.confirmedAt || kept ? undefined : "ml-auto", blocked && "cursor-not-allowed opacity-50")}
           onClick={() => {
-            profile.draft.mutate();
-            onNext();
+            if (blocked) return;
+            if (kept) onNext();
+            else draft();
           }}
         >
-          Draft my profile
+          {kept ? "Next: check your profile" : "Draft my profile"}
         </Button>
       </div>
     </>
@@ -206,16 +230,18 @@ function YourProfile({ profile, back, onSources, onNext }: { profile: SeekerProf
   );
 }
 
-function WhatYouWant({ back, onNext }: { back: ReactNode; onNext: () => void }) {
-  return <WantForm s={useJobSearch()} saveLabel="Save and continue" footer={back} onDone={onNext} />;
+/** Roles, where and when are asked here, once, starting from the profile or its draft. */
+function WhatYouWant({ profile, back, onNext }: { profile: SeekerProfileState; back: ReactNode; onNext: () => void }) {
+  const { roles_sought, geographic_focus, notice_period, overlap_hours } = profile.form;
+  return <WantForm s={useJobSearch()} saveLabel="Save and continue" footer={back} onDone={onNext} prefs seed={{ roles_sought, geographic_focus, notice_period, overlap_hours }} />;
 }
 
-function First({ back, done, onNext }: { back: ReactNode; done: boolean; onNext: () => void }) {
+function First({ back, done, confirmed, onProfile, onNext }: { back: ReactNode; done: boolean; confirmed: boolean; onProfile: () => void; onNext: () => void }) {
   const f = useFirstSearch({ showLast: true });
   const on = f.added > 0 || done || Boolean(f.live);
   return (
     <>
-      <FirstCompanies f={f} quiet={on} />
+      <FirstCompanies f={f} quiet={on} confirmed={confirmed} onProfile={onProfile} />
       <Footer back={back}>
         <Button variant={on ? "primary" : "ghost"} onClick={onNext}>
           {on ? "Next: your mailbox" : "Do this later"}

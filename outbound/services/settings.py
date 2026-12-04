@@ -49,6 +49,10 @@ SEEKER_FIELDS = frozenset({"years", "notice_period", "overlap_hours", "roles_sou
 SEEKER_TEMPLATE_FIELDS: dict[str, Any] = {
     "years": None, "notice_period": "", "overlap_hours": "", "roles_sought": [], "location": "",
 }  # fmt: skip
+SEEKER_PREFERENCE_FIELDS = frozenset(
+    {"roles_sought", "notice_period", "overlap_hours", "geographic_focus"}
+)
+PREFERENCE_LIMITS = {"notice_period": 80, "overlap_hours": 80, "geographic_focus": 200}
 NEEDS_SOURCES = "Add at least two of résumé, website, LinkedIn and GitHub first."
 REVIEWED_KEY = "reviewed_at"
 # The fixed format of the downloadable profile file: every key, in the order the screen asks them,
@@ -166,6 +170,38 @@ class SettingsService:
             self._record_change(uow, "sender_profile_reviewed", {"fields": sorted(changes)})
             if any(workspace.sender_profile.get(k) != v for k, v in changes.items()):
                 # Companies waiting to be added were judged for the sender as it was.
+                uow.candidates.discard_stale()
+            uow.commit()
+        return merged
+
+    def update_seeker_preferences(self, changes: dict[str, Any]) -> dict[str, Any]:
+        """Save what a job seeker typed on the search step: roles, notice, overlap, where.
+
+        These are the person's own words, not a draft to confirm, so ``reviewed_at`` is neither
+        set nor cleared, and the two-of-four sources rule does not apply.
+        """
+        unknown = set(changes) - SEEKER_PREFERENCE_FIELDS
+        if unknown:
+            raise SettingsError(f"unknown search preference(s): {sorted(unknown)}")
+        roles = changes.get("roles_sought")
+        if roles is not None and (
+            not isinstance(roles, list)
+            or len(roles) > 10
+            or any(not isinstance(r, str) or len(r) > 120 for r in roles)
+        ):
+            raise SettingsError("roles sought: up to 10 short roles")
+        for key, limit in PREFERENCE_LIMITS.items():
+            value = changes.get(key)
+            if value is not None and (not isinstance(value, str) or len(value) > limit):
+                raise SettingsError(f"{key} is too long")
+        with self._uow(self._workspace_id) as uow:
+            workspace = self._workspace(uow)
+            if workspace.kind is not WorkspaceKind.JOB_SEEKER:
+                raise SettingsError("Search preferences are only for a job-seeker workspace.")
+            merged = {**workspace.sender_profile, **changes}
+            uow.own_workspace.set_sender_profile(merged)
+            self._record_change(uow, "seeker_preferences_saved", {"fields": sorted(changes)})
+            if any(workspace.sender_profile.get(k) != v for k, v in changes.items()):
                 uow.candidates.discard_stale()
             uow.commit()
         return merged

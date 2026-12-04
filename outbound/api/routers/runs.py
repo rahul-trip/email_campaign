@@ -41,12 +41,16 @@ from outbound.services.runs import RunRequest
 
 router = APIRouter(prefix="/api", tags=["runs"])
 
+UNCONFIRMED = "Confirm your profile first: every note is written from it."
+
 
 @router.post(
     "/runs", response_model=RunOut, status_code=202, dependencies=[Depends(require(P.RUNS_WRITE))]
 )
 def start_run(body: RunIn, svc: Annotated[Services, Depends(services)]) -> RunOut:
     """Queue a run; the worker process picks it up. The API never runs the pipeline itself."""
+    if svc.settings.is_job_seeker() and not svc.settings.sender_profile().get("reviewed_at"):
+        raise ApiError(409, "profile_not_confirmed", UNCONFIRMED)
     if body.skip_directory and not svc.quota.quota().entitlements.has("directory_bypass"):
         raise InvalidInput("your plan does not include skipping the shared directory")
     request = RunRequest(

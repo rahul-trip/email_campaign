@@ -6,12 +6,14 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
 from outbound.api.deps import Services, require, services
+from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     CampaignIn,
     CampaignOut,
     CampaignPatch,
     PolicyIn,
     PolicyOut,
+    SeekerPreferencesIn,
     SenderProfileIn,
     SuppressionIn,
     SuppressionOut,
@@ -93,6 +95,17 @@ def update_sender_profile(
 ) -> dict[str, Any]:
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
     return svc.settings.update_sender_profile(changes)
+
+
+@router.patch("/seeker-preferences", dependencies=[Depends(require(P.PROFILE_WRITE))])
+def update_seeker_preferences(
+    body: SeekerPreferencesIn, svc: Annotated[Services, Depends(services)]
+) -> dict[str, Any]:
+    """A job seeker's search wishes, saved without confirming the profile."""
+    if not svc.settings.is_job_seeker():
+        raise ApiError(409, "not_job_seeker", "This is only for a job-seeker workspace.")
+    changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
+    return svc.settings.update_seeker_preferences(changes)
 
 
 @router.get("/workspace", dependencies=[Depends(require(P.SETTINGS_READ))])
