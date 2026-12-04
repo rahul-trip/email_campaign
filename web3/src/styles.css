@@ -13,17 +13,18 @@
 
 :root {
   color-scheme: light;
-  --bg: #faf9f7;
-  --bg-tint: #f4f2fd;
-  --surface: #ffffff;
-  --surface-2: #f7f6fb;
-  --surface-3: #efedf7;
-  --line: rgb(24 24 27 / 0.08);
-  --line-strong: rgb(24 24 27 / 0.14);
-  --ink: #18181b;
-  --ink-2: #3f3f46;
-  --muted: #5b5b66;
-  --faint: #6a6a77;
+  /* Light is warm paper, never white (the public site's palette): paper, paper-2, ink, ink-soft, line. */
+  --bg: #f7f4ee;
+  --bg-tint: #f1ede4;
+  --surface: #fbf9f4;
+  --surface-2: #efeae0;
+  --surface-3: #e7e0d2;
+  --line: #ddd5c6;
+  --line-strong: #c8bea9;
+  --ink: #1b1915;
+  --ink-2: #3a362f;
+  --muted: #5c564c;
+  --faint: #686256;
 
   /* Semantic names for the neutral canvas. They point at the base tokens, so both themes follow. */
   --surface-base: var(--bg);
@@ -62,7 +63,7 @@
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.03), 0 1px 3px rgb(0 0 0 / 0.05);
   --shadow-2: 0 6px 16px -4px rgb(24 24 27 / 0.08), 0 2px 4px -2px rgb(24 24 27 / 0.04);
   --shadow-3: 0 24px 48px -12px rgb(24 24 27 / 0.18), 0 8px 16px -8px rgb(24 24 27 / 0.08);
-  --glass: rgb(255 255 255 / 0.78);
+  --glass: rgb(247 244 238 / 0.9);
   --scrim: rgb(24 24 27 / 0.32);
   --aurora-a: rgb(99 102 241 / 0.12);
   --aurora-b: rgb(167 139 250 / 0.1);

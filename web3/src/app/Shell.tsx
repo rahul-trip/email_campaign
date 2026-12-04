@@ -20,7 +20,7 @@ import { Menu } from "../ui/overlay";
 import { Ring } from "../ui/viz";
 import { TourProvider, useTour } from "../tour/Tour";
 import { useSetup } from "../lib/setup";
-import { seekerProgress } from "../lib/seeker";
+import { seekerProgress, sentToSetup } from "../lib/seeker";
 import { NotificationBell } from "./Bell";
 import { CampaignGate } from "./CampaignGate";
 import { CommandPalette, useCommandPalette } from "./Palette";
@@ -34,7 +34,8 @@ const SAYS_UNCONFIRMED = /^(\/w\/[^/]+)?(\/|\/onboarding\/?)?$/;
 
 /** Live counts every page shares: what waits in Review, what needs a person, runs in flight. */
 export function useCounts() {
-  const status = useQuery({ queryKey: ["status"], queryFn: () => ok(client.GET("/api/status")), refetchInterval: 5000 });
+  // Every 20 seconds while the tab is open (not while it is hidden): each read is several queries on the server.
+  const status = useQuery({ queryKey: ["status"], queryFn: () => ok(client.GET("/api/status")), refetchInterval: 20000, refetchIntervalInBackground: false });
   const waiting = useQuery({ queryKey: ["waiting"], queryFn: () => ok(client.GET("/api/targets/waiting")), refetchInterval: 15000 });
   const linkedin = useQuery({ queryKey: ["linkedin", "drafted", "count"], queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", limit: 1 } } })), refetchInterval: 30000 });
   const usage = useUsage();
@@ -111,6 +112,16 @@ function Frame({ children }: { children: ReactNode }) {
   ].sort((a, b) => Number(b.tone === "error") - Number(a.tone === "error"));
 
   const badge = { review: counts.review, attention: counts.attention, linkedin: counts.linkedin };
+  const navigate = useNavigate();
+  // A new job seeker (nothing set up) who opens Today is taken to setup, once per visit: "Later" brings them back to stay.
+  const setupItems = useSetup().data?.items;
+  const fresh = Boolean(current.workspace.kind === "job_seeker" && current.workspace.role === "admin" && !viewing && setupItems && ![2, 3, 4].some(seekerProgress(setupItems).done));
+  const home = /^\/w\/[^/]+\/?$/.test(pathname) || pathname === "/";
+  useEffect(() => {
+    if (fresh && home && !sentToSetup(current.workspace.id)) void navigate({ to: "/onboarding", replace: true });
+  }, [fresh, home, current.workspace.id, navigate]);
+  // A job seeker's own setup comes first: no "Add companies" beside it until About you, Your profile and What you want are done.
+  const seekerSetting = current.workspace.kind === "job_seeker" && (!setupItems || ![2, 3, 4].every(seekerProgress(setupItems).done));
 
   // Setup is a full-screen flow of its own, with no sidebar.
   if (/\/onboarding\/?$/.test(pathname)) return <>{children}</>;
@@ -176,7 +187,7 @@ function Frame({ children }: { children: ReactNode }) {
         </button>
         <EngineChip run={active} stuck={stuck} />
         <div className="ml-auto flex items-center gap-1.5">
-          {!viewing && (
+          {!viewing && !seekerSetting && (
             <Link to="/targets" className={buttonClass(current.workspace.kind === "job_seeker" && !/\/leads\/?$/.test(pathname) ? "secondary" : "primary", "md", "max-sm:hidden")}>
               <Plus className="size-4" aria-hidden /> {wordsFor(current.workspace.kind).addLeads}
             </Link>

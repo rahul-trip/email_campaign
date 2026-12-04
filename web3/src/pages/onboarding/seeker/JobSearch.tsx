@@ -11,7 +11,8 @@ import { CompanySize, sizeClasses, type SizeClass } from "../../../ui/CompanySiz
 import { Section } from "../../../ui/sections";
 import { FormField, Pills, TagInput } from "./fields";
 import { OVERLAP_HINT } from "./Profile";
-import { compose, parse, PLACE_LABELS, placesIn, PLACES, QUESTIONS, SEEKER_STARTERS, STAGES, type Want } from "./want";
+import { compose, parse, PLACE_LABELS, placesIn, PLACES, QUESTIONS, roleGroups, SEEKER_STARTERS, STAGES, TITLE_GROUPS, type Want } from "./want";
+import { PickMany, type PickGroup } from "../../../ui/PickMany";
 
 type Search = Schemas["CampaignOut"];
 
@@ -66,12 +67,42 @@ const toSeed = (from: Record<string, unknown> | undefined): Seed => ({
   overlap_hours: text(from?.overlap_hours, LIMITS.overlap_hours),
 });
 
+/** What was typed and not saved yet, kept in this browser so Back, another step or a reload loses nothing. */
+type Kept = { want: Want; prefs: Prefs };
+const kept = {
+  read(key: string): Kept | null {
+    try {
+      const found = JSON.parse(window.localStorage.getItem(key) ?? "null") as Kept | null;
+      return found && found.want && Array.isArray(found.want.roles) && found.prefs ? found : null;
+    } catch {
+      return null;
+    }
+  },
+  write(key: string, value: Kept) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      /* not kept */
+    }
+  },
+  clear(key: string) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      /* nothing to clear */
+    }
+  },
+};
+export const wantKey = (workspaceId: string) => `outbound.seeker-want.${workspaceId}`;
+
 /**
  * Wait for the profile (and any refetch of it) and the saved search, so the form starts from them.
  * `onDone` continues once everything is saved. `prefs`: also ask the profile's "looking for" fields
  * (setup), starting from `seed` where given (a draft not yet saved), and save them with the search.
+ * `keep`: where in this browser what is typed waits until it is saved. `onBusy`: told while a save runs.
  */
-export function WantForm(props: { s: JobSearchState; saveLabel: string; footer?: ReactNode; onDone?: () => void; prefs?: boolean; seed?: Partial<Seed> }) {
+type WantProps = { s: JobSearchState; saveLabel: string; footer?: ReactNode; onDone?: () => void; prefs?: boolean; seed?: Partial<Seed>; keep?: string; onBusy?: (busy: boolean) => void };
+export function WantForm(props: WantProps) {
   const profile = useQuery({ queryKey: ["sender"], queryFn: () => ok(client.GET("/api/settings/sender-profile")) });
   // A refetch on opening is waited for (the profile may just have changed); one later never resets the form.
   const fresh = !profile.isPending && !profile.isFetching;
@@ -93,14 +124,24 @@ export function WantForm(props: { s: JobSearchState; saveLabel: string; footer?:
   const start = parse(props.s.search, profile.data as Record<string, unknown>);
   if (!start.roles.length) start.roles = seed.roles_sought;
   if (!start.where.length) start.where = placesIn(seed.geographic_focus);
-  return <WantFields {...props} start={start} startPrefs={{ geographic_focus: seed.geographic_focus, notice_period: seed.notice_period, overlap_hours: seed.overlap_hours }} />;
+  return <WantFields {...props} roles={roleGroups({ signature_title: (profile.data as Record<string, unknown>).signature_title, roles_sought: [...seed.roles_sought] })} start={start} startPrefs={{ geographic_focus: seed.geographic_focus, notice_period: seed.notice_period, overlap_hours: seed.overlap_hours }} />;
 }
 
-function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startPrefs }: { s: JobSearchState; saveLabel: string; footer?: ReactNode; onDone?: () => void; start: Want; prefs?: boolean; startPrefs: Prefs }) {
+/** Said while the brief is written: it is one model call, and can be slow. */
+const WRITING = "writing what we look for from your answers. It can take up to a minute; please stay on this page.";
+
+function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startPrefs, keep, onBusy, roles }: Omit<WantProps, "seed"> & { start: Want; startPrefs: Prefs; roles: PickGroup[] }) {
   const queryClient = useQueryClient();
-  const [want, setWant] = useState(start);
+  const [held] = useState(() => (keep ? kept.read(keep) : null));
+  const [want, setWant] = useState(held?.want ?? start);
   const [first] = useState(start);
-  const [prefs, setPrefs] = useState(startPrefs);
+  const [prefs, setPrefs] = useState(held?.prefs ?? startPrefs);
+  // Kept while it differs from what is saved; dropped once saved.
+  useEffect(() => {
+    if (!keep) return;
+    if (JSON.stringify(want) === JSON.stringify(first) && JSON.stringify(prefs) === JSON.stringify(startPrefs)) kept.clear(keep);
+    else kept.write(keep, { want, prefs });
+  }, [keep, want, prefs, first, startPrefs]);
   const savePrefs = useMutation({
     mutationFn: () =>
       ok(
@@ -119,14 +160,31 @@ function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startP
   };
   // Saved, and what we look for written (or not): go on. A refused save stays here.
   const leaving = useRef(false);
+  // One save at a time: a second press (a double click) before the first is seen does nothing.
+  const sending = useRef(false);
   useEffect(() => {
-    if (s.save.error || savePrefs.error) leaving.current = false;
+    if (s.save.error || savePrefs.error) leaving.current = sending.current = false;
     else if (leaving.current && s.save.isSuccess && !s.saving && (s.brief.isSuccess || s.brief.isError)) {
-      leaving.current = false;
+      leaving.current = sending.current = false;
+      if (keep) kept.clear(keep);
       onDone?.();
     }
-  }, [s.save.error, savePrefs.error, s.save.isSuccess, s.saving, s.brief.isSuccess, s.brief.isError, onDone]);
+  }, [s.save.error, savePrefs.error, s.save.isSuccess, s.saving, s.brief.isSuccess, s.brief.isError, onDone, keep]);
+  const busy = s.saving || savePrefs.isPending;
+  useEffect(() => {
+    onBusy?.(busy);
+  }, [busy, onBusy]);
+  useEffect(() => () => onBusy?.(false), [onBusy]);
+  // Seconds spent writing the brief, so a long wait visibly moves.
+  const [waited, setWaited] = useState(0);
+  useEffect(() => {
+    if (!s.brief.isPending) return setWaited(0);
+    const started = Date.now();
+    const timer = window.setInterval(() => setWaited(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [s.brief.isPending]);
   const submit = () => {
+    if (sending.current || busy) return;
     const found: Errors = {};
     if (!want.roles.length) found.roles = "Add at least one role.";
     if (!want.titles.length) found.titles = "Add at least one job title to write to.";
@@ -136,14 +194,19 @@ function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startP
       return;
     }
     const searchSaved = onDone && s.ready && s.search?.icp_brief && JSON.stringify(want) === JSON.stringify(first);
+    sending.current = true;
     const saveSearch = () => {
-      if (searchSaved) return onDone();
+      if (searchSaved) {
+        sending.current = false;
+        if (keep) kept.clear(keep);
+        return onDone();
+      }
       leaving.current = true;
       s.brief.reset();
       s.save.mutate(want);
     };
     // The profile's part first: the search is written for the person as they are now.
-    if (asking) savePrefs.mutate(undefined, { onSuccess: saveSearch });
+    if (asking) savePrefs.mutate(undefined, { onSuccess: saveSearch, onError: () => (sending.current = false) });
     else saveSearch();
   };
   const setPref = (key: keyof Prefs, value: string) => setPrefs((old) => ({ ...old, [key]: value }));
@@ -184,7 +247,7 @@ function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startP
       </div>
       <div className="card space-y-3 p-4">
         <FormField label="Roles you want" error={errors.roles}>
-          {(field) => <TagInput {...field} value={want.roles} max={10} placeholder="Backend Engineer" onChange={(value) => set("roles", value)} />}
+          {(field) => <PickMany {...field} value={want.roles} max={10} groups={roles} placeholder="Search roles, or type your own" onChange={(value) => set("roles", value)} />}
         </FormField>
         <Pills label="Where" hint="None means anywhere. Remote finds remote roles." options={PLACES} labels={PLACE_LABELS} value={want.where} onChange={(value) => set("where", value)} />
         {asking && (
@@ -204,7 +267,7 @@ function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startP
         )}
         <CompanySize value={want.sizes} onChange={(value) => set("sizes", value)} />
         <FormField label="Job titles to write to, best first" error={errors.titles}>
-          {(field) => <TagInput {...field} value={want.titles} max={12} placeholder="CTO" onChange={(value) => set("titles", value)} />}
+          {(field) => <PickMany {...field} value={want.titles} max={12} groups={TITLE_GROUPS} placeholder="Search titles, or type your own" onChange={(value) => set("titles", value)} />}
         </FormField>
       </div>
       <Section id="want-more" title="More filters" summary={more || "Kind, stage, stack, what to avoid"} defaultOpen={false}>
@@ -233,16 +296,24 @@ function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startP
       )}
       <Problem error={savePrefs.error ?? s.save.error ?? s.brief.error} />
       <div className="flex flex-wrap items-center gap-3">
+        <p role="status" data-testid="want-progress" className={cx("max-w-none basis-full text-right text-small text-muted max-sm:text-left", !busy && "sr-only")}>
+          {s.brief.isPending ? (
+            <>
+              <span className="font-semibold text-ink">Step 2 of 2:</span> {WRITING}
+              {waited > 0 && <span className="tnum"> ({waited} s)</span>}
+            </>
+          ) : busy ? (
+            <>
+              <span className="font-semibold text-ink">Step 1 of 2:</span> saving what you want…
+            </>
+          ) : null}
+        </p>
         {footer}
-        <Button type="submit" busy={s.saving || savePrefs.isPending} className="ml-auto">
-          {saveLabel}
+        {/* While saving it stays readable, says what it does, and cannot be pressed again. */}
+        <Button type="submit" busy={busy} className={cx("ml-auto", busy && "cursor-progress disabled:opacity-100!")}>
+          {busy ? (s.brief.isPending ? "Writing what we look for…" : "Saving…") : saveLabel}
         </Button>
       </div>
-      {s.saving && (
-        <p role="status" className="text-right text-small text-muted">
-          Writing what we look for…
-        </p>
-      )}
     </form>
   );
 }

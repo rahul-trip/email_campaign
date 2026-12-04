@@ -34,7 +34,8 @@ from tests.stages.world import World
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 PDF = "application/pdf"
 LINKS = [
-    "https://github.com/octocat/grid/blob/main/README.md",  # a repository: the account is wanted
+    "https://github.com/acme-org/tool/commits/main",  # a repository: its owner is not the person
+    "https://github.com/octocat",  # a bare account link: the one GitHub suggestion
     "https://www.linkedin.com/in/jo-test/",
     "https://jo-test.example/portfolio?utm=x",
     "https://medium.com/@jo",
@@ -106,6 +107,38 @@ def test_a_javascript_link_is_never_suggested(jo: Api) -> None:
     assert body.json()["suggested_links"] == []
 
 
+def resume_source(links: list[str], text: str = "") -> CandidateSource:
+    return CandidateSource(kind=Kind.RESUME, url=None, text=text, facts={"links": links})
+
+
+def test_a_link_into_a_repository_is_never_suggested_as_a_github_account() -> None:
+    links = ["https://github.com/acme-org/tool/commits/main", "https://github.com/acme-org/tool"]
+    assert suggest_links([resume_source(links)]) == []
+    found = suggest_links([resume_source([*links, "https://github.com/jane-dev"])])
+    assert [(x.kind, x.url) for x in found] == [(Kind.GITHUB, "https://github.com/jane-dev")]
+
+
+def test_course_certificate_and_vendor_sites_are_not_suggested_as_websites() -> None:
+    links = [
+        "https://www.coursera.org/account/accomplishments/verify/ABC",
+        "https://credentials.databricks.com/1234",
+        "https://www.credly.com/badges/xyz",
+        "https://learn.microsoft.com/en-us/users/jane",
+        "https://jane-dev.example",
+    ]
+    found = suggest_links([resume_source(links)])
+    assert [x.url for x in found] == ["https://jane-dev.example"]
+
+
+def test_a_site_named_in_the_resume_text_is_an_employer_and_is_not_suggested() -> None:
+    text = "Jane Dev\nSenior engineer, Acmeworks (2021 to now). https://jane-dev.example"
+    links = ["https://acmeworks.ai", "https://jane-dev.example"]
+    found = suggest_links([resume_source(links, text)])
+    assert [x.url for x in found] == [
+        "https://jane-dev.example"
+    ]  # its own address in the text is not a mention
+
+
 def test_suggest_links_with_no_resume_is_empty() -> None:
     assert suggest_links([CandidateSource(kind=Kind.WEBSITE, url="https://jo-test.example")]) == []
 
@@ -122,7 +155,7 @@ def drafted(jo: Api) -> dict:  # type: ignore[type-arg]
 
 
 def test_the_latest_draft_is_kept_with_its_sources_signature(jo: Api) -> None:
-    assert jo.get("/api/setup/profile-draft").status_code == 404  # none yet
+    assert jo.get("/api/setup/profile-draft").status_code == 204  # none yet: empty, not an error
     first = drafted(jo)
     kept = jo.get("/api/setup/profile-draft")
     assert kept.status_code == 200
@@ -144,7 +177,7 @@ def test_a_draft_older_than_a_day_is_not_returned(
             {"t": utcnow() - timedelta(hours=25), "e": EVENT},
         )
         uow.commit()
-    assert jo.get("/api/setup/profile-draft").status_code == 404
+    assert jo.get("/api/setup/profile-draft").status_code == 204
 
 
 def test_a_seller_has_no_stored_draft(api: Api) -> None:

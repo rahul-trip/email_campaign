@@ -15,6 +15,9 @@ import { day } from "../../../lib/usage";
 import { Button, Callout, Input, Problem, Select, Skeleton, Textarea } from "../../../ui/core";
 import { FormField, TagInput, type FieldProps } from "./fields";
 import { useSources } from "./Sources";
+import { MAX_JSON_BYTES, PROFILE_PROMPT, readProfileJson, type ReadJson } from "../../../lib/profilePrompt";
+import { PickMany } from "../../../ui/PickMany";
+import { roleGroups } from "./want";
 
 type Text = "name" | "signature_title" | "years" | "narrative" | "case_studies" | "location" | "geographic_focus" | "notice_period" | "overlap_hours" | "outreach_goal" | "industry" | "mission" | "value_propositions" | "greeting" | "postal_address";
 type Tags = "technologies" | "roles_sought" | "target_verticals" | "style_examples";
@@ -118,6 +121,31 @@ const store = {
   },
 };
 
+/** When this browser started a draft, so a reload while it runs waits for it instead of showing an empty form. */
+const drafting = {
+  mark(key: string) {
+    try {
+      window.localStorage.setItem(`${key}.drafting`, String(Date.now()));
+    } catch {
+      /* not kept */
+    }
+  },
+  clear(key: string) {
+    try {
+      window.localStorage.removeItem(`${key}.drafting`);
+    } catch {
+      /* nothing to clear */
+    }
+  },
+  recent(key: string): boolean {
+    try {
+      return Date.now() - Number(window.localStorage.getItem(`${key}.drafting`) ?? 0) < 120_000;
+    } catch {
+      return false;
+    }
+  },
+};
+
 type Errors = Partial<Record<"name" | "narrative" | "years" | "case_studies" | "value_propositions" | "true", string>>;
 
 /** Keep this above the steps, so going back to add a source does not lose what was typed. */
@@ -187,28 +215,43 @@ export function useSeekerProfile() {
     setIsTrue(false);
   };
   const draft = useMutation({
-    mutationFn: () => ok(client.POST("/api/setup/profile-draft")),
+    mutationFn: () => {
+      drafting.mark(key);
+      return ok(client.POST("/api/setup/profile-draft"));
+    },
     onSuccess: (found) => {
       queryClient.removeQueries({ queryKey: ["profile-draft"] }); // the one kept on the server is this one now
       if (found.drafted) apply(found.fields);
     },
+    onSettled: () => drafting.clear(key),
   });
+  // A draft started here and cut off (a reload, the tab closed) still finishes on the server: its result is waited for.
+  const [interrupted] = useState(() => drafting.recent(key));
+  const asked = useRef(0);
   const serverDraft = useQuery({
     queryKey: ["profile-draft", workspace.id],
     queryFn: async () => {
       try {
-        return await ok(client.GET("/api/setup/profile-draft"));
+        // 204 (no body): none kept yet, the usual answer on a first visit.
+        return (await ok(client.GET("/api/setup/profile-draft"))) ?? null;
       } catch (error) {
-        if (error instanceof ApiProblem && (error.status === 404 || error.status === 409)) return null; // none kept
+        if (error instanceof ApiProblem && (error.status === 404 || error.status === 409)) return null; // a seller, or an older server
         throw error;
       }
     },
     enabled: askServer,
     retry: false,
     staleTime: Infinity,
+    // None yet, but a draft was cut off here a moment ago: ask again until the server has it (about a minute at most).
+    refetchInterval: (q) => (q.state.data === null && interrupted && asked.current < 15 ? 4000 : false),
   });
   useEffect(() => {
     if (!askServer || serverDraft.data === undefined) return;
+    if (serverDraft.data === null && interrupted && asked.current < 15) {
+      asked.current += 1;
+      return;
+    }
+    drafting.clear(key);
     setAskServer(false);
     const found = serverDraft.data;
     // Never over a draft made here meanwhile, from other sources, or older than the confirmed profile.
@@ -216,7 +259,7 @@ export function useSeekerProfile() {
     const reviewed = saved?.reviewed_at ? Date.parse(String(saved.reviewed_at)) : NaN;
     if (reviewed >= Date.parse(found.drafted_at)) return;
     apply(found.fields);
-  }, [askServer, serverDraft.data]); // applied once, when the kept draft arrives
+  }, [askServer, serverDraft.data, serverDraft.dataUpdatedAt]); // applied once, when the kept draft arrives
   /** `setup`: the "Looking for" fields belong to What you want; a drafted one is kept only where nothing is saved yet. */
   const save = useMutation({
     mutationFn: (scope: "setup" | "all" = "all") => {
@@ -253,6 +296,13 @@ export function useSeekerProfile() {
     setIsTrue(false); // what was confirmed is not what is there now
     setErrors((old) => ({ ...old, [key]: undefined }));
   };
+  /** Fill the form from a checked JSON (a person's own chat assistant): only the keys it gives; nothing is saved or ticked. */
+  const fillFrom = (fields: Record<string, unknown>) => {
+    const next = toForm(fields);
+    setForm((old) => Object.fromEntries(KEYS.map((key) => [key, (key === "name" ? "signature_name" in fields : key in fields) ? next[key] : old[key]])) as Form);
+    setIsTrue(false);
+    setErrors({});
+  };
   /** `keys`: only the fields on screen are checked (setup shows two parts). */
   const check = (keys?: (keyof Form)[]): boolean => {
     const found: Errors = {};
@@ -270,7 +320,9 @@ export function useSeekerProfile() {
   const notFound = (key: keyof Form) => hasDraft && blank(form[key]) && blank(drafted.current[key]);
   const parts = rulesOn ? PARTS.map((part) => (part.id === "you" ? { ...part, keys: [...part.keys, "postal_address" as const] } : part)) : PARTS;
   const setupParts = parts.filter((part) => SETUP.has(part.id));
-  return { query, loaded, parts, setupParts, hasDraft, changed: !same(form, base), confirmedAt: saved?.reviewed_at as string | undefined, form, set, isTrue, setIsTrue: (v: boolean) => { setIsTrue(v); setErrors((old) => ({ ...old, true: undefined })); }, errors, check, draft, save, notFound }; // prettier-ignore
+  // Until the kept draft is known, the form would show example text where the draft will be.
+  const waitingForDraft = askServer && (serverDraft.isPending || (serverDraft.data === null && interrupted && asked.current < 15));
+  return { query, loaded, waitingForDraft, parts, setupParts, hasDraft, changed: !same(form, base), confirmedAt: saved?.reviewed_at as string | undefined, form, set, isTrue, setIsTrue: (v: boolean) => { setIsTrue(v); setErrors((old) => ({ ...old, true: undefined })); }, errors, check, draft, save, notFound, fillFrom }; // prettier-ignore
 }
 export type SeekerProfileState = ReturnType<typeof useSeekerProfile>;
 
@@ -330,6 +382,12 @@ function Fields({ p, keys }: { p: SeekerProfileState; keys: (keyof Form)[] }) {
       {keys.map((key) => {
         const badge = !YOURS.has(key) && p.notFound(key) ? <NotFound /> : undefined;
         const tag = TAG[key as Tags];
+        if (key === "roles_sought")
+          return (
+            <FormField key={key} label={LABEL[key]} badge={badge} className="md:col-span-2">
+              {(field) => <PickMany {...field} value={p.form.roles_sought} max={10} groups={roleGroups({ signature_title: p.form.signature_title })} placeholder="Search roles, or type your own" onChange={(value) => p.set("roles_sought", value)} />}
+            </FormField>
+          );
         if (tag)
           return (
             <FormField key={key} label={LABEL[key]} badge={badge} className="md:col-span-2">
@@ -395,6 +453,15 @@ export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfil
   }, [wrong]);
   if (p.query.isError) return <Problem error={p.query.error} />;
   if (p.query.isPending || !p.loaded) return <Skeleton rows={6} />;
+  if (p.waitingForDraft)
+    return (
+      <div className="card p-4" data-testid="draft-loading">
+        <p role="status" className="mb-3 text-small text-muted">
+          Loading your draft…
+        </p>
+        <Skeleton rows={5} />
+      </div>
+    );
   return (
     <form
       ref={box}
@@ -616,3 +683,75 @@ export function DraftNote({ p, ready }: { p: SeekerProfileState; ready: boolean 
     </div>
   );
 }
+
+/** Fill the profile with the person's own chat assistant: a prompt to copy, then its JSON uploaded or pasted. Fills the form only. */
+export function OwnAssistant({ p }: { p: SeekerProfileState }) {
+  const [copied, setCopied] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [result, setResult] = useState<ReadJson | null>(null);
+  const use = (text: string) => {
+    const read = readProfileJson(text);
+    setResult(read);
+    if (!Object.keys(read.errors).length) p.fillFrom(read.fields);
+  };
+  const filled = result && !Object.keys(result.errors).length ? Object.keys(result.fields).length : null;
+  return (
+    <details className="card group" data-testid="own-assistant">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-body font-semibold text-ink">
+        <ChevronDown className="size-4 -rotate-90 text-muted transition-transform group-open:rotate-0" aria-hidden /> Use your own chat assistant
+        <span className="font-normal text-muted max-sm:hidden">ChatGPT, Claude or Gemini fills it; you check it</span>
+      </summary>
+      <div className="space-y-3 border-t border-line px-4 py-3 text-small text-ink-2">
+        <p>1. Copy this prompt into your assistant, then paste your résumé or LinkedIn text there. It answers with JSON.</p>
+        <pre className="max-h-40 overflow-auto rounded-control border border-line bg-surface-2 p-2 font-mono text-label whitespace-pre-wrap text-ink-2">{PROFILE_PROMPT}</pre>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            void navigator.clipboard?.writeText(PROFILE_PROMPT);
+            setCopied(true);
+          }}
+        >
+          {copied ? <Check className="size-4" aria-hidden /> : null} {copied ? "Copied" : "Copy the prompt"}
+        </Button>
+        <p>2. Bring its answer back. It fills the form below for you to check; nothing is saved until you save.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="cursor-pointer font-semibold text-primary hover:underline">
+            Upload JSON
+            <input
+              type="file"
+              accept=".json,application/json"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                if (file.size > MAX_JSON_BYTES) return setResult({ fields: {}, ignored: [], errors: { _: "This file is larger than 100 KB. A profile is much smaller." } });
+                void file.text().then(use);
+              }}
+            />
+          </label>
+        </div>
+        <FormField label="Paste JSON">{(field) => <Textarea {...field} rows={3} value={pasted} maxLength={MAX_JSON_BYTES} placeholder='{"signature_name": "…"}' onChange={(event) => setPasted(event.target.value)} />}</FormField>
+        <Button variant="secondary" size="sm" disabled={!pasted.trim()} onClick={() => use(pasted)}>
+          Fill the form
+        </Button>
+        {result && Object.keys(result.errors).length > 0 && (
+          <div role="alert" className="text-error">
+            Nothing was filled.{" "}
+            {Object.entries(result.errors)
+              .map(([key, why]) => (key === "_" ? why : `${key}: ${why}.`))
+              .join(" ")}
+          </div>
+        )}
+        {filled !== null && (
+          <p role="status" className="font-semibold text-good">
+            Filled {filled} {filled === 1 ? "field" : "fields"}. Check each part, then save.
+            {result!.ignored.length > 0 && <span className="font-normal text-muted"> Left out, not part of a profile: {result!.ignored.join(", ")}.</span>}
+          </p>
+        )}
+      </div>
+    </details>
+  );
+}
+

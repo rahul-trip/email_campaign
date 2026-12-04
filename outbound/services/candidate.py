@@ -27,11 +27,14 @@ from outbound.domain.actors import OPERATOR
 from outbound.domain.candidate import (
     LIMITS,
     NEEDED,
+    github_account_link,
     github_username,
     kinds_counted,
     limit_sentence,
     link_key,
     linkedin_profile_url,
+    named_in_text,
+    not_a_personal_site,
 )
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind as Kind
@@ -100,11 +103,6 @@ def _clean_facts(value: Any) -> Any:
     return value
 
 
-# Hosts that are a platform, not a person's own site (a subdomain of one is too).
-_PLATFORMS = (
-    "github.com", "linkedin.com", "twitter.com", "x.com", "medium.com", "stackoverflow.com",
-    "google.com", "apple.com", "youtube.com", "youtu.be",
-)  # fmt: skip
 MAX_SUGGESTED_WEBSITES = 3
 
 
@@ -115,16 +113,16 @@ class SuggestedLink:
     label: str
 
 
-def _is_platform(host: str) -> bool:
-    return any(host == p or host.endswith("." + p) for p in _PLATFORMS)
-
-
 def suggest_links(sources: list[CandidateSource]) -> list[SuggestedLink]:
-    """Links found in the résumé that are worth adding as sources: a GitHub account (its owner,
-    never a repository), a LinkedIn profile and up to three personal-looking websites. What the
-    person already added is left out. The links were only listed from the file, never fetched."""
+    """Links found in the résumé that are worth adding as sources: a GitHub account (only a bare
+    github.com/{user} link: a link into a repository names its owner, often an organisation the
+    person contributed to, never their account), a LinkedIn profile and up to three
+    personal-looking websites (no platform, course or certificate site, and no site named in the
+    résumé's text, which is an employer). What the person already added is left out. The links
+    were only listed from the file, never fetched."""
     resume = next((s for s in sources if s.kind is Kind.RESUME), None)
     found = [str(x) for x in (resume.facts.get("links") or [])] if resume else []
+    words = (resume.text or "") if resume else ""
     held = {k: [link_key(s.url) for s in sources if s.kind is k] for k in Kind}
     out: list[SuggestedLink] = []
     seen: set[str] = set()
@@ -133,14 +131,13 @@ def suggest_links(sources: list[CandidateSource]) -> list[SuggestedLink]:
         parts = urlsplit(raw)
         host = (parts.hostname or "").lower().removeprefix("www.")
         if host == "github.com":
-            segments = [p for p in parts.path.split("/") if p]
-            name = github_username(segments[0]) if segments else None
+            name = github_account_link(raw)
             url = f"https://github.com/{name.lower()}" if name else None
             kind, label = Kind.GITHUB, f"github.com/{name}"
         elif host == "linkedin.com" or host.endswith(".linkedin.com"):
             url = linkedin_profile_url(raw)
             kind, label = Kind.LINKEDIN, "linkedin.com/in/" + (url or "").rsplit("/", 1)[-1]
-        elif _is_platform(host) or host.endswith("play.google.com"):
+        elif not_a_personal_site(host) or named_in_text(host, words):
             continue
         else:
             kind, label = Kind.WEBSITE, host

@@ -3566,8 +3566,9 @@ export interface paths {
         };
         /**
          * Stored Profile Draft
-         * @description A job seeker's newest drafted profile, kept 24 hours, so a reload does not lose it. 404
-         *     when there is none; 409 for a seller (who has no such draft).
+         * @description A job seeker's newest drafted profile, kept 24 hours, so a reload does not lose it. 204
+         *     (no body) when there is none, which a new person always meets, so it is not an error; 409
+         *     for a seller (who has no such draft).
          */
         get: operations["stored_profile_draft_api_setup_profile_draft_get"];
         put?: never;
@@ -14733,6 +14734,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoredProfileDraftOut"];
                 };
+            };
+            /** @description No recent draft: the usual answer on a first visit. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

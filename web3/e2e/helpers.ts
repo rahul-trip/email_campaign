@@ -16,7 +16,8 @@ export const test = base.extend<{ problems: string[] }>({
       const problems: string[] = [];
       page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
       page.on("console", (message) => {
-        if (message.type() === "error" && !/status of 4\d\d/.test(message.text())) problems.push(`console: ${message.text()}`);
+        // Cloudflare's own analytics beacon, which the strict CSP blocks in production, is not the page's error.
+        if (message.type() === "error" && !/status of 4\d\d/.test(message.text()) && !message.text().includes("static.cloudflareinsights.com")) problems.push(`console: ${message.text()}`);
       });
       page.on("response", (response) => {
         if (response.status() >= 500) problems.push(`HTTP ${response.status()} ${response.url()}`);
