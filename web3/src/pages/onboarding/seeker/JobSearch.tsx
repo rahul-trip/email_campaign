@@ -1,11 +1,12 @@
 /** What a job seeker wants, saved as the workspace's active search, and the brief made from it. Setup and the gate share it. */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Ban, Check, CircleCheck, Globe2, MapPin, Sparkles, ThumbsUp, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { client, ok, type Schemas } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { cx } from "../../../lib/cx";
+import { jobTitles } from "../../../lib/jobTitle";
 import { Button, Input, Problem, Skeleton, Textarea } from "../../../ui/core";
 import { CompanySize, sizeClasses, type SizeClass } from "../../../ui/CompanySize";
 import { Section } from "../../../ui/sections";
@@ -18,11 +19,16 @@ type Search = Schemas["CampaignOut"];
 
 const ICONS: LucideIcon[] = [Sparkles, MapPin, Globe2];
 
+/** The job searches and the profile: what this form starts from. Setup asks for them as it opens, beside its step list. */
+// Fresh for ten seconds, so the step that mounts a moment later uses the same answer (a save still reads them again).
+export const searchesQuery = queryOptions({ queryKey: ["campaigns"], queryFn: () => ok(client.GET("/api/settings/campaigns")), staleTime: 10_000 });
+export const senderQuery = queryOptions({ queryKey: ["sender"], queryFn: () => ok(client.GET("/api/settings/sender-profile")) });
+
 /** The saved search and the one way to save it: its text first, then the brief written from it. */
 export function useJobSearch() {
   const queryClient = useQueryClient();
   const { workspace } = useCurrent();
-  const all = useQuery({ queryKey: ["campaigns"], queryFn: () => ok(client.GET("/api/settings/campaigns")) });
+  const all = useQuery(searchesQuery);
   const search = all.data?.find((c) => c.status === "active") ?? all.data?.[0];
   const ready = Boolean(search && search.target_titles.length > 0 && search.icp_description);
   const refresh = () => Promise.all(["campaigns", "setup"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
@@ -103,7 +109,7 @@ export const wantKey = (workspaceId: string) => `outbound.seeker-want.${workspac
  */
 type WantProps = { s: JobSearchState; saveLabel: string; footer?: ReactNode; onDone?: () => void; prefs?: boolean; seed?: Partial<Seed>; keep?: string; onBusy?: (busy: boolean) => void };
 export function WantForm(props: WantProps) {
-  const profile = useQuery({ queryKey: ["sender"], queryFn: () => ok(client.GET("/api/settings/sender-profile")) });
+  const profile = useQuery(senderQuery);
   // A refetch on opening is waited for (the profile may just have changed); one later never resets the form.
   const fresh = !profile.isPending && !profile.isFetching;
   const [started, setStarted] = useState(false);
@@ -122,7 +128,8 @@ export function WantForm(props: WantProps) {
     overlap_hours: saved.overlap_hours || text(props.seed?.overlap_hours, LIMITS.overlap_hours),
   };
   const start = parse(props.s.search, profile.data as Record<string, unknown>);
-  if (!start.roles.length) start.roles = seed.roles_sought;
+  // Started from the profile, only what reads as a job title (a drafted "advisory" service is not a role to apply for).
+  if (!start.roles.length) start.roles = jobTitles(seed.roles_sought);
   if (!start.where.length) start.where = placesIn(seed.geographic_focus);
   return <WantFields {...props} roles={roleGroups({ signature_title: (profile.data as Record<string, unknown>).signature_title, roles_sought: [...seed.roles_sought] })} start={start} startPrefs={{ geographic_focus: seed.geographic_focus, notice_period: seed.notice_period, overlap_hours: seed.overlap_hours }} />;
 }
@@ -256,7 +263,7 @@ function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startP
         {asking && (
           <>
             <FormField label="Where you want to work, in your words" hint="Optional. Your notes say this; the places above choose where we look.">
-              {(field) => <Input {...field} value={prefs.geographic_focus} maxLength={LIMITS.geographic_focus} placeholder="Remote, or a city" onChange={(event) => setPref("geographic_focus", event.target.value)} />}
+              {(field) => <Input {...field} value={prefs.geographic_focus} maxLength={LIMITS.geographic_focus} placeholder="e.g. Remote, or a city" onChange={(event) => setPref("geographic_focus", event.target.value)} />}
             </FormField>
             <div className="grid gap-3 @lg:grid-cols-2">
               <FormField label="Notice period" hint="Optional.">

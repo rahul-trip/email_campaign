@@ -20,7 +20,7 @@ const RESUME_FILES = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-
 const DOCUMENT_FILES = `${RESUME_FILES},.txt,.md,text/plain,text/markdown`;
 const MAX_BYTES = 5 * 1024 * 1024;
 
-export const useSources = () => useQuery({ queryKey: ["candidate-sources"], queryFn: () => ok(client.GET("/api/candidate/sources")) });
+export const useSources = (enabled = true) => useQuery({ queryKey: ["candidate-sources"], queryFn: () => ok(client.GET("/api/candidate/sources")), enabled, staleTime: 10_000 });
 
 /** Something is still being read, added or removed. */
 export const useSourcesBusy = () => useIsMutating({ mutationKey: ["candidate-source"] }) > 0;
@@ -109,8 +109,8 @@ export function SourceCards({ view, confirmed }: { view: View; confirmed: boolea
       <div className="@container">
         <ul className="grid items-stretch gap-3 @2xl:grid-cols-2">
           <Resume />
-          <LinkSources kind="github" title="GitHub" icon={<CodeXml className="size-5" aria-hidden />} label="GitHub username" placeholder="your-username" reading="Reading your GitHub profile…" about="What you build and the languages you use, from your public repositories." />
-          <LinkSources kind="website" title="Website" icon={<Globe className="size-5" aria-hidden />} label="Website address" placeholder="https://your-site.com" reading="Reading your website…" about="Your projects and writing in your own words, such as a portfolio or a blog." />
+          <LinkSources kind="github" title="GitHub" icon={<CodeXml className="size-5" aria-hidden />} label="GitHub username" placeholder="e.g. your-username" reading="Reading your GitHub profile…" about="What you build and the languages you use, from your public repositories." />
+          <LinkSources kind="website" title="Website" icon={<Globe className="size-5" aria-hidden />} label="Website address" placeholder="e.g. https://your-site.com" reading="Reading your website…" about="Your projects and writing in your own words, such as a portfolio or a blog." />
           <LinkedIn />
           <Documents />
         </ul>
@@ -443,7 +443,7 @@ function LinkedIn() {
   return (
     <SourceCard title="LinkedIn" icon={<Briefcase className="size-5" aria-hidden />} sources={sources} adding={add} reading="Saving your LinkedIn…" about="Your work history, read from a PDF of your profile.">
       {!sources.some((s) => s.url) && <FromResume kind="linkedin" title="LinkedIn" change={add} />}
-      {!sources.some((s) => s.url) && <LinkForm kind="linkedin" title="LinkedIn" label="LinkedIn address" placeholder="https://linkedin.com/in/you" change={add} />}
+      {!sources.some((s) => s.url) && <LinkForm kind="linkedin" title="LinkedIn" label="LinkedIn address" placeholder="e.g. https://linkedin.com/in/you" change={add} />}
       {!sources.some((s) => s.filename) && (
         <details open={fileFailed || undefined}>
           <summary className="w-fit cursor-pointer py-0.5 text-small font-semibold text-primary pointer-coarse:py-3">Upload your LinkedIn profile as a PDF</summary>

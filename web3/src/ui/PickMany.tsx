@@ -16,6 +16,11 @@ export type PickGroup = { label: string; options: string[] };
 type Field = { id: string; "aria-describedby"?: string; "aria-invalid"?: true };
 
 const SHOWN = 6; // suggestions shown before "Show all"
+/**
+ * A chip's remove button: the small × it always was, and on a touch screen a 44px target around it
+ * that hangs over the chip's edge (negative margins) instead of making the chip taller.
+ */
+export const REMOVE = "press group flex size-6 shrink-0 items-center justify-center rounded-md text-muted hover:text-ink pointer-coarse:-my-2.5 pointer-coarse:-mr-2.5 pointer-coarse:size-11";
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export function PickMany({ value, onChange, groups, placeholder, max = 30, maxLength = 200, ...field }: Field & { value: string[]; onChange: (value: string[]) => void; groups: PickGroup[]; placeholder?: string; max?: number; maxLength?: number }) {
@@ -118,7 +123,7 @@ export function PickMany({ value, onChange, groups, placeholder, max = 30, maxLe
                       aria-label={`Move ${word} up`}
                       disabled={i === 0}
                       onClick={() => move(i, -1)}
-                      className="press flex size-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30 max-sm:hidden"
+                      className="press flex size-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30 max-sm:hidden pointer-coarse:-my-2.5 pointer-coarse:size-11"
                     >
                       <ArrowUp className="size-3.5" aria-hidden />
                     </button>
@@ -127,7 +132,7 @@ export function PickMany({ value, onChange, groups, placeholder, max = 30, maxLe
                       aria-label={`Move ${word} down`}
                       disabled={i === value.length - 1}
                       onClick={() => move(i, 1)}
-                      className="press flex size-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30 max-sm:hidden"
+                      className="press flex size-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30 max-sm:hidden pointer-coarse:-my-2.5 pointer-coarse:size-11"
                     >
                       <ArrowDown className="size-3.5" aria-hidden />
                     </button>
@@ -140,9 +145,11 @@ export function PickMany({ value, onChange, groups, placeholder, max = 30, maxLe
                     onChange(value.filter((w) => w !== word));
                     input.current?.focus();
                   }}
-                  className="press flex size-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink pointer-coarse:size-11"
+                  className={REMOVE}
                 >
-                  <X className="size-4" aria-hidden />
+                  <span className="flex size-6 items-center justify-center rounded-md group-hover:bg-surface-2">
+                    <X className="size-4" aria-hidden />
+                  </span>
                 </button>
               </li>
             ))}
@@ -168,7 +175,7 @@ export function PickMany({ value, onChange, groups, placeholder, max = 30, maxLe
           }}
           onKeyDown={onKey}
           placeholder={full ? `Up to ${max}` : value.length ? "Search or add another" : placeholder}
-          className="h-7 min-w-32 flex-1 bg-transparent px-1 text-body text-ink outline-none placeholder:text-faint"
+          className="h-7 min-w-32 flex-1 bg-transparent px-1 text-body text-ink outline-none placeholder:text-faint pointer-coarse:h-11"
         />
       </div>
       {flat.length > 0 && (

@@ -5,6 +5,7 @@
  * Step 3 has two halves: What we found (`?step=found`: the facts and their sources, nothing saved)
  * and Your profile (the wording, checked and ticked). The server knows only the second.
  */
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleAlert, ListChecks } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -19,7 +20,7 @@ import { useFirstSearch } from "../FirstLeads";
 import { Frame } from "../Frame";
 import { FirstCompanies } from "./FirstCompanies";
 import { useFound, WhatWeFound, type FoundState } from "./Found";
-import { useJobSearch, WantForm, wantKey } from "./JobSearch";
+import { searchesQuery, senderQuery, useJobSearch, WantForm, wantKey } from "./JobSearch";
 import { DraftNote, OwnAssistant, ProfileForm, useSeekerProfile, type SeekerProfileState } from "./Profile";
 import { FoundAll, SourceCards, sourcesNeed, useSources, useSourcesBusy } from "./Sources";
 
@@ -46,6 +47,11 @@ const OPTIONAL = new Set([5, 6]);
 export function SeekerSetup() {
   const { workspace } = useCurrent();
   const setup = useSetup();
+  // Asked for beside the step list, not after it: the steps read them as soon as they open.
+  const admin = workspace.role === "admin";
+  useQuery({ ...senderQuery, enabled: admin });
+  useQuery({ ...searchesQuery, enabled: admin });
+  useSources(admin);
   if (workspace.role !== "admin")
     return (
       <Frame>
@@ -325,7 +331,7 @@ function ProfileOpen({ missing, onProfile }: { missing: string | null; onProfile
       icon={<CircleAlert className="size-5 text-attention" aria-hidden />}
       title={`Your profile is not done${missing ? `: ${missing}` : ""}`}
       action={
-        <Button variant="secondary" size="sm" onClick={onProfile}>
+        <Button variant="secondary" size="sm" className="pointer-coarse:h-11" onClick={onProfile}>
           Confirm your profile
         </Button>
       }

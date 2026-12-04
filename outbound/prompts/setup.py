@@ -87,7 +87,9 @@ their employer gave them; empty if the sources do not show it>",
 "case_studies": ["<one achievement a source shows, with its one proof, at most 6>"],
 "technologies": ["<skills and tools the sources name, at most 8>"],
 "target_verticals": ["<industries they have worked in or want, at most 8>"],
-"roles_sought": ["<job titles a source says they want, at most 10>"],
+"roles_sought": ["<job titles a source says they want, at most 10: a job a person is hired \
+into, like 'Backend Engineer' or 'Engineering Manager', never a service they offer or a kind of \
+work, like 'architecture reviews and advisory' or 'consulting'>"],
 "years": null, "notice_period": "", "overlap_hours": "",
 "candidates": {{"signature_name": [{{"value": "<name>", "source": 1, "quote": "<verbatim>"}}],
 "signature_title": [], "location": [], "years": [], "technologies": [], "roles_sought": [],

@@ -23,8 +23,8 @@ const VARIANT: Record<Variant, string> = {
 };
 const SIZE: Record<Size, string> = {
   sm: "h-8 gap-1.5 rounded-lg px-3 text-small",
-  md: "h-10 gap-2 rounded-control px-4 text-body",
-  lg: "h-12 gap-2 rounded-xl px-6 text-body-lg seeker:h-10 seeker:px-4",
+  md: "h-10 gap-2 rounded-control px-4 text-body pointer-coarse:h-11", // 44px on a touch screen
+  lg: "h-12 gap-2 rounded-xl px-6 text-body-lg seeker:h-10 seeker:px-4 seeker:pointer-coarse:h-11",
 };
 
 export const buttonClass = (variant: Variant = "primary", size: Size = "md", className?: string) =>
@@ -213,9 +213,9 @@ export function Empty({ art, title, children, action, className }: { art?: React
 const control =
   "w-full rounded-control border border-line-strong bg-surface px-3 text-body text-ink placeholder:text-faint transition focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] focus:outline-none disabled:opacity-60";
 
-export const Input = ({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) => <input className={cx(control, "h-10", className)} {...props} />;
+export const Input = ({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) => <input className={cx(control, "h-10 pointer-coarse:h-11", className)} {...props} />;
 export const Textarea = ({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cx(control, "min-h-24 py-2", className)} {...props} />;
-export const Select = ({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cx(control, "h-10 pr-8", className)} {...props} />;
+export const Select = ({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cx(control, "h-10 pr-8 pointer-coarse:h-11", className)} {...props} />;
 
 export function Field({ label, hint, children, className, error }: { label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string; error?: ReactNode }) {
   return (

@@ -119,22 +119,33 @@ def _role(lines: list[str], name: str) -> tuple[str, str]:
     return "", ""
 
 
-def _years(text: str, year: int) -> int | None:
-    """Years of work: what the résumé says ("6+ years"), else the span of its date ranges."""
-    said = [int(m.group(1)) for m in _YEARS_SAID.finditer(text) if 0 < int(m.group(1)) <= 50]
+def years_evidence(text: str, year: int) -> tuple[int, str] | None:
+    """Years of work and the words of the text they come from: what the résumé says ("6+
+    years"), else the span of its date ranges (quoting the earliest range)."""
+    said = [
+        (int(m.group(1)), m.group(0))
+        for m in _YEARS_SAID.finditer(text)
+        if 0 < int(m.group(1)) <= 50
+    ]
     if said:
-        return max(said)
-    starts, ends = [], []
+        return max(said, key=lambda pair: pair[0])
+    spans: list[tuple[int, int, str]] = []
     for m in _RANGE.finditer(text):
         start = int(m.group(1))
         end = year if not m.group(2)[0].isdigit() else int(m.group(2))
         if start <= end <= year:
-            starts.append(start)
-            ends.append(end)
-    if not starts:
+            spans.append((start, end, m.group(0)))
+    if not spans:
         return None
-    span = max(ends) - min(starts)
-    return span if 0 < span <= 50 else None
+    first = min(spans, key=lambda s: s[0])
+    span = max(s[1] for s in spans) - first[0]
+    return (span, first[2]) if 0 < span <= 50 else None
+
+
+def _years(text: str, year: int) -> int | None:
+    """Years of work: what the résumé says ("6+ years"), else the span of its date ranges."""
+    found = years_evidence(text, year)
+    return found[0] if found else None
 
 
 def _skills(text: str, most: int) -> list[str]:

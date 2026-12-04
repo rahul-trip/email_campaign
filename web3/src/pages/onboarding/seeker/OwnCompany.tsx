@@ -76,7 +76,7 @@ export function OwnCompany() {
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            placeholder="acme.com"
+            placeholder="e.g. acme.com"
             aria-describedby={refused ? `${id}-why` : `${id}-about`}
             aria-invalid={refused ? true : undefined}
             onChange={(event) => setSite(event.target.value)}

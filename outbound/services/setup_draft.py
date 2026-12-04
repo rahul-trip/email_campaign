@@ -312,6 +312,7 @@ class SetupDrafts:
             origins,
             accept=_accept,
             prefer={"signature_title": fields.get("signature_title")},
+            year=utcnow().year,
         )
         used = sorted(s.kind.value for s in usable)
         with self._uow(self._workspace_id) as uow:

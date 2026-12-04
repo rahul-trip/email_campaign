@@ -387,7 +387,7 @@ test("placeholders are examples, never something that reads as a person's own da
   await expect(page.getByLabel("Where you live now")).toHaveAttribute("placeholder", "City, country");
   await expect(page.getByLabel("Headline")).toHaveAttribute("placeholder", /^e\.g\. /);
   await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=4`);
-  await expect(page.getByLabel("Where you want to work")).toHaveAttribute("placeholder", "Remote, or a city");
+  await expect(page.getByLabel("Where you want to work")).toHaveAttribute("placeholder", "e.g. Remote, or a city");
 });
 
 // Screenshots for a design review: WWF_SHOTS=/some/folder npx playwright test e2e/seeker-what-we-found.spec.ts -g shots

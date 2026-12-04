@@ -2,6 +2,7 @@
 import { FileUp, X } from "lucide-react";
 import { useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { cx } from "../../../lib/cx";
+import { REMOVE } from "../../../ui/PickMany";
 
 export type FieldProps = { id: string; "aria-describedby"?: string; "aria-invalid"?: true };
 
@@ -65,9 +66,11 @@ export function TagInput({ value, onChange, placeholder, max = 30, maxLength = 2
               onChange(value.filter((w) => w !== word));
               input.current?.focus();
             }}
-            className="press flex size-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink pointer-coarse:size-11"
+            className={REMOVE}
           >
-            <X className="size-4" aria-hidden />
+            <span className="flex size-6 items-center justify-center rounded-md group-hover:bg-surface-2">
+              <X className="size-4" aria-hidden />
+            </span>
           </button>
         </span>
       ))}
@@ -81,7 +84,7 @@ export function TagInput({ value, onChange, placeholder, max = 30, maxLength = 2
         onKeyDown={onKey}
         onBlur={() => add(text)}
         placeholder={value.length ? "Add another" : placeholder}
-        className="h-7 min-w-32 flex-1 bg-transparent px-1 text-body text-ink outline-none placeholder:text-faint"
+        className="h-7 min-w-32 flex-1 bg-transparent px-1 text-body text-ink outline-none placeholder:text-faint pointer-coarse:h-11"
       />
     </div>
   );
