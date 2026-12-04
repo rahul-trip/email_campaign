@@ -1,17 +1,20 @@
 /**
  * A job seeker's profile: drafted by a model from their sources, checked and confirmed by them.
- * Nothing is kept until they save, and saving is the confirmation. Setup and Settings share it.
+ * Saving is the confirmation. Until then the draft and the person's edits are kept in this
+ * browser (per workspace), so a reload, "Later" or Back loses nothing. Setup and Settings share it:
+ * setup confirms two parts (you, your work); Settings shows every part.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, FileSearch, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { client, ok } from "../../../api/client";
+import { client, ok, type Schemas } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { cx } from "../../../lib/cx";
 import { lines } from "../../../lib/format";
 import { day } from "../../../lib/usage";
 import { Button, Callout, Input, Problem, Select, Skeleton, Textarea } from "../../../ui/core";
 import { FormField, TagInput, type FieldProps } from "./fields";
+import { useSources } from "./Sources";
 
 type Text = "name" | "signature_title" | "years" | "narrative" | "case_studies" | "location" | "geographic_focus" | "notice_period" | "overlap_hours" | "outreach_goal" | "industry" | "mission" | "value_propositions" | "greeting" | "postal_address";
 type Tags = "technologies" | "roles_sought" | "target_verticals" | "style_examples";
@@ -43,13 +46,56 @@ function toForm(from: Record<string, unknown>): Form {
 const blank = (value: string | string[]) => (typeof value === "string" ? !value.trim() : value.length === 0);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+const FAILED = "We could not draft your profile this time. Fill it in yourself, or try again.";
 const WHY: Record<string, string> = {
-  no_model: "Drafting is not available right now.",
-  daily_limit: "Your profile was already drafted five times in the last day. You can draft it again tomorrow.",
-  model_failed: "The draft did not work this time.",
+  no_model: "Drafting is not available right now. Fill in your profile yourself.",
+  daily_limit: "Your profile was already drafted five times in the last day. Fill it in yourself, or draft it again tomorrow.",
+  model_failed: FAILED,
 };
-/** Why there is no draft, in plain words, or null. */
-export const whyNot = (p: SeekerProfileState) => (p.draft.data && !p.draft.data.drafted ? (WHY[p.draft.data.reason ?? ""] ?? WHY.model_failed!) : null);
+/** Why there is no draft, in one plain sentence, or null. A failed request never shows its raw error. */
+export const whyNot = (p: SeekerProfileState) => {
+  if (p.draft.isError) return FAILED;
+  return p.draft.data && !p.draft.data.drafted ? (WHY[p.draft.data.reason ?? ""] ?? FAILED) : null;
+};
+
+/** The fields the "What you want" step asks for, saved there without confirming the profile. */
+export const LOOKING = ["roles_sought", "geographic_focus", "notice_period", "overlap_hours"] as const;
+
+/** Which sources a draft was made from: a draft from other sources is drafted again. */
+const signature = (sources: Schemas["CandidateSourceOut"][]) =>
+  sources
+    .map((s) => `${s.id}:${s.read_at ?? ""}`)
+    .sort()
+    .join(",");
+
+type Stored = { sig: string; form: Form; drafted: Form | null };
+const storeKey = (workspaceId: string) => `outbound.seeker-profile.${workspaceId}`;
+/** The browser may refuse storage (private window, blocked site data): then nothing is kept. */
+const store = {
+  read(key: string): Stored | null {
+    try {
+      const raw = window.localStorage.getItem(key);
+      const found = raw ? (JSON.parse(raw) as Stored) : null;
+      return found && typeof found.sig === "string" && found.form ? { ...found, form: { ...EMPTY, ...found.form } } : null;
+    } catch {
+      return null;
+    }
+  },
+  write(key: string, value: Stored) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      /* not kept */
+    }
+  },
+  clear(key: string) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      /* nothing to clear */
+    }
+  },
+};
 
 type Errors = Partial<Record<"name" | "narrative" | "years" | "case_studies" | "value_propositions" | "true", string>>;
 
@@ -59,6 +105,11 @@ export function useSeekerProfile() {
   const { workspace } = useCurrent();
   const query = useQuery({ queryKey: ["sender"], queryFn: () => ok(client.GET("/api/settings/sender-profile")) });
   const saved = query.data as Record<string, unknown> | undefined;
+  const sources = useSources();
+  const sig = sources.data ? signature(sources.data.sources) : undefined;
+  const sigNow = useRef(sig);
+  sigNow.current = sig;
+  const key = storeKey(workspace.id);
   // Only country rules need an address: a country's footer may print it.
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const rulesOn = settings.data?.country_rules === "on";
@@ -68,15 +119,39 @@ export function useSeekerProfile() {
   const [errors, setErrors] = useState<Errors>({});
   // What the last draft put in: replaced by a newer draft while the person has not changed it.
   const drafted = useRef<Form>(EMPTY);
-  const loaded = useRef(false);
+  // The sources the current draft was made from, or null when there is no draft.
+  const [draftSig, setDraftSig] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    if (!saved || loaded.current) return;
-    loaded.current = true;
+    // Waits for the sources too, to know whether a kept draft still fits them.
+    if (!saved || loaded || (sig === undefined && !sources.isError)) return;
+    setLoaded(true);
     const form = toForm(saved);
     const start = { ...form, name: form.name || workspace.name };
-    setForm(start);
     setBase(start);
-  }, [saved, workspace.name]);
+    const kept = store.read(key);
+    if (kept && kept.sig === sig) {
+      setForm(kept.form);
+      if (kept.drafted) {
+        drafted.current = kept.drafted;
+        setDraftSig(kept.sig);
+      }
+    } else {
+      if (kept) store.clear(key);
+      setForm(start);
+    }
+  }, [saved, loaded, sig, sources.isError, workspace.name, key]);
+  // Keep the unconfirmed draft and edits; a draft from other sources is dropped (edits stay in the form).
+  useEffect(() => {
+    if (!loaded || sig === undefined) return;
+    if (draftSig && draftSig !== sig) {
+      store.clear(key);
+      setDraftSig(null);
+      return;
+    }
+    if (!draftSig && same(form, base)) store.clear(key);
+    else store.write(key, { sig, form, drafted: draftSig ? drafted.current : null });
+  }, [loaded, sig, draftSig, form, base, key]);
 
   const draft = useMutation({
     mutationFn: () => ok(client.POST("/api/setup/profile-draft")),
@@ -86,15 +161,15 @@ export function useSeekerProfile() {
       const before = drafted.current;
       setForm((old) => Object.fromEntries(KEYS.map((key) => [key, (blank(old[key]) || same(old[key], before[key])) && !blank(next[key]) ? next[key] : old[key]])) as Form);
       drafted.current = next;
+      setDraftSig(sigNow.current ?? "");
       setIsTrue(false);
     },
   });
+  /** `setup`: the "Looking for" fields belong to What you want; a drafted one is kept only where nothing is saved yet. */
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: (scope: "setup" | "all" = "all") => {
       const text = (key: Text) => form[key].trim();
-      return ok(
-        client.PUT("/api/settings/sender-profile", {
-          body: {
+      const body: Schemas["SenderProfileIn"] = {
             company_name: text("name"), signature_name: text("name"), signature_title: text("signature_title"),
             years: text("years") ? Number(text("years")) : null,
             narrative: text("narrative"), case_studies: lines(form.case_studies), technologies: form.technologies,
@@ -104,14 +179,21 @@ export function useSeekerProfile() {
             style_examples: form.style_examples.map((e) => e.trim()).filter(Boolean),
             ...(rulesOn ? { postal_address: text("postal_address") } : {}),
             ...(form.greeting ? { greeting: form.greeting as "Hi" | "Hello" | "Dear" } : {}),
-          }, // prettier-ignore
-        }),
-      );
+          }; // prettier-ignore
+      if (scope === "setup") {
+        const held = toForm(saved ?? {});
+        for (const field of LOOKING) if (!blank(held[field])) delete body[field];
+      }
+      return ok(client.PUT("/api/settings/sender-profile", { body }));
     },
-    onSuccess: () => {
+    onSuccess: (confirmed) => {
       setIsTrue(false);
       setBase(form);
-      for (const key of ["sender", "status", "setup"]) void queryClient.invalidateQueries({ queryKey: [key] });
+      setDraftSig(null);
+      store.clear(key);
+      // The next step builds from the saved profile: it must not wait for, or miss, a refetch.
+      queryClient.setQueryData(["sender"], confirmed);
+      for (const name of ["status", "setup"]) void queryClient.invalidateQueries({ queryKey: [name] });
     },
   });
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {
@@ -119,20 +201,24 @@ export function useSeekerProfile() {
     setIsTrue(false); // what was confirmed is not what is there now
     setErrors((old) => ({ ...old, [key]: undefined }));
   };
-  const check = (): boolean => {
+  /** `keys`: only the fields on screen are checked (setup shows two parts). */
+  const check = (keys?: (keyof Form)[]): boolean => {
     const found: Errors = {};
     if (!form.name.trim()) found.name = "Write your name.";
     if (!form.narrative.trim()) found.narrative = "Say what you do, in a few sentences.";
     if (form.years.trim() && !(/^\d{1,2}$/.test(form.years.trim()) && Number(form.years) <= 60)) found.years = "Use a whole number from 0 to 60.";
     for (const key of LINES) if (lines(form[key]).length > 30) found[key] = "At most 30 lines.";
+    if (keys) for (const key of Object.keys(found) as (keyof Errors)[]) if (key !== "true" && !keys.includes(key as keyof Form)) delete found[key];
     if (!isTrue) found.true = "Tick this once you have checked every line.";
     setErrors(found);
     return Object.keys(found).length === 0;
   };
   /** Not in the draft, and still empty. */
-  const notFound = (key: keyof Form) => Boolean(draft.data?.drafted) && blank(form[key]) && blank(drafted.current[key]);
+  const hasDraft = Boolean(draftSig) && draftSig === sig;
+  const notFound = (key: keyof Form) => hasDraft && blank(form[key]) && blank(drafted.current[key]);
   const parts = rulesOn ? PARTS.map((part) => (part.id === "you" ? { ...part, keys: [...part.keys, "postal_address" as const] } : part)) : PARTS;
-  return { query, parts, changed: !same(form, base), confirmedAt: saved?.reviewed_at as string | undefined, form, set, isTrue, setIsTrue: (v: boolean) => { setIsTrue(v); setErrors((old) => ({ ...old, true: undefined })); }, errors, check, draft, save, notFound }; // prettier-ignore
+  const setupParts = parts.filter((part) => SETUP.has(part.id));
+  return { query, loaded, parts, setupParts, hasDraft, changed: !same(form, base), confirmedAt: saved?.reviewed_at as string | undefined, form, set, isTrue, setIsTrue: (v: boolean) => { setIsTrue(v); setErrors((old) => ({ ...old, true: undefined })); }, errors, check, draft, save, notFound }; // prettier-ignore
 }
 export type SeekerProfileState = ReturnType<typeof useSeekerProfile>;
 
@@ -145,6 +231,8 @@ const PARTS: { id: string; title: string; keys: (keyof Form)[] }[] = [
   { id: "looking", title: "Looking for", keys: ["roles_sought", "geographic_focus", "notice_period", "overlap_hours", "outreach_goal"] },
   { id: "more", title: "More", keys: ["industry", "target_verticals", "mission", "value_propositions"] },
 ];
+/** Setup confirms these two; "Looking for" is asked on What you want, the rest is in Settings. */
+const SETUP = new Set(["you", "work"]);
 /** Your sources cannot say these, so they are never "not found". */
 const YOURS = new Set<keyof Form>(["outreach_goal", "postal_address"]);
 const VOICE = { id: "voice", title: "How notes sound", keys: ["greeting", "style_examples"] as (keyof Form)[] };
@@ -155,6 +243,8 @@ const LABEL: Record<keyof Form, string> = {
   industry: "Your field", target_verticals: "Industries you know or want", mission: "The work you want, in one sentence", value_propositions: "Strengths",
   postal_address: "Postal address", greeting: "Greeting", style_examples: "Notes you have written before",
 }; // prettier-ignore
+
+export const OVERLAP_HINT = "Hours your working day overlaps a team's, e.g. 4 hours with UK time";
 
 type TextOptions = { hint?: string; rows?: number; max: number; placeholder?: string; wide?: boolean; numeric?: boolean; autoComplete?: string };
 const TEXT: Partial<Record<Text, TextOptions>> = {
@@ -167,7 +257,7 @@ const TEXT: Partial<Record<Text, TextOptions>> = {
   case_studies: { max: 6000, rows: 4, wide: true, hint: "One per line. Only what you can show." },
   geographic_focus: { max: 500, placeholder: "Remote, or Bengaluru", wide: true },
   notice_period: { max: 200, placeholder: "30 days" },
-  overlap_hours: { max: 200, placeholder: "4 hours with Europe" },
+  overlap_hours: { max: 200, placeholder: "4 hours with Europe", hint: OVERLAP_HINT },
   outreach_goal: { max: 500, rows: 1, placeholder: "A short call with the engineering team", wide: true, hint: "The note ends by asking for this." },
   industry: { max: 200, rows: 1, placeholder: "Payments infrastructure", wide: true },
   mission: { max: 1000, rows: 1, wide: true },
@@ -214,8 +304,8 @@ function Fields({ p, keys }: { p: SeekerProfileState; keys: (keyof Form)[] }) {
 }
 
 /** "Everything here is true": it can be ticked once every part was on the screen. */
-function Confirm({ p, read }: { p: SeekerProfileState; read: number }) {
-  const all = read === PARTS.length;
+function Confirm({ p, read, of }: { p: SeekerProfileState; read: number; of: number }) {
+  const all = read >= of;
   return (
     <div className="min-w-0">
       <label className={cx("flex w-fit items-center gap-2.5", all ? "cursor-pointer" : "opacity-70")}>
@@ -223,7 +313,7 @@ function Confirm({ p, read }: { p: SeekerProfileState; read: number }) {
         <span className="text-body font-semibold text-ink">Everything here is true</span>
       </label>
       <p id="true-about" className={cx("mt-0.5 pl-7.5 text-small", p.errors.true ? "font-medium text-error" : "text-muted")}>
-        {p.errors.true ?? `${read} of ${PARTS.length} parts read`}
+        {p.errors.true ?? `${read} of ${of} parts read`}
       </p>
     </div>
   );
@@ -232,35 +322,40 @@ function Confirm({ p, read }: { p: SeekerProfileState; read: number }) {
 /** The part that holds the first thing to correct, or -1. */
 const wrongPart = (p: SeekerProfileState, parts = p.parts) => parts.findIndex((part) => part.keys.some((key) => p.errors[key as keyof Errors]));
 
-/** Setup: one part at a time, then the confirmation. */
+/** Setup: the two parts one at a time, then the confirmation. */
 export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfileState; saveLabel: string; onSaved?: () => void; footer?: ReactNode }) {
+  const parts = p.setupParts;
   const [at, setAt] = useState(0);
   const [shown, setShown] = useState<Set<number>>(new Set([0]));
   const box = useRef<HTMLFormElement>(null);
-  const part = p.parts[at]!;
-  const last = at === PARTS.length - 1;
+  const part = parts[at]!;
+  const last = at === parts.length - 1;
   const open = (n: number) => {
     setAt(n);
     setShown((old) => new Set(old).add(n));
     window.setTimeout(() => box.current?.querySelector<HTMLElement>("[data-part-title]")?.focus(), 0);
   };
-  const wrong = wrongPart(p);
+  const wrong = wrongPart(p, parts);
   useEffect(() => {
     if (wrong < 0) return;
     setAt(wrong);
     window.setTimeout(() => box.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus(), 0);
   }, [wrong]);
-  if (p.query.isPending) return <Skeleton rows={6} />;
   if (p.query.isError) return <Problem error={p.query.error} />;
+  if (p.query.isPending || !p.loaded) return <Skeleton rows={6} />;
   return (
     <form
       ref={box}
       noValidate
       className="card"
+      // Enter in a box does not move to the next part or save: only the buttons do.
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type !== "checkbox") event.preventDefault();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         if (!last) open(at + 1);
-        else if (p.check()) p.save.mutate(undefined, { onSuccess: onSaved });
+        else if (p.check(parts.flatMap((x) => x.keys))) p.save.mutate("setup", { onSuccess: onSaved });
       }}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3">
@@ -268,16 +363,16 @@ export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfil
           Check: {part.title}
         </h2>
         <ol aria-label="Parts of your profile" className="ml-auto flex gap-1">
-          {p.parts.map((x, n) => (
+          {parts.map((x, n) => (
             <li key={x.id}>
-              <button type="button" aria-current={n === at ? "step" : undefined} aria-label={x.title} title={x.title} onClick={() => open(n)} className={cx("flex size-7 items-center justify-center rounded-lg text-small font-semibold", n === at ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-2")}>
+              <button type="button" aria-current={n === at ? "step" : undefined} aria-label={x.title} title={x.title} onClick={() => open(n)} className={cx("flex size-7 items-center justify-center rounded-lg text-small font-semibold pointer-coarse:size-11", n === at ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-2")}>
                 {shown.has(n) && n !== at ? <Check className="size-4 text-good" aria-hidden /> : n + 1}
               </button>
             </li>
           ))}
         </ol>
         <span className="tnum text-small text-muted">
-          {at + 1} of {PARTS.length}
+          {at + 1} of {parts.length}
         </span>
       </div>
       <div key={part.id} className="p-4">
@@ -291,11 +386,12 @@ export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfil
         ) : (
           footer
         )}
-        {last && <Confirm p={p} read={shown.size} />}
-        <Button type="submit" busy={p.save.isPending} disabled={last && shown.size < PARTS.length} className="ml-auto">
+        {last && <Confirm p={p} read={shown.size} of={parts.length} />}
+        <Button type="submit" busy={p.save.isPending} disabled={last && shown.size < parts.length} className="ml-auto">
           {last ? saveLabel : "Looks right"}
         </Button>
         <Problem error={p.save.error} className="basis-full" />
+        {last && <p className="basis-full text-small text-muted">You say what you want on the next step. Your field, strengths and how notes sound are in Settings, Your profile.</p>}
       </div>
     </form>
   );
@@ -341,7 +437,7 @@ export function ProfileParts({ p, onSaved }: { p: SeekerProfileState; onSaved: (
       onSubmit={(event) => {
         event.preventDefault();
         if (p.check())
-          p.save.mutate(undefined, {
+          p.save.mutate("all", {
             onSuccess: () => {
               setOpened(new Set());
               onSaved();
@@ -382,7 +478,7 @@ export function ProfileParts({ p, onSaved }: { p: SeekerProfileState; onSaved: (
       })}
       {saving && (
         <div className="card sticky bottom-0 z-10 flex flex-wrap items-center gap-3 px-4 py-3">
-          <Confirm p={p} read={PARTS.length} />
+          <Confirm p={p} read={p.parts.length} of={p.parts.length} />
           <Button type="submit" busy={p.save.isPending} className="ml-auto">
             Save my profile
           </Button>
@@ -444,17 +540,18 @@ export function DraftNote({ p, ready }: { p: SeekerProfileState; ready: boolean 
         <p role="status">This can take a minute.</p>
       </Callout>
     );
-  if (p.draft.error || why)
+  if (why)
     return (
-      <Callout tone="attention" title="No draft this time" action={p.draft.data?.reason === "daily_limit" ? undefined : button("Try again")} className="max-sm:flex-col">
-        <p role="status">{why ?? p.draft.error?.message} Fill in the form yourself.</p>
+      <Callout tone="attention" title="No draft this time" action={p.draft.data?.reason === "daily_limit" || p.draft.data?.reason === "no_model" ? undefined : button("Try again")} className="max-sm:flex-col">
+        <p role="status">{why}</p>
       </Callout>
     );
-  if (p.draft.data?.drafted)
+  if (p.hasDraft)
     return (
-      <p role="status" className="text-small text-muted">
-        Drafted from your sources. Correct what is wrong.
-      </p>
+      <div className="flex flex-wrap items-center gap-3 text-small text-muted">
+        <p role="status">Drafted from your sources. Correct what is wrong.</p>
+        {button("Draft again")}
+      </div>
     );
   return (
     <div className="flex flex-wrap items-center gap-3 text-small text-muted">

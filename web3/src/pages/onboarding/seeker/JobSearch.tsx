@@ -10,7 +10,8 @@ import { Button, Input, Problem, Skeleton, Textarea } from "../../../ui/core";
 import { CompanySize, sizeClasses, type SizeClass } from "../../../ui/CompanySize";
 import { Section } from "../../../ui/sections";
 import { FormField, Pills, TagInput } from "./fields";
-import { compose, parse, PLACE_LABELS, PLACES, QUESTIONS, SEEKER_STARTERS, STAGES, type Want } from "./want";
+import { OVERLAP_HINT } from "./Profile";
+import { compose, parse, PLACE_LABELS, placesIn, PLACES, QUESTIONS, SEEKER_STARTERS, STAGES, type Want } from "./want";
 
 type Search = Schemas["CampaignOut"];
 
@@ -52,18 +53,63 @@ export type JobSearchState = ReturnType<typeof useJobSearch>;
 
 type Errors = { roles?: string; titles?: string };
 
-/** Wait for the profile and the saved search, so the form starts from them. `onDone` continues once everything is saved. */
-export function WantForm(props: { s: JobSearchState; saveLabel: string; footer?: ReactNode; onDone?: () => void }) {
+/** What the notes say about the next job: profile fields, saved without confirming the profile again. */
+export type Prefs = { geographic_focus: string; notice_period: string; overlap_hours: string };
+/** The profile as the form starts from it: the saved one, or the draft not yet saved. */
+export type Seed = Prefs & { roles_sought: string[] };
+const LIMITS: Record<keyof Prefs, number> = { geographic_focus: 200, notice_period: 80, overlap_hours: 80 };
+const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+const toSeed = (from: Record<string, unknown> | undefined): Seed => ({
+  roles_sought: Array.isArray(from?.roles_sought) ? (from.roles_sought as unknown[]).map(String).slice(0, 10) : [],
+  geographic_focus: text(from?.geographic_focus, LIMITS.geographic_focus),
+  notice_period: text(from?.notice_period, LIMITS.notice_period),
+  overlap_hours: text(from?.overlap_hours, LIMITS.overlap_hours),
+});
+
+/**
+ * Wait for the profile (and any refetch of it) and the saved search, so the form starts from them.
+ * `onDone` continues once everything is saved. `prefs`: also ask the profile's "looking for" fields
+ * (setup), starting from `seed` where given (a draft not yet saved), and save them with the search.
+ */
+export function WantForm(props: { s: JobSearchState; saveLabel: string; footer?: ReactNode; onDone?: () => void; prefs?: boolean; seed?: Partial<Seed> }) {
   const profile = useQuery({ queryKey: ["sender"], queryFn: () => ok(client.GET("/api/settings/sender-profile")) });
+  // A refetch on opening is waited for (the profile may just have changed); one later never resets the form.
+  const fresh = !profile.isPending && !profile.isFetching;
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    if (fresh && !props.s.all.isPending) setStarted(true);
+  }, [fresh, props.s.all.isPending]);
   if (props.s.all.isError) return <Problem error={props.s.all.error} />;
   if (profile.isError) return <Problem error={profile.error} />;
-  if (props.s.all.isPending || profile.isPending) return <Skeleton rows={6} />;
-  return <WantFields {...props} start={parse(props.s.search, profile.data as Record<string, unknown>)} />;
+  if (props.s.all.isPending || profile.isPending || (!started && !fresh)) return <Skeleton rows={6} />;
+  const saved = toSeed(profile.data as Record<string, unknown>);
+  // A saved value wins over the draft's: the person may have changed it here before.
+  const seed: Seed = {
+    roles_sought: saved.roles_sought.length ? saved.roles_sought : (props.seed?.roles_sought ?? []).slice(0, 10),
+    geographic_focus: saved.geographic_focus || text(props.seed?.geographic_focus, LIMITS.geographic_focus),
+    notice_period: saved.notice_period || text(props.seed?.notice_period, LIMITS.notice_period),
+    overlap_hours: saved.overlap_hours || text(props.seed?.overlap_hours, LIMITS.overlap_hours),
+  };
+  const start = parse(props.s.search, profile.data as Record<string, unknown>);
+  if (!start.roles.length) start.roles = seed.roles_sought;
+  if (!start.where.length) start.where = placesIn(seed.geographic_focus);
+  return <WantFields {...props} start={start} startPrefs={{ geographic_focus: seed.geographic_focus, notice_period: seed.notice_period, overlap_hours: seed.overlap_hours }} />;
 }
 
-function WantFields({ s, saveLabel, footer, onDone, start }: { s: JobSearchState; saveLabel: string; footer?: ReactNode; onDone?: () => void; start: Want }) {
+function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startPrefs }: { s: JobSearchState; saveLabel: string; footer?: ReactNode; onDone?: () => void; start: Want; prefs?: boolean; startPrefs: Prefs }) {
+  const queryClient = useQueryClient();
   const [want, setWant] = useState(start);
   const [first] = useState(start);
+  const [prefs, setPrefs] = useState(startPrefs);
+  const savePrefs = useMutation({
+    mutationFn: () =>
+      ok(
+        client.PATCH("/api/settings/seeker-preferences", {
+          body: { roles_sought: want.roles, geographic_focus: prefs.geographic_focus.trim(), notice_period: prefs.notice_period.trim(), overlap_hours: prefs.overlap_hours.trim() },
+        }),
+      ),
+    onSuccess: (saved) => queryClient.setQueryData(["sender"], saved),
+  });
   const [picked, setPicked] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const box = useRef<HTMLFormElement>(null);
@@ -74,25 +120,33 @@ function WantFields({ s, saveLabel, footer, onDone, start }: { s: JobSearchState
   // Saved, and what we look for written (or not): go on. A refused save stays here.
   const leaving = useRef(false);
   useEffect(() => {
-    if (s.save.error) leaving.current = false;
+    if (s.save.error || savePrefs.error) leaving.current = false;
     else if (leaving.current && s.save.isSuccess && !s.saving && (s.brief.isSuccess || s.brief.isError)) {
       leaving.current = false;
       onDone?.();
     }
-  }, [s.save.error, s.save.isSuccess, s.saving, s.brief.isSuccess, s.brief.isError, onDone]);
+  }, [s.save.error, savePrefs.error, s.save.isSuccess, s.saving, s.brief.isSuccess, s.brief.isError, onDone]);
   const submit = () => {
     const found: Errors = {};
     if (!want.roles.length) found.roles = "Add at least one role.";
     if (!want.titles.length) found.titles = "Add at least one job title to write to.";
     setErrors(found);
-    if (found.roles || found.titles) window.setTimeout(() => box.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus(), 0);
-    else if (onDone && s.ready && s.search?.icp_brief && JSON.stringify(want) === JSON.stringify(first)) onDone();
-    else {
+    if (found.roles || found.titles) {
+      window.setTimeout(() => box.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus(), 0);
+      return;
+    }
+    const searchSaved = onDone && s.ready && s.search?.icp_brief && JSON.stringify(want) === JSON.stringify(first);
+    const saveSearch = () => {
+      if (searchSaved) return onDone();
       leaving.current = true;
       s.brief.reset();
       s.save.mutate(want);
-    }
+    };
+    // The profile's part first: the search is written for the person as they are now.
+    if (asking) savePrefs.mutate(undefined, { onSuccess: saveSearch });
+    else saveSearch();
   };
+  const setPref = (key: keyof Prefs, value: string) => setPrefs((old) => ({ ...old, [key]: value }));
   const more = [want.companies, want.stages.join(", "), want.stack.join(", "), want.avoid && `not ${want.avoid}`].filter(Boolean).join(" · ");
   return (
     <form
@@ -133,6 +187,21 @@ function WantFields({ s, saveLabel, footer, onDone, start }: { s: JobSearchState
           {(field) => <TagInput {...field} value={want.roles} max={10} placeholder="Backend Engineer" onChange={(value) => set("roles", value)} />}
         </FormField>
         <Pills label="Where" hint="None means anywhere. Remote finds remote roles." options={PLACES} labels={PLACE_LABELS} value={want.where} onChange={(value) => set("where", value)} />
+        {asking && (
+          <>
+            <FormField label="Where you want to work, in your words" hint="Your notes say this. The places above choose where we look.">
+              {(field) => <Input {...field} value={prefs.geographic_focus} maxLength={LIMITS.geographic_focus} placeholder="Remote, or Bengaluru" onChange={(event) => setPref("geographic_focus", event.target.value)} />}
+            </FormField>
+            <div className="grid gap-3 @lg:grid-cols-2">
+              <FormField label="Notice period" hint="Optional.">
+                {(field) => <Input {...field} value={prefs.notice_period} maxLength={LIMITS.notice_period} placeholder="30 days" onChange={(event) => setPref("notice_period", event.target.value)} />}
+              </FormField>
+              <FormField label="Overlap hours" hint={OVERLAP_HINT}>
+                {(field) => <Input {...field} value={prefs.overlap_hours} maxLength={LIMITS.overlap_hours} placeholder="4 hours with UK time" onChange={(event) => setPref("overlap_hours", event.target.value)} />}
+              </FormField>
+            </div>
+          </>
+        )}
         <CompanySize value={want.sizes} onChange={(value) => set("sizes", value)} />
         <FormField label="Job titles to write to, best first" error={errors.titles}>
           {(field) => <TagInput {...field} value={want.titles} max={12} placeholder="CTO" onChange={(value) => set("titles", value)} />}
@@ -162,10 +231,10 @@ function WantFields({ s, saveLabel, footer, onDone, start }: { s: JobSearchState
           <BriefView search={s.search} />
         </Section>
       )}
-      <Problem error={s.save.error ?? s.brief.error} />
+      <Problem error={savePrefs.error ?? s.save.error ?? s.brief.error} />
       <div className="flex flex-wrap items-center gap-3">
         {footer}
-        <Button type="submit" busy={s.saving} className="ml-auto">
+        <Button type="submit" busy={s.saving || savePrefs.isPending} className="ml-auto">
           {saveLabel}
         </Button>
       </div>

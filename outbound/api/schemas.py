@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StringConstraints,
     computed_field,
     field_validator,
 )
@@ -936,6 +937,17 @@ class SenderProfileIn(In):
     location: str | None = Field(default=None, max_length=200)  # where they live now
     roles_sought: list[str] | None = Field(default=None, max_length=10)
     reviewed_at: str | None = None
+
+
+class SeekerPreferencesIn(In):
+    """What a job seeker types on the search step; saved without confirming the profile."""
+
+    roles_sought: list[Annotated[str, StringConstraints(max_length=120)]] | None = Field(
+        default=None, max_length=10
+    )
+    notice_period: str | None = Field(default=None, max_length=80)
+    overlap_hours: str | None = Field(default=None, max_length=80)
+    geographic_focus: str | None = Field(default=None, max_length=500)
 
 
 # ------------------------------------------------------------------ privacy

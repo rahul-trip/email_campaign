@@ -108,6 +108,7 @@ Same pages and paths, other words (`src/lib/words.ts`). Only in a job-seeker wor
 | Sources: résumé, websites, GitHub accounts, LinkedIn, other documents | `candidate/sources*` | Onboarding → About you · Settings → Your profile |
 | Profile in four parts, confirmed | `settings/sender-profile`, `setup/profile-draft` | Onboarding → Your profile · Settings |
 | Job search | `settings/campaigns` | Onboarding → What you want · Job search |
+| Search answers kept with the profile (roles, notice, overlap, where), no tick | `settings/seeker-preferences` | Onboarding → What you want |
 | Company size (All, Start-ups, Scale-ups, Large) | `settings/campaigns` (`icp_brief.size_classes`) | Onboarding → What you want · Job search (`ui/CompanySize.tsx`) |
 | Open roles, check again, filter | `companies/{id}/open-roles`, `companies?matching_roles` | Company → Fit · Companies · Notes ready |
 | Proof-of-work page: preview, edit, take down | `review/{id}/page`, `companies/{id}/proof-page*` | Notes ready · Company |

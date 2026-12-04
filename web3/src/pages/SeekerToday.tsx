@@ -1,15 +1,17 @@
 /**
  * Today for a job seeker: one row that says what is ready or running with its one button, the best
- * notes to read, and one quiet line. Everything else is under More, closed.
+ * notes to read, and one quiet line. Everything else is under More, closed. Until About you, Your
+ * profile and What you want are done the row is the setup's steps instead; the mailbox, which can
+ * come later, is one quiet line of its own.
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { client, ok, type Schemas } from "../api/client";
 import { useCounts } from "../app/Shell";
-import { isViewing, useCurrent } from "../app/session";
+import { isViewing, useCurrent, useIsAdmin } from "../app/session";
 import { SEEKER_STEPS, seekerProgress } from "../lib/seeker";
-import { useSetup } from "../lib/setup";
+import { useSetup, type SetupItem } from "../lib/setup";
 import { ChatAppsNudge } from "../ui/ChatAppsNudge";
 import { buttonClass, Chip, PageHeader, Skeleton } from "../ui/core";
 import { EngineStopped } from "../ui/EngineNotice";
@@ -35,6 +37,22 @@ function Now({ searching }: { searching: boolean }) {
   if (attention) return <Guide progress={`${some(attention, "company", "companies")} stopped`} state="failed" action={button("/attention", "See why")} />;
   if (working || searching) return <Guide progress={working ? `Working on ${some(working, "company", "companies")}, nothing needed` : "Searching, nothing needed"} state="waiting" action={button("/leads", "See companies", "secondary")} />;
   return <Guide progress="Nothing is ready yet" action={button("/runs", "Start a search")} />;
+}
+
+/** The mailbox, once the rest is set up: one quiet line and its button while it is missing or broken. */
+function MailboxLine({ item, viewing }: { item: SetupItem; viewing: boolean }) {
+  if (item.status === "ok") return null;
+  const missing = item.status === "missing";
+  return (
+    <p data-testid="mailbox-line" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
+      <span>{missing ? "No mailbox yet: approved notes wait until you connect one." : "Your mailbox needs connecting again: approved notes wait until it is."}</span>
+      {!viewing && (
+        <Link to="/settings" search={{ tab: "mailboxes" }} className={buttonClass("secondary", "sm")}>
+          {missing ? "Connect a mailbox" : "Open mailboxes"}
+        </Link>
+      )}
+    </p>
+  );
 }
 
 /** A note as one link: whose it is, how well the company fits, and how it starts. */
@@ -70,8 +88,11 @@ export function SeekerTodayPage() {
   const daily = useQuery({ queryKey: ["daily", 14], queryFn: () => ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })), refetchInterval: 60000 });
   const notes = useQuery({ queryKey: ["review", "top"], queryFn: () => ok(client.GET("/api/review", { params: { query: { limit: 10, best: true, slim: true } } })), refetchInterval: 30000 });
   const messages = useQuery({ queryKey: ["linkedin", "drafted", "hot", 10], queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", hot: true, limit: 10 } } })), refetchInterval: 30000 });
+  const admin = useIsAdmin();
   const progress = setup.data && seekerProgress(setup.data.items);
-  const unfinished = progress && progress.next <= SEEKER_STEPS.length;
+  // About you, Your profile and What you want: with these done, what is ready leads the page.
+  const unfinished = progress && ![2, 3, 4].every(progress.done);
+  const mailbox = setup.data?.items.find((i) => i.key === "mailbox");
   const top = (notes.data ?? []).slice(0, 3);
   const line = [
     `${daily.data?.days.at(-1)?.reviewed ?? 0} reviewed today`,
@@ -85,16 +106,20 @@ export function SeekerTodayPage() {
       <PageHeader title="Today" />
       <EngineStopped where="on Discovery runs" />
       <div data-tour="seeker-today">
-        {unfinished ? (
+        {setup.isPending ? (
+          <Skeleton rows={1} />
+        ) : unfinished ? (
           <Steps
             steps={SEEKER_STEPS}
             step={progress.next}
             done={progress.done}
             action={
-              !viewing && (
+              viewing ? undefined : admin ? (
                 <Link to="/onboarding" className={buttonClass("primary", "sm")}>
                   Continue setup
                 </Link>
+              ) : (
+                <p className="text-small text-muted">Your workspace admin is finishing setup</p>
               )
             }
           />
@@ -102,6 +127,7 @@ export function SeekerTodayPage() {
           <Now searching={auto.data?.reason === "run_in_progress"} />
         )}
       </div>
+      {!unfinished && mailbox && <MailboxLine item={mailbox} viewing={viewing} />}
       {review > 0 && notes.isPending && <Skeleton shape="cards" rows={3} />}
       {top.length > 0 && (
         <div data-tour="ready-drafts" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">

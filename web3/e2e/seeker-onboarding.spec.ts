@@ -66,18 +66,18 @@ test("a person chooses 'looking for a job', adds what they are, confirms the pro
   await expect(draft).toBeEnabled();
   await draft.click();
 
-  // 3. Your profile: drafted, four parts read one at a time, then confirmed.
+  // 3. Your profile: drafted, two parts read one at a time, then confirmed.
   await expect(jo.getByRole("heading", { name: "Your profile" })).toBeVisible();
   const confirm = jo.getByRole("checkbox", { name: "Everything here is true" });
   await expect(jo.getByRole("heading", { name: "Check: You" })).toBeVisible();
   await expect(jo.getByLabel("Name", { exact: true })).toHaveValue("Jo Onboard"); // their own name stays
   await expect(jo.getByLabel("Headline")).toHaveValue("Backend engineer"); // and the draft filled the rest
   await expect(confirm).toHaveCount(0); // the confirmation comes only after the last part
-  for (const part of ["Your work", "Looking for", "More"]) {
+  for (const part of ["Your work"]) {
     await jo.getByRole("button", { name: "Looks right" }).click();
     await expect(jo.getByRole("heading", { name: `Check: ${part}` })).toBeVisible();
   }
-  await expect(jo.getByText("4 of 4 parts read")).toBeVisible();
+  await expect(jo.getByText("2 of 2 parts read")).toBeVisible();
   await confirm.check();
   await jo.getByRole("button", { name: "Save my profile" }).click();
 
