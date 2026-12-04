@@ -367,6 +367,20 @@ class CompanyRepository(ScopedRepository):
         )
         return [snapshot(row, Company) for row in self._session.scalars(stmt)], int(total or 0)
 
+    def with_research(self) -> list[tuple[str, str | None, str, dict[str, Any]]]:
+        """``(id, name, domain, research)`` of every company here that has research, newest
+        first. Only those four columns are read; callers pick what they need from the JSON."""
+        stmt = (
+            select(CompanyRow.id, CompanyRow.name, CompanyRow.domain, CompanyRow.research)
+            .where(CompanyRow.workspace_id == self._workspace_id, CompanyRow.research.is_not(None))
+            .order_by(CompanyRow.created_at.desc(), CompanyRow.id.desc())
+        )
+        return [
+            (cid, name, domain, dict(research))
+            for cid, name, domain, research in self._session.execute(stmt)
+            if isinstance(research, dict)
+        ]
+
     def due_held(
         self, reason: HoldReason, limit: int, now: datetime | None = None
     ) -> list[Company]:

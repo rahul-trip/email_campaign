@@ -9,7 +9,8 @@ plain code with tests:
   recruiting or customer-side title never suits an engineer;
 - ``build_roles`` turns what a feed gave into the stored list: matches first, at most
   ``MAX_ROLES``, links only on https and on the board's host or the company's own domain;
-- ``page_roles`` keeps a model's reading of a careers page only for titles the page really has;
+- ``page_roles`` keeps a model's reading of a careers page only for titles the page really has,
+  linked to the role's own page when the careers page links to one (``posting_link``);
 - ``role_issues`` finds a note that names an open role the list does not hold.
 """
 
@@ -27,6 +28,7 @@ from outbound.domain.ranking import is_commercial, is_hiring_role, normalise_tit
 
 MAX_ROLES = 50
 MAX_NOTE_ROLES = 3  # what the note's writer is shown
+MAX_CAREERS_PAGES = 2  # careers pages read directly for each role's own link
 MIN_AGAIN_SECONDS = 600  # a re-read within ten minutes of the last is refused
 REMOTE = ("yes", "no", "unknown")
 
@@ -241,14 +243,78 @@ def build_roles(
     return [row for _, row in rows[:MAX_ROLES]]
 
 
+_TOKEN = re.compile(r"[a-z0-9]+")
+_LISTING_PATHS = {"", "jobs", "careers", "career", "join", "join-us", "openings", "positions"}
+
+
+def _tokens(text: str) -> list[str]:
+    return _TOKEN.findall(text.casefold())
+
+
+def _own_page(url: str, company_domain: str) -> list[str] | None:
+    """The words of the last part of a link's path when the link is on the company's own site
+    and is not just a listing page ("/jobs", "/careers"); else None."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return None
+    own = registrable_domain(company_domain)
+    if parts.scheme != "https" or not own or registrable_domain(parts.hostname or "") != own:
+        return None
+    path = parts.path.strip("/")
+    if path.casefold() in _LISTING_PATHS:
+        return None
+    return _tokens(path.rsplit("/", 1)[-1])
+
+
+def posting_link(
+    title: str, place: str, links: Sequence[tuple[str, str]], company_domain: str
+) -> str:
+    """The role's own page among a careers page's links (words, address), or "" when none is
+    clear. A link counts when its words are the title (a place may follow) or the last part of
+    its path spells the title. Several such links ("Engineer, France", "Engineer, Spain") are
+    told apart by the place; still several and none exact, nothing is guessed."""
+    want = _tokens(title)
+    if not want:
+        return ""
+    wanted, near = set(want), place.casefold()
+    exact: list[str] = []
+    close: list[str] = []
+    for words, url in links:
+        slug = _own_page(url, company_domain)
+        if slug is None:
+            continue
+        said = _tokens(words)
+        if said == want or slug == want:
+            exact.append(url)
+        elif (said[: len(want)] == want and len(said) - len(want) <= 4) or (
+            set(slug) >= wanted and len(slug) - len(want) <= 3
+        ):
+            close.append(url)
+    for found in (exact, close):
+        unique = list(dict.fromkeys(found))
+        if len(unique) == 1:
+            return unique[0]
+        if unique and near:
+            placed = [u for u in unique if set(_tokens(near)) <= set(_tokens(u))]
+            if len(placed) == 1:
+                return placed[0]
+        if unique:
+            return ""  # several look alike: the careers page is safer than a wrong posting
+    return ""
+
+
 def page_roles(
     claimed: Iterable[Mapping[str, Any]],
     pages: Mapping[str, str],
     wish: Wish,
     company_domain: str,
+    links: Sequence[tuple[str, str]] = (),
 ) -> list[dict[str, Any]]:
     """Roles a model read off the careers text, kept only when the title really occurs in a
-    page's text (so a made-up role is dropped). The link is the page it was found on."""
+    page's text (so a made-up role is dropped). The link is the role's own page when the
+    careers page links to it (``links``: words and address of each link on the pages read),
+    else the page it was found on."""
     flat = {url: _clean(text, 200_000).casefold() for url, text in pages.items()}
     postings: list[Posting] = []
     for item in claimed:
@@ -258,13 +324,14 @@ def page_roles(
         found = next((u for u, text in flat.items() if title.casefold() in text), None)
         if found is None:
             continue
+        place = _clean(item.get("place"), 120)
         remote = str(item.get("remote") or "unknown").lower()
         postings.append(
             Posting(
                 title,
-                _clean(item.get("place"), 120),
+                place,
                 remote if remote in REMOTE else "unknown",
-                url=found,
+                url=posting_link(title, place, links, company_domain) or found,
             )
         )
     host = urlsplit(company_domain if "//" in company_domain else f"//{company_domain}").hostname

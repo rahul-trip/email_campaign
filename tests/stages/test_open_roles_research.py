@@ -34,6 +34,14 @@ class Board:
     def __init__(self, postings: list[JobPosting] | Exception | None = None) -> None:
         self.postings_ = [] if postings is None else postings
         self.asked: list[BoardRef] = []
+        self.links: list[PageLink] | Exception = []
+        self.pages_asked: list[str] = []
+
+    def careers_links(self, url: str) -> list[PageLink]:
+        self.pages_asked.append(url)
+        if isinstance(self.links, Exception):
+            raise self.links
+        return list(self.links)
 
     def postings(self, board: BoardRef) -> list[JobPosting]:
         self.asked.append(board)
@@ -293,3 +301,67 @@ def test_the_fit_without_a_brief_also_gets_the_roles_as_evidence() -> None:
     llm = FakeLlm()
     go(llm, Board(ProviderError("job_boards", "down")), search(["https://jobs.lever.co/acme"]))
     assert "Open roles the company lists" not in llm.users["seeker_fit"]
+
+
+# ------------------------------------------------------------------ a role's own posting link
+
+TWO_ROLES = {
+    "seeker_news_signals": {
+        "company": [],
+        "market": [],
+        "answers": {},
+        "hiring": "",
+        "tech": [],
+        "roles": [{"title": "Backend Engineer", "place": "Leeds"}],
+    }
+}
+OWN = f"{HOME}/jobs/backend-engineer"
+
+
+def test_roles_get_their_own_links_from_the_careers_page_read_directly() -> None:
+    # the page reader kept the titles but lost the job cards' links
+    board = Board()
+    board.links = [
+        PageLink(text="Backend Engineer", url=OWN),
+        PageLink(text="Pricing", url=f"{HOME}/pricing"),
+    ]
+    fake = FakeSearch({**PAGES, f"{HOME}/careers": CAREERS})
+    out = go(FakeLlm(TWO_ROLES), board, fake)
+    assert board.pages_asked == [f"{HOME}/careers"]
+    assert [r["url"] for r in out.research["open_roles"]] == [OWN]
+
+
+def test_links_the_page_reader_already_found_need_no_direct_read() -> None:
+    board = Board()
+    fake = FakeSearch(
+        {**PAGES, f"{HOME}/careers": CAREERS},
+        links={f"{HOME}/careers": [PageLink(text="Backend Engineer", url=OWN)]},
+    )
+    out = go(FakeLlm(TWO_ROLES), board, fake)
+    assert board.pages_asked == []
+    assert [r["url"] for r in out.research["open_roles"]] == [OWN]
+
+
+def test_a_careers_page_that_cannot_be_read_directly_keeps_the_page_as_the_link() -> None:
+    board = Board()
+    board.links = ProviderError("job_boards", "careers page: 403")
+    fake = FakeSearch({**PAGES, f"{HOME}/careers": CAREERS})
+    out = go(FakeLlm(TWO_ROLES), board, fake)
+    assert board.pages_asked == [f"{HOME}/careers"]
+    assert [r["url"] for r in out.research["open_roles"]] == [f"{HOME}/careers"]
+
+
+def test_a_spent_budget_on_the_careers_page_still_stops_the_lead() -> None:
+    board = Board()
+    board.links = BudgetExceeded("job_boards", "cap")
+    fake = FakeSearch({**PAGES, f"{HOME}/careers": CAREERS})
+    with pytest.raises(BudgetExceeded):
+        go(FakeLlm(TWO_ROLES), board, fake)
+
+
+def test_a_seller_never_reads_a_careers_page() -> None:
+    board = Board()
+    board.links = [PageLink(text="Backend Engineer", url=OWN)]
+    fake = FakeSearch({**PAGES, f"{HOME}/careers": CAREERS})
+    go(FakeLlm(TWO_ROLES), board, fake, inp(WorkspaceKind.SELLER))
+    assert board.pages_asked == [] and board.asked == []

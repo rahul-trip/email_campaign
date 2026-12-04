@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, ClipboardCheck, Crosshair, Flame, LayoutDashboard, Megaphone, Radar, Settings, ShieldCheck, TriangleAlert, UserPlus, Users } from "lucide-react";
-import { wordsFor, type Kind } from "../lib/words";
+import { BarChart3, Briefcase, ClipboardCheck, Crosshair, Flame, LayoutDashboard, Megaphone, Radar, Settings, ShieldCheck, TriangleAlert, UserPlus, Users } from "lucide-react";
+import { SEEKER_JOBS, wordsFor, type Kind } from "../lib/words";
 
 /** A sidebar entry. Paths are the same as web2's, so every old link and bookmark still opens. */
 export type NavItem = { to: string; label: string; icon: LucideIcon; badge?: "review" | "attention" | "linkedin"; tour?: string };
@@ -24,6 +24,7 @@ export function navFor(kind?: Kind): NavGroup[] {
       label: words.leads,
       items: [
         { to: "/leads", label: words.leads, icon: Users },
+        ...(kind === "job_seeker" ? [{ to: "/jobs", label: SEEKER_JOBS, icon: Briefcase }] : []),
         { to: "/targets", label: words.addLeads, icon: UserPlus },
         { to: "/runs", label: words.runs, icon: Radar },
         { to: "/campaigns", label: words.campaigns, icon: Megaphone },

@@ -25,7 +25,7 @@ from outbound.domain.enums import CompanySource, MembershipRole, PlatformRole, W
 from outbound.domain.job_boards import BoardRef
 from outbound.providers.adapters.transactional_email import LogEmail
 from outbound.providers.errors import ProviderError
-from outbound.providers.ports import JobPosting
+from outbound.providers.ports import JobPosting, PageLink
 from outbound.services.workspaces import create_workspace
 from tests.api.conftest import ADMIN, Api, add_user, sign_in
 from tests.api.test_endpoints import seed_review
@@ -44,6 +44,14 @@ class FakeBoard:
             JobPosting(title="Backend Engineer", place="Remote", remote="yes"),
             JobPosting(title="Account Executive", place="London"),
         ]
+        self.links: list[PageLink] | Exception = []
+        self.pages_asked: list[str] = []
+
+    def careers_links(self, url: str) -> list[PageLink]:
+        self.pages_asked.append(url)
+        if isinstance(self.links, Exception):
+            raise self.links
+        return list(self.links)
 
     def postings(self, board: BoardRef) -> list[JobPosting]:
         self.calls.append(board)
@@ -308,3 +316,70 @@ def test_review_leaves_the_field_out_when_nothing_matches(
     seed_review(factory, seeker_ws, "acme.example")
     [item] = jo.get("/api/review").json()
     assert "best_role" not in item
+
+
+# ------------------------------------------------------------------ roles read off a careers page
+
+PAGE_ROLE = {
+    "title": "Backend Engineer",
+    "place": "Remote",
+    "match": True,
+    "source": "page",
+    "url": "https://acmegrid.io/careers",
+}
+
+
+def paged(minutes_ago: int = 120) -> dict[str, Any]:
+    return {**researched(minutes_ago, board=None), "open_roles": [PAGE_ROLE]}
+
+
+def test_with_no_board_stored_page_roles_get_their_own_links(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str, board: FakeBoard
+) -> None:
+    board.links = [PageLink(text="Backend Engineer", url="https://acmegrid.io/jobs/backend-1")]
+    cid = company(factory, seeker_ws, "acmegrid.io", research=paged(), matching=1)
+    answer = jo.post(f"/api/companies/{cid}/open-roles")
+    assert answer.status_code == 200, answer.text
+    assert board.pages_asked == ["https://acmegrid.io/careers"] and board.calls == []
+    [role] = answer.json()["research"]["open_roles"]
+    assert role["url"] == "https://acmegrid.io/jobs/backend-1" and role["source"] == "page"
+    assert answer.json()["matching_roles"] == 1
+    assert answer.json()["research"]["open_roles_read_at"] > read_at(1)[:16]
+
+
+def test_with_no_board_and_no_matching_link_the_page_stays_the_link(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str, board: FakeBoard
+) -> None:
+    board.links = [PageLink(text="Pricing", url="https://acmegrid.io/pricing")]
+    cid = company(factory, seeker_ws, "acmegrid.io", research=paged(), matching=1)
+    answer = jo.post(f"/api/companies/{cid}/open-roles")
+    assert answer.status_code == 200
+    assert answer.json()["research"]["open_roles"][0]["url"] == "https://acmegrid.io/careers"
+
+
+@pytest.mark.parametrize("links", [[], ProviderError("job_boards", "careers page: 403 secret")])
+def test_a_careers_page_with_no_readable_links_is_a_plain_refusal_that_changes_nothing(
+    jo: Api,
+    factory: UnitOfWorkFactory,
+    seeker_ws: str,
+    board: FakeBoard,
+    links: list[PageLink] | Exception,
+) -> None:
+    board.links = links
+    cid = company(factory, seeker_ws, "acmegrid.io", research=paged(), matching=1)
+    refused = jo.post(f"/api/companies/{cid}/open-roles")
+    assert refused.status_code == 409 and "secret" not in refused.text
+    assert jo.get(f"/api/companies/{cid}").json()["company"]["matching_roles"] == 1
+
+
+def test_with_a_board_the_feed_is_read_and_no_careers_page_is(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str, board: FakeBoard
+) -> None:
+    cid = company(
+        factory,
+        seeker_ws,
+        research={**researched(), "open_roles": [PAGE_ROLE]},
+        matching=1,
+    )
+    assert jo.post(f"/api/companies/{cid}/open-roles").status_code == 200
+    assert board.calls == [BoardRef("lever", "acme")] and board.pages_asked == []

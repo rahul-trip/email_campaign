@@ -47,6 +47,7 @@ DEFAULT_PRICES: dict[str, int | None] = {
     "hiring_boards:find": 0,  # public Ashby, Greenhouse and Lever feeds: free, no key
     "github:profile": 0,  # the public REST API: free, rate-limited (an optional token raises it)
     "job_boards:postings": 0,  # Ashby, Greenhouse and Lever public feeds: free, no key
+    "job_boards:careers_links": 0,  # the company's own careers page, read directly: free
     "companies_house:find": 0,  # advanced search: free, rate-limited
     # Best guess, 2026-12-02: one search with page text is about $0.03; lookalike requests
     # cost extra and are not counted here.

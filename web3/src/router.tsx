@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect } from "@tanstack/react-router";
+import { NotFound } from "./app/NotFound";
 import { Shell } from "./app/Shell";
 import { TodayPage } from "./pages/Today";
 
@@ -7,13 +8,10 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number];
 export type LinkedInSearch = { state?: "drafted" | "sent" | "skipped"; q?: string; hot?: boolean; email?: "none" | "has"; fit?: number; country?: string; sort?: "fit" | "newest" | "company"; dir?: "asc" | "desc" };
 export type LeadsSearch = { q?: string; status?: string; hold?: string; page?: number; view?: string; bucket?: string; sort?: string; dir?: "asc" | "desc"; source?: string; country?: string; fit?: number; plan?: string; roles?: true; outcome?: string };
 
+export type JobsSearch = { closeness?: "close" | "related"; q?: string };
+
 const root = createRootRoute({
-  notFoundComponent: () => (
-    <div className="card mx-auto mt-10 max-w-lg p-8 text-center">
-      <div className="text-heading font-semibold text-ink">This page does not exist</div>
-      <p className="mt-1 text-body text-muted">The address may be old or mistyped. Use the menu, or press ⌘K to find what you need.</p>
-    </div>
-  ),
+  notFoundComponent: NotFound,
   component: () => (
     <Shell>
       <Outlet />
@@ -63,6 +61,16 @@ const linkedin = createRoute({
     dir: s.dir === "asc" || s.dir === "desc" ? s.dir : undefined,
   }),
 });
+// A job seeker's open roles across every company found. A seller is shown "not found".
+const jobs = createRoute({
+  getParentRoute: () => root,
+  path: "/jobs",
+  component: lazy(() => import("./pages/Jobs"), "JobsPage"),
+  validateSearch: (s: Record<string, unknown>): JobsSearch => ({
+    closeness: s.closeness === "close" || s.closeness === "related" ? s.closeness : undefined,
+    q: text(s.q),
+  }),
+});
 const review = createRoute({
   getParentRoute: () => root,
   path: "/review",
@@ -105,6 +113,7 @@ const routeTree = root.addChildren([
   lead,
   journey,
   linkedin,
+  jobs,
   page("/triage", lazy(() => import("./pages/Triage"), "TriagePage")),
   page("/targets", lazy(() => import("./pages/Targets"), "TargetsPage")),
   page("/runs", lazy(() => import("./pages/Runs"), "RunsPage")),

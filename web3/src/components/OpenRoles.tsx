@@ -28,7 +28,8 @@ export function RoleLink({ title, url }: { title: string; url: string }) {
   );
 }
 
-function about(role: Role): string {
+/** Where, how and when: "Berlin · On site · 28 Nov". */
+export function about(role: Pick<Role, "place" | "remote" | "published">): string {
   const remote = role.remote === "yes" ? (/remote/i.test(role.place) ? "" : "Remote") : role.remote === "no" ? "On site" : "";
   return [role.place, remote, role.published && shortDay(role.published)].filter(Boolean).join(" · ");
 }

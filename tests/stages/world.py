@@ -95,6 +95,12 @@ class FakeJobBoard:
 
     def __init__(self) -> None:
         self.calls: list[BoardRef] = []
+        self.links: list[PageLink] = []
+        self.pages_asked: list[str] = []
+
+    def careers_links(self, url: str) -> list[PageLink]:
+        self.pages_asked.append(url)
+        return list(self.links)
 
     def postings(self, board: BoardRef) -> list[JobPosting]:
         self.calls.append(board)

@@ -400,6 +400,29 @@ class CompanyRowOut(CompanyOut):
     outcome: OutcomeOut | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
+class OpenRoleItemOut(Out):
+    company_id: str
+    company_name: str
+    domain: str
+    title: str
+    place: str
+    remote: Literal["yes", "no", "unknown"]
+    team: str
+    published: str
+    url: str
+    source: Literal["board", "page"]
+    closeness: Literal["close", "related"]
+
+
+class OpenRolesListOut(Out):
+    items: list[OpenRoleItemOut]
+    total: int
+    close: int
+    related: int
+    companies: int
+    read_at: str | None = None
+
+
 class CompanyPage(Out):
     items: list[CompanyRowOut]
     total: int

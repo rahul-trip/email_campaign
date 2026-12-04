@@ -13,6 +13,7 @@ from outbound.domain.job_roles import (
     build_roles,
     matches,
     page_roles,
+    posting_link,
     role_issues,
     roles_evidence,
     roles_for_note,
@@ -308,3 +309,104 @@ def test_with_no_matching_role_any_open_role_named_is_flagged_and_unread_roles_c
 ):
     assert role_issues("I saw your open Backend Engineer role.", [])
     assert role_issues("I saw your open Backend Engineer role.", None) == []
+
+
+# ------------------------------------------------------------------ a role's own posting link
+
+SITE = "northwind.io"
+LINKS = [
+    ("Home", "https://northwind.io/"),
+    ("Careers", "https://northwind.io/careers"),
+    ("All jobs", "https://northwind.io/jobs"),
+]
+
+
+def test_a_link_whose_words_are_the_title_is_the_roles_own_page() -> None:
+    links = [*LINKS, ("Backend Engineer", "https://northwind.io/jobs/x7f3")]
+    assert posting_link("Backend Engineer", "", links, SITE) == ("https://northwind.io/jobs/x7f3")
+
+
+def test_a_link_with_a_place_after_the_title_counts() -> None:
+    links = [*LINKS, ("Backend Engineer, Lisbon", "https://northwind.io/jobs/x7f3")]
+    assert posting_link("Backend Engineer", "Lisbon", links, SITE).endswith("/x7f3")
+
+
+def test_a_link_that_only_says_view_job_is_found_by_the_words_in_its_path() -> None:
+    links = [
+        ("View Job", "https://northwind.io/jobs/gtm-engineer"),
+        ("View Job", "https://northwind.io/jobs/office-manager"),
+    ]
+    assert posting_link("GTM Engineer", "Remote", links, SITE) == (
+        "https://northwind.io/jobs/gtm-engineer"
+    )
+
+
+def test_several_country_variants_are_told_apart_by_the_place() -> None:
+    links = [
+        ("Sales Engineer, France", "https://northwind.io/jobs/sales-engineer-france"),
+        ("Sales Engineer, Spain", "https://northwind.io/jobs/sales-engineer-spain"),
+    ]
+    assert posting_link("Sales Engineer", "Spain", links, SITE).endswith("-spain")
+    assert posting_link("Sales Engineer", "France", links, SITE).endswith("-france")
+
+
+def test_several_look_alike_links_and_no_telling_place_give_nothing() -> None:
+    links = [
+        ("Sales Engineer, France", "https://northwind.io/jobs/sales-engineer-france"),
+        ("Sales Engineer, Spain", "https://northwind.io/jobs/sales-engineer-spain"),
+    ]
+    assert posting_link("Sales Engineer", "", links, SITE) == ""
+    assert posting_link("Sales Engineer", "Italy", links, SITE) == ""
+
+
+def test_a_link_on_another_site_is_refused() -> None:
+    links = [("Backend Engineer", "https://elsewhere.io/jobs/backend-engineer")]
+    assert posting_link("Backend Engineer", "", links, SITE) == ""
+
+
+def test_listing_pages_are_never_the_roles_page() -> None:
+    links = [
+        ("Backend Engineer", "https://northwind.io/jobs"),
+        ("Backend Engineer", "https://northwind.io/careers/"),
+        ("Backend Engineer", "https://northwind.io/"),
+    ]
+    assert posting_link("Backend Engineer", "", links, SITE) == ""
+
+
+def test_a_plain_http_link_is_refused() -> None:
+    links = [("Backend Engineer", "http://northwind.io/jobs/backend-engineer")]
+    assert posting_link("Backend Engineer", "", links, SITE) == ""
+
+
+def test_a_www_address_of_the_companys_site_is_accepted() -> None:
+    links = [("Backend Engineer", "https://www.northwind.io/jobs/backend-engineer")]
+    assert posting_link("Backend Engineer", "", links, SITE) == (
+        "https://www.northwind.io/jobs/backend-engineer"
+    )
+
+
+def test_a_title_with_no_words_or_no_links_gives_nothing() -> None:
+    assert posting_link("", "", LINKS, SITE) == ""
+    assert posting_link("Backend Engineer", "", [], SITE) == ""
+
+
+def test_the_page_stays_the_link_when_no_link_matches() -> None:
+    [role] = page_roles(
+        [{"title": "Backend Engineer"}],
+        PAGES,
+        BACKEND,
+        "acmegrid.io",
+        links=[("Pricing", "https://acmegrid.io/pricing")],
+    )
+    assert role["url"] == "https://acmegrid.io/careers"
+
+
+def test_the_roles_own_link_is_used_when_the_page_has_one() -> None:
+    [role] = page_roles(
+        [{"title": "Backend Engineer"}],
+        PAGES,
+        BACKEND,
+        "acmegrid.io",
+        links=[("Backend Engineer", "https://acmegrid.io/careers/backend-engineer-4")],
+    )
+    assert role["url"] == "https://acmegrid.io/careers/backend-engineer-4"

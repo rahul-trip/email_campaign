@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 
@@ -26,15 +27,31 @@ _MAX_EXTRACT_URLS = 20  # per extract request
 _LIMIT_STATUSES = {432, 433}
 _IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 _ANY_LINK = re.compile(r"\[([^\]]+)\]\([^)\s]*(?:\s+\"[^\"]*\")?\)")  # relative ones too
-_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)(?:\s+\"[^\"]*\")?\)")
+_LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+_NOT_PAGES = ("#", "mailto:", "tel:", "javascript:", "data:")
 
 
-def _with_links(markdown: str) -> tuple[str, tuple[PageLink, ...]]:
+def _address(target: str, base: str) -> str:
+    """An absolute http(s) address for a link, a relative one resolved against the page it
+    is on (a job's own page is often ``../jobs/backend-engineer``); else an empty string."""
+    if target.lower().startswith(_NOT_PAGES):
+        return ""
+    url = urljoin(base, target) if base else target
+    try:
+        scheme = urlsplit(url).scheme
+    except ValueError:
+        return ""
+    return url if scheme in {"http", "https"} else ""
+
+
+def _with_links(markdown: str, base: str = "") -> tuple[str, tuple[PageLink, ...]]:
     """A markdown page as plain words plus the links it holds: images dropped, each
-    ``[words](address)`` kept as its words, and the pairs listed once each."""
+    ``[words](address)`` kept as its words, and the pairs listed once each. Relative links are
+    resolved against ``base``, the page's own address; without it they are left out."""
     found: dict[tuple[str, str], None] = {}
     for match in _LINK.finditer(_IMAGE.sub("", markdown)):
-        found[(" ".join(match.group(1).split()), match.group(2))] = None
+        if url := _address(match.group(2), base):
+            found[(" ".join(match.group(1).split()), url)] = None
     text = _ANY_LINK.sub(lambda m: m.group(1), _IMAGE.sub("", markdown))
     return text, tuple(PageLink(text=words, url=url) for words, url in found)
 
@@ -100,7 +117,7 @@ class TavilySearch:
                 if not item.get("url") or not content:
                     continue
                 if links:
-                    text, found = _with_links(content)
+                    text, found = _with_links(content, item["url"])
                     pages.append(PageText(url=item["url"], text=text, links=found))
                 else:
                     pages.append(PageText(url=item["url"], text=content))
