@@ -4293,6 +4293,8 @@ export interface components {
         CandidateSourceKind: "resume" | "website" | "linkedin" | "github" | "document";
         /** CandidateSourceOut */
         CandidateSourceOut: {
+            /** About */
+            about?: string | null;
             /** Characters */
             characters: number;
             /** Counted */
@@ -7209,6 +7211,11 @@ export interface components {
          * @description What code read from a résumé at a glance (no model); any part may be empty.
          */
         ResumeGlanceOut: {
+            /**
+             * Employer
+             * @default
+             */
+            employer?: string;
             /**
              * Name
              * @default

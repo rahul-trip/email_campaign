@@ -306,7 +306,13 @@ class SetupDrafts:
         if years is not None:
             fields["years"] = years
         _without_guesses(fields, "\n".join(text for _, text in material))
-        findings = build_findings(reply.candidates, origins, accept=_accept)
+        # The drafted headline leads where sources also give a job title: the person picks.
+        findings = build_findings(
+            reply.candidates,
+            origins,
+            accept=_accept,
+            prefer={"signature_title": fields.get("signature_title")},
+        )
         used = sorted(s.kind.value for s in usable)
         with self._uow(self._workspace_id) as uow:
             uow.events.append(

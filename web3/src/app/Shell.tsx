@@ -20,7 +20,7 @@ import { Menu } from "../ui/overlay";
 import { Ring } from "../ui/viz";
 import { TourProvider, useTour } from "../tour/Tour";
 import { useSetup } from "../lib/setup";
-import { seekerProgress, sentToSetup } from "../lib/seeker";
+import { seekerProgress, sentToSetup, setupComesFirst } from "../lib/seeker";
 import { NotificationBell } from "./Bell";
 import { CampaignGate } from "./CampaignGate";
 import { CommandPalette, useCommandPalette } from "./Palette";
@@ -113,9 +113,9 @@ function Frame({ children }: { children: ReactNode }) {
 
   const badge = { review: counts.review, attention: counts.attention, linkedin: counts.linkedin };
   const navigate = useNavigate();
-  // A new job seeker (nothing set up) who opens Today is taken to setup, once per visit: "Later" brings them back to stay.
+  // A job seeker with About you or Your profile still open (and no job search yet) who opens Today is taken to setup at that step, once per visit: "Later" brings them back to stay.
   const setupItems = useSetup().data?.items;
-  const fresh = Boolean(current.workspace.kind === "job_seeker" && current.workspace.role === "admin" && !viewing && setupItems && ![2, 3, 4].some(seekerProgress(setupItems).done));
+  const fresh = Boolean(current.workspace.kind === "job_seeker" && current.workspace.role === "admin" && !viewing && setupItems && setupComesFirst(seekerProgress(setupItems)));
   const home = /^\/w\/[^/]+\/?$/.test(pathname) || pathname === "/";
   useEffect(() => {
     if (fresh && home && !sentToSetup(current.workspace.id)) void navigate({ to: "/onboarding", replace: true });

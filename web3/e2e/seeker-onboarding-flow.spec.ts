@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { emailedToken, expect, test, unique } from "./helpers";
-import { finishSetup, inWorkspace, resumePdf, seekerWorkspace, staffLogin, type Seeker } from "./seeker-helpers";
+import { fillFromFound, finishSetup, inWorkspace, READABILITY, resumePdf, seekerWorkspace, staffLogin, type Seeker } from "./seeker-helpers";
 
 // A new job seeker's setup, walked as a person walks it, and the rough edges found in production
 // (2026-12-04) each held by a test: the header that let content show through, the long wait with a
@@ -83,8 +83,10 @@ test("a new job seeker walks setup from the invitation to Today, every step asse
   await jo.getByRole("button", { name: "Add Website" }).click();
   await expect(count).toContainText("2 of 4 added");
   await jo.getByRole("button", { name: "Draft my profile" }).click();
+  await fillFromFound(jo);
 
-  // 3. Your profile: the keyboard is on the step's name; the step says it is not done until saved.
+  // 3. What we found came first (the draft's facts with their sources), then Your profile: the
+  // keyboard is on the step's name; the step says it is not done until saved.
   await expect(jo).toHaveURL(/step=3/);
   await expect(jo.getByRole("heading", { name: "Your profile", level: 1 })).toBeFocused();
   await expect(jo.getByRole("heading", { name: "Check: You" })).toBeVisible();
@@ -190,6 +192,7 @@ test("Save and continue says what it does while it waits, cannot be pressed twic
   await addSources(page, seeker);
   await page.goto(inWorkspace(seeker, "/onboarding"));
   await page.getByRole("button", { name: "Draft my profile" }).click();
+  await fillFromFound(page);
   await confirmProfile(page);
   const sent: string[] = [];
   page.on("request", (r) => {
@@ -226,6 +229,7 @@ test("Back keeps what was typed on What you want, and so does a reload", async (
   await addSources(page, seeker);
   await page.goto(inWorkspace(seeker, "/onboarding"));
   await page.getByRole("button", { name: "Draft my profile" }).click();
+  await fillFromFound(page);
   await confirmProfile(page);
   const roles = page.getByLabel("Roles you want");
   await roles.fill("Robotics Engineer");
@@ -257,11 +261,16 @@ test("a reload while the profile is drafted opens the same step with the draft, 
   });
   await page.goto(inWorkspace(seeker, "/onboarding"));
   await page.getByRole("button", { name: "Draft my profile" }).click();
-  await expect(page.getByText("Drafting your profile")).toBeVisible();
+  // The wait is spent on What we found, which says what is happening and that a reload is safe.
+  await expect(page).toHaveURL(/step=found/);
+  await expect(page.getByTestId("found-drafting")).toContainText("Drafting your profile");
+  await expect(page.getByTestId("found-drafting")).toContainText("You can stay here or reload the page");
   await page.waitForTimeout(1000);
   await page.reload();
-  await expect(page).toHaveURL(/step=3/);
-  await expect(page.getByLabel("Headline")).toHaveValue("Backend engineer", { timeout: 20_000 });
+  await expect(page).toHaveURL(/step=found/);
+  await expect(page.getByTestId("found")).toBeVisible({ timeout: 20_000 });
+  await fillFromFound(page);
+  await expect(page.getByLabel("Headline")).toHaveValue("Backend engineer");
   expect(posts).toHaveLength(1);
 });
 
@@ -272,6 +281,7 @@ test("profile left open: setup goes forward from What you want, and the step lis
   await addSources(page, seeker);
   await page.goto(inWorkspace(seeker, "/onboarding"));
   await page.getByRole("button", { name: "Draft my profile" }).click();
+  await fillFromFound(page);
   await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
   // Straight to What you want, without confirming.
   await stepButton(page, /What you want/).click();
@@ -312,7 +322,7 @@ for (const size of [
     const seeker = await seekerWorkspace(page, `cols${size.width}`);
     await finishSetup(page, seeker);
     const boxes: string[] = [];
-    for (const step of [2, 3, 4, 5, 6]) {
+    for (const step of [2, "found", 3, 4, 5, 6]) {
       await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=${step}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForTimeout(400); // the step's rise animation
@@ -393,6 +403,7 @@ test("your own chat assistant: the prompt is copied, its JSON fills the form, a 
   await addSources(page, seeker);
   await page.goto(inWorkspace(seeker, "/onboarding"));
   await page.getByRole("button", { name: "Draft my profile" }).click();
+  await fillFromFound(page);
   await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
   const box = page.getByTestId("own-assistant");
   await box.getByText("Use your own chat assistant").click();
@@ -508,55 +519,6 @@ test("the step list says which steps are needed, which are optional, and which o
   const roles = page.getByText("Roles you want", { exact: true }).locator("xpath=../..");
   await expect(roles).toContainText("Required");
 });
-
-/** Every visible text on the page: its size, and its contrast with the colour really behind it (WCAG). */
-const READABILITY = () => {
-  const parse = (c: string) => {
-    const m = c.match(/rgba?\(([^)]+)\)/);
-    const p = m ? m[1]!.split(/[ ,/]+/).filter(Boolean).map(Number) : [0, 0, 0, 1];
-    return [p[0]!, p[1]!, p[2]!, p[3] === undefined ? 1 : p[3]];
-  };
-  const over = (t: number[], u: number[]) => [0, 1, 2].map((i) => t[i]! * t[3]! + u[i]! * (1 - t[3]!)).concat(1);
-  const lum = (c: number[]) => {
-    const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-    return 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!);
-  };
-  const back = (el: Element) => {
-    const layers: number[][] = [];
-    for (let n: Element | null = el; n; n = n.parentElement) {
-      const c = parse(getComputedStyle(n).backgroundColor);
-      if (c[3]! > 0) {
-        layers.push(c);
-        if (c[3]! >= 1) break;
-      }
-    }
-    let base = layers.length && layers[layers.length - 1]![3]! >= 1 ? layers.pop()! : parse(getComputedStyle(document.body).backgroundColor);
-    for (let i = layers.length - 1; i >= 0; i--) base = over(layers[i]!, base);
-    return base;
-  };
-  const found: string[] = [];
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-    const el = t.parentElement;
-    const text = (t.textContent ?? "").trim();
-    if (!el || !text || el.closest("[aria-hidden=true],.sr-only,[disabled],[aria-disabled=true],script,style")) continue;
-    const r = el.getBoundingClientRect();
-    const s = getComputedStyle(el);
-    if (r.width < 1 || r.height < 1 || s.visibility === "hidden") continue;
-    const size = parseFloat(s.fontSize);
-    if (size < 13) found.push(`${size}px: ${text.slice(0, 40)}`);
-    let opacity = 1;
-    for (let n: Element | null = el; n; n = n.parentElement) opacity *= Number(getComputedStyle(n).opacity);
-    const bg = back(el);
-    const fg = parse(s.color);
-    const shown = over([fg[0]!, fg[1]!, fg[2]!, fg[3]! * opacity], bg);
-    const [x, y] = [lum(shown), lum(bg)].sort((m, n) => n - m);
-    const ratio = (x! + 0.05) / (y! + 0.05);
-    const large = size >= 24 || (Number(s.fontWeight) >= 700 && size >= 18.66);
-    if (ratio < (large ? 3 : 4.5)) found.push(`contrast ${ratio.toFixed(2)}: ${text.slice(0, 40)}`);
-  }
-  return found;
-};
 
 for (const theme of ["dark", "light"] as const) {
   test(`every setup step in ${theme} mode: no text under 13px, and every text passes contrast`, async ({ page }) => {

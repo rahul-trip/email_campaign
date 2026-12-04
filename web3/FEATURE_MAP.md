@@ -107,6 +107,8 @@ Same pages and paths, other words (`src/lib/words.ts`). Only in a job-seeker wor
 | Feature | API | web3 home |
 |---|---|---|
 | Sources: résumé, websites, GitHub accounts, LinkedIn, other documents | `candidate/sources*` | Onboarding → About you · Settings → Your profile |
+| Half-done setup: Today sends to the open step; the gate shows "Continue setup: Your profile", not What you want's form | `setup` | `app/Shell.tsx` · `pages/onboarding/seeker/SeekerGate.tsx` (`lib/seeker.ts::setupComesFirst`) |
+| What we found: every fact with its sources; pick, add, leave out; fills Your profile, saves nothing | `setup/findings`, `setup/findings/fill` | Onboarding → What we found (`?step=found`, `pages/onboarding/seeker/Found.tsx`) · source chips on Onboarding → Your profile |
 | Profile in four parts, confirmed | `settings/sender-profile`, `setup/profile-draft` | Onboarding → Your profile · Settings |
 | Job search | `settings/campaigns` | Onboarding → What you want · Job search |
 | Search answers kept with the profile (roles, notice, overlap, where), no tick | `settings/seeker-preferences` | Onboarding → What you want |

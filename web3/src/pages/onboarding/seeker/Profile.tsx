@@ -22,6 +22,7 @@ import { roleGroups } from "./want";
 type Text = "name" | "signature_title" | "years" | "narrative" | "case_studies" | "location" | "geographic_focus" | "notice_period" | "overlap_hours" | "outreach_goal" | "industry" | "mission" | "value_propositions" | "greeting" | "postal_address";
 type Tags = "technologies" | "roles_sought" | "target_verticals" | "style_examples";
 type Form = Record<Text, string> & Record<Tags, string[]>;
+export type ProfileKey = keyof Form;
 
 const EMPTY: Form = {
   name: "", signature_title: "", years: "", narrative: "", case_studies: "", location: "", geographic_focus: "", notice_period: "", overlap_hours: "", outreach_goal: "", industry: "", mission: "", value_propositions: "", greeting: "", postal_address: "",
@@ -221,6 +222,7 @@ export function useSeekerProfile() {
     },
     onSuccess: (found) => {
       queryClient.removeQueries({ queryKey: ["profile-draft"] }); // the one kept on the server is this one now
+      queryClient.removeQueries({ queryKey: ["findings"] }); // what we found belongs to the draft before
       if (found.drafted) apply(found.fields);
     },
     onSettled: () => drafting.clear(key),
@@ -303,6 +305,32 @@ export function useSeekerProfile() {
     setIsTrue(false);
     setErrors({});
   };
+  /**
+   * Fill the form from What we found. A field the person has not changed since the last draft or
+   * fill takes the new value; one of the facts found (`found`) is also emptied when the fact was
+   * left out there. A field the person edited is kept, unless it is in `changed`: its value on
+   * What we found is another one now, so the newer choice wins. Nothing is saved or ticked.
+   */
+  const fillFound = (fields: Record<string, unknown>, found: readonly (keyof Form)[], changed: readonly (keyof Form)[]) => {
+    const next = toForm(fields);
+    if (!next.name) next.name = base.name; // never without a name: the one the workspace was made with
+    const before = drafted.current;
+    setForm(
+      (old) =>
+        Object.fromEntries(
+          KEYS.map((key) => {
+            const untouched = blank(old[key]) || same(old[key], before[key]);
+            const take = changed.includes(key) || (untouched && (found.includes(key) || !blank(next[key])));
+            return [key, take ? next[key] : old[key]];
+          }),
+        ) as Form,
+    );
+    drafted.current = next;
+    setDraftSig(sigNow.current ?? "");
+    setIsTrue(false);
+    setErrors({});
+    return next;
+  };
   /** `keys`: only the fields on screen are checked (setup shows two parts). */
   const check = (keys?: (keyof Form)[]): boolean => {
     const found: Errors = {};
@@ -322,7 +350,9 @@ export function useSeekerProfile() {
   const setupParts = parts.filter((part) => SETUP.has(part.id));
   // Until the kept draft is known, the form would show example text where the draft will be.
   const waitingForDraft = askServer && (serverDraft.isPending || (serverDraft.data === null && interrupted && asked.current < 15));
-  return { query, loaded, waitingForDraft, parts, setupParts, hasDraft, changed: !same(form, base), confirmedAt: saved?.reviewed_at as string | undefined, form, set, isTrue, setIsTrue: (v: boolean) => { setIsTrue(v); setErrors((old) => ({ ...old, true: undefined })); }, errors, check, draft, save, notFound, fillFrom }; // prettier-ignore
+  // A draft is being made: started here, or cut off by a reload and still running on the server.
+  const beingDrafted = draft.isPending || (interrupted && (!loaded || waitingForDraft));
+  return { query, loaded, waitingForDraft, drafting: beingDrafted, fillFound, asForm: toForm, parts, setupParts, hasDraft, changed: !same(form, base), confirmedAt: saved?.reviewed_at as string | undefined, form, set, isTrue, setIsTrue: (v: boolean) => { setIsTrue(v); setErrors((old) => ({ ...old, true: undefined })); }, errors, check, draft, save, notFound, fillFrom }; // prettier-ignore
 }
 export type SeekerProfileState = ReturnType<typeof useSeekerProfile>;
 
@@ -353,34 +383,34 @@ export const OVERLAP_HINT = "Hours your working day overlaps a team's, e.g. 4 ho
 type TextOptions = { hint?: string; rows?: number; max: number; placeholder?: string; wide?: boolean; numeric?: boolean; autoComplete?: string };
 const TEXT: Partial<Record<Text, TextOptions>> = {
   name: { max: 200, autoComplete: "name" },
-  signature_title: { max: 200, placeholder: "Senior Backend Engineer" },
+  signature_title: { max: 200, placeholder: "e.g. Backend engineer who builds data pipelines" },
   years: { max: 2, numeric: true },
-  location: { max: 200, placeholder: "Pune, India" },
+  location: { max: 200, placeholder: "City, country" },
   postal_address: { max: 500, wide: true, hint: "Country rules are on, and some countries' footers print it." },
   narrative: { max: 8000, rows: 4, wide: true },
   case_studies: { max: 6000, rows: 4, wide: true, hint: "One per line. Only what you can show." },
-  geographic_focus: { max: 500, placeholder: "Remote, or Bengaluru", wide: true },
-  notice_period: { max: 200, placeholder: "30 days" },
-  overlap_hours: { max: 200, placeholder: "4 hours with Europe", hint: OVERLAP_HINT },
-  outreach_goal: { max: 500, rows: 1, placeholder: "A short call with the engineering team", wide: true, hint: "The note ends by asking for this." },
-  industry: { max: 200, rows: 1, placeholder: "Payments infrastructure", wide: true },
+  geographic_focus: { max: 500, placeholder: "Remote, or a city", wide: true },
+  notice_period: { max: 200, placeholder: "e.g. 30 days" },
+  overlap_hours: { max: 200, placeholder: "e.g. 4 hours with Europe", hint: OVERLAP_HINT },
+  outreach_goal: { max: 500, rows: 1, placeholder: "e.g. a short call with the engineering team", wide: true, hint: "The note ends by asking for this." },
+  industry: { max: 200, rows: 1, placeholder: "e.g. payments infrastructure", wide: true },
   mission: { max: 1000, rows: 1, wide: true },
   value_propositions: { max: 6000, rows: 3, wide: true, hint: "One per line." },
 };
 const TAG: Partial<Record<Tags, { max: number; placeholder?: string }>> = {
-  technologies: { max: 30, placeholder: "Go, PostgreSQL" },
-  roles_sought: { max: 10, placeholder: "Backend Engineer" },
+  technologies: { max: 30, placeholder: "e.g. Go, PostgreSQL" },
+  roles_sought: { max: 10, placeholder: "e.g. Backend Engineer" },
   target_verticals: { max: 30 },
 };
 
 /** As tall as its text, so nothing the person confirms is hidden inside a box. */
 const rowsFor = (text: string, least: number) => Math.max(least, text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 90)), 0));
 
-function Fields({ p, keys }: { p: SeekerProfileState; keys: (keyof Form)[] }) {
+function Fields({ p, keys, chip }: { p: SeekerProfileState; keys: (keyof Form)[]; chip?: (key: keyof Form) => ReactNode }) {
   return (
     <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
       {keys.map((key) => {
-        const badge = !YOURS.has(key) && p.notFound(key) ? <NotFound /> : undefined;
+        const badge = !YOURS.has(key) && p.notFound(key) ? <NotFound /> : chip?.(key);
         const tag = TAG[key as Tags];
         if (key === "roles_sought")
           return (
@@ -433,7 +463,7 @@ function Confirm({ p, read, of }: { p: SeekerProfileState; read: number; of: num
 const wrongPart = (p: SeekerProfileState, parts = p.parts) => parts.findIndex((part) => part.keys.some((key) => p.errors[key as keyof Errors]));
 
 /** Setup: the two parts one at a time, then the confirmation. */
-export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfileState; saveLabel: string; onSaved?: () => void; footer?: ReactNode }) {
+export function ProfileForm({ p, saveLabel, onSaved, footer, chip }: { p: SeekerProfileState; saveLabel: string; onSaved?: () => void; footer?: ReactNode; /** Beside a field's label: where its value came from. */ chip?: (key: ProfileKey) => ReactNode }) {
   const parts = p.setupParts;
   const [at, setAt] = useState(0);
   const [shown, setShown] = useState<Set<number>>(new Set([0]));
@@ -495,7 +525,7 @@ export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfil
         </span>
       </div>
       <div key={part.id} className="p-4">
-        <Fields p={p} keys={part.keys} />
+        <Fields p={p} keys={part.keys} chip={chip} />
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3">
         {at > 0 ? (
@@ -646,10 +676,19 @@ function Voice({ p }: { p: SeekerProfileState }) {
 }
 
 /** Drafting: the button for it, that it runs, or why it did not work. `ready` is whether two sources count. */
-export function DraftNote({ p, ready }: { p: SeekerProfileState; ready: boolean }) {
+export function DraftNote({ p, ready, onDraft }: { p: SeekerProfileState; ready: boolean; /** After a draft is started (setup: What we found opens). */ onDraft?: () => void }) {
   const why = whyNot(p);
   const button = (label: string) => (
-    <Button variant="secondary" size="sm" busy={p.draft.isPending} disabled={!ready} onClick={() => p.draft.mutate()}>
+    <Button
+      variant="secondary"
+      size="sm"
+      busy={p.draft.isPending}
+      disabled={!ready}
+      onClick={() => {
+        p.draft.mutate();
+        onDraft?.();
+      }}
+    >
       <Sparkles className="size-4" aria-hidden /> {label}
     </Button>
   );

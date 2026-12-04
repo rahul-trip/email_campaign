@@ -1126,6 +1126,17 @@
       },
       "CandidateSourceOut": {
         "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About"
+          },
           "characters": {
             "title": "Characters",
             "type": "integer"
@@ -9926,6 +9937,11 @@
       "ResumeGlanceOut": {
         "description": "What code read from a r\u00e9sum\u00e9 at a glance (no model); any part may be empty.",
         "properties": {
+          "employer": {
+            "default": "",
+            "title": "Employer",
+            "type": "string"
+          },
           "name": {
             "default": "",
             "title": "Name",

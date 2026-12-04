@@ -92,3 +92,60 @@ export function resumePdf(lines: string[], links: string[]): Buffer {
   out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(out);
 }
+
+/** On What we found, with nothing chosen: "Fill my profile" opens Your profile with the values. */
+export async function fillFromFound(page: Page) {
+  await expect(page.getByRole("heading", { name: "What we found", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Fill my profile" }).click();
+  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+}
+
+/** Every visible text on the page: its size, and its contrast with the colour really behind it (WCAG). */
+export const READABILITY = () => {
+  const parse = (c: string) => {
+    const m = c.match(/rgba?\(([^)]+)\)/);
+    const p = m ? m[1]!.split(/[ ,/]+/).filter(Boolean).map(Number) : [0, 0, 0, 1];
+    return [p[0]!, p[1]!, p[2]!, p[3] === undefined ? 1 : p[3]];
+  };
+  const over = (t: number[], u: number[]) => [0, 1, 2].map((i) => t[i]! * t[3]! + u[i]! * (1 - t[3]!)).concat(1);
+  const lum = (c: number[]) => {
+    const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!);
+  };
+  const back = (el: Element) => {
+    const layers: number[][] = [];
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      const c = parse(getComputedStyle(n).backgroundColor);
+      if (c[3]! > 0) {
+        layers.push(c);
+        if (c[3]! >= 1) break;
+      }
+    }
+    let base = layers.length && layers[layers.length - 1]![3]! >= 1 ? layers.pop()! : parse(getComputedStyle(document.body).backgroundColor);
+    for (let i = layers.length - 1; i >= 0; i--) base = over(layers[i]!, base);
+    return base;
+  };
+  const found: string[] = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+    const el = t.parentElement;
+    const text = (t.textContent ?? "").trim();
+    if (!el || !text || el.closest("[aria-hidden=true],.sr-only,[disabled],[aria-disabled=true],script,style")) continue;
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    if (r.width < 1 || r.height < 1 || s.visibility === "hidden") continue;
+    const size = parseFloat(s.fontSize);
+    if (size < 13) found.push(`${size}px: ${text.slice(0, 40)}`);
+    let opacity = 1;
+    for (let n: Element | null = el; n; n = n.parentElement) opacity *= Number(getComputedStyle(n).opacity);
+    const bg = back(el);
+    const fg = parse(s.color);
+    const shown = over([fg[0]!, fg[1]!, fg[2]!, fg[3]! * opacity], bg);
+    const [x, y] = [lum(shown), lum(bg)].sort((m, n) => n - m);
+    const ratio = (x! + 0.05) / (y! + 0.05);
+    const large = size >= 24 || (Number(s.fontWeight) >= 700 && size >= 18.66);
+    if (ratio < (large ? 3 : 4.5)) found.push(`contrast ${ratio.toFixed(2)}: ${text.slice(0, 40)}`);
+  }
+  return found;
+};
+
