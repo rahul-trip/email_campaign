@@ -126,7 +126,7 @@ export function FindPeopleDialog({ targets, onClose, onDone }: { targets: FindTa
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggle(role)}
-                    className={cx("press h-8 rounded-full border px-3 text-small font-medium", on ? "border-primary bg-primary-soft text-primary" : "border-line-strong text-ink-2 hover:bg-surface-2")}
+                    className={cx("press h-8 rounded-full border px-3 text-small font-medium", on ? "border-primary bg-primary-soft text-primary-on-soft" : "border-line-strong text-ink-2 hover:bg-surface-2")}
                   >
                     {role}
                   </button>

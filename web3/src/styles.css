@@ -33,12 +33,18 @@
   --text-primary: var(--ink);
   --text-muted: var(--muted);
 
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --primary-ink: #ffffff;
-  --primary-soft: rgb(79 70 229 / 0.08);
-  --primary-line: rgb(79 70 229 / 0.24);
-  --violet: #7c3aed;
+  /* Aubergine, the one accent: primary actions, focus, the selected thing. Never a status colour
+     (docs/design.md "Choosing colours"); scripts/check-tokens.mjs checks it. */
+  --primary: #4e1e61;
+  --primary-hover: #421653;
+  --primary-ink: #fbf9f4;
+  --primary-soft: rgb(78 30 97 / 0.08);
+  --primary-line: rgb(78 30 97 / 0.3);
+  /* Text on the --primary-soft tint (a selected nav item, a picked filter, a primary chip). The
+     accent in light; ink in dark, where the accent on its own tint is only 4.4:1. */
+  --primary-on-soft: var(--primary);
+  /* The logo's arrow only (src/ui/Logo.tsx). Not a utility, never an accent; the owner decides
+     whether the mark moves to the aubergine palette. */
   --teal: #0d9488;
   /* The admin console's staff banner: the same deep purple in both themes, white text on it. */
   --staff: #5b21b6;
@@ -47,7 +53,7 @@
   --good: #047857;
   --good-dot: #10b981;
   --good-soft: #ecfdf5;
-  --attention: #b45309;
+  --attention: #a16207;
   --attention-dot: #f59e0b;
   --attention-soft: #fffbeb;
   --error: #be123c;
@@ -56,40 +62,43 @@
   --working: #0369a1;
   --working-dot: #0ea5e9;
   --working-soft: #f0f9ff;
-  --stopped: #475569;
-  --stopped-dot: #94a3b8;
-  --stopped-soft: #f1f5f9;
+  --stopped: #57534e;
+  --stopped-dot: #a8a29e;
+  --stopped-soft: #f1eee8;
 
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.03), 0 1px 3px rgb(0 0 0 / 0.05);
-  --shadow-2: 0 6px 16px -4px rgb(24 24 27 / 0.08), 0 2px 4px -2px rgb(24 24 27 / 0.04);
-  --shadow-3: 0 24px 48px -12px rgb(24 24 27 / 0.18), 0 8px 16px -8px rgb(24 24 27 / 0.08);
+  --shadow-1: 0 1px 2px rgb(27 25 21 / 0.03), 0 1px 3px rgb(27 25 21 / 0.05);
+  --shadow-2: 0 6px 16px -4px rgb(27 25 21 / 0.08), 0 2px 4px -2px rgb(27 25 21 / 0.04);
+  --shadow-3: 0 24px 48px -12px rgb(27 25 21 / 0.18), 0 8px 16px -8px rgb(27 25 21 / 0.08);
   --glass: rgb(247 244 238 / 0.9);
-  --scrim: rgb(24 24 27 / 0.32);
-  --aurora-a: rgb(99 102 241 / 0.12);
-  --aurora-b: rgb(167 139 250 / 0.1);
-  --aurora-c: rgb(56 189 248 / 0.07);
+  --scrim: rgb(27 25 21 / 0.32);
+  /* The glow behind hero areas: the accent and ink, faint. */
+  --aurora-a: rgb(78 30 97 / 0.08);
+  --aurora-b: rgb(78 30 97 / 0.05);
+  --aurora-c: rgb(27 25 21 / 0.04);
 }
 
 @media (prefers-color-scheme: dark) {
+  /* Keep this block and :root[data-theme="dark"] the same; scripts/check-tokens.mjs checks it. */
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0f1117;
-    --bg-tint: #141726;
-    --surface: #171a23;
-    --surface-2: #1c202b;
-    --surface-3: #232836;
-    --line: rgb(255 255 255 / 0.07);
-    --line-strong: rgb(255 255 255 / 0.13);
-    --ink: #e9ebf0;
-    --ink-2: #c9ccd6;
-    --muted: #a0a6b4;
-    --faint: #8b92a3;
-    --primary: #818cf8;
-    --primary-hover: #a5b4fc;
-    --primary-ink: #0f1117;
-    --primary-soft: rgb(129 140 248 / 0.12);
-    --primary-line: rgb(129 140 248 / 0.32);
-    --violet: #a78bfa;
+    /* Warm graphite: the paper's hue at very low chroma, one step lighter per layer. */
+    --bg: #13110e;
+    --bg-tint: #171511;
+    --surface: #1c1a17;
+    --surface-2: #22201d;
+    --surface-3: #2a2825;
+    --line: rgb(255 250 240 / 0.07);
+    --line-strong: rgb(255 250 240 / 0.13);
+    --ink: #edebe7;
+    --ink-2: #d0cdca;
+    --muted: #a8a6a1;
+    --faint: #96938f;
+    --primary: #ab74c4;
+    --primary-hover: #b988d0;
+    --primary-ink: #13110e;
+    --primary-soft: rgb(171 116 196 / 0.1);
+    --primary-line: rgb(171 116 196 / 0.4);
+    --primary-on-soft: var(--ink);
     --teal: #2dd4bf;
     --good: #34d399;
     --good-dot: #34d399;
@@ -100,42 +109,43 @@
     --error: #fb7185;
     --error-dot: #fb7185;
     --error-soft: rgb(251 113 133 / 0.12);
-    --working: #38bdf8;
-    --working-dot: #38bdf8;
-    --working-soft: rgb(56 189 248 / 0.12);
-    --stopped: #a0a6b4;
-    --stopped-dot: #757c8c;
-    --stopped-soft: rgb(160 166 180 / 0.12);
-    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-2: 0 8px 20px -6px rgb(0 0 0 / 0.55);
-    --shadow-3: 0 28px 56px -12px rgb(0 0 0 / 0.7);
-    --glass: rgb(23 26 35 / 0.82);
-    --scrim: rgb(0 0 0 / 0.55);
-    --aurora-a: rgb(129 140 248 / 0.18);
-    --aurora-b: rgb(167 139 250 / 0.14);
-    --aurora-c: rgb(56 189 248 / 0.1);
+    --working: #7dd3fc;
+    --working-dot: #7dd3fc;
+    --working-soft: rgb(125 211 252 / 0.12);
+    --stopped: #a8a6a1;
+    --stopped-dot: #78756f;
+    --stopped-soft: rgb(168 166 161 / 0.12);
+    --shadow-1: 0 1px 2px rgb(6 5 3 / 0.4);
+    --shadow-2: 0 8px 20px -6px rgb(6 5 3 / 0.55);
+    --shadow-3: 0 28px 56px -12px rgb(6 5 3 / 0.7);
+    --glass: rgb(28 26 23 / 0.82);
+    --scrim: rgb(6 5 3 / 0.6);
+    --aurora-a: rgb(171 116 196 / 0.14);
+    --aurora-b: rgb(171 116 196 / 0.08);
+    --aurora-c: rgb(237 235 231 / 0.04);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0f1117;
-  --bg-tint: #141726;
-  --surface: #171a23;
-  --surface-2: #1c202b;
-  --surface-3: #232836;
-  --line: rgb(255 255 255 / 0.07);
-  --line-strong: rgb(255 255 255 / 0.13);
-  --ink: #e9ebf0;
-  --ink-2: #c9ccd6;
-  --muted: #a0a6b4;
-  --faint: #8b92a3;
-  --primary: #818cf8;
-  --primary-hover: #a5b4fc;
-  --primary-ink: #0f1117;
-  --primary-soft: rgb(129 140 248 / 0.12);
-  --primary-line: rgb(129 140 248 / 0.32);
-  --violet: #a78bfa;
+  /* Warm graphite: the paper's hue at very low chroma, one step lighter per layer. */
+  --bg: #13110e;
+  --bg-tint: #171511;
+  --surface: #1c1a17;
+  --surface-2: #22201d;
+  --surface-3: #2a2825;
+  --line: rgb(255 250 240 / 0.07);
+  --line-strong: rgb(255 250 240 / 0.13);
+  --ink: #edebe7;
+  --ink-2: #d0cdca;
+  --muted: #a8a6a1;
+  --faint: #96938f;
+  --primary: #ab74c4;
+  --primary-hover: #b988d0;
+  --primary-ink: #13110e;
+  --primary-soft: rgb(171 116 196 / 0.1);
+  --primary-line: rgb(171 116 196 / 0.4);
+  --primary-on-soft: var(--ink);
   --teal: #2dd4bf;
   --good: #34d399;
   --good-dot: #34d399;
@@ -146,20 +156,20 @@
   --error: #fb7185;
   --error-dot: #fb7185;
   --error-soft: rgb(251 113 133 / 0.12);
-  --working: #38bdf8;
-  --working-dot: #38bdf8;
-  --working-soft: rgb(56 189 248 / 0.12);
-  --stopped: #a0a6b4;
-  --stopped-dot: #757c8c;
-  --stopped-soft: rgb(160 166 180 / 0.12);
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-2: 0 8px 20px -6px rgb(0 0 0 / 0.55);
-  --shadow-3: 0 28px 56px -12px rgb(0 0 0 / 0.7);
-  --glass: rgb(23 26 35 / 0.82);
-  --scrim: rgb(0 0 0 / 0.55);
-  --aurora-a: rgb(129 140 248 / 0.18);
-  --aurora-b: rgb(167 139 250 / 0.14);
-  --aurora-c: rgb(56 189 248 / 0.1);
+  --working: #7dd3fc;
+  --working-dot: #7dd3fc;
+  --working-soft: rgb(125 211 252 / 0.12);
+  --stopped: #a8a6a1;
+  --stopped-dot: #78756f;
+  --stopped-soft: rgb(168 166 161 / 0.12);
+  --shadow-1: 0 1px 2px rgb(6 5 3 / 0.4);
+  --shadow-2: 0 8px 20px -6px rgb(6 5 3 / 0.55);
+  --shadow-3: 0 28px 56px -12px rgb(6 5 3 / 0.7);
+  --glass: rgb(28 26 23 / 0.82);
+  --scrim: rgb(6 5 3 / 0.6);
+  --aurora-a: rgb(171 116 196 / 0.14);
+  --aurora-b: rgb(171 116 196 / 0.08);
+  --aurora-c: rgb(237 235 231 / 0.04);
 }
 
 @theme {
@@ -185,8 +195,7 @@
   --color-primary-ink: var(--primary-ink);
   --color-primary-soft: var(--primary-soft);
   --color-primary-line: var(--primary-line);
-  --color-violet: var(--violet);
-  --color-teal: var(--teal);
+  --color-primary-on-soft: var(--primary-on-soft);
   --color-staff: var(--staff);
   --color-staff-deep: var(--staff-deep);
   --color-scrim: var(--scrim);

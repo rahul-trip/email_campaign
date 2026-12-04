@@ -19,7 +19,7 @@ const VARIANT: Record<Variant, string> = {
   secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-2",
   ghost: "text-ink-2 hover:bg-surface-2 hover:text-ink",
   danger: "border border-error/20 bg-error-soft text-error hover:border-error/40",
-  soft: "bg-primary-soft text-primary hover:bg-primary/15",
+  soft: "bg-primary-soft text-primary-on-soft hover:bg-primary/15",
 };
 const SIZE: Record<Size, string> = {
   sm: "h-8 gap-1.5 rounded-lg px-3 text-small",
@@ -66,7 +66,7 @@ export type Tone = Family | "primary" | "neutral";
 /** A pill with a word in it. Colour is never the only signal: there is always text. */
 export function Chip({ tone = "neutral", children, dot, pulse, className, title }: { tone?: Tone; children: ReactNode; dot?: boolean; pulse?: boolean; className?: string; title?: string }) {
   const style =
-    tone === "primary" ? { chip: "bg-primary-soft text-primary", dot: "bg-primary" } : tone === "neutral" ? { chip: "bg-surface-3 text-ink-2", dot: "bg-faint" } : FAMILY[tone];
+    tone === "primary" ? { chip: "bg-primary-soft text-primary-on-soft", dot: "bg-primary" } : tone === "neutral" ? { chip: "bg-surface-3 text-ink-2", dot: "bg-faint" } : FAMILY[tone];
   return (
     <span title={title} className={cx("inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-label font-semibold whitespace-nowrap", style.chip, className)}>
       {dot && <span aria-hidden className={cx("size-1.5 rounded-full", style.dot, pulse && "animate-pulse-dot text-current")} />}

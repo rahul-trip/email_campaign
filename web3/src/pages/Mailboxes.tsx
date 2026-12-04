@@ -67,7 +67,8 @@ export function Mailboxes() {
 
       {imapOpen && <ImapDialog onClose={() => setImapOpen(false)} onDone={() => { setImapOpen(false); refresh(); }} />}
 
-      <QueryState query={boxes} shape="cards" rows={3}>
+      {/* A job seeker's empty list shows nothing: its loading cards would only jump away. */}
+      {seeker && boxes.isPending ? null : <QueryState query={boxes} shape="cards" rows={3}>
         {(all) =>
           all.length === 0 ? seeker ? null : (
             <Card>
@@ -79,7 +80,7 @@ export function Mailboxes() {
             all.map((box) => <MailboxCard key={box.id} box={box} mine={box.owner_user_id === me.user.id} admin={admin} viewing={viewing} onChange={refresh} />)
           )
         }
-      </QueryState>
+      </QueryState>}
     </div>
   );
 }
@@ -113,7 +114,7 @@ function MailboxCard({ box, mine, admin, viewing, onChange }: { box: Box; mine: 
       title={
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-mono">{box.address}</span>
-          {box.is_default && <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-label font-semibold text-primary"><Star className="size-3" aria-hidden /> Default</span>}
+          {box.is_default && <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-label font-semibold text-primary-on-soft"><Star className="size-3" aria-hidden /> Default</span>}
         </span>
       }
       subtitle={

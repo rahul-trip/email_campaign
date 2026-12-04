@@ -188,7 +188,7 @@ export function PickMany({ value, onChange, groups, placeholder, max = 30, maxLe
             )}
             {shown.map((group) => (
               <div key={group.label} role="group" aria-label={group.label} className="mt-1 first:mt-0">
-                <div aria-hidden className="px-2 pt-1 pb-0.5 text-label font-semibold tracking-wide text-muted uppercase">
+                <div aria-hidden className="px-2 pt-1 pb-0.5 text-small font-semibold text-muted">
                   {group.label}
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -205,8 +205,8 @@ export function PickMany({ value, onChange, groups, placeholder, max = 30, maxLe
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={() => toggle(option)}
                         className={cx(
-                          "flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-small",
-                          on ? "border-primary-line bg-primary-soft font-semibold text-primary" : "border-line bg-surface text-ink-2 hover:border-line-strong",
+                          "flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-small pointer-coarse:min-h-11",
+                          on ? "border-primary-line bg-primary-soft font-semibold text-primary-on-soft" : "border-line bg-surface text-ink-2 hover:border-line-strong",
                           active === i && "ring-2 ring-primary",
                         )}
                       >
@@ -220,7 +220,7 @@ export function PickMany({ value, onChange, groups, placeholder, max = 30, maxLe
             ))}
           </div>
           {!query && total > SHOWN && (
-            <button type="button" onClick={() => setAll(!all)} className="mt-1 px-2 py-1 text-small font-semibold text-primary hover:underline">
+            <button type="button" onClick={() => setAll(!all)} className="mt-1 px-2 py-1 text-small font-semibold text-primary hover:underline pointer-coarse:min-h-11">
               {all ? "Show fewer" : `Show all (${total})`}
             </button>
           )}

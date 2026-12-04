@@ -90,11 +90,11 @@ function Password({ id, label, value, onChange, autoComplete, hint, autoFocus }:
       </label>
       <div className="relative">
         <Input id={id} type={shown ? "text" : "password"} autoFocus={autoFocus} autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} className="h-9 w-full pr-9" />
-        <button type="button" aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown(!shown)} className="absolute right-2 top-2 text-muted hover:text-ink">
+        <button type="button" aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown(!shown)} className="absolute right-0.5 top-0.5 flex size-8 items-center justify-center rounded-md text-muted hover:text-ink">
           {shown ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </div>
-      {hint && <span className="mt-1 block text-label leading-snug text-muted">{hint}</span>}
+      {hint && <span className="mt-1 block text-small leading-snug text-muted">{hint}</span>}
     </div>
   );
 }
@@ -469,7 +469,7 @@ function ConnectApp({ request }: { request: string }) {
       <div className="space-y-5 text-body" data-testid="connect-app">
         {/* Who is asking */}
         <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-heading font-bold text-primary" aria-hidden>
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-heading font-bold text-primary-on-soft" aria-hidden>
             {client_name.slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0">
@@ -759,7 +759,7 @@ function KindChoice({ value, onChange }: { value: Kind | null; onChange: (kind: 
                 className="absolute inset-0 cursor-pointer opacity-0"
               />
               <span className="flex items-center justify-between">
-                <span className={cx("flex size-10 items-center justify-center rounded-xl", chosen ? "bg-primary-soft text-primary" : "bg-surface-3 text-ink-2")}>{icon}</span>
+                <span className={cx("flex size-10 items-center justify-center rounded-xl", chosen ? "bg-primary-soft text-primary-on-soft" : "bg-surface-3 text-ink-2")}>{icon}</span>
                 <span aria-hidden className={cx("flex size-6 items-center justify-center rounded-full border", chosen ? "border-primary bg-primary text-primary-ink" : "border-faint")}>
                   {chosen && <Check className="size-4" strokeWidth={3} />}
                 </span>

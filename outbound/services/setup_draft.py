@@ -26,6 +26,7 @@ from outbound.domain.domains import registrable_domain
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind, EntityType, WorkspaceKind
 from outbound.domain.errors import InvalidInput
+from outbound.domain.findings import Origin, build_findings, label_of
 from outbound.domain.sender_claims import remove_claims
 from outbound.logging import get_logger
 from outbound.prompts.seeker import SEEKER_CAMPAIGN_SYSTEM_PROMPT, seeker_campaign_user_prompt
@@ -116,6 +117,7 @@ class SeekerReply(_Reply):
     target_verticals: list[str] = Field(default_factory=list)
     roles_sought: list[str] = Field(default_factory=list)
     years: Any = None
+    candidates: Any = None  # per fact: [{value, source, quote}], checked by ``build_findings``
 
 
 class CampaignReply(_Reply):
@@ -139,6 +141,7 @@ class StoredDraft:
     fields: dict[str, Any]
     drafted_at: datetime
     sources_signature: str
+    findings: dict[str, Any] | None = None  # ``domain.findings.build_findings``
 
 
 @dataclass(frozen=True)
@@ -263,6 +266,13 @@ class SetupDrafts:
             raise InvalidInput("This is only for a job-seeker workspace.")
         usable = [s for s in sources if s.usable]
         material = [(_source_label(s), s.text or _github_text(s.facts)) for s in usable]
+        origins = [
+            Origin(
+                n, s.kind.value, label_of(s.kind.value, s.url, s.filename, s.facts), text,
+                s.url, s.facts,
+            )
+            for n, (s, (_, text)) in enumerate(zip(usable, material, strict=True), 1)
+        ]  # fmt: skip
         if not any(s.counted for s in usable):  # a document alone is not a source to start from
             raise InvalidInput(
                 "Add your résumé, website or GitHub first: there is nothing to read yet."
@@ -296,6 +306,7 @@ class SetupDrafts:
         if years is not None:
             fields["years"] = years
         _without_guesses(fields, "\n".join(text for _, text in material))
+        findings = build_findings(reply.candidates, origins, accept=_accept)
         used = sorted(s.kind.value for s in usable)
         with self._uow(self._workspace_id) as uow:
             uow.events.append(
@@ -308,6 +319,7 @@ class SetupDrafts:
                     "fields": sorted(fields),
                     "draft": fields if len(json.dumps(fields)) <= MAX_STORED_CHARS else None,
                     "sources_signature": sources_signature(usable),
+                    "findings": findings if len(json.dumps(findings)) <= MAX_STORED_CHARS else None,
                 },
             )  # fmt: skip
             uow.commit()
@@ -328,8 +340,52 @@ class SetupDrafts:
             if self._now() - event.created_at >= timedelta(hours=STORED_HOURS):
                 return None
             signature = str(event.data.get("sources_signature", ""))
-            return StoredDraft(draft, event.created_at, signature)
+            found = event.data.get("findings")
+            return StoredDraft(
+                draft, event.created_at, signature, found if isinstance(found, dict) else None
+            )
         return None
+
+    def fill_from_findings(
+        self, choices: dict[str, Any], include: dict[str, bool]
+    ) -> dict[str, Any] | None:
+        """The profile form's values from the kept draft and the person's picks, or None when
+        there is no kept draft with findings. Saves nothing and confirms nothing. A fact with no
+        verified source is left out; one the person unticked is left out; where sources
+        disagree the pick (an option's number or its value) wins, else the best-supported."""
+        stored = self.latest_seeker_draft()
+        if stored is None or stored.findings is None:
+            return None
+        out = dict(stored.fields)
+        for key, body in stored.findings["fields"].items():
+            if key.startswith("github:"):
+                continue
+            if include.get(key) is False or body["status"] == "missing":
+                out.pop(key, None)
+                continue
+            if body["status"] == "choose":
+                options = body["options"]
+                pick = choices.get(key)
+                if isinstance(pick, int) and not isinstance(pick, bool):
+                    if not 0 <= pick < len(options):
+                        raise InvalidInput("That choice is not one of the options.")
+                    value: Any = options[pick]["value"]
+                else:
+                    value = pick if pick not in (None, "") else options[0]["value"]
+            else:
+                value = body["value"]
+            if key == "years":
+                value = _years(value)
+                if value is None:
+                    out.pop(key, None)
+                    continue
+            elif key in _SEEKER_LISTS:
+                value = _seeker_items(list(value) if isinstance(value, list) else [value], 99)
+                value = value[: _SEEKER_LISTS[key]]
+            else:
+                value = cut_clean(str(value).strip(), _SEEKER_TEXT.get(key, 500))
+            out[key] = value
+        return out
 
     def campaign(self) -> CampaignDraft:
         with self._uow(self._workspace_id) as uow:
@@ -360,6 +416,18 @@ class SetupDrafts:
             reply.icp_description.strip()[:1000],
             tuple(_items(reply.research_questions, 3)),
         )
+
+
+def _accept(key: str, value: Any, origin: Origin) -> bool:
+    """The same guards as ``_without_guesses``, for one candidate and the source it quotes."""
+    if key == "location":
+        parts = [p.strip().lower() for p in str(value).split(",") if p.strip()]
+        return any(p in origin.text.lower() for p in parts)
+    if key == "case_studies":
+        return bool(
+            remove_claims(str(value), {"location": ""}, sources=origin.text, third_person=True)
+        )
+    return True
 
 
 _PROSE = ("narrative", "mission", "industry", "geographic_focus")

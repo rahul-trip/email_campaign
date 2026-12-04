@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 export type Theme = "light" | "dark" | "system";
 
 const KEY = "outbound.theme";
-/** What a browser with no saved choice shows. `index.html` starts with it too, so nothing flashes. */
-const DEFAULT: Theme = "dark";
+/** What a browser with no saved choice shows: the computer's own setting. `index.html` carries no
+ * data-theme, so the stylesheet follows the system from the first paint and nothing flashes. */
+const DEFAULT: Theme = "system";
 
 function read(): Theme {
   try {

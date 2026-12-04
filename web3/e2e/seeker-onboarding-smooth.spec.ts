@@ -161,10 +161,10 @@ test("F9: with one source the Draft button says it is unavailable and why, and c
   await addSources(page, seeker, 1);
   await page.goto(inWorkspace(seeker, "/onboarding"));
   const draft = page.getByRole("button", { name: "Draft my profile" });
-  await expect(page.getByRole("status").filter({ hasText: "1 of 4 added, add 1 more" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "1 of 4 added. Add one more to draft your profile." })).toBeVisible();
   await expect(draft).toHaveAttribute("aria-disabled", "true");
   await expect(draft).toHaveAttribute("aria-describedby", /.+/);
-  await expect(draft).toHaveAccessibleDescription(/1 of 4 added, add 1 more/);
+  await expect(draft).toHaveAccessibleDescription(/1 of 4 added\. Add one more/);
   await draft.focus();
   await expect(draft).toBeFocused();
   await draft.click({ force: true }); // Playwright treats aria-disabled as disabled; the click must be ignored: no draft, no move

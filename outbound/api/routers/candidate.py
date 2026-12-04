@@ -5,6 +5,7 @@ read from a source is never returned, only how much of it was read."""
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, UploadFile
@@ -16,12 +17,15 @@ from outbound.api.schemas import (
     CandidateSourceIn,
     CandidateSourceOut,
     CandidateSourcesOut,
+    ResumeGlanceOut,
     SuggestedLinkOut,
 )
 from outbound.domain.candidate import LIMITS
+from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import Permission as P
+from outbound.domain.resume_glance import glance
 from outbound.services.candidate import SourcesView, suggest_links
 from outbound.services.documents import MAX_UPLOAD_BYTES
 
@@ -32,6 +36,14 @@ router = APIRouter(prefix="/api/candidate", tags=["candidate"])
 def _job_seeker(svc: Services) -> None:
     if not svc.seeker.job_seeker():
         raise ApiError(409, "not_job_seeker", "This is only for a job-seeker workspace.")
+
+
+def _glance(source: CandidateSource) -> ResumeGlanceOut | None:
+    """A read résumé's name, role, years and skills, read by code from its text (no model)."""
+    if source.kind is not CandidateSourceKind.RESUME or source.error or not source.text:
+        return None
+    seen = glance(source.text, datetime.now(UTC).year)
+    return None if seen.empty else ResumeGlanceOut(**seen.as_dict())
 
 
 def _out(view: SourcesView) -> CandidateSourcesOut:
@@ -47,6 +59,7 @@ def _out(view: SourcesView) -> CandidateSourcesOut:
                 read_at=s.read_at,
                 error=s.error,
                 counted=s.counted,
+                glance=_glance(s),
             )
             for s in view.sources
         ],

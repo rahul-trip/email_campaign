@@ -177,7 +177,7 @@ export function LeadsPage() {
             role="tab"
             aria-selected={activeView === v.key}
             onClick={() => void navigate({ search: { ...v.filters }, replace: true })}
-            className={cx("press inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-small font-semibold", activeView === v.key ? "border-primary bg-primary-soft text-primary" : "border-line-strong bg-surface text-ink-2 hover:text-ink")}
+            className={cx("press inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-small font-semibold", activeView === v.key ? "border-primary bg-primary-soft text-primary-on-soft" : "border-line-strong bg-surface text-ink-2 hover:text-ink")}
           >
             {v.key === "hot" && <Flame className="size-3.5" aria-hidden />}
             {say(v.label, SEEKER_VIEW[v.key] ?? v.label)}
@@ -228,7 +228,7 @@ export function LeadsPage() {
           </Button>
           {say(
             null,
-            <Button variant="secondary" aria-pressed={Boolean(search.roles)} onClick={() => set({ roles: search.roles ? undefined : true })} className={cx("col-span-2 h-10", search.roles && "border-primary bg-primary-soft text-primary")}>
+            <Button variant="secondary" aria-pressed={Boolean(search.roles)} onClick={() => set({ roles: search.roles ? undefined : true })} className={cx("col-span-2 h-10", search.roles && "border-primary bg-primary-soft text-primary-on-soft")}>
               <Briefcase className="size-4" aria-hidden /> Matching roles
             </Button>,
           )}

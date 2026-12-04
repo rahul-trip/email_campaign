@@ -2,28 +2,26 @@
 name: Outbound — Airborne Engine
 version: 1.0
 colors:
-  background: '#0F1117'
-  background-tint: '#141726'
-  surface: '#171A23'
-  surface-2: '#1C202B'
-  surface-3: '#232836'
-  line: 'rgba(255,255,255,0.07)'
-  line-strong: 'rgba(255,255,255,0.13)'
-  ink: '#E9EBF0'
-  ink-2: '#C9CCD6'
-  muted: '#A0A6B4'
-  faint: '#8B92A3'
-  primary: '#818CF8'
-  primary-hover: '#A5B4FC'
-  on-primary: '#0F1117'
-  primary-soft: 'rgba(129,140,248,0.12)'
-  violet: '#A78BFA'
-  teal: '#2DD4BF'
+  background: '#13110E'
+  background-tint: '#171511'
+  surface: '#1C1A17'
+  surface-2: '#22201D'
+  surface-3: '#2A2825'
+  line: 'rgba(255,250,240,0.07)'
+  line-strong: 'rgba(255,250,240,0.13)'
+  ink: '#EDEBE7'
+  ink-2: '#D0CDCA'
+  muted: '#A8A6A1'
+  faint: '#96938F'
+  primary: '#AB74C4'
+  primary-hover: '#B988D0'
+  on-primary: '#13110E'
+  primary-soft: 'rgba(171,116,196,0.10)'
   good: '#34D399'
   attention: '#FBBF24'
   error: '#FB7185'
-  working: '#38BDF8'
-  stopped: '#A0A6B4'
+  working: '#7DD3FC'
+  stopped: '#A8A6A1'
   staff: '#5B21B6'
 typography:
   display: {fontFamily: Inter, fontSize: 40px, fontWeight: '600', lineHeight: 1.12, letterSpacing: -0.03em}
@@ -57,7 +55,7 @@ spacing:
 
 The design system of the web app in `web3/`. Its working name is "Airborne Engine", and its Stitch project is `538951827606035367` ("Outbound — Bright Redesign"), with two design systems built from this page: "Outbound Warm Dark" (`assets/2da1bc06547343099115a68e6015a293`, the default look) and "Airborne Engine" (`assets/7e894524ff6145c38495eb09a009b16a`, light). The tokens live in `web3/src/styles.css`. This page explains what each token is for, and the code is the source of the values.
 
-`npm --prefix web3 run check:tokens` (also run in CI) fails on a raw hex colour, a Tailwind palette colour (`bg-blue-500`), Tailwind's own type sizes (`text-sm`) or a hand-written font size (`text-[13px]`) anywhere in `web3/src`. A deliberate exception goes in that script's `ALLOWED` list, with the reason.
+`npm --prefix web3 run check:tokens` (also run in CI) fails on a raw hex colour, a Tailwind palette colour (`bg-blue-500`), Tailwind's own type sizes (`text-sm`) or a hand-written font size (`text-[13px]`) anywhere in `web3/src`. A deliberate exception goes in that script's `ALLOWED` list, with the reason. It also checks the palette itself against the rules in [Choosing colours](#choosing-colours).
 
 The old web app (`web2/`) used an earlier system: Inter, blue `#2F4BFF`, light only. It is frozen and is not described here.
 
@@ -65,43 +63,74 @@ The old web app (`web2/`) used an earlier system: Inter, blue `#2F4BFF`, light o
 
 Outbound is a work tool for someone who reviews AI-written emails and unblocks leads for long stretches. It should feel friendly and calm, as Notion or Attio do, never like a marketing-automation suite. The screens are dense with useful facts, not decoration.
 
-- **Dark by default** (`web3/src/lib/theme.ts`). A warm dark theme and a bright light theme carry the same roles. A person picks light, dark or the system setting, and the choice is kept per browser.
-- **Effects are tasteful and optional:** an aurora glow behind hero areas, glass on the header, a spring "rise" as cards arrive, count-ups on numbers, and confetti at milestones only. All motion stops with `prefers-reduced-motion`.
+- **The theme follows the computer** (`web3/src/lib/theme.ts`, decision 67). A warm paper light theme and a warm graphite dark theme carry the same roles. A person can pick light, dark or the system setting in the account menu, and the choice is kept per browser.
+- **Effects are tasteful and optional:** a faint glow of the accent behind hero areas, glass on the header, a spring "rise" as cards arrive, count-ups on numbers, and confetti at milestones only. All motion stops with `prefers-reduced-motion`.
 - **Never show invented claims** (certifications, "hours saved", "no credit card") or navigation items the product lacks, even when a Stitch mockup has them.
 
 ## Colour
 
 Each colour is a CSS variable on `:root`, redefined for dark. Tailwind reads the variables through `@theme` (`bg-surface`, `text-muted`, `border-line`), so one class works in both themes.
 
-The light theme is warm paper taken from the public site (paper `#f7f4ee`, paper-2 `#efeae0`, ink `#1b1915`, ink-soft `#5c564c`, line `#ddd5c6`, accent `#4f46e5`, teal `#0d9488`). No light surface is pure white; cards are a lighter warm tone than the page.
+The light theme is warm paper taken from the public site (paper `#f7f4ee`, paper-2 `#efeae0`, ink `#1b1915`, ink-soft `#5c564c`, line `#ddd5c6`). No light surface is pure white; cards are a lighter warm tone than the page. The dark theme is warm graphite: the paper's hue (about 80°) at OKLCH chroma 0.007, one step lighter per layer. The one accent is aubergine.
 
 | Role | Token | Light | Dark | Use |
 |---|---|---|---|---|
-| Canvas | `bg` | `#f7f4ee` (paper) | `#0f1117` | page background |
-| Canvas tint | `bg-tint` | `#f1ede4` | `#141726` | hero and public pages |
-| Surface | `surface` | `#fbf9f4` (never white) | `#171a23` | cards, sidebar, dialogs |
-| Raised 2 / 3 | `surface-2`, `surface-3` | `#efeae0` (paper-2), `#e7e0d2` | `#1c202b`, `#232836` | hover, wells, tracks, neutral chips |
-| Hairline | `line`, `line-strong` | `#ddd5c6`, `#c8bea9` | white at 7% / 13% | borders; strong on inputs and hover |
-| Text | `ink`, `ink-2` | `#1b1915`, `#3a362f` | `#e9ebf0`, `#c9ccd6` | headings and body; secondary body |
-| Quiet text | `muted`, `faint` | `#5c564c` (ink-soft), `#686256` | `#a0a6b4`, `#8b92a3` | subtitles; placeholders and hints (both AA on `surface`) |
-| Brand | `primary` | `#4f46e5` | `#818cf8` | primary action, focus, selected nav, links |
-| | `primary-hover`, `primary-ink` | `#4338ca`, white | `#a5b4fc`, `#0f1117` | hover; text on a primary fill |
-| | `primary-soft`, `primary-line` | indigo at 8% / 24% | at 12% / 32% | soft buttons, selected rows, focus ring |
-| Accents | `violet`, `teal` | `#7c3aed`, `#0d9488` | `#a78bfa`, `#2dd4bf` | gradients with primary; the logo's arrow |
+| Canvas | `bg` | `#f7f4ee` (paper) | `#13110e` | page background |
+| Canvas tint | `bg-tint` | `#f1ede4` | `#171511` | hero and public pages |
+| Surface | `surface` | `#fbf9f4` (never white) | `#1c1a17` | cards, sidebar, dialogs |
+| Raised 2 / 3 | `surface-2`, `surface-3` | `#efeae0` (paper-2), `#e7e0d2` | `#22201d`, `#2a2825` | hover, wells, tracks, neutral chips |
+| Hairline | `line`, `line-strong` | `#ddd5c6`, `#c8bea9` | warm white (`rgb(255 250 240)`) at 7% / 13% | borders; strong on inputs and hover |
+| Text | `ink`, `ink-2` | `#1b1915`, `#3a362f` | `#edebe7`, `#d0cdca` | headings and body; secondary body |
+| Quiet text | `muted`, `faint` | `#5c564c` (ink-soft), `#686256` | `#a8a6a1`, `#96938f` | subtitles; placeholders and hints (both AA on `surface`) |
+| Accent | `primary` | `#4e1e61` (aubergine) | `#ab74c4` | primary action, focus, links, the selected thing |
+| | `primary-hover`, `primary-ink` | `#421653`, `#fbf9f4` | `#b988d0`, `#13110e` | hover; text on a primary fill (dark text in dark mode) |
+| | `primary-soft`, `primary-line` | aubergine at 8% / 30% | at 10% / 40% | soft buttons, selected rows, focus ring |
+| | `primary-on-soft` | `primary` | `ink` | text on `primary-soft`: the selected nav item, a picked filter, a primary chip |
+| Logo only | `teal` | `#0d9488` | `#2dd4bf` | the logo's arrow; no utility, never an accent (see [Logo](#logo)) |
 | Staff | `staff`, `staff-deep` | `#5b21b6`, `#3b0764` | same | admin console banner only, white text |
-| Overlay | `scrim`, `glass` | ink at 32%; paper at 90% | black at 55%; surface at 82% | behind dialogs; the blurred header |
+| Overlay | `scrim`, `glass` | ink at 32%; paper at 90% | near-black at 60%; surface at 82% | behind dialogs; the blurred header |
+| Glow | `aurora-a/b/c` | aubergine at 8% / 5%, ink at 4% | aubergine at 14% / 8%, ink at 4% | the hero glow (`.aurora`) |
 
 **Status families.** Each has a text colour, a `-dot` and a `-soft` fill. A status always shows a word, never colour alone.
 
 | Family | Light text | Dark | Meaning |
 |---|---|---|---|
-| `working` | `#0369a1` | `#38bdf8` | the engine is busy |
-| `attention` | `#b45309` | `#fbbf24` | waits on a person; the most visible family; also "hot" |
+| `working` | `#0369a1` | `#7dd3fc` | the engine is busy |
+| `attention` | `#a16207` (dot `#f59e0b`) | `#fbbf24` | waits on a person; the most visible family; also "hot" |
 | `good` | `#047857` | `#34d399` | done, safe, verified |
-| `stopped` | `#475569` | `#a0a6b4` | ended by a choice or a rule |
+| `stopped` | `#57534e` (dot `#a8a29e`) | `#a8a6a1` (dot `#78756f`) | ended by a choice or a rule; a warm grey |
 | `error` | `#be123c` | `#fb7185` | broken; used sparingly |
 
-`neutral` (`surface-3` with `ink-2`) and `primary` (`primary-soft` with `primary`) complete the chip tones (`web3/src/ui/core.tsx::Chip`).
+`neutral` (`surface-3` with `ink-2`) and `primary` (`primary-soft` with `primary-on-soft`) complete the chip tones (`web3/src/ui/core.tsx::Chip`).
+
+**Selected things** never rely on the tint alone (it is about 1.2:1 against the surface): the selected nav item adds a 3px accent bar, a picked filter an accent border, a selected tab an accent underline.
+
+## Choosing colours
+
+The rules behind the palette (decision 67), from a colour review on 2026-12-04. "ΔE" is the OKLab distance × 100; about 2 is just noticeable. `npm run check:tokens` checks the starred ones on every change.
+
+**Hard fails.** A palette that breaks one of these does not ship.
+
+- ★ **The accent is never confusable with a status colour:** ΔE at least 14 from good, attention, error, working and stopped with normal vision, 10 under a 3400 K Night Shift tint, and 6 under deuteranopia, protanopia and the tint plus deuteranopia. ([Atlassian](https://atlassian.design/foundations/color), [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/color))
+- **The same hue in both modes;** only the tone changes, as Material sets primary at tone 40 in light and 80 in dark. ([Material Color Utilities](https://github.com/material-foundation/material-color-utilities/blob/main/typescript/dynamiccolor/color_spec_2021.ts), [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/color))
+- ★ **AA contrast, never rounded:** 4.5:1 for text on the primary fill and its hover, the accent as text on `bg`, `surface` and `surface-2`, `ink`, `ink-2` and `muted` on `bg` and `surface`, and `primary-on-soft` on the tint. ([WCAG 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html))
+- **The neutrals match:** they take the light theme's temperature at very low chroma (dark ground chroma at most 0.01), never a hue that competes with a status. ([Radix](https://www.radix-ui.com/colors/docs/palette-composition/composing-a-palette))
+- ★ **Both dark blocks hold the same values** (`@media (prefers-color-scheme: dark)` and `:root[data-theme="dark"]`).
+
+**Rules, one line each.**
+
+1. Under red-green colour blindness only lightness and the blue-yellow axis survive, so an accent must differ from the statuses in lightness, not only hue. ([WebAIM](https://webaim.org/articles/visual/colorblind))
+2. Test under a warm tint: Night Shift turns sky towards teal and indigo towards violet, and dims blues most. ([Apple, Night Shift](https://support.apple.com/en-us/102191))
+3. 3:1 for every non-text cue (focus ring, selection bar, switch track); a selection tint is never the only cue. ([WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html))
+4. Keep headroom in dark mode: long text in ink, not the accent; WCAG 2 overstates dark contrast. ([APCA](https://git.apcacontrast.com/documentation/APCA_in_a_Nutshell))
+5. One accent role; selection and focus may share it, but status colours never double as it. ([Refactoring UI](https://www.refactoringui.com/previews/building-your-color-palette), [Primer](https://primer.style/foundations/color/overview))
+6. Dark elevation goes one step lighter per layer, never darker. ([Carbon](https://carbondesignsystem.com/elements/color/overview/))
+7. Accent fills are for primary actions; chrome stays neutral. ([Linear](https://linear.app/now/how-we-redesigned-the-linear-ui), [Android](https://developer.android.com/design/ui/mobile/guides/styles/color))
+8. Status hues are reserved: never decoration, never the brand. ([Carbon](https://carbondesignsystem.com/elements/color/overview/))
+9. A bright fill takes dark text: in dark mode, text on the accent is `#13110e`, not white (white would be 3.5:1). ([Radix scale](https://www.radix-ui.com/colors/docs/palette-composition/understanding-the-scale))
+10. Prefer hue spacing proven under colour blindness (Okabe-Ito keeps reddish purple apart from vermillion by lightness). ([ggokabeito](https://cran.r-project.org/web/packages/ggokabeito/readme/README.html))
+
+**Why aubergine.** The five statuses sit at green, amber, red, sky and grey, all at one band of lightness (OKLCH L 0.72–0.84 in dark). Every other hue collides with one of them: indigo and violet with *working* at night, teal with *good*, clay and rose with *error*, saffron with *attention*. The only colourful corridor that clears every test is purple at about 300–320°, below that band, with *working* lifted above it (`#7dd3fc`). Aubergine is red-based, so Night Shift cannot wash it out as it does blue, and in light mode it sits on the paper like ink with a hint of colour. Its weakest margins are against *stopped* (12 under the tint in light, 11 in dark).
 
 ## Typography
 
@@ -157,11 +186,11 @@ They live in `web3/src/ui/`. Use these before writing new markup.
 
 ## Logo
 
-The mark is **The Infinite Vector** (Stitch project `538951827606035367`, board "'O' Monogram Exploration Board", variation 3D). It is an indigo loop that closes into the letter O, with a teal arrow leaving it to the top right, set beside the Inter wordmark "Outbound" in bold with tight tracking.
+The mark is **The Infinite Vector** (Stitch project `538951827606035367`, board "'O' Monogram Exploration Board", variation 3D). It is a loop in the accent colour that closes into the letter O, with a teal arrow leaving it to the top right, set beside the Inter wordmark "Outbound" in bold with tight tracking.
 
-- **In code** it is `web3/src/ui/Logo.tsx::LogoMark`. The indigo is `--primary` and the teal is `--teal`, so it follows both themes.
+- **In code** it is `web3/src/ui/Logo.tsx::LogoMark`. The loop is `--primary` (so it is aubergine now) and the arrow is `--teal`, a token kept for the logo alone. Whether the arrow moves to the aubergine palette is the owner's call.
 - **Detail by size:** from 56px the loop carries a faint inner swirl; from 40px it curls round to meet the arrow; below 40px it is the plain open loop with a heavier stroke, which stays clear at 16px.
-- **Favicon:** `web3/public/favicon.svg` is the small version, with fixed colours that switch for a dark browser. `favicon-32.png` and `apple-touch-icon.png` (on white, for a phone's home screen) are fallbacks for browsers that cannot use the SVG.
+- **Favicon:** `web3/public/favicon.svg` is the small version, with fixed colours that switch for a dark browser (still the old indigo and teal, until the owner decides on the mark). `favicon-32.png` and `apple-touch-icon.png` (on white, for a phone's home screen) are fallbacks for browsers that cannot use the SVG.
 - Use it bare, not in a coloured square.
 
 ## Collapsible cards
@@ -181,5 +210,5 @@ A fit score above 75 is shown with the flame icon and the attention colours (`Fi
 ## Changing the system
 
 1. Mock the change in the Stitch project first, and update its design system from this page (`mcp__stitch__update_design_system`, or upload this file).
-2. Change the token in `web3/src/styles.css` for both themes, and keep light and dark text at AA contrast or better on `surface`.
+2. Change the token in `web3/src/styles.css` for both themes (both dark blocks), and keep to [Choosing colours](#choosing-colours).
 3. Update this page in the same PR, and run `npm run check:tokens`, `npm run build` and the browser tests (`e2e/brand.spec.ts`, `layout.spec.ts`, `mobile.spec.ts` and `overlays.spec.ts` cover the look).

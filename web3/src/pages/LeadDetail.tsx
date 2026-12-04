@@ -803,7 +803,7 @@ function Person({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="flex size-6 items-center justify-center rounded-full bg-primary-soft font-mono text-label font-semibold text-primary">{contact.rank}</span>
+            <span className="flex size-6 items-center justify-center rounded-full bg-primary-soft font-mono text-label font-semibold text-primary-on-soft">{contact.rank}</span>
             <span className="font-semibold">{contact.full_name ?? "(no name)"}</span>
             {contact.title && <span className="text-small text-muted">{contact.title}</span>}
             {unconfirmed && (
@@ -813,7 +813,7 @@ function Person({
             )}
             {notHere && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-label font-medium text-muted">Works elsewhere</span>}
             {!unconfirmed && !notHere && contact.status !== "active" && contact.status !== "candidate" && <span className="rounded bg-surface-3 px-1.5 text-label">{words(contact.status)}</span>}
-            {recipient && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-label font-medium text-primary">{say("The email is to this person", "The note is to this person")}</span>}
+            {recipient && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-label font-medium text-primary-on-soft">{say("The email is to this person", "The note is to this person")}</span>}
             {contact.linkedin_url ? (
               <span className="inline-flex items-center gap-2">
                 <a href={contact.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-label font-medium text-primary hover:underline">
@@ -1265,7 +1265,7 @@ function Fold({ icon, title, summary, open, onToggle, children }: { icon: ReactN
       <h2>
         <button type="button" aria-expanded={open} aria-controls={body} onClick={onToggle} className="group flex w-full min-w-0 items-center gap-2.5 text-left">
           <ChevronDown aria-hidden className={cx("size-4 shrink-0 text-faint transition-transform group-hover:text-ink", !open && "-rotate-90")} />
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">{icon}</span>
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-on-soft">{icon}</span>
           <span className="min-w-0 flex-1">
             <span className="block text-heading font-semibold text-ink">{title}</span>
             {!open && summary && <span className="block truncate text-small font-normal text-muted">{summary}</span>}

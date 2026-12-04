@@ -49,9 +49,9 @@ function toForm(from: Record<string, unknown>): Form {
 const blank = (value: string | string[]) => (typeof value === "string" ? !value.trim() : value.length === 0);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-const FAILED = "We could not draft your profile this time. Fill it in yourself, or try again.";
+const FAILED = "We could not draft your profile this time. Try again, or fill it in yourself below.";
 const WHY: Record<string, string> = {
-  no_model: "Drafting is not available right now. Fill in your profile yourself.",
+  no_model: "Drafting is not available right now. Fill in your profile yourself below.",
   daily_limit: "Your profile was already drafted five times in the last day. Fill it in yourself, or draft it again tomorrow.",
   model_failed: FAILED,
 };
@@ -326,7 +326,7 @@ export function useSeekerProfile() {
 }
 export type SeekerProfileState = ReturnType<typeof useSeekerProfile>;
 
-const NotFound = () => <span className="rounded-md bg-attention-soft px-1.5 py-0.5 text-label font-semibold text-attention">Not found in your sources</span>;
+const NotFound = () => <span className="rounded-md bg-attention-soft px-1.5 py-0.5 text-small font-semibold text-attention">Not in your sources: add it or leave it empty</span>;
 
 /** What the person checks, a part at a time. Every field that is saved is in one of them. */
 const PARTS: { id: string; title: string; keys: (keyof Form)[] }[] = [
@@ -418,12 +418,12 @@ function Confirm({ p, read, of }: { p: SeekerProfileState; read: number; of: num
   const all = read >= of;
   return (
     <div className="min-w-0">
-      <label className={cx("flex w-fit items-center gap-2.5", all ? "cursor-pointer" : "opacity-70")}>
+      <label className={cx("flex w-fit items-center gap-2.5 pointer-coarse:min-h-11", all ? "cursor-pointer" : "text-muted")}>
         <input type="checkbox" checked={p.isTrue} disabled={!all} aria-invalid={p.errors.true ? true : undefined} aria-describedby="true-about" onChange={(event) => p.setIsTrue(event.target.checked)} className="size-5 shrink-0 accent-[var(--primary)]" />
-        <span className="text-body font-semibold text-ink">Everything here is true</span>
+        <span className={cx("text-body font-semibold", all ? "text-ink" : "text-ink-2")}>Everything here is true</span>
       </label>
       <p id="true-about" className={cx("mt-0.5 pl-7.5 text-small", p.errors.true ? "font-medium text-error" : "text-muted")}>
-        {p.errors.true ?? `${read} of ${of} parts read`}
+        {p.errors.true ?? (all ? `${read} of ${of} parts read` : `${read} of ${of} parts read. Read both to tick this.`)}
       </p>
     </div>
   );
@@ -484,7 +484,7 @@ export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfil
         <ol aria-label="Parts of your profile" className="ml-auto flex gap-1">
           {parts.map((x, n) => (
             <li key={x.id}>
-              <button type="button" aria-current={n === at ? "step" : undefined} aria-label={x.title} title={x.title} onClick={() => open(n)} className={cx("flex size-7 items-center justify-center rounded-lg text-small font-semibold pointer-coarse:size-11", n === at ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-2")}>
+              <button type="button" aria-current={n === at ? "step" : undefined} aria-label={x.title} title={x.title} onClick={() => open(n)} className={cx("flex size-7 items-center justify-center rounded-lg text-small font-semibold pointer-coarse:size-11", n === at ? "bg-primary-soft text-primary-on-soft" : "text-muted hover:bg-surface-2")}>
                 {shown.has(n) && n !== at ? <Check className="size-4 text-good" aria-hidden /> : n + 1}
               </button>
             </li>
@@ -507,10 +507,10 @@ export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfil
         )}
         {last && <Confirm p={p} read={shown.size} of={parts.length} />}
         <Button type="submit" busy={p.save.isPending} disabled={last && shown.size < parts.length} className="ml-auto">
-          {last ? saveLabel : "Looks right"}
+          {last ? saveLabel : `Looks right, next: ${parts[at + 1]!.title}`}
         </Button>
         <Problem error={p.save.error} className="basis-full" />
-        {last && <p className="basis-full text-small text-muted">You say what you want on the next step. Your field, strengths and how notes sound are in Settings, Your profile.</p>}
+        {last && <p className="basis-full text-small text-muted">Saving confirms both parts. Next you say what jobs you want. Your field, strengths and how your notes sound can be added later in Settings → Your profile.</p>}
       </div>
     </form>
   );
@@ -656,7 +656,7 @@ export function DraftNote({ p, ready }: { p: SeekerProfileState; ready: boolean 
   if (p.draft.isPending)
     return (
       <Callout tone="working" title="Drafting your profile" icon={<FileSearch className="size-5 text-working" aria-hidden />}>
-        <p role="status">This can take a minute.</p>
+        <p role="status">We are reading your sources. This can take a minute; the form opens here when it is ready.</p>
       </Callout>
     );
   if (why)
@@ -668,7 +668,7 @@ export function DraftNote({ p, ready }: { p: SeekerProfileState; ready: boolean 
   if (p.hasDraft)
     return (
       <div className="flex flex-wrap items-center gap-3 text-small text-muted">
-        <p role="status">Drafted from your sources. Correct what is wrong.</p>
+        <p role="status">We drafted this from your sources. Correct anything that is wrong.</p>
         {button("Draft again")}
       </div>
     );
@@ -703,7 +703,7 @@ export function OwnAssistant({ p }: { p: SeekerProfileState }) {
       </summary>
       <div className="space-y-3 border-t border-line px-4 py-3 text-small text-ink-2">
         <p>1. Copy this prompt into your assistant, then paste your résumé or LinkedIn text there. It answers with JSON.</p>
-        <pre className="max-h-40 overflow-auto rounded-control border border-line bg-surface-2 p-2 font-mono text-label whitespace-pre-wrap text-ink-2">{PROFILE_PROMPT}</pre>
+        <pre className="max-h-40 overflow-auto rounded-control border border-line bg-surface-2 p-2 font-mono text-small whitespace-pre-wrap text-ink-2">{PROFILE_PROMPT}</pre>
         <Button
           variant="secondary"
           size="sm"

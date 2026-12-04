@@ -10,12 +10,18 @@ from outbound.api.deps import Services, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     CampaignDraftOut,
+    FindingOut,
+    FindingsCountsOut,
+    FindingsFillIn,
+    FindingsFillOut,
+    FindingsOut,
     ProfileDraftIn,
     ProfileDraftOut,
     SetupItemOut,
     SetupOut,
     StoredProfileDraftOut,
 )
+from outbound.domain.findings import FIELDS
 from outbound.domain.permissions import Permission as P
 
 router = APIRouter(prefix="/api/setup", tags=["setup"])
@@ -78,6 +84,64 @@ def stored_profile_draft(
     return StoredProfileDraftOut(
         fields=found.fields, drafted_at=found.drafted_at, sources_signature=found.sources_signature
     )
+
+
+def _seeker_only(svc: Services) -> None:
+    if not svc.seeker.job_seeker():
+        raise ApiError(404, "not_found", "Not found.")
+
+
+@router.get(
+    "/findings",
+    response_model=FindingsOut,
+    responses={204: {"description": "No recent draft to show findings from."}},
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def findings(svc: Annotated[Services, Depends(services)]) -> FindingsOut | Response:
+    """What the job seeker's sources say, each fact with where it came from, from the kept
+    draft (24 hours). 204 when there is none; 404 for a seller."""
+    _seeker_only(svc)
+    found = svc.drafts.latest_seeker_draft()
+    if found is None or found.findings is None:
+        return Response(status_code=204)
+    body = found.findings["fields"]
+    rows: list[FindingOut] = []
+    for key, label, section in FIELDS:
+        rows.append(
+            FindingOut(
+                key=key, label=label, section=section, **body.get(key, {"status": "missing"})
+            )
+        )
+    for key, item in body.items():
+        if key.startswith("github:"):
+            rows.append(FindingOut(key=key, label=f"GitHub {key[7:]}", section="work", **item))
+    return FindingsOut(
+        sources=found.findings["sources"],
+        fields=rows,
+        counts=FindingsCountsOut(
+            ready=sum(r.status in ("agrees", "single") for r in rows),
+            choose=sum(r.status == "choose" for r in rows),
+            missing=sum(r.status == "missing" for r in rows),
+        ),
+        drafted_at=found.drafted_at,
+        sources_signature=found.sources_signature,
+    )
+
+
+@router.post(
+    "/findings/fill",
+    response_model=FindingsFillOut,
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def fill_from_findings(
+    svc: Annotated[Services, Depends(services)], body: FindingsFillIn
+) -> FindingsFillOut:
+    """The Your profile form's values from the picks. Saves and confirms nothing."""
+    _seeker_only(svc)
+    values = svc.drafts.fill_from_findings(body.choices, body.include)
+    if values is None:
+        raise ApiError(409, "no_findings", "There is nothing found to fill from. Draft again.")
+    return FindingsFillOut(fields=values)
 
 
 @router.post(

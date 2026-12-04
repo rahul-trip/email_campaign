@@ -3557,6 +3557,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Findings
+         * @description What the job seeker's sources say, each fact with where it came from, from the kept
+         *     draft (24 hours). 204 when there is none; 404 for a seller.
+         */
+        get: operations["findings_api_setup_findings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/findings/fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill From Findings
+         * @description The Your profile form's values from the picks. Saves and confirms nothing.
+         */
+        post: operations["fill_from_findings_api_setup_findings_fill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup/profile-draft": {
         parameters: {
             query?: never;
@@ -4264,6 +4305,7 @@ export interface components {
             };
             /** Filename */
             filename: string | null;
+            glance?: components["schemas"]["ResumeGlanceOut"] | null;
             /** Id */
             id: string;
             kind: components["schemas"]["CandidateSourceKind"];
@@ -5258,6 +5300,71 @@ export interface components {
             /** Queued Run Id */
             queued_run_id?: string | null;
         };
+        /** FindingOut */
+        FindingOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Options */
+            options?: components["schemas"]["FoundOptionOut"][] | null;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "you" | "work";
+            /** Sources */
+            sources?: components["schemas"]["FoundSourceRefOut"][] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "agrees" | "choose" | "missing" | "single";
+            /** Value */
+            value?: unknown | null;
+        };
+        /** FindingsCountsOut */
+        FindingsCountsOut: {
+            /** Choose */
+            choose: number;
+            /** Missing */
+            missing: number;
+            /** Ready */
+            ready: number;
+        };
+        /** FindingsFillIn */
+        FindingsFillIn: {
+            /** Choices */
+            choices?: {
+                [key: string]: string | number | string[];
+            };
+            /** Include */
+            include?: {
+                [key: string]: boolean;
+            };
+        };
+        /** FindingsFillOut */
+        FindingsFillOut: {
+            /** Fields */
+            fields: {
+                [key: string]: unknown;
+            };
+        };
+        /** FindingsOut */
+        FindingsOut: {
+            counts: components["schemas"]["FindingsCountsOut"];
+            /**
+             * Drafted At
+             * Format: date-time
+             */
+            drafted_at: string;
+            /** Fields */
+            fields: components["schemas"]["FindingOut"][];
+            /** Sources */
+            sources: components["schemas"]["FoundSourceOut"][];
+            /** Sources Signature */
+            sources_signature: string;
+        };
         /** FitBandOut */
         FitBandOut: {
             /** Count */
@@ -5304,6 +5411,32 @@ export interface components {
             found: number;
             /** People */
             people: components["schemas"]["ReachedPersonOut"][];
+        };
+        /** FoundOptionOut */
+        FoundOptionOut: {
+            /** Sources */
+            sources: components["schemas"]["FoundSourceRefOut"][];
+            /** Value */
+            value: unknown;
+        };
+        /** FoundSourceOut */
+        FoundSourceOut: {
+            /** Facts */
+            facts: number;
+            kind: components["schemas"]["CandidateSourceKind"];
+            /** Label */
+            label: string;
+        };
+        /**
+         * FoundSourceRefOut
+         * @description Where a fact was read: the quote really occurs in that source (checked by code).
+         */
+        FoundSourceRefOut: {
+            kind: components["schemas"]["CandidateSourceKind"];
+            /** Label */
+            label: string;
+            /** Quote */
+            quote: string;
         };
         /**
          * FreeServiceOut
@@ -7070,6 +7203,26 @@ export interface components {
             password: string;
             /** Token */
             token: string;
+        };
+        /**
+         * ResumeGlanceOut
+         * @description What code read from a résumé at a glance (no model); any part may be empty.
+         */
+        ResumeGlanceOut: {
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /**
+             * Role
+             * @default
+             */
+            role?: string;
+            /** Skills */
+            skills?: string[];
+            /** Years */
+            years?: number | null;
         };
         /** ResumedOut */
         ResumedOut: {
@@ -14713,6 +14866,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignDraftOut"];
+                };
+            };
+        };
+    };
+    findings_api_setup_findings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingsOut"];
+                };
+            };
+            /** @description No recent draft to show findings from. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    fill_from_findings_api_setup_findings_fill_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindingsFillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingsFillOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

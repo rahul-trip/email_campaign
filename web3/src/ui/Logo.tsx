@@ -1,6 +1,6 @@
 /**
  * The Outbound mark: "The Infinite Vector" (Stitch project 538951827606035367, board "'O' Monogram
- * Exploration Board", variation 3D). An indigo loop that closes into the letter O, and a teal arrow
+ * Exploration Board", variation 3D). A loop in the accent colour that closes into the letter O, and a teal arrow
  * that leaves it to the top right. The colours are tokens, so it follows the light and dark themes.
  *
  * Detail depends on size, as on the board: from 56px the loop carries a faint inner swirl; from

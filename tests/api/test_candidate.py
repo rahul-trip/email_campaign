@@ -191,6 +191,23 @@ def test_a_website_and_a_resume_make_two_sources_and_a_ready_profile(
     assert sorted(rows(factory, seeker_ws)) == ["resume", "website"]
 
 
+def test_a_resume_answers_what_was_read_at_a_glance(jo: Api) -> None:
+    text = [
+        "Ana Example",
+        "Data engineer",
+        "Gridco, 2018 \u2013 Present",
+        "Skills: Python, Spark, SQL",
+    ]
+    assert upload(jo, "resume", docx(text), "cv.docx").status_code == 200
+    jo.put(f"{SOURCES}/website", json={"url": "example.com"})
+    by_kind = {s["kind"]: s for s in jo.get(SOURCES).json()["sources"]}
+    seen = by_kind["resume"]["glance"]
+    assert (seen["name"], seen["role"]) == ("Ana Example", "Data engineer")
+    assert seen["years"] >= 8
+    assert set(seen["skills"]) >= {"Python", "Spark", "SQL"}
+    assert by_kind["website"]["glance"] is None  # only a résumé has one
+
+
 def test_no_answer_holds_what_was_read_from_a_source(jo: Api) -> None:
     answers = [
         jo.put(f"{SOURCES}/website", json={"url": "example.com"}),

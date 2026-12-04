@@ -9,7 +9,7 @@ import { cx } from "../../../lib/cx";
 import { Button, Input, Problem, Skeleton, Textarea } from "../../../ui/core";
 import { CompanySize, sizeClasses, type SizeClass } from "../../../ui/CompanySize";
 import { Section } from "../../../ui/sections";
-import { FormField, Pills, TagInput } from "./fields";
+import { FormField, Pills, Required, TagInput } from "./fields";
 import { OVERLAP_HINT } from "./Profile";
 import { compose, parse, PLACE_LABELS, placesIn, PLACES, QUESTIONS, roleGroups, SEEKER_STARTERS, STAGES, TITLE_GROUPS, type Want } from "./want";
 import { PickMany, type PickGroup } from "../../../ui/PickMany";
@@ -128,7 +128,7 @@ export function WantForm(props: WantProps) {
 }
 
 /** Said while the brief is written: it is one model call, and can be slow. */
-const WRITING = "writing what we look for from your answers. It can take up to a minute; please stay on this page.";
+const WRITING = "Writing what we look for from your answers (2 of 2). It can take up to a minute; please stay on this page.";
 
 function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startPrefs, keep, onBusy, roles }: Omit<WantProps, "seed"> & { start: Want; startPrefs: Prefs; roles: PickGroup[] }) {
   const queryClient = useQueryClient();
@@ -221,7 +221,10 @@ function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startP
         submit();
       }}
     >
-      <div role="group" aria-label="Start from one of these" className="grid gap-2 @2xl:grid-cols-3">
+      <p id="want-starters" className="text-small font-semibold text-ink">
+        Start from an example <span className="font-normal text-muted">(optional: it fills the form, and you can change anything)</span>
+      </p>
+      <div role="group" aria-labelledby="want-starters" className="grid gap-2 @2xl:grid-cols-3">
         {SEEKER_STARTERS.map(({ title, line, fill }, i) => {
           const Icon = ICONS[i] ?? Sparkles;
           const on = picked === title;
@@ -246,31 +249,31 @@ function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startP
         })}
       </div>
       <div className="card space-y-3 p-4">
-        <FormField label="Roles you want" error={errors.roles}>
+        <FormField label="Roles you want" badge={<Required />} hint="The jobs you would take. Pick from the list or type your own." error={errors.roles}>
           {(field) => <PickMany {...field} value={want.roles} max={10} groups={roles} placeholder="Search roles, or type your own" onChange={(value) => set("roles", value)} />}
         </FormField>
-        <Pills label="Where" hint="None means anywhere. Remote finds remote roles." options={PLACES} labels={PLACE_LABELS} value={want.where} onChange={(value) => set("where", value)} />
+        <Pills label="Where" hint="Pick none to look anywhere. Remote finds remote jobs." options={PLACES} labels={PLACE_LABELS} value={want.where} onChange={(value) => set("where", value)} />
         {asking && (
           <>
-            <FormField label="Where you want to work, in your words" hint="Your notes say this. The places above choose where we look.">
+            <FormField label="Where you want to work, in your words" hint="Optional. Your notes say this; the places above choose where we look.">
               {(field) => <Input {...field} value={prefs.geographic_focus} maxLength={LIMITS.geographic_focus} placeholder="Remote, or Bengaluru" onChange={(event) => setPref("geographic_focus", event.target.value)} />}
             </FormField>
             <div className="grid gap-3 @lg:grid-cols-2">
               <FormField label="Notice period" hint="Optional.">
                 {(field) => <Input {...field} value={prefs.notice_period} maxLength={LIMITS.notice_period} placeholder="30 days" onChange={(event) => setPref("notice_period", event.target.value)} />}
               </FormField>
-              <FormField label="Overlap hours" hint={OVERLAP_HINT}>
+              <FormField label="Overlap hours" hint={`Optional. ${OVERLAP_HINT}.`}>
                 {(field) => <Input {...field} value={prefs.overlap_hours} maxLength={LIMITS.overlap_hours} placeholder="4 hours with UK time" onChange={(event) => setPref("overlap_hours", event.target.value)} />}
               </FormField>
             </div>
           </>
         )}
         <CompanySize value={want.sizes} onChange={(value) => set("sizes", value)} />
-        <FormField label="Job titles to write to, best first" error={errors.titles}>
+        <FormField label="Job titles to write to, best first" badge={<Required />} hint="Who we write to at each company, tried in this order." error={errors.titles}>
           {(field) => <PickMany {...field} value={want.titles} max={12} groups={TITLE_GROUPS} placeholder="Search titles, or type your own" onChange={(value) => set("titles", value)} />}
         </FormField>
       </div>
-      <Section id="want-more" title="More filters" summary={more || "Kind, stage, stack, what to avoid"} defaultOpen={false}>
+      <Section id="want-more" title="More filters (optional)" summary={more || "Kind of company, stage, stack, what to avoid"} defaultOpen={false}>
         <div className="space-y-3">
           <FormField label="Kind of company">
             {(field) => <Input {...field} value={want.companies} maxLength={300} placeholder="Startups that build developer tools" onChange={(event) => set("companies", event.target.value)} />}
@@ -299,12 +302,12 @@ function WantFields({ s, saveLabel, footer, onDone, start, prefs: asking, startP
         <p role="status" data-testid="want-progress" className={cx("max-w-none basis-full text-right text-small text-muted max-sm:text-left", !busy && "sr-only")}>
           {s.brief.isPending ? (
             <>
-              <span className="font-semibold text-ink">Step 2 of 2:</span> {WRITING}
+              {WRITING}
               {waited > 0 && <span className="tnum"> ({waited} s)</span>}
             </>
           ) : busy ? (
             <>
-              <span className="font-semibold text-ink">Step 1 of 2:</span> saving what you want…
+              Saving what you want (1 of 2)…
             </>
           ) : null}
         </p>

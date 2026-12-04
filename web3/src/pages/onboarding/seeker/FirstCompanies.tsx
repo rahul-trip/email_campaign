@@ -99,7 +99,7 @@ export function FirstCompanies({ f, quiet, confirmed = true, onProfile, onWiden 
     <div className="space-y-3">
       <div className="card flex flex-wrap items-center gap-3 p-4">
         <Search className="size-5 shrink-0 text-primary" aria-hidden />
-        <p className="min-w-0 flex-1 basis-56 text-body text-ink">Find up to 10 companies that fit you. Uses AI credits.</p>
+        <p className="min-w-0 flex-1 basis-56 text-body text-ink">Find up to 10 companies that fit what you want. Each search uses some of your AI credits.</p>
         {waiting && onProfile ? (
           <Button aria-describedby="search-waits" onClick={onProfile}>
             Confirm your profile first
@@ -114,7 +114,7 @@ export function FirstCompanies({ f, quiet, confirmed = true, onProfile, onWiden 
             {refused ?? "Every note is written from your profile, so the search starts once you confirm it."}
           </p>
         )}
-        {f.noCredit && !waiting && <p className="basis-full text-small text-muted">No search can start: no AI credits are left, or the engine is stopped.</p>}
+        {f.noCredit && !waiting && <p className="basis-full text-small text-muted">No search can start right now: your AI credits have run out, or the engine is stopped.</p>}
         {refused && !onProfile ? (
           <p role="alert" className="flex basis-full gap-2 text-small text-error">
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />

@@ -5,6 +5,9 @@ import { cx } from "../../../lib/cx";
 
 export type FieldProps = { id: string; "aria-describedby"?: string; "aria-invalid"?: true };
 
+/** Beside a label: this field must be filled before saving. */
+export const Required = () => <span className="text-small font-medium text-muted">Required</span>;
+
 /** A label, its control, and a hint or an error the control points at. `badge` sits beside the label. */
 export function FormField({ label, hint, error, badge, className, children }: { label: string; hint?: ReactNode; error?: string; badge?: ReactNode; className?: string; children: (props: FieldProps) => ReactNode }) {
   const id = useId();
@@ -105,7 +108,7 @@ export function Pills({ label, hint, options, labels, value, onChange }: { label
               key={option}
               className={cx(
                 "relative flex h-8 cursor-pointer items-center rounded-lg border px-3 text-small pointer-coarse:h-11 font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
-                on ? "border-primary bg-primary-soft text-primary" : "border-line-strong bg-surface text-ink-2 hover:bg-surface-2",
+                on ? "border-primary bg-primary-soft text-primary-on-soft" : "border-line-strong bg-surface text-ink-2 hover:bg-surface-2",
               )}
             >
               <input type="checkbox" checked={on} onChange={() => onChange(on ? value.filter((v) => v !== option) : [...value, option])} className="absolute inset-0 cursor-pointer opacity-0" />

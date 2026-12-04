@@ -18,7 +18,7 @@ import { Frame } from "../Frame";
 import { FirstCompanies } from "./FirstCompanies";
 import { useJobSearch, WantForm, wantKey } from "./JobSearch";
 import { DraftNote, OwnAssistant, ProfileForm, useSeekerProfile, type SeekerProfileState } from "./Profile";
-import { SourceCards, sourcesLine, useSources, useSourcesBusy } from "./Sources";
+import { FoundAll, SourceCards, sourcesNeed, useSources, useSourcesBusy } from "./Sources";
 
 const ALL_DONE = SEEKER_STEPS.length + 1;
 /** Why moving away waits while a save runs. */
@@ -27,12 +27,14 @@ const HOLD = "Wait a moment: what you want is being saved.";
 const UNDER_HEADER = "80px";
 /** The page's name, and one line under it. */
 const TITLES: Record<number, [string, string]> = {
-  2: ["About you", "Add at least two. We draft your profile from them."],
-  3: ["Your profile", "Check two parts, you and your work. Every note quotes them, so they must be true."],
-  4: ["What you want", "The roles you want, which companies, and who to write to."],
-  5: ["Find your first companies", ""],
-  6: ["Connect your mailbox", "Approved notes become drafts there. You press send."],
+  2: ["About you", "Give us at least two of these four. We read them and write a first draft of your profile; you check every line before anything is used."],
+  3: ["Your profile", "Check two short parts: you, and your work. Your notes to companies quote them, so correct anything that is wrong."],
+  4: ["What you want", "The jobs you want and the companies to look at. We use it to find companies and to choose who to write to."],
+  5: ["Find your first companies", "We look for companies that fit what you want and research each one. Nothing is sent from here. You can skip this and search later."],
+  6: ["Connect your mailbox", "Each note you approve is saved as a draft in this mailbox. Nothing is sent until you press Send there yourself. You can skip this for now."],
 };
+/** Steps 5 and 6 can wait; the others are needed before any note is written. */
+const OPTIONAL = new Set([5, 6]);
 
 export function SeekerSetup() {
   const { workspace } = useCurrent();
@@ -131,12 +133,12 @@ function Steps({ progress }: { progress: SeekerProgress }) {
       finished={step === ALL_DONE}
       steps={
         <details key={step} className="relative mx-auto min-w-0 lg:hidden">
-          <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-surface px-3 text-small font-semibold text-ink">
+          <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-surface px-3 text-small font-semibold text-ink pointer-coarse:h-11">
             <Ring share={done / SEEKER_STEPS.length} size={20} stroke={3} tone="good" title={`${done} of ${SEEKER_STEPS.length} steps done`} />
             <span className="truncate">{label}</span>
             <ChevronDown className="size-4 text-muted" aria-hidden />
           </summary>
-          <div className="absolute top-11 left-1/2 z-30 w-60 -translate-x-1/2 rounded-xl border border-line bg-surface p-2 shadow-3">
+          <div className="absolute top-12 left-1/2 z-30 w-64 -translate-x-1/2 rounded-xl border border-line bg-surface p-2 shadow-3">
             <StepNav step={step} progress={progress} onOpen={open} busy={busy} />
           </div>
         </details>
@@ -152,7 +154,7 @@ function Steps({ progress }: { progress: SeekerProgress }) {
               <h1 ref={heading} tabIndex={-1} className="text-title font-semibold text-ink outline-none">
                 {title}
               </h1>
-              {line && <p className="text-small text-muted">{line}</p>}
+              {line && <p className="max-w-[68ch] text-body text-ink-2">{line}</p>}
             </header>
             {step === 2 && <AboutYou profile={profile} onNext={() => open(3)} />}
             {step === 3 && <YourProfile profile={profile} done={progress.done(3)} missing={progress.missing(3)} back={back} onSources={() => open(2)} onNext={() => open(4)} />}
@@ -184,12 +186,21 @@ function StepNav({ step, progress, onOpen, busy, tour }: { step: number; progres
           const lacks = progress.skipped === n ? progress.missing(n) : null;
           const body = (
             <>
-              <span className={cx("flex size-6 shrink-0 items-center justify-center rounded-full text-label font-semibold", progress.done(n) ? "bg-good-soft text-good" : here ? "bg-primary-soft text-primary ring-1 ring-primary" : "bg-surface-3 text-ink-2")}>
-                {progress.done(n) ? <Check className="size-3.5" aria-label="Done:" /> : n}
+              <span
+                className={cx(
+                  "flex size-7 shrink-0 items-center justify-center rounded-full text-small font-semibold",
+                  progress.done(n) ? "bg-good-soft text-good" : lacks ? "bg-attention-soft text-attention ring-1 ring-attention" : here ? "bg-primary text-primary-ink" : "border border-line-strong text-ink",
+                )}
+              >
+                {progress.done(n) ? <Check className="size-4" aria-label="Done:" /> : lacks ? <CircleAlert className="size-4" aria-label="Needs you:" /> : n}
               </span>
               <span className="min-w-0">
                 <span className={cx("block text-body", here ? "font-semibold text-ink" : "text-ink-2")}>{name}</span>
-                {lacks && <span className="block text-small text-attention">{lacks[0]!.toUpperCase() + lacks.slice(1)}</span>}
+                {lacks ? (
+                  <span className="block text-small text-attention">{lacks[0]!.toUpperCase() + lacks.slice(1)}</span>
+                ) : (
+                  OPTIONAL.has(n) && !progress.done(n) && <span className="block text-small text-muted">Optional</span>
+                )}
               </span>
             </>
           );
@@ -214,6 +225,9 @@ function StepNav({ step, progress, onOpen, busy, tour }: { step: number; progres
           );
         })}
       </ol>
+      <p className="mt-3 border-t border-line px-2 pt-3 text-small text-muted" data-testid="steps-legend">
+        Steps 2 to 4 are needed before any note is written. You can move between steps; what you saved stays.
+      </p>
     </nav>
   );
 }
@@ -230,6 +244,8 @@ function AboutYou({ profile, onNext }: { profile: SeekerProfileState; onNext: ()
   const view = sources.data;
   const busy = useSourcesBusy(); // a draft started now would miss what is still being read
   const why = useId();
+  // Pressed while it cannot draft: the reason beside it says so louder, instead of nothing happening.
+  const [nudged, setNudged] = useState(false);
   if (sources.isError) return <Problem error={sources.error} />;
   if (!view) return <Skeleton shape="cards" rows={4} />;
   const blocked = !view.ready || busy;
@@ -239,36 +255,31 @@ function AboutYou({ profile, onNext }: { profile: SeekerProfileState; onNext: ()
   };
   // A draft from these same sources (made before, or kept from before a reload) is not made again unasked.
   const kept = profile.hasDraft && !profile.confirmedAt;
+  const press = () => {
+    if (blocked) return setNudged(true);
+    if (kept) onNext();
+    else draft();
+  };
   return (
     <>
       <SourceCards view={view} confirmed={Boolean(profile.confirmedAt)} />
-      <div className="flex flex-wrap items-center gap-3">
-        <p id={why} role="status" className="flex items-center gap-2 text-body font-semibold text-ink">
-          <span aria-hidden className={cx("size-2 rounded-full", view.ready ? "bg-good-dot" : "bg-attention-dot")} />
-          {sourcesLine(view)}
-          {busy && <span className="font-normal text-muted">Still reading…</span>}
+      <FoundAll view={view} />
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4">
+        <p id={why} role="status" data-testid="sources-need" className={cx("min-w-0 flex-1 basis-64 text-body sm:text-right", nudged && blocked ? "text-attention" : "text-ink-2")}>
+          <span aria-hidden className={cx("mr-2 inline-block size-2 rounded-full align-middle", view.ready ? "bg-good-dot" : "bg-attention-dot")} />
+          <span className="font-semibold text-ink">{view.counted} of 4 added.</span> {busy ? "Still reading…" : sourcesNeed(view)}
         </p>
         {(profile.confirmedAt || kept) && (
-          <Button
-            variant="secondary"
-            className={cx("ml-auto", kept && blocked && "cursor-not-allowed opacity-50")}
-            aria-disabled={(kept && blocked) || undefined}
-            aria-describedby={kept && blocked ? why : undefined}
-            onClick={() => (!kept ? onNext() : !blocked && draft())}
-          >
+          <Button variant="secondary" aria-disabled={(kept && blocked) || undefined} aria-describedby={kept && blocked ? why : undefined} onClick={() => (!kept ? onNext() : blocked ? setNudged(true) : draft())}>
             {kept ? "Draft again" : "Keep my profile"}
           </Button>
         )}
         <Button
-          // Stays in the keyboard's path while it cannot be pressed, and says why.
+          // Stays in the keyboard's path while it cannot be pressed; the reason is right beside it.
+          variant={blocked ? "secondary" : "primary"}
           aria-disabled={blocked || undefined}
           aria-describedby={blocked ? why : undefined}
-          className={cx(profile.confirmedAt || kept ? undefined : "ml-auto", blocked && "cursor-not-allowed opacity-50")}
-          onClick={() => {
-            if (blocked) return;
-            if (kept) onNext();
-            else draft();
-          }}
+          onClick={press}
         >
           {kept ? "Next: check your profile" : "Draft my profile"}
         </Button>
@@ -301,7 +312,7 @@ function YourProfile({ profile, done, missing, back, onSources, onNext }: { prof
   if (!ready)
     return (
       <div className="card flex flex-wrap items-center gap-3 p-4">
-        <p className="flex-1 text-body text-ink">Add two sources first.</p>
+        <p className="flex-1 text-body text-ink">We draft your profile from what you add on About you. Add at least two of the four first.</p>
         <Button onClick={onSources}>Go to About you</Button>
       </div>
     );
@@ -312,7 +323,7 @@ function YourProfile({ profile, done, missing, back, onSources, onNext }: { prof
         <p data-testid="profile-state" className="flex items-start gap-2 text-small text-ink-2">
           <CircleAlert className="mt-0.5 size-4 shrink-0 text-attention" aria-hidden />
           <span>
-            <span className="font-semibold text-ink">Not done yet{missing ? `: ${missing}` : ""}.</span> This step counts once you check both parts, tick “Everything here is true” and save. No note is written until then.
+            <span className="font-semibold text-ink">Not done yet{missing && missing !== "not confirmed yet" ? `: ${missing}` : ""}.</span> Check both parts, tick “Everything here is true” and press Save my profile. No note is written before then.
           </span>
         </p>
       )}

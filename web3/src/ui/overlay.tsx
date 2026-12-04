@@ -245,7 +245,7 @@ export function Tabs<T extends string>({ value, onChange, tabs, label, tour }: {
           )}
         >
           {tab.label}
-          {tab.count !== undefined && <span className={cx("tnum rounded-full px-1.5 text-label", value === tab.key ? "bg-primary-soft text-primary" : "bg-surface-3 text-muted")}>{tab.count}</span>}
+          {tab.count !== undefined && <span className={cx("tnum rounded-full px-1.5 text-label", value === tab.key ? "bg-primary-soft text-primary-on-soft" : "bg-surface-3 text-muted")}>{tab.count}</span>}
         </button>
       ))}
     </div>

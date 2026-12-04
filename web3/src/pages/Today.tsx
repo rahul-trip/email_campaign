@@ -558,7 +558,7 @@ export function Sources() {
             <div key={r.source} className="grid grid-cols-[140px_1fr_auto] items-center gap-4">
               <span className="text-body font-medium text-ink">{SOURCE_LABEL[r.source] ?? r.source}</span>
               <div className="h-2.5 overflow-hidden rounded-full bg-surface-3">
-                <div className="h-full rounded-full bg-gradient-to-r from-primary to-violet transition-[width] duration-700" style={{ width: `${Math.max(2, r.rate * 100)}%` }} />
+                <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${Math.max(2, r.rate * 100)}%` }} />
               </div>
               <span className="tnum text-small text-muted">
                 {percent(r.rate)} · {r.qualified}/{r.leads} {say("leads", "companies")} · {r.found} named
