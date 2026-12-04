@@ -277,7 +277,7 @@ function EngineChip({ run, stuck }: { run?: { status: string; created_at: string
 
 function ViewingBanner({ name }: { name: string }) {
   return (
-    <div role="status" data-tour="viewing" className="sticky top-[76px] z-10 mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-error-dot px-4 py-2.5 text-body font-semibold text-white shadow-2">
+    <div role="status" data-tour="viewing" className="sticky top-[76px] z-10 mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-error-dot px-4 py-2.5 text-body font-semibold text-on-fill shadow-2">
       <span className="flex items-center gap-2">
         <Eye className="size-4" aria-hidden /> Superadmin view of {name}, read-only
       </span>
@@ -287,7 +287,7 @@ function ViewingBanner({ name }: { name: string }) {
           rememberWorkspace(null);
           go("/");
         }}
-        className="rounded-lg bg-white/20 px-2.5 py-0.5 hover:bg-white/30"
+        className="rounded-lg bg-on-fill/20 px-2.5 py-0.5 hover:bg-on-fill/30"
       >
         Exit
       </button>

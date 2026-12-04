@@ -92,6 +92,8 @@ jobs:
       - run: uv run mypy
       - name: Import layers
         run: uv run lint-imports
+      - name: Every colour comes from theme/theme.toml, and its outputs are current
+        run: uv run python -m scripts.theme --check
 
   tests-sqlite:
     name: Python tests on SQLite (${{ matrix.shard }}/${{ needs.select.outputs.py_total }})

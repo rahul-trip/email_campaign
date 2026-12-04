@@ -1,177 +1,18 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
+/* Every colour token: made from theme/theme.toml by scripts/theme.py. */
+@import "./theme.generated.css";
 
 /* A class that applies only in a job seeker's workspace: <html data-kind> is set from its kind. */
 @custom-variant seeker (&:where([data-kind="job_seeker"] *));
 
 /*
  * Outbound web3 — "Airborne Engine" design system (Stitch project 538951827606035367).
- * Every colour is a token on :root, redefined for dark mode. Tailwind utilities read the tokens
- * through @theme, so `bg-surface`, `text-muted`, `border-line` work in both themes.
+ * Every colour is a token in theme.generated.css (imported above), made from theme/theme.toml by
+ * scripts/theme.py: change a colour there, never here. Tailwind utilities read the tokens through @theme below, so
+ * `bg-surface`, `text-muted`, `border-line` work in both themes.
  */
-
-:root {
-  color-scheme: light;
-  /* Light is warm paper, never white (the public site's palette): paper, paper-2, ink, ink-soft, line. */
-  --bg: #f7f4ee;
-  --bg-tint: #f1ede4;
-  --surface: #fbf9f4;
-  --surface-2: #efeae0;
-  --surface-3: #e7e0d2;
-  --line: #ddd5c6;
-  --line-strong: #c8bea9;
-  --ink: #1b1915;
-  --ink-2: #3a362f;
-  --muted: #5c564c;
-  --faint: #686256;
-
-  /* Semantic names for the neutral canvas. They point at the base tokens, so both themes follow. */
-  --surface-base: var(--bg);
-  --surface-elevated: var(--surface);
-  --border-subtle: var(--line);
-  --text-primary: var(--ink);
-  --text-muted: var(--muted);
-
-  /* Aubergine, the one accent: primary actions, focus, the selected thing. Never a status colour
-     (docs/design.md "Choosing colours"); scripts/check-tokens.mjs checks it. */
-  --primary: #4e1e61;
-  --primary-hover: #421653;
-  --primary-ink: #fbf9f4;
-  --primary-soft: rgb(78 30 97 / 0.08);
-  --primary-line: rgb(78 30 97 / 0.3);
-  /* Text on the --primary-soft tint (a selected nav item, a picked filter, a primary chip). The
-     accent in light; ink in dark, where the accent on its own tint is only 4.4:1. */
-  --primary-on-soft: var(--primary);
-  /* The logo's arrow only (src/ui/Logo.tsx). Not a utility, never an accent; the owner decides
-     whether the mark moves to the aubergine palette. */
-  --teal: #0d9488;
-  /* The admin console's staff banner: the same deep purple in both themes, white text on it. */
-  --staff: #5b21b6;
-  --staff-deep: #3b0764;
-
-  --good: #047857;
-  --good-dot: #10b981;
-  --good-soft: #ecfdf5;
-  --attention: #a16207;
-  --attention-dot: #f59e0b;
-  --attention-soft: #fffbeb;
-  --error: #be123c;
-  --error-dot: #f43f5e;
-  --error-soft: #fff1f2;
-  --working: #0369a1;
-  --working-dot: #0ea5e9;
-  --working-soft: #f0f9ff;
-  --stopped: #57534e;
-  --stopped-dot: #a8a29e;
-  --stopped-soft: #f1eee8;
-
-  --shadow-1: 0 1px 2px rgb(27 25 21 / 0.03), 0 1px 3px rgb(27 25 21 / 0.05);
-  --shadow-2: 0 6px 16px -4px rgb(27 25 21 / 0.08), 0 2px 4px -2px rgb(27 25 21 / 0.04);
-  --shadow-3: 0 24px 48px -12px rgb(27 25 21 / 0.18), 0 8px 16px -8px rgb(27 25 21 / 0.08);
-  --glass: rgb(247 244 238 / 0.9);
-  --scrim: rgb(27 25 21 / 0.32);
-  /* The glow behind hero areas: the accent and ink, faint. */
-  --aurora-a: rgb(78 30 97 / 0.08);
-  --aurora-b: rgb(78 30 97 / 0.05);
-  --aurora-c: rgb(27 25 21 / 0.04);
-}
-
-@media (prefers-color-scheme: dark) {
-  /* Keep this block and :root[data-theme="dark"] the same; scripts/check-tokens.mjs checks it. */
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    /* Warm graphite: the paper's hue at very low chroma, one step lighter per layer. */
-    --bg: #13110e;
-    --bg-tint: #171511;
-    --surface: #1c1a17;
-    --surface-2: #22201d;
-    --surface-3: #2a2825;
-    --line: rgb(255 250 240 / 0.07);
-    --line-strong: rgb(255 250 240 / 0.13);
-    --ink: #edebe7;
-    --ink-2: #d0cdca;
-    --muted: #a8a6a1;
-    --faint: #96938f;
-    --primary: #ab74c4;
-    --primary-hover: #b988d0;
-    --primary-ink: #13110e;
-    --primary-soft: rgb(171 116 196 / 0.1);
-    --primary-line: rgb(171 116 196 / 0.4);
-    --primary-on-soft: var(--ink);
-    --teal: #2dd4bf;
-    --good: #34d399;
-    --good-dot: #34d399;
-    --good-soft: rgb(52 211 153 / 0.12);
-    --attention: #fbbf24;
-    --attention-dot: #fbbf24;
-    --attention-soft: rgb(251 191 36 / 0.12);
-    --error: #fb7185;
-    --error-dot: #fb7185;
-    --error-soft: rgb(251 113 133 / 0.12);
-    --working: #7dd3fc;
-    --working-dot: #7dd3fc;
-    --working-soft: rgb(125 211 252 / 0.12);
-    --stopped: #a8a6a1;
-    --stopped-dot: #78756f;
-    --stopped-soft: rgb(168 166 161 / 0.12);
-    --shadow-1: 0 1px 2px rgb(6 5 3 / 0.4);
-    --shadow-2: 0 8px 20px -6px rgb(6 5 3 / 0.55);
-    --shadow-3: 0 28px 56px -12px rgb(6 5 3 / 0.7);
-    --glass: rgb(28 26 23 / 0.82);
-    --scrim: rgb(6 5 3 / 0.6);
-    --aurora-a: rgb(171 116 196 / 0.14);
-    --aurora-b: rgb(171 116 196 / 0.08);
-    --aurora-c: rgb(237 235 231 / 0.04);
-  }
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  /* Warm graphite: the paper's hue at very low chroma, one step lighter per layer. */
-  --bg: #13110e;
-  --bg-tint: #171511;
-  --surface: #1c1a17;
-  --surface-2: #22201d;
-  --surface-3: #2a2825;
-  --line: rgb(255 250 240 / 0.07);
-  --line-strong: rgb(255 250 240 / 0.13);
-  --ink: #edebe7;
-  --ink-2: #d0cdca;
-  --muted: #a8a6a1;
-  --faint: #96938f;
-  --primary: #ab74c4;
-  --primary-hover: #b988d0;
-  --primary-ink: #13110e;
-  --primary-soft: rgb(171 116 196 / 0.1);
-  --primary-line: rgb(171 116 196 / 0.4);
-  --primary-on-soft: var(--ink);
-  --teal: #2dd4bf;
-  --good: #34d399;
-  --good-dot: #34d399;
-  --good-soft: rgb(52 211 153 / 0.12);
-  --attention: #fbbf24;
-  --attention-dot: #fbbf24;
-  --attention-soft: rgb(251 191 36 / 0.12);
-  --error: #fb7185;
-  --error-dot: #fb7185;
-  --error-soft: rgb(251 113 133 / 0.12);
-  --working: #7dd3fc;
-  --working-dot: #7dd3fc;
-  --working-soft: rgb(125 211 252 / 0.12);
-  --stopped: #a8a6a1;
-  --stopped-dot: #78756f;
-  --stopped-soft: rgb(168 166 161 / 0.12);
-  --shadow-1: 0 1px 2px rgb(6 5 3 / 0.4);
-  --shadow-2: 0 8px 20px -6px rgb(6 5 3 / 0.55);
-  --shadow-3: 0 28px 56px -12px rgb(6 5 3 / 0.7);
-  --glass: rgb(28 26 23 / 0.82);
-  --scrim: rgb(6 5 3 / 0.6);
-  --aurora-a: rgb(171 116 196 / 0.14);
-  --aurora-b: rgb(171 116 196 / 0.08);
-  --aurora-c: rgb(237 235 231 / 0.04);
-}
-
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
@@ -199,6 +40,7 @@
   --color-staff: var(--staff);
   --color-staff-deep: var(--staff-deep);
   --color-scrim: var(--scrim);
+  --color-on-fill: var(--on-fill);
   --color-good: var(--good);
   --color-good-dot: var(--good-dot);
   --color-good-soft: var(--good-soft);
@@ -218,6 +60,7 @@
   --shadow-1: var(--shadow-1);
   --shadow-2: var(--shadow-2);
   --shadow-3: var(--shadow-3);
+  --shadow-inset: var(--shadow-inset);
 
   /* Radius roles. Cards, dialogs and panels: card. Buttons and inputs: control. Banners and icon
      tiles: xl (12px). Small buttons and segments: lg (8px). Badges, dots, switches: full. */

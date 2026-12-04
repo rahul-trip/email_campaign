@@ -244,7 +244,7 @@ export function Toggle({ label, hint, checked, onChange, disabled }: { label: Re
         onClick={() => onChange(!checked)}
         className={cx("press relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors", checked ? "bg-primary" : "bg-surface-3 ring-1 ring-line-strong")}
       >
-        <span className={cx("absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow-1 transition-transform duration-300 [transition-timing-function:cubic-bezier(0.2,0.9,0.3,1.4)]", checked && "translate-x-5")} />
+        <span className={cx("absolute top-0.5 left-0.5 size-5 rounded-full bg-on-fill shadow-1 transition-transform duration-300 [transition-timing-function:cubic-bezier(0.2,0.9,0.3,1.4)]", checked && "translate-x-5")} />
       </button>
     </label>
   );
