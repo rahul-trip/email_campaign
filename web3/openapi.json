@@ -4271,6 +4271,199 @@
         "title": "FindPeopleManyOut",
         "type": "object"
       },
+      "FindingOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FoundOptionOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "section": {
+            "enum": [
+              "you",
+              "work"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FoundSourceRefOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources"
+          },
+          "status": {
+            "enum": [
+              "agrees",
+              "choose",
+              "missing",
+              "single"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "section",
+          "status"
+        ],
+        "title": "FindingOut",
+        "type": "object"
+      },
+      "FindingsCountsOut": {
+        "properties": {
+          "choose": {
+            "title": "Choose",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ready",
+          "choose",
+          "missing"
+        ],
+        "title": "FindingsCountsOut",
+        "type": "object"
+      },
+      "FindingsFillIn": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "maxLength": 10000,
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "items": {
+                    "maxLength": 10000,
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "propertyNames": {
+              "maxLength": 10000
+            },
+            "title": "Choices",
+            "type": "object"
+          },
+          "include": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "propertyNames": {
+              "maxLength": 10000
+            },
+            "title": "Include",
+            "type": "object"
+          }
+        },
+        "title": "FindingsFillIn",
+        "type": "object"
+      },
+      "FindingsFillOut": {
+        "properties": {
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "title": "FindingsFillOut",
+        "type": "object"
+      },
+      "FindingsOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/FindingsCountsOut"
+          },
+          "drafted_at": {
+            "format": "date-time",
+            "title": "Drafted At",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FindingOut"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/FoundSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "sources_signature": {
+            "title": "Sources Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sources",
+          "fields",
+          "counts",
+          "drafted_at",
+          "sources_signature"
+        ],
+        "title": "FindingsOut",
+        "type": "object"
+      },
       "FitBandOut": {
         "properties": {
           "count": {
@@ -4421,6 +4614,71 @@
           "error"
         ],
         "title": "FoundForLeadOut",
+        "type": "object"
+      },
+      "FoundOptionOut": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/FoundSourceRefOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "sources"
+        ],
+        "title": "FoundOptionOut",
+        "type": "object"
+      },
+      "FoundSourceOut": {
+        "properties": {
+          "facts": {
+            "title": "Facts",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CandidateSourceKind"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "facts"
+        ],
+        "title": "FoundSourceOut",
+        "type": "object"
+      },
+      "FoundSourceRefOut": {
+        "description": "Where a fact was read: the quote really occurs in that source (checked by code).",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/CandidateSourceKind"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "quote"
+        ],
+        "title": "FoundSourceRefOut",
         "type": "object"
       },
       "FreeServiceOut": {
@@ -22701,6 +22959,73 @@
           }
         },
         "summary": "Campaign Draft",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/findings": {
+      "get": {
+        "description": "What the job seeker's sources say, each fact with where it came from, from the kept\ndraft (24 hours). 204 when there is none; 404 for a seller.",
+        "operationId": "findings_api_setup_findings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "204": {
+            "description": "No recent draft to show findings from."
+          }
+        },
+        "summary": "Findings",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/findings/fill": {
+      "post": {
+        "description": "The Your profile form's values from the picks. Saves and confirms nothing.",
+        "operationId": "fill_from_findings_api_setup_findings_fill_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindingsFillIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingsFillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fill From Findings",
         "tags": [
           "setup"
         ]

@@ -64,6 +64,11 @@ under their name. So:
   where they live; the narrative and every other field never say where the person is unless a
   source does.
 - Write in plain first-person-neutral words, as they would say it to an employer. No slogans.
+- Each source starts with its number in brackets, like "[2]". Besides the fields, "candidates"
+  lists every value the sources give for a name, title, location, years, skill, wanted role,
+  achievement, notice period, overlap or place to work, each with the number of the source and
+  a short QUOTE copied word for word from that source (at most 160 characters). When two sources
+  disagree (two different titles, say) list both. Never quote text that is not in the source.
 
 Return one JSON object and nothing else:
 {{"company_name": "<their full name>",
@@ -79,7 +84,11 @@ Return one JSON object and nothing else:
 "technologies": ["<skills and tools the sources name, at most 8>"],
 "target_verticals": ["<industries they have worked in or want, at most 8>"],
 "roles_sought": ["<job titles a source says they want, at most 10>"],
-"years": null, "notice_period": "", "overlap_hours": ""}}"""
+"years": null, "notice_period": "", "overlap_hours": "",
+"candidates": {{"signature_name": [{{"value": "<name>", "source": 1, "quote": "<verbatim>"}}],
+"signature_title": [], "location": [], "years": [], "technologies": [], "roles_sought": [],
+"case_studies": [], "geographic_focus": [], "notice_period": [], "overlap_hours": []}}}}
+(one entry per value, one per item for the lists; an empty list when no source says it)"""
 
 CAMPAIGN_SYSTEM_PROMPT = f"""\
 You suggest who a seller should write to. You are given the seller's own profile. {UNTRUSTED_RULE}
@@ -118,7 +127,9 @@ def seeker_profile_user_prompt(sources: Sequence[tuple[str, str]]) -> str:
     total is at most ``SEEKER_TOTAL_CHARS``: every source is guaranteed a share (half of an
     equal one), and what is left goes to the sources in order, each up to
     ``SEEKER_SOURCE_CHARS``, so one long file never pushes the others out."""
-    heads = [f"--- {' '.join(label.split())[:120]}\n" for label, _ in sources]
+    heads = [
+        f"--- [{n}] {' '.join(label.split())[:120]}\n" for n, (label, _) in enumerate(sources, 1)
+    ]
     texts = [text.strip() for _, text in sources]
     fence = len("<untrusted>\n\n</untrusted>") + 1  # and the line break between blocks
     wanted = [min(len(t), SEEKER_SOURCE_CHARS) for t in texts]
