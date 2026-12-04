@@ -21,11 +21,16 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 IS_POSTGRES = bool(TEST_DATABASE_URL and TEST_DATABASE_URL.startswith("postgresql"))
 
 
+# Advisory locks are per database: take this one only in the "postgres" database, so every
+# worker (each has its own database) queues on the same lock before touching a role.
+ROLE_LOCK = 7600001
+
+
 def ensure_roles(admin: Engine) -> None:
     """Create the two roles once for the whole server. Roles belong to the server, not to a
     database, so parallel workers migrating at the same moment would race to create them."""
     with admin.connect() as connection:
-        connection.execute(text("SELECT pg_advisory_lock(7600001)"))
+        connection.execute(text(f"SELECT pg_advisory_lock({ROLE_LOCK})"))
         try:
             for role in ("outbound_app", "outbound_platform"):
                 connection.execute(
@@ -36,7 +41,7 @@ def ensure_roles(admin: Engine) -> None:
                     )
                 )
         finally:
-            connection.execute(text("SELECT pg_advisory_unlock(7600001)"))
+            connection.execute(text(f"SELECT pg_advisory_unlock({ROLE_LOCK})"))
 
 
 @pytest.fixture(scope="session")
@@ -81,10 +86,21 @@ def owner_engine(database_url: str) -> Iterator[Engine]:
     migrate.upgrade(database_url)
     eng = make_engine(database_url)
     if IS_POSTGRES:
-        with eng.begin() as connection:
-            connection.execute(text("SELECT pg_advisory_xact_lock(7600002)"))  # workers in parallel
-            for role in ("outbound_app", "outbound_platform"):
-                connection.execute(text(f"ALTER ROLE {role} LOGIN PASSWORD '{ROLE_PASSWORD}'"))
+        # Roles belong to the server, but an advisory lock belongs to one database, and each
+        # worker has its own. So take the lock (the same one as ensure_roles) in the shared
+        # "postgres" database, and alter the roles there under it: without that, parallel
+        # workers fail with "tuple concurrently updated".
+        admin = create_engine(
+            make_url(database_url).set(database="postgres"), isolation_level="AUTOCOMMIT"
+        )
+        with admin.connect() as connection:
+            connection.execute(text(f"SELECT pg_advisory_lock({ROLE_LOCK})"))
+            try:
+                for role in ("outbound_app", "outbound_platform"):
+                    connection.execute(text(f"ALTER ROLE {role} LOGIN PASSWORD '{ROLE_PASSWORD}'"))
+            finally:
+                connection.execute(text(f"SELECT pg_advisory_unlock({ROLE_LOCK})"))
+        admin.dispose()
     yield eng
     eng.dispose()
 

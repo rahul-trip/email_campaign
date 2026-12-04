@@ -1,6 +1,5 @@
 /** Step 5: start the first search or bring a company, and watch what is found. Same search as a seller's first leads. */
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AlertCircle, Loader2, Search } from "lucide-react";
 import { ApiProblem, client, ok } from "../../../api/client";
@@ -93,13 +92,6 @@ export function searchLine(f: FirstSearch): string {
 export function FirstCompanies({ f, quiet, confirmed = true, onProfile, onWiden }: { f: FirstSearch; quiet: boolean; confirmed?: boolean; onProfile?: () => void; /** Opens What you want, to search more widely. */ onWiden?: () => void }) {
   const { workspace } = useCurrent();
   const why = useWhyEmpty(f);
-  // The list is read every few seconds while the search works; once it ends, once more, for the last verdicts.
-  const queryClient = useQueryClient();
-  const wasLive = useRef(f.live);
-  useEffect(() => {
-    if (wasLive.current && !f.live && f.run) void queryClient.invalidateQueries({ queryKey: ["run-candidates", f.run.id] });
-    wasLive.current = f.live;
-  }, [f.live, f.run, queryClient]);
   // The server's refusal for an unconfirmed profile is said as it is, with the way to fix it.
   const refused = f.start.error instanceof ApiProblem && f.start.error.code === "profile_not_confirmed" ? f.start.error.message : null;
   const waiting = !confirmed || Boolean(refused);

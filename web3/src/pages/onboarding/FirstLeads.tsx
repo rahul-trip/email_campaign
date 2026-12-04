@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Search } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { client, ok } from "../../api/client";
 import { Button, Callout, Card, Problem, buttonClass } from "../../ui/compat";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -38,6 +38,12 @@ export function useFirstSearch({ showLast = false } = {}) {
     enabled: Boolean(run),
     refetchInterval: live ? 3000 : false,
   });
+  // The list's last re-read can run before the final verdicts are saved, so once the search ends it is read once more.
+  const wasLive = useRef(live);
+  useEffect(() => {
+    if (wasLive.current && !live && run) void queryClient.invalidateQueries({ queryKey: ["run-candidates", run.id] });
+    wasLive.current = live;
+  }, [live, run, queryClient]);
   const companies = found.data ?? [];
   const added = companies.filter((c) => c.verdict === "accepted").length;
   const left = usage.data?.credits.remaining_milli;
