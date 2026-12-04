@@ -6,7 +6,7 @@ from datetime import date
 import httpx
 import pytest
 
-from outbound.providers.adapters.tavily import TavilySearch
+from outbound.providers.adapters.tavily import TavilySearch, _with_links
 from outbound.providers.errors import BudgetExceeded
 from tests.contract._shared import SECRET
 from tests.contract.search_contract import SearchProviderContract
@@ -130,3 +130,24 @@ def test_extract_without_links_still_asks_for_plain_text() -> None:
 
     [page] = TavilySearch(SECRET, client=mock_client(handler)).extract(["https://a.example"])
     assert sent[0]["format"] == "text" and page.links == ()
+
+
+def test_relative_links_are_resolved_against_the_page_and_non_pages_are_dropped() -> None:
+    markdown = (
+        "[Backend Engineer](../jobs/backend-engineer) [Office](/jobs/office) "
+        "[Mail us](mailto:hr@northwind.io) [Top](#top) [Call](tel:+100) "
+        "[Run](javascript:void(0)) [Pic](data:text/plain,x) "
+        "[Docs](https://docs.northwind.io/a)"
+    )
+    text, links = _with_links(markdown, "https://northwind.io/company/careers")
+    assert [(link.text, link.url) for link in links] == [
+        ("Backend Engineer", "https://northwind.io/jobs/backend-engineer"),
+        ("Office", "https://northwind.io/jobs/office"),
+        ("Docs", "https://docs.northwind.io/a"),
+    ]
+    assert "](" not in text and "Backend Engineer" in text
+
+
+def test_without_a_base_relative_links_are_left_out() -> None:
+    _, links = _with_links("[Jobs](/jobs) [Docs](https://docs.northwind.io/a)")
+    assert [link.url for link in links] == ["https://docs.northwind.io/a"]

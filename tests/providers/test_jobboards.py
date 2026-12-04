@@ -12,7 +12,7 @@ import httpx
 import pytest
 
 from outbound.domain.job_boards import BoardRef
-from outbound.providers.adapters.jobboards import MAX_POSTINGS, JobBoards
+from outbound.providers.adapters.jobboards import MAX_POSTINGS, JobBoards, anchors
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import JobPosting
 from tests.providers.helpers import Handler, mock_client
@@ -445,3 +445,121 @@ def test_keka_and_workable_text_has_its_html_entities_unescaped_once() -> None:
     wk = {"jobs": [{"title": "R&amp;D Lead", "city": "St. John&#39;s", "country": "CA"}]}
     (posting,) = adapter(feed(wk)[0]).postings(BoardRef("workable", "acme"))
     assert (posting.title, posting.place) == ("R&D Lead", "St. John's, CA")
+
+
+# ------------------------------------------------------------------ a careers page's links
+
+PAGE = (
+    "<html><body>"
+    '<a href="/jobs/backend-engineer"><div><span>Backend</span> <b>Engineer</b></div></a>'
+    '<a href="../jobs/sales#apply">Sales</a>'
+    '<a href="https://northwind.io/jobs/sales">Sales</a>'
+    '<a href="http://northwind.io/plain">Plain</a>'
+    '<a href="mailto:hr@northwind.io">Mail</a><a href="#top">Top</a>'
+    '<a href="javascript:void(0)">Run</a><a>No address</a>'
+    "</body></html>"
+)
+
+
+def test_anchors_keep_nested_words_resolve_relative_links_and_list_each_once() -> None:
+    found = anchors(PAGE, "https://northwind.io/company/careers")
+    assert [(link.text, link.url) for link in found] == [
+        ("Backend Engineer", "https://northwind.io/jobs/backend-engineer"),
+        ("Sales", "https://northwind.io/jobs/sales"),
+    ]
+
+
+def public(host: str, port: int) -> list[str]:
+    return ["93.184.216.34"]
+
+
+def reader(handler: Handler) -> JobBoards:
+    return JobBoards(page_transport=httpx.MockTransport(handler), resolve=public)
+
+
+def page_ok(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(200, text=PAGE)
+
+
+def test_a_careers_page_is_read_at_the_pinned_address_and_its_links_returned() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return page_ok(request)
+
+    links = reader(handler).careers_links("https://northwind.io/careers")
+    assert [link.text for link in links] == ["Backend Engineer", "Sales"]
+    assert seen[0].url.host == "93.184.216.34"
+    assert seen[0].headers["host"] == "northwind.io"
+
+
+def test_a_private_address_is_refused_and_no_request_is_made() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        return page_ok(request)
+
+    board = JobBoards(
+        page_transport=httpx.MockTransport(handler), resolve=lambda host, port: ["10.0.0.5"]
+    )
+    with pytest.raises(ProviderError):
+        board.careers_links("https://northwind.io/careers")
+    assert calls == []
+
+
+def test_a_plain_http_or_non_443_careers_address_is_refused() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        return page_ok(request)
+
+    board = reader(handler)
+    for url in ("http://northwind.io/careers", "https://northwind.io:8443/careers"):
+        with pytest.raises(ProviderError):
+            board.careers_links(url)
+    assert calls == []
+
+
+def test_a_redirect_on_the_same_site_is_followed() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/careers":
+            return httpx.Response(301, headers={"location": "https://www.northwind.io/jobs-hub"})
+        return page_ok(request)
+
+    assert reader(handler).careers_links("https://northwind.io/careers")
+
+
+def test_a_redirect_to_another_site_is_refused() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["host"])
+        return httpx.Response(302, headers={"location": "https://elsewhere.io/x"})
+
+    with pytest.raises(ProviderError):
+        reader(handler).careers_links("https://northwind.io/careers")
+    assert seen == ["northwind.io"]  # the other site is never asked
+
+
+def test_three_redirects_are_too_many_and_two_are_fine() -> None:
+    def chain(n: int) -> Handler:
+        def handler(request: httpx.Request) -> httpx.Response:
+            step = int(request.url.path.strip("/") or 0)
+            if step < n:
+                return httpx.Response(302, headers={"location": f"/{step + 1}"})
+            return page_ok(request)
+
+        return handler
+
+    assert reader(chain(2)).careers_links("https://northwind.io/0")
+    with pytest.raises(ProviderError):
+        reader(chain(3)).careers_links("https://northwind.io/0")
+
+
+def test_a_page_that_is_not_ok_is_a_provider_error() -> None:
+    with pytest.raises(ProviderError) as caught:
+        reader(lambda r: httpx.Response(404)).careers_links("https://northwind.io/careers")
+    assert caught.value.status_code == 404

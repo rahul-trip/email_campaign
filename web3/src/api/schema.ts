@@ -3063,6 +3063,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Roles List
+         * @description A job seeker's open roles across every company, the closest to what they look for first.
+         *     Closeness is worked out now from the roles they look for. A seller's workspace is "not
+         *     found".
+         */
+        get: operations["open_roles_list_api_roles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs": {
         parameters: {
             query?: never;
@@ -6087,6 +6109,55 @@ export interface components {
         OAuthStartOut: {
             /** Url */
             url: string;
+        };
+        /** OpenRoleItemOut */
+        OpenRoleItemOut: {
+            /**
+             * Closeness
+             * @enum {string}
+             */
+            closeness: "close" | "related";
+            /** Company Id */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Domain */
+            domain: string;
+            /** Place */
+            place: string;
+            /** Published */
+            published: string;
+            /**
+             * Remote
+             * @enum {string}
+             */
+            remote: "yes" | "no" | "unknown";
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "board" | "page";
+            /** Team */
+            team: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** OpenRolesListOut */
+        OpenRolesListOut: {
+            /** Close */
+            close: number;
+            /** Companies */
+            companies: number;
+            /** Items */
+            items: components["schemas"]["OpenRoleItemOut"][];
+            /** Read At */
+            read_at?: string | null;
+            /** Related */
+            related: number;
+            /** Total */
+            total: number;
         };
         /** OriginOut */
         OriginOut: {
@@ -13715,6 +13786,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_roles_list_api_roles_get: {
+        parameters: {
+            query?: {
+                closeness?: "close" | "related" | "all";
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenRolesListOut"];
                 };
             };
             /** @description Validation Error */

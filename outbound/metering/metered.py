@@ -41,6 +41,7 @@ from outbound.providers.ports import (
     LeadSource,
     LlmClient,
     LlmResult,
+    PageLink,
     PageText,
     PersonQuery,
     RegistryEntry,
@@ -608,6 +609,19 @@ class MeteredJobBoard:
             ttl=self._ttl,
             asked=_quote(f"{board.vendor}: {board.name}"),
             got=lambda found: f"{len(found)} open roles",
+        )
+
+    def careers_links(self, url: str) -> list[PageLink]:
+        return self._meter.call(
+            provider=self.name,
+            operation="careers_links",
+            request={"url": url},
+            run=lambda: self._inner.careers_links(url),
+            encode=lambda found: {"items": [x.model_dump(mode="json") for x in found]},
+            decode=lambda stored: [PageLink.model_validate(i) for i in stored["items"]],
+            ttl=self._ttl,
+            asked=_quote(url),
+            got=lambda found: f"{len(found)} links",
         )
 
 

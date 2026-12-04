@@ -202,6 +202,7 @@ PAGE_ROUTES: dict[str, tuple[str, ...]] = {
     "pages/LeadJourney.tsx": (r"journey",),
     "pages/Leads.tsx": (r"/leads",),
     "pages/LinkedIn.tsx": (r"/linkedin",),
+    "pages/Jobs.tsx": (r"/jobs",),
     "pages/Mailboxes.tsx": (r"/mailboxes",),
     "pages/Onboarding.tsx": (r"/onboarding",),
     "pages/Reports.tsx": (r"/reports",),

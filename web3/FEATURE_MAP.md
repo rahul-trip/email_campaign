@@ -15,6 +15,7 @@ Onboarding (no sidebar)    /w/{slug}/onboarding — 5 steps + "what Outbound doe
 Workspace app  /w/{slug}
   Work        Today · Emails ready (badge) · LinkedIn ready (badge) · Hot leads: what to do
               · Failed leads (badge)
+              (a job seeker's Companies group also has Jobs, /jobs, between Companies and Add companies)
   Leads       Leads · Add leads · Discovery runs · Campaigns
   Workspace   Reports · Policies & privacy · Settings
   Everywhere  ⌘K command palette · notifications bell · credits meter · theme (light/dark/system)
@@ -111,6 +112,7 @@ Same pages and paths, other words (`src/lib/words.ts`). Only in a job-seeker wor
 | Search answers kept with the profile (roles, notice, overlap, where), no tick | `settings/seeker-preferences` | Onboarding → What you want |
 | Company size (All, Start-ups, Scale-ups, Large) | `settings/campaigns` (`icp_brief.size_classes`) | Onboarding → What you want · Job search (`ui/CompanySize.tsx`) |
 | Open roles, check again, filter | `companies/{id}/open-roles`, `companies?matching_roles` | Company → Fit · Companies · Notes ready |
+| Jobs: every open role close to what the person looks for, across companies (job seekers only) | `roles` | Jobs page `/jobs` (`pages/Jobs.tsx`: counts line, All/Close/Related chips, search, title opens the posting, company opens its page, Show more by 50; a seller sees "not found") |
 | Proof-of-work page: preview, edit, take down | `review/{id}/page`, `companies/{id}/proof-page*` | Notes ready · Company |
 | What came of a company: set, clear, filter, count | `companies/{id}/outcome`, `companies?outcome`, `reports/quality` | Company · Companies · Reports |
 

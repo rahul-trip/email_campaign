@@ -37,6 +37,7 @@ from outbound.domain.domains import registrable_domain
 from outbound.domain.enums import LegalEntityType, WorkspaceKind
 from outbound.domain.job_boards import find_board
 from outbound.domain.job_roles import (
+    MAX_CAREERS_PAGES,
     Posting,
     Wish,
     build_roles,
@@ -339,6 +340,7 @@ class ResearchState(TypedDict, total=False):
     inp: ResearchInput
     page_text: dict[str, str]
     page_links: list[str]
+    page_anchors: list[tuple[str, str]]  # (words, address) of each link, for a role's own page
     open_roles: list[dict[str, Any]]
     open_roles_board: dict[str, object] | None
     thin: bool
@@ -414,6 +416,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         pages = deps.search.extract(urls, links=True)
         found = {page.url: page.text for page in pages if page.text.strip()}
         links = [link.url for page in pages for link in page.links]
+        anchors = [(link.text, link.url) for page in pages for link in page.links]
         if found:
             # The fixed paths guess where a team page is; the site's own links say. Pages that
             # name who runs the company are read too, so the people are not just whoever the
@@ -426,7 +429,12 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                     raise
                 except ProviderError as error:
                     log.warning("team_pages_unread", reason=str(error)[:200])
-            return {"page_text": found, "page_links": links, "thin": False}
+            return {
+                "page_text": found,
+                "page_links": links,
+                "page_anchors": anchors,
+                "thin": False,
+            }
         # The site could not be read: fall back to what a search says about the company.
         hits = deps.search.search(f"{inp.company_name} {inp.domain}", max_results=5)
         snippets = {hit.url: f"{hit.title}. {hit.snippet}" for hit in hits if hit.snippet}
@@ -679,7 +687,20 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             [r.model_dump() for r in picked.roles] if isinstance(picked, NewsSignalFacts) else []
         )
         pages = {} if state.get("thin") else state.get("page_text") or {}
-        found = page_roles(claimed, pages, inp.wish, inp.domain)
+        links = list(state.get("page_anchors") or [])
+        found = page_roles(claimed, pages, inp.wish, inp.domain, links=links)
+        # Some careers pages draw their job cards so that the page reader loses the links; the
+        # page itself, read directly, still has each role's own address.
+        unlinked = list(dict.fromkeys(r["url"] for r in found if r["url"] in pages))
+        if unlinked and deps.job_board is not None:
+            for url in unlinked[:MAX_CAREERS_PAGES]:
+                try:
+                    links += [(x.text, x.url) for x in deps.job_board.careers_links(url)]
+                except BudgetExceeded:
+                    raise
+                except ProviderError as error:
+                    log.info("careers_links_unread", reason=str(error)[:200])
+            found = page_roles(claimed, pages, inp.wish, inp.domain, links=links)
         if not found:
             return {"open_roles_board": stored} if stored else {}
         return {"open_roles": found, "open_roles_board": stored}

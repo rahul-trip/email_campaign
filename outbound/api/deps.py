@@ -45,6 +45,7 @@ from outbound.services.quota import QuotaService
 from outbound.services.reports import ReportService
 from outbound.services.resume import ResumeService
 from outbound.services.review import ReviewService
+from outbound.services.roles import RolesList
 from outbound.services.runs import RunService
 from outbound.services.settings import SettingsService
 from outbound.services.setup import SetupService
@@ -83,6 +84,7 @@ class Services:
     discovery: AutoDiscovery
     engine: EngineService
     open_roles: OpenRoles
+    roles: RolesList
 
 
 def build_services(
@@ -134,6 +136,7 @@ def build_services(
         discovery=AutoDiscovery(uow, workspace_id, RunService(uow, workspace_id)),
         engine=EngineService(uow, workspace_id),
         open_roles=OpenRoles(uow, workspace_id, job_board),
+        roles=RolesList(uow, workspace_id),
         mailboxes=MailboxService(
             uow, container.identity, workspace_id,
             apps=build_oauth_apps(container.settings), base_url=container.settings.app_base_url,

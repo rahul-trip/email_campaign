@@ -16,15 +16,18 @@ from __future__ import annotations
 import html
 import re
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from typing import Any, cast
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 
+from outbound.domain.domains import registrable_domain
 from outbound.domain.job_boards import BoardRef, valid_name
 from outbound.providers.errors import ProviderError
 from outbound.providers.http import HttpClient
-from outbound.providers.ports import JobPosting
+from outbound.providers.netguard import Resolve, public_address, system_resolve
+from outbound.providers.ports import JobPosting, PageLink
 
 JOB_BOARDS = "job_boards"
 MAX_POSTINGS = 1000
@@ -40,7 +43,9 @@ _HOSTS = frozenset(
         "apply.workable.com",
     }
 )
-MAX_PAGE_BYTES = 2_000_000  # a Keka page is never read past this
+MAX_PAGE_BYTES = 2_000_000  # a Keka or careers page is never read past this
+MAX_REDIRECTS = 2
+MAX_LINKS = 500
 _PORTAL = re.compile(
     r"(?:(?:https?:)?//([A-Za-z0-9.-]+))?(/ats/documents/[A-Za-z0-9-]{1,80}/careerportal/"
     r"[A-Za-z0-9._-]{1,120}\.html)"
@@ -69,9 +74,74 @@ class _NoRedirects:
 class JobBoards:
     name = JOB_BOARDS
 
-    def __init__(self, *, client: httpx.Client | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        client: httpx.Client | None = None,
+        page_transport: httpx.BaseTransport | None = None,
+        resolve: Resolve = system_resolve,
+    ) -> None:
         inner = client or httpx.Client(timeout=TIMEOUT_SECONDS)
         self._client = cast(httpx.Client, _NoRedirects(inner))
+        self._page_transport = page_transport
+        self._resolve = resolve
+
+    def careers_links(self, url: str) -> list[PageLink]:
+        """The links on a company's careers page. The host comes from research (a company's
+        domain), so it is treated as untrusted: https on 443 only, every address it resolves to
+        public, the connection pinned to the checked address, at most two redirects and only on
+        the same site, at most ``MAX_PAGE_BYTES``."""
+        site = registrable_domain(urlsplit(url).hostname or "")
+        for _ in range(MAX_REDIRECTS + 1):
+            parts = urlsplit(url)
+            host = parts.hostname or ""
+            if parts.scheme != "https" or not host or parts.username or parts.password:
+                raise ProviderError(self.name, "a careers page must be https", retryable=False)
+            if not site or registrable_domain(host) != site:
+                raise ProviderError(self.name, "the careers page left the site", retryable=False)
+            address = public_address(
+                self.name, host, parts.port or 443, allowed_ports={443}, resolve=self._resolve
+            )
+            pinned = f"[{address}]" if ":" in address else address
+            target = urlunsplit(("https", f"{pinned}:443", parts.path or "/", parts.query, ""))
+            body, status, location = self._fetch(target, parts.netloc, host)
+            if 300 <= status < 400 and location:
+                url = urljoin(url, location)
+                continue
+            if status != 200:
+                raise ProviderError(
+                    self.name, f"careers page: {status}", status_code=status, retryable=False
+                )
+            return anchors(body.decode("utf-8", errors="replace"), url)
+        raise ProviderError(self.name, "the careers page redirected too often", retryable=False)
+
+    def _fetch(self, target: str, netloc: str, host: str) -> tuple[bytes, int, str]:
+        try:
+            with (
+                httpx.Client(
+                    transport=self._page_transport,
+                    timeout=TIMEOUT_SECONDS,
+                    follow_redirects=False,
+                ) as http,
+                http.stream(
+                    "GET",
+                    target,
+                    headers={"Host": netloc, "Accept": "text/html"},
+                    extensions={"sni_hostname": host},
+                ) as response,
+            ):
+                body = b""
+                for chunk in response.iter_bytes():
+                    body += chunk
+                    if len(body) > MAX_PAGE_BYTES:
+                        break
+                return (
+                    body[:MAX_PAGE_BYTES],
+                    response.status_code,
+                    response.headers.get("location", ""),
+                )
+        except httpx.HTTPError as error:
+            raise ProviderError(self.name, f"careers page: {type(error).__name__}") from None
 
     def postings(self, board: BoardRef) -> list[JobPosting]:
         if not valid_name(board.name):
@@ -293,3 +363,47 @@ def _keka(host: str, payload: list[Any]) -> list[JobPosting]:
             )
         )
     return found
+
+
+class _Anchors(HTMLParser):
+    """Each ``<a href>`` with the words inside it."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.found: list[tuple[str, str]] = []
+        self._open: list[tuple[str, list[str]]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "a":
+            href = dict(attrs).get("href") or ""
+            self._open.append((href, []))
+
+    def handle_data(self, data: str) -> None:
+        for _, words in self._open:
+            words.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a" and self._open:
+            href, words = self._open.pop()
+            if href:
+                self.found.append((" ".join(" ".join(words).split()), href))
+
+
+def anchors(page: str, base: str) -> list[PageLink]:
+    """The page's links as (words, absolute https address), once each, at most ``MAX_LINKS``."""
+    parser = _Anchors()
+    try:
+        parser.feed(page)
+        parser.close()
+    except (AssertionError, ValueError):  # a page broken past what the parser forgives
+        pass
+    out: dict[tuple[str, str], None] = {}
+    for words, href in parser.found:
+        if href.lower().startswith(("#", "mailto:", "tel:", "javascript:", "data:")):
+            continue
+        url = urljoin(base, href.strip()).split("#", 1)[0]
+        if urlsplit(url).scheme == "https":
+            out[(words[:200], url[:500])] = None
+        if len(out) >= MAX_LINKS:
+            break
+    return [PageLink(text=w, url=u) for w, u in out]

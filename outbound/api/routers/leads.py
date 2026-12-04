@@ -30,6 +30,7 @@ from outbound.api.schemas import (
     MessageOut,
     NoteOut,
     NotHereIn,
+    OpenRolesListOut,
     OutcomeAnswer,
     OutcomeIn,
     OutcomeOut,
@@ -236,6 +237,24 @@ def release_hold(
 )
 def research_again(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
     return CompanyOut.model_validate(svc.leads.research_again(company_id))
+
+
+@router.get(
+    "/roles", response_model=OpenRolesListOut, dependencies=[Depends(require(P.LEADS_READ))]
+)
+def open_roles_list(
+    svc: Annotated[Services, Depends(services)],
+    closeness: Literal["close", "related", "all"] = "all",
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> OpenRolesListOut:
+    """A job seeker's open roles across every company, the closest to what they look for first.
+    Closeness is worked out now from the roles they look for. A seller's workspace is "not
+    found"."""
+    return OpenRolesListOut.model_validate(
+        svc.roles.list(closeness=closeness, text=q, limit=limit, offset=offset)
+    )
 
 
 @router.post(

@@ -269,6 +269,13 @@ class JobBoard(Protocol):
         cannot be read is a ``ProviderError``; a board with no open roles is an empty list."""
         ...
 
+    def careers_links(self, url: str) -> list[PageLink]:
+        """The links on a company's own careers page (its words and absolute address), read
+        once the way a browser does: https, public addresses only, at most two redirects on the
+        same site. Used to give a role read off that page its own posting link. A page that
+        cannot be read is a ``ProviderError``."""
+        ...
+
 
 # --------------------------------------------------------------------------- language model
 
