@@ -106,7 +106,7 @@ export function NotificationBell() {
           aria-label="Notifications"
           // On a phone the bell is not at the screen's edge, so a panel hung from it ran off the left side: there it spans
           // the screen (with a gutter) just under the header. It is solid, not see-through, so the page does not show through.
-          className="fixed inset-x-3 z-50 mt-2 rounded-2xl border border-line bg-surface shadow-3 animate-rise sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-96"
+          className="fixed inset-x-3 z-50 mt-2 rounded-card border border-line bg-surface shadow-3 animate-rise sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-96"
         >
           <div className="flex items-center justify-between border-b border-line px-3 py-2 text-small">
             <span className="font-semibold">Notifications</span>

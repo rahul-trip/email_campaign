@@ -26,7 +26,7 @@ export function SearchBox({ value, onChange, label, placeholder }: { value: stri
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-[var(--radius-control)] border border-line-strong bg-surface pr-3 pl-9 text-body text-ink outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)]"
+        className="h-10 w-full rounded-control border border-line-strong bg-surface pr-3 pl-9 text-body text-ink outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)]"
       />
     </div>
   );
@@ -82,7 +82,7 @@ export function FilterBar({ search, active, controls, trailing }: { search: Reac
           aria-expanded={open}
           aria-controls={panel}
           onClick={() => setOpen(!open)}
-          className={cx("press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] border px-3 text-small font-semibold sm:hidden", active > 0 ? "border-primary bg-primary-soft text-primary" : "border-line-strong bg-surface text-ink-2")}
+          className={cx("press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-control border px-3 text-small font-semibold sm:hidden", active > 0 ? "border-primary bg-primary-soft text-primary" : "border-line-strong bg-surface text-ink-2")}
         >
           <SlidersHorizontal className="size-4" aria-hidden /> Filters
           {active > 0 && <span className="tnum flex size-5 items-center justify-center rounded-full bg-primary text-label text-primary-ink">{active}</span>}

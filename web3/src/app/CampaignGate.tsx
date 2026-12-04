@@ -65,12 +65,12 @@ function SellerGate() {
           </div>
         ))}
       </div>
-      <section className="relative -mt-3 mb-8 overflow-hidden rounded-2xl border border-line bg-surface px-6 py-10 text-center shadow-1 sm:px-10">
+      <section className="relative -mt-3 mb-8 overflow-hidden rounded-card border border-line bg-surface px-6 py-10 text-center shadow-1 sm:px-10">
         <div className="aurora" aria-hidden />
         <div className="relative">
           <EmptyTrayArt />
           <h1 className="mx-auto mt-5 max-w-[24ch] text-display font-semibold text-ink">Your engine is ready. Tell it who to look for.</h1>
-          <p className="mx-auto mt-3 max-w-[60ch] text-[1.0625rem] text-muted">
+          <p className="mx-auto mt-3 max-w-[60ch] text-lead text-muted">
             Pick a starting campaign or describe your own. Outbound then finds companies that fit, researches them, and drafts first emails for you to review. Nothing is sent without your approval.
           </p>
           {admin && (

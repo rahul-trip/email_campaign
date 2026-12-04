@@ -89,7 +89,7 @@ function SellerTodayPage() {
 
       {/* Bento: the hero on the left, the engine and progress on the right. */}
       <div className="grid gap-5 lg:grid-cols-3">
-        <section data-tour="today-hero" className="relative overflow-hidden rounded-2xl border border-line bg-surface p-5 sm:p-8 lg:col-span-2">
+        <section data-tour="today-hero" className="relative overflow-hidden rounded-card border border-line bg-surface p-5 sm:p-8 lg:col-span-2">
           <div className="aurora opacity-80" aria-hidden />
           <div className="relative flex h-full flex-col">
             <div className="text-body font-medium text-muted">{greeting(me.user.name)}</div>
@@ -106,7 +106,7 @@ function SellerTodayPage() {
                 "You are all caught up."
               )}
             </h1>
-            <p className="mt-3 max-w-[60ch] text-[1.0625rem] text-muted">
+            <p className="mt-3 max-w-[60ch] text-lead text-muted">
               {counts.review > 0 ? (
                 <>
                   {hot > 0 && (
@@ -307,7 +307,7 @@ function Kpi({
       ) : (
         <>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
-            <div className="text-[2rem] leading-none font-semibold tracking-tight text-ink">{value === null ? "–" : <CountUp value={value} format={format} />}</div>
+            <div className="text-stat leading-none font-semibold text-ink">{value === null ? "–" : <CountUp value={value} format={format} />}</div>
             {series && <Sparkline values={series} tone={tone} className="hidden sm:block" />}
           </div>
           <div className="mt-3">{footer ?? (before !== undefined && value !== null ? <Delta now={value} before={before} invert={invert} unit="" /> : null)}</div>
@@ -452,7 +452,7 @@ export function BehindTheScenes({ status }: { status?: Schemas["StatusOut"] }) {
                   <div className="flex items-center gap-2 text-small text-muted">
                     <span className="size-2.5 rounded-full" style={{ background: p.color }} aria-hidden /> {p.label}
                   </div>
-                  <div className="tnum mt-1 text-[1.5rem] font-semibold text-ink">{p.n}</div>
+                  <div className="tnum mt-1 text-title font-semibold text-ink">{p.n}</div>
                 </Link>
               </li>
             ))}

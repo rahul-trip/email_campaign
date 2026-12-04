@@ -365,7 +365,7 @@ function Documents() {
   const limit = view.limits.document ?? 10;
   const full = sources.length >= limit;
   return (
-    <li aria-labelledby={id} className="min-w-0 rounded-[var(--radius-card)] border border-line p-4 @2xl:col-span-2">
+    <li aria-labelledby={id} className="min-w-0 rounded-card border border-line p-4 @2xl:col-span-2">
       <div className="grid items-center gap-3 @2xl:grid-cols-2">
         <div className="min-w-0">
           <h3 id={id} ref={ref} tabIndex={-1} className="text-body font-semibold text-ink outline-none">

@@ -57,7 +57,7 @@ export function LeadOutcome({ companyId, outcome }: { companyId: string; outcome
               aria-pressed={on}
               onClick={() => choose(value)}
               className={cx(
-                "press flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border px-3 py-1.5 text-left text-small font-semibold sm:min-h-9",
+                "press flex min-h-11 items-center gap-2 rounded-control border px-3 py-1.5 text-left text-small font-semibold sm:min-h-9",
                 on ? "border-primary bg-primary-soft text-primary" : "border-line-strong bg-surface text-ink-2 hover:text-ink",
               )}
             >

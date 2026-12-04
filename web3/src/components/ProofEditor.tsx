@@ -147,8 +147,8 @@ export function FullSheet({ title, subtitle, children, footer, onClose, closable
   }, [closable, onClose]);
   return createPortal(
     <div className="fixed inset-0 z-50 sm:p-4">
-      <div className="absolute inset-0 animate-fade bg-[var(--scrim)]" onClick={onClose} aria-hidden />
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} className="relative flex h-full w-full flex-col overflow-hidden border-line bg-surface shadow-3 outline-none sm:rounded-2xl sm:border">
+      <div className="absolute inset-0 animate-fade bg-scrim" onClick={onClose} aria-hidden />
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} className="relative flex h-full w-full flex-col overflow-hidden border-line bg-surface shadow-3 outline-none sm:rounded-card sm:border">
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-4 py-3 sm:px-6">
           <div className="min-w-0">
             <h2 id={id} className="text-heading font-semibold text-ink">

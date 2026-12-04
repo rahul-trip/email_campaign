@@ -167,7 +167,7 @@ export function ReportsPage() {
                 <Skeleton />
               </div>
             ) : !funnel.data || (funnel.data.named === 0 && funnel.data.leads === 0) ? (
-              <p className="p-4 text-sm text-muted">Nothing in this period yet.</p>
+              <p className="p-4 text-small text-muted">Nothing in this period yet.</p>
             ) : (
               <div className="grid gap-4 p-4 md:grid-cols-3">
                 <div>
@@ -175,7 +175,7 @@ export function ReportsPage() {
                   <p className="mb-2 text-small text-muted">
                     {percent(funnel.data.judged_share)} read by the model · {percent(funnel.data.lead_share)} {say("became leads", "added")}
                   </p>
-                  <ul className="space-y-1 text-sm">
+                  <ul className="space-y-1 text-body">
                     {Object.entries(funnel.data.verdicts)
                       .sort((a, b) => b[1] - a[1])
                       .map(([verdict, n]) => (
@@ -189,7 +189,7 @@ export function ReportsPage() {
                 <div>
                   <Label className="mb-2">{say("Leads", "Companies")} added: {funnel.data.leads}</Label>
                   <p className="mb-2 text-small text-muted">Where they are now</p>
-                  <ul className="space-y-1 text-sm">
+                  <ul className="space-y-1 text-body">
                     {Object.entries(funnel.data.outcomes).map(([key, n]) => (
                       <li key={key} className="flex justify-between gap-2">
                         <span>{leadOutcome(key, kind)}</span>
@@ -201,7 +201,7 @@ export function ReportsPage() {
                 <div>
                   <Label className="mb-2">{say("Vendors that failed", "Services that failed")}</Label>
                   <p className="mb-2 text-small text-muted">{say("Calls that reached the vendor", "Calls that reached the service")}</p>
-                  <ul className="space-y-1 text-sm">
+                  <ul className="space-y-1 text-body">
                     {funnel.data.vendors.map((v) => (
                       <li key={v.provider} className="flex justify-between gap-2">
                         <span>{say(v.provider, serviceName(v.provider))}</span>
@@ -227,7 +227,7 @@ export function ReportsPage() {
                 <Skeleton />
               </div>
             ) : !sources.data?.length ? (
-              <p className="p-4 text-sm text-muted">Nothing yet: this fills in once discovery has run.</p>
+              <p className="p-4 text-small text-muted">Nothing yet: this fills in once discovery has run.</p>
             ) : (
               <Table>
                 <thead>

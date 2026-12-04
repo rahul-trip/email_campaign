@@ -57,7 +57,7 @@ function JoinRequests({ team, onChange }: { team: TeamOut; onChange: (team: Team
     <Card tour="team-requests" title="Join requests" subtitle="Someone with an account asks to join with your workspace's code. You decide, and choose the role they get.">
       <div className="mb-3 flex flex-wrap items-center gap-3 text-body">
         <span className="text-muted">Join code</span>
-        <code className="rounded bg-surface-2 px-2 py-1 text-[14px] font-semibold tracking-widest">{team.join_code ?? "—"}</code>
+        <code className="rounded bg-surface-2 px-2 py-1 text-small font-semibold tracking-widest">{team.join_code ?? "—"}</code>
         <Button variant="secondary" size="sm" onClick={() => void navigator.clipboard?.writeText(team.join_code ?? "")} aria-label="Copy the join code">
           <Copy className="size-3.5" aria-hidden />
         </Button>
