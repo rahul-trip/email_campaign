@@ -66,7 +66,7 @@ test("Draft my profile opens What we found: what needs you is open, what agrees 
   // Then the facts. The line under the title says nothing is saved; the counter says what is left.
   await expect(page.getByTestId("found")).toBeVisible();
   await expect(page.getByText(/Nothing is saved yet: you check the wording on the next step/)).toBeVisible();
-  await expect(counter(page)).toHaveText("1 to decide · 3 missing · 6 agreed");
+  await expect(counter(page)).toHaveText("1 to decide · 3 missing · 8 agreed");
   await expect(page.getByTestId("found-left")).toHaveText("1 still to decide. We use our pick if you don't.");
   await expect(page.getByRole("button", { name: "Fill my profile" })).toBeEnabled(); // never blocked
 
@@ -112,7 +112,7 @@ test("Draft my profile opens What we found: what needs you is open, what agrees 
   await page.getByRole("button", { name: "Add: Where you live" }).click();
   await page.getByLabel("Add: Where you live").fill("Leeds, UK");
   await expect(missing(page, "Where you live").getByText("Added")).toBeVisible();
-  await expect(counter(page)).toHaveText("0 to decide · 2 missing · 6 agreed");
+  await expect(counter(page)).toHaveText("0 to decide · 2 missing · 8 agreed");
   await expect(page.getByTestId("found-left")).toHaveText("2 not found stay empty unless you add them.");
 
   // Agreed, opened: a list keeps every source; one fact is left out; "use all agreed" puts it back and folds.
@@ -123,10 +123,10 @@ test("Draft my profile opens What we found: what needs you is open, what agrees 
   await expect(row("GitHub octocat")).toContainText("Shown only");
   await row("Years of experience").getByRole("button", { name: "Leave out Years of experience" }).click();
   await expect(row("Years of experience")).toContainText("Left out");
-  await expect(counter(page)).toContainText("5 agreed");
+  await expect(counter(page)).toContainText("7 agreed");
   await page.getByRole("button", { name: "Looks right, use all agreed" }).click();
   await expect(page.getByTestId("found-accepted")).toHaveText("All 6 will be used");
-  await expect(counter(page)).toContainText("6 agreed");
+  await expect(counter(page)).toContainText("8 agreed");
   await expect(page.getByRole("button", { name: /^Agreed 8/ })).toHaveAttribute("aria-expanded", "false");
 
   // A source filters the list to what it gives.
@@ -454,3 +454,14 @@ for (const theme of ["dark", "light"] as const) {
     });
   }
 }
+
+test("the counter and the Agreed section count the same facts, read-only GitHub rows included", async ({ page }) => {
+  test.setTimeout(120_000);
+  const seeker = await drafted(page, "count");
+  await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=found`);
+  await expect(page.getByTestId("found")).toBeVisible();
+  const shown = Number(await page.locator("#found-agreed .tnum").innerText());
+  await page.locator("#found-agreed").click();
+  expect(await page.locator("[data-row=agreed]").count()).toBe(shown);
+  await expect(counter(page)).toContainText(`${shown} agreed`);
+});

@@ -509,9 +509,10 @@ export function WhatWeFound({ f, profile, back, onSources, onProfile }: { f: Fou
   const agreed = rows.filter((r) => r.status === "agrees" || r.status === "single");
   const toDecide = choose.filter((r) => picks.pick[r.key] === undefined || (picks.pick[r.key] === "own" && !picks.own[r.key]?.trim())).length;
   const notAdded = missing.filter((r) => !picks.added[r.key]?.trim()).length;
-  const used = agreed.filter((r) => !isInfo(r) && !picks.out.includes(r.key)).length;
+  // The counter counts what the Agreed section lists, read-only facts (a GitHub account) included, less what was left out.
+  const used = agreed.filter((r) => !picks.out.includes(r.key)).length;
   const usable = agreed.filter((r) => !isInfo(r)).length;
-  const useAll = () => {
+  const acceptAll = () => {
     f.change((old) => ({ ...old, accepted: true, out: [], dropped: {} }));
     setOpenAgreed(false);
   };
@@ -520,11 +521,11 @@ export function WhatWeFound({ f, profile, back, onSources, onProfile }: { f: Fou
   };
 
   // The keyboard: J and K move between facts, 1 to 4 pick, E types, X leaves out, A uses all agreed, ⌘/Ctrl+Enter fills.
-  const keys = useRef({ useAll, fill, f });
-  keys.current = { useAll, fill, f };
+  const keys = useRef({ acceptAll, fill, f });
+  keys.current = { acceptAll, fill, f };
   useEffect(() => {
     const on = (event: KeyboardEvent) => {
-      const { useAll, fill, f } = keys.current;
+      const { acceptAll, fill, f } = keys.current;
       if (!f.data) return;
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
@@ -542,7 +543,7 @@ export function WhatWeFound({ f, profile, back, onSources, onProfile }: { f: Fou
         next?.scrollIntoView({ block: "nearest" });
         return;
       }
-      if (key === "a") return useAll();
+      if (key === "a") return acceptAll();
       if (!here) return;
       const fact = here.dataset.key!;
       const kind = here.dataset.row;
@@ -670,7 +671,7 @@ export function WhatWeFound({ f, profile, back, onSources, onProfile }: { f: Fou
             </span>
           ) : (
             usable > 0 && (
-              <Button variant="secondary" size="sm" className="pointer-coarse:h-11" onClick={useAll}>
+              <Button variant="secondary" size="sm" className="pointer-coarse:h-11" onClick={acceptAll}>
                 Looks right, use all agreed
               </Button>
             )

@@ -198,6 +198,9 @@ jobs:
       - name: Every colour and font size comes from the design system
         working-directory: web3
         run: npm run check:tokens
+      - name: React hooks are called in the same order every render (rules-of-hooks)
+        working-directory: web3
+        run: npm run lint:hooks
 
   # The browser tests take about 3.5 minutes in one piece. Each shard is a separate runner with its
   # own server and database (scripts/e2e_server.py), so they cannot disturb each other, and the

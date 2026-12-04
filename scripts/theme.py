@@ -299,11 +299,7 @@ TEXT = (".py", ".html", ".css", ".svg", ".ts", ".tsx", ".js", ".mjs")
 # The generated API client (OpenAPI text, not styles), and this file (it names what it looks for).
 SKIPPED = {"web3/src/api/schema.ts", "scripts/theme.py"}
 # A deliberate exception: (path, the text found) and the reason.
-ALLOWED = {
-    ("web3/src/pages/Onboarding.tsx", "text-white"): (
-        "being reworked on another branch; becomes text-on-fill when that lands"
-    ),
-}
+ALLOWED: dict[tuple[str, str], str] = {}
 NAMED = (
     "white|black|red|green|blue|yellow|orange|purple|pink|brown|gray|grey|silver|navy|teal|"
     "maroon|olive|lime|aqua|cyan|magenta|fuchsia|indigo|violet|gold|crimson|coral|salmon|tomato"

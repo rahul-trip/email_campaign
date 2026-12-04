@@ -267,7 +267,11 @@ A first customer's 12 leads failed at the copy step with "the sender profile nee
 
 ## Aubergine theme, smoother onboarding, What we found (2026-12-04, branch `phase-6/onboarding-aubergine-found`, decisions 67 to 69)
 
-**Done:** the aubergine palette and a theme that follows the system (67); onboarding copy and measures, the *We read* résumé glance and *Add all found* (69); the backend for *What we found*, with sources verified by code (`GET /api/setup/findings`, `POST /api/setup/findings/fill`; 68). **Open:** the What we found screen; a live check of the findings prompt.
+**Done:** the aubergine palette and a theme that follows the system (67); onboarding copy and measures, the *We read* résumé glance and *Add all found* (69); the backend for *What we found*, with sources verified by code (`GET /api/setup/findings`, `POST /api/setup/findings/fill`; 68). **Open:** a live check of the findings prompt.
+
+## What we found step, one theme config, hooks fixes (2026-12-04, branch `phase-6/found-theme-hooks`, decisions 70 and 71)
+
+**Done:** the What we found screen and the seeker routing fix (71); `theme/theme.toml` with the generator `scripts/theme.py` and its CI check (70); React hooks fixes (`LeadDetail`, `Attention`, `LinkedIn`) and a CI lint for the Rules of Hooks (`npm run lint:hooks`); the two `text-white` in `Onboarding.tsx` became `text-on-fill`. **Open:** a live check of the headline rule and of the new screen on a phone.
 
 ## After the alpha
 
