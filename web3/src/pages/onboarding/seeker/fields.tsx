@@ -108,7 +108,7 @@ export function Pills({ label, hint, options, labels, value, onChange }: { label
               key={option}
               className={cx(
                 "relative flex h-8 cursor-pointer items-center rounded-lg border px-3 text-small pointer-coarse:h-11 font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
-                on ? "border-primary bg-primary-soft text-primary" : "border-line-strong bg-surface text-ink-2 hover:bg-surface-2",
+                on ? "border-primary bg-primary-soft text-primary-on-soft" : "border-line-strong bg-surface text-ink-2 hover:bg-surface-2",
               )}
             >
               <input type="checkbox" checked={on} onChange={() => onChange(on ? value.filter((v) => v !== option) : [...value, option])} className="absolute inset-0 cursor-pointer opacity-0" />

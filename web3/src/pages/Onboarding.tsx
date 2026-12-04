@@ -417,7 +417,7 @@ function Celebration({ name, onBack }: { name: string; onBack: () => void }) {
               ["Approved emails land in your Drafts", "Saved to your mailbox within 15 minutes. You press send."],
             ].map(([head, body], i) => (
               <li key={head} className="flex gap-4">
-                <span className={cx("flex size-8 shrink-0 items-center justify-center rounded-full text-small font-bold", i === 0 && live ? "bg-working-dot text-white" : "bg-primary-soft text-primary")}>{i + 1}</span>
+                <span className={cx("flex size-8 shrink-0 items-center justify-center rounded-full text-small font-bold", i === 0 && live ? "bg-working-dot text-white" : "bg-primary-soft text-primary-on-soft")}>{i + 1}</span>
                 <div>
                   <div className="font-semibold text-ink">{head}</div>
                   <div className="text-small text-muted">{body}</div>

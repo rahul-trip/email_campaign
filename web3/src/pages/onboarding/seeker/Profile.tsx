@@ -484,7 +484,7 @@ export function ProfileForm({ p, saveLabel, onSaved, footer }: { p: SeekerProfil
         <ol aria-label="Parts of your profile" className="ml-auto flex gap-1">
           {parts.map((x, n) => (
             <li key={x.id}>
-              <button type="button" aria-current={n === at ? "step" : undefined} aria-label={x.title} title={x.title} onClick={() => open(n)} className={cx("flex size-7 items-center justify-center rounded-lg text-small font-semibold pointer-coarse:size-11", n === at ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-2")}>
+              <button type="button" aria-current={n === at ? "step" : undefined} aria-label={x.title} title={x.title} onClick={() => open(n)} className={cx("flex size-7 items-center justify-center rounded-lg text-small font-semibold pointer-coarse:size-11", n === at ? "bg-primary-soft text-primary-on-soft" : "text-muted hover:bg-surface-2")}>
                 {shown.has(n) && n !== at ? <Check className="size-4 text-good" aria-hidden /> : n + 1}
               </button>
             </li>

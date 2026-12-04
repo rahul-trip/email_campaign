@@ -265,6 +265,10 @@ From a production ledger check (a customer saw 20 credits on their run while abo
 
 A first customer's 12 leads failed at the copy step with "the sender profile needs: legal_name, postal_address": country rules were off, but each lead still carried its country's footer (the US one needs an address). Now the default footer (`domain/footer.py::default_footer`: legal name else company name, the address if given, an opt-out line) is used whenever the country footer has a gap and the rule is not in force; with rules on, the gap still stops the email. The setup check shows the legal name and address as a warning while the rules are off, and the onboarding step no longer waits for them. The 12 failed leads need **Retry** after the deploy.
 
+## Aubergine theme, smoother onboarding, What we found (2026-12-04, branch `phase-6/onboarding-aubergine-found`, decisions 67 to 69)
+
+**Done:** the aubergine palette and a theme that follows the system (67); onboarding copy and measures, the *We read* résumé glance and *Add all found* (69); the backend for *What we found*, with sources verified by code (`GET /api/setup/findings`, `POST /api/setup/findings/fill`; 68). **Open:** the What we found screen; a live check of the findings prompt.
+
 ## After the alpha
 
 6e billing, 6f launch readiness, and the rest of Phase 4 and Phase 5.

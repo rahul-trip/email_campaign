@@ -59,9 +59,9 @@ function Chip({ label, hint, on, onChange }: { label: string; hint?: string; on:
       )}
     >
       <input type="checkbox" checked={on} onChange={onChange} className="absolute inset-0 cursor-pointer opacity-0" />
-      <Check className={cx("size-3.5 shrink-0 text-primary", !on && "invisible")} aria-hidden />
+      <Check className={cx("size-3.5 shrink-0 text-primary-on-soft", !on && "invisible")} aria-hidden />
       <span className="min-w-0 leading-tight">
-        <span className={cx("block text-small font-semibold", on ? "text-primary" : "text-ink")}>{label}</span>
+        <span className={cx("block text-small font-semibold", on ? "text-primary-on-soft" : "text-ink")}>{label}</span>
         {hint && <span className="block text-small text-muted">{hint}</span>}
       </span>
     </label>
