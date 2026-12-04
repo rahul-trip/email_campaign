@@ -37,7 +37,7 @@ const variants: Record<Variant, string> = {
   primary: "bg-primary text-primary-ink hover:bg-primary",
   secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-2",
   ghost: "text-muted hover:bg-surface-2 hover:text-ink",
-  danger: "bg-error text-white hover:opacity-90",
+  danger: "bg-error text-on-fill hover:opacity-90",
   "danger-ghost": "text-error hover:bg-error-soft hover:text-error",
 };
 const sizes: Record<Size, string> = { sm: "h-8 px-3 text-small gap-1.5", md: "h-10 px-4 text-body gap-2" };
@@ -539,7 +539,7 @@ export function Dialog({ title, children, onClose, footer, tone }: { title: Reac
   }, [onClose]);
   // At the top of the page, so no layer of the page it was opened from can cover or clip it.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col rounded-xl border border-line bg-surface shadow-3 outline-none">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-3.5">
           <h2 id={titleId} className={cx("text-heading font-semibold", tone === "danger" && "text-error")}>

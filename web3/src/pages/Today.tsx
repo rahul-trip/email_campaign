@@ -145,7 +145,7 @@ function SellerTodayPage() {
               {counts.review > 0 ? (
                 <Link to="/review" className={buttonClass("primary", "lg")} data-tour="start-reviewing">
                   <Play className="size-4" aria-hidden /> Start reviewing
-                  <span className="tnum rounded-md bg-white/20 px-1.5 text-small">{counts.review}</span>
+                  <span className="tnum rounded-md bg-on-fill/20 px-1.5 text-small">{counts.review}</span>
                 </Link>
               ) : (
                 <Link to="/runs" className={buttonClass("secondary", "lg")}>

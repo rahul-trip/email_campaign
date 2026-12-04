@@ -17,12 +17,12 @@ type Stage = Schemas["StageOut"];
 type State = Stage["state"];
 
 const LOOK: Record<State, { dot: string; label: string; icon: typeof Check }> = {
-  done: { dot: "bg-good text-white", label: "Done", icon: Check },
-  current: { dot: "bg-working text-white", label: "Next up", icon: Clock },
-  waiting: { dot: "bg-attention text-white", label: "Your turn", icon: Clock },
-  held: { dot: "bg-attention text-white", label: "Held", icon: AlertCircle },
-  failed: { dot: "bg-error text-white", label: "Failed", icon: X },
-  stopped: { dot: "bg-error text-white", label: "Stopped", icon: X },
+  done: { dot: "bg-good text-on-fill", label: "Done", icon: Check },
+  current: { dot: "bg-working text-on-fill", label: "Next up", icon: Clock },
+  waiting: { dot: "bg-attention text-on-fill", label: "Your turn", icon: Clock },
+  held: { dot: "bg-attention text-on-fill", label: "Held", icon: AlertCircle },
+  failed: { dot: "bg-error text-on-fill", label: "Failed", icon: X },
+  stopped: { dot: "bg-error text-on-fill", label: "Stopped", icon: X },
   pending: { dot: "bg-surface-3 text-muted", label: "Not reached", icon: Clock },
 };
 

@@ -5,7 +5,8 @@
  *
  * Detail depends on size, as on the board: from 56px the loop carries a faint inner swirl; from
  * 40px it curls round to meet the arrow; smaller, the plain open loop and a heavier stroke, which
- * stay clear at 16px. public/favicon.svg is the small one with fixed colours.
+ * stay clear at 16px. public/favicon.svg is the small one, written by scripts/theme.py from the
+ * same colours in theme/theme.toml (loop = primary, arrow = teal).
  */
 import { cx } from "../lib/cx";
 
