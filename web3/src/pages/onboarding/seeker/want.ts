@@ -5,6 +5,7 @@
  */
 import type { Schemas } from "../../../api/client";
 import { sizeClasses, type SizeClass } from "../../../ui/CompanySize";
+import type { PickGroup } from "../../../ui/PickMany";
 
 export type Want = { roles: string[]; stack: string[]; companies: string; stages: string[]; where: string[]; titles: string[]; avoid: string; more: string; sizes: SizeClass[] };
 
@@ -18,6 +19,24 @@ export function placesIn(text: string): string[] {
   return PLACES.filter((place) => new RegExp(`\\b${place.toLowerCase()}\\b`).test(words));
 }
 export const WRITE_TO = ["CTO", "VP Engineering", "Head of Engineering", "Founder"];
+
+/** Roles a person may want, grouped for the picker; the profile's own come first (`roleGroups`). */
+const ROLES: PickGroup[] = [
+  { label: "Engineering", options: ["Backend Engineer", "Full-stack Engineer", "Frontend Engineer", "Senior Software Engineer", "Staff Software Engineer", "Platform Engineer", "DevOps Engineer", "Site Reliability Engineer"] },
+  { label: "AI & data", options: ["AI/ML Engineer", "LLM/GenAI Engineer", "Data Engineer"] },
+  { label: "Leadership", options: ["Engineering Manager", "Tech Lead"] },
+];
+/** The profile's headline and drafted roles first, then the common ones. */
+export function roleGroups(profile: { signature_title?: unknown; roles_sought?: unknown } | undefined): PickGroup[] {
+  const own = [typeof profile?.signature_title === "string" ? profile.signature_title : "", ...(Array.isArray(profile?.roles_sought) ? profile.roles_sought.map(String) : [])].map((r) => r.trim()).filter(Boolean);
+  return own.length ? [{ label: "From your profile", options: own }, ...ROLES] : ROLES;
+}
+/** Who to write to at a company, grouped for the picker. */
+export const TITLE_GROUPS: PickGroup[] = [
+  { label: "Engineering leaders", options: ["CTO", "VP Engineering", "Head of Engineering", "Director of Engineering", "Engineering Manager", "Head of AI", "Tech Lead"] },
+  { label: "Founders", options: ["Founder", "Co-founder"] },
+  { label: "Recruiting", options: ["Technical Recruiter", "Talent Acquisition", "Head of Talent"] },
+];
 export const QUESTIONS = ["Are they hiring engineers now? For which roles?", "What is their technical stack?"];
 
 /** One-click starting points, on setup step 4 and on the gate. They fill the form; nothing is saved until the person saves. */

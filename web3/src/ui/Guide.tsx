@@ -42,7 +42,7 @@ export function Guide({ progress, share, state, action }: { progress: ReactNode;
 }
 
 /** The steps of the setup in one row. On a phone only the current one is named. */
-export function Steps({ steps, step, done, action }: { steps: string[]; /** From 1. */ step: number; done: (step: number) => boolean; action?: ReactNode }) {
+export function Steps({ steps, step, done, action, note }: { steps: string[]; /** From 1. */ step: number; done: (step: number) => boolean; action?: ReactNode; /** One line under the row: why a step is still open. */ note?: ReactNode }) {
   return (
     <section aria-label="Your setup" data-testid="guide" className="card mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
       <ol className="flex min-w-0 flex-1 basis-72 items-center gap-x-4 max-xl:gap-x-2">
@@ -60,6 +60,11 @@ export function Steps({ steps, step, done, action }: { steps: string[]; /** From
         })}
       </ol>
       {action}
+      {note && (
+        <p data-testid="setup-note" className="max-w-none basis-full text-small text-ink-2">
+          {note}
+        </p>
+      )}
     </section>
   );
 }

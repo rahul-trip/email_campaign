@@ -24,7 +24,30 @@ const queryClient: QueryClient = new QueryClient({
   }),
 });
 
+// Read by the frame and by the page under it as they mount, a moment apart: one request serves both.
+// A save still reads them again at once (it invalidates them).
+for (const key of ["setup", "sender", "workspace-settings"]) queryClient.setQueryDefaults([key], { staleTime: 10_000 });
+
 applyStoredTheme();
+
+/** While the person is looked up: the shape of the app (side bar, top bar, a page), never a line of text alone. */
+function Opening() {
+  return (
+    <div role="status" aria-label="Loading" className="min-h-screen bg-bg">
+      <div aria-hidden className="fixed inset-y-0 left-0 hidden w-[264px] space-y-3 border-r border-line bg-surface p-5 lg:block">
+        {[60, 90, 75, 80, 70, 85].map((w, i) => (
+          <div key={i} className="shimmer h-5 rounded-md" style={{ width: `${w}%` }} />
+        ))}
+      </div>
+      <div aria-hidden className="h-16 border-b border-line lg:ml-[264px]" />
+      <div aria-hidden className="space-y-4 px-4 pt-6 sm:px-6 lg:ml-[264px] lg:px-8">
+        <div className="shimmer h-8 w-40 rounded-md" />
+        <div className="shimmer h-14 rounded-card" />
+        <div className="shimmer h-4 w-64 rounded-md" />
+      </div>
+    </div>
+  );
+}
 
 const inside = window.location.pathname.match(/^\/w\/([^/]+)/);
 const inAdmin = /^\/admin(\/|$)/.test(window.location.pathname);
@@ -48,12 +71,7 @@ function WorkspaceApp({ slug }: { slug: string }) {
   useEffect(() => {
     if (me.isError) signIn();
   }, [me.isError]);
-  if (!me.data)
-    return (
-      <div role="status" className="flex min-h-screen items-center justify-center text-muted">
-        Loading…
-      </div>
-    );
+  if (!me.data) return <Opening />;
   if (!workspace)
     return (
       <main className="flex min-h-screen items-center justify-center px-4">

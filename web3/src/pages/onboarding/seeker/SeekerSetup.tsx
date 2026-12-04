@@ -4,7 +4,7 @@
  * kept in the address (`?step=3`): Back and Forward move between steps, and a reload stays put.
  */
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCurrent } from "../../../app/session";
 import { cx } from "../../../lib/cx";
@@ -16,11 +16,15 @@ import { Mailboxes } from "../../Mailboxes";
 import { useFirstSearch } from "../FirstLeads";
 import { Frame } from "../Frame";
 import { FirstCompanies } from "./FirstCompanies";
-import { useJobSearch, WantForm } from "./JobSearch";
-import { DraftNote, ProfileForm, useSeekerProfile, type SeekerProfileState } from "./Profile";
+import { useJobSearch, WantForm, wantKey } from "./JobSearch";
+import { DraftNote, OwnAssistant, ProfileForm, useSeekerProfile, type SeekerProfileState } from "./Profile";
 import { SourceCards, sourcesLine, useSources, useSourcesBusy } from "./Sources";
 
 const ALL_DONE = SEEKER_STEPS.length + 1;
+/** Why moving away waits while a save runs. */
+const HOLD = "Wait a moment: what you want is being saved.";
+/** The header's height and a little air: a field scrolled or tabbed to stops below it, not under it. */
+const UNDER_HEADER = "80px";
 /** The page's name, and one line under it. */
 const TITLES: Record<number, [string, string]> = {
   2: ["About you", "Add at least two. We draft your profile from them."],
@@ -58,16 +62,44 @@ function askedStep(value: unknown, progress: SeekerProgress): number | null {
 
 function Steps({ progress }: { progress: SeekerProgress }) {
   const navigate = useNavigate();
+  const { workspace } = useCurrent();
+  // A save in flight (What you want): moving to another step or leaving the page would drop it.
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const stay = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", stay);
+    return () => window.removeEventListener("beforeunload", stay);
+  }, [busy]);
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = [root.style.scrollPaddingTop, root.style.scrollbarGutter];
+    root.style.scrollPaddingTop = UNDER_HEADER;
+    // A short step and a long one keep the same columns: the scroll bar's room is always kept.
+    root.style.scrollbarGutter = "stable";
+    return () => {
+      [root.style.scrollPaddingTop, root.style.scrollbarGutter] = before as [string, string];
+    };
+  }, []);
   // With no step in the address, the first one not done, chosen once: a step that becomes done while it is open must not jump away.
   const [first] = useState(progress.next);
   const asked = askedStep((useSearch({ strict: false }) as { step?: unknown }).step, progress);
   const step = asked ?? first;
   useEffect(() => {
-    if (asked === null) void navigate({ to: "/onboarding", search: { step: first } as never, replace: true });
+    if (asked === null)
+      void navigate({
+        to: "/onboarding",
+        search: { step: first } as never,
+        replace: true,
+      });
   }, [asked, first, navigate]);
   const profile = useSeekerProfile(); // kept here, so moving between steps does not lose what was typed
   const heading = useRef<HTMLHeadingElement>(null);
-  const open = (n: number) => void navigate({ to: "/onboarding", search: { step: n } as never });
+  const go = (n: number) => void navigate({ to: "/onboarding", search: { step: n } as never });
+  // What the person presses waits for a save in flight; a save that finished moves on itself (`go`).
+  const open = (n: number) => {
+    if (!busy) go(n);
+  };
   // Moving to another step (a button, Back or Forward) starts at its top, with the keyboard on its name.
   const shown = useRef(step);
   useEffect(() => {
@@ -79,7 +111,7 @@ function Steps({ progress }: { progress: SeekerProgress }) {
   const done = [1, 2, 3, 4, 5, 6].filter(progress.done).length;
   const finish = () => (progress.next === ALL_DONE ? open(ALL_DONE) : void navigate({ to: "/" }));
   const back = step > 2 && (
-    <Button variant="secondary" onClick={() => open(step - 1)}>
+    <Button variant="secondary" disabled={busy} title={busy ? HOLD : undefined} onClick={() => open(step - 1)}>
       <ArrowLeft className="size-4" aria-hidden /> Back
     </Button>
   );
@@ -94,6 +126,8 @@ function Steps({ progress }: { progress: SeekerProgress }) {
   }, [title, label, step]);
   return (
     <Frame
+      solid
+      hold={busy ? HOLD : undefined}
       finished={step === ALL_DONE}
       steps={
         <details key={step} className="relative mx-auto min-w-0 lg:hidden">
@@ -103,14 +137,14 @@ function Steps({ progress }: { progress: SeekerProgress }) {
             <ChevronDown className="size-4 text-muted" aria-hidden />
           </summary>
           <div className="absolute top-11 left-1/2 z-30 w-60 -translate-x-1/2 rounded-xl border border-line bg-surface p-2 shadow-3">
-            <StepNav step={step} progress={progress} onOpen={open} />
+            <StepNav step={step} progress={progress} onOpen={open} busy={busy} />
           </div>
         </details>
       }
     >
       <div className="mx-auto grid max-w-[1080px] items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[200px_minmax(0,1fr)]">
         <div className="hidden lg:sticky lg:top-22 lg:block">
-          <StepNav step={step} progress={progress} onOpen={open} tour />
+          <StepNav step={step} progress={progress} onOpen={open} busy={busy} tour />
         </div>
         <main className="min-w-0">
           <div key={step} className="animate-rise space-y-3">
@@ -121,8 +155,13 @@ function Steps({ progress }: { progress: SeekerProgress }) {
               {line && <p className="text-small text-muted">{line}</p>}
             </header>
             {step === 2 && <AboutYou profile={profile} onNext={() => open(3)} />}
-            {step === 3 && <YourProfile profile={profile} back={back} onSources={() => open(2)} onNext={() => open(4)} />}
-            {step === 4 && <WhatYouWant profile={profile} back={back} onNext={() => open(5)} />}
+            {step === 3 && <YourProfile profile={profile} done={progress.done(3)} missing={progress.missing(3)} back={back} onSources={() => open(2)} onNext={() => open(4)} />}
+            {step === 4 && (
+              <>
+                {!progress.done(3) && <ProfileOpen missing={progress.missing(3)} onProfile={() => open(3)} />}
+                <WhatYouWant profile={profile} back={back} keep={wantKey(workspace.id)} onBusy={setBusy} onNext={() => go(5)} />
+              </>
+            )}
             {step === 5 && <First back={back} done={progress.done(5)} confirmed={Boolean(profile.confirmedAt)} onProfile={() => open(3)} onWiden={() => open(4)} onNext={() => open(6)} />}
             {step === 6 && <Mailbox back={back} done={progress.done(6)} onNext={finish} />}
             {step === ALL_DONE && <AllSet />}
@@ -134,19 +173,24 @@ function Steps({ progress }: { progress: SeekerProgress }) {
 }
 
 /** The steps as a list to jump between: beside the page on a wide screen, behind the header's chip on a small one. */
-function StepNav({ step, progress, onOpen, tour }: { step: number; progress: SeekerProgress; onOpen: (step: number) => void; tour?: boolean }) {
+function StepNav({ step, progress, onOpen, busy, tour }: { step: number; progress: SeekerProgress; onOpen: (step: number) => void; busy: boolean; tour?: boolean }) {
   return (
     <nav aria-label="Setup steps" data-tour={tour ? "onboarding-steps" : undefined}>
       <ol className="space-y-0.5">
         {SEEKER_STEPS.map((name, i) => {
           const n = i + 1;
           const here = n === step;
+          // A required step left open behind a ticked one says what it lacks, so the ticks do not mislead.
+          const lacks = progress.skipped === n ? progress.missing(n) : null;
           const body = (
             <>
               <span className={cx("flex size-6 shrink-0 items-center justify-center rounded-full text-label font-semibold", progress.done(n) ? "bg-good-soft text-good" : here ? "bg-primary-soft text-primary ring-1 ring-primary" : "bg-surface-3 text-ink-2")}>
                 {progress.done(n) ? <Check className="size-3.5" aria-label="Done:" /> : n}
               </span>
-              <span className={cx("text-body", here ? "font-semibold text-ink" : "text-ink-2")}>{name}</span>
+              <span className="min-w-0">
+                <span className={cx("block text-body", here ? "font-semibold text-ink" : "text-ink-2")}>{name}</span>
+                {lacks && <span className="block text-small text-attention">{lacks[0]!.toUpperCase() + lacks.slice(1)}</span>}
+              </span>
             </>
           );
           const row = "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left";
@@ -155,7 +199,14 @@ function StepNav({ step, progress, onOpen, tour }: { step: number; progress: See
               {n === 1 ? (
                 <span className={row}>{body}</span>
               ) : (
-                <button type="button" aria-current={here ? "step" : undefined} onClick={() => onOpen(n)} className={cx("press transition-colors", row, here ? "bg-primary-soft" : "hover:bg-surface-2")}>
+                <button
+                  type="button"
+                  aria-current={here ? "step" : undefined}
+                  aria-disabled={busy || undefined}
+                  title={busy ? HOLD : undefined}
+                  onClick={() => onOpen(n)}
+                  className={cx("press transition-colors", row, here ? "bg-primary-soft" : "hover:bg-surface-2", busy && !here && "cursor-progress opacity-60")}
+                >
                   {body}
                 </button>
               )}
@@ -226,7 +277,26 @@ function AboutYou({ profile, onNext }: { profile: SeekerProfileState; onNext: ()
   );
 }
 
-function YourProfile({ profile, back, onSources, onNext }: { profile: SeekerProfileState; back: ReactNode; onSources: () => void; onNext: () => void }) {
+/** On What you want while the profile is open: it can wait, but nothing is written until it is done. */
+function ProfileOpen({ missing, onProfile }: { missing: string | null; onProfile: () => void }) {
+  return (
+    <Callout
+      tone="attention"
+      icon={<CircleAlert className="size-5 text-attention" aria-hidden />}
+      title={`Your profile is not done${missing ? `: ${missing}` : ""}`}
+      action={
+        <Button variant="secondary" size="sm" onClick={onProfile}>
+          Confirm your profile
+        </Button>
+      }
+      className="max-sm:flex-col"
+    >
+      <p data-testid="profile-open">You can say what you want first, but no search starts and no note is written until you confirm it.</p>
+    </Callout>
+  );
+}
+
+function YourProfile({ profile, done, missing, back, onSources, onNext }: { profile: SeekerProfileState; done: boolean; missing: string | null; back: ReactNode; onSources: () => void; onNext: () => void }) {
   const ready = useSources().data?.ready ?? true;
   if (!ready)
     return (
@@ -238,15 +308,24 @@ function YourProfile({ profile, back, onSources, onNext }: { profile: SeekerProf
   return (
     <>
       <DraftNote p={profile} ready={ready} />
+      {!done && !profile.draft.isPending && (
+        <p data-testid="profile-state" className="flex items-start gap-2 text-small text-ink-2">
+          <CircleAlert className="mt-0.5 size-4 shrink-0 text-attention" aria-hidden />
+          <span>
+            <span className="font-semibold text-ink">Not done yet{missing ? `: ${missing}` : ""}.</span> This step counts once you check both parts, tick “Everything here is true” and save. No note is written until then.
+          </span>
+        </p>
+      )}
+      {!profile.draft.isPending && <OwnAssistant p={profile} />}
       {profile.draft.isPending ? <Skeleton rows={6} className="card p-4" /> : <ProfileForm p={profile} saveLabel="Save my profile" onSaved={onNext} footer={back} />}
     </>
   );
 }
 
 /** Roles, where and when are asked here, once, starting from the profile or its draft. */
-function WhatYouWant({ profile, back, onNext }: { profile: SeekerProfileState; back: ReactNode; onNext: () => void }) {
+function WhatYouWant({ profile, back, keep, onBusy, onNext }: { profile: SeekerProfileState; back: ReactNode; keep: string; onBusy: (busy: boolean) => void; onNext: () => void }) {
   const { roles_sought, geographic_focus, notice_period, overlap_hours } = profile.form;
-  return <WantForm s={useJobSearch()} saveLabel="Save and continue" footer={back} onDone={onNext} prefs seed={{ roles_sought, geographic_focus, notice_period, overlap_hours }} />;
+  return <WantForm s={useJobSearch()} saveLabel="Save and continue" footer={back} onDone={onNext} prefs keep={keep} onBusy={onBusy} seed={{ roles_sought, geographic_focus, notice_period, overlap_hours }} />;
 }
 
 function First({ back, done, confirmed, onProfile, onWiden, onNext }: { back: ReactNode; done: boolean; confirmed: boolean; onProfile: () => void; onWiden: () => void; onNext: () => void }) {

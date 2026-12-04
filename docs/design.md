@@ -73,21 +73,23 @@ Outbound is a work tool for someone who reviews AI-written emails and unblocks l
 
 Each colour is a CSS variable on `:root`, redefined for dark. Tailwind reads the variables through `@theme` (`bg-surface`, `text-muted`, `border-line`), so one class works in both themes.
 
+The light theme is warm paper taken from the public site (paper `#f7f4ee`, paper-2 `#efeae0`, ink `#1b1915`, ink-soft `#5c564c`, line `#ddd5c6`, accent `#4f46e5`, teal `#0d9488`). No light surface is pure white; cards are a lighter warm tone than the page.
+
 | Role | Token | Light | Dark | Use |
 |---|---|---|---|---|
-| Canvas | `bg` | `#faf9f7` | `#0f1117` | page background |
-| Canvas tint | `bg-tint` | `#f4f2fd` | `#141726` | hero and public pages |
-| Surface | `surface` | `#ffffff` | `#171a23` | cards, sidebar, dialogs |
-| Raised 2 / 3 | `surface-2`, `surface-3` | `#f7f6fb`, `#efedf7` | `#1c202b`, `#232836` | hover, wells, tracks, neutral chips |
-| Hairline | `line`, `line-strong` | ink at 8% / 14% | white at 7% / 13% | borders; strong on inputs and hover |
-| Text | `ink`, `ink-2` | `#18181b`, `#3f3f46` | `#e9ebf0`, `#c9ccd6` | headings and body; secondary body |
-| Quiet text | `muted`, `faint` | `#5b5b66`, `#6a6a77` | `#a0a6b4`, `#8b92a3` | subtitles; placeholders and hints (both AA on `surface`) |
+| Canvas | `bg` | `#f7f4ee` (paper) | `#0f1117` | page background |
+| Canvas tint | `bg-tint` | `#f1ede4` | `#141726` | hero and public pages |
+| Surface | `surface` | `#fbf9f4` (never white) | `#171a23` | cards, sidebar, dialogs |
+| Raised 2 / 3 | `surface-2`, `surface-3` | `#efeae0` (paper-2), `#e7e0d2` | `#1c202b`, `#232836` | hover, wells, tracks, neutral chips |
+| Hairline | `line`, `line-strong` | `#ddd5c6`, `#c8bea9` | white at 7% / 13% | borders; strong on inputs and hover |
+| Text | `ink`, `ink-2` | `#1b1915`, `#3a362f` | `#e9ebf0`, `#c9ccd6` | headings and body; secondary body |
+| Quiet text | `muted`, `faint` | `#5c564c` (ink-soft), `#686256` | `#a0a6b4`, `#8b92a3` | subtitles; placeholders and hints (both AA on `surface`) |
 | Brand | `primary` | `#4f46e5` | `#818cf8` | primary action, focus, selected nav, links |
 | | `primary-hover`, `primary-ink` | `#4338ca`, white | `#a5b4fc`, `#0f1117` | hover; text on a primary fill |
 | | `primary-soft`, `primary-line` | indigo at 8% / 24% | at 12% / 32% | soft buttons, selected rows, focus ring |
 | Accents | `violet`, `teal` | `#7c3aed`, `#0d9488` | `#a78bfa`, `#2dd4bf` | gradients with primary; the logo's arrow |
 | Staff | `staff`, `staff-deep` | `#5b21b6`, `#3b0764` | same | admin console banner only, white text |
-| Overlay | `scrim`, `glass` | ink at 32%; white at 78% | black at 55%; surface at 82% | behind dialogs; the blurred header |
+| Overlay | `scrim`, `glass` | ink at 32%; paper at 90% | black at 55%; surface at 82% | behind dialogs; the blurred header |
 
 **Status families.** Each has a text colour, a `-dot` and a `-soft` fill. A status always shows a word, never colour alone.
 

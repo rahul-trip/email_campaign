@@ -10,7 +10,7 @@ import { ChevronDown } from "lucide-react";
 import { client, ok, type Schemas } from "../api/client";
 import { useCounts } from "../app/Shell";
 import { isViewing, useCurrent, useIsAdmin } from "../app/session";
-import { SEEKER_STEPS, seekerProgress } from "../lib/seeker";
+import { SEEKER_STEPS, seekerProgress, sentToSetup } from "../lib/seeker";
 import { useSetup, type SetupItem } from "../lib/setup";
 import { ChatAppsNudge } from "../ui/ChatAppsNudge";
 import { buttonClass, Chip, PageHeader, Skeleton } from "../ui/core";
@@ -55,6 +55,27 @@ function MailboxLine({ item, viewing }: { item: SetupItem; viewing: boolean }) {
   );
 }
 
+/** A step behind a ticked one is still open: say which, why it matters, and where to finish it. */
+function SkippedNote({ step, missing, link }: { step: number; missing: string | null; link: boolean }) {
+  const [after, open] = SKIPPED[step] ?? ["", "Finish it"];
+  return (
+    <>
+      {SEEKER_STEPS[step - 1]} is not done{missing ? ` (${missing})` : ""}: {after}{" "}
+      {link && (
+        <Link to="/onboarding" search={{ step } as never} className="font-semibold text-primary hover:underline">
+          {open}
+        </Link>
+      )}
+    </>
+  );
+}
+
+const SKIPPED: Record<number, [string, string]> = {
+  2: ["your profile is drafted from them, so nothing else can start.", "Add your sources"],
+  3: ["no note is written until it is, even with later steps ticked.", "Confirm your profile"],
+  4: ["no search runs until it is.", "Say what you want"],
+};
+
 /** A note as one link: whose it is, how well the company fits, and how it starts. */
 function NoteCard({ item }: { item: Schemas["ReviewItemOut"] }) {
   const name = item.company.name ?? item.company.domain;
@@ -85,13 +106,17 @@ export function SeekerTodayPage() {
   const setup = useSetup();
   const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 30000 });
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
-  const daily = useQuery({ queryKey: ["daily", 14], queryFn: () => ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })), refetchInterval: 60000 });
-  const notes = useQuery({ queryKey: ["review", "top"], queryFn: () => ok(client.GET("/api/review", { params: { query: { limit: 10, best: true, slim: true } } })), refetchInterval: 30000 });
-  const messages = useQuery({ queryKey: ["linkedin", "drafted", "hot", 10], queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", hot: true, limit: 10 } } })), refetchInterval: 30000 });
   const admin = useIsAdmin();
   const progress = setup.data && seekerProgress(setup.data.items);
   // About you, Your profile and What you want: with these done, what is ready leads the page.
   const unfinished = progress && ![2, 3, 4].every(progress.done);
+  // What is ready is asked for only once setup is through: before that there is nothing to show.
+  const ready = Boolean(progress) && !unfinished;
+  const daily = useQuery({ queryKey: ["daily", 14], queryFn: () => ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })), refetchInterval: 60000, enabled: ready });
+  const notes = useQuery({ queryKey: ["review", "top"], queryFn: () => ok(client.GET("/api/review", { params: { query: { limit: 10, best: true, slim: true } } })), refetchInterval: 30000, enabled: ready });
+  const messages = useQuery({ queryKey: ["linkedin", "drafted", "hot", 10], queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", hot: true, limit: 10 } } })), refetchInterval: 30000, enabled: ready });
+  // A new job seeker is taken to setup by the frame (`Shell`); until it has, this row waits in its place.
+  const fresh = Boolean(progress && admin && !viewing && [2, 3, 4].every((n) => !progress.done(n)));
   const mailbox = setup.data?.items.find((i) => i.key === "mailbox");
   const top = (notes.data ?? []).slice(0, 3);
   const line = [
@@ -106,13 +131,15 @@ export function SeekerTodayPage() {
       <PageHeader title="Today" />
       <EngineStopped where="on Discovery runs" />
       <div data-tour="seeker-today">
-        {setup.isPending ? (
-          <Skeleton rows={1} />
+        {setup.isPending || (fresh && !sentToSetup(workspace.id, false)) ? (
+          // The shape of the setup row, so the page does not jump when it arrives.
+          <div role="status" aria-label="Loading" className="card shimmer mb-4 h-14" />
         ) : unfinished ? (
           <Steps
             steps={SEEKER_STEPS}
             step={progress.next}
             done={progress.done}
+            note={progress.skipped !== null && <SkippedNote step={progress.skipped} missing={progress.missing(progress.skipped)} link={admin && !viewing} />}
             action={
               viewing ? undefined : admin ? (
                 <Link to="/onboarding" className={buttonClass("primary", "sm")}>
@@ -136,23 +163,25 @@ export function SeekerTodayPage() {
           ))}
         </div>
       )}
-      <p className="tnum my-4 text-small text-muted">{line.join(" · ")}</p>
-      <details className="group">
-        <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 py-1 text-body font-semibold text-ink-2 hover:text-ink">
-          <ChevronDown className="size-4 -rotate-90 transition-transform group-open:rotate-0" aria-hidden /> More
-        </summary>
-        <div className="mt-3 space-y-4">
-          <HotLeads data={messages.data} loading={messages.isPending} readOnly={viewing} />
-          <SectionGroup storageKey="seeker-today" closed toolbar={false}>
-            <NeedsYou status={status.data} />
-            <PlansDue />
-            <BehindTheScenes status={status.data} />
-            <ActiveCampaign />
-            <Sources />
-            <Activity />
-          </SectionGroup>
-        </div>
-      </details>
+      {ready && <p className="tnum my-4 text-small text-muted">{line.join(" · ")}</p>}
+      {ready && (
+        <details className="group">
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 py-1 text-body font-semibold text-ink-2 hover:text-ink">
+            <ChevronDown className="size-4 -rotate-90 transition-transform group-open:rotate-0" aria-hidden /> More
+          </summary>
+          <div className="mt-3 space-y-4">
+            <HotLeads data={messages.data} loading={messages.isPending} readOnly={viewing} />
+            <SectionGroup storageKey="seeker-today" closed toolbar={false}>
+              <NeedsYou status={status.data} />
+              <PlansDue />
+              <BehindTheScenes status={status.data} />
+              <ActiveCampaign />
+              <Sources />
+              <Activity />
+            </SectionGroup>
+          </div>
+        </details>
+      )}
       <ChatAppsNudge />
     </>
   );

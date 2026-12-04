@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Response
 
 from outbound.api.deps import Services, require, services
 from outbound.api.errors import ApiError
@@ -61,16 +61,20 @@ def profile_draft(
 @router.get(
     "/profile-draft",
     response_model=StoredProfileDraftOut,
+    responses={204: {"description": "No recent draft: the usual answer on a first visit."}},
     dependencies=[Depends(require(P.PROFILE_WRITE))],
 )
-def stored_profile_draft(svc: Annotated[Services, Depends(services)]) -> StoredProfileDraftOut:
-    """A job seeker's newest drafted profile, kept 24 hours, so a reload does not lose it. 404
-    when there is none; 409 for a seller (who has no such draft)."""
+def stored_profile_draft(
+    svc: Annotated[Services, Depends(services)],
+) -> StoredProfileDraftOut | Response:
+    """A job seeker's newest drafted profile, kept 24 hours, so a reload does not lose it. 204
+    (no body) when there is none, which a new person always meets, so it is not an error; 409
+    for a seller (who has no such draft)."""
     if not svc.seeker.job_seeker():
         raise ApiError(409, "not_job_seeker", "This is only for a job-seeker workspace.")
     found = svc.drafts.latest_seeker_draft()
     if found is None:
-        raise ApiError(404, "no_draft", "There is no recent draft.")
+        return Response(status_code=204)
     return StoredProfileDraftOut(
         fields=found.fields, drafted_at=found.drafted_at, sources_signature=found.sources_signature
     )

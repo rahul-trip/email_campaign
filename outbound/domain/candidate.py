@@ -157,3 +157,50 @@ def _last_end(text: str, limit: int, pattern: re.Pattern[str]) -> int | None:
         if end <= limit and (best is None or end > best):
             best = end
     return best
+
+
+# Hosts that are a platform, a course or certificate site, or a large vendor: never a person's own
+# website, so a link to one in a résumé is not suggested as one (a subdomain of one is not either).
+# Medium and Substack are left out on purpose: a blog there can be the person's own.
+NOT_PERSONAL_SITES = frozenset({
+    "github.com", "gitlab.com", "linkedin.com", "twitter.com", "x.com", "stackoverflow.com",
+    "google.com", "apple.com", "youtube.com", "youtu.be", "microsoft.com", "amazon.com",
+    "aws.amazon.com", "databricks.com", "oracle.com", "ibm.com", "salesforce.com",
+    "coursera.org", "udemy.com", "edx.org", "udacity.com", "credly.com", "accredible.com",
+    "datacamp.com", "pluralsight.com", "freecodecamp.org", "hackerrank.com", "leetcode.com",
+    "kaggle.com", "medium.com",
+})  # fmt: skip
+# Certificate pages live on hosts such as credentials.<vendor>.com or certificates.<vendor>.org.
+_CERTIFICATE_HOST = re.compile(r"^(credentials?|certificates?|certs?|badges?|verify)\.")
+_HOSTISH = re.compile(r"\S*[a-z0-9-]\.[a-z]{2,}\S*", re.IGNORECASE)
+
+
+def not_a_personal_site(host: str) -> bool:
+    """Whether ``host`` is a platform, a course or certificate site, or a large vendor, and so
+    never the person's own website."""
+    host = host.lower().removeprefix("www.")
+    if _CERTIFICATE_HOST.match(host):
+        return True
+    return any(host == p or host.endswith("." + p) for p in NOT_PERSONAL_SITES)
+
+
+def github_account_link(url: str) -> str | None:
+    """The username in a link to a GitHub *account* (github.com/{user}), or None. A link into a
+    repository (github.com/{owner}/{repo}/...) names the owner, often an organisation the person
+    only contributed to, so it never counts as their account."""
+    parts = urlsplit(url)
+    if (parts.hostname or "").lower().removeprefix("www.") != "github.com":
+        return None
+    segments = [p for p in parts.path.split("/") if p]
+    return github_username(segments[0]) if len(segments) == 1 else None
+
+
+def named_in_text(host: str, text: str) -> bool:
+    """Whether the site's name (``daxa`` for daxa.ai) is a word of ``text`` outside its links:
+    in a résumé, a company the person worked for, not a site of their own."""
+    labels = host.lower().removeprefix("www.").split(".")
+    name = labels[-2] if len(labels) >= 2 else ""
+    if len(name) < 3 or not text:
+        return False
+    words = _HOSTISH.sub(" ", text)
+    return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", words, re.IGNORECASE) is not None

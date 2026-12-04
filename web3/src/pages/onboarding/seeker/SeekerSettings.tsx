@@ -3,7 +3,7 @@ import { useIsAdmin } from "../../../app/session";
 import { Callout, Problem, Skeleton } from "../../../ui/core";
 import { useToast } from "../../../ui/overlay";
 import { Section } from "../../../ui/sections";
-import { DraftNote, ProfileParts, useSeekerProfile } from "./Profile";
+import { DraftNote, OwnAssistant, ProfileParts, useSeekerProfile } from "./Profile";
 import { SourceCards, sourcesLine, useSources } from "./Sources";
 
 export function SeekerSettings() {
@@ -23,6 +23,7 @@ export function SeekerSettings() {
   return (
     <div data-tour="seeker-profile" className="min-w-0 space-y-3">
       <DraftNote p={p} ready={view.ready} />
+      <OwnAssistant p={p} />
       <ProfileParts p={p} onSaved={() => toast({ tone: "good", title: "Profile saved and confirmed" })} />
       <Section id="sources" title="What we read about you" summary={sourcesLine(view)} defaultOpen={!view.ready}>
         <SourceCards view={view} confirmed={Boolean(p.confirmedAt)} />

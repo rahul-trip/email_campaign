@@ -91,7 +91,7 @@ A seller's workspace gets `409` or `404` here.
 | Method and path | Auth | Permission | Calls |
 |---|---|---|---|
 | `GET /api/candidate/sources` | login | `SETTINGS_READ` | `sources[] {id, kind, url, filename, characters, facts, read_at, error, counted}`, `counted`, `counted_kinds`, `needed` (2), `ready`, `limits`, `suggested_links[] {kind: github\|website\|linkedin, url, label}` (links read from the résumé, not yet added; the stored links stay out of `facts`) |
-| `GET /api/setup/profile-draft` | login | `PROFILE_WRITE` | Job seekers only (409 `not_job_seeker`): the latest profile draft within 24 hours, `{fields, drafted_at, sources_signature}`; 404 `no_draft` otherwise. `sources_signature` = the usable sources' `"<id>:<read_at>"`, sorted, joined by `\|` |
+| `GET /api/setup/profile-draft` | login | `PROFILE_WRITE` | Job seekers only (409 `not_job_seeker`): the latest profile draft within 24 hours, `{fields, drafted_at, sources_signature}`; 204 (no body) when there is none, the usual first-visit answer and not an error. `sources_signature` = the usable sources' `"<id>:<read_at>"`, sorted, joined by `\|` |
 | `PUT /api/candidate/sources/{kind}` | login + CSRF | `PROFILE_WRITE` | `{url}` for website, github, linkedin; websites and GitHub accounts are added, the same link is read again |
 | `POST /api/candidate/sources/{kind}/upload` | login + CSRF | `PROFILE_WRITE` | A file for resume, linkedin or document, up to 5 MB |
 | `DELETE /api/candidate/sources/id/{source_id}`, `/api/candidate/sources/{kind}` | login + CSRF | `PROFILE_WRITE` | Removes one, or all of a kind |
