@@ -85,6 +85,29 @@ test("on the company page one tap saves, survives a reload, changes to another, 
   await expect(main).toContainText("What came of it: cleared");
 });
 
+test("a tap made while the earlier save is still in flight is not lost: Replied then Clear ends cleared", async ({ page }) => {
+  await enter(page);
+  await page.goto(inWorkspace(seeker, `/leads/${ids.a}`));
+  const panel = page.getByTestId("lead-outcome");
+  await expect(panel).toContainText("Nothing is sent");
+  let held = false;
+  await page.route(`**/api/companies/${ids.a}/outcome`, async (route) => {
+    if (route.request().method() === "PUT" && !held) {
+      held = true;
+      await new Promise((resolve) => setTimeout(resolve, 800)); // the first save is slow
+    }
+    await route.continue();
+  });
+  await choice(page, "Replied").click();
+  await expect(choice(page, "Replied")).toHaveAttribute("aria-pressed", "true");
+  await panel.getByRole("button", { name: "Clear" }).click(); // while "Replied" is still saving
+  await expect(panel.locator("[aria-pressed=true]")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Clear" })).toHaveCount(0);
+  await expect(panel).toContainText("Nothing is sent"); // both saves done, nothing chosen
+  await page.reload();
+  await expect(panel.locator("[aria-pressed=true]")).toHaveCount(0);
+});
+
 test("Companies show the chip, and the filter finds it by value and by Any outcome", async ({ page }) => {
   await enter(page);
   expect((await put(page, ids.a, "interview")).ok()).toBeTruthy();
