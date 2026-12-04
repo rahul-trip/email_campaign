@@ -13,7 +13,7 @@ from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.domains import is_reserved
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind as Kind
-from outbound.domain.enums import CandidateVerdict
+from outbound.domain.enums import CandidateVerdict, EntityType
 from outbound.providers.ports import SourceQuery
 from outbound.services.candidate import suggest_links
 from outbound.services.runs import RunRequest, RunService
@@ -245,3 +245,79 @@ def test_the_fake_world_names_hiring_companies_for_a_job_seeker_only() -> None:
         == []
     )
     assert sources["yc_directory"].find(seeker, limit=10) == []
+
+
+# ------------------------------------------------------------------ what we found
+
+
+REF = {"kind": "resume", "label": "cv.docx", "quote": "Engineer"}
+FOUND = {
+    "sources": [{"kind": "resume", "label": "cv.docx", "facts": 2}],
+    "fields": {
+        "signature_name": {
+            "status": "single", "value": "Jo Test",
+            "sources": [{"kind": "resume", "label": "cv.docx", "quote": "Jo Test"}],
+        },
+        "signature_title": {
+            "status": "choose",
+            "options": [
+                {"value": "Engineer", "sources": [REF]},
+                {"value": "Lead", "sources": [{**REF, "kind": "website", "label": "jo.example"}]},
+            ],
+        },
+        "location": {"status": "missing"},
+    },
+}  # fmt: skip
+
+
+def keep_findings(factory: UnitOfWorkFactory, ws: str) -> None:
+    with factory(ws) as uow:
+        uow.events.append(
+            EntityType.WORKSPACE, ws, EVENT, "test",
+            {"draft": {"signature_name": "Jo Test", "narrative": "Jo builds."},
+             "sources_signature": "", "findings": FOUND},
+        )  # fmt: skip
+        uow.commit()
+
+
+def test_findings_are_204_until_drafted_then_listed_with_counts(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str
+) -> None:
+    assert jo.get("/api/setup/findings").status_code == 204
+    keep_findings(factory, seeker_ws)
+    body = jo.get("/api/setup/findings").json()
+    rows = {r["key"]: r for r in body["fields"]}
+    assert rows["signature_name"]["section"] == "you" and rows["signature_name"]["label"] == "Name"
+    assert (
+        rows["signature_title"]["status"] == "choose"
+        and len(rows["signature_title"]["options"]) == 2
+    )
+    assert rows["signature_name"]["sources"][0]["quote"] == "Jo Test"
+    assert body["counts"]["choose"] == 1 and body["counts"]["ready"] == 1
+    assert body["counts"]["missing"] == len(body["fields"]) - 2
+    assert body["sources"] == FOUND["sources"] and body["drafted_at"]
+
+
+def test_fill_returns_the_form_values_and_saves_nothing(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str
+) -> None:
+    keep_findings(factory, seeker_ws)
+    before = jo.get("/api/settings/sender-profile").json()
+    filled = jo.post(
+        "/api/setup/findings/fill",
+        json={"choices": {"signature_title": 1}, "include": {"signature_name": False}},
+    )
+    assert filled.status_code == 200
+    fields = filled.json()["fields"]
+    assert fields["signature_title"] == "Lead" and "signature_name" not in fields
+    assert fields["narrative"] == "Jo builds."
+    assert jo.get("/api/settings/sender-profile").json() == before  # nothing saved or ticked
+    assert (
+        jo.post("/api/setup/findings/fill", json={"choices": {"signature_title": 9}}).status_code
+        == 422
+    )
+
+
+def test_a_seller_has_no_findings(api: Api) -> None:
+    assert api.get("/api/setup/findings").status_code == 404
+    assert api.post("/api/setup/findings/fill", json={}).status_code == 404

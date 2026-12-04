@@ -1493,6 +1493,59 @@ class StoredProfileDraftOut(Out):
     sources_signature: str  # sorted "<source id>:<read_at>" joined by "|"
 
 
+class FoundSourceRefOut(Out):
+    """Where a fact was read: the quote really occurs in that source (checked by code)."""
+
+    kind: CandidateSourceKind
+    label: str  # the GitHub login, the site host or the file name
+    quote: str  # at most 160 characters, verbatim from the source
+
+
+class FoundOptionOut(Out):
+    value: Any  # text, a whole number (years) or a list of lines
+    sources: list[FoundSourceRefOut]
+
+
+class FoundSourceOut(Out):
+    kind: CandidateSourceKind
+    label: str
+    facts: int  # how many facts it gives
+
+
+class FindingOut(Out):
+    key: str  # a sender-profile field, or "github:<login>" (information only)
+    label: str
+    section: Literal["you", "work"]
+    status: Literal["agrees", "choose", "missing", "single"]
+    value: Any | None = None  # agrees and single
+    options: list[FoundOptionOut] | None = None  # choose: best-supported first
+    sources: list[FoundSourceRefOut] | None = None  # agrees and single
+
+
+class FindingsCountsOut(Out):
+    ready: int  # agrees and single
+    choose: int
+    missing: int
+
+
+class FindingsOut(Out):
+    sources: list[FoundSourceOut]
+    fields: list[FindingOut]
+    counts: FindingsCountsOut
+    drafted_at: datetime
+    sources_signature: str
+
+
+class FindingsFillIn(In):
+    # key -> an option's number (choose) or the value to use; unlisted choose keys take option 0
+    choices: dict[str, str | int | list[str]] = Field(default_factory=dict)
+    include: dict[str, bool] = Field(default_factory=dict)  # false leaves that field out
+
+
+class FindingsFillOut(Out):
+    fields: dict[str, Any]  # sender-profile values for the Your profile form; nothing is saved
+
+
 class RunScreeningOut(Out):
     looked_at: int  # companies the run screened
     # Counts by reason a company did not become a lead: not_a_fit, already_known, no_website,
