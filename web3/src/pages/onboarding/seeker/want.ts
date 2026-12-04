@@ -6,6 +6,7 @@
 import type { Schemas } from "../../../api/client";
 import { sizeClasses, type SizeClass } from "../../../ui/CompanySize";
 import type { PickGroup } from "../../../ui/PickMany";
+import { jobTitles } from "../../../lib/jobTitle";
 
 export type Want = { roles: string[]; stack: string[]; companies: string; stages: string[]; where: string[]; titles: string[]; avoid: string; more: string; sizes: SizeClass[] };
 
@@ -26,9 +27,9 @@ const ROLES: PickGroup[] = [
   { label: "AI & data", options: ["AI/ML Engineer", "LLM/GenAI Engineer", "Data Engineer"] },
   { label: "Leadership", options: ["Engineering Manager", "Tech Lead"] },
 ];
-/** The profile's headline and drafted roles first, then the common ones. */
+/** The profile's headline and drafted roles first (only those that read as job titles: `looksLikeJobTitle`), then the common ones. */
 export function roleGroups(profile: { signature_title?: unknown; roles_sought?: unknown } | undefined): PickGroup[] {
-  const own = [typeof profile?.signature_title === "string" ? profile.signature_title : "", ...(Array.isArray(profile?.roles_sought) ? profile.roles_sought.map(String) : [])].map((r) => r.trim()).filter(Boolean);
+  const own = jobTitles([typeof profile?.signature_title === "string" ? profile.signature_title : "", ...(Array.isArray(profile?.roles_sought) ? profile.roles_sought.map(String) : [])].map((r) => r.trim()).filter(Boolean));
   return own.length ? [{ label: "From your profile", options: own }, ...ROLES] : ROLES;
 }
 /** Who to write to at a company, grouped for the picker. */

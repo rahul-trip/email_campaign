@@ -389,7 +389,7 @@ const TEXT: Partial<Record<Text, TextOptions>> = {
   postal_address: { max: 500, wide: true, hint: "Country rules are on, and some countries' footers print it." },
   narrative: { max: 8000, rows: 4, wide: true },
   case_studies: { max: 6000, rows: 4, wide: true, hint: "One per line. Only what you can show." },
-  geographic_focus: { max: 500, placeholder: "Remote, or a city", wide: true },
+  geographic_focus: { max: 500, placeholder: "e.g. Remote, or a city", wide: true },
   notice_period: { max: 200, placeholder: "e.g. 30 days" },
   overlap_hours: { max: 200, placeholder: "e.g. 4 hours with Europe", hint: OVERLAP_HINT },
   outreach_goal: { max: 500, rows: 1, placeholder: "e.g. a short call with the engineering team", wide: true, hint: "The note ends by asking for this." },

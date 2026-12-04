@@ -50,7 +50,7 @@ export function Frame({
             aria-disabled={hold ? true : undefined}
             title={hold}
             onClick={(event) => hold && event.preventDefault()}
-            className={buttonClass("ghost", "sm", cx("ml-auto shrink-0", hold && "cursor-progress opacity-60"))}
+            className={buttonClass("ghost", "sm", cx("ml-auto shrink-0 pointer-coarse:h-11", hold && "cursor-progress opacity-60"))}
           >
             <LogOut className="size-4" aria-hidden /> <span className="hidden sm:inline">Save and finish later</span>
             <span className="sm:hidden">Later</span>

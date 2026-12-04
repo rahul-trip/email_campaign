@@ -77,12 +77,20 @@ function TourListener() {
 }
 
 function Frame({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Setup is a full-screen flow of its own, with no sidebar: none of the sidebar's counts are asked
+  // for (or polled) while it is open, so the step's own reads do not queue behind them.
+  if (/\/onboarding\/?$/.test(pathname)) return <>{children}</>;
+  return <Chrome pathname={pathname}>{children}</Chrome>;
+}
+
+/** The sidebar, top bar and banners around every page but setup. */
+function Chrome({ pathname, children }: { pathname: string; children: ReactNode }) {
   const current = useCurrent();
   const viewing = isViewing(current.workspace);
   const gated = useNeedsCampaign() && !viewing;
   const [menuOpen, setMenuOpen] = useState(false);
   const palette = useCommandPalette();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
   useEffect(() => setMenuOpen(false), [pathname]);
 
   const counts = useCounts();
@@ -123,8 +131,6 @@ function Frame({ children }: { children: ReactNode }) {
   // A job seeker's own setup comes first: no "Add companies" beside it until About you, Your profile and What you want are done.
   const seekerSetting = current.workspace.kind === "job_seeker" && (!setupItems || ![2, 3, 4].every(seekerProgress(setupItems).done));
 
-  // Setup is a full-screen flow of its own, with no sidebar.
-  if (/\/onboarding\/?$/.test(pathname)) return <>{children}</>;
 
   return (
     <div className="min-h-screen">

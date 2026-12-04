@@ -456,7 +456,7 @@ test("About you: the résumé shows what we read, Add all found adds every link,
   await expect(need).toContainText("0 of 4 added. Add 2 more to draft your profile.");
   // Each of the four says what it gives; the placeholders are not someone else's name.
   await expect(card(page, "GitHub")).toContainText("What you build and the languages you use");
-  await expect(page.getByLabel("GitHub username")).toHaveAttribute("placeholder", "your-username");
+  await expect(page.getByLabel("GitHub username")).toHaveAttribute("placeholder", "e.g. your-username");
   await expect(card(page, "LinkedIn")).toContainText("We show the address on your proof-of-work page");
   await expect(card(page, "LinkedIn").getByText("Upload your LinkedIn profile as a PDF")).toBeVisible();
 
