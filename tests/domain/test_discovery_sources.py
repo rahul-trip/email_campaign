@@ -267,3 +267,19 @@ def test_the_hiring_sources_sit_between_the_directory_and_the_funding_index_in_t
     # Role-first discovery (open roles found by web search) is asked before anything else.
     assert SOURCE_ORDER == (ROLE_SEARCH, YC, HN_HIRING, HIRING_BOARDS, TECHEU, CH, EXA, ARTICLES)
     assert {ROLE_SEARCH, HN_HIRING, HIRING_BOARDS} == SEEKER_SOURCES
+
+
+def test_role_search_stays_first_and_in_full_whatever_its_record() -> None:
+    # The first live run (R-77): role search's companies were screened out by a fault, so its
+    # record was 1 of 25 and the yield ordering sent it last at half share.
+    yields = {
+        ROLE_SEARCH: SourceYield(found=25, qualified=1),  # 4%
+        YC: SourceYield(found=25, qualified=9),  # 36%
+        HN_HIRING: SourceYield(found=20, qualified=8),  # 40%
+    }
+    plan = plan_sources(STARTUPS, available=SOURCE_ORDER, yields=yields,
+                        kind=WorkspaceKind.JOB_SEEKER)  # fmt: skip
+    assert plan[0] == ROLE_SEARCH
+    assert plan[1:3] == [HN_HIRING, YC]  # the rest still by record
+    assert share(ROLE_SEARCH, yields) == 1.0
+    assert share(YC, yields) != 1.0 or share(HN_HIRING, yields) != 1.0  # others still weighted

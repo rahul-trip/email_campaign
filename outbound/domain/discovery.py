@@ -90,6 +90,9 @@ def sources_found_in(sources: Sequence[str]) -> str:
 STARTUP_SOURCES = frozenset({YC, TECHEU})
 # Sources of companies that are hiring: asked for a job seeker only, whatever the brief says.
 SEEKER_SOURCES = frozenset({ROLE_SEARCH, HN_HIRING, HIRING_BOARDS})
+# Asked first for a job seeker and in full, whatever its record: role-first discovery is the
+# owner's choice (decision 74), and its record once suffered from a screening fault (R-77).
+PINNED = (ROLE_SEARCH,)
 UK_PLACES = frozenset(
     {"uk", "gb", "united kingdom", "great britain", "britain", "england", "scotland", "wales",
      "northern ireland"}
@@ -185,18 +188,21 @@ def plan_sources(
     if not is_europe(brief.regions):
         usable.discard(TECHEU)  # it lists European companies only
     order = [source for source in SOURCE_ORDER if source in usable]
+    pinned = [source for source in order if source in PINNED]
+    rest = [source for source in order if source not in PINNED]
     rates = _rates(yields or {})
     if not rates:
-        return order
+        return pinned + rest
     average = sum(rates.values()) / len(rates)
-    return sorted(order, key=lambda s: -rates.get(s, average))  # stable: ties keep the order
+    return pinned + sorted(rest, key=lambda s: -rates.get(s, average))  # stable: ties keep order
 
 
 def share(source: str, yields: Mapping[str, SourceYield]) -> float:
     """How much of the usual amount to ask of a source: its qualified rate against the
-    average, between half and double; 1 while too little is known."""
+    average, between half and double; 1 while too little is known, and always 1 for a pinned
+    source."""
     rates = _rates(yields)
-    if source not in rates:
+    if source not in rates or source in PINNED:
         return 1.0
     average = sum(rates.values()) / len(rates)
     if not average:
