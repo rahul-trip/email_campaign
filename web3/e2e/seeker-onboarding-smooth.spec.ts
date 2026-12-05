@@ -33,14 +33,17 @@ test("B2: Notes ready names the mailbox when there is none, and keeps the 15 min
   await expect(hint.getByRole("link", { name: "Connect a mailbox" })).toBeVisible();
   await expect(page.getByText("Saves a draft in your mailbox and makes the page public.")).toHaveCount(0);
 
-  // With a mailbox (the setup list says so): the old hint stays.
-  const mailboxOk = async (route: import("@playwright/test").Route) => {
+  // With a mailbox (the setup list says so): the old hint stays. One handler for the rest of the
+  // test, switched by a flag: unrouting it while a /api/setup request (Today polls it) is still in
+  // the handler let Playwright hand that request on, and the handler's fulfill then failed.
+  let mailbox = true;
+  await page.route("**/api/setup", async (route) => {
+    if (!mailbox) return route.fallback();
     const response = await route.fetch();
     const body = await response.json();
     body.items = body.items.map((item: { key: string }) => (item.key === "mailbox" ? { ...item, status: "ok" } : item));
     await route.fulfill({ response, json: body });
-  };
-  await page.route("**/api/setup", mailboxOk);
+  });
   await page.reload();
   await expect(page.getByText("Saves a draft in your mailbox and makes the page public.")).toBeVisible();
   await expect(page.getByTestId("no-mailbox")).toHaveCount(0);
@@ -49,7 +52,7 @@ test("B2: Notes ready names the mailbox when there is none, and keeps the 15 min
   await expect(page.getByText(/saved as drafts within 15 minutes/)).toBeVisible({ timeout: 20_000 });
 
   // And again without one: the empty card says to connect, not to wait 15 minutes.
-  await page.unroute("**/api/setup", mailboxOk);
+  mailbox = false;
   await page.reload();
   await expect(page.getByText("No note waits for you")).toBeVisible();
   await expect(page.getByTestId("no-mailbox")).toContainText(NO_MAILBOX);
