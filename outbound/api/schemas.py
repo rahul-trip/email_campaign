@@ -1029,6 +1029,10 @@ class RunIn(In):
     discover: int = Field(default=10, ge=1, le=50)
     campaign: str = "default"
     skip_directory: bool = False  # needs the directory_bypass ability
+    # Where this run looks ("Germany", "Remote"); empty: the job search's own places.
+    places: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(
+        default_factory=list, max_length=8
+    )
 
 
 class RunOut(Out):
@@ -2472,3 +2476,8 @@ class PlannedSourceOut(Out):
 class DiscoveryPlanOut(Out):
     campaign: str | None
     sources: list[PlannedSourceOut]
+    # The places a run may be pointed at (the brief's own, and Remote), and the ones this plan
+    # is for: the places asked for, else all of the brief's.
+    # Both a job seeker's only: left out of a seller's answer.
+    places: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
+    looking_in: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)

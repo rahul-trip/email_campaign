@@ -3863,6 +3863,20 @@
             ],
             "title": "Campaign"
           },
+          "looking_in": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Looking In",
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Places",
+            "type": "array"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/PlannedSourceOut"
@@ -10503,6 +10517,16 @@
               "type": "string"
             },
             "title": "Only",
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Places",
             "type": "array"
           },
           "skip_directory": {
@@ -22261,8 +22285,30 @@
     },
     "/api/runs/plan": {
       "get": {
-        "description": "Which sources the next discovery run would ask for the active campaign, and why the\nothers would be skipped. Nothing is searched; a source whose key is missing is skipped\nonly when the run starts.",
+        "description": "Which sources the next discovery run would ask for the active campaign, and why the\nothers would be skipped; for the ``places`` a person is choosing for the run, else the\nbrief's own. Nothing is searched; a source whose key is missing is skipped only when the\nrun starts.",
         "operationId": "discovery_plan_api_runs_plan_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "places",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Places"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -22273,6 +22319,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Discovery Plan",

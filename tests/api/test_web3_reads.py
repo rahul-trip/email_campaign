@@ -163,6 +163,7 @@ def test_fit_bands_cover_the_active_campaign_in_tens(
 
 def test_the_discovery_plan_lists_every_source_and_says_why_one_is_skipped(api: Api) -> None:
     body = api.get("/api/runs/plan").json()
+    assert "places" not in body and "looking_in" not in body  # a seller chooses no places
     names = [s["source"] for s in body["sources"]]
     assert sorted(names) == sorted(["yc_directory", "techeu", "companies_house", "exa", "articles"])
     house = next(s for s in body["sources"] if s["source"] == "companies_house")
@@ -200,3 +201,16 @@ def test_the_review_queue_can_be_limited_best_first_and_slim_and_status_counts_t
 
     status = api.get("/api/status").json()
     assert (status["waiting_for_review"], status["waiting_hot"]) == (3, 2)
+
+
+def test_a_run_started_for_places_keeps_them_and_one_without_keeps_its_params_as_before(
+    api: Api,
+) -> None:
+    started = api.post("/api/runs", json={"mode": "discovery", "places": ["Germany", "remote"]})
+    assert started.status_code == 202, started.text
+    assert started.json()["params"]["places"] == ["Germany", "Remote"]
+    plain = api.post("/api/runs", json={"mode": "discovery"}).json()
+    assert "places" not in plain["params"]  # older runs and plain ones look the same
+    for bad in ([""], ["x" * 81], [f"P{n}" for n in range(9)]):
+        response = api.post("/api/runs", json={"mode": "discovery", "places": bad})
+        assert response.status_code == 422, bad

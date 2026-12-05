@@ -3136,8 +3136,9 @@ export interface paths {
         /**
          * Discovery Plan
          * @description Which sources the next discovery run would ask for the active campaign, and why the
-         *     others would be skipped. Nothing is searched; a source whose key is missing is skipped
-         *     only when the run starts.
+         *     others would be skipped; for the ``places`` a person is choosing for the run, else the
+         *     brief's own. Nothing is searched; a source whose key is missing is skipped only when the
+         *     run starts.
          */
         get: operations["discovery_plan_api_runs_plan_get"];
         put?: never;
@@ -5205,6 +5206,10 @@ export interface components {
         DiscoveryPlanOut: {
             /** Campaign */
             campaign: string | null;
+            /** Looking In */
+            looking_in?: string[];
+            /** Places */
+            places?: string[];
             /** Sources */
             sources: components["schemas"]["PlannedSourceOut"][];
         };
@@ -7461,6 +7466,8 @@ export interface components {
             mode?: components["schemas"]["RunMode"];
             /** Only */
             only?: string[];
+            /** Places */
+            places?: string[];
             /**
              * Skip Directory
              * @default false
@@ -14233,7 +14240,9 @@ export interface operations {
     };
     discovery_plan_api_runs_plan_get: {
         parameters: {
-            query?: never;
+            query?: {
+                places?: string[] | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -14247,6 +14256,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiscoveryPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

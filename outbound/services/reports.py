@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
@@ -17,6 +18,8 @@ from outbound.domain.discovery import (
     TECHEU,
     YIELD_DAYS,
     SourceYield,
+    for_places,
+    places_to_offer,
     plan_sources,
     share,
     with_india,
@@ -159,6 +162,8 @@ class PlannedSource:
 class DiscoveryPlan:
     campaign: str | None
     sources: list[PlannedSource]  # suited ones in the order discovery would ask them, then the rest
+    places: list[str] = field(default_factory=list)  # where a run may be pointed
+    looking_in: list[str] = field(default_factory=list)  # where this plan looks
 
 
 def review_streak(days: list[DayRow]) -> int:
@@ -303,14 +308,16 @@ class ReportService:
         with self._uow(self._workspace_id) as uow:
             return uow.reports.lead_summaries(company_ids)
 
-    def discovery_plan(self) -> DiscoveryPlan:
+    def discovery_plan(self, places: Sequence[str] = ()) -> DiscoveryPlan:
         """Which sources the next discovery run would ask for the active campaign, best record
-        first, and why the others would be skipped. Read-only: nothing is searched."""
+        first, and why the others would be skipped; for the ``places`` a person chose for the
+        run, else the brief's own. Read-only: nothing is searched."""
         with self._uow(self._workspace_id) as uow:
             campaign = uow.campaigns.active()
             yields = uow.candidates.source_yield(since=utcnow() - timedelta(days=YIELD_DAYS))
             workspace = uow.workspace()
-        brief = Brief.from_json(campaign.icp_brief) if campaign else Brief()
+        whole = Brief.from_json(campaign.icp_brief) if campaign else Brief()
+        brief = for_places(whole, places)
         kind = workspace.kind if workspace else WorkspaceKind.SELLER
         if kind is WorkspaceKind.JOB_SEEKER:
             brief = replace(brief, regions=with_india(brief.regions))
@@ -336,4 +343,10 @@ class ReportService:
                     else "not suited to this brief"
                 )
                 planned.append(PlannedSource(name, False, why, 0.0, yields.get(name)))
-        return DiscoveryPlan(campaign.name if campaign else None, planned)
+        return DiscoveryPlan(
+            campaign.name if campaign else None,
+            planned,
+            # A job seeker chooses where each run looks; a seller's plan is what it was.
+            places=places_to_offer(whole) if kind is WorkspaceKind.JOB_SEEKER else [],
+            looking_in=places_to_offer(brief) if kind is WorkspaceKind.JOB_SEEKER else [],
+        )

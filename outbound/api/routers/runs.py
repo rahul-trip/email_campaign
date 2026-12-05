@@ -35,7 +35,7 @@ from outbound.api.schemas import (
     writing_quality,
 )
 from outbound.db.types import utcnow
-from outbound.domain.discovery import YIELD_DAYS
+from outbound.domain.discovery import YIELD_DAYS, run_places
 from outbound.domain.enums import CandidateVerdict
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import Permission as P
@@ -64,6 +64,7 @@ def start_run(body: RunIn, svc: Annotated[Services, Depends(services)]) -> RunOu
         discover=body.discover,
         campaign=body.campaign,
         skip_directory=body.skip_directory,
+        places=run_places(body.places),
     )
     return RunOut.model_validate(svc.runs.queue(request))
 
@@ -115,11 +116,15 @@ def auto_discovery(svc: Annotated[Services, Depends(services)]) -> AutoDiscovery
 @router.get(
     "/runs/plan", response_model=DiscoveryPlanOut, dependencies=[Depends(require(P.RUNS_READ))]
 )
-def discovery_plan(svc: Annotated[Services, Depends(services)]) -> DiscoveryPlanOut:
+def discovery_plan(
+    svc: Annotated[Services, Depends(services)],
+    places: Annotated[list[str] | None, Query(max_length=8)] = None,
+) -> DiscoveryPlanOut:
     """Which sources the next discovery run would ask for the active campaign, and why the
-    others would be skipped. Nothing is searched; a source whose key is missing is skipped
-    only when the run starts."""
-    plan = svc.reports.discovery_plan()
+    others would be skipped; for the ``places`` a person is choosing for the run, else the
+    brief's own. Nothing is searched; a source whose key is missing is skipped only when the
+    run starts."""
+    plan = svc.reports.discovery_plan(run_places(places or []))
     return DiscoveryPlanOut(
         campaign=plan.campaign,
         sources=[
@@ -131,6 +136,8 @@ def discovery_plan(svc: Annotated[Services, Depends(services)]) -> DiscoveryPlan
             )
             for p in plan.sources
         ],
+        places=plan.places,
+        looking_in=plan.looking_in,
     )  # fmt: skip
 
 

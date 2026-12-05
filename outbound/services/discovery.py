@@ -39,6 +39,7 @@ from outbound.domain.discovery import (
     article_queries,
     clean,
     cover_regions,
+    for_places,
     name_key,
     plan_sources,
     search_terms,
@@ -563,9 +564,12 @@ class Discoverer:
         count: int,
         run_id: str | None,
         kind: WorkspaceKind = WorkspaceKind.SELLER,
+        *,
+        places: Sequence[str] = (),
     ) -> Discovery:
         seeker = kind is WorkspaceKind.JOB_SEEKER
-        brief = self._brief(campaign, profile, kind)
+        # Places a person chose for this run replace the brief's for this run only.
+        brief = for_places(self._brief(campaign, profile, kind), places)
         if seeker:  # a city in India is searched as India too
             brief = replace(brief, regions=with_india(brief.regions))
         with self.uow(self.workspace_id) as uow:

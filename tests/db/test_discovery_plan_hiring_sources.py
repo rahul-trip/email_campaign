@@ -35,3 +35,25 @@ def test_a_job_seekers_plan_lists_them_as_suited(
 def test_the_hiring_sources_are_free() -> None:
     assert DEFAULT_PRICES["hn_hiring:find"] == 0
     assert DEFAULT_PRICES["hiring_boards:find"] == 0
+
+
+def test_a_plan_for_chosen_places_offers_the_briefs_places_and_says_where_it_looks(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    from outbound.domain.brief import Brief
+
+    ws = create_workspace(factory, platform, "Jo Jobs", kind=WorkspaceKind.JOB_SEEKER).id
+    with factory(ws) as uow:
+        [campaign] = uow.campaigns.all()
+        brief = Brief.from_json({"regions": ["India"], "remote": True, "company_type": "startup",
+                                 "segments": ["AI"]})  # fmt: skip
+        uow.campaigns.update(campaign.id, {"icp_brief": brief.to_json()})
+        uow.commit()
+    whole = ReportService(factory, ws).discovery_plan()
+    assert whole.places == ["India", "Remote"] and whole.looking_in == ["India", "Remote"]
+    techeu = next(s for s in whole.sources if s.source == "techeu")
+    assert techeu.suited is False  # India and Remote: not Europe
+    germany = ReportService(factory, ws).discovery_plan(["Germany"])
+    assert germany.places == ["India", "Remote"]  # what can be chosen does not change
+    assert germany.looking_in == ["Germany"]
+    assert next(s for s in germany.sources if s.source == "techeu").suited is True

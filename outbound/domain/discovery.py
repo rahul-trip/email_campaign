@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from outbound.domain.brief import Brief, CompanyType
@@ -146,6 +146,38 @@ def with_india(regions: Iterable[str]) -> tuple[str, ...]:
     if named and not any(_place(p) in {"india", "bharat"} for p in places):
         return (*places, "India")
     return places
+
+
+MAX_RUN_PLACES = 8  # places one run may be pointed at
+REMOTE = "Remote"
+
+
+def run_places(places: Iterable[str]) -> tuple[str, ...]:
+    """The places a person chose for one run, tidied: spaces collapsed, each once (case
+    ignored), "Remote" spelled one way, at most ``MAX_RUN_PLACES``."""
+    out: dict[str, str] = {}
+    for place in places:
+        tidy = " ".join(str(place).split())[:80]
+        if tidy:
+            out.setdefault(tidy.casefold(), REMOTE if tidy.casefold() == "remote" else tidy)
+    return tuple(out.values())[:MAX_RUN_PLACES]
+
+
+def for_places(brief: Brief, places: Iterable[str]) -> Brief:
+    """The brief as one run looks: only the places a person chose for it ("Remote" among them
+    asks for remote roles), else the brief as it is. Only the run changes; the brief is kept."""
+    chosen = run_places(places)
+    if not chosen:
+        return brief
+    return replace(brief, regions=chosen, remote=REMOTE in chosen)
+
+
+def places_to_offer(brief: Brief) -> list[str]:
+    """The places a run may be pointed at: the brief's own, and Remote when it wants remote."""
+    offered = list(run_places(brief.regions))
+    if brief.remote and REMOTE not in offered:
+        offered.append(REMOTE)
+    return offered
 
 
 def _place(place: str) -> str:
