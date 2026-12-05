@@ -11,7 +11,7 @@ write to at the company: ``ready``, ``searching`` (a lead still at work) or ``no
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
 
@@ -49,6 +49,17 @@ class RoleItem:
 
 
 @dataclass(frozen=True)
+class YcJobs:
+    """A lead the Y Combinator directory found, with its jobs page there. Linked for the
+    person to open, never read: YC's terms forbid automated reading (R-72)."""
+
+    company_id: str
+    company_name: str
+    domain: str
+    url: str
+
+
+@dataclass(frozen=True)
 class RolesPage:
     items: list[RoleItem]
     total: int
@@ -56,6 +67,7 @@ class RolesPage:
     related: int
     companies: int
     read_at: str | None
+    yc_jobs: list[YcJobs] = field(default_factory=list)
 
 
 def _text(value: Any) -> str:
@@ -92,6 +104,7 @@ class RolesList:
             found_by_discovery = uow.candidates.with_roles()
             buckets = uow.companies.buckets()
             nobody = uow.companies.without_a_person()
+            yc_pages = uow.candidates.yc_jobs()
         needle = (text or "").strip().casefold()
         found: list[RoleItem] = []
         read: list[str] = []
@@ -155,6 +168,15 @@ class RolesList:
         found.sort(key=lambda r: r.closeness != "close")
         # (stable sorts: the last key is the strongest)
         kept = found if closeness == "all" else [r for r in found if r.closeness == closeness]
+        names = {company_id: name or domain for company_id, name, domain, _ in rows}
+        yc_jobs = sorted(
+            (
+                YcJobs(lead, names.get(lead) or name, domain, url)
+                for lead, (name, domain, url) in yc_pages.items()
+                if lead in buckets
+            ),
+            key=lambda y: y.company_name.casefold(),
+        )
         return RolesPage(
             items=kept[offset : offset + limit],
             total=len(kept),
@@ -162,4 +184,5 @@ class RolesList:
             related=len(found) - close,
             companies=len({r.company_id or r.company_name.casefold() for r in found}),
             read_at=max(read, key=lambda s: _stamp(s) or datetime.min) if read else None,
+            yc_jobs=yc_jobs,
         )

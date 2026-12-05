@@ -417,6 +417,13 @@ class OpenRoleItemOut(Out):
     why: str = ""  # why the role suits the person ("Same line of work: AI application engineering")
 
 
+class YcJobsOut(Out):
+    company_id: str
+    company_name: str
+    domain: str
+    url: str  # the company's jobs page on Y Combinator: linked, never read
+
+
 class OpenRolesListOut(Out):
     items: list[OpenRoleItemOut]
     total: int
@@ -424,6 +431,8 @@ class OpenRolesListOut(Out):
     related: int
     companies: int
     read_at: str | None = None
+    # Leads the Y Combinator directory found, with their jobs page there to open.
+    yc_jobs: list[YcJobsOut] = []
 
 
 class CompanyPage(Out):
@@ -491,6 +500,8 @@ class LeadOut(Out):
     plan: PlanOut | None = None  # a person's own next step, if one is set
     outcome: OutcomeOut | None = Field(default=None, exclude_if=lambda v: v is None)
     held_at: str | None = None  # the stage whose country check held the lead
+    # A job seeker's: the company's jobs page on Y Combinator, to open (never read by us).
+    yc_jobs_url: str | None = None
 
 
 class TimelineOut(Out):

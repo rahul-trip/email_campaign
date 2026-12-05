@@ -77,6 +77,7 @@ def _lead(detail: LeadDetail, *, has_linkedin: bool = False) -> LeadOut:
         plan=PlanOut.model_validate(detail.plan) if detail.plan else None,
         outcome=OutcomeOut.model_validate(detail.outcome) if detail.outcome else None,
         held_at=detail.held_at.value if detail.held_at else None,
+        yc_jobs_url=detail.yc_jobs_url,
     )
 
 
