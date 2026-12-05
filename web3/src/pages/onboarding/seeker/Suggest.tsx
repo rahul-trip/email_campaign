@@ -8,13 +8,14 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, FileText, Plus, User } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref as ReactRef } from "react";
 import { ApiProblem, client, ok, type Schemas } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { cx } from "../../../lib/cx";
 import { lines } from "../../../lib/format";
 import { Button, Callout, Input, Problem, Skeleton } from "../../../ui/core";
 import type { SizeClass } from "../../../ui/CompanySize";
+import type { PickGroup } from "../../../ui/PickMany";
 import { Drafting, ICON, SourceChip, sourceName, Tag, type Ref } from "./Found";
 import { whyNot, type ProfileKey, type SeekerProfileState } from "./Profile";
 import { useSources } from "./Sources";
@@ -25,7 +26,7 @@ type FieldOut = Schemas["SuggestionFieldOut"];
 
 type Value = string | string[];
 /** One suggested value: where it was read (`refs`), or how it was worked out (`reason`). */
-type Item = { value: string; label: string; refs: Ref[]; reason: string };
+type Item = { value: string; label: string; refs: Ref[]; reason: string; /** A role's group, where the server says it ("current", "same", …). */ group?: string };
 type Quick = { value: string; label: string; group: string };
 export type Field = {
   key: string;
@@ -82,7 +83,7 @@ function toField(raw: FieldOut, section: string, workspaceName: string): Field {
       const refs = (s.sources ?? []).filter((r) => r.quote);
       const found = items.find((i) => norm(i.value) === norm(value));
       if (found) found.refs.push(...refs.filter((r) => !found.refs.some((x) => x.kind === r.kind && x.label === r.label && x.quote === r.quote)));
-      else items.push({ value, label: options.find((o) => o.value === value)?.label ?? value, refs, reason: str(s.reason) });
+      else items.push({ value, label: options.find((o) => o.value === value)?.label ?? value, refs, reason: str(s.reason), group: str(s.group) || undefined });
     }
   let quick: Quick[] = (raw.quick_answers ?? []).map((q) => ({ value: str(q.value), label: q.label, group: q.group ?? "" }));
   // Where the server has no ready answers, the few that cost nothing to offer.
@@ -167,6 +168,31 @@ export function useSuggest(profile: SeekerProfileState) {
     });
   const valueIn = (p: Picks, field: Field): Value => p.values[field.key] ?? field.current;
   const value = (field: Field) => valueIn(picks, field);
+  // Where the person lives, once added or typed here: the places to look it suggests (never added unasked).
+  const locationField = fields.find((f) => f.key === "location");
+  const lives = locationField ? str(value(locationField)) : "";
+  const regionsFor = useQuery({
+    queryKey: ["regions-for", workspace.id, lives],
+    queryFn: async () => {
+      try {
+        return (await ok(client.GET("/api/setup/regions-for", { params: { query: { location: lives } } }))).suggestions;
+      } catch (error) {
+        if (error instanceof ApiProblem && error.status === 404) return []; // an older server
+        throw error;
+      }
+    },
+    enabled: Boolean(lives) && lives !== ANY,
+    staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const regionOptions = fields.find((f) => f.key === "regions")?.options ?? [];
+  const fromHome: Item[] = lives
+    ? (regionsFor.data ?? []).flatMap((s) => {
+        const v = str(s.value);
+        return v ? [{ value: v, label: regionOptions.find((o) => o.value === v)?.label ?? v, refs: [], reason: str(s.reason) }] : [];
+      })
+    : [];
   const has = (field: Field, v: string) => (field.multi ? list(value(field)).some((x) => norm(x) === norm(v)) : norm(str(value(field))) === norm(v));
   const set = (field: Field, next: Value) => change((old) => ({ ...old, values: { ...old.values, [field.key]: next } }));
   /** Add a value, or take it away again. One value replaces another where a field holds one. */
@@ -243,7 +269,7 @@ export function useSuggest(profile: SeekerProfileState) {
     const from = canon(now) === picks.shown[fieldKey] ? field.items.filter((i) => values.some((v) => norm(v) === norm(i.value))) : [];
     return <Origin about={field.label} items={from} many={field.multi} testid={`from-${fieldKey}`} />;
   };
-  return { query, data, fields, picks, value, has, set, toggle, addAll, waitingIn, search, setSearch, next, origin, waiting };
+  return { query, data, fields, picks, value, has, set, toggle, addAll, waitingIn, search, setSearch, next, origin, waiting, fromHome };
 }
 export type SuggestState = ReturnType<typeof useSuggest>;
 
@@ -269,7 +295,7 @@ function Origin({ about, items, many, testid }: { about: string; items: Item[]; 
 }
 
 /** A value to add with one tap, or to take away again. */
-function Pick({ on, label, name, long, onClick, children }: { on: boolean; label: string; /** Said in full where the label is short ("2 hours"). */ name?: string; long?: boolean; onClick: () => void; children?: ReactNode }) {
+function Pick({ on, label, name, long, clamp, clampRef, className, onClick, children }: { on: boolean; label: string; className?: string; /** Said in full where the label is short ("2 hours"). */ name?: string; long?: boolean; /** Only the first lines of a long label. */ clamp?: boolean; clampRef?: ReactRef<HTMLSpanElement>; onClick: () => void; children?: ReactNode }) {
   return (
     <button
       type="button"
@@ -279,12 +305,19 @@ function Pick({ on, label, name, long, onClick, children }: { on: boolean; label
       className={cx(
         "press inline-flex min-h-8 max-w-full items-start gap-1.5 rounded-lg border px-2.5 py-1 text-left text-body transition-colors pointer-coarse:min-h-11 pointer-coarse:items-center",
         long && "min-w-0 flex-1 basis-64",
+        className,
         on ? "border-primary bg-primary-soft font-medium text-primary-on-soft" : "border-line-strong bg-surface text-ink hover:border-primary",
       )}
     >
       {on ? <Check className="mt-1 size-3.5 shrink-0 pointer-coarse:mt-0" aria-hidden /> : <Plus className="mt-1 size-3.5 shrink-0 text-primary pointer-coarse:mt-0" aria-hidden />}
       <span className="min-w-0 [overflow-wrap:anywhere]">
-        {label}
+        {clampRef ? (
+          <span ref={clampRef} className={clamp ? "line-clamp-4" : "block"}>
+            {label}
+          </span>
+        ) : (
+          label
+        )}
         {children}
       </span>
     </button>
@@ -300,14 +333,34 @@ const ROLE_GROUPS: { key: RoleGroup; label: string }[] = [
   { key: "related", label: "Related" },
 ];
 const RELATED = "Related to your current role:";
-const roleGroup = (reason: string): RoleGroup =>
-  reason.startsWith("Your current role") ? "current" : reason.startsWith("Same line of work") ? "same" : reason.startsWith("Related") ? "related" : "resume";
+/** The server's group where it gives one; else read from the reason (an older server). */
+const roleGroup = ({ group, reason }: Pick<Item, "group" | "reason">): RoleGroup =>
+  ROLE_GROUPS.some((g) => g.key === group) ? (group as RoleGroup) : reason.startsWith("Your current role") ? "current" : reason.startsWith("Same line of work") ? "same" : reason.startsWith("Related") ? "related" : "resume";
+
+/**
+ * The options Check and confirm offers for a list What we suggest suggested ("roles_sought",
+ * "target_titles"): the person's own line of work, never a generic list. Roles keep the groups
+ * they had here; the field's other options (more titles of the same families) come after. What is
+ * chosen already is left out: it is a chip above.
+ */
+export function suggestedOptions(sg: SuggestState, key: "roles_sought" | "target_titles", chosen: string[]): PickGroup[] {
+  const field = sg.fields.find((f) => f.key === key);
+  if (!field) return [];
+  const taken = new Set(chosen.map(norm));
+  const free = (labels: string[]) => labels.filter((l) => !taken.has(norm(l)));
+  const groups: PickGroup[] =
+    key === "roles_sought"
+      ? ROLE_GROUPS.map((g) => ({ label: g.label, options: free(field.items.filter((i) => roleGroup(i) === g.key).map((i) => i.label)) }))
+      : [{ label: "Usual for your roles", options: free(field.items.map((i) => i.label)) }];
+  groups.push({ label: key === "roles_sought" ? "More in your line of work" : "More people to write to", options: free(field.options.map((o) => o.label)) });
+  return groups.filter((g) => g.options.length);
+}
 
 /** A related role: why it is related shows on hover or focus, and is said in its name. */
-function RelatedPick({ on, label, why, onClick }: { on: boolean; label: string; why: string; onClick: () => void }) {
-  if (!why) return <Pick on={on} label={label} onClick={onClick} />;
+function RelatedPick({ on, label, why, className, onClick }: { on: boolean; label: string; why: string; className?: string; onClick: () => void }) {
+  if (!why) return <Pick on={on} label={label} className={className} onClick={onClick} />;
   return (
-    <span className="group/tip relative inline-flex max-w-full">
+    <span className={cx("group/tip relative inline-flex max-w-full", className)}>
       <Pick on={on} label={label} name={`${label}, related: ${why}`} onClick={onClick} />
       <span aria-hidden className="pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 hidden w-max max-w-64 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-small text-ink-2 shadow-3 group-focus-within/tip:block group-hover/tip:block">
         {why}
@@ -316,27 +369,80 @@ function RelatedPick({ on, label, why, onClick }: { on: boolean; label: string; 
   );
 }
 
+/** A long text to add (what you do): its first four lines, and "Show all" where it runs on. */
+function LongPick({ on, label, onClick, children }: { on: boolean; label: string; onClick: () => void; children?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [over, setOver] = useState(false);
+  const text = useRef<HTMLSpanElement>(null);
+  const opened = useRef(open);
+  opened.current = open;
+  useLayoutEffect(() => {
+    const el = text.current;
+    if (!el) return;
+    // Measured while folded only: unfolded, nothing runs over and the button must stay.
+    const check = () => !opened.current && setOver(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const watch = new ResizeObserver(check);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [label]);
+  return (
+    <>
+      <Pick on={on} label={label} long clamp={!open} clampRef={text} onClick={onClick}>
+        {children}
+      </Pick>
+      {over && (
+        <button type="button" aria-expanded={open} aria-label={open ? "Show less of it" : "Show all of it"} onClick={() => setOpen(!open)} className={LINK}>
+          {open ? "Show less" : "Show all"}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** A list folded to its first few (and any added), with "Show N more". */
+const FOLD = new Set(["contact_info", "case_studies"]);
+const FIRST = 3;
+/** Quick answers that are many words each (kind of company, what to avoid): the first few, then "More". */
+const QUICK_FIRST = 4;
+/** On a phone, a list of words (roles, skills, titles) shows this many before "Show N more". */
+const PHONE_FIRST = 4;
+
 /** "Roles you want": the suggestions under small headings, side by side under each; `tail` ends the last row. */
 function RoleRows({ field, sg, tail }: { field: Field; sg: SuggestState; tail: ReactNode }) {
-  const groups = ROLE_GROUPS.map((g) => ({ ...g, items: field.items.filter((i) => roleGroup(i.reason) === g.key) })).filter((g) => g.items.length);
+  const [open, setOpen] = useState(false);
+  const groups = ROLE_GROUPS.map((g) => ({ ...g, items: field.items.filter((i) => roleGroup(i) === g.key) })).filter((g) => g.items.length);
   if (!groups.length) return <div className="flex flex-wrap gap-2">{tail}</div>;
+  // On a phone, the first few (and any added); the rest behind "Show N more".
+  let n = 0;
+  const folded = (value: string) => !open && n++ >= PHONE_FIRST && !sg.has(field, value);
+  const hide = groups.map((g) => g.items.map((i) => folded(i.value)));
+  const hidden = hide.flat().filter(Boolean).length;
   return (
-    <div className="space-y-2.5">
-      {groups.map((g, n) => (
-        <div key={g.key} role="group" aria-labelledby={`${field.key}-${g.key}`} data-group={g.key} className="space-y-1">
-          <h4 id={`${field.key}-${g.key}`} className="text-small text-muted">
+    // A group of one or two sits beside the next on a wide screen; a longer one has its own line.
+    <div className="flex flex-wrap gap-x-6 gap-y-2">
+      {groups.map((g, gi) => (
+        <div key={g.key} role="group" aria-labelledby={`${field.key}-${g.key}`} data-group={g.key} className={cx("flex flex-wrap items-center gap-2", (g.items.length > 2 || gi === groups.length - 1) ? "basis-full" : "max-sm:basis-full", hide[gi]!.every(Boolean) && "max-sm:hidden")}>
+          <h4 id={`${field.key}-${g.key}`} className="text-small text-muted max-sm:basis-full">
             {g.label}
           </h4>
-          <div className="flex flex-wrap gap-2">
-            {g.items.map((item) =>
-              g.key === "related" ? (
-                <RelatedPick key={item.value} on={sg.has(field, item.value)} label={item.label} why={item.reason.startsWith(RELATED) ? item.reason.slice(RELATED.length).trim() : item.reason} onClick={() => sg.toggle(field, item.value)} />
-              ) : (
-                <Pick key={item.value} on={sg.has(field, item.value)} label={item.label} onClick={() => sg.toggle(field, item.value)} />
-              ),
-            )}
-            {n === groups.length - 1 && tail}
-          </div>
+          {g.items.map((item, i) =>
+            g.key === "related" ? (
+              <RelatedPick key={item.value} on={sg.has(field, item.value)} label={item.label} className={cx(hide[gi]![i] && "max-sm:hidden")} why={item.reason.startsWith(RELATED) ? item.reason.slice(RELATED.length).trim() : item.reason} onClick={() => sg.toggle(field, item.value)} />
+            ) : (
+              <Pick key={item.value} on={sg.has(field, item.value)} label={item.label} className={cx(hide[gi]![i] && "max-sm:hidden")} onClick={() => sg.toggle(field, item.value)} />
+            ),
+          )}
+          {gi === groups.length - 1 && (
+            <>
+              {hidden > 0 && (
+                <button type="button" aria-expanded={false} aria-label={`Show ${hidden} more: ${field.label}`} onClick={() => setOpen(true)} className={cx(LINK, "sm:hidden")}>
+                  Show {hidden} more
+                </button>
+              )}
+              {tail}
+            </>
+          )}
         </div>
       ))}
     </div>
@@ -481,38 +587,52 @@ function PairAnswer({ field, sg, pairs }: { field: Field; sg: SuggestState; pair
 const stateOf = (field: Field, sg: SuggestState) => (!blank(sg.value(field)) ? "added" : !field.items.length ? "ask" : !field.multi && field.items.length > 1 ? "pick" : "suggested");
 
 /** Short fields that may share a row with the next short one on wider screens. */
-const SHORT = new Set(["years", "location", "regions", "company_sizes", "kind", "avoid"]);
+const SHORT = new Set(["years", "location", "company_sizes", "kind", "avoid"]);
 /** Nothing to tap: the field is only "Type it". */
 const bare = (f: Field) => !f.items.length && !f.quick.length && !f.options.length && !ANY_LABEL[f.key];
-/** Short: one of the short fields, one with only "Type it", or a single value suggested once. */
-const short = (f: Field | undefined) => !!f && (SHORT.has(f.key) || bare(f) || (!f.multi && !f.long && f.items.length === 1));
-/** The fields of a list that sit two to a row: neighbours that are both short. */
+/** Short: one of the short fields (kind and avoid only without their many-word answers, which need the width), one with only "Type it", or a single value suggested once. */
+const short = (f: Field | undefined) => !!f && ((SHORT.has(f.key) && !(COMBINE.has(f.key) && f.quick.length)) || bare(f) || (!f.multi && !f.long && f.items.length === 1));
+/** The fields of a list that sit two to a row: the short ones, where there are two or more (the grid packs them densely). */
 function paired(fields: Field[]): Set<string> {
-  const out = new Set<string>();
-  for (let i = 0; i + 1 < fields.length; i++)
-    if (short(fields[i]) && short(fields[i + 1])) {
-      out.add(fields[i]!.key);
-      out.add(fields[i + 1]!.key);
-      i++;
-    }
-  return out;
+  const shorts = fields.filter(short);
+  return new Set(shorts.length > 1 ? shorts.map((f) => f.key) : []);
 }
 
 function Row({ field, sg, half, asked }: { field: Field; sg: SuggestState; half: boolean; /** Under "Still to answer", which says it already. */ asked?: boolean }) {
   const state = stateOf(field, sg);
   const [more, setMore] = useState(false);
+  const [unfolded, setUnfolded] = useState(false);
+  const [moreQuick, setMoreQuick] = useState(false);
   const now = sg.value(field);
   const pairs = field.choice ? null : asPairs(field.quick);
   const suggested = (v: string) => field.items.some((i) => norm(i.value) === norm(v));
   // What the person added themselves (typed, a quick answer, or saved before): shown as added.
   const own = (field.multi ? list(now) : now ? [str(now)] : []).filter((v) => v !== ANY && !suggested(v) && !(pairs && pairs.of(v)));
-  const offered = new Set([...field.items.map((i) => norm(i.value)), ...own.map(norm)]);
+  // Where to look: the places where the person lives suggests, not yet picked (never added unasked).
+  const home = field.key === "regions" ? sg.fromHome.filter((i) => !sg.has(field, i.value)) : [];
+  const offered = new Set([...field.items.map((i) => norm(i.value)), ...own.map(norm), ...home.map((i) => norm(i.value))]);
+  // A long list shows its first few (and whatever is added); the rest behind "Show N more".
+  const items = FOLD.has(field.key) && !unfolded ? field.items.filter((i, n) => n < FIRST || sg.has(field, i.value)) : field.items;
+  const folded = field.items.length - items.length;
+  // On a phone, a list of words shows its first few (and any added): the rest behind "Show N more".
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const phoneFold = !phoneOpen && field.multi && !field.long && !FOLD.has(field.key);
+  const phoneHidden = (item: Item, n: number) => phoneFold && n >= PHONE_FIRST && !sg.has(field, item.value);
+  const onPhoneHidden = items.filter(phoneHidden).length;
+  const fold = (folded > 0 || (unfolded && field.items.length > FIRST)) && (
+    <button type="button" aria-expanded={unfolded} aria-label={unfolded ? `Show fewer: ${field.label}` : `Show ${folded} more: ${field.label}`} onClick={() => setUnfolded(!unfolded)} className={cx(LINK, "self-start")}>
+      {unfolded ? "Show fewer" : `Show ${folded} more`}
+    </button>
+  );
   const labelOf = (v: string) => field.options.find((o) => o.value === v)?.label ?? v;
   // A fixed set: what was not suggested stays one tap away, a long set behind "More".
   const rest = field.choice ? field.options.filter((o) => !offered.has(norm(o.value))) : [];
   const quick = field.choice || pairs ? [] : state === "ask" || own.length ? field.quick.filter((q) => !offered.has(norm(q.value))) : [];
   const restShown = more || field.options.length <= 6 ? rest : rest.slice(0, field.items.length || own.length ? 0 : 5);
   const groups = [...new Set(quick.map((q) => q.group))];
+  // Answers many words long (kind of company, what to avoid): the first few, then "More".
+  const plain = quick.filter((q) => !q.group);
+  const plainShown = COMBINE.has(field.key) && !moreQuick ? plain.slice(0, QUICK_FIRST) : plain;
   const any = ANY_LABEL[field.key];
   const anyOn = field.multi ? list(now).includes(ANY) : now === ANY;
   // Words in a row share one chip for their sources; a sentence has its own beside it.
@@ -521,6 +641,8 @@ function Row({ field, sg, half, asked }: { field: Field; sg: SuggestState; half:
   const noted = field.key === "roles_sought";
   const reasons = noted ? [] : [...new Set(field.items.map((i) => i.reason).filter(Boolean))];
   const inline = field.long || !field.multi;
+  // One long text (what you do): "+" sits beside it rather than on a line of its own.
+  const tailIn = field.long && !field.multi && items.length === 1;
   const rows = field.long && field.multi;
   // Only typing is left: "Type it" sits beside the label instead of on a line of its own.
   const typeOnly = bare(field) && !own.length;
@@ -528,7 +650,15 @@ function Row({ field, sg, half, asked }: { field: Field; sg: SuggestState; half:
   // What follows the suggestions: own values, quick answers, "More", and "+" to type one's own.
   const tail = (
     <>
-      {!rows && own.map((v) => <Pick key={v} on label={labelOf(v)} long={field.long} onClick={() => sg.toggle(field, v)} />)}
+      {home.length > 0 && (
+        <span role="group" aria-label="From where you live" data-testid="from-home" className="flex basis-full flex-wrap items-center gap-2">
+          <span className="text-small text-muted">{[...new Set(home.map((i) => i.reason).filter(Boolean))].join(". ") || "From where you live"}</span>
+          {home.map((i) => (
+            <Pick key={i.value} on={false} label={i.label} onClick={() => sg.toggle(field, i.value)} />
+          ))}
+        </span>
+      )}
+      {!rows && own.map((v) => (field.long ? <LongPick key={v} on label={labelOf(v)} onClick={() => sg.toggle(field, v)} /> : <Pick key={v} on label={labelOf(v)} onClick={() => sg.toggle(field, v)} />))}
       {restShown.map((o) => (
         <Pick key={o.value} on={false} label={o.label} onClick={() => sg.toggle(field, o.value)} />
       ))}
@@ -544,10 +674,15 @@ function Row({ field, sg, half, asked }: { field: Field; sg: SuggestState; half:
               ))}
           </span>
         ) : (
-          quick.filter((q) => !q.group).map((q) => <Pick key={q.value} on={false} label={q.label} onClick={() => sg.toggle(field, q.value)} />)
+          plainShown.map((q) => <Pick key={q.value} on={false} label={q.label} onClick={() => sg.toggle(field, q.value)} />)
         ),
       )}
       {any && (state === "ask" || anyOn) && <Pick on={anyOn} label={any} onClick={() => sg.toggle(field, ANY)} />}
+      {plain.length > plainShown.length && (
+        <button type="button" aria-expanded={false} aria-label={`More answers: ${field.label}`} onClick={() => setMoreQuick(true)} className={LINK}>
+          More
+        </button>
+      )}
       {rest.length > restShown.length && (
         <button type="button" aria-expanded={false} onClick={() => setMore(true)} className={LINK}>
           More {field.key === "regions" ? "places" : "choices"}
@@ -561,14 +696,14 @@ function Row({ field, sg, half, asked }: { field: Field; sg: SuggestState; half:
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h3 className="text-small font-semibold text-ink-2">{field.label}</h3>
         {state === "pick" && <Tag tone="attention">Pick one</Tag>}
+        {state === "pick" && <span className="text-small text-muted">Your sources disagree. “Add all” takes the first, the one more of them give.</span>}
         {tag && <Tag tone="neutral">{tag}</Tag>}
         {shared.length > 0 && <SourceChip refs={shared} about={field.label} />}
         {typeOnly && <Other field={field} sg={sg} />}
       </div>
-      {state === "pick" && <p className="text-small text-muted">Your sources disagree. “Add all” takes the first, the one more of them give.</p>}
       {rows && (field.items.length > 0 || own.length > 0) && (
         <ul aria-label={field.label} className="divide-y divide-line rounded-lg border border-line">
-          {field.items.map((item) => (
+          {items.map((item) => (
             <Achievement key={item.value} field={field} item={item} sg={sg} />
           ))}
           {own.map((v) => (
@@ -584,19 +719,29 @@ function Row({ field, sg, half, asked }: { field: Field; sg: SuggestState; half:
         ) : (
           <div role="group" aria-label={field.label} className={cx("flex flex-wrap gap-2", inline && "items-start")}>
             {!rows &&
-              field.items.map((item) =>
+              items.map((item, n) =>
                 inline ? (
-                  <span key={item.value} className={cx("flex min-w-0 max-w-full flex-wrap items-start gap-x-2 gap-y-1", field.long && "basis-full")}>
-                    <Pick on={sg.has(field, item.value)} label={item.label} long={field.long} onClick={() => sg.toggle(field, item.value)}>
-                      {state === "pick" && item.refs[0] && <span className="block font-mono text-small font-normal text-muted">“{item.refs[0].quote}”</span>}
-                    </Pick>
+                  <span key={item.value} className={cx("flex min-w-0 max-w-full flex-wrap items-start gap-x-2 gap-y-1", field.long && field.items.length > 1 && "basis-full")}>
+                    {field.long ? (
+                      <LongPick on={sg.has(field, item.value)} label={item.label} onClick={() => sg.toggle(field, item.value)} />
+                    ) : (
+                      // Where sources disagree, each one's words are behind its source chip.
+                      <Pick on={sg.has(field, item.value)} label={item.label} onClick={() => sg.toggle(field, item.value)} />
+                    )}
                     {(item.refs.length > 0 || item.reason) && <Origin about={`“${item.label}”`} items={[item]} many={false} />}
+                    {tailIn && tail}
                   </span>
                 ) : (
-                  <Pick key={item.value} on={sg.has(field, item.value)} label={item.label} onClick={() => sg.toggle(field, item.value)} />
+                  <Pick key={item.value} on={sg.has(field, item.value)} label={item.label} className={cx(phoneHidden(item, n) && "max-sm:hidden")} onClick={() => sg.toggle(field, item.value)} />
                 ),
               )}
-            {tail}
+            {onPhoneHidden > 0 && !rows && (
+              <button type="button" aria-expanded={false} aria-label={`Show ${onPhoneHidden} more: ${field.label}`} onClick={() => setPhoneOpen(true)} className={cx(LINK, "sm:hidden")}>
+                Show {onPhoneHidden} more
+              </button>
+            )}
+            {fold}
+            {!tailIn && tail}
           </div>
         ))}
       {!inline && reasons.length > 0 && <p className="text-small text-muted">{reasons.join(". ")}.</p>}
@@ -604,11 +749,11 @@ function Row({ field, sg, half, asked }: { field: Field; sg: SuggestState; half:
   );
 }
 
-/** A section's fields: one column on a phone, two short ones side by side on wider screens. */
+/** A section's fields: one column on a phone, short ones two to a row on wider screens (a later short one fills a gap). */
 function Fields({ fields, sg, asked }: { fields: Field[]; sg: SuggestState; asked?: boolean }) {
   const half = paired(fields);
   return (
-    <ul className="grid gap-x-6 gap-y-4 px-4 pb-4 sm:grid-cols-2">
+    <ul className="grid gap-x-6 gap-y-3 px-4 pb-4 sm:grid-flow-row-dense sm:grid-cols-2">
       {fields.map((field) => (
         <Row key={field.key} field={field} sg={sg} half={half.has(field.key)} asked={asked} />
       ))}

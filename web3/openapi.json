@@ -9875,6 +9875,27 @@
         "title": "RecipientIn",
         "type": "object"
       },
+      "RegionsForOut": {
+        "properties": {
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionOut"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "location",
+          "suggestions"
+        ],
+        "title": "RegionsForOut",
+        "type": "object"
+      },
       "RejectIn": {
         "additionalProperties": false,
         "properties": {
@@ -11718,6 +11739,23 @@
       },
       "SuggestionOut": {
         "properties": {
+          "group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "current",
+                  "same",
+                  "related",
+                  "resume"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
           "reason": {
             "anyOf": [
               {
@@ -23367,6 +23405,51 @@
           }
         },
         "summary": "Profile Draft",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/regions-for": {
+      "get": {
+        "description": "The places to look that suit where the person says they live, for the suggestions\nscreen after they type it: an Indian city or \"India\" gives India and Remote; a British one\nthe United Kingdom and Remote; one elsewhere in Europe the country, Europe and Remote.\nEmpty when the place is not recognised. Reads and saves nothing; 404 for a seller.",
+        "operationId": "regions_for_api_setup_regions_for_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "location",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Location",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionsForOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Regions For",
         "tags": [
           "setup"
         ]

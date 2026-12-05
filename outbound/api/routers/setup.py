@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Response
+from fastapi import APIRouter, Body, Depends, Query, Response
 
 from outbound.api.deps import Services, require, services
 from outbound.api.errors import ApiError
@@ -17,13 +17,16 @@ from outbound.api.schemas import (
     FindingsOut,
     ProfileDraftIn,
     ProfileDraftOut,
+    RegionsForOut,
     SetupItemOut,
     SetupOut,
     StoredProfileDraftOut,
+    SuggestionOut,
     SuggestionsOut,
 )
 from outbound.domain.findings import FIELDS
 from outbound.domain.permissions import Permission as P
+from outbound.domain.suggestions import regions_for_location
 
 router = APIRouter(prefix="/api/setup", tags=["setup"])
 
@@ -145,6 +148,39 @@ def suggestions(svc: Annotated[Services, Depends(services)]) -> SuggestionsOut |
     if found is None:
         return Response(status_code=204)
     return SuggestionsOut(**found)
+
+
+@router.get(
+    "/regions-for",
+    response_model=RegionsForOut,
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def regions_for(
+    svc: Annotated[Services, Depends(services)],
+    location: Annotated[str, Query(max_length=200)] = "",
+) -> RegionsForOut:
+    """The places to look that suit where the person says they live, for the suggestions
+    screen after they type it: an Indian city or "India" gives India and Remote; a British one
+    the United Kingdom and Remote; one elsewhere in Europe the country, Europe and Remote.
+    Empty when the place is not recognised. Reads and saves nothing; 404 for a seller."""
+    _seeker_only(svc)
+    place = " ".join(location.split())
+    found = regions_for_location(place)
+    return RegionsForOut(
+        location=place,
+        suggestions=[
+            SuggestionOut(
+                value=p,
+                sources=[],
+                reason=(
+                    "Many roles are remote; you can look at those too"
+                    if p == "Remote"
+                    else f"You live in {place}"
+                ),
+            )
+            for p in found
+        ],
+    )
 
 
 @router.post(

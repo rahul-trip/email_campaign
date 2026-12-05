@@ -19,12 +19,26 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any
+from typing import Any, Literal
+from urllib.parse import parse_qs, urlsplit
 
+from outbound.domain.candidate import (
+    github_account_link,
+    linkedin_profile_url,
+    named_in_text,
+    not_a_personal_site,
+)
 from outbound.domain.company_size import LABELS, SizeClass
 from outbound.domain.findings import MAX_OPTIONS, Origin, cut, norm, quote_in, title_key
 from outbound.domain.resume_glance import glance
-from outbound.domain.role_families import FAMILIES, close, families_of, related, titles_in
+from outbound.domain.role_families import (
+    FAMILIES,
+    close,
+    families_in_text,
+    families_of,
+    related,
+    titles_in,
+)
 
 # The places the job search offers, in the order it shows them (web3 ``want.ts``).
 PLACES = (
@@ -49,7 +63,13 @@ _COUNTRY_WORDS: dict[str, str] = {
 _CITIES: dict[str, str] = {
     **dict.fromkeys(
         ("bengaluru", "bangalore", "mumbai", "delhi", "new delhi", "hyderabad", "pune", "chennai",
-         "gurgaon", "gurugram", "noida", "kolkata", "ahmedabad", "jaipur", "kochi", "indore"),
+         "gurgaon", "gurugram", "noida", "kolkata", "ahmedabad", "jaipur", "kochi", "indore",
+         "delhi ncr", "ncr", "navi mumbai", "thane", "coimbatore", "lucknow", "chandigarh",
+         "mohali", "nagpur", "bhubaneswar", "visakhapatnam", "vizag", "vadodara", "surat",
+         "mysuru", "mysore", "thiruvananthapuram", "trivandrum", "goa", "kanpur", "bhopal",
+         "madurai", "mangaluru", "mangalore", "karnataka", "maharashtra", "tamil nadu",
+         "telangana", "kerala", "gujarat", "haryana", "uttar pradesh", "west bengal",
+         "rajasthan", "andhra pradesh", "odisha", "punjab", "madhya pradesh"),
         "India",
     ),
     **dict.fromkeys(
@@ -169,7 +189,11 @@ def resume_titles(text: str, current: str = "") -> list[tuple[str, str]]:
 def same_line(title: str) -> list[str]:
     """Job titles in the same line of work as ``title``: its families and the ones counted as
     the same (``role_families.CLOSE``), from the shared role-family table."""
-    families = families_of(title)
+    return same_line_of(families_of(title))
+
+
+def same_line_of(families: Sequence[str]) -> list[str]:
+    """Job titles in these families and the ones counted as the same."""
     near = [
         f.code
         for f in FAMILIES
@@ -180,7 +204,11 @@ def same_line(title: str) -> list[str]:
 
 def related_lines(title: str) -> list[tuple[str, str]]:
     """The first title of each family related to ``title``'s, with the reason they are related."""
-    families = families_of(title)
+    return related_lines_of(families_of(title))
+
+
+def related_lines_of(families: Sequence[str]) -> list[tuple[str, str]]:
+    """The first title of each family related to these, with the reason they are related."""
     out: dict[str, str] = {}
     for code in families:
         for other, why in related(code).items():
@@ -212,6 +240,101 @@ def names_role(text: str) -> bool:
         or words[-1].removesuffix("s") in _ROLE_NOUNS
         or (words[0] in _LEAD_NOUNS)
     )
+
+
+# A grade or rank an employer gives ("Associate Manager GenAI", "Senior Associate", "Consultant",
+# "Member of Technical Staff"): nobody searches job boards for it, so it is never a role wanted.
+_GRADE = re.compile(
+    r"\b(?:manager|associate|analyst|consultant|officer|executive|specialist|vice president"
+    r"|avp|member of (?:the )?technical staff)\b",
+    re.I,
+)
+# A noun of a line of work people search for: with one, the title is a role, not a grade.
+_SEARCHED = re.compile(
+    r"\b(?:engineers?|engineering|developers?|programmers?|architects?|scientists?|designers?"
+    r"|testers?|sdet|researchers?|devops|sre|recruiters?|writers?|cto|ceo|cfo|coo|cpo"
+    r"|co-?founder|founder|head of|director of)\b",
+    re.I,
+)
+# A function right before the grade noun makes it a searched role ("Product Manager").
+_FUNCTION_GRADE = re.compile(
+    r"\b(?:product|project|program|programme|delivery|data|business|security|bi|marketing"
+    r"|sales|account|operations|qa|test|it|systems|financial|research|quality|hr|people|risk"
+    r"|growth|support|customer success)\s+(?:manager|analyst|consultant|officer|specialist"
+    r"|executive)s?\b",
+    re.I,
+)
+SuggestionGroup = Literal["current", "same", "related", "resume"]
+
+
+def is_grade_title(title: str) -> bool:
+    """Whether a held title is an employer's grade or rank rather than a role people search
+    for: a grade noun (manager, associate, analyst, consultant, member of technical staff ...)
+    with no noun of a line of work ("Engineer", "Architect", "Head of") and no function right
+    before it ("Product Manager", "Data Analyst" are roles)."""
+    if _SEARCHED.search(title) or _FUNCTION_GRADE.search(title):
+        return False
+    return _GRADE.search(title) is not None
+
+
+def line_of_work(title: str, skills: Iterable[str] = ()) -> tuple[str, ...]:
+    """The role families a held title's work is in: the title's own ("Associate Manager GenAI"
+    is AI application engineering), else the families the skills name (at most two, in the
+    table's order)."""
+    found = families_of(title)
+    if found:
+        return found
+    named = families_in_text(", ".join(skills))
+    return tuple(f.code for f in FAMILIES if f.code in named)[:2]
+
+
+def own_link(url: str, text: str = "", orgs: Iterable[str] = ()) -> str | None:
+    """The link as one of the person's own addresses, or None: a GitHub account
+    (github.com/{user}, never a repository, a commit or an organisation in ``orgs``), a LinkedIn
+    profile (linkedin.com/in/{id}), or a personal website (no platform, course or certificate
+    site, and no site named in the résumé's ``text``, which is an employer)."""
+    value = url.strip()
+    full = value if "//" in value else f"https://{value}"
+    host = (urlsplit(full).hostname or "").lower().removeprefix("www.")
+    if host == "github.com":
+        name = github_account_link(full)
+        if not name or name.casefold() in {o.casefold() for o in orgs}:
+            return None
+        return f"https://github.com/{name}"
+    if host == "linkedin.com" or host.endswith(".linkedin.com"):
+        return linkedin_profile_url(value)
+    if "." not in host or not_a_personal_site(host) or named_in_text(host, text):
+        return None
+    return value
+
+
+def github_orgs(links: Iterable[str]) -> set[str]:
+    """Owners of the repositories a résumé links to that are not the person: a commit link
+    whose ``author`` is someone else names an organisation the person contributed to."""
+    orgs: set[str] = set()
+    for raw in links:
+        parts = urlsplit(raw)
+        if (parts.hostname or "").lower().removeprefix("www.") != "github.com":
+            continue
+        segments = [p for p in parts.path.split("/") if p]
+        authors = parse_qs(parts.query).get("author", [])
+        if len(segments) >= 2 and authors and authors[0].casefold() != segments[0].casefold():
+            orgs.add(segments[0])
+    return orgs
+
+
+def regions_for_location(text: str) -> list[str]:
+    """The places to look that suit where a person lives (``PLACES`` values, best first):
+    India and Remote for an Indian city, state or "India"; the United Kingdom and Remote for a
+    British one; the country, Europe and Remote for one elsewhere in Europe (Europe and Remote
+    when the search has no name for the country); the United States and Remote for an American
+    one. Empty when the place is not recognised."""
+    place = place_for(text) if text.strip() else None
+    if place is None:
+        return []
+    if place in _EUROPE and place != "United Kingdom":
+        return [place, "Europe", "Remote"]
+    return [place, "Remote"]
 
 
 def place_for(text: str) -> str | None:
@@ -320,9 +443,15 @@ def _ref(origin: Origin, quote: str) -> dict[str, str]:
 
 
 def _sug(
-    value: Any, sources: Iterable[Mapping[str, str]] = (), reason: str | None = None
+    value: Any,
+    sources: Iterable[Mapping[str, str]] = (),
+    reason: str | None = None,
+    group: SuggestionGroup | None = None,
 ) -> dict[str, Any]:
-    return {"value": value, "sources": [dict(s) for s in sources], "reason": reason}
+    out = {"value": value, "sources": [dict(s) for s in sources], "reason": reason}
+    if group:
+        out["group"] = group
+    return out
 
 
 def _found(body: Mapping[str, Any] | None, *, one_of: bool) -> list[dict[str, Any]]:
@@ -448,39 +577,53 @@ def build_suggestions(
     suggestions["case_studies"] = wins
     links = [_sug(r["quote"], [r]) for r in (facts.get("contact_info") or {}).get("sources", [])]
     for origin in resumes:
-        for link in origin.facts.get("links") or []:
-            links.append(_sug(str(link), reason="A link on your résumé"))
+        # Only the person's own addresses: a repository or commit link stays in the source as
+        # evidence of work (the proof page and achievements read the sources, not this list).
+        listed = [str(x) for x in origin.facts.get("links") or []]
+        orgs = github_orgs(listed)
+        for link in listed:
+            mine = own_link(link, origin.text, orgs)
+            if mine:
+                links.append(_sug(mine, reason="A link on your résumé"))
     suggestions["contact_info"] = _dedupe(
         links, lambda v: norm(v).removeprefix("https://").removeprefix("www.").rstrip("/")
     )
 
     # ---- search
+    # Roles wanted: never an employer's grade ("Associate Manager GenAI"); a grade's line of
+    # work still drives the titles in the same line of work. Each carries its ``group``.
     roles = [
-        s
+        {**s, "group": "resume"}
         for s in _found(facts.get("roles_sought"), one_of=False)
-        if looks_like_job_title(str(s["value"]))
+        if looks_like_job_title(str(s["value"])) and not is_grade_title(str(s["value"]))
     ]
     held = resume_titles(resumes[0].text, seen.role if seen else "") if resumes else []
+    skills = [str(s["value"]) for s in tech]
+    # A grade with no line of work of its own ("Senior Associate") takes the skills' one.
+    now = line_of_work(held[0][0], skills if is_grade_title(held[0][0]) else ()) if held else ()
     for n, (held_title, line) in enumerate(held):
-        quote = cut(line)
-        refs = [_ref(resumes[0], quote)] if quote_in(quote, resumes[0].text) else []
-        roles.append(
-            _sug(held_title, refs, "Your current role" if n == 0 else "A role on your résumé")
-        )
+        if not is_grade_title(held_title):
+            quote = cut(line)
+            refs = [_ref(resumes[0], quote)] if quote_in(quote, resumes[0].text) else []
+            roles.append(
+                _sug(held_title, refs, "Your current role", "current")
+                if n == 0
+                else _sug(held_title, refs, "A role on your résumé", "resume")
+            )
         if n == 0:
             roles += [
-                _sug(t, reason="Same line of work as your current role")
-                for t in same_line(held_title)
+                _sug(t, reason="Same line of work as your current role", group="same")
+                for t in same_line_of(now)
             ]
     for earlier, _ in held[1:]:
         roles += [
-            _sug(t, reason="Same line of work as an earlier role") for t in same_line(earlier)
+            _sug(t, reason="Same line of work as an earlier role", group="same")
+            for t in same_line(earlier)
         ]
-    if held:
-        roles += [
-            _sug(t, reason=f"Related to your current role: {why}")
-            for t, why in related_lines(held[0][0])
-        ]
+    roles += [
+        _sug(t, reason=f"Related to your current role: {why}", group="related")
+        for t, why in related_lines_of(now)
+    ]
     roles = _dedupe(roles, title_key)
     suggestions["roles_sought"] = roles
     want_roles = [str(s["value"]) for s in roles] or list(current["roles_sought"] or [])

@@ -3625,6 +3625,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup/regions-for": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Regions For
+         * @description The places to look that suit where the person says they live, for the suggestions
+         *     screen after they type it: an Indian city or "India" gives India and Remote; a British one
+         *     the United Kingdom and Remote; one elsewhere in Europe the country, Europe and Remote.
+         *     Empty when the place is not recognised. Reads and saves nothing; 404 for a seller.
+         */
+        get: operations["regions_for_api_setup_regions_for_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup/suggestions": {
         parameters: {
             query?: never;
@@ -7213,6 +7236,13 @@ export interface components {
             /** Contact Id */
             contact_id: string;
         };
+        /** RegionsForOut */
+        RegionsForOut: {
+            /** Location */
+            location: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["SuggestionOut"][];
+        };
         /** RejectIn */
         RejectIn: {
             /** Reason */
@@ -7827,6 +7857,8 @@ export interface components {
         };
         /** SuggestionOut */
         SuggestionOut: {
+            /** Group */
+            group?: ("current" | "same" | "related" | "resume") | null;
             /** Reason */
             reason?: string | null;
             /** Sources */
@@ -15098,6 +15130,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regions_for_api_setup_regions_for_get: {
+        parameters: {
+            query?: {
+                location?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionsForOut"];
                 };
             };
             /** @description Validation Error */

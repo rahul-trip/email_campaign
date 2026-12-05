@@ -1555,6 +1555,9 @@ class SuggestionOut(Out):
     value: Any  # text, a whole number (years), a place, a company size, a job title ...
     sources: list[FoundSourceRefOut]  # where it was read, each with a verified quote; may be empty
     reason: str | None = None  # for a worked-out value: "You live in Pune, India"
+    # roles_sought only: which group the screen shows it under; current (the role the person
+    # holds), same (the same line of work), related, resume (another role their sources name)
+    group: Literal["current", "same", "related", "resume"] | None = None
 
 
 class QuickAnswerOut(Out):
@@ -1592,6 +1595,13 @@ class SuggestionsOut(Out):
     sections: list[SuggestionSectionOut]
     drafted_at: datetime
     sources_signature: str
+
+
+class RegionsForOut(Out):
+    location: str  # as the person typed it
+    # The places to look that suit it, best first (values the job search accepts, as in the
+    # regions field's options), each with its reason; empty when the place is not recognised.
+    suggestions: list[SuggestionOut]
 
 
 class FindingsFillIn(In):

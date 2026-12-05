@@ -12,8 +12,8 @@ import { PickMany } from "../../../ui/PickMany";
 import { FormField, Pills, Required, TagInput } from "./fields";
 import { senderQuery, useJobSearch } from "./JobSearch";
 import { Confirm, Fields, OwnAssistant, type ProfileKey, type SeekerProfileState } from "./Profile";
-import type { SearchPart, SuggestState } from "./Suggest";
-import { parse, PLACE_LABELS, PLACES, roleGroups, TITLE_GROUPS, type Want } from "./want";
+import { suggestedOptions, type SearchPart, type SuggestState } from "./Suggest";
+import { ownRoles, parse, PLACE_LABELS, PLACES, TITLE_GROUPS, type Want } from "./want";
 
 const YOU: ProfileKey[] = ["name", "signature_title", "years", "location"];
 const WORK: ProfileKey[] = ["narrative", "case_studies", "technologies"];
@@ -95,6 +95,15 @@ export function CheckAndConfirm({ p, sg, footer, onBusy, onDone }: { p: SeekerPr
   if (s.all.isError) return <Problem error={s.all.error} />;
   if (p.query.isPending || !p.loaded || !saved.ready || p.waitingForDraft) return <Skeleton rows={8} className="card p-4" />;
 
+  // The person's own line of work, never a generic list: what What we suggest suggested, in its
+  // groups, then the rest of those families; the headline first where it is a job title.
+  const own = ownRoles({ signature_title: p.form.signature_title });
+  const roleOptions = [
+    ...(own.length ? [{ label: "From your profile", options: own.filter((r) => !p.form.roles_sought.some((v) => v.toLowerCase() === r.toLowerCase())) }] : []),
+    ...suggestedOptions(sg, "roles_sought", p.form.roles_sought),
+  ].filter((g) => g.options.length);
+  // Titles: the usual ones for the roles wanted; the generic set only where nothing was suggested.
+  const titleOptions = sg.fields.some((f) => f.key === "target_titles") ? suggestedOptions(sg, "target_titles", part.titles) : TITLE_GROUPS;
   const chip = (key: ProfileKey) => (SUGGESTED[key] ? sg.origin(SUGGESTED[key], p.form[key]) : undefined);
   const submit = async () => {
     if (sending.current || busy) return;
@@ -149,7 +158,7 @@ export function CheckAndConfirm({ p, sg, footer, onBusy, onDone }: { p: SeekerPr
               {...field}
               value={p.form.roles_sought}
               max={10}
-              groups={roleGroups({ signature_title: p.form.signature_title })}
+              groups={roleOptions}
               placeholder="Search roles, or type your own"
               onChange={(value) => {
                 p.set("roles_sought", value);
@@ -159,7 +168,7 @@ export function CheckAndConfirm({ p, sg, footer, onBusy, onDone }: { p: SeekerPr
           )}
         </FormField>
         <FormField label="Job titles to write to, best first" badge={sg.origin("target_titles", part.titles) ?? <Required />} hint="Who we write to at each company, tried in this order." error={errors.titles}>
-          {(field) => <PickMany {...field} value={part.titles} max={12} groups={TITLE_GROUPS} placeholder="Search titles, or type your own" onChange={(titles) => set({ titles })} />}
+          {(field) => <PickMany {...field} value={part.titles} max={12} groups={titleOptions} placeholder="Search titles, or type your own" onChange={(titles) => set({ titles })} />}
         </FormField>
         <Pills label="Where to look" hint="Pick none to look anywhere. Remote finds remote jobs." options={PLACES} labels={PLACE_LABELS} value={part.where} onChange={(where) => set({ where })} badge={sg.origin("regions", part.where)} />
         <CompanySize value={part.sizes} onChange={(sizes) => set({ sizes })} badge={sg.origin("company_sizes", part.sizes)} />
