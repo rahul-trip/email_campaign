@@ -173,7 +173,7 @@ function Jobs() {
                 </thead>
                 <tbody data-testid="jobs-list" className={cx("divide-y divide-line", list.isFetching && list.isPlaceholderData && "opacity-60")}>
                   {rows.map((role) => (
-                    <JobRow key={`${role.company_id}|${role.title}|${role.place}|${role.url}`} role={role} />
+                    <JobRow key={`${role.company_id ?? role.company_name}|${role.title}|${role.place}|${role.url}`} role={role} />
                   ))}
                 </tbody>
               </table>
@@ -201,18 +201,38 @@ function JobRow({ role }: { role: Role }) {
   const company = (
     <span className="flex min-w-0 items-center gap-2.5">
       <LeadIcon domain={role.domain} name={role.company_name || role.domain} />
-      <Link to="/leads/$companyId" params={{ companyId: role.company_id }} className="min-w-0 truncate font-semibold text-ink hover:text-primary hover:underline">
-        {role.company_name || role.domain}
-      </Link>
+      {role.company_id ? (
+        <Link to="/leads/$companyId" params={{ companyId: role.company_id }} className="min-w-0 truncate font-semibold text-ink hover:text-primary hover:underline">
+          {role.company_name || role.domain}
+        </Link>
+      ) : (
+        <span className="min-w-0 truncate font-semibold text-ink">{role.company_name || role.domain}</span>
+      )}
     </span>
   );
+  // Nobody to write to yet: the posting itself is the way in.
+  const contact =
+    role.contact === "none" ? (
+      <p data-testid="no-contact" className="mt-1 flex flex-wrap items-center gap-2 text-small text-muted">
+        No contact yet — apply on their page
+        {role.url && (
+          <a href={role.url} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}>
+            Apply <span className="sr-only">for {role.title} (opens in a new tab)</span>
+          </a>
+        )}
+      </p>
+    ) : role.contact === "searching" ? (
+      <p className="mt-1 text-small text-faint">Looking for someone to write to</p>
+    ) : null;
   return (
     <tr className="align-top transition-colors hover:bg-surface-2">
       <td className="px-4 py-3.5">
         <div className="min-w-0 text-body">
           <RoleLink title={role.title} url={role.url} />
           {where && <p className="text-small text-muted">{where}</p>}
+          {role.why && <p className="text-small text-faint">{role.why}</p>}
           {role.source === "page" && <p className="text-small text-faint">From their careers page</p>}
+          {contact}
           <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
             {company}
             <span className="sm:hidden">

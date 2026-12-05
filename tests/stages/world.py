@@ -45,7 +45,8 @@ PROFILE = {
 
 
 class SiteSearch(FakeSearch):
-    """Every site has a team page naming Jane Doe, and a footer that shows its legal form."""
+    """Every site has a team page naming Jane Doe (none when its name holds "noonehere"), and a
+    footer that shows its legal form."""
 
     def extract(self, urls: list[str], *, links: bool = False) -> list[PageText]:
         self.extracted.append(urls)
@@ -62,7 +63,10 @@ class SiteSearch(FakeSearch):
             ),
             PageText(
                 url=f"https://{domain}/team",
-                text="Our leadership team. Jane Doe is our Chief Technology Officer and leads "
+                # A site whose name holds "noonehere" names no one: nobody to write to there.
+                text="Our team builds the product together."
+                if "noonehere" in label
+                else "Our leadership team. Jane Doe is our Chief Technology Officer and leads "
                 "the engineering group, with twenty years in energy software and data.",
             ),
             PageText(

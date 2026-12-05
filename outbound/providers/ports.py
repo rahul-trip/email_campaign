@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Protocol
+from typing import Any, Protocol
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
@@ -205,6 +205,9 @@ class CompanyMention(_Model):
     source: str  # the source's name, e.g. "yc_directory"
     source_url: str = ""
     evidence: str = ""  # what the source says about the company, in its words
+    # Open roles the source confirmed at the company (a job seeker's; stored role dicts with the
+    # title, place, own posting link and the board they were read from).
+    roles: tuple[dict[str, Any], ...] = ()
 
 
 class LeadSource(Protocol):

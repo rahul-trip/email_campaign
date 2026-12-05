@@ -6254,9 +6254,15 @@ export interface components {
              */
             closeness: "close" | "related";
             /** Company Id */
-            company_id: string;
+            company_id: string | null;
             /** Company Name */
             company_name: string;
+            /**
+             * Contact
+             * @default none
+             * @enum {string}
+             */
+            contact?: "ready" | "searching" | "none";
             /** Domain */
             domain: string;
             /** Place */
@@ -6279,6 +6285,11 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+            /**
+             * Why
+             * @default
+             */
+            why?: string;
         };
         /** OpenRolesListOut */
         OpenRolesListOut: {

@@ -62,6 +62,7 @@ All result models extend `_Model`: Pydantic, `frozen=True`, `extra="forbid"`. Mo
 | Companies House | `outbound/providers/adapters/companies_house.py::CompaniesHouse` | `CompanyRegistry` | [companies-house](../integrations/companies-house.md) |
 | Y Combinator directory | `outbound/providers/adapters/yc_directory.py::YcDirectory` | `LeadSource` | [yc-directory](../integrations/yc-directory.md) |
 | Tech.eu Funding Explorer | `outbound/providers/adapters/techeu.py::TechEuFunding` | `LeadSource` | [techeu](../integrations/techeu.md) |
+| Open roles found by web search (role-first discovery) | `outbound/providers/adapters/role_search.py::RoleSearch` (built in `pipeline.py::_role_search` over the metered search and job board) | `LeadSource` | [hiring-boards](../integrations/hiring-boards.md) |
 | Hacker News "Who is hiring?" | `outbound/providers/adapters/hn_hiring.py::HnWhoIsHiring` | `LeadSource` | [hn-hiring](../integrations/hn-hiring.md) |
 | Company job boards | `outbound/providers/adapters/hiring_boards.py::HiringBoards` | `LeadSource` | [hiring-boards](../integrations/hiring-boards.md) |
 | Companies House (discovery) | `outbound/providers/adapters/companies_house.py::CompaniesHouse.find` | `LeadSource` | [companies-house](../integrations/companies-house.md) |

@@ -25,6 +25,8 @@ from urllib.parse import urlsplit
 
 from outbound.domain.domains import registrable_domain
 from outbound.domain.ranking import is_commercial, is_hiring_role, normalise_title
+from outbound.domain.resume_glance import HeldRole, held_roles
+from outbound.domain.role_families import close, families_in_text, families_of, label, related
 
 MAX_ROLES = 50
 MAX_NOTE_ROLES = 3  # what the note's writer is shown
@@ -39,6 +41,9 @@ _SPELLINGS = (
     (re.compile(r"\bdev ops\b"), "devops"),
     (re.compile(r"\bsite reliability\b"), "sre"),
     (re.compile(r"\bmachine learning\b"), "ml"),
+    (re.compile(r"\bgen ai\b|\bgenerative ai\b"), "genai"),
+    (re.compile(r"\ba i\b"), "ai"),
+    (re.compile(r"\bforward deployed\b"), "fde"),
 )
 # Words that say a title is an engineering one.
 _ENGINEERING = frozenset(
@@ -112,14 +117,19 @@ def _is_engineering(words: set[str]) -> bool:
 
 @dataclass(frozen=True)
 class Wish:
-    """What a job seeker looks for: roles, the words of what they want, and their skills."""
+    """What a job seeker looks for: roles, the words of what they want, their skills, and the
+    words they describe their own work in (``about``: signature title and narrative)."""
 
     roles: tuple[str, ...] = ()
     themes: tuple[str, ...] = ()
     skills: tuple[str, ...] = ()
+    about: tuple[str, ...] = ()
+    held: tuple[HeldRole, ...] = ()  # the jobs their résumé lists, newest first
 
     @classmethod
-    def from_profile(cls, profile: Mapping[str, Any]) -> Wish:
+    def from_profile(
+        cls, profile: Mapping[str, Any], resume: str | None = None, year: int | None = None
+    ) -> Wish:
         def items(value: Any) -> tuple[str, ...]:
             if isinstance(value, str):
                 parts: Iterable[Any] = re.split(r"[;,\n]", value)
@@ -133,31 +143,90 @@ class Wish:
             roles=items(profile.get("roles_sought")),
             themes=items(profile.get("mission")),
             skills=items(profile.get("technologies")),
+            about=(
+                *items(profile.get("signature_title")),
+                *([narrative] if isinstance(narrative := profile.get("narrative"), str) else []),
+            ),
+            held=tuple(held_roles(resume, year or date.today().year)),
         )
 
+    def families(self) -> tuple[set[str], dict[str, str]]:
+        """(their main line of work, the other families they have worked in, each with why).
+        The roles they chose win; else their latest jobs on the résumé; else their own title.
+        Earlier jobs, their headline and their signature skills are history."""
+        main: set[str] = set()
+        for role in self.roles:  # what they chose to look for wins
+            main |= set(families_of(role))
+        if not main and self.held:  # else their current line of work: the latest jobs
+            latest = self.held[0].end
+            for job in self.held:
+                if job.end >= latest - 1:
+                    main |= set(families_of(job.title))
+        if not main:  # no résumé: what they call themselves
+            for text in self.about[:1]:
+                main |= set(families_of(text))
+        history: dict[str, str] = {}
+        for job in self.held:  # earlier lines of work
+            for family in families_of(job.title):
+                history.setdefault(family, f"you have worked in {label(family)}")
+        for text in (*self.about, *self.skills):
+            for family in sorted(families_in_text(text)):
+                history.setdefault(family, f"your experience includes {label(family)}")
+        return main, {f: why for f, why in history.items() if not any(close(f, m) for m in main)}
 
-def match_strength(title: str, wish: Wish) -> int:
-    """0 for no match, else 3 (a role they look for), 2 (what they want) or 1 (a skill)."""
-    if is_commercial(title) or is_hiring_role(normalise_title(title)):
-        return 0
+
+@dataclass(frozen=True)
+class RoleMatch:
+    strength: int  # 0 none, 1 a skill, 2 related, 3 same line of work
+    why: str = ""  # one line a person reads
+
+
+def role_match(title: str, wish: Wish, team: str = "") -> RoleMatch:
+    """How close a title is to the person's line of work, by code and never a model:
+    3 the same role or family as the roles they look for (``role_families``: "Agentic AI
+    Engineer" and "Forward Deployed Engineer" for a GenAI engineer), 2 a related family or one
+    they have worked in, or a theme they want, 1 a skill of theirs in the title or team, 0
+    unrelated, customer-side or not engineering. Seniority words never matter."""
+    if is_hiring_role(normalise_title(title)):
+        return RoleMatch(0)
+    families = families_of(title)
+    if is_commercial(title) and not {"ai_apps", "fde"} & set(families):
+        return RoleMatch(0)
     words = _words(title)
-    engineering = _is_engineering(words)
+    engineering = _is_engineering(words) or bool(families)
     for role in wish.roles:
         distinct = _distinct(role)
         if distinct and distinct <= words:
-            return 3
+            return RoleMatch(3, f"A role you look for: {role}")
         if not distinct and engineering and _is_engineering(_words(role)):
-            return 3
+            return RoleMatch(3, f"A role you look for: {role}")
+    main, history = wish.families()
+    for family in families:
+        if any(close(family, m) for m in main):
+            return RoleMatch(3, f"Same line of work: {label(family)}")
+    for family in families:
+        for m in sorted(main):
+            why = related(m).get(family)
+            if why:
+                return RoleMatch(2, f"Related to your {label(m)} work: {why}")
+    for family in families:
+        if family in history:
+            return RoleMatch(2, f"Related: {history[family]}")
     if engineering:
         themed = {w for text in wish.themes for w in _distinct(text) if len(w) >= 4}
         if themed & words:
-            return 2
-    canon = f" {_canon(title)} "
+            return RoleMatch(2, f"Close to what you want: {', '.join(sorted(themed & words))}")
+    canon = f" {_canon(f'{title} {team}')} "
     for skill in wish.skills:
         tool = _canon(skill)
         if engineering and len(tool) >= 2 and f" {tool} " in canon:
-            return 1
-    return 0
+            return RoleMatch(1, f"Mentions {skill}, a skill of yours")
+    return RoleMatch(0)
+
+
+def match_strength(title: str, wish: Wish, team: str = "") -> int:
+    """``role_match``'s strength alone."""
+    return role_match(title, wish, team).strength
 
 
 def matches(title: str, wish: Wish) -> bool:
@@ -223,7 +292,8 @@ def build_roles(
         if not title or key in seen:
             continue
         seen.add(key)
-        strength = match_strength(title, wish)
+        matched = role_match(title, wish, _clean(posting.team, 100))
+        strength = matched.strength
         rows.append(
             (
                 strength,
@@ -236,6 +306,7 @@ def build_roles(
                     "url": safe_url(posting.url, hosts, company_domain),
                     "source": source,
                     "match": strength > 0,
+                    "why": matched.why,
                 },
             )
         )

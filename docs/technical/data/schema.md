@@ -701,6 +701,7 @@ CREATE TABLE discovery_candidates (
   verdict       TEXT NOT NULL CHECK (verdict IN ('accepted','rejected','unresolved','already_lead','over_limit','unscreened')),  -- 'unscreened' added in 0020: the model could not judge it; the next run screens it again
   reason        TEXT NOT NULL,
   company_id    TEXT,                    -- the lead it became
+  roles         JSON NOT NULL DEFAULT '[]',  -- 0052: open roles a source confirmed there (role-first discovery): research's open_roles shape plus "board" and "why"; kept whatever the verdict
   UNIQUE (workspace_id, campaign_id, name_key),
   FOREIGN KEY (workspace_id, campaign_id) REFERENCES campaigns (workspace_id, id)
 );

@@ -52,7 +52,7 @@ class OpenRoles:
             workspace = uow.workspace()
             if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
                 raise NotFound(f"Company {company_id}")
-            wish = Wish.from_profile(workspace.sender_profile)
+            wish = Wish.from_profile(workspace.sender_profile, uow.candidate_sources.resume_text())
         research = dict(company.research or {})
         read = _read_at(research.get("open_roles_read_at"))
         if read is not None and (moment - read).total_seconds() < MIN_AGAIN_SECONDS:

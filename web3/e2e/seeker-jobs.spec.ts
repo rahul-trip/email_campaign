@@ -40,6 +40,19 @@ test("Jobs lists the open roles closest to the person first, each title opening 
   await expect(list.getByRole("row").first()).toContainText("Backend Engineer");
 });
 
+test("a role at a company with nobody to write to says so and offers its posting", async ({ page }) => {
+  test.setTimeout(120_000);
+  const nobody = unique("noonehere", "com"); // the fake site names no one
+  const { seeker } = await seekerWithNotes(page, "jobs-nobody", [nobody]);
+
+  await page.goto(inWorkspace(seeker, "/jobs"));
+  const row = page.getByTestId("jobs-list").getByRole("row").filter({ hasText: "Backend Engineer" }).first();
+  await expect(row.getByTestId("no-contact")).toContainText("No contact yet — apply on their page");
+  const apply = row.getByRole("link", { name: /^Apply/ });
+  await expect(apply).toHaveAttribute("href", new RegExp(`/${nobody.split(".")[0]}/1$`));
+  await expect(apply).toHaveAttribute("target", "_blank");
+});
+
 test("a seller has no Jobs page and no Jobs in the menu", async ({ page }) => {
   await signIn(page);
   const base = new URL(page.url()).pathname.replace(/\/$/, "");

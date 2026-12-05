@@ -34,6 +34,7 @@ class CandidateRepository(ScopedRepository):
         rank_score: int | None = None,
         reason: str = "",
         company_id: str | None = None,
+        roles: Sequence[dict[str, Any]] = (),
     ) -> DiscoveryCandidate:
         row = DiscoveryCandidateRow(
             workspace_id=self._workspace_id,
@@ -51,6 +52,7 @@ class CandidateRepository(ScopedRepository):
             verdict=verdict,
             reason=reason,
             company_id=company_id,
+            roles=list(roles),
         )
         self._session.add(row)
         self._session.flush()
@@ -191,6 +193,7 @@ class CandidateRepository(ScopedRepository):
         run_id: str | None = None,
         screen_score: int | None = None,
         rank_score: int | None = None,
+        roles: Sequence[dict[str, Any]] = (),
     ) -> DiscoveryCandidate:
         """A new verdict for a company found earlier (a later run added it, or a person did).
         The run that decided it is recorded, so it shows on that run's page."""
@@ -207,5 +210,18 @@ class CandidateRepository(ScopedRepository):
             row.domain = domain
         if run_id is not None:
             row.run_id = run_id
+        if roles:
+            row.roles = list(roles)
         self._session.flush()
         return snapshot(row, DiscoveryCandidate)
+
+    def with_roles(self) -> list[DiscoveryCandidate]:
+        """Every candidate of this workspace that holds a confirmed open role, newest first."""
+        stmt = (
+            select(DiscoveryCandidateRow)
+            .where(DiscoveryCandidateRow.workspace_id == self._workspace_id)
+            .order_by(DiscoveryCandidateRow.created_at.desc(), DiscoveryCandidateRow.id.desc())
+        )
+        return [
+            snapshot(row, DiscoveryCandidate) for row in self._session.scalars(stmt) if row.roles
+        ]
