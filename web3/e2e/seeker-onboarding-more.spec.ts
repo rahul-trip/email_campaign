@@ -21,7 +21,7 @@ test("links in an uploaded résumé are suggested for the profile, and one press
   await expect(suggestRow(page, "contact_info")).toContainText("github.com/octocat");
 
   // Back on Your résumé they are offered as sources too: one press adds every one.
-  await page.getByRole("button", { name: "Add more sources", exact: true }).click();
+  await page.getByRole("button", { name: "Add more sources (optional)", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your résumé", level: 1 })).toBeVisible();
   const all = page.getByTestId("found-all");
   await expect(all).toContainText("Found in your résumé");

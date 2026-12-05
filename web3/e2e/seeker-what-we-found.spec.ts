@@ -89,7 +89,10 @@ test("a question is one tap: notice period and overlap hours from chips, a place
   for (const answer of ["Immediately", "15 days", "30 days", "60 days", "90 days"]) await expect(value(page, "notice_period", answer)).toBeVisible();
   await value(page, "notice_period", "60 days").click();
   await expect(row(page, "notice_period")).toHaveAttribute("data-state", "added");
-  await row(page, "overlap_hours").getByRole("button", { name: /^4 hours with UK time$/ }).click();
+  // Overlap is two halves: how many hours, with which time; set once both are tapped.
+  await value(page, "overlap_hours", "4 hours").click();
+  await expect(row(page, "overlap_hours")).toHaveAttribute("data-state", "ask");
+  await value(page, "overlap_hours", "UK time").click();
   await expect(row(page, "overlap_hours")).toHaveAttribute("data-state", "added");
   // No text box is shown until asked for.
   await expect(row(page, "location").getByRole("textbox")).toHaveCount(0);

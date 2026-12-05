@@ -38,6 +38,8 @@ export type Field = {
   choice: boolean;
   /** Sentences rather than words: one per line. */
   long: boolean;
+  /** Nothing in the sources nor saved: asked under "Still to answer". */
+  missing: boolean;
   items: Item[];
   options: { value: string; label: string }[];
   quick: Quick[];
@@ -92,7 +94,7 @@ function toField(raw: FieldOut, section: string, workspaceName: string): Field {
   const current: Value = multi
     ? Array.isArray(saved) ? saved.map(str).filter(Boolean) : str(saved).split(combine ? /,\s*/ : /[,\n]\s*/).filter(Boolean)
     : str(Array.isArray(saved) ? saved[0] : saved); // prettier-ignore
-  return { key: raw.key, label: raw.label, section, required: raw.required, multi, choice, long: LONG.has(raw.key), items, options, quick, current };
+  return { key: raw.key, label: raw.label, section, required: raw.required, multi, choice, long: LONG.has(raw.key), missing: raw.missing, items, options, quick, current };
 }
 
 /** What the person added on this draft (`at`: when it was drafted). */
@@ -246,6 +248,7 @@ export function useSuggest(profile: SeekerProfileState) {
 export type SuggestState = ReturnType<typeof useSuggest>;
 
 const PILL = "inline-flex h-6 max-w-full items-center gap-1 rounded-full bg-surface-3 px-2 text-small font-semibold text-ink-2";
+const LINK = "press inline-flex min-h-8 items-center rounded-lg px-2.5 text-body font-semibold text-primary hover:bg-surface-2 pointer-coarse:min-h-11";
 
 /** Where values came from: the words read in a source, the reason they were worked out, or the person. */
 function Origin({ about, items, many, testid }: { about: string; items: Item[]; many: boolean; testid?: string }) {
@@ -265,8 +268,8 @@ function Origin({ about, items, many, testid }: { about: string; items: Item[]; 
   );
 }
 
-/** A value to add with one tap, or to take away again. */
-function Pick({ on, label, name, long, onClick, children }: { on: boolean; label: string; /** Said in full where the label is short ("2 hours"). */ name?: string; long?: boolean; onClick: () => void; children?: ReactNode }) {
+/** A value to add with one tap, or to take away again; `note`: a short line under it (why a role is suggested). */
+function Pick({ on, label, name, long, note, onClick, children }: { on: boolean; label: string; /** Said in full where the label is short ("2 hours"). */ name?: string; long?: boolean; note?: string; onClick: () => void; children?: ReactNode }) {
   return (
     <button
       type="button"
@@ -282,9 +285,49 @@ function Pick({ on, label, name, long, onClick, children }: { on: boolean; label
       {on ? <Check className="mt-1 size-3.5 shrink-0 pointer-coarse:mt-0" aria-hidden /> : <Plus className="mt-1 size-3.5 shrink-0 text-primary pointer-coarse:mt-0" aria-hidden />}
       <span className="min-w-0 [overflow-wrap:anywhere]">
         {label}
+        {note && <span className={cx("block text-small font-normal", on ? "text-primary-on-soft" : "text-ink-2")}>{note}</span>}
         {children}
       </span>
     </button>
+  );
+}
+
+/** An achievement's first figure ("40%", "3.2x", "12M+"), set off so the row reads at a glance. */
+function Figure({ text }: { text: string }) {
+  const at = /\d[\d.,]*(?:\s?%|x\b|×|[kKmMbB]\+?|\+)?/.exec(text);
+  if (!at) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at.index)}
+      <span className="font-semibold text-primary">{at[0]}</span>
+      {text.slice(at.index + at[0].length)}
+    </>
+  );
+}
+
+/** One achievement: the sentence, where it was read, and Add on the right. */
+function Achievement({ field, item, sg }: { field: Field; item: Item; sg: SuggestState }) {
+  const on = sg.has(field, item.value);
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
+      <p className="min-w-0 flex-1 basis-56 text-body text-ink [overflow-wrap:anywhere]">
+        <Figure text={item.label} />
+      </p>
+      <span className="flex shrink-0 items-center gap-2">
+        {(item.refs.length > 0 || item.reason) && <Origin about={`“${item.label}”`} items={[item]} many={false} />}
+        {!item.refs.length && !item.reason && on && <Origin about={item.label} items={[]} many={false} />}
+        <button
+          type="button"
+          aria-pressed={on}
+          aria-label={`Add “${item.label}”`}
+          onClick={() => sg.toggle(field, item.value)}
+          className={cx("press inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-small font-semibold transition-colors pointer-coarse:h-11", on ? "border-primary bg-primary-soft text-primary-on-soft" : "border-line-strong bg-surface text-ink hover:border-primary")}
+        >
+          {on ? <Check className="size-3.5" aria-hidden /> : <Plus className="size-3.5 text-primary" aria-hidden />}
+          {on ? "Added" : "Add"}
+        </button>
+      </span>
+    </li>
   );
 }
 
@@ -304,7 +347,7 @@ function Other({ field, sg }: { field: Field; sg: SuggestState }) {
   };
   if (!open)
     return (
-      <button type="button" aria-expanded={false} aria-label={`Type your own: ${field.label}`} onClick={() => setOpen(true)} className="press inline-flex min-h-8 items-center rounded-lg px-2.5 text-body font-semibold text-primary hover:bg-surface-2 pointer-coarse:min-h-11">
+      <button type="button" aria-expanded={false} aria-label={`Type your own: ${field.label}`} onClick={() => setOpen(true)} className={LINK}>
         {field.items.length || field.quick.length ? "Other" : "Type it"}
       </button>
     );
@@ -325,63 +368,147 @@ function Other({ field, sg }: { field: Field; sg: SuggestState }) {
   );
 }
 
+/**
+ * Quick answers that are every pairing of two short lists ("4 hours with UK time"): asked as two
+ * rows of chips, the first part "with" the second. Null where the answers are not such a grid.
+ */
+function asPairs(quick: Quick[]) {
+  if (quick.length < 4 || quick.some((q) => !q.group || !q.label.endsWith(` with ${q.group}`))) return null;
+  const partOf = (q: Quick) => q.label.slice(0, -` with ${q.group}`.length);
+  const parts = [...new Set(quick.map(partOf))];
+  const groups = [...new Set(quick.map((q) => q.group))];
+  const find = (part: string, group: string) => quick.find((q) => q.group === group && partOf(q) === part);
+  if (parts.length < 2 || groups.length < 2 || parts.some((p) => groups.some((g) => !find(p, g)))) return null;
+  return { parts, groups, find, partOf, of: (value: string) => quick.find((q) => norm(q.value) === norm(value)) };
+}
+
+/** "2 hours" … "with" … "UK time": both halves of one answer, set once both are tapped. */
+function PairAnswer({ field, sg, pairs }: { field: Field; sg: SuggestState; pairs: NonNullable<ReturnType<typeof asPairs>> }) {
+  const chosen = pairs.of(str(sg.value(field)));
+  const [part, setPart] = useState<string | null>(null);
+  const [group, setGroup] = useState<string | null>(null);
+  const nowPart = chosen ? pairs.partOf(chosen) : part;
+  const nowGroup = chosen ? chosen.group : group;
+  const choose = (p: string | null, g: string | null) => {
+    const hit = p && g ? pairs.find(p, g) : undefined;
+    setPart(hit ? null : p);
+    setGroup(hit ? null : g);
+    sg.set(field, hit ? hit.value : "");
+  };
+  return (
+    <>
+      <span role="group" aria-label={`${field.label}: how many`} className="flex flex-wrap gap-2">
+        {pairs.parts.map((p) => (
+          <Pick key={p} on={nowPart === p} label={p} onClick={() => choose(nowPart === p ? null : p, nowGroup)} />
+        ))}
+      </span>
+      <span className="self-center text-small text-muted">with</span>
+      <span role="group" aria-label={`${field.label}: with whom`} className="flex flex-wrap gap-2">
+        {pairs.groups.map((g) => (
+          <Pick key={g} on={nowGroup === g} label={g} onClick={() => choose(nowPart, nowGroup === g ? null : g)} />
+        ))}
+      </span>
+    </>
+  );
+}
+
 /** What a field shows: "added" once it holds a value, else a suggestion to add, a pick, or a question. */
 const stateOf = (field: Field, sg: SuggestState) => (!blank(sg.value(field)) ? "added" : !field.items.length ? "ask" : !field.multi && field.items.length > 1 ? "pick" : "suggested");
 
-function Row({ field, sg }: { field: Field; sg: SuggestState }) {
+/** Short fields that may share a row with the next short one on wider screens. */
+const SHORT = new Set(["years", "location", "regions", "company_sizes", "kind", "avoid"]);
+/** Nothing to tap: the field is only "Type it". */
+const bare = (f: Field) => !f.items.length && !f.quick.length && !f.options.length && !ANY_LABEL[f.key];
+/** Short: one of the short fields, one with only "Type it", or a single value suggested once. */
+const short = (f: Field | undefined) => !!f && (SHORT.has(f.key) || bare(f) || (!f.multi && !f.long && f.items.length === 1));
+/** The fields of a list that sit two to a row: neighbours that are both short. */
+function paired(fields: Field[]): Set<string> {
+  const out = new Set<string>();
+  for (let i = 0; i + 1 < fields.length; i++)
+    if (short(fields[i]) && short(fields[i + 1])) {
+      out.add(fields[i]!.key);
+      out.add(fields[i + 1]!.key);
+      i++;
+    }
+  return out;
+}
+
+function Row({ field, sg, half, asked }: { field: Field; sg: SuggestState; half: boolean; /** Under "Still to answer", which says it already. */ asked?: boolean }) {
   const state = stateOf(field, sg);
   const [more, setMore] = useState(false);
   const now = sg.value(field);
+  const pairs = field.choice ? null : asPairs(field.quick);
   const suggested = (v: string) => field.items.some((i) => norm(i.value) === norm(v));
   // What the person added themselves (typed, a quick answer, or saved before): shown as added.
-  const own = (field.multi ? list(now) : now ? [str(now)] : []).filter((v) => v !== ANY && !suggested(v));
+  const own = (field.multi ? list(now) : now ? [str(now)] : []).filter((v) => v !== ANY && !suggested(v) && !(pairs && pairs.of(v)));
   const offered = new Set([...field.items.map((i) => norm(i.value)), ...own.map(norm)]);
   const labelOf = (v: string) => field.options.find((o) => o.value === v)?.label ?? v;
   // A fixed set: what was not suggested stays one tap away, a long set behind "More".
   const rest = field.choice ? field.options.filter((o) => !offered.has(norm(o.value))) : [];
-  const quick = field.choice ? [] : state === "ask" || own.length ? field.quick.filter((q) => !offered.has(norm(q.value))) : [];
+  const quick = field.choice || pairs ? [] : state === "ask" || own.length ? field.quick.filter((q) => !offered.has(norm(q.value))) : [];
   const restShown = more || field.options.length <= 6 ? rest : rest.slice(0, field.items.length || own.length ? 0 : 5);
   const groups = [...new Set(quick.map((q) => q.group))];
   const any = ANY_LABEL[field.key];
   const anyOn = field.multi ? list(now).includes(ANY) : now === ANY;
   // Words in a row share one chip for their sources; a sentence has its own beside it.
   const shared = !field.long && field.multi ? field.items.flatMap((i) => i.refs.map((r) => ({ ...r, value: i.label }))) : [];
-  const reasons = [...new Set(field.items.map((i) => i.reason).filter(Boolean))];
+  // Roles say why each is suggested inside the chip; other lists in one line under them.
+  const noted = field.key === "roles_sought";
+  const reasons = noted ? [] : [...new Set(field.items.map((i) => i.reason).filter(Boolean))];
   const inline = field.long || !field.multi;
+  const rows = field.long && field.multi;
+  // Only typing is left: "Type it" sits beside the label instead of on a line of its own.
+  const typeOnly = bare(field) && !own.length;
+  const tag = state === "ask" && (asked ? field.required && "Needed" : field.required ? "Needed" : "Not in your sources");
   return (
-    <li data-field={field.key} data-state={state} className="grid gap-x-4 gap-y-1.5 border-t border-line px-4 py-3 sm:grid-cols-[168px_minmax(0,1fr)]">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-col sm:items-start">
-        <h3 className="text-small font-semibold text-ink">{field.label}</h3>
+    <li data-field={field.key} data-state={state} className={cx("min-w-0 space-y-1.5", !half && "sm:col-span-2")}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h3 className="text-small font-semibold text-ink-2">{field.label}</h3>
         {state === "pick" && <Tag tone="attention">Pick one</Tag>}
-        {state === "ask" && <Tag tone="neutral">{field.required ? "Needed" : "Not in your sources"}</Tag>}
+        {tag && <Tag tone="neutral">{tag}</Tag>}
         {shared.length > 0 && <SourceChip refs={shared} about={field.label} />}
+        {typeOnly && <Other field={field} sg={sg} />}
       </div>
-      <div className="min-w-0 space-y-1.5">
-        {state === "pick" && <p className="text-small text-muted">Your sources disagree. “Add all” takes the first, the one more of them give.</p>}
-        <div role="group" aria-label={field.label} className={cx("flex flex-wrap gap-2", inline && "items-start")}>
-          {field.items.map((item) =>
-            inline ? (
-              <span key={item.value} className="flex min-w-0 basis-full flex-wrap items-start gap-x-2 gap-y-1">
-                <Pick on={sg.has(field, item.value)} label={item.label} long={field.long} onClick={() => sg.toggle(field, item.value)}>
-                  {state === "pick" && item.refs[0] && <span className="block font-mono text-small font-normal text-muted">“{item.refs[0].quote}”</span>}
-                </Pick>
-                {(item.refs.length > 0 || item.reason) && <Origin about={`“${item.label}”`} items={[item]} many={false} />}
-              </span>
-            ) : (
-              <Pick key={item.value} on={sg.has(field, item.value)} label={item.label} onClick={() => sg.toggle(field, item.value)} />
-            ),
-          )}
-          {own.map((v) => (
-            <Pick key={v} on label={labelOf(v)} long={field.long} onClick={() => sg.toggle(field, v)} />
+      {state === "pick" && <p className="text-small text-muted">Your sources disagree. “Add all” takes the first, the one more of them give.</p>}
+      {rows && (field.items.length > 0 || own.length > 0) && (
+        <ul aria-label={field.label} className="divide-y divide-line rounded-lg border border-line">
+          {field.items.map((item) => (
+            <Achievement key={item.value} field={field} item={item} sg={sg} />
           ))}
+          {own.map((v) => (
+            <Achievement key={v} field={field} item={{ value: v, label: v, refs: [], reason: "" }} sg={sg} />
+          ))}
+        </ul>
+      )}
+      {!typeOnly && (
+        <div role="group" aria-label={field.label} className={cx("flex flex-wrap gap-2", inline && "items-start")}>
+          {!rows &&
+            field.items.map((item) =>
+              inline ? (
+                <span key={item.value} className={cx("flex min-w-0 max-w-full flex-wrap items-start gap-x-2 gap-y-1", field.long && "basis-full")}>
+                  <Pick on={sg.has(field, item.value)} label={item.label} long={field.long} onClick={() => sg.toggle(field, item.value)}>
+                    {state === "pick" && item.refs[0] && <span className="block font-mono text-small font-normal text-muted">“{item.refs[0].quote}”</span>}
+                  </Pick>
+                  {(item.refs.length > 0 || item.reason) && <Origin about={`“${item.label}”`} items={[item]} many={false} />}
+                </span>
+              ) : (
+                <Pick key={item.value} on={sg.has(field, item.value)} label={item.label} note={noted ? item.reason : undefined} onClick={() => sg.toggle(field, item.value)} />
+              ),
+            )}
+          {!rows && own.map((v) => <Pick key={v} on label={labelOf(v)} long={field.long} onClick={() => sg.toggle(field, v)} />)}
           {restShown.map((o) => (
             <Pick key={o.value} on={false} label={o.label} onClick={() => sg.toggle(field, o.value)} />
           ))}
+          {pairs && <PairAnswer field={field} sg={sg} pairs={pairs} />}
           {groups.map((group) =>
             group ? (
               <span key={group} role="group" aria-label={group} className="flex basis-full flex-wrap items-center gap-2">
                 <span className="w-16 text-small text-muted">{group}</span>
-                {quick.filter((q) => q.group === group).map((q) => <Pick key={q.value} on={false} name={q.label} label={q.label.replace(` with ${group}`, "")} onClick={() => sg.toggle(field, q.value)} />)}
+                {quick
+                  .filter((q) => q.group === group)
+                  .map((q) => (
+                    <Pick key={q.value} on={false} name={q.label} label={q.label.replace(` with ${group}`, "")} onClick={() => sg.toggle(field, q.value)} />
+                  ))}
               </span>
             ) : (
               quick.filter((q) => !q.group).map((q) => <Pick key={q.value} on={false} label={q.label} onClick={() => sg.toggle(field, q.value)} />)
@@ -389,15 +516,27 @@ function Row({ field, sg }: { field: Field; sg: SuggestState }) {
           )}
           {any && (state === "ask" || anyOn) && <Pick on={anyOn} label={any} onClick={() => sg.toggle(field, ANY)} />}
           {rest.length > restShown.length && (
-            <button type="button" aria-expanded={false} onClick={() => setMore(true)} className="press inline-flex min-h-8 items-center rounded-lg px-2.5 text-body font-semibold text-primary hover:bg-surface-2 pointer-coarse:min-h-11">
+            <button type="button" aria-expanded={false} onClick={() => setMore(true)} className={LINK}>
               More {field.key === "regions" ? "places" : "choices"}
             </button>
           )}
           {!field.choice && <Other field={field} sg={sg} />}
         </div>
-        {!inline && reasons.length > 0 && <p className="text-small text-muted">{reasons.join(". ")}.</p>}
-      </div>
+      )}
+      {!inline && reasons.length > 0 && <p className="text-small text-muted">{reasons.join(". ")}.</p>}
     </li>
+  );
+}
+
+/** A section's fields: one column on a phone, two short ones side by side on wider screens. */
+function Fields({ fields, sg, asked }: { fields: Field[]; sg: SuggestState; asked?: boolean }) {
+  const half = paired(fields);
+  return (
+    <ul className="grid gap-x-6 gap-y-4 px-4 pb-4 sm:grid-cols-2">
+      {fields.map((field) => (
+        <Row key={field.key} field={field} sg={sg} half={half.has(field.key)} asked={asked} />
+      ))}
+    </ul>
   );
 }
 
@@ -440,25 +579,37 @@ export function Suggestions({ sg, profile, back, onSources, onNext }: { sg: Sugg
   const ask = states.filter((s) => s === "ask").length;
   const waiting = sg.waitingIn(fields);
   const unread = data.sources.filter((s) => s.facts === 0);
+  // Every question nothing could answer, together at the end; it stays there once answered.
+  const missing = fields.filter((f) => f.missing);
   return (
     <div className="space-y-3" data-testid="suggest">
       <section aria-label="Your sources" className="space-y-1.5">
-        <ul className="flex max-w-full flex-wrap items-center gap-2" data-testid="suggest-sources">
-          {data.sources.map((s) => {
-            const Icon = ICON[s.kind] ?? FileText;
-            return (
-              <li key={`${s.kind}:${s.label}`} className={cx("inline-flex h-8 max-w-full items-center gap-1.5 rounded-full px-3 text-small font-semibold", s.facts === 0 ? "bg-attention-soft text-attention" : "border border-line bg-surface text-ink-2")}>
-                <Icon className="size-4 shrink-0" aria-hidden /> <span className="truncate">{sourceName(s.kind, s.label)}</span> <span className={cx("tnum", s.facts > 0 && "font-normal text-muted")}>{s.facts}</span>
-                <span className="sr-only">{s.facts === 1 ? "fact read" : "facts read"}</span>
-              </li>
-            );
-          })}
-          <li>
-            <button type="button" onClick={onSources} className="press inline-flex min-h-8 items-center rounded-lg px-2 text-small font-semibold text-primary hover:underline pointer-coarse:min-h-11">
-              Add more sources
-            </button>
-          </li>
-        </ul>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <ul className="flex max-w-full flex-wrap items-center gap-2" data-testid="suggest-sources">
+            {data.sources.map((s) => {
+              const Icon = ICON[s.kind] ?? FileText;
+              return (
+                <li key={`${s.kind}:${s.label}`} className={cx("inline-flex h-8 max-w-full items-center gap-1.5 rounded-full px-3 text-small font-semibold", s.facts === 0 ? "bg-attention-soft text-attention" : "border border-line bg-surface text-ink-2")}>
+                  <Icon className="size-4 shrink-0" aria-hidden /> <span className="truncate">{sourceName(s.kind, s.label)}</span> <span className={cx("tnum", s.facts > 0 && "font-normal text-muted")}>{s.facts}</span>
+                  <span className="sr-only">{s.facts === 1 ? "fact read" : "facts read"}</span>
+                </li>
+              );
+            })}
+            <li>
+              <button type="button" onClick={onSources} className="press inline-flex min-h-8 items-center rounded-lg px-2 text-small font-semibold text-primary hover:underline pointer-coarse:min-h-11">
+                Add more sources (optional)
+              </button>
+            </li>
+          </ul>
+          <p role="status" data-testid="suggest-counter" className="tnum text-small text-ink-2">
+            <span className="font-semibold text-ink">{added}</span> added <span aria-hidden>·</span> <span className="font-semibold text-ink">{ask}</span> to answer
+          </p>
+          {waiting > 0 && (
+            <Button onClick={() => sg.addAll(fields)} className="ml-auto max-sm:w-full pointer-coarse:h-11">
+              <Plus className="size-4" aria-hidden /> Add everything
+            </Button>
+          )}
+        </div>
         {unread.length > 0 && (
           <p data-testid="suggest-unread" className="text-small text-ink-2">
             We could use nothing from {unread.map((s) => sourceName(s.kind, s.label)).join(" or ")}.
@@ -466,23 +617,14 @@ export function Suggestions({ sg, profile, back, onSources, onNext }: { sg: Sugg
         )}
       </section>
 
-      <p role="status" data-testid="suggest-counter" className="tnum text-body text-ink-2">
-        <span className="font-semibold text-ink">{added}</span> added <span aria-hidden>·</span> <span className="font-semibold text-ink">{ask}</span> to answer
-        {waiting > 0 && (
-          <>
-            {" "}
-            <span aria-hidden>·</span> <span className="font-semibold text-ink">{waiting}</span> with suggestions to add
-          </>
-        )}
-      </p>
-
       {data.sections.map((section) => {
-        const mine = fields.filter((f) => f.section === section.key);
+        const mine = fields.filter((f) => f.section === section.key && !f.missing);
+        if (!mine.length) return null;
         const left = sg.waitingIn(mine);
         const done = mine.filter((f) => stateOf(f, sg) === "added").length;
         return (
           <section key={section.key} aria-labelledby={`suggest-${section.key}`} data-section={section.key} className="card">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-2">
               <h2 id={`suggest-${section.key}`} className="min-w-0 flex-1 text-heading font-semibold text-ink">
                 {section.label}{" "}
                 <span className="tnum text-small font-normal text-muted">
@@ -501,14 +643,23 @@ export function Suggestions({ sg, profile, back, onSources, onNext }: { sg: Sugg
                 )
               )}
             </div>
-            <ul>
-              {mine.map((field) => (
-                <Row key={field.key} field={field} sg={sg} />
-              ))}
-            </ul>
+            <Fields fields={mine} sg={sg} />
           </section>
         );
       })}
+
+      {missing.length > 0 && (
+        <section aria-labelledby="suggest-ask" data-section="ask" className="card">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-2">
+            <h2 id="suggest-ask" className="text-heading font-semibold text-ink">
+              Still to answer
+            </h2>
+            <Tag tone="attention">To answer</Tag>
+            <span className="text-small text-muted">Nothing in your sources says. One tap each, or leave them empty.</span>
+          </div>
+          <Fields fields={missing} sg={sg} asked />
+        </section>
+      )}
 
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-bg px-4 py-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0" data-testid="suggest-bar">
         <p className="min-w-0 flex-1 basis-64 text-small text-ink-2 max-sm:basis-full">
@@ -518,12 +669,7 @@ export function Suggestions({ sg, profile, back, onSources, onNext }: { sg: Sugg
           <span className="max-sm:hidden">Nothing is saved until you tick “Everything here is true” on the next step.</span>
         </p>
         <span className="max-sm:hidden">{back}</span>
-        {waiting > 0 && (
-          <Button variant={added === 0 ? "primary" : "secondary"} onClick={() => sg.addAll(fields)} className="max-sm:flex-1 pointer-coarse:h-11">
-            <Plus className="size-4" aria-hidden /> Add everything
-          </Button>
-        )}
-        <Button variant={waiting > 0 && added === 0 ? "secondary" : "primary"} onClick={() => onNext(true)} className="max-sm:flex-1 pointer-coarse:h-11">
+        <Button variant={waiting > 0 ? "secondary" : "primary"} onClick={() => onNext(true)} className="max-sm:flex-1 pointer-coarse:h-11">
           Next: check and confirm <ArrowRight className="size-4" aria-hidden />
         </Button>
       </div>
