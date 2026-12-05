@@ -428,6 +428,75 @@ def test_the_github_output_is_plain_key_value_lines_and_drops_odd_file_names() -
         and lines["e2e_total"] == "4"
     )
     assert lines["e2e_specs"] == ""
+    # Not lean: Postgres follows the Python selection (tests/ only); the image and audits run.
+    assert lines["pg_targets"] == "tests/a/test_x.py" and lines["pg_total"] == "1"
+    assert lines["image"] == "true" and lines["audit"] == "true"
+
+
+# --- lean pull requests -----------------------------------------------------------------------
+
+LEAN_SPECS = ["tour.spec.ts", "seeker-tour.spec.ts", "onboarding.spec.ts", "lead.spec.ts"]
+
+
+def _full_plan() -> at.Plan:
+    return at.make_plan(Selection.everything("x"), Selection.everything("x"), {}, {})
+
+
+def test_a_full_run_has_the_whole_matrix() -> None:
+    plan = _full_plan()
+    assert plan.py_shards == plan.e2e_shards == plan.pg_shards == at.MAX_SHARDS
+    assert plan.pg_targets == ["tests"] and plan.image and plan.audit
+
+
+def test_a_lean_full_selection_runs_sqlite_on_two_shards_and_the_browser_smoke_set() -> None:
+    plan = at.lean(_full_plan(), ["outbound/config.py"], LEAN_SPECS)
+    assert plan.python.full and plan.py_shards == at.LEAN_PY_SHARDS
+    assert not plan.e2e.full and plan.e2e_shards == 1
+    assert plan.e2e.files == ["onboarding.spec.ts", "tour.spec.ts", "seeker-tour.spec.ts"]
+    assert plan.pg_shards == 0 and plan.pg_targets == []
+    assert not plan.image and not plan.audit
+    lines = dict(line.split("=", 1) for line in at.github_output(plan).splitlines())
+    assert lines["e2e_specs"] == "onboarding.spec.ts,tour.spec.ts,seeker-tour.spec.ts"
+    assert lines["pg_total"] == "0" and lines["pg_shards"] == "[]" and lines["image"] == "false"
+
+
+def test_a_lean_selection_runs_the_selected_specs_in_one_job() -> None:
+    many = [f"s{n}.spec.ts" for n in range(30)]
+    plan = at.make_plan(
+        Selection(files=["tests/a/test_x.py"]), Selection(files=many), {}, dict.fromkeys(many, 60.0)
+    )
+    assert plan.e2e_shards == at.MAX_SHARDS
+    lean = at.lean(plan, ["outbound/domain/x.py"], many)
+    assert lean.e2e.files == many and lean.e2e_shards == 1
+    assert at.lean(at.make_plan(Selection(), Selection(), {}, {}), [], LEAN_SPECS).e2e_shards == 0
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["outbound/db/migrations/versions/0050_x.py", "outbound/db/repos.py", "tests/db/test_rls.py"],
+)
+def test_a_lean_run_adds_one_postgres_job_for_the_database_layer(path: str) -> None:
+    plan = at.lean(_full_plan(), [path], LEAN_SPECS)
+    assert plan.pg_shards == 1 and plan.pg_targets == ["tests/db", "tests/api"]
+
+
+@pytest.mark.parametrize(
+    ("path", "image", "audit"),
+    [
+        ("Dockerfile", True, False),
+        ("deploy/compose.yml", True, False),
+        ("uv.lock", True, True),
+        ("web3/package-lock.json", True, True),
+        ("outbound/domain/brief.py", False, False),
+        ("tests/db/test_other.py", False, False),
+    ],
+)
+def test_a_lean_run_builds_the_image_and_audits_only_when_their_files_change(
+    path: str, image: bool, audit: bool
+) -> None:
+    plan = at.lean(_full_plan(), [path], LEAN_SPECS)
+    assert (plan.image, plan.audit) == (image, audit)
+    assert plan.pg_shards == 0
 
 
 def test_the_commands_name_the_selected_files() -> None:
@@ -478,6 +547,11 @@ def test_every_page_is_listed_in_the_route_table_or_an_area() -> None:
         f"add these pages to PAGE_ROUTES in scripts/affected_tests.py: {unlisted}"
     )
     assert [p for p in at.PAGE_ROUTES if not (src / p).exists()] == []
+
+
+def test_the_lean_smoke_specs_exist() -> None:
+    for spec in at.LEAN_E2E_SMOKE:
+        assert (ROOT / at.E2E_DIR / spec).is_file(), spec
 
 
 def test_the_named_specs_and_tests_exist() -> None:
