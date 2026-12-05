@@ -359,6 +359,12 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 
 ## Closed entries
 
+### R-76 · P1 · Onboarding: Check and confirm could fill in a value the person never added — closed 2026-12-05
+
+- **Was:** on a slow server, the kept profile draft (`GET /api/setup/profile-draft`) could arrive after Check and confirm had emptied its form; the draft then filled empty fields (e.g. the headline), breaking the rule that only what the person added is shown. Seen only in CI, where other specs slowed the server.
+- **Fixed:** `web3/src/pages/onboarding/seeker/Profile.tsx::useSeekerProfile` keeps waiting until the draft has been applied (`waitingForDraft = askServer && !serverDraft.isError`), so the emptying runs after it. Guarded by `web3/e2e/seeker-what-we-found.spec.ts` ("nothing is filled in unasked, however late the kept draft arrives").
+
+
 
 ### R-72 · P3 · Vendors: no Indian company index, and the hiring sources rest on public feeds without written terms — open
 
