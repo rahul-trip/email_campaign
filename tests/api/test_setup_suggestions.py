@@ -80,3 +80,13 @@ def test_getting_suggestions_saves_nothing(
 
 def test_a_seller_has_no_suggestions(api: Api) -> None:
     assert api.get("/api/setup/suggestions").status_code == 404
+
+
+def test_regions_for_a_typed_location_are_for_job_seekers_only(jo: Api, api: Api) -> None:
+    body = jo.get("/api/setup/regions-for", params={"location": "  Pune,   India "}).json()
+    assert body["location"] == "Pune, India"
+    assert [s["value"] for s in body["suggestions"]] == ["India", "Remote"]
+    assert body["suggestions"][0]["reason"] == "You live in Pune, India"
+    unknown = jo.get("/api/setup/regions-for", params={"location": "Nowhereville"}).json()
+    assert unknown["suggestions"] == []
+    assert api.get("/api/setup/regions-for", params={"location": "Leeds"}).status_code == 404

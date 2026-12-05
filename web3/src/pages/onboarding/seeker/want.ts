@@ -27,9 +27,13 @@ const ROLES: PickGroup[] = [
   { label: "AI & data", options: ["AI/ML Engineer", "LLM/GenAI Engineer", "Data Engineer"] },
   { label: "Leadership", options: ["Engineering Manager", "Tech Lead"] },
 ];
-/** The profile's headline and drafted roles first (only those that read as job titles: `looksLikeJobTitle`), then the common ones. */
+/** The profile's headline and drafted roles, only those that read as job titles (`looksLikeJobTitle`). */
+export function ownRoles(profile: { signature_title?: unknown; roles_sought?: unknown } | undefined): string[] {
+  return jobTitles([typeof profile?.signature_title === "string" ? profile.signature_title : "", ...(Array.isArray(profile?.roles_sought) ? profile.roles_sought.map(String) : [])].map((r) => r.trim()).filter(Boolean));
+}
+/** The profile's own roles first, then the common ones (Settings and the profile form; Check and confirm offers the person's own line of work instead). */
 export function roleGroups(profile: { signature_title?: unknown; roles_sought?: unknown } | undefined): PickGroup[] {
-  const own = jobTitles([typeof profile?.signature_title === "string" ? profile.signature_title : "", ...(Array.isArray(profile?.roles_sought) ? profile.roles_sought.map(String) : [])].map((r) => r.trim()).filter(Boolean));
+  const own = ownRoles(profile);
   return own.length ? [{ label: "From your profile", options: own }, ...ROLES] : ROLES;
 }
 /** Who to write to at a company, grouped for the picker. */

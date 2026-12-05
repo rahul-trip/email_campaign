@@ -97,13 +97,19 @@ test("a question is one tap: notice period and overlap hours from chips, a place
   // No text box is shown until asked for.
   await expect(row(page, "location").getByRole("textbox")).toHaveCount(0);
   await row(page, "location").getByRole("button", { name: "Type your own: Where you live" }).click();
-  await row(page, "location").getByRole("textbox").fill("Pune");
+  await row(page, "location").getByRole("textbox").fill("Pune, India");
   await row(page, "location").getByRole("button", { name: "Add", exact: true }).click();
-  await expect(value(page, "location", "Pune")).toHaveAttribute("aria-pressed", "true");
+  await expect(value(page, "location", "Pune, India")).toHaveAttribute("aria-pressed", "true");
+  // Where the person lives suggests where to look: offered to tap, never added unasked.
+  const home = row(page, "regions").getByRole("group", { name: "From where you live" });
+  for (const place of ["India", "Remote"]) await expect(home.getByRole("button", { name: place, exact: true })).toHaveAttribute("aria-pressed", "false");
+  await home.getByRole("button", { name: "India", exact: true }).click();
+  await expect(value(page, "regions", "India")).toHaveAttribute("aria-pressed", "true");
+  await expect(home.getByRole("button", { name: "India", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Next: check and confirm" }).click();
   await expect(page.getByLabel("Notice period")).toHaveValue("60 days");
   await expect(page.getByLabel("Overlap hours")).toHaveValue("4 hours with UK time");
-  await expect(page.getByLabel("Where you live")).toHaveValue("Pune");
+  await expect(page.getByLabel("Where you live")).toHaveValue("Pune, India");
   await expect(page.getByTestId("from-location")).toContainText("You");
 });
 
@@ -182,4 +188,83 @@ test.describe("on a phone", () => {
     await sheet.getByRole("button", { name: "Close" }).tap();
     await expect(sheet).toHaveCount(0);
   });
+});
+
+test("Check and confirm offers roles and titles from the person's own line of work, never the generic engineering list", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const seeker = await withSuggestions(page, "ownline");
+  await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=4`);
+  await expect(page.getByTestId("confirm")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("combobox", { name: "Roles you want" }).click();
+  const roles = page.getByRole("listbox", { name: "Suggestions" });
+  await expect(roles.getByRole("group", { name: "Same line of work" }).getByRole("option", { name: /Analytics Engineer/ })).toBeVisible();
+  await expect(roles.getByRole("group", { name: "Engineering" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Roles you want" }).fill("Frontend");
+  await expect(page.getByRole("option", { name: "Frontend Engineer" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Roles you want" }).fill("");
+  await page.getByRole("combobox", { name: /Job titles to write to/ }).click();
+  await expect(page.getByRole("group", { name: "Usual for your roles" }).getByRole("option", { name: "CTO" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Engineering leaders" })).toHaveCount(0);
+});
+
+/** The suggestions with longer lists than the test résumé gives: invented links, achievements, a long summary and the kind-of-company question. */
+async function longer(page: Page) {
+  await page.route("**/api/setup/suggestions", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { sections: { fields: { key: string; suggestions: unknown[]; missing: boolean; quick_answers?: unknown[] }[] }[] };
+    const reason = (value: string) => ({ value, sources: [], reason: "Taken from your sources" });
+    const set: Record<string, Partial<(typeof body.sections)[0]["fields"][0]>> = {
+      contact_info: { suggestions: [1, 2, 3, 4, 5].map((n) => reason(`https://example.com/jo-sample-${n}`)), missing: false },
+      case_studies: { suggestions: [1, 2, 3, 4, 5].map((n) => reason(`Shipped project number ${n} for an invented client`)), missing: false },
+      narrative: { suggestions: [reason(Array.from({ length: 12 }, () => "Jo builds data pipelines and keeps them fast and correct.").join(" "))], missing: false },
+      roles_sought: { suggestions: ["Data Engineer", "Analytics Engineer", "Big Data Engineer", "Data Platform Engineer", "ETL Engineer", "Data Architect", "Machine Learning Engineer", "MLOps Engineer"].map((value, n) => ({ value, sources: [], reason: n ? "Same line of work as your current role" : "Your current role", group: n ? "same" : "current" })), missing: false },
+      kind: { suggestions: [], missing: true, quick_answers: ["Funded startups", "Product companies", "Remote-first companies", "Developer tools companies", "AI and data companies", "Climate companies"].map((v) => ({ value: v, label: v })) },
+    };
+    for (const section of body.sections) for (const field of section.fields) Object.assign(field, set[field.key] ?? {});
+    await route.fulfill({ response, json: body });
+  });
+}
+
+test("long lists fold: links and achievements show three, what you do four lines, a long question four answers; each opens with one tap", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const seeker = await withSuggestions(page, "fold");
+  await longer(page);
+  await open(page, seeker);
+  const links = row(page, "contact_info");
+  await expect(links.getByRole("button", { name: /^https:\/\/example\.com/ })).toHaveCount(3);
+  await links.getByRole("button", { name: "Show 2 more: Links" }).click();
+  await expect(links.getByRole("button", { name: /^https:\/\/example\.com/ })).toHaveCount(5);
+  const wins = row(page, "case_studies");
+  await expect(wins.getByRole("button", { name: /^Add “Shipped/ })).toHaveCount(3);
+  await wins.getByRole("button", { name: /^Show 2 more/ }).click();
+  await expect(wins.getByRole("button", { name: /^Add “Shipped/ })).toHaveCount(5);
+  // An added one past the first three stays in view when folded again.
+  await wins.getByRole("button", { name: "Add “Shipped project number 5 for an invented client”" }).click();
+  await wins.getByRole("button", { name: /^Show fewer/ }).click();
+  await expect(wins.getByRole("button", { name: /^Add “Shipped/ })).toHaveCount(4);
+  const about = row(page, "narrative");
+  await about.getByRole("button", { name: "Show all of it" }).click();
+  await expect(about.getByRole("button", { name: "Show less of it" })).toBeVisible();
+  const kind = row(page, "kind");
+  await expect(kind.getByRole("button", { name: "Climate companies" })).toHaveCount(0);
+  await kind.getByRole("button", { name: "More answers: Kind of company" }).click();
+  await expect(kind.getByRole("button", { name: "Climate companies" })).toBeVisible();
+});
+
+test("on a phone, a long list of roles shows its first few and the rest behind Show more; the groups come from the server", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const seeker = await withSuggestions(page, "phonefold");
+  await longer(page);
+  await open(page, seeker);
+  const roles = row(page, "roles_sought");
+  const shown = async () => (await roles.locator("button[aria-pressed]").evaluateAll((els) => els.filter((el) => (el as HTMLElement).offsetParent !== null).length));
+  await expect(roles.locator("[data-group=current]")).toContainText("Your current role");
+  const before = await shown();
+  const more = roles.getByRole("button", { name: /^Show \d+ more: Roles you want/ });
+  await expect(more).toBeVisible();
+  await more.click();
+  expect(await shown()).toBeGreaterThan(before);
 });

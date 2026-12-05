@@ -240,3 +240,90 @@ def test_related_lines_of_work_come_from_the_shared_table() -> None:
     reasons = {s["value"]: s["reason"] for s in roles["suggestions"]}
     assert reasons["DevOps Engineer"] == "Same line of work as your current role"
     assert reasons["Security Engineer"].startswith("Related to your current role: ")
+
+
+def _roles(cv: str, facts: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    from outbound.domain.findings import Origin
+    from outbound.domain.suggestions import build_suggestions
+
+    origin = Origin(1, "resume", "cv.pdf", cv, facts=facts or {})
+    out = build_suggestions({"fields": {}}, {}, [origin], {}, {}, year=2026)
+    return [s for sec in out for f in sec["fields"] if f["key"] == "roles_sought"
+            for s in f["suggestions"]]  # fmt: skip
+
+
+def test_a_corporate_grade_is_never_a_role_wanted_but_its_line_of_work_leads() -> None:
+    from outbound.domain.suggestions import is_grade_title
+
+    cv = (
+        "Rin Vale\nAssociate Manager GenAI - Fabrikam Consulting 2023-Present\n"
+        "Sr. GenAI Developer - Contoso 2020-2023\n"
+    )
+    roles = _roles(cv)
+    values = [s["value"] for s in roles]
+    assert "Associate Manager GenAI" not in values
+    assert not [s for s in roles if s.get("group") == "current"]
+    # The grade's line of work (AI application engineering) comes first, as the same line.
+    assert roles[0]["value"] == "AI Engineer" and roles[0]["group"] == "same"
+    assert {s["value"]: s["group"] for s in roles}["Sr. GenAI Developer"] == "resume"
+    assert {"related"} <= {s["group"] for s in roles}
+    for grade in ("Senior Associate", "Consultant", "Member of Technical Staff"):
+        assert is_grade_title(grade)
+    for role in ("Senior Backend Engineer", "Product Manager", "Data Analyst", "Head of Product"):
+        assert not is_grade_title(role)
+
+
+def test_a_grade_with_no_line_of_work_takes_the_skills_one() -> None:
+    from outbound.domain.suggestions import line_of_work
+
+    assert line_of_work("Senior Associate", ["LangChain", "RAG"]) == ("ai_apps",)
+    assert line_of_work("Senior Associate") == ()
+
+
+def test_a_searchable_held_title_is_the_current_role() -> None:
+    roles = _roles("Kai Moss\nSenior Backend Engineer - Northwind Labs 2021-Present\n")
+    assert roles[0]["value"] == "Senior Backend Engineer"
+    assert roles[0]["group"] == "current" and roles[0]["reason"] == "Your current role"
+    groups = {s["value"]: s["group"] for s in roles}
+    assert groups["API Engineer"] == "same"
+    assert groups["DevOps Engineer"] == "related"
+
+
+def test_links_are_only_the_persons_own_addresses() -> None:
+    from outbound.domain.findings import Origin
+    from outbound.domain.suggestions import build_suggestions
+
+    cv = "Rin Vale\nEngineer at Fabrikam\nrinvale.dev\n"
+    links = [
+        "https://github.com/fabrikam-labs/agent-kit/commits/main?author=rinvale-dev",
+        "https://github.com/fabrikam-labs/agent-kit",
+        "https://github.com/fabrikam-labs",
+        "https://github.com/rinvale-dev",
+        "https://www.linkedin.com/in/rin-vale-example/",
+        "https://www.linkedin.com/company/fabrikam",
+        "https://rinvale.dev/",
+        "https://fabrikam.com/careers",
+        "https://www.coursera.org/account/accomplishments/verify/ABC",
+    ]
+    origin = Origin(1, "resume", "cv.pdf", cv, facts={"links": links})
+    out = build_suggestions({"fields": {}}, {}, [origin], {}, {}, year=2026)
+    found = [s["value"] for sec in out for f in sec["fields"] if f["key"] == "contact_info"
+             for s in f["suggestions"]]  # fmt: skip
+    assert found == [
+        "https://github.com/rinvale-dev",
+        "https://www.linkedin.com/in/rin-vale-example",
+        "https://rinvale.dev/",
+    ]
+    assert origin.facts["links"] == links  # the repository links stay in the source
+
+
+def test_regions_for_where_a_person_lives() -> None:
+    from outbound.domain.suggestions import regions_for_location
+
+    assert regions_for_location("Coimbatore") == ["India", "Remote"]
+    assert regions_for_location("Pune, India") == ["India", "Remote"]
+    assert regions_for_location("Leeds") == ["United Kingdom", "Remote"]
+    assert regions_for_location("Berlin") == ["Germany", "Europe", "Remote"]
+    assert regions_for_location("Vienna, Austria") == ["Europe", "Remote"]
+    assert regions_for_location("Nowhereville") == []
+    assert regions_for_location("  ") == []
