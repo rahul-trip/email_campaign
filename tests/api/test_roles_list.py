@@ -192,4 +192,5 @@ def test_companies_without_research_are_skipped(
         "related": 0,
         "companies": 0,
         "read_at": None,
+        "yc_jobs": [],
     }

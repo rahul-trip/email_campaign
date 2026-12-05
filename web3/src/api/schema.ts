@@ -5755,6 +5755,8 @@ export interface components {
             notes: components["schemas"]["NoteOut"][];
             outcome?: components["schemas"]["OutcomeOut"] | null;
             plan?: components["schemas"]["PlanOut"] | null;
+            /** Yc Jobs Url */
+            yc_jobs_url?: string | null;
         };
         /**
          * LeadOutcome
@@ -6351,6 +6353,11 @@ export interface components {
             related: number;
             /** Total */
             total: number;
+            /**
+             * Yc Jobs
+             * @default []
+             */
+            yc_jobs?: components["schemas"]["YcJobsOut"][];
         };
         /** OriginOut */
         OriginOut: {
@@ -8434,6 +8441,17 @@ export interface components {
             measured: number;
             /** Window Days */
             window_days: number;
+        };
+        /** YcJobsOut */
+        YcJobsOut: {
+            /** Company Id */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Domain */
+            domain: string;
+            /** Url */
+            url: string;
         };
     };
     responses: never;

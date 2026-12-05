@@ -502,7 +502,7 @@ export function LeadDetailPage() {
             <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="flex min-w-0 flex-col gap-3">
                 <Research company={company} />
-                <OpenRoles company={company} readOnly={isViewing(workspace)} />
+                <OpenRoles company={company} readOnly={isViewing(workspace)} ycJobsUrl={lead.data.yc_jobs_url} />
                 {notesCard}
               </div>
               <ProofSection companyId={companyId} noteId={messages.find((m) => m.state === "generated")?.id} written={messages.length > 0} readOnly={isViewing(workspace)} />

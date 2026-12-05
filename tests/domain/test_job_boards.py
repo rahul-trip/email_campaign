@@ -273,3 +273,22 @@ def test_a_link_on_their_pages_or_a_careers_hit_wins_over_the_curated_list() -> 
         curated=curated,
     )
     assert hit == BoardRef("ashby", "acme")
+
+
+def test_a_yc_directory_page_gives_its_jobs_page_and_nothing_else_does() -> None:
+    from outbound.domain.job_boards import yc_jobs_url
+
+    jobs = "https://www.ycombinator.com/companies/bolna-ai/jobs"
+    assert yc_jobs_url("https://www.ycombinator.com/companies/bolna-ai") == jobs
+    assert yc_jobs_url("https://ycombinator.com/companies/bolna-ai/") == jobs
+    assert yc_jobs_url("https://www.ycombinator.com/companies/bolna-ai/jobs/x1-engineer") == jobs
+    for other in (
+        "http://www.ycombinator.com/companies/bolna-ai",  # not https
+        "https://www.ycombinator.com.evil.dev/companies/bolna-ai",  # look-alike host
+        "https://www.ycombinator.com/library/abc",
+        "https://www.ycombinator.com/companies",
+        "https://www.ycombinator.com/companies/Bolna%20AI",
+        "https://jobs.lever.co/fabrikam",
+        "",
+    ):
+        assert yc_jobs_url(other) == "", other

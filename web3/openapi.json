@@ -5471,6 +5471,17 @@
                 "type": "null"
               }
             ]
+          },
+          "yc_jobs_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yc Jobs Url"
           }
         },
         "required": [
@@ -7211,6 +7222,14 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "yc_jobs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/YcJobsOut"
+            },
+            "title": "Yc Jobs",
+            "type": "array"
           }
         },
         "required": [
@@ -13567,6 +13586,34 @@
           "flagged_rate"
         ],
         "title": "WritingQualityOut",
+        "type": "object"
+      },
+      "YcJobsOut": {
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id",
+          "company_name",
+          "domain",
+          "url"
+        ],
+        "title": "YcJobsOut",
         "type": "object"
       }
     }

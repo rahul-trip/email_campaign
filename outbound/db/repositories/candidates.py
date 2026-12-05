@@ -14,6 +14,7 @@ from outbound.db.repositories.base import ScopedRepository, snapshot
 from outbound.domain.discovery import QUALIFIED, SourceYield, name_key
 from outbound.domain.entities import DiscoveryCandidate
 from outbound.domain.enums import CandidateVerdict
+from outbound.domain.job_boards import yc_jobs_url
 
 
 class CandidateRepository(ScopedRepository):
@@ -214,6 +215,27 @@ class CandidateRepository(ScopedRepository):
             row.roles = list(roles)
         self._session.flush()
         return snapshot(row, DiscoveryCandidate)
+
+    def yc_jobs(self, company_id: str | None = None) -> dict[str, tuple[str, str, str]]:
+        """``company id -> (name, domain, jobs page on Y Combinator)`` for the leads the Y
+        Combinator directory found (its directory page is kept as the candidate's source link)."""
+        stmt = select(
+            DiscoveryCandidateRow.company_id,
+            DiscoveryCandidateRow.name,
+            DiscoveryCandidateRow.domain,
+            DiscoveryCandidateRow.source_urls,
+        ).where(
+            DiscoveryCandidateRow.workspace_id == self._workspace_id,
+            DiscoveryCandidateRow.company_id.is_not(None),
+        )
+        if company_id is not None:
+            stmt = stmt.where(DiscoveryCandidateRow.company_id == company_id)
+        out: dict[str, tuple[str, str, str]] = {}
+        for lead, name, domain, urls in self._session.execute(stmt):
+            page = next((u for u in map(yc_jobs_url, urls or []) if u), "")
+            if lead and page:
+                out.setdefault(lead, (name, domain or "", page))
+        return out
 
     def with_roles(self) -> list[DiscoveryCandidate]:
         """Every candidate of this workspace that holds a confirmed open role, newest first."""

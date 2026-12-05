@@ -9,7 +9,7 @@ import { Briefcase, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { NotFound } from "../app/NotFound";
-import { about, RoleLink } from "../components/OpenRoles";
+import { about, RoleLink, YcJobsLink } from "../components/OpenRoles";
 import { cx } from "../lib/cx";
 import { shortDay } from "../lib/format";
 import { SEEKER_JOBS, useKind } from "../lib/words";
@@ -191,7 +191,34 @@ function Jobs() {
           </>
         )}
       </Card>
+      {summary.data?.yc_jobs?.length ? <YcJobs companies={summary.data.yc_jobs} /> : null}
     </>
+  );
+}
+
+/** Y Combinator companies list their roles on YC's own jobs board, which we may not read (YC's
+ * terms forbid it). We link each company's page there for the person to open. */
+function YcJobs({ companies }: { companies: Schemas["YcJobsOut"][] }) {
+  return (
+    <Card as="section" aria-labelledby="yc-jobs" data-testid="yc-jobs" className="mt-5 p-4">
+      <h2 id="yc-jobs" className="text-heading font-semibold text-ink">
+        More roles on Work at a Startup
+      </h2>
+      <p className="mt-1 text-body text-muted">These companies came from the Y Combinator directory and list their roles on YC's jobs board. Open a company's page there to see them.</p>
+      <ul className="mt-3 divide-y divide-line border-t border-line">
+        {companies.map((c) => (
+          <li key={c.company_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+            <span className="flex min-w-0 flex-1 items-center gap-2.5">
+              <LeadIcon domain={c.domain} name={c.company_name} />
+              <Link to="/leads/$companyId" params={{ companyId: c.company_id }} className="min-w-0 truncate font-semibold text-ink hover:text-primary hover:underline">
+                {c.company_name}
+              </Link>
+            </span>
+            <YcJobsLink url={c.url} company={c.company_name} />
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

@@ -190,3 +190,26 @@ def find_board(
         if plausibly_theirs(ref.name, company, domain):
             return ref
     return curated_board(domain, curated)
+
+
+# --------------------------------------------------------------------------- Y Combinator
+
+YC_HOST = "www.ycombinator.com"
+_YC_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
+
+
+def yc_jobs_url(url: str) -> str:
+    """A company's jobs page on Y Combinator ("Work at a Startup"), from its directory page
+    (``https://www.ycombinator.com/companies/{slug}``), else "". The page is only linked for the
+    person to open, never read: YC's terms of use forbid automated reading (R-72)."""
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return ""
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or host not in {YC_HOST, "ycombinator.com"}:
+        return ""
+    segments = [s for s in parts.path.split("/") if s]
+    if len(segments) < 2 or segments[0] != "companies" or not _YC_SLUG.match(segments[1]):
+        return ""
+    return f"https://{YC_HOST}/companies/{segments[1]}/jobs"

@@ -62,6 +62,7 @@ from outbound.metering.metered import call_scope
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import LlmClient, SearchProvider
 from outbound.services.journey import Journey, JourneyData, build_journey
+from outbound.services.voice import kind_in
 from outbound.services.voice import say_in as _say
 from outbound.stages.contribute import share_person
 from outbound.stages.policy import policy_decision_for
@@ -168,6 +169,14 @@ class ContactWithEmails:
     emails: list[ContactEmail]
 
 
+def _yc_jobs_url(uow: UnitOfWork, company_id: str) -> str | None:
+    """A job seeker's lead found in the Y Combinator directory: its jobs page there."""
+    if kind_in(uow) is not WorkspaceKind.JOB_SEEKER:
+        return None
+    found = uow.candidates.yc_jobs(company_id).get(company_id)
+    return found[2] if found else None
+
+
 @dataclass(frozen=True)
 class LeadDetail:
     company: Company
@@ -179,6 +188,8 @@ class LeadDetail:
     # For a held lead: the stage whose country check held it (gate, contacts, email, copy or
     # deliver), so the screen offers to skip the rule from there or earlier.
     held_at: PolicyStage | None = None
+    # A job seeker's: the company's jobs page on Y Combinator, linked, never read.
+    yc_jobs_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -281,6 +292,7 @@ class LeadService:
                 notes=uow.notes.for_company(company_id),
                 plan=uow.lead_plans.get(company_id),
                 outcome=uow.lead_outcomes.get(company_id),
+                yc_jobs_url=_yc_jobs_url(uow, company_id),
             )
 
     # ----------------------------------------------------------------- a person's plan

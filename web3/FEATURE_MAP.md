@@ -114,7 +114,7 @@ Same pages and paths, other words (`src/lib/words.ts`). Only in a job-seeker wor
 | First companies (first search) | `runs`, `targets` | Today, until a company is added (`pages/SeekerToday.tsx::FirstSearch`) |
 | Company size (All, Start-ups, Scale-ups, Large) | `settings/campaigns` (`icp_brief.size_classes`) | Onboarding → Check and confirm · Job search (`ui/CompanySize.tsx`) |
 | Open roles, check again, filter | `companies/{id}/open-roles`, `companies?matching_roles` | Company → Fit · Companies · Notes ready |
-| Jobs: every open role close to what the person looks for, across companies (job seekers only) | `roles` | Jobs page `/jobs` (`pages/Jobs.tsx`: counts line, All/Close/Related chips, search, title opens the posting, company opens its page, Show more by 50; a seller sees "not found") |
+| Jobs: every open role close to what the person looks for, across companies (job seekers only) | `roles` | Jobs page `/jobs` (`pages/Jobs.tsx`: counts line, All/Close/Related chips, search, title opens the posting, company opens its page, Show more by 50; a seller sees "not found"; *More roles on Work at a Startup* links each Y Combinator lead's YC jobs page, `YcJobs`; the lead's Open roles card has the same link, `OpenRoles.tsx::YcJobsLink`) |
 | Proof-of-work page: preview, edit, take down | `review/{id}/page`, `companies/{id}/proof-page*` | Notes ready · Company |
 | What came of a company: set, clear, filter, count | `companies/{id}/outcome`, `companies?outcome`, `reports/quality` | Company · Companies · Reports |
 
