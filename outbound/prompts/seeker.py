@@ -223,6 +223,11 @@ Rules:
   text is too thin or too general to tell. "opposite": it clearly does something else (a shop, a
   law firm, a different kind of work with no engineering). Only "shown" can fit, whatever the
   score.
+- When a source says open roles were confirmed on the company's own job board or page,
+  those roles are evidence of its own engineering team and of the work it does. Read them with
+  the description: if together they show the kind of employer the brief describes, the core is
+  "shown", even when the description is short. A job board, recruiter or staffing firm listing
+  other companies' jobs is still "adviser_or_media", whatever roles it lists.
 - Only a possible employer fits. A recruiter, a staffing agency, a development agency or a body
   shop never fits, however much it hires, and whatever the disqualifiers list.
 - A company that hits any disqualifier (the wrong kind of employer, no engineering team, the

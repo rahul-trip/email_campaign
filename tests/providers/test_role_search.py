@@ -7,7 +7,13 @@ from __future__ import annotations
 
 from outbound.domain.job_boards import BoardRef
 from outbound.domain.job_roles import Wish
-from outbound.providers.adapters.role_search import MAX_SEARCHES, RoleSearch, queries
+from outbound.providers.adapters.role_search import (
+    MAX_SAID,
+    MAX_SEARCHES,
+    RoleSearch,
+    queries,
+    searched_title,
+)
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import (
     CompanyMention,
@@ -86,8 +92,8 @@ class FakeBoards:
         return self.pages[url]
 
 
-def hit(url: str, title: str = "") -> SearchHit:
-    return SearchHit(url=url, title=title)
+def hit(url: str, title: str = "", snippet: str = "") -> SearchHit:
+    return SearchHit(url=url, title=title, snippet=snippet)
 
 
 def run(
@@ -122,6 +128,17 @@ def test_with_no_place_and_no_role_the_latest_job_is_searched() -> None:
     assert "careers OR jobs" in got[1]
 
 
+def test_work_mode_words_are_not_searched_as_part_of_the_title() -> None:
+    assert searched_title("Remote Generative AI Architect") == "Generative AI Architect"
+    assert searched_title("Fully remote LLM Engineer") == "LLM Engineer"
+    assert searched_title("On-site / Remote") == "On-site / Remote"  # nothing left: kept as is
+    wish = Wish(roles=("Remote Generative AI Architect", "Generative AI Architect"))
+    got = queries(wish, ("India",), remote=True)
+    assert got[0].startswith('"Generative AI Architect" India (site:')
+    assert not any('"Remote' in q for q in got)
+    assert len({q.split('"')[1] for q in got}) == 1  # the same title once, not twice
+
+
 # ------------------------------------------------------------------ board hits
 
 
@@ -153,6 +170,20 @@ def test_each_board_host_gives_its_company_with_the_confirmed_matching_roles() -
     )
     assert by_name["Wingtip"].roles[0]["board"]["vendor"] == "keka"
     assert len(boards.read) == 5
+
+
+def test_what_the_search_said_describes_the_company_for_the_screen() -> None:
+    about = "Northwind builds agents that run back-office work for hospitals."
+    found, _, _ = run(
+        [hit("https://jobs.ashbyhq.com/northwind/1f0e2d3c-aaaa-4bbb-8ccc-000000000001",
+             "Senior Agentic AI Engineer @ Northwind", f"About us: {about}"),
+         hit("https://jobs.ashbyhq.com/northwind", "Northwind jobs", f"About us: {about}"),
+         hit("https://jobs.ashbyhq.com/northwind?team=ai", "Northwind jobs", "x" * 2_000)]
+    )  # fmt: skip
+    [northwind] = found
+    assert about in northwind.description
+    assert northwind.description.count(about) == 1  # the same words once
+    assert len(northwind.description) <= MAX_SAID
 
 
 def test_a_posting_the_feed_no_longer_lists_is_dropped() -> None:
@@ -225,3 +256,17 @@ def test_known_companies_are_left_out() -> None:
     )
     found, _, _ = run([hit(CAREERS, "Careers")], boards, skip=("adatumlabs.dev",))
     assert found == []
+
+
+def test_only_the_seeker_screen_reads_confirmed_roles_as_evidence() -> None:
+    from outbound.prompts.discovery import SCREEN_SYSTEM_PROMPT
+    from outbound.prompts.seeker import SEEKER_SCREEN_SYSTEM_PROMPT
+
+    [mention] = run(
+        [hit("https://job-boards.greenhouse.io/contoso/jobs/4012345", "Applied AI at Contoso")]
+    )[0]
+    # The words the evidence uses are the words the screen's rule names.
+    said = "confirmed on the company's own job board"
+    assert said in mention.evidence
+    assert "confirmed on the company's own job board or page" in SEEKER_SCREEN_SYSTEM_PROMPT
+    assert said not in SCREEN_SYSTEM_PROMPT

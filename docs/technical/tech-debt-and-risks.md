@@ -359,6 +359,12 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 
 ## Closed entries
 
+### R-77 · P1 · Discovery: role search found the right companies and the screen threw them out — closed 2026-12-05
+
+- **Was:** the first live job-seeker run (2026-12-05) searched six times, confirmed 158 matching roles at 25 companies on their own job boards (Glean, Databricks, Together AI, Rubrik and others), and the screen rejected 24 of them as "the description does not show what they do": a company found through a job board came with job titles only, no description, and only a description that shows the company's work may pass. The searches also asked for "Remote Generative AI Architect" as an exact title, because a work-mode word was saved in the role wanted.
+- **Fixed:** what the search results said about each posting (often the company's own "About us") becomes the company's description, at most 600 characters (`outbound/providers/adapters/role_search.py::RoleSearch._mention`); the job seeker's screen reads roles confirmed on the company's own board or page as evidence of its engineering team and work, and still refuses job boards and recruiters (`outbound/prompts/seeker.py::SEEKER_SCREEN_SYSTEM_PROMPT`); work-mode words are left out of searched titles (`role_search.py::searched_title`). The seller's screen is unchanged. Tests: `tests/providers/test_role_search.py`.
+- **Left:** companies from the Y Combinator directory mostly list their jobs on Work at a Startup, which is not read, so their open roles come only from their own careers page (three of ten leads in that run had a list).
+
 ### R-76 · P1 · Onboarding: Check and confirm could fill in a value the person never added — closed 2026-12-05
 
 - **Was:** on a slow server, the kept profile draft (`GET /api/setup/profile-draft`) could arrive after Check and confirm had emptied its form; the draft then filled empty fields (e.g. the headline), breaking the rule that only what the person added is shown. Seen only in CI, where other specs slowed the server.
