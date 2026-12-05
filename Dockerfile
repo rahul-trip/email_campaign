@@ -47,6 +47,9 @@ COPY outbound/ ./outbound/
 # Installed in place (editable), so outbound/api/app.py finds the web app at /app/web3/dist.
 RUN uv sync --frozen --no-default-groups
 COPY --from=web /web3/dist ./web3/dist
+# The one operator script run inside the container (`python -m scripts.delete_user`, run from
+# /app); the rest of scripts/ stays out of the image.
+COPY scripts/__init__.py scripts/delete_user.py ./scripts/
 
 RUN useradd --create-home --uid 10001 outbound \
     && mkdir -p /doppler && chown outbound /doppler
