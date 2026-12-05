@@ -34,7 +34,10 @@ change to the API (``outbound/api``, ``web3/openapi.json``) or to what the brows
 (``scripts/e2e_server.py``, fakes, models, config) selects every spec; other backend code the
 server imports selects one end-to-end smoke spec; docs and tests selects none.
 
-CI (``.github/workflows/ci.yml``) runs this with ``--github-output`` to size its test jobs.
+CI (``.github/workflows/ci.yml``) runs this with ``--github-output`` to size its test jobs. On a
+pull request it adds ``--lean`` (decision 76): Python on at most two shards, the browser specs in
+one job (a smoke set instead of every spec), Postgres only for ``outbound/db``, and the Docker image
+and dependency audits only when their files change.
 """
 
 from __future__ import annotations
@@ -616,20 +619,85 @@ class Plan:
     e2e: Selection
     py_shards: int
     e2e_shards: int
+    # Postgres: the test targets (empty: no Postgres job) and the shard count.
+    pg_targets: list[str] = field(default_factory=list)
+    pg_shards: int = 0
+    image: bool = True  # build the Docker image
+    audit: bool = True  # pip-audit and npm audit
+
+
+def _pg_targets(python: Selection) -> list[str]:
+    """The Python tests that also run on Postgres: the ``tests/`` part (agent/ never ran there)."""
+    if python.full:
+        return ["tests"]
+    return [f for f in python.files if f.startswith("tests/")]
 
 
 def make_plan(
     python: Selection, e2e: Selection, py_weights: dict[str, float], e2e_weights: dict[str, float]
 ) -> Plan:
+    py_shards = (
+        MAX_SHARDS if python.full else shard_count(python.files, py_weights, PY_SHARD_SECONDS)
+    )
+    pg_targets = _pg_targets(python)
     return Plan(
         python=python,
         e2e=e2e,
-        py_shards=MAX_SHARDS
-        if python.full
-        else shard_count(python.files, py_weights, PY_SHARD_SECONDS),
+        py_shards=py_shards,
         e2e_shards=MAX_SHARDS
         if e2e.full
         else shard_count(e2e.files, e2e_weights, E2E_SHARD_SECONDS),
+        pg_targets=pg_targets,
+        pg_shards=py_shards if pg_targets else 0,
+    )
+
+
+# --- lean pull requests (decision 76) ---------------------------------------------------------
+#
+# A pull request runs fewer, smaller jobs; the full matrix runs on a push to main, nightly, before a
+# deploy and on a pull request labelled `full-tests`, so what a lean run skips is still caught
+# before anything ships.
+
+LEAN_PY_SHARDS = 2  # Python on SQLite: at most two runners, even for the whole suite
+LEAN_E2E_SMOKE = (  # one browser job; when every spec would run, these stand in for them
+    "onboarding.spec.ts",
+    "seeker-onboarding.spec.ts",
+    "tour.spec.ts",
+    "seeker-tour.spec.ts",
+)
+# Postgres runs on a pull request only when the database layer or row-level security changes.
+LEAN_PG_PATHS = tuple(re.compile(p) for p in (r"^outbound/db/", r"^tests/db/test_rls[^/]*\.py$"))
+LEAN_PG_TARGETS = ("tests/db", "tests/api")
+# The dependency audits run on a pull request only when the dependencies change.
+LEAN_AUDIT_PATHS = tuple(
+    re.compile(p) for p in (r"^pyproject\.toml$", r"^uv\.lock$", r"^web3/package(-lock)?\.json$")
+)
+# The Docker image builds on a pull request only when what goes into it (beyond the code) changes.
+LEAN_IMAGE_PATHS = (
+    *LEAN_AUDIT_PATHS,
+    *(
+        re.compile(p)
+        for p in (r"^Dockerfile$", r"^\.dockerignore$", r"^deploy/", r"^\.python-version$")
+    ),
+)
+
+
+def lean(plan: Plan, changed: Sequence[str], specs: Sequence[str]) -> Plan:
+    """The pull-request plan: the same selection on fewer runners, and only the jobs it needs."""
+    e2e = plan.e2e
+    if e2e.full:
+        smoke = [s for s in LEAN_E2E_SMOKE if s in specs]
+        e2e = Selection(reason=f"smoke set ({e2e.reason})", files=smoke)
+    postgres = any(_matches(p, LEAN_PG_PATHS) for p in changed)
+    return Plan(
+        python=plan.python,
+        e2e=e2e,
+        py_shards=min(plan.py_shards, LEAN_PY_SHARDS),
+        e2e_shards=1 if e2e.files else 0,
+        pg_targets=list(LEAN_PG_TARGETS) if postgres else [],
+        pg_shards=1 if postgres else 0,
+        image=any(_matches(p, LEAN_IMAGE_PATHS) for p in changed),
+        audit=any(_matches(p, LEAN_AUDIT_PATHS) for p in changed),
     )
 
 
@@ -668,6 +736,11 @@ def github_output(plan: Plan) -> str:
         "e2e_shards": json.dumps(e2e["shards"]),
         "e2e_total": str(e2e["shard_total"]),
         "e2e_reason": str(e2e["reason"]),
+        "pg_targets": " ".join(t for t in plan.pg_targets if _SAFE.match(t)),
+        "pg_shards": json.dumps(list(range(1, plan.pg_shards + 1))),
+        "pg_total": str(plan.pg_shards),
+        "image": str(plan.image).lower(),
+        "audit": str(plan.audit).lower(),
     }
     return "".join(f"{k}={v}\n" for k, v in lines.items())
 
@@ -750,7 +823,7 @@ def build_e2e_repo(graph: Graph | None) -> E2eRepo:
     )
 
 
-def compute(changed: Sequence[str], *, full: bool = False) -> Plan:
+def compute(changed: Sequence[str], *, full: bool = False, lean_run: bool = False) -> Plan:
     repo = build_repo()
     e2e_repo = build_e2e_repo(repo.graph)
     if full:
@@ -759,12 +832,13 @@ def compute(changed: Sequence[str], *, full: bool = False) -> Plan:
     else:
         python = select_python(changed, repo)
         e2e = select_e2e(changed, e2e_repo)
-    return make_plan(
+    plan = make_plan(
         python,
         e2e,
         _load_weights(ROOT / "tests" / "shard_weights.json"),
         _load_weights(ROOT / E2E_DIR / "shard-weights.json"),
     )
+    return lean(plan, changed, e2e_repo.specs) if lean_run else plan
 
 
 # --- command line -----------------------------------------------------------------------------
@@ -804,6 +878,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="print the selection as JSON")
     parser.add_argument("--github-output", help="append key=value lines for CI to this file")
+    parser.add_argument(
+        "--lean",
+        action="store_true",
+        help="a pull request's plan: fewer shards, a browser smoke set, Postgres and the image"
+        " only when their files change",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -815,7 +895,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         changed = []
         args.full = True
-    plan = compute(changed, full=args.full)
+    plan = compute(changed, full=args.full, lean_run=args.lean and not args.full)
 
     if args.github_output:
         with open(args.github_output, "a", encoding="utf-8") as out:
