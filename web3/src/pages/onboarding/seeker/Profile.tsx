@@ -341,8 +341,11 @@ export function useSeekerProfile() {
   const hasDraft = Boolean(draftSig) && draftSig === sig;
   const notFound = (key: keyof Form) => hasDraft && blank(form[key]) && blank(drafted.current[key]);
   const parts = rulesOn ? PARTS.map((part) => (part.id === "you" ? { ...part, keys: [...part.keys, "postal_address" as const] } : part)) : PARTS;
-  // Until the kept draft is known, the form would show example text where the draft will be.
-  const waitingForDraft = askServer && (serverDraft.isPending || (serverDraft.data === null && interrupted && asked.current < 15));
+  // Until the kept draft is known, the form would show example text where the draft will be. Waited
+  // for until the effect above has handled it, not only until it arrives: in the render between,
+  // Check and confirm (a child, whose effects run first) would empty the form and the kept draft
+  // would then fill it, so values nobody added would show there.
+  const waitingForDraft = askServer && !serverDraft.isError;
   // A draft is being made: started here, or cut off by a reload and still running on the server.
   const beingDrafted = draft.isPending || (interrupted && (!loaded || waitingForDraft));
   return { query, loaded, waitingForDraft, drafting: beingDrafted, fillFound, parts, hasDraft, changed: !same(form, base), confirmedAt: saved?.reviewed_at as string | undefined, form, set, isTrue, setIsTrue: (v: boolean) => { setIsTrue(v); setErrors((old) => ({ ...old, true: undefined })); }, errors, check, draft, save, notFound, fillFrom }; // prettier-ignore

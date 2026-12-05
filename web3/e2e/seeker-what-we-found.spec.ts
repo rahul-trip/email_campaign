@@ -123,6 +123,21 @@ test("nothing is filled in unasked: Check and confirm opened from the step list 
   await expect(page.getByRole("button", { name: "Remove Python" })).toHaveCount(0);
 });
 
+test("nothing is filled in unasked, however late the kept draft arrives: Check and confirm stays empty", async ({ page }) => {
+  test.setTimeout(60_000);
+  const seeker = await withSuggestions(page, "late");
+  // The draft kept on the server comes after the suggestions (as on a busy server): it must not fill the fields.
+  await page.route("**/api/setup/profile-draft", async (route) => {
+    if (route.request().method() === "GET") await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=4`);
+  await expect(page.getByTestId("confirm")).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("textbox", { name: "Headline" })).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Remove Python" })).toHaveCount(0);
+});
+
 test("nothing is saved before the tick: adding, Next and typing on Check and confirm write nothing", async ({ page }) => {
   test.setTimeout(60_000);
   const seeker = await withSuggestions(page, "unsaved");
