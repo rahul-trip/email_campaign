@@ -88,12 +88,31 @@ class _Company:
     board: BoardRef | None
     page: str  # where the roles are listed
     roles: list[dict[str, object]] = field(default_factory=list)
+    # What the search results said about the postings: often the company's own "About us". The
+    # screen needs it, since roles alone do not say what the company builds.
+    said: list[str] = field(default_factory=list)
+
+
+MAX_SAID = 600  # characters of search snippets kept as a company's description
+# Words that say how a role is worked, not what it is: "Remote GenAI Architect" is searched as
+# "GenAI Architect", with the place searched beside it.
+_WORK_MODE = re.compile(
+    r"\b(?:fully\s+)?(?:remote|hybrid|on-?site|in-?office|wfh|work from home)\b[\s,/-]*",
+    re.IGNORECASE,
+)
+
+
+def searched_title(role: str) -> str:
+    """A wanted role as it is searched: without work-mode words, which postings rarely put in
+    the title itself."""
+    return " ".join(_WORK_MODE.sub(" ", role).split()).strip(" ,/-") or role.strip()
 
 
 def queries(wish: Wish, regions: tuple[str, ...], remote: bool) -> list[str]:
     """The searches for a person: each wanted role in each place, one aimed at the job boards
     and one at careers pages, the board searches first, deduped, at most ``MAX_SEARCHES``."""
-    roles = list(dict.fromkeys(wish.roles))[:MAX_ROLES_WANTED]
+    roles = list(dict.fromkeys(searched_title(r) for r in wish.roles if r.strip()))
+    roles = roles[:MAX_ROLES_WANTED]
     if not roles:  # no saved roles: the latest job on the résumé, else what they call themselves
         roles = [t for t in (*(j.title for j in wish.held[:1]), *wish.about[:1]) if t][:1]
     places = list(dict.fromkeys(p.strip() for p in regions if p.strip()))[:MAX_PLACES]
@@ -210,6 +229,7 @@ class RoleSearch:
             return
         company = known or _Company(_name_from(hit, ref.name), None, ref, ref.page_url)
         company.roles = _merge(company.roles, roles)
+        _note(company, hit)
         companies[key] = company
 
     # ----------------------------------------------------------------------- a careers page
@@ -256,6 +276,7 @@ class RoleSearch:
             return
         company = known or _Company(_pretty(domain.split(".")[0]), domain, None, hit.url)
         company.roles = _merge(company.roles, built)
+        _note(company, hit)
         companies[domain] = company
 
     @staticmethod
@@ -265,6 +286,7 @@ class RoleSearch:
         return CompanyMention(
             name=company.name,
             domain=company.domain,
+            description=" … ".join(company.said)[:MAX_SAID],
             source=ROLE_SEARCH,
             source_url=company.page,
             evidence=f"{len(roles)} open role{'s' if len(roles) != 1 else ''} that suit the "
@@ -274,6 +296,13 @@ class RoleSearch:
                 {**r, "board": company.board.to_json() if company.board else None} for r in roles
             ),
         )
+
+
+def _note(company: _Company, hit: SearchHit) -> None:
+    """Keep what a search result said, once, until there is enough to describe the company."""
+    said = " ".join(hit.snippet.split())
+    if said and said not in company.said and sum(map(len, company.said)) < MAX_SAID:
+        company.said.append(said)
 
 
 def _merge(old: list[dict[str, object]], new: list[dict[str, object]]) -> list[dict[str, object]]:
