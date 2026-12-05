@@ -39,7 +39,10 @@ FIELDS: tuple[tuple[str, str, str], ...] = (
 SCALARS = ("signature_name", "signature_title", "location", "years", "geographic_focus",
            "notice_period", "overlap_hours")  # fmt: skip
 LISTS = tuple(LIST_LIMITS)
-ASKED = (*SCALARS, *LISTS)  # what the model is asked to give candidates for
+# Facts for the job search, kept as ``search:<key>`` (and written only when a source gives one), so
+# What we found and the profile fill never see them: ``domain.suggestions`` reads them.
+SEARCH_LIMITS = {"company_sizes": 3, "kind": 3, "avoid": 5}
+ASKED = (*SCALARS, *LISTS, *SEARCH_LIMITS)  # what the model is asked to give candidates for
 
 
 @dataclass(frozen=True)
@@ -236,7 +239,7 @@ def build_findings(
                 "value": summary,
                 "sources": [_ref(origin, summary)],
             }
-    for key in LISTS:
+    for key in (*LISTS, *SEARCH_LIMITS):
         items: dict[str, dict[str, Any]] = {}
         for value, _origin, ref in _verified(key, asked.get(key), origins, accept):
             item = items.setdefault(norm(value), {"value": value, "sources": []})
@@ -247,10 +250,13 @@ def build_findings(
                     language = line.rsplit(" in ", 1)[-1]
                     item = items.setdefault(norm(language), {"value": language, "sources": []})
                     _merge(item["sources"], [_ref(origin, line)])
-        kept = list(items.values())[: LIST_LIMITS[key]]
+        searching = key in SEARCH_LIMITS
+        kept = list(items.values())[: (SEARCH_LIMITS if searching else LIST_LIMITS)[key]]
         if not kept:
-            fields[key] = {"status": "missing"}
+            if not searching:
+                fields[key] = {"status": "missing"}
             continue
+        key = f"search:{key}" if searching else key
         sources: list[dict[str, str]] = []
         for item in kept:
             _merge(sources, item["sources"])
@@ -258,6 +264,7 @@ def build_findings(
             "status": "agrees" if len(sources) > 1 else "single",
             "value": [i["value"] for i in kept],
             "sources": sources,
+            "items": kept,  # each value with its own sources, for ``domain.suggestions``
         }
     links = [
         (o, o.url or "")

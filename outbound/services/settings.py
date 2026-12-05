@@ -12,7 +12,7 @@ from outbound.db.errors import NotFound
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
 from outbound.domain.brief import Brief
-from outbound.domain.candidate import NEEDED
+from outbound.domain.candidate import enough_sources
 from outbound.domain.entities import Campaign, CountryPolicy, Workspace
 from outbound.domain.enums import (
     EntityType,
@@ -25,7 +25,7 @@ from outbound.domain.enums import (
 from outbound.domain.words import say
 from outbound.providers.ports import LlmClient
 from outbound.services.brief import draft
-from outbound.services.candidate import counted_sources, is_job_seeker
+from outbound.services.candidate import is_job_seeker
 from outbound.services.dns_check import (
     COMMON_DKIM_SELECTORS,
     MxLookup,
@@ -55,7 +55,7 @@ SEEKER_PREFERENCE_FIELDS = frozenset(
     {"roles_sought", "notice_period", "overlap_hours", "geographic_focus"}
 )
 PREFERENCE_LIMITS = {"notice_period": 80, "overlap_hours": 80, "geographic_focus": 200}
-NEEDS_SOURCES = "Add at least two of résumé, website, LinkedIn and GitHub first."
+NEEDS_SOURCES = "Add your résumé first (or two of website, LinkedIn and GitHub)."
 REVIEWED_KEY = "reviewed_at"
 # The fixed format of the downloadable profile file: every key, in the order the screen asks them,
 # with what an empty one looks like. A file with other keys is refused when it is uploaded.
@@ -180,7 +180,7 @@ class SettingsService:
                     raise SettingsError("a job seeker's profile has no privacy policy link")
                 if not valid_privacy_url(changes["privacy_url"]):
                     raise SettingsError("the privacy policy link must be an https address")
-            if seeker and counted_sources(uow.candidate_sources.all()) < NEEDED:
+            if seeker and not enough_sources(uow.candidate_sources.all()):
                 raise SettingsError(NEEDS_SOURCES)
             merged = {
                 **workspace.sender_profile,

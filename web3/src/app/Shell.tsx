@@ -51,7 +51,7 @@ export function useCounts() {
 
 /**
  * The tour waits until setup is done, so it never opens on top of onboarding or the campaign gate.
- * A job seeker's waits only for About you, Your profile and What you want: the mailbox can come later.
+ * A job seeker's waits only for the résumé, the profile and the job search: the mailbox can come later.
  */
 export function Shell({ children }: { children: ReactNode }) {
   const { workspace } = useCurrent();
@@ -121,14 +121,14 @@ function Chrome({ pathname, children }: { pathname: string; children: ReactNode 
 
   const badge = { review: counts.review, attention: counts.attention, linkedin: counts.linkedin };
   const navigate = useNavigate();
-  // A job seeker with About you or Your profile still open (and no job search yet) who opens Today is taken to setup at that step, once per visit: "Later" brings them back to stay.
+  // A job seeker with the résumé or the profile still open (and no job search yet) who opens Today is taken to setup at that step, once per visit: "Later" brings them back to stay.
   const setupItems = useSetup().data?.items;
   const fresh = Boolean(current.workspace.kind === "job_seeker" && current.workspace.role === "admin" && !viewing && setupItems && setupComesFirst(seekerProgress(setupItems)));
   const home = /^\/w\/[^/]+\/?$/.test(pathname) || pathname === "/";
   useEffect(() => {
     if (fresh && home && !sentToSetup(current.workspace.id)) void navigate({ to: "/onboarding", replace: true });
   }, [fresh, home, current.workspace.id, navigate]);
-  // A job seeker's own setup comes first: no "Add companies" beside it until About you, Your profile and What you want are done.
+  // A job seeker's own setup comes first: no "Add companies" beside it until the résumé, the profile and the job search are done.
   const seekerSetting = current.workspace.kind === "job_seeker" && (!setupItems || ![2, 3, 4].every(seekerProgress(setupItems).done));
 
 

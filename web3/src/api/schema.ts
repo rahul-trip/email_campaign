@@ -3625,6 +3625,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggestions
+         * @description Every onboarding field with what to suggest for it (sections you, work, search): values
+         *     read from the sources with a verified quote, values worked out with a reason, and for what
+         *     nothing can say, ``missing`` with one-tap ``quick_answers``. Nothing is filled in or saved.
+         *     204 when there is no recent draft; 404 for a seller.
+         */
+        get: operations["suggestions_api_setup_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/status": {
         parameters: {
             query?: never;
@@ -7154,6 +7177,15 @@ export interface components {
             /** Written */
             written: number;
         };
+        /** QuickAnswerOut */
+        QuickAnswerOut: {
+            /** Group */
+            group?: string | null;
+            /** Label */
+            label: string;
+            /** Value */
+            value: unknown;
+        };
         /** ReachedPersonOut */
         ReachedPersonOut: {
             /** Confirmed */
@@ -7756,6 +7788,77 @@ export interface components {
             label: string;
             /** Url */
             url: string;
+        };
+        /** SuggestionFieldOut */
+        SuggestionFieldOut: {
+            /**
+             * Allow Other
+             * @default false
+             */
+            allow_other?: boolean;
+            /** Current */
+            current?: unknown | null;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "list" | "choice";
+            /** Label */
+            label: string;
+            /** Missing */
+            missing: boolean;
+            /** Options */
+            options?: components["schemas"]["SuggestionOptionOut"][] | null;
+            /** Quick Answers */
+            quick_answers?: components["schemas"]["QuickAnswerOut"][] | null;
+            /** Required */
+            required: boolean;
+            /** Suggestions */
+            suggestions: components["schemas"]["SuggestionOut"][];
+        };
+        /** SuggestionOptionOut */
+        SuggestionOptionOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** SuggestionOut */
+        SuggestionOut: {
+            /** Reason */
+            reason?: string | null;
+            /** Sources */
+            sources: components["schemas"]["FoundSourceRefOut"][];
+            /** Value */
+            value: unknown;
+        };
+        /** SuggestionSectionOut */
+        SuggestionSectionOut: {
+            /** Fields */
+            fields: components["schemas"]["SuggestionFieldOut"][];
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "you" | "work" | "search";
+            /** Label */
+            label: string;
+        };
+        /** SuggestionsOut */
+        SuggestionsOut: {
+            /**
+             * Drafted At
+             * Format: date-time
+             */
+            drafted_at: string;
+            /** Sections */
+            sections: components["schemas"]["SuggestionSectionOut"][];
+            /** Sources */
+            sources: components["schemas"]["FoundSourceOut"][];
+            /** Sources Signature */
+            sources_signature: string;
         };
         /** SuppressionIn */
         SuppressionIn: {
@@ -15005,6 +15108,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    suggestions_api_setup_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionsOut"];
+                };
+            };
+            /** @description No recent draft to suggest from. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

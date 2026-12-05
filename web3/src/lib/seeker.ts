@@ -1,18 +1,24 @@
 /** A job seeker's setup: its six steps, and where the person is, judged only from what the server has saved. */
 import type { Schemas } from "../api/client";
 
-/** In order. The first is making the workspace, so it is always done inside one. */
-export const SEEKER_STEPS = ["Your workspace", "About you", "Your profile", "What you want", "First companies", "Mailbox"];
+/**
+ * In order. The first is making the workspace, so it is always done inside one. A résumé is the one
+ * thing asked for; everything else is suggested from it (step 3), then checked and saved once (step 4).
+ */
+export const SEEKER_STEPS = ["Your workspace", "Your résumé", "What we suggest", "Check and confirm", "Mailbox"];
 
-/** What the server's setup list must say is ok for each step, from step 2. */
-const NEEDS: string[][] = [["sources"], ["profile", "signature"], ["campaign"], ["leads"], ["mailbox"]];
+/**
+ * What the server's setup list must say is ok for each step, from step 2. Step 3 saves nothing of
+ * its own: it is behind the person once the profile is confirmed, and step 4 also needs the search.
+ */
+const NEEDS: string[][] = [["sources"], ["profile", "signature"], ["profile", "signature", "campaign"], ["mailbox"]];
 
 /** What each item still lacks, in a few words (the server's list says which are open). */
 const MISSING: Record<string, string> = {
-  sources: "add two sources",
+  sources: "add your résumé",
   profile: "not confirmed yet",
   signature: "your name is missing",
-  campaign: "not saved yet",
+  campaign: "your job search is not saved yet",
 };
 
 /** Mail anyone can sign up for. Its provider looks after the sending domain, so there is nothing to set up. */
@@ -22,12 +28,12 @@ export const isFreeMail = (domain: string) => FREE_MAIL.test(domain);
 export type SeekerProgress = {
   /** Whether step n (from 1) is done. */
   done: (step: number) => boolean;
-  /** The first step not done, from 2; 7 when all are. */
+  /** The first step not done, from 2; 6 when all are. */
   next: number;
   /** What step n still lacks, in a few words ("not confirmed yet"), or null. */
   missing: (step: number) => string | null;
   /**
-   * A required step (About you, Your profile, What you want) left open while a later step is
+   * A required step (Your résumé, What we suggest, Check and confirm) left open while a later step is
    * ticked, or null. Only then could a tick further on make setup look finished, so it is named.
    */
   skipped: number | null;
@@ -43,18 +49,18 @@ export function seekerProgress(items: Schemas["SetupItemOut"][]): SeekerProgress
     return words.length ? words.join(", ") : null;
   };
   const open = [2, 3, 4].find((n) => !done(n));
-  const skipped = open !== undefined && [3, 4, 5, 6].some((n) => n > open && done(n)) ? open : null;
+  const skipped = open !== undefined && [3, 4, 5].some((n) => n > open && done(n)) ? open : null;
   return {
     done,
-    next: [2, 3, 4, 5, 6].find((n) => !done(n)) ?? 7,
+    next: [2, 3, 4, 5].find((n) => !done(n)) ?? 6,
     missing,
     skipped,
   };
 }
 
 /**
- * About you or Your profile is still open and What you want is not saved: setup comes first, so
- * Today sends the person there (once per visit) and never shows What you want's form ahead of them.
+ * The résumé or the profile is still open and the job search is not saved: setup comes first, so
+ * Today sends the person there (once per visit) and never shows the job search's form ahead of them.
  */
 export const setupComesFirst = (progress: SeekerProgress) => !progress.done(4) && !(progress.done(2) && progress.done(3));
 

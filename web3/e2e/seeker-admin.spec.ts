@@ -52,6 +52,6 @@ test("staff invite a job seeker; the Kind is shown and filterable; the person la
   await invited.getByText("I accept the Terms of Service").click();
   await invited.getByRole("button", { name: "Create my account" }).click();
   await expect(invited).toHaveURL(/\/onboarding$/);
-  await expect(invited.getByRole("heading", { name: "About you" })).toBeVisible();
+  await expect(invited.getByRole("heading", { name: "Your résumé", level: 1 })).toBeVisible();
   await expect(invited.getByText("Let's set up my engine")).toHaveCount(0);
 });

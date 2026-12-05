@@ -62,9 +62,6 @@ export const whyNot = (p: SeekerProfileState) => {
   return p.draft.data && !p.draft.data.drafted ? (WHY[p.draft.data.reason ?? ""] ?? FAILED) : null;
 };
 
-/** The fields the "What you want" step asks for, saved there without confirming the profile. */
-export const LOOKING = ["roles_sought", "geographic_focus", "notice_period", "overlap_hours"] as const;
-
 /** Which sources a draft was made from: a draft from other sources is drafted again. */
 const signature = (sources: Schemas["CandidateSourceOut"][]) =>
   sources
@@ -262,9 +259,9 @@ export function useSeekerProfile() {
     if (reviewed >= Date.parse(found.drafted_at)) return;
     apply(found.fields);
   }, [askServer, serverDraft.data, serverDraft.dataUpdatedAt]); // applied once, when the kept draft arrives
-  /** `setup`: the "Looking for" fields belong to What you want; a drafted one is kept only where nothing is saved yet. */
+  /** A patch (setup's Check and confirm): fields kept beside the form, such as the roles and places of the job search, saved with it. */
   const save = useMutation({
-    mutationFn: (scope: "setup" | "all" = "all") => {
+    mutationFn: (patch: Partial<Schemas["SenderProfileIn"]> = {}) => {
       const text = (key: Text) => form[key].trim();
       const body: Schemas["SenderProfileIn"] = {
             company_name: text("name"), signature_name: text("name"), signature_title: text("signature_title"),
@@ -276,11 +273,8 @@ export function useSeekerProfile() {
             style_examples: form.style_examples.map((e) => e.trim()).filter(Boolean),
             ...(rulesOn ? { postal_address: text("postal_address") } : {}),
             ...(form.greeting ? { greeting: form.greeting as "Hi" | "Hello" | "Dear" } : {}),
+            ...patch,
           }; // prettier-ignore
-      if (scope === "setup") {
-        const held = toForm(saved ?? {});
-        for (const field of LOOKING) if (!blank(held[field])) delete body[field];
-      }
       return ok(client.PUT("/api/settings/sender-profile", { body }));
     },
     onSuccess: (confirmed) => {
@@ -306,7 +300,7 @@ export function useSeekerProfile() {
     setErrors({});
   };
   /**
-   * Fill the form from What we found. A field the person has not changed since the last draft or
+   * Fill the form from What we suggest. A field the person has not changed since the last draft or
    * fill takes the new value; one of the facts found (`found`) is also emptied when the fact was
    * left out there. A field the person edited is kept, unless it is in `changed`: its value on
    * What we found is another one now, so the newer choice wins. Nothing is saved or ticked.
@@ -331,7 +325,7 @@ export function useSeekerProfile() {
     setErrors({});
     return next;
   };
-  /** `keys`: only the fields on screen are checked (setup shows two parts). */
+  /** `keys`: only the fields on screen are checked (setup shows fewer than Settings). */
   const check = (keys?: (keyof Form)[]): boolean => {
     const found: Errors = {};
     if (!form.name.trim()) found.name = "Write your name.";
@@ -347,12 +341,11 @@ export function useSeekerProfile() {
   const hasDraft = Boolean(draftSig) && draftSig === sig;
   const notFound = (key: keyof Form) => hasDraft && blank(form[key]) && blank(drafted.current[key]);
   const parts = rulesOn ? PARTS.map((part) => (part.id === "you" ? { ...part, keys: [...part.keys, "postal_address" as const] } : part)) : PARTS;
-  const setupParts = parts.filter((part) => SETUP.has(part.id));
   // Until the kept draft is known, the form would show example text where the draft will be.
   const waitingForDraft = askServer && (serverDraft.isPending || (serverDraft.data === null && interrupted && asked.current < 15));
   // A draft is being made: started here, or cut off by a reload and still running on the server.
   const beingDrafted = draft.isPending || (interrupted && (!loaded || waitingForDraft));
-  return { query, loaded, waitingForDraft, drafting: beingDrafted, fillFound, asForm: toForm, parts, setupParts, hasDraft, changed: !same(form, base), confirmedAt: saved?.reviewed_at as string | undefined, form, set, isTrue, setIsTrue: (v: boolean) => { setIsTrue(v); setErrors((old) => ({ ...old, true: undefined })); }, errors, check, draft, save, notFound, fillFrom }; // prettier-ignore
+  return { query, loaded, waitingForDraft, drafting: beingDrafted, fillFound, parts, hasDraft, changed: !same(form, base), confirmedAt: saved?.reviewed_at as string | undefined, form, set, isTrue, setIsTrue: (v: boolean) => { setIsTrue(v); setErrors((old) => ({ ...old, true: undefined })); }, errors, check, draft, save, notFound, fillFrom }; // prettier-ignore
 }
 export type SeekerProfileState = ReturnType<typeof useSeekerProfile>;
 
@@ -365,8 +358,6 @@ const PARTS: { id: string; title: string; keys: (keyof Form)[] }[] = [
   { id: "looking", title: "Looking for", keys: ["roles_sought", "geographic_focus", "notice_period", "overlap_hours", "outreach_goal"] },
   { id: "more", title: "More", keys: ["industry", "target_verticals", "mission", "value_propositions"] },
 ];
-/** Setup confirms these two; "Looking for" is asked on What you want, the rest is in Settings. */
-const SETUP = new Set(["you", "work"]);
 /** Your sources cannot say these, so they are never "not found". */
 const YOURS = new Set<keyof Form>(["outreach_goal", "postal_address"]);
 const VOICE = { id: "voice", title: "How notes sound", keys: ["greeting", "style_examples"] as (keyof Form)[] };
@@ -385,7 +376,7 @@ const TEXT: Partial<Record<Text, TextOptions>> = {
   name: { max: 200, autoComplete: "name" },
   signature_title: { max: 200, placeholder: "e.g. Backend engineer who builds data pipelines" },
   years: { max: 2, numeric: true },
-  location: { max: 200, placeholder: "City, country" },
+  location: { max: 200, placeholder: "e.g. Lisbon, Portugal" },
   postal_address: { max: 500, wide: true, hint: "Country rules are on, and some countries' footers print it." },
   narrative: { max: 8000, rows: 4, wide: true },
   case_studies: { max: 6000, rows: 4, wide: true, hint: "One per line. Only what you can show." },
@@ -406,7 +397,7 @@ const TAG: Partial<Record<Tags, { max: number; placeholder?: string }>> = {
 /** As tall as its text, so nothing the person confirms is hidden inside a box. */
 const rowsFor = (text: string, least: number) => Math.max(least, text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 90)), 0));
 
-function Fields({ p, keys, chip }: { p: SeekerProfileState; keys: (keyof Form)[]; chip?: (key: keyof Form) => ReactNode }) {
+export function Fields({ p, keys, chip }: { p: SeekerProfileState; keys: (keyof Form)[]; chip?: (key: keyof Form) => ReactNode }) {
   return (
     <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
       {keys.map((key) => {
@@ -443,106 +434,18 @@ function Fields({ p, keys, chip }: { p: SeekerProfileState; keys: (keyof Form)[]
   );
 }
 
-/** "Everything here is true": it can be ticked once every part was on the screen. */
-function Confirm({ p, read, of }: { p: SeekerProfileState; read: number; of: number }) {
-  const all = read >= of;
+/** "Everything here is true". `about`: the line under it while nothing is wrong. */
+export function Confirm({ p, about }: { p: SeekerProfileState; about: string }) {
   return (
     <div className="min-w-0">
-      <label className={cx("flex w-fit items-center gap-2.5 pointer-coarse:min-h-11", all ? "cursor-pointer" : "text-muted")}>
-        <input type="checkbox" checked={p.isTrue} disabled={!all} aria-invalid={p.errors.true ? true : undefined} aria-describedby="true-about" onChange={(event) => p.setIsTrue(event.target.checked)} className="size-5 shrink-0 accent-[var(--primary)]" />
-        <span className={cx("text-body font-semibold", all ? "text-ink" : "text-ink-2")}>Everything here is true</span>
+      <label className="flex w-fit cursor-pointer items-center gap-2.5 pointer-coarse:min-h-11">
+        <input type="checkbox" checked={p.isTrue} aria-invalid={p.errors.true ? true : undefined} aria-describedby="true-about" onChange={(event) => p.setIsTrue(event.target.checked)} className="size-5 shrink-0 accent-[var(--primary)]" />
+        <span className="text-body font-semibold text-ink">Everything here is true</span>
       </label>
       <p id="true-about" className={cx("mt-0.5 pl-7.5 text-small", p.errors.true ? "font-medium text-error" : "text-muted")}>
-        {p.errors.true ?? (all ? `${read} of ${of} parts read` : `${read} of ${of} parts read. Read both to tick this.`)}
+        {p.errors.true ?? about}
       </p>
     </div>
-  );
-}
-
-/** The part that holds the first thing to correct, or -1. */
-const wrongPart = (p: SeekerProfileState, parts = p.parts) => parts.findIndex((part) => part.keys.some((key) => p.errors[key as keyof Errors]));
-
-/** Setup: the two parts one at a time, then the confirmation. */
-export function ProfileForm({ p, saveLabel, onSaved, footer, chip }: { p: SeekerProfileState; saveLabel: string; onSaved?: () => void; footer?: ReactNode; /** Beside a field's label: where its value came from. */ chip?: (key: ProfileKey) => ReactNode }) {
-  const parts = p.setupParts;
-  const [at, setAt] = useState(0);
-  const [shown, setShown] = useState<Set<number>>(new Set([0]));
-  const box = useRef<HTMLFormElement>(null);
-  const part = parts[at]!;
-  const last = at === parts.length - 1;
-  const open = (n: number) => {
-    setAt(n);
-    setShown((old) => new Set(old).add(n));
-    window.setTimeout(() => box.current?.querySelector<HTMLElement>("[data-part-title]")?.focus(), 0);
-  };
-  const wrong = wrongPart(p, parts);
-  useEffect(() => {
-    if (wrong < 0) return;
-    setAt(wrong);
-    window.setTimeout(() => box.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus(), 0);
-  }, [wrong]);
-  if (p.query.isError) return <Problem error={p.query.error} />;
-  if (p.query.isPending || !p.loaded) return <Skeleton rows={6} />;
-  if (p.waitingForDraft)
-    return (
-      <div className="card p-4" data-testid="draft-loading">
-        <p role="status" className="mb-3 text-small text-muted">
-          Loading your draft…
-        </p>
-        <Skeleton rows={5} />
-      </div>
-    );
-  return (
-    <form
-      ref={box}
-      noValidate
-      className="card"
-      // Enter in a box does not move to the next part or save: only the buttons do.
-      onKeyDown={(event) => {
-        if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type !== "checkbox") event.preventDefault();
-      }}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!last) open(at + 1);
-        else if (p.check(parts.flatMap((x) => x.keys))) p.save.mutate("setup", { onSuccess: onSaved });
-      }}
-    >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3">
-        <h2 data-part-title tabIndex={-1} className="text-heading font-semibold text-ink outline-none">
-          Check: {part.title}
-        </h2>
-        <ol aria-label="Parts of your profile" className="ml-auto flex gap-1">
-          {parts.map((x, n) => (
-            <li key={x.id}>
-              <button type="button" aria-current={n === at ? "step" : undefined} aria-label={x.title} title={x.title} onClick={() => open(n)} className={cx("flex size-7 items-center justify-center rounded-lg text-small font-semibold pointer-coarse:size-11", n === at ? "bg-primary-soft text-primary-on-soft" : "text-muted hover:bg-surface-2")}>
-                {shown.has(n) && n !== at ? <Check className="size-4 text-good" aria-hidden /> : n + 1}
-              </button>
-            </li>
-          ))}
-        </ol>
-        <span className="tnum text-small text-muted">
-          {at + 1} of {parts.length}
-        </span>
-      </div>
-      <div key={part.id} className="p-4">
-        <Fields p={p} keys={part.keys} chip={chip} />
-      </div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3">
-        {at > 0 ? (
-          <Button variant="secondary" onClick={() => open(at - 1)}>
-            Back
-          </Button>
-        ) : (
-          footer
-        )}
-        {last && <Confirm p={p} read={shown.size} of={parts.length} />}
-        <Button type="submit" busy={p.save.isPending} disabled={last && shown.size < parts.length} className="ml-auto">
-          {last ? saveLabel : `Looks right, next: ${parts[at + 1]!.title}`}
-        </Button>
-        <Problem error={p.save.error} className="basis-full" />
-        {last && <p className="basis-full text-small text-muted">Saving confirms both parts. Next you say what jobs you want. Your field, strengths and how your notes sound can be added later in Settings → Your profile.</p>}
-      </div>
-    </form>
   );
 }
 
@@ -586,7 +489,7 @@ export function ProfileParts({ p, onSaved }: { p: SeekerProfileState; onSaved: (
       onSubmit={(event) => {
         event.preventDefault();
         if (p.check())
-          p.save.mutate("all", {
+          p.save.mutate({}, {
             onSuccess: () => {
               setOpened(new Set());
               onSaved();
@@ -627,7 +530,7 @@ export function ProfileParts({ p, onSaved }: { p: SeekerProfileState; onSaved: (
       })}
       {saving && (
         <div className="card sticky bottom-0 z-10 flex flex-wrap items-center gap-3 px-4 py-3">
-          <Confirm p={p} read={p.parts.length} of={p.parts.length} />
+          <Confirm p={p} about="Saving confirms every part." />
           <Button type="submit" busy={p.save.isPending} className="ml-auto">
             Save my profile
           </Button>
@@ -675,8 +578,8 @@ function Voice({ p }: { p: SeekerProfileState }) {
   );
 }
 
-/** Drafting: the button for it, that it runs, or why it did not work. `ready` is whether two sources count. */
-export function DraftNote({ p, ready, onDraft }: { p: SeekerProfileState; ready: boolean; /** After a draft is started (setup: What we found opens). */ onDraft?: () => void }) {
+/** Drafting: the button for it, that it runs, or why it did not work. `ready` is whether the sources are enough. */
+export function DraftNote({ p, ready, onDraft }: { p: SeekerProfileState; ready: boolean; /** After a draft is started. */ onDraft?: () => void }) {
   const why = whyNot(p);
   const button = (label: string) => (
     <Button

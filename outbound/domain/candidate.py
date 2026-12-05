@@ -12,7 +12,7 @@ from outbound.domain.enums import CandidateSourceKind
 # GitHub's own rule for a username: 1 to 39 letters, digits or single hyphens, none at either end.
 _GITHUB_NAME = re.compile(r"^(?!-)(?!.*--)[A-Za-z0-9-]{1,39}(?<!-)$")
 _LINKEDIN_PATH = re.compile(r"^/in/([^/?#\s]{2,100})/?$")
-NEEDED = 2  # kinds a profile needs: of résumé, website, LinkedIn and GitHub
+NEEDED = 2  # kinds a profile needs without a résumé: of website, LinkedIn and GitHub
 
 # How many of each a person may keep. Other documents never count toward ``NEEDED``.
 LIMITS: dict[CandidateSourceKind, int] = {
@@ -36,6 +36,16 @@ def kinds_counted(sources: Iterable[CandidateSource]) -> int:
     Counted by kind: two GitHub accounts are one, and other documents are none. The one place
     this is worked out, for the setup list, the profile's confirmation and the draft."""
     return len({s.kind for s in sources if s.counted})
+
+
+def enough_sources(sources: Iterable[CandidateSource]) -> bool:
+    """Whether the sources are enough to draft and confirm a profile: a résumé alone, or at least
+    ``NEEDED`` of the four kinds. The one place this is decided."""
+    held = list(sources)
+    return (
+        any(s.kind is CandidateSourceKind.RESUME and s.counted for s in held)
+        or kinds_counted(held) >= NEEDED
+    )
 
 
 def limit_sentence(kind: CandidateSourceKind) -> str:

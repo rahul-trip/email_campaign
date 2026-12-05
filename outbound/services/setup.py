@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from outbound.db.uow import UnitOfWorkFactory
-from outbound.domain.candidate import NEEDED
+from outbound.domain.candidate import enough_sources
 from outbound.domain.enums import CampaignStatus, MailboxStatus, PolicyRule, WorkspaceKind
 from outbound.domain.policies import CountryRules
 from outbound.domain.sender import sender_for
@@ -112,9 +112,9 @@ class SetupService:
         if seeker:  # a job seeker's list: no legal, country-rule or DNS items
             given = counted_sources(sources)
             return SetupReport([
-                _item("sources", "Tell us about you", given >= NEEDED,
+                _item("sources", "Tell us about you", enough_sources(sources),
                       f"{given} of résumé, website, LinkedIn and GitHub added.",
-                      "Add at least two of résumé, website, LinkedIn and GitHub.",
+                      "Add your résumé (or two of website, LinkedIn and GitHub).",
                       "settings:profile"),
                 _item("profile", "Your profile confirmed", bool(profile.get("reviewed_at")),
                       "Confirmed.",

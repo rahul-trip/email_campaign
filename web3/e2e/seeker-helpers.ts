@@ -93,11 +93,66 @@ export function resumePdf(lines: string[], links: string[]): Buffer {
   return Buffer.from(out);
 }
 
-/** On What we found, with nothing chosen: "Fill my profile" opens Your profile with the values. */
-export async function fillFromFound(page: Page) {
-  await expect(page.getByRole("heading", { name: "What we found", level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: "Fill my profile" }).click();
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+/**
+ * A résumé as the fake model reads it: a line "Key: value" is that fact, quoted as the line. It says
+ * nothing of where the person lives, their notice period or overlap hours: those are asked.
+ */
+export const RESUME = ["Name: Jo Sample", "Headline: Data Engineer", "Years: 7", "Skills: Python, SQL", "Roles: Data Engineer, Platform Engineer", "Achievement: Cut a nightly job from five hours to forty minutes", "Size: startup", "Kind: Developer tools companies", "Avoid: Gambling"];
+
+/** Upload a résumé through the API: by itself it is enough to draft from. */
+export async function uploadResume(page: Page, seeker: Seeker, lines = RESUME) {
+  const sent = await page.request.post("/api/candidate/sources/resume/upload", { multipart: { file: { name: "resume.pdf", mimeType: "application/pdf", buffer: resumePdf(lines, []) } }, headers: seeker.headers });
+  expect(sent.ok(), await sent.text()).toBeTruthy();
+}
+
+/** A new job seeker whose résumé is uploaded and read (drafted on the server): What we suggest has something to show. */
+export async function withSuggestions(page: Page, stem: string, lines = RESUME) {
+  const seeker = await seekerWorkspace(page, stem);
+  await uploadResume(page, seeker, lines);
+  expect((await page.request.post("/api/setup/profile-draft", { headers: seeker.headers })).ok()).toBeTruthy();
+  return seeker;
+}
+
+/** A card on Your résumé (the résumé, or one of the others under "Add more sources"), by its heading. */
+export const sourceCard = (page: Page, title: RegExp | string) => page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title, exact: typeof title === "string" }) });
+
+/** The step list beside setup (or behind the header's chip on a small screen), and one of its steps. */
+export const setupSteps = (page: Page) => page.getByRole("navigation", { name: "Setup steps" }).locator("visible=true").first();
+export const stepButton = (page: Page, name: RegExp) => setupSteps(page).getByRole("button", { name });
+
+/** One field's row on What we suggest. */
+export const suggestRow = (page: Page, key: string) => page.locator(`[data-field="${key}"]`);
+
+/** Controls in `main` smaller than 44 by 44 (a pill drawn over a checkbox counts by its label). */
+export const SMALL_CONTROLS = (main: Element) => {
+  const controls = main.querySelectorAll<HTMLElement>("button, a[href], input:not([type=hidden]):not([type=file]), select, textarea, summary, [role=option]");
+  return [...controls]
+    .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest(".sr-only"))
+    .map((el) => {
+      const target = el.matches("input[type=checkbox], input[type=radio]") ? (el.closest("label") ?? el) : el;
+      const box = target.getBoundingClientRect();
+      const name = el.getAttribute("aria-label") || el.getAttribute("placeholder") || target.textContent?.trim().slice(0, 40) || el.tagName;
+      return { name, width: Math.round(box.width), height: Math.round(box.height) };
+    })
+    .filter((c) => c.width < 44 || c.height < 44);
+};
+
+/** How far the page scrolls sideways (0 when it does not). */
+export const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** On What we suggest: add everything and go on to Check and confirm. */
+export async function addEverything(page: Page) {
+  await expect(page.getByRole("heading", { name: "Here's what we suggest", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Add everything" }).click();
+  await page.getByRole("button", { name: "Next: check and confirm" }).click();
+  await expect(page.getByRole("heading", { name: "Check and confirm", level: 1 })).toBeVisible();
+}
+
+/** On Check and confirm: tick and save (profile and job search), ending on the mailbox step. */
+export async function saveAll(page: Page) {
+  await page.getByRole("checkbox", { name: "Everything here is true" }).check();
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByRole("heading", { name: "Connect your mailbox", level: 1 })).toBeVisible({ timeout: 30_000 });
 }
 
 /** Every visible text on the page: its size, and its contrast with the colour really behind it (WCAG). */

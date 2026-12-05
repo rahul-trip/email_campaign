@@ -22,12 +22,14 @@ from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
 from outbound.domain.candidate import cut_clean, sources_signature, split_line
+from outbound.domain.company_size import SizeClass
 from outbound.domain.domains import registrable_domain
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind, EntityType, WorkspaceKind
 from outbound.domain.errors import InvalidInput
 from outbound.domain.findings import Origin, build_findings, label_of
 from outbound.domain.sender_claims import remove_claims
+from outbound.domain.suggestions import build_suggestions
 from outbound.logging import get_logger
 from outbound.prompts.seeker import SEEKER_CAMPAIGN_SYSTEM_PROMPT, seeker_campaign_user_prompt
 from outbound.prompts.setup import (
@@ -266,13 +268,7 @@ class SetupDrafts:
             raise InvalidInput("This is only for a job-seeker workspace.")
         usable = [s for s in sources if s.usable]
         material = [(_source_label(s), s.text or _github_text(s.facts)) for s in usable]
-        origins = [
-            Origin(
-                n, s.kind.value, label_of(s.kind.value, s.url, s.filename, s.facts), text,
-                s.url, s.facts,
-            )
-            for n, (s, (_, text)) in enumerate(zip(usable, material, strict=True), 1)
-        ]  # fmt: skip
+        origins = _origins(usable, [text for _, text in material])
         if not any(s.counted for s in usable):  # a document alone is not a source to start from
             raise InvalidInput(
                 "Add your résumé, website or GitHub first: there is nothing to read yet."
@@ -353,6 +349,35 @@ class SetupDrafts:
             )
         return None
 
+    def suggestions(self) -> dict[str, Any] | None:
+        """Every onboarding field with what to suggest for it (``domain.suggestions``), from the
+        kept draft, the sources it read and what is saved now; None when there is no kept draft
+        with findings. Saves nothing and fills nothing in. No model is asked."""
+        stored = self.latest_seeker_draft()
+        if stored is None or stored.findings is None:
+            return None
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+            usable = [s for s in uow.candidate_sources.all() if s.usable]
+            campaign = uow.campaigns.active()
+        profile = dict(workspace.sender_profile) if workspace else {}
+        brief = (campaign.icp_brief if campaign else None) or {}
+        written = campaign is not None and bool(campaign.icp_description)  # not the blank default
+        saved = {
+            "target_titles": list(campaign.target_titles) if campaign and written else [],
+            "icp_description": campaign.icp_description if campaign else "",
+            "size_classes": brief.get("size_classes") or [],
+        }
+        origins = _origins(usable, [s.text or _github_text(s.facts) for s in usable])
+        return {
+            "sources": stored.findings["sources"],
+            "sections": build_suggestions(
+                stored.findings, stored.fields, origins, profile, saved, year=utcnow().year
+            ),
+            "drafted_at": stored.drafted_at,
+            "sources_signature": stored.sources_signature,
+        }
+
     def fill_from_findings(
         self, choices: dict[str, Any], include: dict[str, bool]
     ) -> dict[str, Any] | None:
@@ -365,7 +390,7 @@ class SetupDrafts:
             return None
         out = dict(stored.fields)
         for key, body in stored.findings["fields"].items():
-            if key.startswith("github:"):
+            if ":" in key:  # github:<login> and search:<fact> are not profile fields
                 continue
             if include.get(key) is False or body["status"] == "missing":
                 out.pop(key, None)
@@ -425,11 +450,28 @@ class SetupDrafts:
         )
 
 
+def _origins(usable: list[CandidateSource], texts: list[str]) -> list[Origin]:
+    """The sources as the model saw them: numbered from 1, each with its text."""
+    return [
+        Origin(
+            n,
+            s.kind.value,
+            label_of(s.kind.value, s.url, s.filename, s.facts),
+            text,
+            s.url,
+            s.facts,
+        )
+        for n, (s, text) in enumerate(zip(usable, texts, strict=True), 1)
+    ]
+
+
 def _accept(key: str, value: Any, origin: Origin) -> bool:
     """The same guards as ``_without_guesses``, for one candidate and the source it quotes."""
     if key == "location":
         parts = [p.strip().lower() for p in str(value).split(",") if p.strip()]
         return any(p in origin.text.lower() for p in parts)
+    if key == "company_sizes":
+        return str(value).casefold() in {c.value for c in SizeClass}
     if key == "case_studies":
         return bool(
             remove_claims(str(value), {"location": ""}, sources=origin.text, third_person=True)

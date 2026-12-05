@@ -1,12 +1,13 @@
 /**
  * Today for a job seeker: one row that says what is ready or running with its one button, the best
- * notes to read, and one quiet line. Everything else is under More, closed. Until About you, Your
- * profile and What you want are done the row is the setup's steps instead; the mailbox, which can
- * come later, is one quiet line of its own.
+ * notes to read, and one quiet line. Everything else is under More, closed. Until the résumé is
+ * read and the profile and job search are confirmed the row is the setup's steps instead; the
+ * mailbox, which can come later, is one quiet line of its own. The first search starts from here.
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { useCounts } from "../app/Shell";
 import { isViewing, useCurrent, useIsAdmin } from "../app/session";
@@ -19,6 +20,8 @@ import { Guide, Steps } from "../ui/Guide";
 import { LeadIcon } from "../ui/lead";
 import { SectionGroup } from "../ui/sections";
 import { FitRing } from "../ui/viz";
+import { useFirstSearch } from "./onboarding/FirstLeads";
+import { FirstCompanies } from "./onboarding/seeker/FirstCompanies";
 import { ActiveCampaign, Activity, BehindTheScenes, HotLeads, NeedsYou, PlansDue, Sources } from "./Today";
 
 const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -71,10 +74,20 @@ function SkippedNote({ step, missing, link }: { step: number; missing: string | 
 }
 
 const SKIPPED: Record<number, [string, string]> = {
-  2: ["your profile is drafted from them, so nothing else can start.", "Add your sources"],
-  3: ["no note is written until it is, even with later steps ticked.", "Confirm your profile"],
-  4: ["no search runs until it is.", "Say what you want"],
+  2: ["everything is suggested from it, so nothing else can start.", "Add your résumé"],
+  3: ["no note is written until your profile is confirmed.", "See what we suggest"],
+  4: ["no search runs and no note is written until it is.", "Check and confirm"],
 };
+
+/** Setup is through and no company was looked for yet: the first search, one press away. */
+function FirstSearch() {
+  const f = useFirstSearch({ showLast: true });
+  return (
+    <section aria-label="Find your first companies" data-testid="first-companies" className="mb-4">
+      <FirstCompanies f={f} quiet={f.added > 0 || Boolean(f.live)} />
+    </section>
+  );
+}
 
 /** A note as one link: whose it is, how well the company fits, and how it starts. */
 function NoteCard({ item }: { item: Schemas["ReviewItemOut"] }) {
@@ -108,10 +121,14 @@ export function SeekerTodayPage() {
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const admin = useIsAdmin();
   const progress = setup.data && seekerProgress(setup.data.items);
-  // About you, Your profile and What you want: with these done, what is ready leads the page.
+  // The résumé, the profile and the job search: with these done, what is ready leads the page.
   const unfinished = progress && ![2, 3, 4].every(progress.done);
   // What is ready is asked for only once setup is through: before that there is nothing to show.
   const ready = Boolean(progress) && !unfinished;
+  // No company yet: the first search leads. It stays for this visit once shown, so what it found (or a company just added) does not vanish.
+  const firstDue = ready && admin && !viewing && setup.data?.items.find((i) => i.key === "leads")?.status !== "ok";
+  const [first, setFirst] = useState(false);
+  if (firstDue && !first) setFirst(true);
   const daily = useQuery({ queryKey: ["daily", 14], queryFn: () => ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })), refetchInterval: 60000, enabled: ready });
   const notes = useQuery({ queryKey: ["review", "top"], queryFn: () => ok(client.GET("/api/review", { params: { query: { limit: 10, best: true, slim: true } } })), refetchInterval: 30000, enabled: ready });
   const messages = useQuery({ queryKey: ["linkedin", "drafted", "hot", 10], queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", hot: true, limit: 10 } } })), refetchInterval: 30000, enabled: ready });
@@ -154,6 +171,7 @@ export function SeekerTodayPage() {
           <Now searching={auto.data?.reason === "run_in_progress"} />
         )}
       </div>
+      {(firstDue || first) && <FirstSearch />}
       {!unfinished && mailbox && <MailboxLine item={mailbox} viewing={viewing} />}
       {review > 0 && notes.isPending && <Skeleton shape="cards" rows={3} />}
       {top.length > 0 && (

@@ -116,8 +116,8 @@ export const SEEKER_MESSAGES: Record<Stage, Moment> = {
     body: (p) =>
       p.setup_done < p.setup_total
         ? [
-            "Your workspace is ready. The best start is to add two of these: your résumé, website, LinkedIn or GitHub. Then check your profile and set what you want under *Job search*.",
-            "Which two would be easiest for you to add?",
+            "Your workspace is ready. The best start is your résumé: we suggest your profile and job search from it, and you add what is right with a tap.",
+            "Is your résumé to hand? Uploading it is the one thing setup asks.",
           ]
         : [
             `Your workspace is ready and your setup is done${p.leads > 0 ? `, with ${count(p.leads, "company", "companies")} picked so far` : ""}.`,
