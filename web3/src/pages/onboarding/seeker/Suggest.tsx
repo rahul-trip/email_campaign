@@ -2,7 +2,7 @@
  * What we suggest: everything a job seeker's setup asks, read from their résumé (and any other
  * source) and offered as suggestions. Nothing is filled in for the person: each value is added
  * with one tap, a section with "Add all", the whole screen with "Add everything". A field nothing
- * could say is a question with one-tap answers; typing is behind "Other". Nothing here is saved:
+ * could say is a question with one-tap answers; typing is behind a "+" at the end of its row. Nothing here is saved:
  * Next puts what was added into the open fields of Check and confirm. What was added is kept in
  * this browser per draft, so a reload or Back loses none.
  */
@@ -268,8 +268,8 @@ function Origin({ about, items, many, testid }: { about: string; items: Item[]; 
   );
 }
 
-/** A value to add with one tap, or to take away again; `note`: a short line under it (why a role is suggested). */
-function Pick({ on, label, name, long, note, onClick, children }: { on: boolean; label: string; /** Said in full where the label is short ("2 hours"). */ name?: string; long?: boolean; note?: string; onClick: () => void; children?: ReactNode }) {
+/** A value to add with one tap, or to take away again. */
+function Pick({ on, label, name, long, onClick, children }: { on: boolean; label: string; /** Said in full where the label is short ("2 hours"). */ name?: string; long?: boolean; onClick: () => void; children?: ReactNode }) {
   return (
     <button
       type="button"
@@ -285,10 +285,61 @@ function Pick({ on, label, name, long, note, onClick, children }: { on: boolean;
       {on ? <Check className="mt-1 size-3.5 shrink-0 pointer-coarse:mt-0" aria-hidden /> : <Plus className="mt-1 size-3.5 shrink-0 text-primary pointer-coarse:mt-0" aria-hidden />}
       <span className="min-w-0 [overflow-wrap:anywhere]">
         {label}
-        {note && <span className={cx("block text-small font-normal", on ? "text-primary-on-soft" : "text-ink-2")}>{note}</span>}
         {children}
       </span>
     </button>
+  );
+}
+
+/** A role, grouped by how it was found: the current role, others the résumé names (or with no known reason), the same line of work, related. */
+type RoleGroup = "current" | "same" | "related" | "resume";
+const ROLE_GROUPS: { key: RoleGroup; label: string }[] = [
+  { key: "current", label: "Your current role" },
+  { key: "resume", label: "From your résumé" },
+  { key: "same", label: "Same line of work" },
+  { key: "related", label: "Related" },
+];
+const RELATED = "Related to your current role:";
+const roleGroup = (reason: string): RoleGroup =>
+  reason.startsWith("Your current role") ? "current" : reason.startsWith("Same line of work") ? "same" : reason.startsWith("Related") ? "related" : "resume";
+
+/** A related role: why it is related shows on hover or focus, and is said in its name. */
+function RelatedPick({ on, label, why, onClick }: { on: boolean; label: string; why: string; onClick: () => void }) {
+  if (!why) return <Pick on={on} label={label} onClick={onClick} />;
+  return (
+    <span className="group/tip relative inline-flex max-w-full">
+      <Pick on={on} label={label} name={`${label}, related: ${why}`} onClick={onClick} />
+      <span aria-hidden className="pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 hidden w-max max-w-64 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-small text-ink-2 shadow-3 group-focus-within/tip:block group-hover/tip:block">
+        {why}
+      </span>
+    </span>
+  );
+}
+
+/** "Roles you want": the suggestions under small headings, side by side under each; `tail` ends the last row. */
+function RoleRows({ field, sg, tail }: { field: Field; sg: SuggestState; tail: ReactNode }) {
+  const groups = ROLE_GROUPS.map((g) => ({ ...g, items: field.items.filter((i) => roleGroup(i.reason) === g.key) })).filter((g) => g.items.length);
+  if (!groups.length) return <div className="flex flex-wrap gap-2">{tail}</div>;
+  return (
+    <div className="space-y-2.5">
+      {groups.map((g, n) => (
+        <div key={g.key} role="group" aria-labelledby={`${field.key}-${g.key}`} data-group={g.key} className="space-y-1">
+          <h4 id={`${field.key}-${g.key}`} className="text-small text-muted">
+            {g.label}
+          </h4>
+          <div className="flex flex-wrap gap-2">
+            {g.items.map((item) =>
+              g.key === "related" ? (
+                <RelatedPick key={item.value} on={sg.has(field, item.value)} label={item.label} why={item.reason.startsWith(RELATED) ? item.reason.slice(RELATED.length).trim() : item.reason} onClick={() => sg.toggle(field, item.value)} />
+              ) : (
+                <Pick key={item.value} on={sg.has(field, item.value)} label={item.label} onClick={() => sg.toggle(field, item.value)} />
+              ),
+            )}
+            {n === groups.length - 1 && tail}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -331,7 +382,10 @@ function Achievement({ field, item, sg }: { field: Field; item: Item; sg: Sugges
   );
 }
 
-/** Typing, the last resort: closed until asked for. */
+/** "Where you live" as said mid-sentence; a name that starts in capitals ("LinkedIn") stays. */
+const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0]!.toLowerCase() + s.slice(1) : s);
+
+/** Typing, the last resort: closed until asked for, behind "+" (or "Type it" where typing is all there is). */
 function Other({ field, sg }: { field: Field; sg: SuggestState }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -346,9 +400,20 @@ function Other({ field, sg }: { field: Field; sg: SuggestState }) {
     setOpen(false);
   };
   if (!open)
-    return (
+    return field.items.length || field.quick.length ? (
+      <button
+        type="button"
+        aria-expanded={false}
+        aria-label={`Add your own ${lowerFirst(field.label)}`}
+        title={`Add your own ${lowerFirst(field.label)}`}
+        onClick={() => setOpen(true)}
+        className="press inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-dashed border-line-strong text-primary transition-colors hover:border-primary hover:bg-surface-2 pointer-coarse:size-11"
+      >
+        <Plus className="size-4" aria-hidden />
+      </button>
+    ) : (
       <button type="button" aria-expanded={false} aria-label={`Type your own: ${field.label}`} onClick={() => setOpen(true)} className={LINK}>
-        {field.items.length || field.quick.length ? "Other" : "Type it"}
+        Type it
       </button>
     );
   return (
@@ -452,7 +517,7 @@ function Row({ field, sg, half, asked }: { field: Field; sg: SuggestState; half:
   const anyOn = field.multi ? list(now).includes(ANY) : now === ANY;
   // Words in a row share one chip for their sources; a sentence has its own beside it.
   const shared = !field.long && field.multi ? field.items.flatMap((i) => i.refs.map((r) => ({ ...r, value: i.label }))) : [];
-  // Roles say why each is suggested inside the chip; other lists in one line under them.
+  // Roles are grouped by why each is suggested; other lists say why in one line under them.
   const noted = field.key === "roles_sought";
   const reasons = noted ? [] : [...new Set(field.items.map((i) => i.reason).filter(Boolean))];
   const inline = field.long || !field.multi;
@@ -460,6 +525,37 @@ function Row({ field, sg, half, asked }: { field: Field; sg: SuggestState; half:
   // Only typing is left: "Type it" sits beside the label instead of on a line of its own.
   const typeOnly = bare(field) && !own.length;
   const tag = state === "ask" && (asked ? field.required && "Needed" : field.required ? "Needed" : "Not in your sources");
+  // What follows the suggestions: own values, quick answers, "More", and "+" to type one's own.
+  const tail = (
+    <>
+      {!rows && own.map((v) => <Pick key={v} on label={labelOf(v)} long={field.long} onClick={() => sg.toggle(field, v)} />)}
+      {restShown.map((o) => (
+        <Pick key={o.value} on={false} label={o.label} onClick={() => sg.toggle(field, o.value)} />
+      ))}
+      {pairs && <PairAnswer field={field} sg={sg} pairs={pairs} />}
+      {groups.map((group) =>
+        group ? (
+          <span key={group} role="group" aria-label={group} className="flex basis-full flex-wrap items-center gap-2">
+            <span className="w-16 text-small text-muted">{group}</span>
+            {quick
+              .filter((q) => q.group === group)
+              .map((q) => (
+                <Pick key={q.value} on={false} name={q.label} label={q.label.replace(` with ${group}`, "")} onClick={() => sg.toggle(field, q.value)} />
+              ))}
+          </span>
+        ) : (
+          quick.filter((q) => !q.group).map((q) => <Pick key={q.value} on={false} label={q.label} onClick={() => sg.toggle(field, q.value)} />)
+        ),
+      )}
+      {any && (state === "ask" || anyOn) && <Pick on={anyOn} label={any} onClick={() => sg.toggle(field, ANY)} />}
+      {rest.length > restShown.length && (
+        <button type="button" aria-expanded={false} onClick={() => setMore(true)} className={LINK}>
+          More {field.key === "regions" ? "places" : "choices"}
+        </button>
+      )}
+      {!field.choice && <Other field={field} sg={sg} />}
+    </>
+  );
   return (
     <li data-field={field.key} data-state={state} className={cx("min-w-0 space-y-1.5", !half && "sm:col-span-2")}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -480,49 +576,29 @@ function Row({ field, sg, half, asked }: { field: Field; sg: SuggestState; half:
           ))}
         </ul>
       )}
-      {!typeOnly && (
-        <div role="group" aria-label={field.label} className={cx("flex flex-wrap gap-2", inline && "items-start")}>
-          {!rows &&
-            field.items.map((item) =>
-              inline ? (
-                <span key={item.value} className={cx("flex min-w-0 max-w-full flex-wrap items-start gap-x-2 gap-y-1", field.long && "basis-full")}>
-                  <Pick on={sg.has(field, item.value)} label={item.label} long={field.long} onClick={() => sg.toggle(field, item.value)}>
-                    {state === "pick" && item.refs[0] && <span className="block font-mono text-small font-normal text-muted">“{item.refs[0].quote}”</span>}
-                  </Pick>
-                  {(item.refs.length > 0 || item.reason) && <Origin about={`“${item.label}”`} items={[item]} many={false} />}
-                </span>
-              ) : (
-                <Pick key={item.value} on={sg.has(field, item.value)} label={item.label} note={noted ? item.reason : undefined} onClick={() => sg.toggle(field, item.value)} />
-              ),
-            )}
-          {!rows && own.map((v) => <Pick key={v} on label={labelOf(v)} long={field.long} onClick={() => sg.toggle(field, v)} />)}
-          {restShown.map((o) => (
-            <Pick key={o.value} on={false} label={o.label} onClick={() => sg.toggle(field, o.value)} />
-          ))}
-          {pairs && <PairAnswer field={field} sg={sg} pairs={pairs} />}
-          {groups.map((group) =>
-            group ? (
-              <span key={group} role="group" aria-label={group} className="flex basis-full flex-wrap items-center gap-2">
-                <span className="w-16 text-small text-muted">{group}</span>
-                {quick
-                  .filter((q) => q.group === group)
-                  .map((q) => (
-                    <Pick key={q.value} on={false} name={q.label} label={q.label.replace(` with ${group}`, "")} onClick={() => sg.toggle(field, q.value)} />
-                  ))}
-              </span>
-            ) : (
-              quick.filter((q) => !q.group).map((q) => <Pick key={q.value} on={false} label={q.label} onClick={() => sg.toggle(field, q.value)} />)
-            ),
-          )}
-          {any && (state === "ask" || anyOn) && <Pick on={anyOn} label={any} onClick={() => sg.toggle(field, ANY)} />}
-          {rest.length > restShown.length && (
-            <button type="button" aria-expanded={false} onClick={() => setMore(true)} className={LINK}>
-              More {field.key === "regions" ? "places" : "choices"}
-            </button>
-          )}
-          {!field.choice && <Other field={field} sg={sg} />}
-        </div>
-      )}
+      {!typeOnly &&
+        (noted ? (
+          <div role="group" aria-label={field.label}>
+            <RoleRows field={field} sg={sg} tail={tail} />
+          </div>
+        ) : (
+          <div role="group" aria-label={field.label} className={cx("flex flex-wrap gap-2", inline && "items-start")}>
+            {!rows &&
+              field.items.map((item) =>
+                inline ? (
+                  <span key={item.value} className={cx("flex min-w-0 max-w-full flex-wrap items-start gap-x-2 gap-y-1", field.long && "basis-full")}>
+                    <Pick on={sg.has(field, item.value)} label={item.label} long={field.long} onClick={() => sg.toggle(field, item.value)}>
+                      {state === "pick" && item.refs[0] && <span className="block font-mono text-small font-normal text-muted">“{item.refs[0].quote}”</span>}
+                    </Pick>
+                    {(item.refs.length > 0 || item.reason) && <Origin about={`“${item.label}”`} items={[item]} many={false} />}
+                  </span>
+                ) : (
+                  <Pick key={item.value} on={sg.has(field, item.value)} label={item.label} onClick={() => sg.toggle(field, item.value)} />
+                ),
+              )}
+            {tail}
+          </div>
+        ))}
       {!inline && reasons.length > 0 && <p className="text-small text-muted">{reasons.join(". ")}.</p>}
     </li>
   );
