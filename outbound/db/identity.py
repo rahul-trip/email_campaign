@@ -274,6 +274,21 @@ class AuthTokenRepository:
         )
         return [snapshot(row, AuthToken) for row in self._session.scalars(stmt)]
 
+    def open_invites_for(self, email: str, now: datetime) -> list[AuthToken]:
+        """Invitations to this address, to any workspace or the platform, still usable."""
+        stmt = (
+            select(AuthTokenRow)
+            .where(
+                AuthTokenRow.purpose == AuthTokenPurpose.INVITE,
+                AuthTokenRow.email == normalise_email(email),
+                AuthTokenRow.used_at.is_(None),
+                AuthTokenRow.revoked_at.is_(None),
+                AuthTokenRow.expires_at > now,
+            )
+            .order_by(AuthTokenRow.created_at)
+        )
+        return [snapshot(row, AuthToken) for row in self._session.scalars(stmt)]
+
     def pending_platform_invites(self, now: datetime) -> list[AuthToken]:
         """Open invitations from platform staff: to the platform, not to one workspace."""
         stmt = (
@@ -344,6 +359,21 @@ class SessionRepository:
             update(SessionRow)
             .where(SessionRow.id == session_id, SessionRow.revoked_at.is_(None))
             .values(revoked_at=utcnow())
+        )
+
+    def live_count(self, user_id: str, now: datetime) -> int:
+        """This person's sessions that still work (signed-in browsers)."""
+        return int(
+            self._session.scalar(
+                select(func.count())
+                .select_from(SessionRow)
+                .where(
+                    SessionRow.user_id == user_id,
+                    SessionRow.revoked_at.is_(None),
+                    SessionRow.expires_at > now,
+                )
+            )
+            or 0
         )
 
     def revoke_for_user(self, user_id: str, *, keep: str | None = None) -> int:

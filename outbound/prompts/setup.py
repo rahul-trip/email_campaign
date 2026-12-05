@@ -71,6 +71,12 @@ under their name. So:
   disagree (two different titles, say) list both. Never quote text that is not in the source.
   Under "signature_title" list the headline you wrote first, with the quote that best shows it,
   and then every job title a source gives (their employer's title for them), each with its quote.
+- Three more candidate lists help to search for jobs, each value with its quote: "company_sizes"
+  (the size of an employer the person has worked for, only when a source shows it, as one of
+  "startup", "scaleup" or "large": a stage, a headcount or a well-known listed group), "kind"
+  (a kind of company the person says they want, in a few words) and "avoid" (what they say they
+  want to stay away from). Leave a list empty when no source says it; never infer them from a
+  name, a school or a city.
 
 Return one JSON object and nothing else:
 {{"company_name": "<their full name>",
@@ -93,7 +99,8 @@ work, like 'architecture reviews and advisory' or 'consulting'>"],
 "years": null, "notice_period": "", "overlap_hours": "",
 "candidates": {{"signature_name": [{{"value": "<name>", "source": 1, "quote": "<verbatim>"}}],
 "signature_title": [], "location": [], "years": [], "technologies": [], "roles_sought": [],
-"case_studies": [], "geographic_focus": [], "notice_period": [], "overlap_hours": []}}}}
+"case_studies": [], "geographic_focus": [], "notice_period": [], "overlap_hours": [],
+"company_sizes": [], "kind": [], "avoid": []}}}}
 (one entry per value, one per item for the lists; an empty list when no source says it)"""
 
 CAMPAIGN_SYSTEM_PROMPT = f"""\

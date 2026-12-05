@@ -993,6 +993,10 @@ class DiscoveryCandidateRow(Mutable, Base):
     )
     reason: Mapped[str] = mapped_column(Text, default="")
     company_id: Mapped[str | None] = mapped_column(String(36))
+    # Open roles a source confirmed at the company (migration 0052), lead or not.
+    roles: Mapped[list[dict[str, Any]]] = mapped_column(
+        Json, default=list, server_default=text("'[]'")
+    )
 
 
 class LinkedInMessageRow(Mutable, Base):

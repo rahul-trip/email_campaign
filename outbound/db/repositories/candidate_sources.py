@@ -60,6 +60,11 @@ class CandidateSourceRepository(ScopedRepository):
         rows = self._rows(kind)
         return _source(rows[0]) if rows else None
 
+    def resume_text(self) -> str | None:
+        """The text read from the person's résumé, or None (no résumé, or nothing readable)."""
+        source = self.get(CandidateSourceKind.RESUME)
+        return source.text if source and source.text else None
+
     def by_id(self, source_id: str) -> CandidateSource | None:
         """A source of this workspace; another workspace's is None, as if it did not exist."""
         row = self._row_by_id(source_id)

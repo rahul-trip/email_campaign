@@ -408,6 +408,22 @@ class CompanyRepository(ScopedRepository):
 
     def count_buckets(self) -> dict[Bucket, int]:
         """How many leads are in each bucket (``domain.outcomes``)."""
+        counts = dict.fromkeys(Bucket, 0)
+        for bucket in self.buckets().values():
+            counts[bucket] += 1
+        return counts
+
+    def without_a_person(self) -> set[str]:
+        """Leads that failed, on their latest try, because nobody (or no address) was found."""
+        stmt = select(CompanyRow.id).where(
+            CompanyRow.workspace_id == self._workspace_id,
+            CompanyRow.status == CompanyStatus.FAILED,
+            CompanyRow.failure_kind.in_([FailureKind.NO_PERSON, FailureKind.NO_EMAIL]),
+        )
+        return set(self._session.scalars(stmt))
+
+    def buckets(self) -> dict[str, Bucket]:
+        """Each lead's bucket (``domain.outcomes``), by company id."""
         stmt = select(
             CompanyRow.id,
             CompanyRow.status,
@@ -417,10 +433,9 @@ class CompanyRepository(ScopedRepository):
             CompanyRow.fit_score,
             CompanyRow.credit_wait_step,
         ).where(CompanyRow.workspace_id == self._workspace_id)
-        counts = dict.fromkeys(Bucket, 0)
         reachable = self.with_linkedin_messages(None)
-        for company_id, status, hold, kind, attempts, fit, parked in self._session.execute(stmt):
-            bucket = bucket_of(
+        return {
+            company_id: bucket_of(
                 status,
                 hold_reason=hold,
                 failure_kind=kind,
@@ -429,8 +444,8 @@ class CompanyRepository(ScopedRepository):
                 waiting_for_credit=parked is not None,
                 has_linkedin=company_id in reachable,
             )
-            counts[bucket] += 1
-        return counts
+            for company_id, status, hold, kind, attempts, fit, parked in self._session.execute(stmt)
+        }
 
     def with_linkedin_messages(self, company_ids: Collection[str] | None) -> set[str]:
         """Which of these leads (all of them for ``None``) have a LinkedIn message written or

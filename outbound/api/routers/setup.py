@@ -20,6 +20,7 @@ from outbound.api.schemas import (
     SetupItemOut,
     SetupOut,
     StoredProfileDraftOut,
+    SuggestionsOut,
 )
 from outbound.domain.findings import FIELDS
 from outbound.domain.permissions import Permission as P
@@ -126,6 +127,24 @@ def findings(svc: Annotated[Services, Depends(services)]) -> FindingsOut | Respo
         drafted_at=found.drafted_at,
         sources_signature=found.sources_signature,
     )
+
+
+@router.get(
+    "/suggestions",
+    response_model=SuggestionsOut,
+    responses={204: {"description": "No recent draft to suggest from."}},
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def suggestions(svc: Annotated[Services, Depends(services)]) -> SuggestionsOut | Response:
+    """Every onboarding field with what to suggest for it (sections you, work, search): values
+    read from the sources with a verified quote, values worked out with a reason, and for what
+    nothing can say, ``missing`` with one-tap ``quick_answers``. Nothing is filled in or saved.
+    204 when there is no recent draft; 404 for a seller."""
+    _seeker_only(svc)
+    found = svc.drafts.suggestions()
+    if found is None:
+        return Response(status_code=204)
+    return SuggestionsOut(**found)
 
 
 @router.post(

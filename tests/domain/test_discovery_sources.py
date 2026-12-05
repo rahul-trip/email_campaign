@@ -11,6 +11,7 @@ from outbound.domain.discovery import (
     EXA,
     HIRING_BOARDS,
     HN_HIRING,
+    ROLE_SEARCH,
     SEEKER_SOURCES,
     SOURCE_ORDER,
     TECHEU,
@@ -242,13 +243,14 @@ def test_without_keywords_the_telling_words_of_segments_and_summary_are_searched
 
 def test_a_job_seeker_is_offered_the_hiring_sources_after_the_yc_directory() -> None:
     plan = plan_sources(STARTUPS, available=SOURCE_ORDER, kind=WorkspaceKind.JOB_SEEKER)
-    assert plan == [YC, HN_HIRING, HIRING_BOARDS, TECHEU, EXA, ARTICLES]  # no UK register
+    # role-first discovery first; no UK register
+    assert plan == [ROLE_SEARCH, YC, HN_HIRING, HIRING_BOARDS, TECHEU, EXA, ARTICLES]
 
 
 def test_a_job_seeker_gets_them_for_any_company_type() -> None:
     established = Brief.from_json({"company_type": "enterprise", "regions": ["India"]})
     plan = plan_sources(established, available=SOURCE_ORDER, kind=WorkspaceKind.JOB_SEEKER)
-    assert plan == [HN_HIRING, HIRING_BOARDS, EXA, ARTICLES]
+    assert plan == [ROLE_SEARCH, HN_HIRING, HIRING_BOARDS, EXA, ARTICLES]
 
 
 @pytest.mark.parametrize("brief", [STARTUPS, Brief(), Brief.from_json({"company_type": "any"})])
@@ -262,5 +264,6 @@ def test_a_seller_is_never_offered_the_hiring_sources(brief: Brief) -> None:
 
 
 def test_the_hiring_sources_sit_between_the_directory_and_the_funding_index_in_the_order() -> None:
-    assert SOURCE_ORDER == (YC, HN_HIRING, HIRING_BOARDS, TECHEU, CH, EXA, ARTICLES)
-    assert {HN_HIRING, HIRING_BOARDS} == SEEKER_SOURCES
+    # Role-first discovery (open roles found by web search) is asked before anything else.
+    assert SOURCE_ORDER == (ROLE_SEARCH, YC, HN_HIRING, HIRING_BOARDS, TECHEU, CH, EXA, ARTICLES)
+    assert {ROLE_SEARCH, HN_HIRING, HIRING_BOARDS} == SEEKER_SOURCES

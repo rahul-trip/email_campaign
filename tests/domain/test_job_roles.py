@@ -111,13 +111,17 @@ def test_matches_come_first_the_strongest_first_and_each_role_has_its_fields() -
     roles = built(
         [
             post("Account Executive"),
-            post("Rust Engineer"),
+            post("Site Reliability Engineer"),  # a related family: after the role they look for
             post(
                 "Backend Engineer", "Remote", remote="yes", team="Platform", published="2026-12-01"
             ),
         ]
     )
-    assert [r["title"] for r in roles] == ["Backend Engineer", "Rust Engineer", "Account Executive"]
+    assert [r["title"] for r in roles] == [
+        "Backend Engineer",
+        "Site Reliability Engineer",
+        "Account Executive",
+    ]
     assert [r["match"] for r in roles] == [True, True, False]
     assert roles[0] == {
         "title": "Backend Engineer",
@@ -128,6 +132,7 @@ def test_matches_come_first_the_strongest_first_and_each_role_has_its_fields() -
         "url": "",
         "source": "board",
         "match": True,
+        "why": "A role you look for: Backend Engineer",
     }
 
 

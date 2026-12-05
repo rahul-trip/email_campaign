@@ -91,19 +91,20 @@ export function TagInput({ value, onChange, placeholder, max = 30, maxLength = 2
 }
 
 /** Choices of which any number can be picked: real checkboxes that look like pills. */
-export function Pills({ label, hint, options, labels, value, onChange }: { label: string; hint?: string; options: string[]; labels?: Record<string, string>; value: string[]; onChange: (value: string[]) => void }) {
+export function Pills({ label, hint, options, labels, value, onChange, badge }: { label: string; hint?: string; options: string[]; labels?: Record<string, string>; value: string[]; onChange: (value: string[]) => void; /** Beside the label: where the value came from. */ badge?: ReactNode }) {
   const id = useId();
   // A choice saved earlier that is no longer offered is still shown, so it can be taken away.
   const all = [...options, ...value.filter((v) => !options.includes(v))];
   return (
     <fieldset aria-describedby={hint ? id : undefined} className="min-w-0">
-      <legend className="text-small font-semibold text-ink">{label}</legend>
+      <legend className="float-left text-small font-semibold text-ink">{label}</legend>
+      {badge && <span className="float-right">{badge}</span>}
       {hint && (
-        <p id={id} className="text-small text-muted">
+        <p id={id} className="clear-both text-small text-muted">
           {hint}
         </p>
       )}
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="clear-both flex flex-wrap gap-2 pt-2">
         {all.map((option) => {
           const on = value.includes(option);
           return (

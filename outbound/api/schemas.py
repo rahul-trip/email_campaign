@@ -401,7 +401,7 @@ class CompanyRowOut(CompanyOut):
 
 
 class OpenRoleItemOut(Out):
-    company_id: str
+    company_id: str | None  # None: the company is not a lead (found by discovery, screened out)
     company_name: str
     domain: str
     title: str
@@ -412,6 +412,9 @@ class OpenRoleItemOut(Out):
     url: str
     source: Literal["board", "page"]
     closeness: Literal["close", "related"]
+    # Someone to write to at the company: found, still being looked for, or nobody.
+    contact: Literal["ready", "searching", "none"] = "none"
+    why: str = ""  # why the role suits the person ("Same line of work: AI application engineering")
 
 
 class OpenRolesListOut(Out):
@@ -1544,6 +1547,49 @@ class FindingsOut(Out):
     sources: list[FoundSourceOut]
     fields: list[FindingOut]
     counts: FindingsCountsOut
+    drafted_at: datetime
+    sources_signature: str
+
+
+class SuggestionOut(Out):
+    value: Any  # text, a whole number (years), a place, a company size, a job title ...
+    sources: list[FoundSourceRefOut]  # where it was read, each with a verified quote; may be empty
+    reason: str | None = None  # for a worked-out value: "You live in Pune, India"
+
+
+class QuickAnswerOut(Out):
+    value: Any
+    label: str
+    group: str | None = None  # overlap hours: "UK time", "EU time", "US time"
+
+
+class SuggestionOptionOut(Out):
+    value: str
+    label: str
+
+
+class SuggestionFieldOut(Out):
+    key: str
+    label: str
+    required: bool
+    kind: Literal["text", "list", "choice"]
+    options: list[SuggestionOptionOut] | None = None  # choice: the values the search accepts
+    suggestions: list[SuggestionOut]  # best first; a list field's item each; empty if none
+    missing: bool  # nothing to suggest and nothing saved: the screen asks this one
+    current: Any | None = None  # what is saved now (profile or job search)
+    quick_answers: list[QuickAnswerOut] | None = None  # when missing: the one-tap choices
+    allow_other: bool = False  # the person may type their own instead
+
+
+class SuggestionSectionOut(Out):
+    key: Literal["you", "work", "search"]
+    label: str
+    fields: list[SuggestionFieldOut]
+
+
+class SuggestionsOut(Out):
+    sources: list[FoundSourceOut]
+    sections: list[SuggestionSectionOut]
     drafted_at: datetime
     sources_signature: str
 

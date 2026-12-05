@@ -182,7 +182,11 @@ def test_a_website_and_a_resume_make_two_sources_and_a_ready_profile(
     assert listed.status_code == 200
     body = listed.json()
     assert kinds_in(listed) == ["resume", "website"]
-    assert (body["counted"], body["needed"], body["ready"]) == (2, 2, True)
+    assert (body["counted"], body["needed"], body["ready"]) == (
+        2,
+        1,
+        True,
+    )  # the résumé alone is enough
     by_kind = {s["kind"]: s for s in body["sources"]}
     assert by_kind["website"]["url"] == "https://example.com"
     assert by_kind["resume"]["filename"] == "cv.docx"
@@ -848,3 +852,13 @@ def test_deleting_a_customer_removes_all_its_sources_of_every_kind(
     )
     assert done.status_code == 200, done.text
     assert rows(factory, seeker_ws) == []
+
+
+def test_a_resume_alone_is_enough_to_confirm_the_profile(jo: Api) -> None:
+    assert jo.put(PROFILE, json={"company_name": "Jo Bloggs"}).status_code == 422
+    upload(jo, "resume", docx([RESUME_TEXT]), "cv.docx")
+    body = jo.get(SOURCES).json()
+    assert (body["counted"], body["needed"], body["ready"]) == (1, 1, True)
+    setup = {i["key"]: i for i in jo.get("/api/setup").json()["items"]}
+    assert setup["sources"]["status"] == "ok"
+    assert jo.put(PROFILE, json={"company_name": "Jo Bloggs"}).status_code == 200

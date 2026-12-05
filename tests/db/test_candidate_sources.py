@@ -292,7 +292,7 @@ def test_saving_twice_for_one_kind_replaces_the_row(
     ("good", "broken", "counted", "ready"),
     [
         ([], [], 0, False),
-        (["resume"], [], 1, False),
+        (["resume"], [], 1, True),  # a résumé alone is enough
         (["resume", "website"], [], 2, True),
         (["resume", "website", "linkedin", "github"], [], 4, True),
         (["resume", "website"], ["github"], 2, True),
@@ -322,7 +322,8 @@ def test_sources_that_count_are_those_with_a_link_or_file_and_no_error(
             )  # fmt: skip
         uow.commit()
     view = service(factory, seeker).view()
-    assert (view.counted, view.ready, view.needed) == (counted, ready, 2)
+    needed = 1 if "resume" in good else 2
+    assert (view.counted, view.ready, view.needed) == (counted, ready, needed)
 
 
 def test_a_linkedin_link_alone_counts_but_is_never_read(

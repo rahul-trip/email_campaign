@@ -7089,11 +7089,28 @@
             "type": "string"
           },
           "company_id": {
-            "title": "Company Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
           },
           "company_name": {
             "title": "Company Name",
+            "type": "string"
+          },
+          "contact": {
+            "default": "none",
+            "enum": [
+              "ready",
+              "searching",
+              "none"
+            ],
+            "title": "Contact",
             "type": "string"
           },
           "domain": {
@@ -7135,6 +7152,11 @@
           },
           "url": {
             "title": "Url",
+            "type": "string"
+          },
+          "why": {
+            "default": "",
+            "title": "Why",
             "type": "string"
           }
         },
@@ -9734,6 +9756,34 @@
         "title": "QualityOut",
         "type": "object"
       },
+      "QuickAnswerOut": {
+        "properties": {
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "QuickAnswerOut",
+        "type": "object"
+      },
       "ReachedPersonOut": {
         "properties": {
           "confirmed": {
@@ -11558,6 +11608,209 @@
           "label"
         ],
         "title": "SuggestedLinkOut",
+        "type": "object"
+      },
+      "SuggestionFieldOut": {
+        "properties": {
+          "allow_other": {
+            "default": false,
+            "title": "Allow Other",
+            "type": "boolean"
+          },
+          "current": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "text",
+              "list",
+              "choice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "boolean"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SuggestionOptionOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "quick_answers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/QuickAnswerOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quick Answers"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionOut"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "required",
+          "kind",
+          "suggestions",
+          "missing"
+        ],
+        "title": "SuggestionFieldOut",
+        "type": "object"
+      },
+      "SuggestionOptionOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "SuggestionOptionOut",
+        "type": "object"
+      },
+      "SuggestionOut": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/FoundSourceRefOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "sources"
+        ],
+        "title": "SuggestionOut",
+        "type": "object"
+      },
+      "SuggestionSectionOut": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionFieldOut"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "key": {
+            "enum": [
+              "you",
+              "work",
+              "search"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "fields"
+        ],
+        "title": "SuggestionSectionOut",
+        "type": "object"
+      },
+      "SuggestionsOut": {
+        "properties": {
+          "drafted_at": {
+            "format": "date-time",
+            "title": "Drafted At",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionSectionOut"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/FoundSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "sources_signature": {
+            "title": "Sources Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sources",
+          "sections",
+          "drafted_at",
+          "sources_signature"
+        ],
+        "title": "SuggestionsOut",
         "type": "object"
       },
       "SuppressionIn": {
@@ -23114,6 +23367,31 @@
           }
         },
         "summary": "Profile Draft",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/suggestions": {
+      "get": {
+        "description": "Every onboarding field with what to suggest for it (sections you, work, search): values\nread from the sources with a verified quote, values worked out with a reason, and for what\nnothing can say, ``missing`` with one-tap ``quick_answers``. Nothing is filled in or saved.\n204 when there is no recent draft; 404 for a seller.",
+        "operationId": "suggestions_api_setup_suggestions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "204": {
+            "description": "No recent draft to suggest from."
+          }
+        },
+        "summary": "Suggestions",
         "tags": [
           "setup"
         ]

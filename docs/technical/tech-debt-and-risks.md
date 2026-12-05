@@ -353,11 +353,17 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 
 ### R-75 · P2 · Directory: facts the pipeline finds but does not keep or share
 
-- **What:** from the decision 65 survey of every fact the pipeline finds: (1) the people search's evidence (what a profile snippet showed) is read once and never saved; (2) "this domain is catch-all" is kept per address only, so other workspaces verify the domain again; (3) the finders' confidence and raw status live only in `provider_calls`; (4) "no finder found anyone at this domain" is not recorded for others; (5) research computes no size class per company, so none is shared; (6) an auto-reply saying the person has left is not detected (the inbox rules know out-of-office only), so the directory never learns LEFT from it.
+- **What:** from the decision 65 survey of every fact the pipeline finds: (1) the people search's evidence (what a profile snippet showed) is read once and never saved; (2) ~~"this domain is catch-all" is kept per address only, so other workspaces verify the domain again~~ (done, decision 73: `details.catch_all`, read by the email waterfall); (3) the finders' confidence and raw status live only in `provider_calls`; (4) "no finder found anyone at this domain" is not recorded for others; (5) research computes no size class per company, so none is shared; (6) an auto-reply saying the person has left is not detected (the inbox rules know out-of-office only), so the directory never learns LEFT from it.
 - **Also:** an opt-out removes the person from the shared directory for good, stricter than a per-workspace opt-out (owner asked for "never served again"). People with no verified address are not contributed: open decision for the owner (richer directory-first versus sharing unverified named people).
-- **Next:** a domain-level catch-all fact and a "left the company" inbox rule are the cheapest wins.
+- **Next:** a "left the company" inbox rule is the cheapest remaining win. Done: a domain-level catch-all fact (`outbound/stages/contribute.py::share_catch_all`, `outbound/stages/email/waterfall.py::Target.known_catch_all`); a known catch-all domain spares the verifier call and the guessed formats, never the resolver's proof of the address.
 
 ## Closed entries
+
+### R-76 · P1 · Onboarding: Check and confirm could fill in a value the person never added — closed 2026-12-05
+
+- **Was:** on a slow server, the kept profile draft (`GET /api/setup/profile-draft`) could arrive after Check and confirm had emptied its form; the draft then filled empty fields (e.g. the headline), breaking the rule that only what the person added is shown. Seen only in CI, where other specs slowed the server.
+- **Fixed:** `web3/src/pages/onboarding/seeker/Profile.tsx::useSeekerProfile` keeps waiting until the draft has been applied (`waitingForDraft = askServer && !serverDraft.isError`), so the emptying runs after it. Guarded by `web3/e2e/seeker-what-we-found.spec.ts` ("nothing is filled in unasked, however late the kept draft arrives").
+
 
 
 ### R-72 · P3 · Vendors: no Indian company index, and the hiring sources rest on public feeds without written terms — open

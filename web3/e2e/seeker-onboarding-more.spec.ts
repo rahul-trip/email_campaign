@@ -1,95 +1,91 @@
-import type { Page } from "@playwright/test";
+import type { Route } from "@playwright/test";
 import { expect, test, unique } from "./helpers";
-import { fillFromFound, finishSetup, inWorkspace, resumePdf, seekerWorkspace, type Seeker } from "./seeker-helpers";
+import { finishSetup, inWorkspace, RESUME, resumePdf, seekerWorkspace, sourceCard, suggestRow, withSuggestions } from "./seeker-helpers";
 
-// The rest of the job-seeker onboarding review: links found in the résumé, the profile draft kept on
-// the server, an empty search that says why, a search that finds companies, one company of your own,
-// the step in the address, and two plain-words fixes. Every person and company here is invented.
+// The rest of a job seeker's setup: links in the résumé, the draft kept on the server, a résumé that
+// is a scan, the LinkedIn card's words, and the first search, which now starts from Today. Every
+// person and company here is invented.
 const DRAFT_ROUTE = "/api/setup/profile-draft";
+const REASONS = { not_a_fit: 12, already_known: 3, no_website: 0, over_limit: 0, not_judged: 0 };
 
 test.use({ actionTimeout: 15_000 });
 
-/** A PDF with a page and no text at all: what a scan is to the reader. */
-const scanPdf = () => resumePdf([], []);
-
-const card = (page: Page, title: RegExp | string) => page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title }) });
-
-async function addSources(page: Page, seeker: Seeker) {
-  for (const [kind, url] of [["github", "octocat"], ["website", `jo-${unique("site", "com")}`]] as const) {
-    expect((await page.request.put(`/api/candidate/sources/${kind}`, { data: { url }, headers: seeker.headers })).ok()).toBeTruthy();
-  }
-}
-
-const REASONS = { not_a_fit: 12, already_known: 3, no_website: 0, over_limit: 0, not_judged: 0 };
-
-test("F12: links in an uploaded résumé are suggested, and one click adds the GitHub account as a source", async ({ page }) => {
+test("links in an uploaded résumé are suggested for the profile, and one press adds them as sources under Add more sources", async ({ page }) => {
   test.setTimeout(90_000);
   const seeker = await seekerWorkspace(page, "links");
   await page.goto(inWorkspace(seeker, "/onboarding"));
-  await expect(page.getByRole("heading", { name: "About you" })).toBeVisible();
+  const pdf = resumePdf(RESUME, ["https://github.com/octocat", "https://jo-onboard.dev/"]);
+  await sourceCard(page, "Résumé").locator("input[type=file]").setInputFiles({ name: "jo-resume.pdf", mimeType: "application/pdf", buffer: pdf });
+  // Read by itself; the links are suggestions for the profile's Links.
+  await expect(page.getByTestId("suggest")).toBeVisible({ timeout: 30_000 });
+  await expect(suggestRow(page, "contact_info")).toContainText("github.com/octocat");
 
-  const pdf = resumePdf(
-    ["Jo Onboard, backend engineer", "Six years building forecasting pipelines in Python and Go.", "Led a team of four on a payments rewrite."],
-    ["https://github.com/octocat", "https://jo-onboard.dev/", "https://www.linkedin.com/in/jo-onboard"],
-  );
-  await card(page, "Résumé").locator("input[type=file]").setInputFiles({ name: "jo-resume.pdf", mimeType: "application/pdf", buffer: pdf });
-  await expect(card(page, "Résumé")).toContainText("jo-resume.pdf");
-
-  const found = page.getByText("Found in your résumé").first();
-  await expect(found).toBeVisible();
-  const addGithub = card(page, "GitHub").getByRole("button", { name: /^Add .*octocat.* to GitHub$/ });
-  await expect(addGithub).toBeVisible();
-  await expect(card(page, "Website").getByRole("button", { name: /^Add .*jo-onboard\.dev.* to Website$/ })).toBeVisible();
-  await expect(card(page, "LinkedIn").getByRole("button", { name: /^Add .*jo-onboard.* to LinkedIn$/ })).toBeVisible();
-  await addGithub.click();
-
-  // The account is now a source (through the same add call), and it leaves the suggestions.
-  await expect.poll(async () => {
-    const body = await (await page.request.get("/api/candidate/sources", { headers: seeker.headers })).json();
-    return body.sources.some((s: { kind: string }) => s.kind === "github");
-  }).toBe(true);
-  await expect(card(page, "GitHub")).toContainText("Added");
-  await expect(card(page, "GitHub").getByRole("button", { name: /^Add .* to GitHub$/ })).toHaveCount(0); // added ones leave the list
-  await expect(card(page, "Website").getByRole("button", { name: /^Add .*jo-onboard\.dev.* to Website$/ })).toBeVisible(); // the others stay
+  // Back on Your résumé they are offered as sources too: one press adds every one.
+  await page.getByRole("button", { name: "Add more sources (optional)", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your résumé", level: 1 })).toBeVisible();
+  const all = page.getByTestId("found-all");
+  await expect(all).toContainText("Found in your résumé");
+  await all.getByRole("button", { name: /Add all found \(2\)/ }).click();
+  await expect(page.getByTestId("found-all")).toHaveCount(0);
+  const kinds = (await (await page.request.get("/api/candidate/sources", { headers: seeker.headers })).json()).sources.map((s: { kind: string }) => s.kind);
+  expect(kinds).toEqual(expect.arrayContaining(["resume", "github", "website"]));
+  // The sources changed, so the suggestions are read again from all of them.
+  await expect(page.getByTestId("more-sources")).toContainText("2 added");
+  await page.getByRole("button", { name: "See what we suggest" }).click();
+  await expect(page.getByTestId("suggest")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("suggest-sources")).toContainText("GitHub");
 });
 
-test("B1-server: with no browser draft, the profile draft kept on the server is shown without asking for a new one", async ({ page }) => {
-  test.setTimeout(120_000);
-  const seeker = await seekerWorkspace(page, "server");
-  await addSources(page, seeker);
-  await page.goto(inWorkspace(seeker, "/onboarding"));
-  await page.getByRole("button", { name: "Draft my profile" }).click();
-  await fillFromFound(page);
-  await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
-  await expect(page.getByLabel("Headline")).toHaveValue("Backend engineer");
-
-  // The server holds the draft.
-  const held = await page.request.get(DRAFT_ROUTE, { headers: seeker.headers });
-  expect(held.ok()).toBeTruthy();
-  const heldBody = await held.json();
-  expect(heldBody.fields).toBeTruthy();
-  expect(heldBody.sources_signature).toMatch(/:/);
-
-  // A new browser: nothing in local storage for the profile. Step 3 asks the server, never drafts again.
+test("with no browser draft, the suggestions kept on the server are shown without reading the résumé again", async ({ page }) => {
+  test.setTimeout(60_000);
+  const seeker = await withSuggestions(page, "server");
   const posts: string[] = [];
-  const gets: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().includes(DRAFT_ROUTE)) (r.method() === "POST" ? posts : gets).push(r.url());
-  });
-  await page.evaluate((id) => window.localStorage.removeItem(`outbound.seeker-profile.${id}`), seeker.id);
+  page.on("request", (r) => r.method() === "POST" && r.url().includes(DRAFT_ROUTE) && posts.push(r.url()));
   await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=3`);
-  await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
-  await expect(page.getByLabel("Headline")).toHaveValue("Backend engineer");
+  await expect(page.getByTestId("suggest")).toBeVisible();
+  await expect(suggestRow(page, "signature_title")).toContainText("Data Engineer");
   expect(posts, "no new draft was asked for").toHaveLength(0);
-  expect(gets.length, "the kept draft was read from the server").toBeGreaterThan(0);
 });
 
-test("F6: an empty search says how many companies it looked at and why none fit, and Widen my search opens What you want", async ({ page }) => {
+test("a résumé that is a scan is refused with the way to go on", async ({ page }) => {
+  const seeker = await seekerWorkspace(page, "scan");
+  await page.goto(inWorkspace(seeker, "/onboarding"));
+  await sourceCard(page, "Résumé").locator("input[type=file]").setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: resumePdf([], []) });
+  await expect(page.getByText(/We could not read text in this file/)).toBeVisible();
+  await expect(page.getByText(/or add two of the other sources/)).toBeVisible();
+  await expect(page).toHaveURL(/step=2/);
+});
+
+test("the other sources wait under Add more sources; the LinkedIn card says the address is shown and not read, and the PDF is what is read", async ({ page }) => {
+  const seeker = await seekerWorkspace(page, "linkedin");
+  await page.goto(inWorkspace(seeker, "/onboarding"));
+  await expect(sourceCard(page, "LinkedIn")).toBeHidden();
+  await page.getByTestId("more-sources").getByText("Add more sources (optional)").click();
+  const linkedin = sourceCard(page, "LinkedIn");
+  await expect(linkedin).toBeVisible();
+  await expect(linkedin).toContainText(/show the address on your proof-of-work page/i);
+  await expect(linkedin).toContainText(/(never|not) (open or )?read/i);
+  await expect(linkedin).toContainText(/PDF/);
+});
+
+test("after setup, Today offers the first search; it finds companies in the fake world and lists them", async ({ page }) => {
+  test.setTimeout(120_000);
+  const seeker = await seekerWorkspace(page, "found");
+  await finishSetup(page, seeker);
+  await page.goto(inWorkspace(seeker));
+  const first = page.getByTestId("first-companies");
+  await first.getByRole("button", { name: "Start search" }).click();
+  await expect(first.getByText(/The search added \d+ compan/)).toBeVisible({ timeout: 90_000 });
+  const run = (await (await page.request.get("/api/runs", { headers: seeker.headers })).json()).find((r: { params?: { mode?: string } }) => r.params?.mode === "discovery");
+  const found = await (await page.request.get(`/api/runs/${run.id}/candidates`, { headers: seeker.headers })).json();
+  expect(found.some((c: { verdict: string }) => c.verdict === "accepted")).toBe(true);
+});
+
+test("an empty first search on Today says how many companies it looked at and why none fit", async ({ page }) => {
   test.setTimeout(120_000);
   const seeker = await seekerWorkspace(page, "empty");
   await finishSetup(page, seeker);
-  // The fake world finds companies, so the finished run is given an empty result with reasons, the way the server words it.
-  const empty = async (route: import("@playwright/test").Route) => {
+  const empty = async (route: Route) => {
     if (route.request().method() !== "GET") return route.continue();
     const response = await route.fetch();
     const body = await response.json();
@@ -98,89 +94,22 @@ test("F6: an empty search says how many companies it looked at and why none fit,
   };
   await page.route("**/api/runs", empty);
   await page.route("**/api/runs/*/screening", (route) => route.fulfill({ json: { looked_at: 15, left_out: REASONS } }));
-  await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=5`);
-  await expect(page.getByRole("heading", { name: "Find your first companies" })).toBeVisible();
-  await page.getByRole("button", { name: "Start search" }).click();
+  await page.goto(inWorkspace(seeker));
+  await page.getByTestId("first-companies").getByRole("button", { name: "Start search" }).click();
   await expect(page.getByText("Looked at 15 companies; none fit.")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/12 did not fit your search/)).toBeVisible();
-  await expect(page.getByText(/3 you already have/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Search again" })).toBeVisible();
-  await page.getByRole("button", { name: "Widen my search" }).click();
-  await expect(page.getByRole("heading", { name: "What you want" })).toBeVisible();
 });
 
-test("a first search finds companies in the fake world and lists them as added", async ({ page }) => {
-  test.setTimeout(120_000);
-  const seeker = await seekerWorkspace(page, "found");
-  await finishSetup(page, seeker);
-  await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=5`);
-  await page.getByRole("button", { name: "Start search" }).click();
-  await expect(page.getByText(/The search added \d+ compan/)).toBeVisible({ timeout: 90_000 });
-  const run = (await (await page.request.get("/api/runs", { headers: seeker.headers })).json()).find((r: { params?: { mode?: string } }) => r.params?.mode === "discovery");
-  const found = await (await page.request.get(`/api/runs/${run.id}/candidates`, { headers: seeker.headers })).json();
-  expect(found.length).toBeGreaterThan(0);
-  expect(found.some((c: { verdict: string }) => c.verdict === "accepted")).toBe(true);
-  await expect(page.getByText(found.find((c: { verdict: string }) => c.verdict === "accepted").name).first()).toBeVisible();
-});
-
-test("F7: on First companies, a company you have in mind is added from one field and appears in the list", async ({ page }) => {
+test("on Today, a company you have in mind is added from one field and appears in the list", async ({ page }) => {
   test.setTimeout(120_000);
   const seeker = await seekerWorkspace(page, "own");
   await finishSetup(page, seeker);
   const site = unique("mine", "com");
-  await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=5`);
+  await page.goto(inWorkspace(seeker));
   await page.getByLabel("A company you already have in mind (website)").fill(site);
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Find your first companies" })).toBeVisible(); // stays in setup
-  await expect(page).toHaveURL(/\/onboarding/);
   await expect(page.getByText(site).first()).toBeVisible({ timeout: 30_000 });
   const leads = await (await page.request.get("/api/companies?source=manual", { headers: seeker.headers })).json();
   expect(JSON.stringify(leads)).toContain(site);
-});
-
-test("F8: the step is in the address; a reload opens the same step and Back moves one step", async ({ page }) => {
-  test.setTimeout(90_000);
-  const seeker = await seekerWorkspace(page, "steps");
-  await addSources(page, seeker);
-  await page.goto(`${inWorkspace(seeker, "/onboarding")}?step=2`);
-  await expect(page.getByRole("heading", { name: "About you" })).toBeVisible();
-  await page.getByRole("button", { name: "Draft my profile" }).click();
-  await fillFromFound(page);
-  await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
-  await expect(page).toHaveURL(/step=3/);
-
-  await page.reload();
-  await expect(page).toHaveURL(/step=3/);
-  await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
-
-  // Back moves one step: What we found, then About you.
-  await page.goBack();
-  await expect(page).toHaveURL(/step=found/);
-  await expect(page.getByRole("heading", { name: "What we found" })).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(/step=2/);
-  await expect(page.getByRole("heading", { name: "About you" })).toBeVisible();
-  await page.goForward();
-  await page.goForward();
-  await expect(page).toHaveURL(/step=3/);
-  await expect(page.getByRole("heading", { name: "Check: You" })).toBeVisible();
-});
-
-test("F10: the LinkedIn card says the address is shown on your page and not read, and that the PDF export is what the draft reads", async ({ page }) => {
-  const seeker = await seekerWorkspace(page, "linkedin");
-  await page.goto(inWorkspace(seeker, "/onboarding"));
-  const linkedin = card(page, "LinkedIn");
-  await expect(linkedin).toBeVisible();
-  await expect(linkedin).toContainText(/show the address on your proof-of-work page/i);
-  await expect(linkedin).toContainText(/(never|not) (open or )?read/i);
-  await expect(linkedin).toContainText(/PDF/);
-  await expect(linkedin).toContainText(/draft/i);
-});
-
-test("F11: a résumé that is a scan is refused with the way to go on, including adding two of the others", async ({ page }) => {
-  const seeker = await seekerWorkspace(page, "scan");
-  await page.goto(inWorkspace(seeker, "/onboarding"));
-  await card(page, "Résumé").locator("input[type=file]").setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: scanPdf() });
-  await expect(page.getByText(/We could not read text in this file/)).toBeVisible();
-  await expect(page.getByText(/or add two of the others/)).toBeVisible();
 });

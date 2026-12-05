@@ -96,7 +96,7 @@ def test_close_then_related_newest_first_and_counts(
     first = body["items"][0]
     assert set(first) == {
         "company_id", "company_name", "domain", "title", "place", "remote", "team",
-        "published", "url", "source", "closeness",
+        "published", "url", "source", "closeness", "contact", "why",
     }  # fmt: skip
     assert first["url"].startswith("https://jobs.example/")
 

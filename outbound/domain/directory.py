@@ -7,7 +7,8 @@ is worth contributing, and how a person is named for matching are decided here; 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from outbound.domain.enums import DirectoryStatus, EmailStatus
 
@@ -17,6 +18,36 @@ DIRECTORY = "directory"  # its provider name in the cost ledger, and its finder'
 RETENTION = timedelta(days=730)
 # Only an address a verifier proved is worth sharing.
 CONTRIBUTABLE = (EmailStatus.VALID, EmailStatus.CATCH_ALL_RESOLVED)
+# A domain's "accepts every address" answer is a property of its mail server, which can change;
+# an answer older than this is not used and the verifier is asked again.
+CATCH_ALL_TTL = timedelta(days=90)
+
+
+def catch_all_fact(value: bool, observed_at: datetime) -> dict[str, Any]:
+    """How a domain's catch-all answer is kept in ``directory_companies.details``."""
+    return {"value": value, "at": observed_at.isoformat()}
+
+
+def _when(fact: dict[str, Any]) -> datetime | None:
+    try:
+        at = datetime.fromisoformat(str(fact["at"]))
+    except (KeyError, ValueError):
+        return None
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
+def newer_catch_all(kept: dict[str, Any] | None, observed_at: datetime) -> bool:
+    """Whether an observation replaces the kept answer: the newest wins."""
+    at = _when(kept) if kept else None
+    return at is None or observed_at.astimezone(UTC) >= at
+
+
+def catch_all_known(fact: dict[str, Any] | None, now: datetime) -> bool:
+    """True only for a fresh answer that the domain accepts every address."""
+    if not fact or fact.get("value") is not True:
+        return False
+    at = _when(fact)
+    return at is not None and now.astimezone(UTC) - at <= CATCH_ALL_TTL
 
 
 def person_key(first_name: str, last_name: str) -> tuple[str, str]:

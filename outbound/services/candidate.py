@@ -27,6 +27,7 @@ from outbound.domain.actors import OPERATOR
 from outbound.domain.candidate import (
     LIMITS,
     NEEDED,
+    enough_sources,
     github_account_link,
     github_username,
     kinds_counted,
@@ -55,11 +56,16 @@ _HOST = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}
 class SourcesView:
     sources: list[CandidateSource]
     counted: int
-    needed: int = NEEDED
 
     @property
     def ready(self) -> bool:
-        return self.counted >= self.needed
+        return enough_sources(self.sources)
+
+    @property
+    def needed(self) -> int:
+        """Kinds still wanted: one with a résumé (it alone is enough), else two."""
+        has_resume = any(s.kind is Kind.RESUME and s.counted for s in self.sources)
+        return 1 if has_resume else NEEDED
 
 
 def is_job_seeker(uow: UnitOfWork) -> bool:

@@ -106,13 +106,13 @@ Same pages and paths, other words (`src/lib/words.ts`). Only in a job-seeker wor
 
 | Feature | API | web3 home |
 |---|---|---|
-| Sources: résumé, websites, GitHub accounts, LinkedIn, other documents | `candidate/sources*` | Onboarding → About you · Settings → Your profile |
-| Half-done setup: Today sends to the open step; the gate shows "Continue setup: Your profile", not What you want's form | `setup` | `app/Shell.tsx` · `pages/onboarding/seeker/SeekerGate.tsx` (`lib/seeker.ts::setupComesFirst`) |
-| What we found: every fact with its sources; pick, add, leave out; fills Your profile, saves nothing | `setup/findings`, `setup/findings/fill` | Onboarding → What we found (`?step=found`, `pages/onboarding/seeker/Found.tsx`) · source chips on Onboarding → Your profile |
-| Profile in four parts, confirmed | `settings/sender-profile`, `setup/profile-draft` | Onboarding → Your profile · Settings |
-| Job search | `settings/campaigns` | Onboarding → What you want · Job search |
-| Search answers kept with the profile (roles, notice, overlap, where), no tick | `settings/seeker-preferences` | Onboarding → What you want |
-| Company size (All, Start-ups, Scale-ups, Large) | `settings/campaigns` (`icp_brief.size_classes`) | Onboarding → What you want · Job search (`ui/CompanySize.tsx`) |
+| Sources: the résumé (enough by itself); websites, GitHub accounts, LinkedIn, other documents behind "Add more sources (optional)" | `candidate/sources*` | Onboarding → Your résumé (`pages/onboarding/seeker/SeekerSetup.tsx::YourResume`) · Settings → Your profile |
+| Half-done setup: Today sends to the open step; the gate shows "Continue setup: What we suggest"; the job-search form only for a confirmed profile without a search | `setup` | `app/Shell.tsx` · `pages/onboarding/seeker/SeekerGate.tsx` (`lib/seeker.ts::setupComesFirst`) |
+| What we suggest: every setup field as suggestions with sources or a reason; tap to add, Add all, Add everything; a pick where sources disagree; one-tap answers for what no source says; saves nothing | `setup/suggestions` | Onboarding → Here's what we suggest (`?step=3`, `pages/onboarding/seeker/Suggest.tsx`; source chips in `Found.tsx`) |
+| Check and confirm: profile and job search in open fields with source chips, one tick, one save | `settings/sender-profile`, `settings/campaigns`, `campaigns/{id}/brief/regenerate`, `setup/profile-draft` | Onboarding → Check and confirm (`?step=4`, `pages/onboarding/seeker/Confirm.tsx`) · Settings |
+| Job search | `settings/campaigns` | Onboarding → Check and confirm · Job search · the gate (`JobSearch.tsx::WantForm`) |
+| First companies (first search) | `runs`, `targets` | Today, until a company is added (`pages/SeekerToday.tsx::FirstSearch`) |
+| Company size (All, Start-ups, Scale-ups, Large) | `settings/campaigns` (`icp_brief.size_classes`) | Onboarding → Check and confirm · Job search (`ui/CompanySize.tsx`) |
 | Open roles, check again, filter | `companies/{id}/open-roles`, `companies?matching_roles` | Company → Fit · Companies · Notes ready |
 | Jobs: every open role close to what the person looks for, across companies (job seekers only) | `roles` | Jobs page `/jobs` (`pages/Jobs.tsx`: counts line, All/Close/Related chips, search, title opens the posting, company opens its page, Show more by 50; a seller sees "not found") |
 | Proof-of-work page: preview, edit, take down | `review/{id}/page`, `companies/{id}/proof-page*` | Notes ready · Company |

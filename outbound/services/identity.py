@@ -115,6 +115,20 @@ class DeletedAccount:
 
 
 @dataclass(frozen=True)
+class AccountHoldings:
+    """What one account holds, for the staff's delete-a-person tool (``scripts/delete_user``).
+    Each membership comes with how many members and admins its workspace has."""
+
+    user: User
+    memberships: list[tuple[Membership, int, int]]  # (membership, members, admins)
+    sessions: int  # signed-in browsers
+    personal_tokens: int  # live MCP tokens made in Settings
+    chat_apps: int  # chat apps connected by OAuth
+    invitations: int  # open invitations to this address
+    join_requests: int  # pending
+
+
+@dataclass(frozen=True)
 class InvitationView:
     email: str
     workspace_name: str | None  # None: an invitation to the platform; they pick a workspace after
@@ -740,6 +754,40 @@ class IdentityService:
             log.warning("account_deleted_email_failed", user_id=user_id)
         return DeletedAccount(len(owned), suspended)
 
+    def account_holdings(self, email: str) -> AccountHoldings | None:
+        """Everything an account holds, by its address; None if there is no such account."""
+        now = utcnow()
+        with self._identity() as ids:
+            user = ids.users.by_email(email)
+            if user is None:
+                return None
+            memberships = [
+                (
+                    m,
+                    ids.memberships.count(m.workspace_id),
+                    ids.memberships.count(m.workspace_id, MembershipRole.ADMIN),
+                )
+                for m in ids.memberships.for_user(user.id)
+            ]
+            oauth = [
+                t
+                for kind in (ApiTokenKind.OAUTH_ACCESS, ApiTokenKind.OAUTH_REFRESH)
+                for t in ids.api_tokens.live(user.id, kind, now)
+            ]
+            return AccountHoldings(
+                user,
+                memberships,
+                ids.sessions.live_count(user.id, now),
+                len(ids.api_tokens.live(user.id, ApiTokenKind.PERSONAL, now)),
+                len({t.client_id for t in oauth if t.client_id}),
+                len(ids.tokens.open_invites_for(user.email, now)),
+                sum(
+                    1
+                    for r in ids.join_requests.of_user(user.id)
+                    if r.status is JoinRequestStatus.PENDING
+                ),
+            )
+
     def _check_can_leave(self, ids: IdentityUnitOfWork, user: User) -> list[str]:
         """Refuse what would strand someone; return the workspaces only this person is in."""
         if user.platform_role is PlatformRole.SUPERADMIN:
@@ -757,7 +805,10 @@ class IdentityService:
                 membership.role is MembershipRole.ADMIN
                 and ids.memberships.count(workspace_id, MembershipRole.ADMIN) <= 1
             ):
-                name = self._workspace(workspace_id).name
+                workspace = self._workspace(workspace_id)
+                if workspace.status is WorkspaceStatus.DELETED:
+                    continue  # a deleted workspace needs no admin
+                name = workspace.name
                 raise IdentityError(
                     409,
                     "last_admin",

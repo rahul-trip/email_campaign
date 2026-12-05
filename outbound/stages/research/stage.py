@@ -50,6 +50,11 @@ class ResearchStage:
             lambda uow: (uow.contacts.for_company(company.id), uow.notes.for_company(company.id))
         )
         contacts, notes = known
+        resume = (
+            ctx.read(lambda uow: uow.candidate_sources.resume_text())
+            if ctx.workspace.kind is WorkspaceKind.JOB_SEEKER
+            else None
+        )
         # The shared directory first (unless the lead skips it): what it holds costs nothing.
         # Nothing about who contributed it comes back.
         facts, held = (
@@ -69,6 +74,10 @@ class ResearchStage:
             if facts and facts.board_vendor
             else None
         )
+        seeded = company.research or {}
+        if board is None and set(seeded) == {"open_roles_board"}:
+            # Not yet researched: the board discovery confirmed an open role on (role-first).
+            board = BoardRef.from_json(seeded["open_roles_board"])
         campaign = ctx.campaign
         icp = (campaign.icp_description if campaign else None) or str(
             ctx.workspace.sender_profile.get("narrative") or ""
@@ -89,7 +98,7 @@ class ResearchStage:
                 else None,
                 operator_chosen=company.source in OPERATOR_CHOSEN,
                 kind=ctx.workspace.kind,
-                wish=Wish.from_profile(ctx.workspace.sender_profile)
+                wish=Wish.from_profile(ctx.workspace.sender_profile, resume)
                 if ctx.workspace.kind is WorkspaceKind.JOB_SEEKER
                 else Wish(),
                 directory_people=tuple(held),
