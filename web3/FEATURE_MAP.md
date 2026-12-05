@@ -82,7 +82,7 @@ Admin console  /admin — Overview · Customers · Users · Plans · Settings ·
 | A customer's "Stop while Review holds", set by staff | `admin/customers/{id}/review-limit` | Admin console customer *More* menu |
 | Connect a chat app: steps per app (incl. Gemini, Gemini CLI), install links, live connection check | `integrations/mcp` | Settings → Integrations, *Chat apps (MCP)* card (`src/ui/ConnectGuide.tsx`); suggestion on Today (`src/ui/ChatAppsNudge.tsx`); account menu; public `/help/chat-apps` |
 | Approve a chat app signing in (OAuth consent) | `oauth/sign-ins/{request_id}` | `/connect?request=…` (`src/app/Public.tsx::ConnectApp`, outside a workspace) |
-| Runs list, start run, cancel | `runs` GET/POST, `runs/{id}/cancel` | Discovery runs (live-run card with steps; *While it runs* shows `runs/auto-discovery` `waiting_for_review`) |
+| Runs list, start run, cancel | `runs` GET/POST, `runs/{id}/cancel` | Discovery runs (live-run card with steps; *While it runs* shows `runs/auto-discovery` `waiting_for_review`; a job seeker's *Start a run* has **Where to look**, `RunPlaces`, which sends `places` and re-reads `runs/plan?places=`; a run's row says *In Germany*) |
 | Auto-discovery state (paused at 50 drafts) | `runs/auto-discovery` | Discovery runs header · Today engine strip |
 | Run detail: leads, calls, searches, candidates | `runs/{id}/*` | Run detail tabs |
 | Promote candidate ("Make a lead") | `candidates/{id}/promote` | Run detail Candidates tab |

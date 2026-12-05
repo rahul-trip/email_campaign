@@ -38,6 +38,8 @@ class RunRequest:
     skip_directory: bool = False
     # Queued by the worker's own discovery (``services.autodiscovery``), not by a person.
     automatic: bool = False
+    # Where this run looks, when a person chose: the job search's own places otherwise.
+    places: tuple[str, ...] = ()
 
     def to_params(self) -> dict[str, Any]:
         return {
@@ -48,6 +50,7 @@ class RunRequest:
             "campaign": self.campaign,
             "skip_directory": self.skip_directory,
             "automatic": self.automatic,
+            **({"places": list(self.places)} if self.places else {}),
         }
 
     @classmethod
@@ -61,6 +64,7 @@ class RunRequest:
             campaign=str(data.get("campaign", defaults.DEFAULT_CAMPAIGN_NAME)),
             skip_directory=bool(data.get("skip_directory", False)),
             automatic=bool(data.get("automatic", False)),
+            places=tuple(str(p) for p in data.get("places") or ()),
         )
 
 

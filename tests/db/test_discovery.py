@@ -858,3 +858,29 @@ def test_a_spend_limit_reached_while_screening_stops_the_run(
     found = run(pipeline, container, ws, 5, "run-1")
     assert found.stopped == "credits" and found.added == 0
     assert world.search.searches == []  # no further source asked
+
+
+def test_a_run_pointed_at_places_asks_every_source_for_those_places_only(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    ws, pipeline, world, container = setup(engine, factory, platform)
+    discover_companies(
+        pipeline, container, ws, "default", 5, run_id="run-1", places=["Japan", "remote"]
+    )
+    assert world.directory.queries[0].regions == ("Japan", "Remote")
+    with factory(ws) as uow:
+        [campaign] = uow.campaigns.all()
+    # The brief (drafted by this first run) keeps its own places.
+    assert (campaign.icp_brief or {}).get("regions") == ["UK", "Germany"]
+
+
+def test_a_run_without_places_asks_for_the_briefs_own(
+    engine: Engine, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    ws, pipeline, world, container = setup(engine, factory, platform)
+    run(pipeline, container, ws, 5, "run-1")
+    with factory(ws) as uow:
+        [campaign] = uow.campaigns.all()
+    assert world.directory.queries[0].regions == tuple(
+        (campaign.icp_brief or {}).get("regions", [])
+    )

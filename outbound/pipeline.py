@@ -8,7 +8,7 @@ meter here, so a stage cannot be handed an unmetered one by mistake.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 
@@ -364,7 +364,7 @@ def execute_run(
         with call_scope(run_id=run_id):
             found = discover_companies(
                 pipeline, container, workspace_id, request.campaign, request.discover,
-                run_id=run_id,
+                run_id=run_id, places=request.places,
             )  # fmt: skip
         # Shown on the Runs page, so a search that found only known companies says so.
         extra["discovery"] = Counter(
@@ -447,9 +447,11 @@ def discover_companies(
     count: int,
     *,
     run_id: str | None = None,
+    places: Sequence[str] = (),
 ) -> Discovery:
     """Find companies that fit the campaign in every source that suits its brief, screen
-    them, and add up to ``count`` of the best as discovered targets (``services.discovery``)."""
+    them, and add up to ``count`` of the best as discovered targets (``services.discovery``).
+    ``places``, when given, are where this run looks instead of the brief's own."""
     with container.uow(workspace_id) as uow:
         # "Default" means the workspace's active campaign, whatever it is called.
         campaign = (
@@ -521,6 +523,7 @@ def discover_companies(
         count,
         run_id,
         workspace.kind if workspace is not None else WorkspaceKind.SELLER,
+        places=places,
     )
 
 

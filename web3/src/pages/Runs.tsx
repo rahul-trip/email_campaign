@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Play, Square } from "lucide-react";
+import { ArrowRight, Check, MapPin, Play, Plus, Square } from "lucide-react";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { client, ok } from "../api/client";
@@ -7,7 +7,8 @@ import { StatusBadge } from "../components/StatusBadge";
 import { Button, Callout, Card, Confirm, Empty, PageHeader, Problem, QueryState, Stat, Table, Td, Th, buttonClass, StartNow } from "../ui/compat";
 import { useIsAdmin } from "../app/session";
 import { EngineStopped, useEngine } from "../ui/EngineNotice";
-import { Chip, Segmented, Toggle } from "../ui/core";
+import { Chip, Input, Segmented, Toggle } from "../ui/core";
+import { FilterChip } from "../ui/filters";
 import { Drawer, useToast } from "../ui/overlay";
 import { cx } from "../lib/cx";
 import { percent } from "../lib/format";
@@ -127,7 +128,7 @@ export function RunsPage() {
                   <tbody>
                     {rows.map((run) => {
                       const live = run.status === "queued" || run.status === "running";
-                      const params = (run.params ?? {}) as { mode?: string; campaign?: string; discover?: number; limit?: number };
+                      const params = (run.params ?? {}) as { mode?: string; campaign?: string; discover?: number; limit?: number; places?: string[] };
                       return (
                         <tr key={run.id} className={cx("align-top hover:bg-surface-2", run.id === fresh && "bg-primary-soft outline outline-2 -outline-offset-2 outline-primary")}>
                           <Td className="whitespace-nowrap">
@@ -138,6 +139,11 @@ export function RunsPage() {
                             <div className="text-label text-muted" title={when(run.created_at)}>
                               {modeName(params.mode, kind) ?? run.kind}
                             </div>
+                            {params.places?.length ? (
+                              <div data-testid="run-places" className="text-label text-muted">
+                                In {params.places.join(", ")}
+                              </div>
+                            ) : null}
                           </Td>
                           <Td>
                             <StatusBadge status={describe(runStatus, run.status)} />
@@ -419,17 +425,73 @@ function AutoDiscoveryLine() {
 
 const SOURCE_LABEL: Record<string, string> = { yc_directory: "YC directory", techeu: "Tech.eu", role_search: "Open roles (web search)", hn_hiring: "HN Who is hiring", hiring_boards: "Company job boards", companies_house: "Companies House", exa: "Exa", articles: "Web lists" };
 
+const MAX_PLACES = 8;
+
+/** A job seeker's choice of where one run looks: every place of their job search (the default),
+ * or only the ones they pick, Remote among them, or a place they type. The job search is kept. */
+function RunPlaces({ offered, chosen, onChange }: { offered: string[]; chosen: string[]; onChange: (places: string[]) => void }) {
+  const [typed, setTyped] = useState("");
+  const has = (place: string) => chosen.some((p) => p.toLowerCase() === place.toLowerCase());
+  const toggle = (place: string) => onChange(has(place) ? chosen.filter((p) => p.toLowerCase() !== place.toLowerCase()) : [...chosen, place].slice(0, MAX_PLACES));
+  const extra = chosen.filter((p) => !offered.some((o) => o.toLowerCase() === p.toLowerCase()));
+  const add = () => {
+    const place = typed.trim().replace(/\s+/g, " ").slice(0, 80);
+    if (place && !has(place)) onChange([...chosen, place].slice(0, MAX_PLACES));
+    setTyped("");
+  };
+  return (
+    <section aria-labelledby="run-places">
+      <div id="run-places" className="mb-1 text-body font-semibold text-ink">
+        Where to look
+      </div>
+      <p className="mb-2 text-small text-muted">{offered.length ? "Pick places to search only there this time. Your job search keeps all of them." : "Add a place to search only there this time. Your job search is not changed."}</p>
+      <div role="group" aria-labelledby="run-places" className="flex flex-wrap gap-2">
+        <FilterChip active={chosen.length === 0} onClick={() => onChange([])}>
+          Everywhere in your job search
+        </FilterChip>
+        {[...offered, ...extra].map((place) => (
+          <FilterChip key={place} active={has(place)} onClick={() => toggle(place)}>
+            {place.toLowerCase() !== "remote" && <MapPin className="size-3.5" aria-hidden />}
+            {place}
+          </FilterChip>
+        ))}
+      </div>
+      {chosen.length < MAX_PLACES && (
+        <form
+          className="mt-2 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+        >
+          <Input aria-label="Another place to search" placeholder="Another place, such as Germany or London" value={typed} maxLength={80} onChange={(e) => setTyped(e.target.value)} className="min-w-0 flex-1" />
+          <Button type="submit" variant="secondary" disabled={!typed.trim()}>
+            <Plus className="size-4" aria-hidden /> Add
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}
+
 /** The start-run slide-over: what to run, how many companies to find (1–50, as the API takes),
  * the sources the brief will use (chosen by the engine, shown read-only), and the one switch the
  * plan allows. Sends exactly what web2's form sent. */
 function StartRunDrawer({ canSkip, campaign, ceiling, busy, onClose, onStarted }: { canSkip: boolean; campaign?: string; ceiling?: number | null; busy: boolean; onClose: () => void; onStarted: (id: string) => void }) {
   const say = useSay();
+  const seeker = useKind() === "job_seeker";
   const [mode, setMode] = useState<Mode>("manual");
   const [discover, setDiscover] = useState(25);
   const [skipDirectory, setSkipDirectory] = useState(false);
-  const plan = useQuery({ queryKey: ["run-plan"], queryFn: () => ok(client.GET("/api/runs/plan")) });
+  // Where this run looks (a job seeker's): none chosen means every place of the job search.
+  const [places, setPlaces] = useState<string[]>([]);
+  const plan = useQuery({
+    queryKey: ["run-plan", places],
+    queryFn: () => ok(client.GET("/api/runs/plan", { params: { query: places.length ? { places } : {} } })),
+    placeholderData: (previous) => previous,
+  });
   const start = useMutation({
-    mutationFn: () => ok(client.POST("/api/runs", { body: { mode, discover, ...(canSkip && skipDirectory ? { skip_directory: true } : {}) } })),
+    mutationFn: () => ok(client.POST("/api/runs", { body: { mode, discover, ...(places.length ? { places } : {}), ...(canSkip && skipDirectory ? { skip_directory: true } : {}) } })),
     onSuccess: (run) => onStarted(run.id),
   });
   const searching = mode !== "manual";
@@ -478,6 +540,7 @@ function StartRunDrawer({ canSkip, campaign, ceiling, busy, onClose, onStarted }
         </section>
         {searching && (
           <>
+            {seeker && <RunPlaces offered={plan.data?.places ?? []} chosen={places} onChange={setPlaces} />}
             <section>
               <div className="mb-2 text-body font-semibold text-ink">How many companies to find</div>
               <Segmented label="Companies to find" value={discover} onChange={setDiscover} options={[[10, "10"], [25, "25"], [50, "50"]]} />
@@ -485,7 +548,7 @@ function StartRunDrawer({ canSkip, campaign, ceiling, busy, onClose, onStarted }
             </section>
             <section>
               <div className="mb-1 flex items-baseline justify-between">
-                <span className="text-body font-semibold text-ink">Where it will look</span>
+                <span className="text-body font-semibold text-ink">{say("Where it will look", "Sources it will ask")}</span>
                 <span className="text-label text-muted">{say("chosen for your brief", "chosen for your job search")}</span>
               </div>
               <ul className="space-y-2">
