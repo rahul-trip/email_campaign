@@ -24,6 +24,7 @@ from typing import Any
 from outbound.domain.company_size import LABELS, SizeClass
 from outbound.domain.findings import MAX_OPTIONS, Origin, cut, norm, quote_in, title_key
 from outbound.domain.resume_glance import glance
+from outbound.domain.role_families import FAMILIES, close, families_of, related, titles_in
 
 # The places the job search offers, in the order it shows them (web3 ``want.ts``).
 PLACES = (
@@ -76,19 +77,17 @@ _OTHER_EUROPE = {"italy", "austria", "belgium", "denmark", "norway", "finland", 
                  "rome", "milan", "vienna", "brussels", "copenhagen", "oslo", "helsinki", "prague",
                  "bucharest", "athens", "budapest", "tallinn", "vilnius", "riga"}  # fmt: skip
 
-# Who to write to, by the kind of job wanted: the first group fits every search.
+# Who to write to, by the kind of job wanted: the first group fits every engineering search.
+# The line of work comes from the shared role-family table (``domain.role_families``); product,
+# design and sales are not engineering families there, so they are matched by word here.
 _ENGINEERING = ("CTO", "VP Engineering", "Head of Engineering", "Engineering Manager")
-_TITLES_FOR: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
-    (
-        re.compile(r"\b(data|ml|machine learning|ai|llm|genai|analytics)\b", re.I),
-        ("Head of Data", "Head of AI"),
-    ),
+_DATA_HEADS = ("Head of Data", "Head of AI")
+_DATA_FAMILIES = {"ai_apps", "fde", "ml_eng", "data_sci", "data_eng", "analytics"}
+_NOT_ENGINEERING = {"data_sci", "analytics"}  # a data scientist or analyst: not an engineering lead
+_OTHER_FUNCTIONS: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
     (re.compile(r"\bproduct\b", re.I), ("Head of Product", "VP Product")),
     (re.compile(r"\bdesign", re.I), ("Head of Design",)),
     (re.compile(r"\b(sales|marketing|growth)\b", re.I), ("Head of Sales", "Head of Marketing")),
-)
-_ENGINEERING_ROLE = re.compile(
-    r"engineer|developer|programmer|architect|devops|sre|tech lead|software|cto", re.I
 )
 _RECRUITERS = ("Technical Recruiter", "Head of Talent")
 USUAL_MANAGERS = "Usual hiring managers for these roles"
@@ -142,69 +141,52 @@ LIST_MOST = {"technologies": 8, "case_studies": 6, "contact_info": 6, "roles_sou
              "target_titles": 8, "avoid": 5}  # fmt: skip
 
 
-# Job titles in one line of work, for suggesting roles beyond the exact one held. Job titles only,
-# never services. (A small table of our own; ``domain.job_roles`` may hold a fuller one later.)
-ROLE_FAMILIES: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
-    (
-        re.compile(r"\b(ai|genai|gen ai|llm|ml|machine learning|agentic|applied ai|nlp)\b", re.I),
-        (
-            "GenAI Engineer",
-            "Agentic AI Engineer",
-            "Applied AI Engineer",
-            "Forward Deployed Engineer",
-            "LLM Engineer",
-            "AI Solutions Architect",
-            "AI/ML Engineer",
-        ),
-    ),
-    (
-        re.compile(r"\b(data|analytics|etl|bi)\b", re.I),
-        ("Data Engineer", "Analytics Engineer", "Data Platform Engineer", "Data Architect"),
-    ),
-    (
-        re.compile(r"\b(devops|sre|site reliability|platform|infrastructure|cloud)\b", re.I),
-        ("Platform Engineer", "DevOps Engineer", "Site Reliability Engineer", "Cloud Engineer"),
-    ),
-    (
-        re.compile(r"\b(front-?end|ui)\b", re.I),
-        ("Frontend Engineer", "Full-stack Engineer", "Software Engineer"),
-    ),
-    (
-        re.compile(r"\b(back-?end|software|full-?stack|api|developer|programmer)\b", re.I),
-        ("Backend Engineer", "Software Engineer", "Full-stack Engineer", "Platform Engineer"),
-    ),
-    (
-        re.compile(r"\bproduct manager|product owner\b", re.I),
-        ("Product Manager", "Senior Product Manager", "Technical Product Manager"),
-    ),
-    (re.compile(r"\bdesigner\b", re.I), ("Product Designer", "UX Designer")),
-    (
-        re.compile(r"\b(engineering manager|tech lead|team lead)\b", re.I),
-        ("Engineering Manager", "Tech Lead", "Staff Engineer"),
-    ),
-)
+# "Headline: Data Engineer", "Kind: Developer tools companies": a label before a résumé's value.
+_LABEL = re.compile(r"^[A-Za-z ]{2,20}:\s*")
+_LEAD_NOUNS = {"head", "vp", "director", "chief"}
 _TITLE_TAIL = re.compile(r"\s+(?:[-\u2013\u2014|@]|at)\s+.*$|[,(]\s.*$|\s+\(.*$|\s+\d{4}.*$", re.I)
 
 
 def resume_titles(text: str, current: str = "") -> list[tuple[str, str]]:
     """The job titles a résumé's lines hold, as ``(title, the line it is on)``: the current one
-    first, then the others in the order written ("Data Engineer - Contoso 2019-2022")."""
+    first, then the others in the order written ("Data Engineer - Contoso 2019-2022"), each once.
+    A label before the value is not part of it ("Headline: Data Engineer" holds Data Engineer),
+    and a title must name a role (``names_role``): "Kind: Developer tools companies" holds none."""
     found: list[tuple[str, str]] = []
     for raw in text.splitlines():
         line = " ".join(raw.split())
-        title = _TITLE_TAIL.sub("", line).strip(" -\u2013\u2014|,")
-        if title and len(line) <= 160 and looks_like_job_title(title):
+        title = _TITLE_TAIL.sub("", _LABEL.sub("", line)).strip(" -\u2013\u2014|,")
+        if title and len(line) <= 160 and names_role(title):
             found.append((title, line))
     if current:
         found.sort(key=lambda pair: title_key(pair[0]) != title_key(current))
-    return list(dict.fromkeys(found))
+    once: dict[str, tuple[str, str]] = {}
+    for title, line in found:
+        once.setdefault(title_key(title), (title, line))
+    return list(once.values())
 
 
-def _family(title: str) -> tuple[str, ...]:
-    for pattern, titles in ROLE_FAMILIES:
-        if pattern.search(title):
-            return titles
-    return ()
+def same_line(title: str) -> list[str]:
+    """Job titles in the same line of work as ``title``: its families and the ones counted as
+    the same (``role_families.CLOSE``), from the shared role-family table."""
+    families = families_of(title)
+    near = [
+        f.code
+        for f in FAMILIES
+        if f.code not in families and any(close(f.code, c) for c in families)
+    ]
+    return [t for code in (*families, *near) for t in titles_in(code)]
+
+
+def related_lines(title: str) -> list[tuple[str, str]]:
+    """The first title of each family related to ``title``'s, with the reason they are related."""
+    families = families_of(title)
+    out: dict[str, str] = {}
+    for code in families:
+        for other, why in related(code).items():
+            if other not in families and titles_in(other):
+                out.setdefault(titles_in(other)[0], why)
+    return list(out.items())
 
 
 def looks_like_job_title(text: str) -> bool:
@@ -214,6 +196,22 @@ def looks_like_job_title(text: str) -> bool:
     if not words or len(words) > 6 or any(w in _SERVICE_WORDS for w in words):
         return False
     return any(w in _ROLE_NOUNS or w.removesuffix("s") in _ROLE_NOUNS for w in words)
+
+
+def names_role(text: str) -> bool:
+    """Whether a phrase names a role someone holds, not just a word from one: it reads as a job
+    title and either has a line of work in the role-family table or ends in its role ("Product
+    Manager") or starts with one ("Head of Product"). "Developer tools companies" does not."""
+    if not looks_like_job_title(text):
+        return False
+    if families_of(text):
+        return True
+    words = [w for w in re.split(r"[\s/,()]+", text.strip().lower()) if w]
+    return (
+        words[-1] in _ROLE_NOUNS
+        or words[-1].removesuffix("s") in _ROLE_NOUNS
+        or (words[0] in _LEAD_NOUNS)
+    )
 
 
 def place_for(text: str) -> str | None:
@@ -243,9 +241,10 @@ def titles_to_write_to(roles: Sequence[str]) -> list[str]:
     role (or when no role is known), the heads of a data, product, design or sales function when
     the role is one, then founders and recruiters."""
     joined = " ".join(roles)
-    out: list[str] = []
-    engineering = not roles or bool(_ENGINEERING_ROLE.search(joined))
-    for pattern, titles in _TITLES_FOR:
+    families = {f for role in roles for f in families_of(role)}
+    out: list[str] = list(_DATA_HEADS) if families & _DATA_FAMILIES else []
+    engineering = not roles or bool(families - _NOT_ENGINEERING)
+    for pattern, titles in _OTHER_FUNCTIONS:
         if pattern.search(joined):
             out += titles
     if engineering:
@@ -471,10 +470,17 @@ def build_suggestions(
         if n == 0:
             roles += [
                 _sug(t, reason="Same line of work as your current role")
-                for t in _family(held_title)
+                for t in same_line(held_title)
             ]
     for earlier, _ in held[1:]:
-        roles += [_sug(t, reason="Same line of work as an earlier role") for t in _family(earlier)]
+        roles += [
+            _sug(t, reason="Same line of work as an earlier role") for t in same_line(earlier)
+        ]
+    if held:
+        roles += [
+            _sug(t, reason=f"Related to your current role: {why}")
+            for t, why in related_lines(held[0][0])
+        ]
     roles = _dedupe(roles, title_key)
     suggestions["roles_sought"] = roles
     want_roles = [str(s["value"]) for s in roles] or list(current["roles_sought"] or [])

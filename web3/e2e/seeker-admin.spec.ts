@@ -51,7 +51,7 @@ test("staff invite a job seeker; the Kind is shown and filterable; the person la
   await invited.getByLabel("Choose a password").fill("violet harbour quietly sixteen");
   await invited.getByText("I accept the Terms of Service").click();
   await invited.getByRole("button", { name: "Create my account" }).click();
-  await expect(invited).toHaveURL(/\/onboarding$/);
+  await expect(invited).toHaveURL(/\/onboarding\?step=2$/); // setup opens on its first step not done
   await expect(invited.getByRole("heading", { name: "Your résumé", level: 1 })).toBeVisible();
   await expect(invited.getByText("Let's set up my engine")).toHaveCount(0);
 });

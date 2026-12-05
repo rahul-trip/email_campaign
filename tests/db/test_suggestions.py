@@ -9,7 +9,12 @@ from typing import Any
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.candidate import enough_sources
 from outbound.domain.enums import CandidateSourceKind as Kind
-from outbound.domain.suggestions import place_for, sizes_in_text, titles_to_write_to
+from outbound.domain.suggestions import (
+    place_for,
+    resume_titles,
+    sizes_in_text,
+    titles_to_write_to,
+)
 from tests.db.test_candidate_sources import (  # noqa: F401  (fixtures used by name)
     SEEKER_REPLY,
     SeekerLlm,
@@ -207,6 +212,31 @@ def test_roles_follow_the_career_line_current_first_then_the_same_line_of_work()
     assert {"Agentic AI Engineer", "Forward Deployed Engineer", "AI Solutions Architect"} <= set(
         values
     )
-    assert values.index("Forward Deployed Engineer") < values.index("Analytics Engineer")
-    assert "Data Engineer" in values  # an earlier line of work, lower
+    # The same line of work (the shared role-family table, ``domain.role_families``) comes
+    # before an earlier role.
+    assert values.index("Forward Deployed Engineer") < values.index("Data Engineer")
     assert len(values) == len({v.lower() for v in values})
+
+
+def test_resume_labels_are_not_part_of_a_title_and_a_title_must_name_a_role() -> None:
+    cv = (
+        "Headline: Data Engineer\nRoles: Data Engineer\nKind: Developer tools companies\n"
+        "Skills: Python, SQL, Kafka\nHead of Product - Acme 2020-2022\n"
+    )
+    titles = [title for title, _ in resume_titles(cv)]
+    assert titles == ["Data Engineer", "Head of Product"]
+    assert not any(":" in t for t in titles)
+
+
+def test_related_lines_of_work_come_from_the_shared_table() -> None:
+    from outbound.domain.findings import Origin
+    from outbound.domain.suggestions import build_suggestions
+
+    cv = "Sam Reed\nPlatform Engineer - Contoso 2021-Present\n"
+    out = build_suggestions(
+        {"fields": {}}, {}, [Origin(1, "resume", "cv.pdf", cv)], {}, {}, year=2026
+    )
+    roles = next(f for s in out for f in s["fields"] if f["key"] == "roles_sought")
+    reasons = {s["value"]: s["reason"] for s in roles["suggestions"]}
+    assert reasons["DevOps Engineer"] == "Same line of work as your current role"
+    assert reasons["Security Engineer"].startswith("Related to your current role: ")

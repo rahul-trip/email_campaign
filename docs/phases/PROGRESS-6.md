@@ -273,6 +273,10 @@ A first customer's 12 leads failed at the copy step with "the sender profile nee
 
 **Done:** the What we found screen and the seeker routing fix (71); `theme/theme.toml` with the generator `scripts/theme.py` and its CI check (70); React hooks fixes (`LeadDetail`, `Attention`, `LinkedIn`) and a CI lint for the Rules of Hooks (`npm run lint:hooks`); the two `text-white` in `Onboarding.tsx` became `text-on-fill`. **Open:** a live check of the headline rule and of the new screen on a phone.
 
+## Résumé first, role-first discovery, shared catch-all answers (2026-12-05, branch `phase-6/resume-first-and-roles`, migration 0052, decisions 73 to 75)
+
+**Done:** a domain's catch-all answer is a shared directory fact, read by other workspaces for 90 days so they skip the verifier call for that domain but never the resolver's proof of an address (73, no migration, R-75; `tests/db/test_directory.py`, `tests/stages/test_waterfall.py`); role-first discovery for job seekers, with the `role_search` source, the role-family table `domain/role_families.py`, roles matched by line of work with a reason (`job_roles.role_match`) and roles kept on the candidate (`discovery_candidates.roles`, migration 0052) and listed on Jobs as *No contact yet* (74); résumé-first onboarding: suggestions not fills (`domain/suggestions.py`, `GET /api/setup/suggestions`), a résumé alone is enough (`enough_sources`), the Suggest and Confirm screens (75). Suggestions now read the same role-family table as matching (`families_of`, `titles_in`, `related`), and a résumé's "Key: value" labels are no longer offered as titles. `web3/e2e/credits.spec.ts` uses its own customer, so it no longer shares state with other tests. A proposal for moving region: `docs/technical/operations/region-move-proposal.md`. **Open:** live checks of the role search and of the shared catch-all answer; the role-family table covers engineering only, so product, design and sales roles get no same-line suggestions.
+
 ## After the alpha
 
 6e billing, 6f launch readiness, and the rest of Phase 4 and Phase 5.
