@@ -194,3 +194,48 @@ def site_glance(text: str | None, limit: int = 120) -> str:
             return sentence
         return sentence[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
     return ""
+
+
+@dataclass(frozen=True)
+class HeldRole:
+    """A job a résumé lists: its title and the years it was held (the current one ends now)."""
+
+    title: str
+    start: int
+    end: int
+
+    @property
+    def years(self) -> int:
+        return max(1, self.end - self.start)
+
+
+def _title_in(line: str) -> str:
+    """The role title written on a line, without the dates or the employer beside it."""
+    for piece in re.split(rf"\s*[|•·,]\s*|\s+[-{_DASH}]\s+|\s+(?:at|@)\s+|\(", line):
+        piece = _RANGE.sub("", piece).strip(f" ,.|{_DASH}-)")
+        if 3 <= len(piece) <= 70 and _ROLE_WORDS.search(piece) and not re.search(r"\d{4}", piece):
+            return piece
+    return ""
+
+
+def held_roles(text: str | None, year: int) -> list[HeldRole]:
+    """Every job the résumé dates, newest first: a line with a date range gives the years, and
+    the title is on that line or the line just above or below. Read by code, never a model; a
+    job it cannot read is left out, not guessed."""
+    if not text or not text.strip():
+        return []
+    lines = _lines(text)
+    found: list[HeldRole] = []
+    for at, line in enumerate(lines):
+        match = _RANGE.search(line)
+        if match is None:
+            continue
+        start = int(match.group(1))
+        end = year if not match.group(2)[0].isdigit() else int(match.group(2))
+        if not start <= end <= year:
+            continue
+        near = [line, *(lines[i] for i in (at - 1, at + 1) if 0 <= i < len(lines))]
+        title = next((t for part in near if (t := _title_in(part))), "")
+        if title and HeldRole(title, start, end) not in found:
+            found.append(HeldRole(title, start, end))
+    return sorted(found, key=lambda r: (-r.end, -r.start))

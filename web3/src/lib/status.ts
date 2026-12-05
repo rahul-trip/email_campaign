@@ -86,6 +86,7 @@ export const candidateVerdict: Vocabulary = {
 export const discoverySource: Record<string, string> = {
   yc_directory: "Y Combinator directory",
   techeu: "Tech.eu Funding Explorer",
+  role_search: "Open roles found by web search",
   hn_hiring: "HN Who is hiring",
   hiring_boards: "Company job boards",
   companies_house: "Companies House",

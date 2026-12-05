@@ -514,6 +514,9 @@ class DiscoveryCandidate:
     reason: str
     company_id: str | None
     created_at: datetime
+    # Open roles a source confirmed at this company (a job seeker's), kept even when the company
+    # is not a lead: each is a stored role dict (title, place, link, board).
+    roles: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "sources", tuple(self.sources))

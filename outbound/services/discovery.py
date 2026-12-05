@@ -125,6 +125,7 @@ WEBSITE_CHOICES = 5  # likeliest sites shown to the model when none is an exact 
 MIN_CONFIDENCE = 0.9
 ENOUGH = 4  # stop searching for articles once this many fresh companies per wanted lead exist
 CORROBORATION_BONUS = 5  # per extra source that named the same company, up to three
+OPEN_ROLE_BONUS = 10  # a confirmed open role that suits the job seeker
 
 
 @dataclass(frozen=True)
@@ -158,6 +159,8 @@ class Found:
     sources: list[str] = field(default_factory=list)
     source_urls: list[str] = field(default_factory=list)
     candidate_id: str | None = None  # the stored candidate, when an earlier run found it
+    # Open roles a source confirmed at the company (role-first discovery, job seekers only).
+    roles: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def corroboration(self) -> int:
@@ -418,6 +421,11 @@ def merge(mentions: Iterable[CompanyMention]) -> list[Found]:
             found.sources.append(m.source)
         if m.source_url and m.source_url not in found.source_urls:
             found.source_urls.append(m.source_url)
+        links = {str(r.get("url") or "") for r in found.roles}
+        for role in m.roles:
+            if not role.get("url") or role.get("url") not in links:
+                found.roles.append(dict(role))
+                links.add(str(role.get("url") or ""))
     return found_all
 
 
@@ -520,7 +528,10 @@ def _by_words(brief: Brief, item: Found) -> Screening:
 
 
 def rank_score(item: Found, screening: Screening) -> int:
+    """The screen's score, more for each further source that named the company, and more for a
+    confirmed open role that suits the person (the most direct sign a company is hiring them)."""
     bonus = CORROBORATION_BONUS * min(item.corroboration - 1, 3)
+    bonus += OPEN_ROLE_BONUS if item.roles else 0
     return (screening.score if screening.score is not None else SCREEN_MIN) + bonus
 
 
@@ -836,6 +847,7 @@ class Discoverer:
                 evidence=[candidate.evidence] if candidate.evidence else [],
                 sources=list(candidate.sources),
                 source_urls=list(candidate.source_urls),
+                roles=list(candidate.roles),
             )
             verdict, why, company_id = self._place(campaign, item, known_domains)
             if verdict is CandidateVerdict.UNRESOLVED and candidate.verdict is verdict:
@@ -929,8 +941,16 @@ class Discoverer:
         [row] = report.rows
         if row.status is not ImportRowStatus.ACCEPTED:
             return None, row.reason or row.status.value
+        board = next((r["board"] for r in item.roles if r.get("board")), None)
         with self.uow(self.workspace_id) as uow:
             company = uow.companies.by_domain(item.domain or "")
+            if company is not None and board and not (company.research or {}):
+                # The board the open role was confirmed on: research reads it, not re-finds it.
+                uow.companies.update_fields(
+                    company.id, {"research": {"open_roles_board": board}},
+                    actor=SYSTEM, expected_version=company.row_version,
+                )  # fmt: skip
+                uow.commit()
         return (company.id if company else None), ""
 
     def _keep(
@@ -952,7 +972,7 @@ class Discoverer:
             if item.candidate_id:  # found by an earlier run: its row gets the new verdict
                 uow.candidates.decide(
                     item.candidate_id, verdict, reason=reason, company_id=company_id,
-                    domain=item.domain, run_id=run_id, **scores,
+                    domain=item.domain, run_id=run_id, roles=item.roles, **scores,
                 )  # fmt: skip
                 uow.commit()
                 return
@@ -970,6 +990,7 @@ class Discoverer:
                 verdict=verdict,
                 reason=reason,
                 company_id=company_id,
+                roles=item.roles,
             )
             uow.commit()
 

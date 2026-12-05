@@ -141,3 +141,22 @@ def test_a_feed_with_roles_replaces_the_list_and_the_count(
     got = company(factory, seeker, cid)
     assert [r["title"] for r in got.research["open_roles"]] == ["Data Scientist"]
     assert got.matching_roles == 0  # read, and none suits the person's (empty) wishes
+
+
+def test_a_board_discovery_confirmed_a_role_on_is_read_without_being_found_again(
+    factory: UnitOfWorkFactory, seeker: str
+) -> None:
+    """Role-first discovery leaves only the board on a new lead; research reads that board."""
+    cid = add(factory, seeker, "acme.co.uk", name="Acme Energy")
+    with factory(seeker) as uow:
+        row = uow.companies.get(cid)
+        uow.companies.update_fields(
+            cid, {"research": {"open_roles_board": BOARD}},
+            actor=SYSTEM, expected_version=row.row_version,
+        )  # fmt: skip
+        uow.commit()
+    board = Board([JobPosting(title="Backend Engineer", url="https://jobs.lever.co/acme/1")])
+    research_again(factory, seeker, board)  # no link to the board on the company's pages
+    got = company(factory, seeker, cid)
+    assert got.research["open_roles_board"] == BOARD
+    assert [r["title"] for r in got.research["open_roles"]] == ["Backend Engineer"]

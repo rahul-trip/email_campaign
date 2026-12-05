@@ -401,7 +401,7 @@ class CompanyRowOut(CompanyOut):
 
 
 class OpenRoleItemOut(Out):
-    company_id: str
+    company_id: str | None  # None: the company is not a lead (found by discovery, screened out)
     company_name: str
     domain: str
     title: str
@@ -412,6 +412,9 @@ class OpenRoleItemOut(Out):
     url: str
     source: Literal["board", "page"]
     closeness: Literal["close", "related"]
+    # Someone to write to at the company: found, still being looked for, or nobody.
+    contact: Literal["ready", "searching", "none"] = "none"
+    why: str = ""  # why the role suits the person ("Same line of work: AI application engineering")
 
 
 class OpenRolesListOut(Out):

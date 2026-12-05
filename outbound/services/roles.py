@@ -1,8 +1,12 @@
 """A job seeker's open roles across every company, closest to what they look for first.
 
-The roles are the ones research stored on each company (``research.open_roles``). How close a
-title is gets worked out here, now, from the workspace's current profile, so editing the
-profile re-sorts the list without reading anything again.
+The roles are the ones research stored on each company (``research.open_roles``) and the ones
+discovery confirmed on a company's board or careers page (``discovery_candidates.roles``), kept
+whether or not the company became a lead: a posting is worth applying to even with nobody to
+write to. One list, each role once (by company and posting link). How close a title is gets
+worked out here, now, from the workspace's current profile and résumé, so editing the profile
+re-sorts the list without reading anything again. ``contact`` says whether there is someone to
+write to at the company: ``ready``, ``searching`` (a lead still at work) or ``none``.
 """
 
 from __future__ import annotations
@@ -14,12 +18,22 @@ from typing import Any, Literal
 from outbound.db.errors import NotFound
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import WorkspaceKind
-from outbound.domain.job_roles import REMOTE, Wish, match_strength
+from outbound.domain.job_roles import REMOTE, Wish, role_match
+from outbound.domain.outcomes import Bucket
+
+Contact = Literal["ready", "searching", "none"]
+_CONTACT: dict[Bucket, Contact] = {
+    Bucket.READY: "ready",
+    Bucket.DONE: "ready",
+    Bucket.WORKING: "searching",
+    Bucket.DECISION: "searching",
+    Bucket.SCREENED_OUT: "none",
+}
 
 
 @dataclass(frozen=True)
 class RoleItem:
-    company_id: str
+    company_id: str | None  # None: the company is not a lead
     company_name: str
     domain: str
     title: str
@@ -30,6 +44,8 @@ class RoleItem:
     url: str
     source: str
     closeness: Literal["close", "related"]
+    contact: Contact = "none"
+    why: str = ""  # why it suits the person, in one line
 
 
 @dataclass(frozen=True)
@@ -71,31 +87,52 @@ class RolesList:
             workspace = uow.workspace()
             if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
                 raise NotFound("Roles")
-            wish = Wish.from_profile(workspace.sender_profile)
+            wish = Wish.from_profile(workspace.sender_profile, uow.candidate_sources.resume_text())
             rows = uow.companies.with_research()
+            found_by_discovery = uow.candidates.with_roles()
+            buckets = uow.companies.buckets()
+            nobody = uow.companies.without_a_person()
         needle = (text or "").strip().casefold()
         found: list[RoleItem] = []
         read: list[str] = []
+        seen: set[tuple[str, str]] = set()
+        sources: list[tuple[str | None, str, str, list[Any]]] = []
         for company_id, name, domain, research in rows:
             roles = research.get("open_roles")
             if not isinstance(roles, list) or not roles:
                 continue
             if isinstance(research.get("open_roles_read_at"), str):
                 read.append(research["open_roles_read_at"])
-            shown = name or domain
+            sources.append((company_id, name or domain, domain, roles))
+        for candidate in found_by_discovery:  # a company that is a lead is listed as the lead
+            lead = candidate.company_id if candidate.company_id in buckets else None
+            sources.append((lead, candidate.name, candidate.domain or "", list(candidate.roles)))
+        for lead_id, shown, domain, roles in sources:
+            company_key = lead_id or (domain or shown).casefold()
+            contact: Contact = "none"
+            if lead_id in buckets:  # a lead that found nobody yet says so, even between tries
+                bucket = buckets[lead_id]
+                nobody_yet = lead_id in nobody and bucket is not Bucket.READY
+                contact = "none" if nobody_yet else _CONTACT[bucket]
             for role in roles:
                 if not isinstance(role, dict):
                     continue
                 title = _text(role.get("title"))
-                strength = match_strength(title, wish) if title else 0
-                if strength == 0:
+                url = _text(role.get("url"))
+                key = (company_key, url or f"{title.casefold()}|{_text(role.get('place'))}")
+                if key in seen:
+                    continue
+                matched = role_match(title, wish, _text(role.get("team"))) if title else None
+                strength = matched.strength if matched else 0
+                if matched is None or strength == 0:
                     continue
                 if needle and needle not in title.casefold() and needle not in shown.casefold():
                     continue
+                seen.add(key)
                 remote = role.get("remote")
                 found.append(
                     RoleItem(
-                        company_id=company_id,
+                        company_id=lead_id,
                         company_name=shown,
                         domain=domain,
                         title=title,
@@ -103,9 +140,11 @@ class RolesList:
                         remote=remote if remote in REMOTE else "unknown",
                         team=_text(role.get("team")),
                         published=_text(role.get("published")),
-                        url=_text(role.get("url")),
+                        url=url,
                         source="page" if role.get("source") == "page" else "board",
                         closeness="close" if strength == 3 else "related",
+                        contact=contact,
+                        why=matched.why,
                     )
                 )
         close = sum(1 for r in found if r.closeness == "close")
@@ -121,6 +160,6 @@ class RolesList:
             total=len(kept),
             close=close,
             related=len(found) - close,
-            companies=len({r.company_id for r in found}),
+            companies=len({r.company_id or r.company_name.casefold() for r in found}),
             read_at=max(read, key=lambda s: _stamp(s) or datetime.min) if read else None,
         )

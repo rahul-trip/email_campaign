@@ -16,6 +16,7 @@ from outbound.bootstrap import Container
 from outbound.config import Settings
 from outbound.db.errors import NotFound
 from outbound.db.types import utcnow
+from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import SYSTEM
 from outbound.domain.credits import RESEARCHED_CREDITS, milli
 from outbound.domain.entities import Workspace
@@ -27,6 +28,7 @@ from outbound.domain.enums import (
     WorkspaceKind,
 )
 from outbound.domain.errors import ConfigurationError, InvalidInput, UnknownCampaign
+from outbound.domain.job_roles import Wish
 from outbound.domain.words import say
 from outbound.logging import get_logger
 from outbound.metering.budget import BudgetPolicy
@@ -44,6 +46,7 @@ from outbound.metering.metered import (
     call_scope,
 )
 from outbound.metering.quota import quota_in
+from outbound.providers.adapters.role_search import RoleSearch
 from outbound.providers.ports import (
     CatchAllResolver,
     CodeHost,
@@ -123,6 +126,9 @@ class Providers:
     # A job seeker's open roles from a company's public job board (no key, no cost); None reads
     # the roles from the careers page only.
     job_board: JobBoard | None = None
+    # Role-first discovery for job seekers (web search, confirmed on the board). On for real
+    # runs; tests and the fake world turn it on only where they mean to.
+    role_search: bool = False
 
 
 @dataclass(frozen=True)
@@ -181,6 +187,7 @@ def real_providers(settings: Settings) -> Providers:
             else None,
             company_sources=build_company_sources(settings),
             job_board=build_job_board(),
+            role_search=True,
         )
     except ProviderError as error:
         raise NotConfigured(str(error)) from None
@@ -299,10 +306,29 @@ def assemble(
         meter=meter,
         search=search,
         llm=llm,
-        company_sources=[MeteredLeadSource(s, meter) for s in providers.company_sources],
+        company_sources=[MeteredLeadSource(s, meter) for s in providers.company_sources]
+        + (_role_search(uow, workspace_id, search, job_board) if providers.role_search else []),
         stage_names=[stage.name for stage in stages],
         has_mailbox=has_mailbox,
     )
+
+
+def _role_search(
+    uow: UnitOfWorkFactory, workspace_id: str, search: SearchProvider, job_board: JobBoard | None
+) -> list[LeadSource]:
+    """Role-first discovery for a job seeker (discovery never asks it for a seller): searches
+    and board reads arrive already metered, so it is not wrapped again. Without a job board
+    (tests that leave it out) there is nothing to confirm a role with, so no such source."""
+    if job_board is None:
+        return []
+
+    def wish() -> Wish:
+        with uow(workspace_id) as u:
+            workspace = u.workspace()
+            resume = u.candidate_sources.resume_text()
+        return Wish.from_profile(workspace.sender_profile if workspace else {}, resume)
+
+    return [RoleSearch(search, job_board, wish)]
 
 
 def mailboxes_for(

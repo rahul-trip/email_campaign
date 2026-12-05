@@ -7089,11 +7089,28 @@
             "type": "string"
           },
           "company_id": {
-            "title": "Company Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
           },
           "company_name": {
             "title": "Company Name",
+            "type": "string"
+          },
+          "contact": {
+            "default": "none",
+            "enum": [
+              "ready",
+              "searching",
+              "none"
+            ],
+            "title": "Contact",
             "type": "string"
           },
           "domain": {
@@ -7135,6 +7152,11 @@
           },
           "url": {
             "title": "Url",
+            "type": "string"
+          },
+          "why": {
+            "default": "",
+            "title": "Why",
             "type": "string"
           }
         },
