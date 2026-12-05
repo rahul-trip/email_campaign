@@ -1,6 +1,6 @@
 /** Which company sizes a job search wants: an "all" choice and a few more, as checkbox chips. */
 import { Check } from "lucide-react";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { cx } from "../lib/cx";
 
 export type SizeClass = "startup" | "scaleup" | "large";
@@ -26,7 +26,7 @@ type Choice<T extends string> = readonly [T, string, string?];
  * Chips of which any number can be picked, plus one that means "all of them" (an empty value).
  * Picking "all" clears the rest; picking every other one, or taking the last one away, is "all" again.
  */
-export function ChoiceChips<T extends string>({ label, all, options, value, onChange, note, className, testId }: { label: string; all: string; options: readonly Choice<T>[]; value: readonly T[]; onChange: (value: T[]) => void; note?: string; className?: string; testId?: string }) {
+export function ChoiceChips<T extends string>({ label, all, options, value, onChange, note, className, testId, badge }: { label: string; all: string; options: readonly Choice<T>[]; value: readonly T[]; onChange: (value: T[]) => void; note?: string; className?: string; testId?: string; /** Beside the label: where the value came from. */ badge?: ReactNode }) {
   const id = useId();
   const toggle = (key: T) => {
     const next = options.map(([k]) => k).filter((k) => (k === key ? !value.includes(k) : value.includes(k)));
@@ -34,8 +34,9 @@ export function ChoiceChips<T extends string>({ label, all, options, value, onCh
   };
   return (
     <fieldset aria-describedby={note ? `${id}-note` : undefined} className={cx("min-w-0", className)} data-testid={testId}>
-      <legend className="text-small font-semibold text-ink">{label}</legend>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <legend className="float-left text-small font-semibold text-ink">{label}</legend>
+      {badge && <span className="float-right">{badge}</span>}
+      <div className="clear-both flex flex-wrap gap-2 pt-2">
         <Chip label={all} on={value.length === 0} onChange={() => onChange([])} />
         {options.map(([key, text, hint]) => (
           <Chip key={key} label={text} hint={hint} on={value.includes(key)} onChange={() => toggle(key)} />
@@ -71,6 +72,6 @@ function Chip({ label, hint, on, onChange }: { label: string; hint?: string; on:
 export const SIZE_NOTE = "We only suggest companies of the sizes you pick. Big companies' engineering teams in India and Europe are included when you choose Large.";
 
 /** The "Company size" group of a job search. */
-export function CompanySize({ value, onChange, className }: { value: readonly SizeClass[]; onChange: (value: SizeClass[]) => void; className?: string }) {
-  return <ChoiceChips label="Company size" all="All sizes" options={SIZE_CLASSES} value={value} onChange={onChange} note={SIZE_NOTE} className={className} testId="company-size" />;
+export function CompanySize({ value, onChange, className, badge }: { value: readonly SizeClass[]; onChange: (value: SizeClass[]) => void; className?: string; badge?: ReactNode }) {
+  return <ChoiceChips label="Company size" all="All sizes" options={SIZE_CLASSES} value={value} onChange={onChange} note={SIZE_NOTE} className={className} testId="company-size" badge={badge} />;
 }

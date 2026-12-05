@@ -1,7 +1,7 @@
 /**
- * What a job seeker sees in place of the app until they have said what they want. The form is setup
- * step 4's, and it is shown only once About you and Your profile are done: before that the one
- * thing to do is the step that is open, so the gate names it and links to it.
+ * What a job seeker sees in place of the app until their job search is saved. Setup saves it with
+ * the profile (Check and confirm); the form here is for a profile confirmed without one. Before
+ * that the one thing to do is the step that is open, so the gate names it and links to it.
  */
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
@@ -14,8 +14,8 @@ import { useJobSearch, WantForm } from "./JobSearch";
 
 /** Why the open step comes first, in one line. */
 const FIRST: Record<number, string> = {
-  2: "We draft your profile from what you add there. Nothing else can start before it.",
-  3: "Your notes quote your profile, so it is checked before you say what you want.",
+  2: "Everything is suggested from your résumé. Nothing else can start before it.",
+  3: "What we read in your résumé is waiting: add what is right, then confirm it once.",
 };
 
 export function SeekerGate() {
@@ -31,7 +31,7 @@ export function SeekerGate() {
   return (
     <div data-tour="campaign-gate" className="animate-rise">
       <h1 className="text-title font-semibold text-ink">{earlier ? "Finish setting up" : "What are you looking for?"}</h1>
-      <p className="mb-4 text-small text-muted">{earlier ? `Step ${step} of ${SEEKER_STEPS.length} is next. The rest opens once setup is through What you want.` : "The rest opens once this is saved."}</p>
+      <p className="mb-4 text-small text-muted">{earlier ? `Step ${step} of ${SEEKER_STEPS.length} is next. The rest opens once setup is through Check and confirm.` : "The rest opens once this is saved."}</p>
       <Steps steps={SEEKER_STEPS} step={step} done={done} />
       {!admin ? (
         <Callout title="An admin has to set this up">This workspace has no job search yet.</Callout>

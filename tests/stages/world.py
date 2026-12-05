@@ -84,6 +84,9 @@ _FACT_LINES = {
     "wants": "geographic_focus",
     "notice": "notice_period",
     "overlap": "overlap_hours",
+    "size": "company_sizes",  # startup, scaleup or large
+    "kind": "kind",
+    "avoid": "avoid",
 }
 _FACT_LISTS = ("technologies", "roles_sought")
 _SITE_SAYS = "builds grid forecasting software"
@@ -95,7 +98,8 @@ def seeker_profile_found(user: str) -> dict[str, Any]:
 
     - A line ``Key: value`` in a résumé, LinkedIn export or document (``Name``, ``Headline``,
       ``Location``, ``Years``, ``Skills``, ``Roles``, ``Achievement``, ``Wants``, ``Notice``,
-      ``Overlap``) is that fact, quoted as the line; the draft's own field takes it too.
+      ``Overlap``, and for the job search ``Size`` (startup, scaleup or large), ``Kind``,
+      ``Avoid``) is that fact, quoted as the line; the draft's own field takes it too.
     - A website gives the headline "Backend engineer", so a résumé with another headline is a
       choice to make.
     - A drafted fact no line gives is said to come from the first text source (quoting its first
@@ -114,6 +118,8 @@ def seeker_profile_found(user: str) -> dict[str, Any]:
             value = said.group(2).strip()
             values = [v.strip() for v in value.split(",")] if key in _FACT_LISTS else [value]
             found[key] += [{"value": v, "source": n, "quote": line.strip()} for v in values if v]
+            if key in ("company_sizes", "kind", "avoid"):
+                continue  # candidates only: the draft's own fields have no such key
             if key in _FACT_LISTS or key == "case_studies":
                 reply[key] = [c["value"] for c in found[key]]
             elif len(found[key]) == 1:

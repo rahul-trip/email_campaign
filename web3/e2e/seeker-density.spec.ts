@@ -69,12 +69,12 @@ for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       const { seeker } = await seekerWithNotes(page, "dense");
       const company = (await (await page.request.get("/api/companies?limit=1", { headers: seeker.headers })).json()).items[0].id;
-      const fresh = await seekerWorkspace(page, "fresh"); // nothing set up: its setup opens on About you
+      const fresh = await seekerWorkspace(page, "fresh"); // nothing set up: its setup opens on Your résumé
       const pages: Where[] = [
         { name: "Today", seeker, path: "/" },
         { name: "Notes ready", seeker, path: "/review" },
         { name: "A company", seeker, path: `/leads/${company}` },
-        { name: "About you", seeker: fresh, path: "/onboarding" },
+        { name: "Your résumé", seeker: fresh, path: "/onboarding" },
       ];
       const faults: string[] = [];
       for (const where of pages) {

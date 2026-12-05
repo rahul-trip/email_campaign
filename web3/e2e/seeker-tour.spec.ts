@@ -2,7 +2,7 @@ import { test as base, expect, type Page } from "@playwright/test";
 import { inWorkspace, seekerWithNotes } from "./seeker-helpers";
 
 // e2e/tour.spec.ts runs the seller's tour only. A job seeker has four stops of their own. The tour
-// opens by itself once About you, the profile and the job search are done (no mailbox needed), and
+// opens by itself once the résumé, the profile and the job search are done (no mailbox needed), and
 // the first test checks that; the others start it by hand from the account menu, as a person can at any time.
 const test = base;
 const tour = (page: Page) => page.getByRole("dialog", { name: "Product tour" });
@@ -18,7 +18,7 @@ async function start(page: Page) {
   return seeker;
 }
 
-test("the tour opens by itself once About you, the profile and the job search are done, with no mailbox", async ({ page }) => {
+test("the tour opens by itself once the résumé, the profile and the job search are done, with no mailbox", async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => localStorage.setItem("outbound.tour", "done")); // the seller's key, unrelated
   const { seeker } = await seekerWithNotes(page, "auto", undefined, false);

@@ -1,5 +1,5 @@
 /**
- * What a job seeker shows about themselves: four cards, of which two must count, and a quieter row
+ * What a job seeker shows about themselves: the résumé (enough by itself), three more cards, and a quieter row
  * for other documents. GitHub and Website hold several. Each entry, field and file has its own
  * progress and its own error, so one that fails never hides another.
  */
@@ -25,9 +25,6 @@ export const useSources = (enabled = true) => useQuery({ queryKey: ["candidate-s
 /** Something is still being read, added or removed. */
 export const useSourcesBusy = () => useIsMutating({ mutationKey: ["candidate-source"] }) > 0;
 
-/** "2 of 4 added", and how many are still needed. */
-export const sourcesLine = (view: View) => `${view.counted} of 4 added${view.ready ? "" : `, add ${view.needed - view.counted} more`}`;
-
 /** The links found in the résumé that are not added yet (the server leaves out what is held). */
 export const foundLinks = (view: View) => {
   const have = new Set(view.sources.map((s) => linkKey(s.url)));
@@ -36,17 +33,13 @@ export const foundLinks = (view: View) => {
 
 const KIND_WORD: Record<string, string> = { github: "GitHub", linkedin: "LinkedIn", website: "website" };
 
-/**
- * What is missing before a draft, and the fastest way to it: "Add one more. The GitHub found in
- * your résumé is one click." Empty once two kinds count.
- */
+/** "3 added", or what is still needed. */
+export const sourcesLine = (view: View) => (view.ready ? `${view.sources.length} added` : "Add your résumé");
+
+/** What is missing before we can suggest anything, or that nothing is. A résumé alone is enough. */
 export function sourcesNeed(view: View): string {
-  if (view.ready) return "Ready to draft your profile.";
-  const more = view.needed - view.counted;
-  const missing = (link: Suggested) => !view.counted_kinds.includes(link.kind);
-  const kinds = [...new Set(foundLinks(view).filter(missing).map((link) => KIND_WORD[link.kind] ?? link.kind))];
-  const found = kinds.length ? ` The ${kinds.join(" or ")} found in your résumé ${kinds.length > 1 ? "are" : "is"} one click.` : "";
-  return `${more === 1 ? "Add one more" : `Add ${more} more`} to draft your profile.${found}`;
+  if (view.ready) return view.sources.some((s) => s.kind === "resume" && s.counted) ? "Your résumé is enough; other sources make the suggestions better." : "Ready.";
+  return "Upload your résumé to go on. No résumé? Two of the other sources work too.";
 }
 
 type Change = { kind: SourceKind; url: string } | { kind: SourceKind; file: File } | { remove: string };
@@ -71,7 +64,7 @@ function useChange() {
 }
 type Changing = ReturnType<typeof useChange>;
 
-/** The list, and whether the profile was confirmed: then going below two has a consequence. */
+/** The list, and whether the profile was confirmed: then removing the last one has a consequence. */
 const ViewContext = createContext<{ view: View; confirmed: boolean } | null>(null);
 const useView = () => useContext(ViewContext)!;
 
@@ -86,11 +79,11 @@ function whatWasRead(source: Source): string {
 
 const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "");
 
-/** A scan has no text to read: the résumé can wait, since any two of the others are enough. */
+/** A scan has no text to read: another file, or two of the other sources, are the ways on. */
 const SCAN = "We could not read text in this file.";
 const orOthers = (message: string) => {
   if (!message.startsWith(SCAN)) return message;
-  return /try again\.$/.test(message) ? message.replace(/try again\.$/, "try again, or add two of the others.") : `${message} Or add two of the others.`;
+  return /try again\.$/.test(message) ? message.replace(/try again\.$/, "try again, or add two of the other sources.") : `${message} Or add two of the other sources.`;
 };
 
 /** After a control that had the keyboard is gone, the keyboard goes to the card it was in. */
@@ -103,16 +96,21 @@ function useKeepFocus() {
   return { ref, keep };
 }
 
-export function SourceCards({ view, confirmed }: { view: View; confirmed: boolean }) {
+/** `part`: the résumé alone (setup asks for nothing else), or the other sources (behind "Add more sources"). */
+export function SourceCards({ view, confirmed, part }: { view: View; confirmed: boolean; part?: "resume" | "more" }) {
   return (
     <ViewContext value={{ view, confirmed }}>
       <div className="@container">
-        <ul className="grid items-stretch gap-3 @2xl:grid-cols-2">
-          <Resume />
-          <LinkSources kind="github" title="GitHub" icon={<CodeXml className="size-5" aria-hidden />} label="GitHub username" placeholder="e.g. your-username" reading="Reading your GitHub profile…" about="What you build and the languages you use, from your public repositories." />
-          <LinkSources kind="website" title="Website" icon={<Globe className="size-5" aria-hidden />} label="Website address" placeholder="e.g. https://your-site.com" reading="Reading your website…" about="Your projects and writing in your own words, such as a portfolio or a blog." />
-          <LinkedIn />
-          <Documents />
+        <ul className={cx("grid items-stretch gap-3", part !== "resume" && "@2xl:grid-cols-2")}>
+          {part !== "more" && <Resume />}
+          {part !== "resume" && (
+            <>
+              <LinkSources kind="github" title="GitHub" icon={<CodeXml className="size-5" aria-hidden />} label="GitHub username" placeholder="e.g. your-username" reading="Reading your GitHub profile…" about="What you build and the languages you use, from your public repositories." />
+              <LinkSources kind="website" title="Website" icon={<Globe className="size-5" aria-hidden />} label="Website address" placeholder="e.g. https://your-site.com" reading="Reading your website…" about="Your projects and writing in your own words, such as a portfolio or a blog." />
+              <LinkedIn />
+              <Documents />
+            </>
+          )}
         </ul>
       </div>
     </ViewContext>
@@ -187,7 +185,7 @@ function Entry({ source, title, onRemoved }: { source: Source; title: string; on
   const only = view.sources.filter((s) => s.kind === source.kind).length === 1;
   const name = source.filename ?? (source.url ? shortUrl(source.url) : title);
   const error = change.isPending ? null : change.error ? change.error.message : source.error;
-  // Removing asks nothing, unless a confirmed profile would be left with too few kinds.
+  // Removing asks nothing, unless a confirmed profile would be left with too little to draft from.
   const last = source.counted && source.kind !== "document" && !view.sources.some((s) => s.id !== source.id && s.kind === source.kind && s.counted);
   const below = confirmed && last && view.counted === view.needed;
   // A promise, because this entry is gone by then and its own callbacks no longer run.
@@ -234,7 +232,7 @@ function Entry({ source, title, onRemoved }: { source: Source; title: string; on
       {asking && (
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
           <p role="alert" className="min-w-0 flex-1 basis-40 text-small text-attention">
-            You need two to save your profile.
+            Your profile is drafted from this. Without it there is too little to draft from.
           </p>
           <div className="-mr-2 ml-auto flex">
             <Button variant="ghost" size="sm" disabled={change.isPending} autoFocus onClick={() => setAsking(false)}>
@@ -273,7 +271,7 @@ function Resume() {
   const add = useChange();
   const id = useId();
   return (
-    <SourceCard title="Résumé" icon={<FileText className="size-5" aria-hidden />} sources={sources} adding={add} reading="Reading your résumé…" about="Your roles, years and skills. Links in it are offered below.">
+    <SourceCard title="Résumé" icon={<FileText className="size-5" aria-hidden />} sources={sources} adding={add} reading="Reading your résumé…" about="The one thing we need. We read who you are, your work and the jobs to look for from it.">
       {!sources.some((s) => s.counted) && (
         <>
           <FileBox label={add.error ? "Try again with another file" : "Choose your résumé, or drop it here"} line="PDF or Word (.docx), up to 5 MB" accept={RESUME_FILES} describedBy={add.error ? id : undefined} onFiles={([file]) => file && add.mutate({ kind: "resume", file })} />
@@ -381,10 +379,10 @@ export function FoundAll({ view }: { view: View }) {
           `Adding ${at} of ${links.length}…`
         ) : (
           <>
-            <span className="font-semibold">Found in your résumé:</span> {names.join(", ")}. Add them in one go, or one at a time in each card above.
+            <span className="font-semibold">Found in your résumé:</span> {names.join(", ")}. They make the suggestions better: add them in one go, or one at a time under “Add more sources”.
           </>
         )}
-        {failed > 0 && !at && <span className="block text-small text-error">{failed === 1 ? "One could not be added." : `${failed} could not be added.`} Try it again in its card above.</span>}
+        {failed > 0 && !at && <span className="block text-small text-error">{failed === 1 ? "One could not be added." : `${failed} could not be added.`} Try it again under “Add more sources”.</span>}
       </p>
       <Button busy={add.isPending} disabled={!links.length} onClick={() => void addAll()}>
         <Plus className="size-4" aria-hidden /> Add all found ({links.length})
@@ -501,7 +499,7 @@ function Documents() {
             Other documents (optional)
           </h3>
           <p id={`${id}-about`} className="text-small text-muted">
-            More detail for your profile, such as a project write-up. These do not count as one of the four. Leave out anything an employer keeps confidential.
+            More detail for your profile, such as a project write-up. They add to your résumé and never stand in for it. Leave out anything an employer keeps confidential.
           </p>
         </div>
         {full ? (

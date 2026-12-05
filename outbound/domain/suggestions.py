@@ -1,0 +1,583 @@
+"""What to suggest a job seeker for every onboarding field, read from their sources (no I/O).
+
+Nothing here is filled in for the person: each value is a *suggestion* they add with one tap.
+Every suggestion is one of
+
+- *found*: a value a source gives, with the verified quote that shows it (``domain.findings``
+  checked the quote against the source's own text);
+- *derived*: a value worked out in code from something found, with a plain ``reason`` ("You live
+  in Pune, India"); or
+- *missing*: nothing can be said, so the field is a question, with ``quick_answers`` the person
+  taps (notice period, overlap hours, years) instead of typing.
+
+The encodings are the ones the profile and the job search already save: places are the names the
+job search offers (``PLACES``, as the web app's ``want.ts`` lists them), company sizes are
+``SizeClass`` values, the search's text lines are ``Where:``, ``Kind of company:`` and ``Avoid:``.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
+
+from outbound.domain.company_size import LABELS, SizeClass
+from outbound.domain.findings import MAX_OPTIONS, Origin, cut, norm, quote_in, title_key
+from outbound.domain.resume_glance import glance
+
+# The places the job search offers, in the order it shows them (web3 ``want.ts``).
+PLACES = (
+    "Remote", "India", "United States", "Europe", "Germany", "Netherlands", "Ireland",
+    "United Kingdom", "France", "Spain", "Portugal", "Sweden", "Poland", "Switzerland",
+)  # fmt: skip
+PLACE_LABELS = {"Europe": "Europe (anywhere)"}
+_EUROPE = {"Germany", "Netherlands", "Ireland", "United Kingdom", "France", "Spain", "Portugal",
+           "Sweden", "Poland", "Switzerland"}  # fmt: skip
+
+# Words a person writes for where they live, and the place the search offers for each.
+_COUNTRY_WORDS: dict[str, str] = {
+    "india": "India", "usa": "United States", "united states": "United States",
+    "u.s.a": "United States", "us": "United States", "u.s": "United States",
+    "united kingdom": "United Kingdom", "uk": "United Kingdom", "u.k": "United Kingdom",
+    "england": "United Kingdom", "scotland": "United Kingdom", "wales": "United Kingdom",
+    "northern ireland": "United Kingdom", "germany": "Germany", "deutschland": "Germany",
+    "netherlands": "Netherlands", "the netherlands": "Netherlands", "holland": "Netherlands",
+    "ireland": "Ireland", "france": "France", "spain": "Spain", "portugal": "Portugal",
+    "sweden": "Sweden", "poland": "Poland", "switzerland": "Switzerland",
+}  # fmt: skip
+_CITIES: dict[str, str] = {
+    **dict.fromkeys(
+        ("bengaluru", "bangalore", "mumbai", "delhi", "new delhi", "hyderabad", "pune", "chennai",
+         "gurgaon", "gurugram", "noida", "kolkata", "ahmedabad", "jaipur", "kochi", "indore"),
+        "India",
+    ),
+    **dict.fromkeys(
+        ("san francisco", "new york", "austin", "seattle", "boston", "chicago", "los angeles",
+         "denver", "atlanta", "san jose", "palo alto", "washington"),
+        "United States",
+    ),
+    **dict.fromkeys(
+        ("london", "manchester", "leeds", "bristol", "edinburgh", "glasgow", "birmingham",
+         "cambridge", "oxford", "liverpool", "sheffield", "cardiff", "belfast"),
+        "United Kingdom",
+    ),
+    **dict.fromkeys(("berlin", "munich", "hamburg", "frankfurt", "cologne"), "Germany"),
+    **dict.fromkeys(("amsterdam", "rotterdam", "utrecht", "eindhoven"), "Netherlands"),
+    **dict.fromkeys(("dublin", "cork", "galway"), "Ireland"),
+    **dict.fromkeys(("paris", "lyon"), "France"),
+    **dict.fromkeys(("madrid", "barcelona"), "Spain"),
+    **dict.fromkeys(("lisbon", "porto"), "Portugal"),
+    "stockholm": "Sweden", "warsaw": "Poland", "krakow": "Poland", "zurich": "Switzerland",
+    "geneva": "Switzerland",
+}  # fmt: skip
+_OTHER_EUROPE = {"italy", "austria", "belgium", "denmark", "norway", "finland", "czechia",
+                 "czech republic", "romania", "greece", "hungary", "estonia", "lithuania",
+                 "latvia", "croatia", "bulgaria", "slovakia", "slovenia", "luxembourg", "europe",
+                 "rome", "milan", "vienna", "brussels", "copenhagen", "oslo", "helsinki", "prague",
+                 "bucharest", "athens", "budapest", "tallinn", "vilnius", "riga"}  # fmt: skip
+
+# Who to write to, by the kind of job wanted: the first group fits every search.
+_ENGINEERING = ("CTO", "VP Engineering", "Head of Engineering", "Engineering Manager")
+_TITLES_FOR: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
+    (
+        re.compile(r"\b(data|ml|machine learning|ai|llm|genai|analytics)\b", re.I),
+        ("Head of Data", "Head of AI"),
+    ),
+    (re.compile(r"\bproduct\b", re.I), ("Head of Product", "VP Product")),
+    (re.compile(r"\bdesign", re.I), ("Head of Design",)),
+    (re.compile(r"\b(sales|marketing|growth)\b", re.I), ("Head of Sales", "Head of Marketing")),
+)
+_ENGINEERING_ROLE = re.compile(
+    r"engineer|developer|programmer|architect|devops|sre|tech lead|software|cto", re.I
+)
+_RECRUITERS = ("Technical Recruiter", "Head of Talent")
+USUAL_MANAGERS = "Usual hiring managers for these roles"
+
+NOTICE_ANSWERS = ("Immediately", "15 days", "30 days", "60 days", "90 days")
+OVERLAP_ZONES = ("UK", "EU", "US")
+OVERLAP_HOURS = (2, 4, 6)
+YEARS_ANSWERS = (1, 2, 3, 5, 8, 10, 15)
+KIND_ANSWERS = (
+    "Funded startups", "Product companies with their own product", "Companies that hire remotely",
+    "Developer tools companies", "AI and data companies",
+)  # fmt: skip
+AVOID_ANSWERS = (
+    "Agencies and consultancies", "Outsourcing and IT services",
+    "Staffing and recruitment agencies", "Gambling", "Crypto",
+)  # fmt: skip
+
+_ROLE_NOUNS = {
+    "engineer", "developer", "architect", "lead", "manager", "scientist", "head", "director",
+    "founder", "cofounder", "co-founder", "cto", "ceo", "coo", "cpo", "cio", "ciso", "vp",
+    "president", "officer", "analyst", "designer", "researcher", "consultant", "specialist",
+    "administrator", "admin", "programmer", "sre", "devops", "principal", "staff", "intern",
+    "owner", "partner", "advocate", "evangelist", "strategist", "technologist", "fellow",
+    "chief", "recruiter", "writer", "tester", "qa",
+}  # fmt: skip
+_SERVICE_WORDS = {"and", "&", "reviews", "review", "advisory", "consulting", "services",
+                  "service", "audits", "audit", "training", "workshops", "implementation",
+                  "migration", "migrations", "coaching", "mentoring"}  # fmt: skip
+
+# Fields in the order the screen asks them: (section, key, label, required, kind).
+SECTIONS = (("you", "About you"), ("work", "Your work"), ("search", "Your job search"))
+FIELDS: tuple[tuple[str, str, str, bool, str], ...] = (
+    ("you", "signature_name", "Name", True, "text"),
+    ("you", "signature_title", "Headline", True, "text"),
+    ("you", "years", "Years of experience", False, "text"),
+    ("you", "location", "Where you live", False, "text"),
+    ("work", "narrative", "What you do", True, "text"),
+    ("work", "technologies", "Skills and tools", False, "list"),
+    ("work", "case_studies", "Achievements", False, "list"),
+    ("work", "contact_info", "Links", False, "list"),
+    ("search", "roles_sought", "Roles you want", True, "list"),
+    ("search", "target_titles", "Job titles to write to", True, "list"),
+    ("search", "regions", "Where to look", False, "choice"),
+    ("search", "company_sizes", "Company size", False, "choice"),
+    ("search", "kind", "Kind of company", False, "text"),
+    ("search", "avoid", "What to avoid", False, "text"),
+    ("search", "notice_period", "Notice period", False, "text"),
+    ("search", "overlap_hours", "Overlap hours", False, "text"),
+)
+LIST_MOST = {"technologies": 8, "case_studies": 6, "contact_info": 6, "roles_sought": 12,
+             "target_titles": 8, "avoid": 5}  # fmt: skip
+
+
+# Job titles in one line of work, for suggesting roles beyond the exact one held. Job titles only,
+# never services. (A small table of our own; ``domain.job_roles`` may hold a fuller one later.)
+ROLE_FAMILIES: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
+    (
+        re.compile(r"\b(ai|genai|gen ai|llm|ml|machine learning|agentic|applied ai|nlp)\b", re.I),
+        (
+            "GenAI Engineer",
+            "Agentic AI Engineer",
+            "Applied AI Engineer",
+            "Forward Deployed Engineer",
+            "LLM Engineer",
+            "AI Solutions Architect",
+            "AI/ML Engineer",
+        ),
+    ),
+    (
+        re.compile(r"\b(data|analytics|etl|bi)\b", re.I),
+        ("Data Engineer", "Analytics Engineer", "Data Platform Engineer", "Data Architect"),
+    ),
+    (
+        re.compile(r"\b(devops|sre|site reliability|platform|infrastructure|cloud)\b", re.I),
+        ("Platform Engineer", "DevOps Engineer", "Site Reliability Engineer", "Cloud Engineer"),
+    ),
+    (
+        re.compile(r"\b(front-?end|ui)\b", re.I),
+        ("Frontend Engineer", "Full-stack Engineer", "Software Engineer"),
+    ),
+    (
+        re.compile(r"\b(back-?end|software|full-?stack|api|developer|programmer)\b", re.I),
+        ("Backend Engineer", "Software Engineer", "Full-stack Engineer", "Platform Engineer"),
+    ),
+    (
+        re.compile(r"\bproduct manager|product owner\b", re.I),
+        ("Product Manager", "Senior Product Manager", "Technical Product Manager"),
+    ),
+    (re.compile(r"\bdesigner\b", re.I), ("Product Designer", "UX Designer")),
+    (
+        re.compile(r"\b(engineering manager|tech lead|team lead)\b", re.I),
+        ("Engineering Manager", "Tech Lead", "Staff Engineer"),
+    ),
+)
+_TITLE_TAIL = re.compile(r"\s+(?:[-\u2013\u2014|@]|at)\s+.*$|[,(]\s.*$|\s+\(.*$|\s+\d{4}.*$", re.I)
+
+
+def resume_titles(text: str, current: str = "") -> list[tuple[str, str]]:
+    """The job titles a résumé's lines hold, as ``(title, the line it is on)``: the current one
+    first, then the others in the order written ("Data Engineer - Contoso 2019-2022")."""
+    found: list[tuple[str, str]] = []
+    for raw in text.splitlines():
+        line = " ".join(raw.split())
+        title = _TITLE_TAIL.sub("", line).strip(" -\u2013\u2014|,")
+        if title and len(line) <= 160 and looks_like_job_title(title):
+            found.append((title, line))
+    if current:
+        found.sort(key=lambda pair: title_key(pair[0]) != title_key(current))
+    return list(dict.fromkeys(found))
+
+
+def _family(title: str) -> tuple[str, ...]:
+    for pattern, titles in ROLE_FAMILIES:
+        if pattern.search(title):
+            return titles
+    return ()
+
+
+def looks_like_job_title(text: str) -> bool:
+    """Whether a phrase reads as a job title rather than a service ("Backend Engineer", not
+    "Architecture reviews and advisory"); the same small rule as the web app's ``jobTitle.ts``."""
+    words = [w for w in re.split(r"[\s/,()]+", text.strip().lower()) if w]
+    if not words or len(words) > 6 or any(w in _SERVICE_WORDS for w in words):
+        return False
+    return any(w in _ROLE_NOUNS or w.removesuffix("s") in _ROLE_NOUNS for w in words)
+
+
+def place_for(text: str) -> str | None:
+    """The place the job search offers for where a person lives or wants to work: "Pune, India"
+    is India, "Leeds" is the United Kingdom; Europe when it is a European country the search has
+    no name for. None when nothing is recognised."""
+    parts = [p.strip().lower().rstrip(".") for p in re.split(r"[,;/]", text) if p.strip()]
+    for part in reversed(parts):  # the country comes last: "Pune, India"
+        if part in _COUNTRY_WORDS:
+            return _COUNTRY_WORDS[part]
+    for part in parts:
+        if part in _CITIES:
+            return _CITIES[part]
+        if part in _OTHER_EUROPE:
+            return "Europe"
+    return None
+
+
+def places_in(text: str) -> list[str]:
+    """Every offered place a person's own words name ("Remote, or Bengaluru, India")."""
+    words = text.lower()
+    return [p for p in PLACES if re.search(rf"\b{re.escape(p.lower())}\b", words)]
+
+
+def titles_to_write_to(roles: Sequence[str]) -> list[str]:
+    """The usual people to write to for the roles wanted: engineering leaders for an engineering
+    role (or when no role is known), the heads of a data, product, design or sales function when
+    the role is one, then founders and recruiters."""
+    joined = " ".join(roles)
+    out: list[str] = []
+    engineering = not roles or bool(_ENGINEERING_ROLE.search(joined))
+    for pattern, titles in _TITLES_FOR:
+        if pattern.search(joined):
+            out += titles
+    if engineering:
+        out = [*_ENGINEERING[:3], *out, _ENGINEERING[3]]
+    return list(dict.fromkeys([*out, "Founder", *_RECRUITERS]))
+
+
+_STAGE_SCAN: tuple[tuple[SizeClass, re.Pattern[str]], ...] = (
+    (SizeClass.LARGE, re.compile(r"\b(fortune\s*500|nasdaq|nyse|multinational)\b", re.I)),
+    (SizeClass.SCALEUP, re.compile(r"\bseries\s+[c-f]\b", re.I)),
+    (SizeClass.STARTUP, re.compile(r"\b(pre-?seed|seed[- ]stage|series\s+[ab]|start-?up)\b", re.I)),
+)
+_HEADCOUNT = re.compile(r"\b(\d[\d,]{0,6})\+?\s+(?:employees|people|engineers)\b", re.I)
+
+
+def _headcount_class(number: int) -> SizeClass:
+    return (
+        SizeClass.STARTUP
+        if number < 200
+        else SizeClass.SCALEUP
+        if number <= 2000
+        else SizeClass.LARGE
+    )
+
+
+def sizes_in_text(text: str) -> list[tuple[SizeClass, str]]:
+    """Company sizes a résumé shows for the person's past employers, each with the line that
+    shows it: a stage or word ("Series A", "start-up", "Nasdaq") or a headcount ("120 employees").
+    A line that names a headcount is judged by it."""
+    found: dict[SizeClass, str] = {}
+    for raw in text.splitlines():
+        line = " ".join(raw.split())
+        if not line:
+            continue
+        head = _HEADCOUNT.search(line)
+        if head:
+            found.setdefault(_headcount_class(int(head.group(1).replace(",", ""))), line)
+            continue
+        for size, pattern in _STAGE_SCAN:
+            if pattern.search(line):
+                found.setdefault(size, line)
+                break
+    return [(size, found[size]) for size in SizeClass if size in found]
+
+
+def parse_search(description: str | None) -> dict[str, list[str]]:
+    """The lines the job search saves in its text (``Where: Remote, India.``) as lists."""
+    labels = {"Where": "regions", "Kind of company": "kind", "Avoid": "avoid",
+              "Roles I want": "roles"}  # fmt: skip
+    out: dict[str, list[str]] = {}
+    for line in (description or "").splitlines():
+        for label, key in labels.items():
+            if line.startswith(f"{label}: "):
+                text = line[len(label) + 2 :].rstrip(".").strip()
+                out[key] = (
+                    [text] if key in ("kind", "avoid") else [t for t in text.split(", ") if t]
+                )
+    return out
+
+
+def _line_with(text: str, needle: str) -> str | None:
+    """The first line of ``text`` that holds ``needle`` (case aside), cut to a quote."""
+    wanted = needle.casefold()
+    for raw in text.splitlines():
+        if wanted in raw.casefold():
+            quote = cut(raw)
+            return quote if quote_in(quote, text) else None
+    return None
+
+
+def _ref(origin: Origin, quote: str) -> dict[str, str]:
+    return {"kind": origin.kind, "label": origin.label, "quote": cut(quote)}
+
+
+def _sug(
+    value: Any, sources: Iterable[Mapping[str, str]] = (), reason: str | None = None
+) -> dict[str, Any]:
+    return {"value": value, "sources": [dict(s) for s in sources], "reason": reason}
+
+
+def _found(body: Mapping[str, Any] | None, *, one_of: bool) -> list[dict[str, Any]]:
+    """The suggestions in one finding: an option each when sources disagree (best first), one
+    when they agree, an item each for a list."""
+    if not body or body.get("status") == "missing":
+        return []
+    if body.get("status") == "choose":
+        return [_sug(o["value"], o["sources"]) for o in body["options"][:MAX_OPTIONS]]
+    items = body.get("items")
+    if not one_of and isinstance(items, list):
+        return [_sug(i["value"], i["sources"]) for i in items]
+    value = body.get("value")
+    if isinstance(value, list):
+        return [_sug(v, body.get("sources", [])) for v in value]
+    return [_sug(value, body.get("sources", []))]
+
+
+def _dedupe(found: list[dict[str, Any]], key: Any = norm) -> list[dict[str, Any]]:
+    seen: set[str] = set()
+    out = []
+    for s in found:
+        k = key(s["value"])
+        if k and k not in seen:
+            seen.add(k)
+            out.append(s)
+    return out
+
+
+def quick_years() -> list[dict[str, Any]]:
+    return [{"value": n, "label": f"{n} year" if n == 1 else f"{n} years"} for n in YEARS_ANSWERS]
+
+
+def quick_overlap() -> list[dict[str, Any]]:
+    return [
+        {
+            "value": f"{h} hours with {z} time",
+            "label": f"{h} hours with {z} time",
+            "group": f"{z} time",
+        }
+        for z in OVERLAP_ZONES
+        for h in OVERLAP_HOURS
+    ]
+
+
+def _quick(texts: Iterable[str]) -> list[dict[str, Any]]:
+    return [{"value": t, "label": t} for t in texts]
+
+
+def _options_places() -> list[dict[str, str]]:
+    return [{"value": p, "label": PLACE_LABELS.get(p, p)} for p in PLACES]
+
+
+def _options_sizes() -> list[dict[str, str]]:
+    return [{"value": c.value, "label": LABELS[c]} for c in SizeClass]
+
+
+def build_suggestions(
+    findings: Mapping[str, Any],
+    drafted: Mapping[str, Any],
+    origins: Sequence[Origin],
+    profile: Mapping[str, Any],
+    search: Mapping[str, Any],
+    *,
+    year: int,
+) -> list[dict[str, Any]]:
+    """The sections of the suggestions screen. ``findings``: the kept draft's verified facts
+    (``domain.findings.build_findings``); ``drafted``: its profile fields; ``origins``: the
+    sources it read; ``profile``: the saved sender profile; ``search``: what the active job search
+    saves (``target_titles``, ``icp_description``, ``size_classes``), for ``current``."""
+    facts: Mapping[str, Any] = findings.get("fields", {})
+    resumes = [o for o in origins if o.kind == "resume"]
+    texts = [o for o in origins if o.kind != "github"]
+    seen = glance(resumes[0].text, year) if resumes else None
+    saved = parse_search(search.get("icp_description"))
+    sizes_now = [str(c) for c in (search.get("size_classes") or [])]
+    current: dict[str, Any] = {
+        **{k: profile.get(k) for k in (
+            "signature_name", "signature_title", "years", "location", "narrative",
+            "technologies", "case_studies", "contact_info", "roles_sought", "notice_period",
+            "overlap_hours")},
+        "target_titles": list(search.get("target_titles") or []),
+        "regions": saved.get("regions", []),
+        "company_sizes": sizes_now,
+        "kind": (saved.get("kind") or [""])[0],
+        "avoid": (saved.get("avoid") or [""])[0],
+    }  # fmt: skip
+    suggestions: dict[str, list[dict[str, Any]]] = {}
+
+    # ---- you
+    name = _found(facts.get("signature_name"), one_of=True)
+    if not name and seen and seen.name and resumes:
+        line = _line_with(resumes[0].text, seen.name)
+        if line:
+            name = [_sug(seen.name, [_ref(resumes[0], line)])]
+    suggestions["signature_name"] = name
+    title = _found(facts.get("signature_title"), one_of=True)
+    drafted_title = str(drafted.get("signature_title") or "").strip()
+    if not title and drafted_title:
+        title = [_sug(drafted_title, reason="Written from your sources")]
+    suggestions["signature_title"] = title
+    years = _found(facts.get("years"), one_of=True)
+    suggestions["years"] = years
+    where = _found(facts.get("location"), one_of=True)
+    suggestions["location"] = where
+
+    # ---- work
+    story = str(drafted.get("narrative") or "").strip()
+    suggestions["narrative"] = [_sug(story, reason="Summarised from your sources")] if story else []
+    tech = _found(facts.get("technologies"), one_of=False)
+    if not tech:
+        for skill in seen.skills if seen else []:
+            line = _line_with(resumes[0].text, skill)
+            if line:
+                tech.append(_sug(skill, [_ref(resumes[0], line)]))
+    suggestions["technologies"] = tech
+    wins = _found(facts.get("case_studies"), one_of=False)
+    if not wins:
+        wins = [
+            _sug(str(c), reason="Taken from your sources")
+            for c in drafted.get("case_studies") or []
+        ]
+    suggestions["case_studies"] = wins
+    links = [_sug(r["quote"], [r]) for r in (facts.get("contact_info") or {}).get("sources", [])]
+    for origin in resumes:
+        for link in origin.facts.get("links") or []:
+            links.append(_sug(str(link), reason="A link on your résumé"))
+    suggestions["contact_info"] = _dedupe(
+        links, lambda v: norm(v).removeprefix("https://").removeprefix("www.").rstrip("/")
+    )
+
+    # ---- search
+    roles = [
+        s
+        for s in _found(facts.get("roles_sought"), one_of=False)
+        if looks_like_job_title(str(s["value"]))
+    ]
+    held = resume_titles(resumes[0].text, seen.role if seen else "") if resumes else []
+    for n, (held_title, line) in enumerate(held):
+        quote = cut(line)
+        refs = [_ref(resumes[0], quote)] if quote_in(quote, resumes[0].text) else []
+        roles.append(
+            _sug(held_title, refs, "Your current role" if n == 0 else "A role on your résumé")
+        )
+        if n == 0:
+            roles += [
+                _sug(t, reason="Same line of work as your current role")
+                for t in _family(held_title)
+            ]
+    for earlier, _ in held[1:]:
+        roles += [_sug(t, reason="Same line of work as an earlier role") for t in _family(earlier)]
+    roles = _dedupe(roles, title_key)
+    suggestions["roles_sought"] = roles
+    want_roles = [str(s["value"]) for s in roles] or list(current["roles_sought"] or [])
+    suggestions["target_titles"] = [
+        _sug(t, reason=USUAL_MANAGERS) for t in titles_to_write_to(want_roles)
+    ]
+
+    places: list[dict[str, Any]] = []
+    home = str(where[0]["value"]) if where else str(profile.get("location") or "")
+    home_place = place_for(home) if home else None
+    if home_place:
+        refs = where[0]["sources"] if where else []
+        places.append(_sug(home_place, refs, f"You live in {home}"))
+    wanted = facts.get("geographic_focus") or {}
+    wanted_values = (
+        [o["value"] for o in wanted.get("options", [])]
+        if wanted.get("status") == "choose"
+        else [wanted["value"]]
+        if wanted.get("value")
+        else []
+    )
+    wanted_refs = [r for o in wanted.get("options", []) for r in o["sources"]] or wanted.get(
+        "sources", []
+    )
+    for place in dict.fromkeys(p for v in wanted_values for p in places_in(str(v))):
+        places.append(_sug(place, wanted_refs, "Where your sources say you want to work"))
+    remote = next(
+        (
+            (o, m)
+            for o in texts
+            for m in [re.search(r"[^\n]*\bremote(?:ly)?\b[^\n]*", o.text, re.I)]
+            if m
+        ),
+        None,
+    )
+    if remote:
+        origin, hit = remote
+        quote = cut(hit.group(0))
+        places.append(_sug("Remote", [_ref(origin, quote)] if quote_in(quote, origin.text) else []))
+    elif home_place:
+        places.append(_sug("Remote", reason="Many roles are remote; you can look at those too"))
+    suggestions["regions"] = _dedupe(places)
+
+    sizes: list[dict[str, Any]] = []
+    for item in (facts.get("search:company_sizes") or {}).get("items", []):
+        sizes.append(_sug(str(item["value"]).casefold(), item["sources"]))
+    for origin in resumes:
+        for size, line in sizes_in_text(origin.text):
+            quote = cut(line)
+            sizes.append(
+                _sug(size.value, [_ref(origin, quote)], "Inferred from your past employers")
+            )
+    suggestions["company_sizes"] = _dedupe(sizes)
+    suggestions["kind"] = [
+        _sug(i["value"], i["sources"]) for i in (facts.get("search:kind") or {}).get("items", [])
+    ]
+    suggestions["avoid"] = [
+        _sug(i["value"], i["sources"]) for i in (facts.get("search:avoid") or {}).get("items", [])
+    ]
+    suggestions["notice_period"] = _found(facts.get("notice_period"), one_of=True)
+    suggestions["overlap_hours"] = _found(facts.get("overlap_hours"), one_of=True)
+
+    out: list[dict[str, Any]] = []
+    for section, label in SECTIONS:
+        fields = []
+        for sec, key, flabel, required, kind in FIELDS:
+            if sec != section:
+                continue
+            found = suggestions.get(key, [])
+            if key in LIST_MOST:
+                found = found[: LIST_MOST[key]]
+            have = current.get(key)
+            missing = not found and not have
+            field: dict[str, Any] = {
+                "key": key, "label": flabel, "required": required, "kind": kind,
+                "suggestions": found, "missing": missing, "current": have,
+            }  # fmt: skip
+            if key == "regions":
+                field["options"] = _options_places()
+            elif key == "company_sizes":
+                field["options"] = _options_sizes()
+            quick = _quick_answers(key) if missing else []
+            if quick:
+                field["quick_answers"] = quick
+                field["allow_other"] = key in ("notice_period", "overlap_hours", "kind", "avoid")
+            fields.append(field)
+        out.append({"key": section, "label": label, "fields": fields})
+    return out
+
+
+def _quick_answers(key: str) -> list[dict[str, Any]]:
+    if key == "notice_period":
+        return _quick(NOTICE_ANSWERS)
+    if key == "overlap_hours":
+        return quick_overlap()
+    if key == "years":
+        return quick_years()
+    if key == "kind":
+        return _quick(KIND_ANSWERS)
+    if key == "avoid":
+        return _quick(AVOID_ANSWERS)
+    if key == "regions":
+        return [{"value": o["value"], "label": o["label"]} for o in _options_places()[:5]]
+    if key == "company_sizes":
+        return _options_sizes()
+    return []
