@@ -501,7 +501,8 @@ class LeadOut(Out):
     outcome: OutcomeOut | None = Field(default=None, exclude_if=lambda v: v is None)
     held_at: str | None = None  # the stage whose country check held the lead
     # A job seeker's: the company's jobs page on Y Combinator, to open (never read by us).
-    yc_jobs_url: str | None = None
+    # Left out when there is none, so a seller's answer is what it was.
+    yc_jobs_url: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class TimelineOut(Out):
