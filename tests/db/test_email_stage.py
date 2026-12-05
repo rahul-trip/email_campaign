@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
+from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.entities import Company, CountryPolicy
 from outbound.domain.enums import (
@@ -30,6 +31,7 @@ from outbound.providers.ports import (
 )
 from outbound.runner.guards import Guards
 from outbound.runner.runner import Runner
+from outbound.services.directory import DirectoryService
 from outbound.stages.email.fallback import ResolverChain
 from outbound.stages.email.poller import CatchAllPoller
 from outbound.stages.email.stage import EmailDeps, EmailStage
@@ -750,3 +752,50 @@ def test_a_vendor_that_stays_unavailable_is_asked_less_and_less_often(
             uow.commit()
     hours = [int(wait.total_seconds() // 3600) for wait in waits]
     assert hours == [2, 4, 8, 16, 24, 24, 24]
+
+
+# ------------------------------------------------ a domain's catch-all answer is shared
+
+
+def share_answer(
+    factory: UnitOfWorkFactory,
+    platform: PlatformUnitOfWorkFactory,
+    ws: str,
+    *,
+    at: datetime,
+    value: bool = True,
+) -> None:
+    with factory(ws) as uow:
+        uow.directory.observe_company(
+            "acme.com", name=None, country_code=None, board=None, careers_url=None,
+            source="verifier", observed_at=at, catch_all=value,
+        )  # fmt: skip
+        uow.commit()
+    DirectoryService(platform, finder_price_micro_usd=0).run()
+
+
+def test_one_workspaces_catch_all_answer_spares_another_the_verifier(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str, other_ws: str
+) -> None:
+    lead(factory, ws, [("Jane", "Doe")], guess=True)
+    first = Verifier({"jane.doe@acme.com": V.CATCH_ALL})
+    run_stage(factory, ws, [Finder("hunter", {"Doe": "jane.doe@acme.com"})], first, Resolver())
+    assert first.checked  # the first workspace paid to learn it
+    DirectoryService(platform, finder_price_micro_usd=0).run()
+
+    cid = lead(factory, other_ws, [("Jane", "Doe")], guess=True)
+    second, resolver = Verifier({"jane.doe@acme.com": V.CATCH_ALL}), Resolver()
+    run_stage(factory, other_ws, [Finder("hunter", {"Doe": "jane.doe@acme.com"})], second, resolver)
+    assert second.checked == []  # no verifier call, no guessed formats
+    assert resolver.submitted == ["jane.doe@acme.com"]  # the mailbox is still proven by a resolver
+    assert addresses(factory, other_ws, cid) == {"jane.doe@acme.com": EmailStatus.CATCH_ALL_PENDING}
+
+
+def test_an_expired_or_missing_catch_all_answer_changes_nothing(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str
+) -> None:
+    share_answer(factory, platform, ws, at=NOW - timedelta(days=100))
+    lead(factory, ws, [("Jane", "Doe")])
+    verifier = Verifier({"jane.doe@acme.com": V.VALID})
+    run_stage(factory, ws, [Finder("hunter", {"Doe": "jane.doe@acme.com"})], verifier)
+    assert verifier.checked == ["jane.doe@acme.com"]

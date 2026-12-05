@@ -11,7 +11,7 @@ from sqlalchemy.exc import DBAPIError
 
 from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.uow import UnitOfWorkFactory
-from outbound.domain.directory import RETENTION
+from outbound.domain.directory import CATCH_ALL_TTL, RETENTION
 from outbound.domain.enums import (
     CallOutcome,
     CompanySource,
@@ -179,6 +179,45 @@ def test_a_pattern_is_served_once_observed_and_weakens_when_contradicted(
     svc.run()
     with factory(other_ws) as uow:
         assert uow.directory.pattern("acme.com") == "first.last"  # one dissent does not flip it
+
+
+def observe_catch_all(
+    factory: UnitOfWorkFactory, ws: str, value: bool, at: datetime, domain: str = "mailhub.test"
+) -> None:
+    with factory(ws) as uow:
+        uow.directory.observe_company(
+            domain, name=None, country_code=None, board=None, careers_url=None,
+            source="verifier", observed_at=at, catch_all=value,
+        )  # fmt: skip
+        uow.commit()
+
+
+def test_a_domain_catch_all_answer_is_shared_after_folding_and_the_newest_wins(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str, other_ws: str
+) -> None:
+    now = datetime.now(UTC)
+    observe_catch_all(factory, ws, True, now - timedelta(days=2))
+    with factory(other_ws) as uow:
+        assert uow.directory.is_catch_all("mailhub.test", now) is False  # observed, not folded
+    service(platform).run()
+    with factory(other_ws) as uow:
+        assert uow.directory.is_catch_all("MailHub.test", now) is True
+    observe_catch_all(factory, other_ws, False, now - timedelta(days=1))
+    observe_catch_all(factory, ws, True, now - timedelta(days=5))  # older: loses
+    service(platform).run()
+    with factory(ws) as uow:
+        assert uow.directory.is_catch_all("mailhub.test", now) is False
+
+
+def test_an_old_catch_all_answer_is_not_used(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str
+) -> None:
+    now = datetime.now(UTC)
+    observe_catch_all(factory, ws, True, now)
+    service(platform).run()
+    with factory(ws) as uow:
+        assert uow.directory.is_catch_all("mailhub.test", now + CATCH_ALL_TTL) is True
+        assert uow.directory.is_catch_all("mailhub.test", now + CATCH_ALL_TTL * 2) is False
 
 
 def test_hits_and_what_they_saved_show_in_the_figures(

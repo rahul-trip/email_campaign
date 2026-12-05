@@ -82,6 +82,18 @@ class Outcome:
     finders_answered: int = 0
     checks_answered: int = 0
     checks_failed: int = 0
+    # What a verifier said about the whole domain: True when it answered "catch-all" for any
+    # address, False when it proved a mailbox there exists or not, None when it said nothing.
+    domain_catch_all: bool | None = None
+
+    def note_domain(self, status: VerificationStatus) -> None:
+        if status is VerificationStatus.CATCH_ALL:
+            self.domain_catch_all = True
+        elif (
+            status in (VerificationStatus.VALID, VerificationStatus.INVALID)
+            and self.domain_catch_all is None
+        ):
+            self.domain_catch_all = False
 
     @property
     def pending(self) -> bool:
@@ -100,6 +112,10 @@ class Target:
     # Try the commonest address formats (verified one by one) before the paid finders. Off for a
     # domain already known to accept everything, and where the country's rule forbids a guess.
     allow_guesses: bool = False
+    # The shared directory holds a fresh answer that this domain accepts every address: a
+    # verifier would only say "catch-all" again, so an address goes straight to the resolver
+    # (the only thing that can prove one mailbox there), and no format is guessed.
+    known_catch_all: bool = False
     # Finders left out for this company (the shared directory, when the lead skips it).
     skip_finders: frozenset[str] = frozenset()
     # True for an address that must never be contacted (the do-not-contact list). Checked
@@ -159,13 +175,21 @@ class Waterfall:
             if address in tried or blocked(address):
                 continue
             tried.add(address)
-            if self._check(address, provenance, found_by, contact, outcome):
+            if self._check(
+                address,
+                provenance,
+                found_by,
+                contact,
+                outcome,
+                known_catch_all=target.known_catch_all,
+            ):
                 return outcome
             if outcome.pending or outcome.catch_all_unverified or outcome.resolver_down:
                 return outcome
 
         if (
             target.allow_guesses
+            and not target.known_catch_all
             and not target.pattern
             and self._guess(contact, target, tried, outcome)
         ):
@@ -198,7 +222,10 @@ class Waterfall:
                 if address in {s.lower() for s in target.site_emails}
                 else Provenance.API_DATABASE
             )
-            if self._check(address, provenance, finder.name, contact, outcome):
+            if self._check(
+                address, provenance, finder.name, contact, outcome,
+                known_catch_all=target.known_catch_all,
+            ):  # fmt: skip
                 return outcome
             if outcome.pending or outcome.catch_all_unverified or outcome.resolver_down:
                 return outcome
@@ -225,6 +252,7 @@ class Waterfall:
                 out.checks_failed += 1
                 return False
             out.checks_answered += 1
+            out.note_domain(checked.status)
             if checked.status is not VerificationStatus.CATCH_ALL:
                 tried.add(address)  # proven good or bad; a catch-all may still come from a finder
             if checked.status is VerificationStatus.VALID:
@@ -298,8 +326,9 @@ class Waterfall:
             return False
         if held.status is EmailStatus.UNVERIFIED:  # given by the operator, never checked
             return self._check(
-                held.email, held.provenance, held.found_by, contact, out, existing_id=held.id
-            )
+                held.email, held.provenance, held.found_by, contact, out,
+                existing_id=held.id, known_catch_all=target.known_catch_all,
+            )  # fmt: skip
         return False
 
     def _check(
@@ -311,17 +340,13 @@ class Waterfall:
         out: Outcome,
         *,
         existing_id: str | None = None,
+        known_catch_all: bool = False,
     ) -> bool:
-        """Verify one address. True when it is ready; sets the outcome for a catch-all."""
-        try:
-            checked = self._verifier.verify(address)
-        except ProviderError as error:
-            out.problems.append(f"{self._verifier.name}: {error}")
-            out.checks_failed += 1
-            return False
-        out.checks_answered += 1
-        # The vendor that answered: with backups it may not be the first one.
-        verified_by = checked.provider or self._verifier.name
+        """Verify one address. True when it is ready; sets the outcome for a catch-all.
+
+        On a domain the directory knows accepts everything, the verifier is not paid to say so
+        again: the address goes to the resolver, which is what proves one mailbox there."""
+        verified_by: str | None = None
 
         def record(status: EmailStatus, ref: str | None = None, by: str | None = None) -> Record:
             made = Record(
@@ -336,6 +361,19 @@ class Waterfall:
             )
             out.records.append(made)
             return made
+
+        if known_catch_all:
+            return self._resolve(address, record, out)
+        try:
+            checked = self._verifier.verify(address)
+        except ProviderError as error:
+            out.problems.append(f"{self._verifier.name}: {error}")
+            out.checks_failed += 1
+            return False
+        out.checks_answered += 1
+        out.note_domain(checked.status)
+        # The vendor that answered: with backups it may not be the first one.
+        verified_by = checked.provider or self._verifier.name
 
         if checked.status is VerificationStatus.VALID:
             out.chosen = record(EmailStatus.VALID)

@@ -35,7 +35,10 @@ from outbound.domain.directory import (
     DirectoryCompany,
     DirectoryHit,
     DirectoryPerson,
+    catch_all_fact,
+    catch_all_known,
     month,
+    newer_catch_all,
     person_key,
 )
 from outbound.domain.enums import (
@@ -133,6 +136,15 @@ class DirectoryRepository:
             (row.details or {}).get("careers_url"),
         )
 
+    def is_catch_all(self, domain: str, now: datetime) -> bool:
+        """Whether a fresh answer says the domain accepts every address (see CATCH_ALL_TTL)."""
+        stmt = select(DirectoryCompanyRow.details).where(
+            DirectoryCompanyRow.domain == domain.lower(),
+            DirectoryCompanyRow.status == DirectoryStatus.VERIFIED,
+        )
+        details = self._session.scalars(stmt).first()
+        return catch_all_known((details or {}).get("catch_all"), now)
+
     def pattern(self, domain: str) -> str | None:
         stmt = select(DirectoryCompanyRow.email_pattern).where(
             DirectoryCompanyRow.domain == domain.lower(),
@@ -211,8 +223,11 @@ class DirectoryRepository:
         careers_url: str | None,
         source: str,
         observed_at: datetime,
+        catch_all: bool | None = None,
     ) -> None:
-        """What a run found about the company itself. Nothing is recorded when nothing was."""
+        """What a run found about the company itself. Nothing is recorded when nothing was.
+        ``catch_all`` is whether a verifier said the domain accepts every address (False when it
+        proved a mailbox there exists or not)."""
         data: dict[str, Any] = {
             k: v
             for k, v in {
@@ -223,6 +238,8 @@ class DirectoryRepository:
             }.items()
             if v
         }
+        if catch_all is not None:
+            data["catch_all"] = catch_all
         if data:
             self._observe(DirectoryTarget.COMPANY, domain.lower(), data, source, observed_at)
 
@@ -483,6 +500,8 @@ class DirectoryAdminRepository:
             details["board"] = data["board"]
         if data.get("careers_url"):
             details["careers_url"] = data["careers_url"]
+        if "catch_all" in data and newer_catch_all(details.get("catch_all"), obs.observed_at):
+            details["catch_all"] = catch_all_fact(bool(data["catch_all"]), obs.observed_at)
         if details:
             company.details = details  # a new dict, so the change is saved
         company.last_confirmed_at = max(company.last_confirmed_at, obs.observed_at)

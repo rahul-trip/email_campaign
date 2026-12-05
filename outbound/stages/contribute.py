@@ -92,3 +92,18 @@ def share_company(
         source="research",
         observed_at=now,
     )
+
+
+def share_catch_all(uow: UnitOfWork, company: Company, catch_all: bool, now: datetime) -> None:
+    """Share what a verifier said about the whole domain: it accepts every address, or it does
+    not. No person or address is part of it."""
+    uow.directory.observe_company(
+        company.domain,
+        name=None,
+        country_code=None,
+        board=None,
+        careers_url=None,
+        source="verifier",
+        observed_at=now,
+        catch_all=catch_all,
+    )

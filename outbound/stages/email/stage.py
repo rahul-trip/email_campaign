@@ -33,7 +33,7 @@ from outbound.metering.metered import call_scope
 from outbound.providers.ports import CatchAllResolver, EmailFinder, EmailVerifier
 from outbound.stages.base import StageContext, StageFailure, StageResult, VendorUnavailable
 from outbound.stages.contacts import operator_chosen
-from outbound.stages.contribute import share_person
+from outbound.stages.contribute import share_catch_all, share_person
 from outbound.stages.email.patterns import infer_pattern
 from outbound.stages.email.waterfall import Record, Target, Verdict, Waterfall
 from outbound.stages.policy import policy_decision_for
@@ -73,6 +73,13 @@ class EmailStage:
         return ctx.read(lambda uow: uow.directory.pattern(company.domain))
 
     @staticmethod
+    def _directory_catch_all(ctx: StageContext, company: Company) -> bool:
+        """The directory's fresh answer that this domain accepts every address."""
+        if company.skip_directory:
+            return False
+        return ctx.read(lambda uow: uow.directory.is_catch_all(company.domain, ctx.now))
+
+    @staticmethod
     def _may_guess(ctx: StageContext, company: Company, contact_id: str, catch_all: bool) -> bool:
         """Whether the commonest formats may be tried: the workspace allows it (setting
         ``guess_verified_addresses``, on by default), the domain is not known to accept
@@ -103,6 +110,7 @@ class EmailStage:
         # An address held at this company that is a catch-all means every format would say the
         # same: guessing proves nothing there.
         catch_all_known = any(e.status in _CATCH_ALL for _, held in people for e in held if e.email)
+        directory_catch_all = self._directory_catch_all(ctx, company)
         # "Find email again" on a person: only they are tried, with fresh vendor answers.
         asked = [(c, e) for c, e in people if c.refresh_email]
         if not asked:
@@ -130,7 +138,10 @@ class EmailStage:
             )
         people = (asked or people)[:MAX_CONTACTS]
         target = Target(
-            allow_guesses=self._may_guess(ctx, company, people[0][0].id, catch_all_known),
+            allow_guesses=self._may_guess(
+                ctx, company, people[0][0].id, catch_all_known or directory_catch_all
+            ),
+            known_catch_all=directory_catch_all,
             domain=company.domain,
             name=display_name(company.name, company.domain),
             pattern=company.email_pattern or self._directory_pattern(ctx, company),
@@ -150,6 +161,7 @@ class EmailStage:
         pending = False
         reached = False
         finders_answered = checks_answered = checks_failed = 0
+        domain_catch_all: bool | None = None
         for contact, emails in people:
             # Every paid call is recorded against the person it was for, so erasing the person
             # can find and clear it.
@@ -163,6 +175,8 @@ class EmailStage:
             finders_answered += outcome.finders_answered
             checks_answered += outcome.checks_answered
             checks_failed += outcome.checks_failed
+            if outcome.domain_catch_all is True or domain_catch_all is None:
+                domain_catch_all = outcome.domain_catch_all
             if outcome.verdict is Verdict.READY:
                 chosen, chosen_contact = outcome.chosen, contact
                 break
@@ -174,6 +188,8 @@ class EmailStage:
             _save(uow, records, chosen)
             for contact, _ in asked:  # they have been tried again
                 uow.contacts.set_refresh_email(contact.id, False)
+            if domain_catch_all is not None:
+                share_catch_all(uow, company, domain_catch_all, ctx.now)
             if chosen is not None and chosen_contact is not None:
                 _contribute(uow, company, chosen_contact, chosen, ctx.now)
                 learned_here = _learn_pattern(company.email_pattern, chosen, chosen_contact)
