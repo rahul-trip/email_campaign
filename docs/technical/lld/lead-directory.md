@@ -94,6 +94,7 @@ Contributions go through observations folded later (`outbound/stages/contribute.
 |---|---|
 | An address is verified (email stage, *Find email again*) | the address, the person's full name, title, LinkedIn and employment (CURRENT when research placed them) |
 | Research reads a company (unless its own site ruled it out) | the site's name, country, job board and careers page (`directory_companies.details`); `manual_fields` are not shared |
+| A verifier answers for an address at a domain (email stage) | whether the domain accepts every address (`details.catch_all` = `{value, at}`; `catch_all` for any catch-all answer, `false` for a proven or refused mailbox; newest wins). Read only when true and younger than `CATCH_ALL_TTL` (90 days): the waterfall then skips the verifier and the guessed formats and sends the address straight to the resolver (`Target.known_catch_all`); no person or address is part of the fact |
 | A LinkedIn profile is found, or the operator corrects a title or LinkedIn | the person's LinkedIn / title (only for a proven primary address) |
 | The person replies to our email (inbox, the sender is the address used) | the address re-verified and employment CURRENT |
 | A hard bounce | the held address flagged (`email`), so it is not served until staff decide |

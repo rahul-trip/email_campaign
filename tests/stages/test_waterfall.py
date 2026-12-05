@@ -477,3 +477,40 @@ def test_skipping_the_directory_goes_straight_to_the_vendors() -> None:
     )
     assert directory.calls == 0 and paid.calls == 1
     assert outcome.chosen is not None and outcome.chosen.found_by == "hunter"
+
+
+# ------------------------------------------------------------------ a domain known to be catch-all
+
+KNOWN = Target(domain="acme.com", name="Acme", known_catch_all=True, allow_guesses=True)
+
+
+def test_a_known_catch_all_domain_skips_the_verifier_and_the_resolver_proves_the_mailbox() -> None:
+    verifier = FakeVerifier({})
+    resolver = FakeResolver(ResolutionStatus.VALID)
+    out = run(
+        [FakeFinder("hunter", "jane.doe@acme.com")], verifier, resolver=resolver, target=KNOWN
+    )
+    assert verifier.checked == []  # no paid "is this a catch-all" check, and no guessed formats
+    assert resolver.submitted == ["jane.doe@acme.com"]
+    assert out.chosen is not None and out.chosen.status is E.CATCH_ALL_RESOLVED
+    assert out.domain_catch_all is None  # nothing new was learned
+
+
+def test_a_known_catch_all_domain_without_a_resolver_is_still_unproven() -> None:
+    out = run([FakeFinder("hunter", "jane.doe@acme.com")], FakeVerifier({}), target=KNOWN)
+    assert out.chosen is None and out.catch_all_unverified
+    assert out.records[0].status is E.CATCH_ALL_UNVERIFIED
+
+
+def test_an_unknown_domain_is_verified_as_before_and_a_catch_all_answer_is_noted() -> None:
+    verifier = FakeVerifier({"jane.doe@acme.com": V.CATCH_ALL})
+    resolver = FakeResolver(ResolutionStatus.VALID)
+    out = run([FakeFinder("hunter", "jane.doe@acme.com")], verifier, resolver=resolver)
+    assert verifier.checked == ["jane.doe@acme.com"]
+    assert out.domain_catch_all is True
+
+
+def test_a_proven_mailbox_notes_that_the_domain_is_not_catch_all() -> None:
+    verifier = FakeVerifier({"jane.doe@acme.com": V.VALID})
+    out = run([FakeFinder("hunter", "jane.doe@acme.com")], verifier)
+    assert out.domain_catch_all is False
