@@ -297,7 +297,7 @@ export function RecordPage() {
           <ResearchCard company={company} />
           <ScoreCard company={company} minimum={campaign?.min_fit_score ?? null} readOnly={locked} canRuleOut={!readOnly} judgedAt={researchedAt ?? null} />
           <LinkedInCard companyId={company.id} contacts={contacts} archived={archived} />
-          <JourneyCard key={company.id} companyId={company.id} contacts={contacts} />
+          <JourneyCard key={`journey-${company.id}`} companyId={company.id} contacts={contacts} />
           <DetailsFold company={company} events={events} eventsState={timeline} messages={messages} names={names} campaigns={campaignNames} archived={archived} />
           {!readOnly && <DangerZone key={company.id} company={company} />}
         </div>

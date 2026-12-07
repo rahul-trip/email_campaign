@@ -119,6 +119,8 @@ for (const path of VIEWER_PATHS) {
       expect(await writes(page)).toEqual([]);
     }
     expect(await liveControls(page)).toEqual([]);
+    // The top bar's "Add accounts" / "Add companies" link is not offered to a viewer.
+    await expect(page.getByRole("banner").getByRole("link", { name: /^Add (accounts|companies)$/ })).toHaveCount(0);
     expect(sent).toEqual([]);
   });
 }
