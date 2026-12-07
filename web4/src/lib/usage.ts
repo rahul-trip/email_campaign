@@ -17,8 +17,18 @@ export function useCounts() {
   });
   const usage = useUsage();
   const sites = useQuery({ queryKey: ["waiting"], queryFn: () => ok(client.GET("/api/targets/waiting")), refetchInterval: 60_000 });
-  const credits = Object.values(usage.data?.waiting_leads ?? {}).reduce((sum, n) => sum + n, 0) + (usage.data?.waiting_rows ?? 0);
-  const decision = status.data?.buckets?.decision ?? 0;
+  // Counted as Needs you counts its tabs (pages/NeedsYou.tsx): addresses being checked are on its Held tab,
+  // and the leads waiting for credits are the ones it lists.
+  const total = (query: Record<string, string | boolean>) => ({
+    queryKey: ["companies", "needs", "count", query],
+    queryFn: () => ok(client.GET("/api/companies", { params: { query: { ...query, limit: 1 } } })).then((p) => p.total),
+    refetchInterval: 20_000,
+    refetchIntervalInBackground: false,
+  });
+  const checking = useQuery(total({ status: "held", hold_reason: "catch_all_resolving" }));
+  const parked = useQuery(total({ waiting_for_credits: true }));
+  const credits = (parked.data ?? 0) + (usage.data?.waiting_rows ?? 0);
+  const decision = (status.data?.buckets?.decision ?? 0) + (checking.data ?? 0);
   const websites = sites.data?.length ?? 0;
   return {
     status,

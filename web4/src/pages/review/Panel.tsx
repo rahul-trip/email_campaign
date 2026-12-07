@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowRight, Check as CheckIcon, Cloud, CloudOff, Coins, 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { client, ok, type Schemas } from "../../api/client";
 import { tallyOf, type ReviewItem } from "../../lib/cards";
-import { criteriaOf } from "../../lib/criteria";
+import { criteriaOf, tallyWords } from "../../lib/criteria";
 import { useMode } from "../../mode/ModeContext";
 import { CriteriaList } from "../../ui/Criteria";
 import { Notice } from "../../ui/Notice";
@@ -15,7 +15,7 @@ import { ChipToggle, Field, Input, Segmented, Textarea } from "../../ui/form";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
 import { ago, when } from "../../lib/format";
 import { RULE_OUT_EFFECT, RULE_OUT_MAX, ruleOutProblem, useRuleOut, useRuleOutWords } from "../records/ruleOut";
-import { diffCount, readDraft, removeSentence, scoreParts, splitFooter, splitTerms, wordDiff, writeDraft, type Term } from "./local";
+import { diffCount, namedIn, readDraft, removeSentence, scoreParts, shortName, splitFooter, splitTerms, wordDiff, writeDraft, type Term } from "./local";
 import { EmailBadge, emailOf } from "./Queue";
 import { ChecksFold, Fold, Kbd, ResearchFold, RoleLine } from "./Parts";
 import { addressTrouble, linkedIn, PagePreview, pageHint, ProofPane, usePageGate } from "./ProofPane";
@@ -235,10 +235,10 @@ export function DraftPanel({
       for (const m of i.message.matchAll(/“([^”]{2,})”|"([^"]{4,})"|‘([^’]{4,})’|(?<![A-Za-z])'([^']{4,})'(?![A-Za-z])/g)) quoted.push((m[1] ?? m[2] ?? m[3] ?? m[4])!);
     return quoted;
   }, [issues]);
-  const terms: Term[] = useMemo(() => [...cites.map((c) => ({ text: c.text, kind: "cited" as const })), ...unsupported.map((t) => ({ text: t, kind: "unsupported" as const }))], [cites, unsupported]);
+  const terms: Term[] = useMemo(() => [...cites.flatMap((c) => [...new Set([c.text, shortName(c.text)])].map((text) => ({ text, kind: "cited" as const }))), ...unsupported.map((t) => ({ text: t, kind: "unsupported" as const }))], [cites, unsupported]);
   const { head, tail } = splitFooter(text);
   const parts = useMemo(() => splitTerms(head, terms), [head, terms]);
-  const citedHere = cites.filter((c) => head.toLowerCase().includes(c.text.trim().toLowerCase()) && c.text.trim().length >= 3);
+  const citedHere = cites.filter((c) => namedIn(head, c.text));
   const flagged = job && item.flagged;
   const claims = issues.filter((i) => i.rule === "sender_claim").length;
   /** The first quoted phrase that is really in the note, with the note as it reads without its sentence. */
@@ -603,7 +603,7 @@ export function DraftPanel({
     </Fold>
   );
 
-  const tallyText = tally ? `${tally.pass} Pass${tally.fail ? ` · ${tally.fail} Fail` : ""}${tally.unknown ? ` · ${tally.unknown} Unknown` : ""}` : "Not scored against a brief";
+  const tallyText = tally ? tallyWords(criteria) : "Not scored against a brief";
   const evidence = (
     <>
       {opening ? (

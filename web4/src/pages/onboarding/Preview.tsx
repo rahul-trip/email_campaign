@@ -14,7 +14,7 @@ import { phaseLabel } from "../finding/runs";
 import { useEffect, useRef, useState } from "react";
 import { ApiProblem, client, ok } from "../../api/client";
 import { useCurrent } from "../../app/session";
-import { criteriaOf, tally } from "../../lib/criteria";
+import { criteriaOf, tallyWords } from "../../lib/criteria";
 import { cx } from "../../lib/cx";
 import { credits } from "../../lib/format";
 import { useUsage } from "../../lib/usage";
@@ -271,7 +271,7 @@ function EmailLine({ item }: { item: ReviewItem }) {
 function Detail({ item, onApprove, approving }: { item: ReviewItem; onApprove: (item: ReviewItem) => void; approving: boolean }) {
   const { mode, words } = useMode();
   const criteria = criteriaOf(item.company.research);
-  const t = tally(criteria);
+
   const body = item.message.final_body ?? item.message.generated_body;
   const person = [item.contact.full_name, item.contact.title].filter(Boolean).join(", ");
   const gate = usePageGate(item.message.id, item.proof_page, item.message.generated_body);
@@ -290,7 +290,7 @@ function Detail({ item, onApprove, approving }: { item: ReviewItem; onApprove: (
           <div className="mb-1 flex items-center gap-2 text-label font-semibold text-muted uppercase">
             {mode === "job" ? "What we checked" : "ICP criteria & evidence"}
             <span className="normal-case">
-              {t.pass} Pass · {t.fail} Fail · {t.unknown} Unknown
+              {tallyWords(criteria)}
             </span>
           </div>
           <CriteriaList criteria={criteria} />
