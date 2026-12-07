@@ -603,6 +603,7 @@ DISCOVERY_PAUSED = {
     "off": "Automatic discovery is switched off in Settings.",
     "engine_stopped": "The engine is stopped, so discovery does not run by itself.",
     "no_campaign": "There is no active campaign ready to search for.",
+    "setup_not_done": "Setup is not finished yet; discovery starts once it is.",
     "no_credits": "No AI credits are left this month; discovery waits for them.",
     "run_in_progress": "A run is going now; the next search waits for it.",
     "recent_run": "Someone started a search a few hours ago; the next automatic one waits.",

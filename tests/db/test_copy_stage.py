@@ -270,9 +270,8 @@ def test_nothing_is_written_until_the_operator_has_reviewed_the_profile(
     llm = ScriptedLlm([GOOD_DRAFT], [FINE])
     run_copy_stage(factory, ws, llm)
     after = company(factory, ws, cid)
-    assert after.status is C.FAILED and "review and save your sender profile" in (
-        after.last_error or ""
-    )
+    # A workspace precondition, not the lead's failure: it waits where it is, no attempt used.
+    assert after.status is C.EMAIL_READY and after.attempts == 0 and after.last_error is None
     assert llm.calls == []  # not a single model call is spent on an email that cannot be sent
 
 

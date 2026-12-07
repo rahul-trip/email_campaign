@@ -149,10 +149,10 @@ def _pooled[T](
         return build_one(settings)
     setting = BY_CODE[code].setting
     members = [build_one(settings.model_copy(update={setting: key})) for key in keys]
+    labels = [key_label(key.get_secret_value()) for key in keys]
     if resolver:
-        labels = [key_label(key.get_secret_value()) for key in keys]
         return cast(T, ResolverKeyPool(members, labels=labels))
-    return cast(T, KeyPool(members))
+    return cast(T, KeyPool(members, labels=labels))
 
 
 def _from_table[T](

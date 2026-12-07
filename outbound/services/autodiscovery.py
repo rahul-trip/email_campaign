@@ -27,6 +27,7 @@ from outbound.domain.enums import (
 from outbound.logging import get_logger
 from outbound.metering.quota import quota_in
 from outbound.services.runs import RunMode, RunRequest, RunService
+from outbound.services.setup import SetupService
 
 log = get_logger(__name__)
 
@@ -53,6 +54,7 @@ _SEARCHING = (RunMode.DISCOVERY.value, RunMode.MIXED.value)
 OFF = "off"
 ENGINE_STOPPED = "engine_stopped"  # the workspace's engine is stopped: no automatic search
 NO_CAMPAIGN = "no_campaign"
+SETUP_NOT_DONE = "setup_not_done"  # setup (the profile above all) is not finished yet
 NO_CREDITS = "no_credits"
 RUN_IN_PROGRESS = "run_in_progress"
 RECENT_RUN = "recent_run"  # a person's own discovery run started or ended in the last hours
@@ -161,6 +163,12 @@ class AutoDiscovery:
                 reason = NOT_YET
             elif backlog >= BACKLOG:
                 reason = BACKLOG_FULL  # plenty waiting; finish those first
+        # Nothing is searched for a workspace still being set up: what a search finds is judged
+        # and written for a profile the person has not confirmed yet.
+        if (reason is None or reason in (NOT_YET, BACKLOG_FULL)) and not SetupService(
+            self.uow_factory, self.workspace_id
+        ).report().done:
+            reason = SETUP_NOT_DONE
         return DiscoveryState(
             reason,
             campaign.name if campaign else None,

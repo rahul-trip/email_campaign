@@ -1108,6 +1108,7 @@ class AutoDiscoveryOut(Out):
             "off",
             "engine_stopped",
             "no_campaign",
+            "setup_not_done",
             "no_credits",
             "run_in_progress",
             "recent_run",

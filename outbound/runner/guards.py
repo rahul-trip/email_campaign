@@ -94,6 +94,23 @@ class Guards:
                     decision.hold_reason or HoldReason.NEEDS_OPERATOR,
                 )
 
+        # The writer quotes the profile, so no message is written until the person confirms it.
+        # That is the workspace's to do, not the lead's fault: the lead waits where it is (nothing
+        # written, no attempt used) and goes on by itself once the profile is confirmed.
+        if (
+            getattr(stage, "needs_profile", False)
+            and workspace is not None
+            and not workspace.sender_profile.get("reviewed_at")
+        ):
+            return Refusal(
+                RefusalKind.ACCESS,
+                say(
+                    kind,
+                    "waiting for the sender profile to be confirmed",
+                    "waiting for your profile to be confirmed",
+                ),
+            )
+
         ceiling = self._budget.ceiling(uow)
         if ceiling is not None and stage.spends:
             rate = uow.platform_settings.get()[0].credit_value_micro_usd

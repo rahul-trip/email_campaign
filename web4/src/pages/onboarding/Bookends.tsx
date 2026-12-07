@@ -73,6 +73,8 @@ function whenSentence(auto: Auto, words: Words): string {
       return `Automatic searches wait while the engine is stopped.`;
     case "no_campaign":
       return `Automatic searches start once your ${lower(words.criteria)} is saved.`;
+    case "setup_not_done":
+      return `Automatic searches start once setup is finished.`;
     case "no_credits":
       return `Automatic searches wait until you have AI credits.`;
     default:
