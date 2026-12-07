@@ -133,6 +133,16 @@ export function StepTitle({ title, children }: { title: string; children?: React
   );
 }
 
+/** A quiet word on the draft: everything typed is kept on this device the moment it is entered. */
+function SaveStatus() {
+  const saved = useSavedStamp();
+  return (
+    <span role="status" aria-label="Draft" aria-live="polite" className="text-small text-muted">
+      {saved ? "Saved" : ""}
+    </span>
+  );
+}
+
 /** Back, quietly, and the step's one forward button. */
 export function StepFooter({ onBack, children, note }: { onBack?: () => void; children?: ReactNode; note?: ReactNode }) {
   return (
@@ -146,6 +156,7 @@ export function StepFooter({ onBack, children, note }: { onBack?: () => void; ch
           <span />
         )}
         {note && <span className="min-w-0 flex-1 text-small text-muted">{note}</span>}
+        <SaveStatus />
         <div className={cx("flex items-center gap-2", !note && "ml-auto")}>{children}</div>
       </div>
     </div>
