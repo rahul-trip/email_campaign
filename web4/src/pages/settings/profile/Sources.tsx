@@ -326,18 +326,21 @@ function Documents({ view, can }: { view: View; can: boolean }) {
 /** Links read from the résumé's text (never opened), each added with one press, or all at once. */
 function Found({ view }: { view: View }) {
   const change = useChange();
-  const [at, setAt] = useState(0);
+  // The run in progress: its own copy of the links, since each answer shrinks the found list.
+  const [run, setRun] = useState<{ at: number; of: number } | null>(null);
   const [failed, setFailed] = useState<string[]>([]);
   const links = view.suggested_links ?? [];
-  if (!links.length && !change.isPending) return null;
+  const at = run?.at ?? 0;
+  if (!links.length && !change.isPending && !run && !failed.length) return null;
   const addAll = async () => {
+    const all = [...links];
     setFailed([]);
-    for (const [i, link] of links.entries()) {
-      setAt(i + 1);
-      // One after another: each answer is the whole list.
-      await change.mutateAsync({ kind: link.kind, url: link.url }).catch((error: unknown) => setFailed((now) => [...now, `${link.label}: ${errorText(error)}`]));
+    for (const [i, link] of all.entries()) {
+      setRun({ at: i + 1, of: all.length });
+      // One after another: each answer is the whole list. A failure does not stop the rest.
+      await change.mutateAsync({ kind: link.kind, url: link.url }).catch((error: unknown) => setFailed((now) => [...now, `${link.label || short(link.url)}: ${errorText(error)}`]));
     }
-    setAt(0);
+    setRun(null);
   };
   return (
     <div className="mt-2 rounded-xl bg-surface-2 px-4 py-3">
@@ -366,7 +369,7 @@ function Found({ view }: { view: View }) {
         </Button>
       )}
       <div role="status" className="empty:hidden">
-        {at > 0 && <p className="tnum mt-1 text-small text-working">Adding {at} of {links.length}…</p>}
+        {at > 0 && <p className="tnum mt-1 text-small text-working">Adding {at} of {run?.of}…</p>}
       </div>
       {!at && change.isPending && <Working change={change} />}
       {!at && !change.isPending && change.error && failed.length === 0 && <ErrorLine>{errorText(change.error)}</ErrorLine>}

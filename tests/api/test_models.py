@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from outbound.api.deps import Services
 from outbound.config import Settings
 from outbound.domain.enums import PlatformRole
+from outbound.domain.errors import InvalidInput
 from outbound.services.vendors import VendorService
 from tests.api.conftest import Api, add_user, sign_in
 from tests.api.test_admin import audited
@@ -193,3 +194,43 @@ def test_a_reasoning_model_whose_test_reply_runs_long_still_counts_as_working(
     result = service(services).test_model("deepseek-v3", by=None, client=client)
     assert result.ok is True and "token limit" in result.message
     assert b'"max_tokens":40000' in bodies[0].replace(b" ", b"")  # the model's own limit, not 8
+
+
+def test_a_model_of_another_provider_never_borrows_the_shared_key(
+    staff: Api, app_and_services: tuple[FastAPI, Services]
+) -> None:
+    """The shared key belongs to the environment's provider; an Anthropic model without its own
+    key would send it to Anthropic and get a 401 on every call."""
+    _, services = app_and_services
+    base = Settings(_env_file=None, llm_provider="openai_compatible", llm_api_key=KEY)
+    claude = {**DEEPSEEK, "provider": "anthropic", "base_url": "", "model": "claude-x"}
+    staff.put("/api/admin/models/claude", json={**claude, "api_key": None})
+    vendors = service(services, base)
+    with pytest.raises(InvalidInput, match="no API key of its own"):
+        vendors.choose_models("claude", "", by=None)
+    with pytest.raises(InvalidInput, match="no API key of its own"):
+        vendors.test_model("claude", by=None)
+    staff.put("/api/admin/models/claude", json=claude)  # now with its own key
+    vendors.choose_models("claude", "", by=None)
+
+
+def test_an_anthropic_model_posts_to_v1_with_its_own_headers_even_from_a_bare_host(
+    staff: Api, app_and_services: tuple[FastAPI, Services]
+) -> None:
+    _, services = app_and_services
+    claude = {**DEEPSEEK, "provider": "anthropic", "base_url": "https://api.anthropic.com"}
+    staff.put("/api/admin/models/claude", json={**claude, "model": "claude-x"})
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        reply = {"choices": [{"message": {"content": "OK"}, "finish_reason": "stop"}],
+                 "usage": {"prompt_tokens": 5, "completion_tokens": 1}}  # fmt: skip
+        return httpx.Response(200, json=reply)
+
+    client = httpx.Client(transport=httpx.MockTransport(answer))
+    assert service(services).test_model("claude", by=None, client=client).ok is True
+    [request] = seen
+    assert str(request.url) == "https://api.anthropic.com/v1/chat/completions"
+    assert request.headers["x-api-key"] == KEY
+    assert request.headers["anthropic-version"]

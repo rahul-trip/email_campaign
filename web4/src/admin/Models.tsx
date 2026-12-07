@@ -255,7 +255,15 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
         </div>
         <Field label="Provider type" hint="How the engine talks to it. Most hosted open models use the OpenAI-compatible type with the host's base URL.">
           {(p) => (
-            <Select {...p} value={provider} onChange={(e) => setProvider(e.target.value)}>
+            <Select
+              {...p}
+              value={provider}
+              onChange={(e) => {
+                // Another provider's address would send this provider's key to the wrong host.
+                setProvider(e.target.value);
+                setBaseUrl("");
+              }}
+            >
               {providers.map((pr) => (
                 <option key={pr.code} value={pr.code}>{PROVIDER_LABEL[pr.code] ?? pr.code}</option>
               ))}
@@ -266,7 +274,7 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
         <Field label={preset?.needs_base_url ? "Base URL (required)" : "Base URL"} hint={preset?.needs_base_url ? "The OpenAI-compatible endpoint, ending before /chat/completions." : `Empty: ${preset?.default_base_url || "the provider's own address"}. Set it only for a proxy.`}>
           {(p) => <Input {...p} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={preset?.default_base_url || ""} className="font-mono" />}
         </Field>
-        <Field label="API key" hint={preset?.needs_key === false ? "This provider needs no key." : model?.key ? "A key is saved and never shown. Leave empty to keep it, or type a new one to replace it." : "Stored encrypted and never shown again. Empty: the shared language model key is used."}>
+        <Field label="API key" hint={preset?.needs_key === false ? "This provider needs no key." : model?.key ? "A key is saved and never shown. Leave empty to keep it, or type a new one to replace it." : "Stored encrypted and never shown again. Empty: the shared language model key, which works only for a model of the environment's provider."}>
           {(p) => <Input {...p} type="password" autoComplete="off" value={key} disabled={removeKey} onChange={(e) => setKey(e.target.value)} className="font-mono" />}
         </Field>
         {model?.key && (
