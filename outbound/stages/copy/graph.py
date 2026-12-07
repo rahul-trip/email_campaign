@@ -69,6 +69,9 @@ MAX_REWRITES = 2
 # ``human`` or ``grounded`` issue. If it is still there then, the draft stays flagged.
 JUDGED_RULES = ("human", "grounded")
 EXTRA_REWRITES = 1
+# A rewrite that leaves as many failing checks as the one before is not going to get there, and
+# style-only issues (advisory, they never flag) get one rewrite at most: the draft is settled.
+STYLE_ATTEMPTS = 2
 GREETINGS = ("Hi", "Hello", "Dear")
 
 
@@ -384,6 +387,8 @@ class CopyState(TypedDict, total=False):
     passed: bool
     problem: str
     problem_rule: str
+    failing: int  # how many checks the last draft failed, to stop when a rewrite does not help
+    settled: bool  # no further rewrite: it would not help
     proof_tries: int
     proof_content: ProofPageContent | None
     proof_problem: str
@@ -557,11 +562,25 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             report = LintReport((*report.issues, *extra), report.word_count, report.reading_grade)
         return report
 
+    # Only a job seeker's note stops rewriting early; a seller's graph is exactly what it was.
+    seeker_note = inp.kind is WorkspaceKind.JOB_SEEKER
+
     def critic(state: CopyState) -> CopyState:
         draft, body = state["draft"], state["body"]
         report = checked(draft, body)
+        attempt, before = state.get("attempt", 0), state.get("failing")
+        failing = len(report.issues)
+        # A job seeker's note stops when a rewrite did not cut the failing checks, or when only
+        # style is left after one rewrite: more tries would end the same.
+        settled = (
+            seeker_note
+            and failing > 0
+            and attempt >= STYLE_ATTEMPTS
+            and ((before is not None and failing >= before) or not report.flagged)
+        )
+        last = attempt > MAX_REWRITES or settled
         if (
-            state.get("attempt", 0) > MAX_REWRITES
+            last
             and inp.kind is WorkspaceKind.JOB_SEEKER
             and any(i.rule == "sender_claim" for i in report.issues)
             and (cleaned := remove_claims(draft.body, inp.sender)) is not None
@@ -572,7 +591,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 draft, body, report = candidate, assemble_email(inp, candidate), after
         if report.issues:  # style issues steer the rewrite too, though they never block approval
             # The last attempt is judged by the model too, so a draft is never saved unchecked.
-            if state.get("attempt", 0) > MAX_REWRITES:
+            if last:
                 judged = _judge(llm, draft, inp)
                 if judged is not None:
                     report = LintReport(
@@ -586,6 +605,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 "passed": False,
                 "problem": "",
                 "problem_rule": "",
+                "failing": failing,
+                "settled": settled,
             }
         verdict = _verdict(llm, draft, inp)
         if verdict.grounded and verdict.human:
@@ -609,6 +630,12 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             "passed": False,
             "problem": problem,
             "problem_rule": "grounded" if not verdict.grounded else "human",
+            "failing": 1,
+            # the critic's problem survived a rewrite that had only that problem to fix
+            "settled": seeker_note
+            and attempt > 1
+            and before == 1
+            and state.get("problem_rule") == ("grounded" if not verdict.grounded else "human"),
         }
 
     # A job seeker's note may link a page: why this engineer fits this company. It is written
@@ -631,7 +658,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
     def route(state: CopyState) -> Literal["actor", "proof_write", "__end__"]:
         attempt = state["attempt"]
         done: Literal["proof_write", "__end__"] = "proof_write" if proof_possible else "__end__"
-        if state["passed"] or attempt > MAX_REWRITES + EXTRA_REWRITES:
+        if state["passed"] or state.get("settled") or attempt > MAX_REWRITES + EXTRA_REWRITES:
             return done
         if attempt > MAX_REWRITES:
             # The last ordinary attempt is over. One more try, with the critic's words, only when

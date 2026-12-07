@@ -7,7 +7,10 @@
 import { a } from "../../mode/dictionary";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, FlaskConical, Info, Lock, Pencil, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, CircleDashed, FlaskConical, Info, Loader2, Lock, Pencil, ShieldCheck, type LucideIcon } from "lucide-react";
+import type { components } from "../../api/schema";
+import { foundFit } from "../finding/runs-ui";
+import { phaseLabel } from "../finding/runs";
 import { useEffect, useRef, useState } from "react";
 import { ApiProblem, client, ok } from "../../api/client";
 import { useCurrent } from "../../app/session";
@@ -80,7 +83,8 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
   const navigate = useNavigate();
   const usage = useUsage();
   const runs = useQuery({ queryKey: ["runs"], queryFn: () => ok(client.GET("/api/runs")), refetchInterval: 5000 });
-  const live = runs.data?.some((r) => r.status === "queued" || r.status === "running") ?? false;
+  const liveRun = runs.data?.find((r) => r.status === "queued" || r.status === "running");
+  const live = !!liveRun;
   const { q, items } = useSamples(mode === "job" ? 3 : 5, live);
   const [chosen, setChosen] = useState<string | null>(null);
   const current = items.find((i) => i.company.id === chosen) ?? items[0];
@@ -147,7 +151,7 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
               ? `A small search is running. The ${words.records.toLowerCase()} and a sample ${words.message.toLowerCase()} appear here as each one is researched, usually within a few minutes.`
               : `A small search finds ${ask} real ${words.records.toLowerCase()} against your ${words.criteria.toLowerCase()} and writes a sample ${words.message.toLowerCase()} for each. It uses AI credits for every ${words.record.toLowerCase()} that passes; nothing is sent.`}
           </p>
-          {live && <div aria-busy="true" className="space-y-2"><Block className="h-6" /><Block className="h-6 w-2/3" /></div>}
+          {liveRun && <SearchPhases run={liveRun} />}
           {!live && (
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="secondary" busy={start.isPending} disabled={noCredit} onClick={() => start.mutate(ask)}>Find {ask} {words.records.toLowerCase()}</Button>
@@ -155,7 +159,7 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
             </div>
           )}
           <SaveError message={start.error instanceof ApiProblem ? start.error.message : null} />
-          <p className="text-small text-muted">You can also skip this and calibrate later from Searches.</p>
+          <p className="text-small text-muted">{live ? "You don't have to wait here: skip, and the search keeps going. Your matches appear on Today." : "You can also skip this and calibrate later from Searches."}</p>
         </Card>
       ) : mode === "job" ? (
         <JobCards items={items} current={current!} onPick={setChosen} />
@@ -201,12 +205,56 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
         </Card>
       )}
       {n > 0 && <Calibrate n={n} />}
-      <StepFooter onBack={() => go(3)} note={full.isError ? "The search could not start. Try again." : undefined}>
-        <Button variant="secondary" busy={full.isPending} disabled={noCredit && !live} onClick={() => full.mutate()}>
-          {mode === "job" ? "Start a full search" : "Start full search"} <ArrowRight className="size-4" aria-hidden />
-        </Button>
+      <StepFooter onBack={() => go(3)} note={full.isError ? "The search could not start. Try again." : live && n === 0 ? "The search keeps running if you skip." : undefined}>
+        {n === 0 && (
+          // Nothing to judge yet: skipping is the way on, and the running search carries on without the person.
+          <Button variant={live ? "primary" : "tertiary"} onClick={() => (mode === "job" ? finish() : go(5))}>
+            Skip for now <ArrowRight className="size-4" aria-hidden />
+          </Button>
+        )}
+        {!(live && n === 0) && (
+          <Button variant="secondary" busy={full.isPending} disabled={noCredit && !live} onClick={() => full.mutate()}>
+            {mode === "job" ? "Start a full search" : "Start full search"} <ArrowRight className="size-4" aria-hidden />
+          </Button>
+        )}
       </StepFooter>
     </div>
+  );
+}
+
+type Run = components["schemas"]["RunOut"];
+type PhaseState = "done" | "active" | "waiting";
+const PHASES = ["looking", "screening", "researching"] as const;
+
+/** What the small search is doing now, phase by phase, from the run's own phase and counts (Today's Live pipeline tiles). */
+function SearchPhases({ run }: { run: Run }) {
+  const { mode, words } = useMode();
+  const kind = mode === "job" ? "job_seeker" : "seller";
+  const at = run.status === "queued" ? -1 : Math.max(0, PHASES.indexOf((run.phase ?? "researching") as (typeof PHASES)[number]));
+  const ff = foundFit(run);
+  const detail = (i: number, state: PhaseState) => {
+    if (state === "waiting") return i === 0 && run.status === "queued" ? "Waiting its turn" : "Next";
+    if (i === 0) return ff ? `${ff.found} found` : "Asking the sources";
+    if (i === 1) return ff ? `${ff.fit} fit so far` : "Against your must-haves";
+    return `Writing a sample ${words.message.toLowerCase()} for each`;
+  };
+  return (
+    <ol aria-label="Search progress" aria-live="polite" className="grid gap-2 sm:grid-cols-3">
+      {PHASES.map((p, i) => {
+        const state: PhaseState = i < at ? "done" : i === at ? "active" : "waiting";
+        const Icon: LucideIcon = state === "done" ? Check : state === "active" ? Loader2 : CircleDashed;
+        return (
+          <li key={p} aria-current={state === "active" ? "step" : undefined} className={cx("flex min-w-0 animate-rise flex-col gap-1 rounded-xl border p-3", state === "active" ? "border-primary-line bg-surface" : "border-line bg-surface-2", state === "waiting" && "text-muted")}>
+            <div className="flex items-center justify-between gap-2">
+              <Icon className={cx("size-4", state === "done" ? "text-good" : state === "active" ? "animate-spin text-working" : "text-muted")} aria-hidden />
+              <span className="tnum text-label text-muted">{i + 1}/{PHASES.length}</span>
+            </div>
+            <span className={cx("text-small font-semibold", state === "waiting" ? "text-muted" : "text-ink")}>{phaseLabel(p, kind)}</span>
+            <span className={cx("tnum text-small", state === "waiting" ? "text-muted" : "font-semibold text-primary-on-soft")}>{detail(i, state)}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

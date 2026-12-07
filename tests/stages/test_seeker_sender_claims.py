@@ -13,7 +13,7 @@ from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind, WorkspaceKind
 from outbound.providers.ports import LlmResult
 from outbound.services.setup_draft import _without_guesses
-from outbound.stages.copy.graph import MAX_REWRITES, CopyInput, ProofSeed, revise_email, run_copy
+from outbound.stages.copy.graph import STYLE_ATTEMPTS, CopyInput, ProofSeed, revise_email, run_copy
 from outbound.stages.linkedin import LinkedInLead, write_linkedin_many
 from tests.stages.fakes import SEEKER_BODY
 
@@ -119,7 +119,7 @@ def test_a_place_the_profile_does_not_give_is_rewritten_with_the_reason() -> Non
 def test_on_the_last_try_the_sentence_is_cut_when_that_is_clean() -> None:
     llm = Script(actor=[note(with_claim())], critic=[FINE])
     out = run_copy(llm, copy_input())
-    assert out.attempts == MAX_REWRITES + 1
+    assert out.attempts == STYLE_ATTEMPTS  # the same issue twice: no third try
     assert "Norway" not in out.body
     assert "remote work" not in out.body
     assert ASK in out.body  # the ask stays
