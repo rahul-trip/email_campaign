@@ -39,6 +39,25 @@ export function criteriaOf(research: { [key: string]: unknown } | null | undefin
 
 export type Tally = { pass: number; fail: number; unknown: number };
 
+/**
+ * The tally in words, must-haves and signals named apart, so it agrees with the fit reason's
+ * "Meets 3 of 4 must-haves" (outbound/domain/qualification.py). Empty when nothing was judged.
+ */
+export function tallyWords(criteria: Criterion[]): string {
+  const of = (kind: string) => criteria.filter((c) => c.kind === kind);
+  const met = (list: Criterion[]) => list.filter((c) => c.verdict === "pass").length;
+  const musts = of("must_have");
+  const signals = of("signal");
+  const ruledOut = of("disqualifier").filter((c) => c.verdict === "fail").length;
+  const unknown = criteria.filter((c) => c.verdict === "unknown").length;
+  const parts: string[] = [];
+  if (musts.length) parts.push(`Must-haves ${met(musts)} of ${musts.length} met`);
+  if (signals.length) parts.push(`Signals ${met(signals)} of ${signals.length}`);
+  if (ruledOut) parts.push(`${ruledOut} rule-out${ruledOut === 1 ? "" : "s"} met`);
+  if (unknown) parts.push(`${unknown} not known yet`);
+  return parts.join(" · ");
+}
+
 export const tally = (criteria: Criterion[]): Tally => ({
   pass: criteria.filter((c) => c.verdict === "pass").length,
   fail: criteria.filter((c) => c.verdict === "fail").length,

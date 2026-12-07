@@ -76,7 +76,7 @@ export function OpenRolesCard({ company, readOnly, ycJobsUrl }: { company: Compa
         )}
       </div>
       {!read ? (
-        <p className="mt-3 text-body text-ink-2">{board ? "Their job board couldn't be read last time." : "Not read yet. Research reads them when it finds a job board or a careers page."}</p>
+        <p className="mt-3 text-body text-ink-2">{board ? "Their job board couldn't be read last time." : "None listed: research found no job board or careers page of theirs to read them from. A role named only in news or search results is not listed until their own pages show it; researching the company again looks for those pages."}</p>
       ) : roles.length === 0 ? (
         <p className="mt-3 text-body text-ink-2">No open roles right now.</p>
       ) : (

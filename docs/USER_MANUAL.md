@@ -112,7 +112,7 @@ Waiting work continues **by itself** as soon as credits are back: when the month
 
 ### 3.4 The guided tour
 
-The first time you open a workspace on a browser, once setup is done (and no campaign gate or read-only staff view is active), a short tour opens by itself: six steps, one for each place in the menu (**Today**, **To approve**, **Needs you**, your **Accounts** or **Companies**, **Searches**, and your **ICP brief** or **Target profile**). Each step dims the page, rings the menu item and says what that place is for.
+The first time you open a workspace on a browser, once setup is done (and no campaign gate or read-only staff view is active), a short tour opens by itself on **Today** (never over another page, so opening a link to a company or Settings is never blocked): six steps, one for each place in the menu (**Today**, **To approve**, **Needs you**, your **Accounts** or **Companies**, **Searches**, and your **ICP brief** or **Target profile**). Each step dims the page, rings the menu item and says what that place is for.
 
 - **Next** (or **→**, **↓**, **Enter**) goes on; **Back** (or **←**, **↑**) goes back; **Skip tour** or **Escape** closes it; the last step says **Done**.
 - On a phone it points at the bottom bar; **Searches** and the **ICP brief** / **Target profile** sit under **More**.

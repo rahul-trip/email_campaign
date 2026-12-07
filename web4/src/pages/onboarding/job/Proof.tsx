@@ -46,13 +46,15 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
   // The person's own casing is kept: titles carry acronyms (GenAI, SRE) that lower-casing would break.
   useEffect(() => {
     const first = seeker.name.split(" ")[0] || "your name";
+    // "GenAI Architect / Associate Manager": the first title reads as one sentence.
+    const title = seeker.title?.split(/\s+\/\s+/)[0]?.trim();
     rail(
       <NotePreview
         title="How a note will sound"
         subject={`${seeker.roles[0] ?? "Engineering"} role`}
         greeting={tone.greeting}
         name="Maya"
-        opener={`I'm ${seeker.title ? `${/^[aeiou]/i.test(seeker.title) ? "an" : "a"} ${seeker.title}` : "an engineer"}${seeker.skills.length ? ` working with ${seeker.skills.slice(0, 3).join(", ")}` : ""}, and I like what your team is building.`}
+        opener={`I'm ${title ? `${/^[aeiou]/i.test(title) ? "an" : "a"} ${title}` : "an engineer"}${seeker.skills.length ? ` working with ${seeker.skills.slice(0, 3).join(", ")}` : ""}, and I like what your team is building.`}
         proof={d.length === 80 ? d.picked.slice(0, 2) : d.picked}
         ask={ASK}
         signoff={`Best, ${first}`}

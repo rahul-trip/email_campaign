@@ -79,6 +79,7 @@ export function RecordStepper({ company, words }: { company: Company; words: { r
             <li key={stage.id} aria-current={current ? "step" : undefined} className="min-w-0">
               <button
                 type="button"
+                aria-label={`Step ${i + 1}, ${stage.label}: ${word}`}
                 onClick={() => openJourney(JOURNEY_STAGE[stage.id])}
                 className={cx("h-full w-full rounded-lg border px-3 py-2.5 text-left transition-colors hover:border-line-strong focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none", TILE[state])}
               >
@@ -88,9 +89,7 @@ export function RecordStepper({ company, words }: { company: Company; words: { r
                     <Icon className="size-3.5 shrink-0" aria-hidden /> {word}
                   </span>
                 </span>
-                <span className={cx("mt-1 block text-body font-semibold break-words", state === "pending" || state === "waiting" ? "text-ink-2" : "text-ink")}>{stage.label}</span>
-                <span className="sr-only">, show in the Journey</span>
-              </button>
+                <span className={cx("mt-1 block text-body font-semibold break-words", state === "pending" || state === "waiting" ? "text-ink-2" : "text-ink")}>{stage.label}</span>              </button>
             </li>
           );
         })}

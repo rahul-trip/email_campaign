@@ -1,14 +1,16 @@
 /**
  * The guided tour (Stitch screen 96): the page dimmed, one menu item spotlit with a ring, and a card
- * beside it with an arrow. It opens by itself once per person and mode on this browser, after setup
+ * beside it with an arrow. It opens by itself once per person and mode on this browser, only on Today, after setup
  * and the campaign gate; it can be taken again from the command palette or the account menu.
  * Nothing is stored on the server (web3 did the same).
  */
+import { useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cx } from "../lib/cx";
-import { useSetup, type SetupItem } from "../lib/setup";
+import { setupDone, useSetup } from "../lib/setup";
 import { useMode } from "../mode/ModeContext";
 import { MOD } from "../app/Palette";
+import { here } from "../app/nav";
 import { isViewing, useCurrent } from "../app/session";
 import { Button } from "../ui/core";
 import { TOUR_EVENT as EVENT } from "./start";
@@ -31,13 +33,6 @@ function markSeen(key: string) {
   }
 }
 
-/** Setup is done: for a job seeker the résumé, the profile and the job search (the mailbox can wait). */
-function setupDone(kind: string | null | undefined, data: { done: boolean; items: SetupItem[] } | undefined): boolean {
-  if (!data) return false;
-  if (kind !== "job_seeker") return data.done;
-  const ok = new Set(data.items.filter((i) => i.status === "ok").map((i) => i.key));
-  return ["sources", "profile", "signature", "campaign"].every((k) => ok.has(k));
-}
 
 /** The first element with this name that is on screen (some exist twice: the sidebar and the phone bar). */
 function visible(name: string): Element | null {
@@ -144,7 +139,10 @@ export function Tour({ blocked }: { blocked: boolean }) {
   const back = useCallback(() => setAt((i) => Math.max(0, i - 1)), []);
 
   // By itself, once: setup done, no gate, not someone else's workspace read-only, not seen here before.
-  const ready = !blocked && !isViewing(workspace) && setupDone(workspace.kind, setup.data);
+  // Only on Today, where the tour begins: a person who lands on another page is never covered.
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const onToday = here(pathname, `/w/${encodeURIComponent(workspace.slug)}`, "/");
+  const ready = onToday && !blocked && !isViewing(workspace) && setupDone(workspace.kind, setup.data);
   useEffect(() => {
     if (!ready || seen(key)) return;
     // Let the menu draw first, so its items can be found.

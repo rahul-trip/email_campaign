@@ -6,7 +6,7 @@ import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
 import { useActiveRun, useEngine } from "../lib/engine";
 import { shortDay } from "../lib/format";
-import { useSetup } from "../lib/setup";
+import { setupDone, useSetup } from "../lib/setup";
 import { useUsage } from "../lib/usage";
 import { useMode } from "../mode/ModeContext";
 import { buttonClass, Button } from "../ui/core";
@@ -225,7 +225,7 @@ export function Banner({ gated = false }: { gated?: boolean }) {
       ),
     });
 
-  if (setup.data && !setup.data.done && !viewing && !onSetupCheck && !gated)
+  if (setup.data && !setupDone(workspace.kind, setup.data) && !viewing && !onSetupCheck && !gated)
     items.push({
       key: "setup",
       tone: "plain",

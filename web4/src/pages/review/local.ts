@@ -57,6 +57,21 @@ export function useWide(query = "(min-width: 64rem)"): boolean {
 
 export type Term = { text: string; kind: "cited" | "unsupported" };
 
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The name a note would use for a profile item: a title like "PebbloSafeLoader: a safe loader for
+ * LangChain" or "Acme (open source)" is named by its part before the colon, dash or bracket.
+ */
+export const shortName = (title: string) => title.split(/\s*(?::|\s[—–-]\s|\()\s*/)[0]!.trim();
+
+/** Whether the note names this profile item: its full title or short name, any case, as whole words. */
+export function namedIn(text: string, title: string): boolean {
+  return [title.trim(), shortName(title)]
+    .filter((n) => n.length >= 3)
+    .some((n) => new RegExp(`(^|[^\\p{L}\\p{N}])${esc(n)}($|[^\\p{L}\\p{N}])`, "iu").test(text));
+}
+
 /** The note split so cited terms (from the profile) and unsupported claims can be marked. */
 export function splitTerms(text: string, terms: Term[]): { text: string; kind: Term["kind"] | null }[] {
   const useful = terms.filter((t) => t.text.trim().length >= 3).sort((a, b) => b.text.length - a.text.length);
