@@ -350,6 +350,7 @@ def cost(
         outcomes={o.value: n for o, n in report.outcomes.items()},
         paid_calls=report.paid_calls,
         outside_runs=report.outside_runs,
+        lead_charges=report.lead_charges,
     )
 
 

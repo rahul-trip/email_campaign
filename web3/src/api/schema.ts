@@ -1258,6 +1258,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/sign-in-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Sign In Link
+         * @description Public. Email a sign-in link. The answer is always the same, and is given before anything
+         *     is looked up or sent, so neither its words nor its time say whether an account exists.
+         */
+        post: operations["request_sign_in_link_api_auth_sign_in_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sign-in-link/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Sign In Link
+         * @description Public. Sign in with the link's token. Only this POST uses it up: a mail scanner that
+         *     opens the link's page does not.
+         */
+        post: operations["use_sign_in_link_api_auth_sign_in_link_use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidate/sources": {
         parameters: {
             query?: never;
@@ -1368,6 +1410,48 @@ export interface paths {
         };
         /** Companies */
         get: operations["companies_api_companies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive
+         * @description Set leads aside: out of the lists, counts and review queue, and not worked on. Their
+         *     status and everything kept on them stay as they are.
+         */
+        post: operations["archive_api_companies_archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company Counts
+         * @description How many leads ``GET /api/companies`` matches with these filters, and how many it would
+         *     with one of the filters the list offers set as well (or instead of its current value).
+         */
+        get: operations["company_counts_api_companies_counts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1488,6 +1572,26 @@ export interface paths {
          * @description Retry every failed lead given, at the stage that failed, in one run started now.
          */
         post: operations["retry_many_api_companies_retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unarchive
+         * @description Restore archived leads as they were.
+         */
+        post: operations["unarchive_api_companies_unarchive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1919,6 +2023,47 @@ export interface paths {
         put?: never;
         /** Retry */
         post: operations["retry_api_companies__company_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{company_id}/rule-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Rule Out
+         * @description Not a fit: add the person's reason to the brief of the lead's campaign as a rule-out.
+         *     The lead and its email are not changed.
+         */
+        post: operations["add_rule_out_api_companies__company_id__rule_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{company_id}/rule-out/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Rule Out
+         * @description Remove a rule-out added from this lead.
+         */
+        post: operations["undo_rule_out_api_companies__company_id__rule_out_undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4088,6 +4233,18 @@ export interface components {
              */
             website?: string;
         };
+        /** ArchiveManyIn */
+        ArchiveManyIn: {
+            /** Company Ids */
+            company_ids: string[];
+        };
+        /** ArchiveManyOut */
+        ArchiveManyOut: {
+            /** Changed */
+            changed: number;
+            /** Skipped */
+            skipped: number;
+        };
         /** AttentionOut */
         AttentionOut: {
             /** Detail */
@@ -4415,6 +4572,8 @@ export interface components {
         };
         /** CompanyOut */
         CompanyOut: {
+            /** Archived At */
+            archived_at?: string | null;
             /**
              * Attempts
              * @default 0
@@ -4515,6 +4674,8 @@ export interface components {
         };
         /** CompanyRowOut */
         CompanyRowOut: {
+            /** Archived At */
+            archived_at?: string | null;
             /**
              * Attempts
              * @default 0
@@ -4673,6 +4834,11 @@ export interface components {
             calls_by_provider: {
                 [key: string]: number;
             };
+            /**
+             * Lead Charges
+             * @default 0
+             */
+            lead_charges?: number;
             /** Outcomes */
             outcomes: {
                 [key: string]: number;
@@ -5305,6 +5471,23 @@ export interface components {
          * @enum {string}
          */
         FailureKind: "error" | "no_person" | "no_email";
+        /** FilterCountsOut */
+        FilterCountsOut: {
+            /** Buckets */
+            buckets: {
+                [key: string]: number;
+            };
+            /** Hot */
+            hot: number;
+            /** Matching Roles */
+            matching_roles: number;
+            /** Min Fit 70 */
+            min_fit_70: number;
+            /** Source Discovery */
+            source_discovery: number;
+            /** Total */
+            total: number;
+        };
         /** FindEmailAgainIn */
         FindEmailAgainIn: {
             /** Company Ids */
@@ -5702,6 +5885,11 @@ export interface components {
             company_id: string;
             /** Headline */
             headline: string;
+            /**
+             * Lead Charges Milli
+             * @default 0
+             */
+            lead_charges_milli?: number;
             /** Next Step */
             next_step: string;
             origin: components["schemas"]["OriginOut"];
@@ -7422,6 +7610,25 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** RuleOutIn */
+        RuleOutIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** RuleOutOut */
+        RuleOutOut: {
+            /** Campaign Id */
+            campaign_id: string;
+            /** Disqualifiers */
+            disqualifiers: string[];
+            /** Rule Out */
+            rule_out: string;
+        };
+        /** RuleOutUndoIn */
+        RuleOutUndoIn: {
+            /** Text */
+            text: string;
+        };
         /** RunCallOut */
         RunCallOut: {
             /** Avg Latency Ms */
@@ -7696,6 +7903,16 @@ export interface components {
         SignInDoneOut: {
             /** Redirect Url */
             redirect_url: string;
+        };
+        /** SignInLinkIn */
+        SignInLinkIn: {
+            /** Email */
+            email: string;
+        };
+        /** SignInLinkUseIn */
+        SignInLinkUseIn: {
+            /** Token */
+            token: string;
         };
         /**
          * SignInOut
@@ -10948,6 +11165,74 @@ export interface operations {
             };
         };
     };
+    request_sign_in_link_api_auth_sign_in_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_sign_in_link_api_auth_sign_in_link_use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInLinkUseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sources_api_candidate_sources_get: {
         parameters: {
             query?: never;
@@ -11152,6 +11437,7 @@ export interface operations {
                 plan_due?: boolean | null;
                 matching_roles?: boolean | null;
                 outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
+                archived?: boolean;
                 sort?: "newest" | "fit" | "updated" | "name" | "status" | "country" | "source" | "priority";
                 direction?: ("asc" | "desc") | null;
                 include?: "summary" | null;
@@ -11171,6 +11457,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_api_companies_archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveManyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveManyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_counts_api_companies_counts_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["CompanyStatus"] | null;
+                hold_reason?: components["schemas"]["HoldReason"] | null;
+                campaign_id?: string | null;
+                q?: string | null;
+                waiting_for_credits?: boolean | null;
+                min_fit?: number | null;
+                hot?: boolean | null;
+                source?: components["schemas"]["CompanySource"] | null;
+                country?: string | null;
+                bucket?: components["schemas"]["Bucket"] | null;
+                plan?: ("any" | "approve" | "linkedin" | "add_person" | "retry" | "wait" | "skip") | null;
+                plan_due?: boolean | null;
+                matching_roles?: boolean | null;
+                outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
+                archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterCountsOut"];
                 };
             };
             /** @description Validation Error */
@@ -11345,6 +11709,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RetryManyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unarchive_api_companies_unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveManyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveManyOut"];
                 };
             };
             /** @description Validation Error */
@@ -12197,6 +12594,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_rule_out_api_companies__company_id__rule_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleOutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleOutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_rule_out_api_companies__company_id__rule_out_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleOutUndoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleOutOut"];
                 };
             };
             /** @description Validation Error */

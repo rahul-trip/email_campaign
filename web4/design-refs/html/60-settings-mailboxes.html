@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Settings — Mailboxes | Fernhill Analytics</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-high": "#ebe8e2",
+            "on-tertiary-fixed": "#2c1700",
+            "on-secondary": "#ffffff",
+            "on-background": "#1c1c18",
+            "on-error-container": "#93000a",
+            "surface-container-highest": "#e5e2dc",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-fixed": "#ffdcbc",
+            "tertiary-fixed-dim": "#ffb86a",
+            "outline": "#7e747f",
+            "secondary-fixed": "#89f5e7",
+            "error": "#ba1a1a",
+            "background": "#fcf9f3",
+            "on-surface": "#1c1c18",
+            "outline-variant": "#d0c3cf",
+            "on-primary-fixed-variant": "#633276",
+            "on-primary-fixed": "#320046",
+            "surface-container": "#f0eee8",
+            "primary-fixed": "#f9d8ff",
+            "error-container": "#ffdad6",
+            "surface-variant": "#e5e2dc",
+            "primary-fixed-dim": "#ecb1ff",
+            "on-secondary-fixed": "#00201d",
+            "secondary-fixed-dim": "#6bd8cb",
+            "secondary": "#006a61",
+            "primary-container": "#4e1e61",
+            "tertiary": "#301a00",
+            "surface-dim": "#dcdad4",
+            "surface": "#fcf9f3",
+            "inverse-primary": "#ecb1ff",
+            "on-tertiary-fixed-variant": "#683d00",
+            "secondary-container": "#86f2e4",
+            "inverse-on-surface": "#f3f0ea",
+            "tertiary-container": "#4e2c00",
+            "surface-tint": "#7d4a8f",
+            "on-surface-variant": "#4d444e",
+            "on-secondary-container": "#006f66",
+            "on-error": "#ffffff",
+            "on-tertiary-container": "#d58d36",
+            "primary": "#36034a",
+            "on-secondary-fixed-variant": "#005049",
+            "on-primary": "#ffffff",
+            "surface-bright": "#fcf9f3",
+            "on-primary-container": "#c088d2",
+            "on-tertiary": "#ffffff",
+            "inverse-surface": "#31312d",
+            "surface-container-low": "#f6f3ed"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "gutter": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "label-lg": [
+              "Inter"
+            ],
+            "body-lg": [
+              "Inter"
+            ],
+            "headline-lg": [
+              "Inter"
+            ],
+            "body-sm": [
+              "Inter"
+            ],
+            "headline-md": [
+              "Inter"
+            ],
+            "label-sm": [
+              "Inter"
+            ],
+            "headline-sm": [
+              "Inter"
+            ],
+            "body-md": [
+              "Inter"
+            ],
+            "label-md": [
+              "Inter"
+            ]
+          },
+          "fontSize": {
+            "label-lg": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "600"
+              }
+            ],
+            "body-lg": [
+              "16px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-lg": [
+              "28px",
+              {
+                "lineHeight": "36px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-sm": [
+              "13px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-md": [
+              "22px",
+              {
+                "lineHeight": "28px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "label-sm": [
+              "11px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-sm": [
+              "17px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "600"
+              }
+            ],
+            "body-md": [
+              "15px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "400"
+              }
+            ],
+            "label-md": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0.02em",
+                "fontWeight": "600"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body-md text-body-md antialiased min-h-screen flex">
+<aside class="w-64 shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col justify-between min-h-screen sticky top-0">
+<div class="p-space-lg">
+<div class="mb-space-xl">
+<div class="flex items-center gap-space-sm mb-space-sm">
+<div class="w-7 h-7 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-label-lg text-label-lg">
+            F
+          </div>
+<span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Fernhill Analytics</span>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm">
+<span class="material-symbols-outlined" data-icon="travel_explore" style="font-size: 14px;">travel_explore</span>
+          Customer Search
+        </span>
+</div>
+<nav aria-label="Primary" class="space-y-1">
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="material-symbols-outlined" data-icon="today">today</span>
+          Today
+        </a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined" data-icon="fact_check">fact_check</span>
+            To approve
+          </span>
+<span class="tabular-nums font-label-sm text-label-sm text-on-surface-variant bg-surface-container-high px-2 py-0.5 rounded-full">14</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined" data-icon="priority_high">priority_high</span>
+            Needs you
+          </span>
+<span class="tabular-nums font-label-sm text-label-sm text-error bg-error-container px-2 py-0.5 rounded-full">1</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="material-symbols-outlined" data-icon="corporate_fare">corporate_fare</span>
+          Accounts
+        </a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="material-symbols-outlined" data-icon="search">search</span>
+          Searches
+        </a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="material-symbols-outlined" data-icon="description">description</span>
+          ICP brief
+        </a>
+<a aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded-lg bg-primary-container/10 text-primary-container border-l-4 border-primary-container font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="material-symbols-outlined" data-icon="settings" style="font-variation-settings: 'FILL' 1;">settings</span>
+          Settings
+        </a>
+</nav>
+</div>
+<div class="p-space-lg border-t border-outline-variant">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-container-highest text-on-surface flex items-center justify-center font-label-md text-label-md">
+          MC
+        </div>
+<div class="min-w-0">
+<p class="font-label-lg text-label-lg text-on-surface truncate">Maya Chen</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Admin</p>
+</div>
+</div>
+</div>
+</aside>
+<main class="flex-1 min-w-0">
+<div class="max-w-[1184px] mx-auto px-space-xl py-space-xl">
+<header class="mb-space-xl">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Settings</h1>
+</header>
+<div class="grid grid-cols-12 gap-gutter items-start">
+<nav aria-label="Settings" class="col-span-12 md:col-span-3 space-y-space-lg">
+<div>
+<h2 class="px-3 mb-space-xs font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">WORKSPACE</h2>
+<ul class="space-y-0.5">
+<li>
+<a class="block px-3 py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">Sender profile</a>
+</li>
+<li>
+<a aria-current="page" class="block px-3 py-2 rounded-lg font-label-lg text-label-lg bg-primary-container/10 text-primary-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">Mailboxes</a>
+</li>
+<li>
+<a class="block px-3 py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">Sending limits</a>
+</li>
+<li>
+<a class="block px-3 py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">Do not contact</a>
+</li>
+</ul>
+</div>
+<div>
+<h2 class="px-3 mb-space-xs font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">TEAM</h2>
+<ul class="space-y-0.5">
+<li>
+<a class="block px-3 py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">People &amp; roles</a>
+</li>
+</ul>
+</div>
+<div>
+<h2 class="px-3 mb-space-xs font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">BILLING</h2>
+<ul class="space-y-0.5">
+<li>
+<a class="block px-3 py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">Plan &amp; credits</a>
+</li>
+</ul>
+</div>
+<div>
+<h2 class="px-3 mb-space-xs font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">DEVELOPER</h2>
+<ul class="space-y-0.5">
+<li>
+<a class="block px-3 py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">Chat apps</a>
+</li>
+<li>
+<a class="block px-3 py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">Webhook</a>
+</li>
+<li>
+<a class="block px-3 py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">API tokens</a>
+</li>
+</ul>
+</div>
+<div>
+<h2 class="px-3 mb-space-xs font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">YOUR ACCOUNT</h2>
+<ul class="space-y-0.5">
+<li>
+<a class="block px-3 py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">Profile</a>
+</li>
+<li>
+<a class="block px-3 py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">Password &amp; sessions</a>
+</li>
+</ul>
+</div>
+</nav>
+<section class="col-span-12 md:col-span-9 space-y-space-lg">
+<div class="flex items-center gap-3 px-space-md py-3 rounded-xl bg-tertiary-fixed/70 border border-outline-variant text-on-tertiary-fixed-variant" role="status">
+<span class="material-symbols-outlined shrink-0" data-icon="warning">warning</span>
+<p class="font-body-sm text-body-sm font-medium">One mailbox needs reconnecting — drafts for it are paused, nothing lost.</p>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-space-md">
+<h2 class="font-headline-md text-headline-md text-on-surface">Mailboxes</h2>
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="material-symbols-outlined" data-icon="add">add</span>
+              Connect a mailbox
+            </button>
+</div>
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<div class="flex flex-wrap items-start justify-between gap-space-sm">
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">maya@fernhill-analytics.example · Microsoft 365</h3>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary/10 text-secondary font-label-md text-label-md">
+<span class="material-symbols-outlined" data-icon="check_circle" style="font-size: 16px;">check_circle</span>
+                Connected
+              </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-6 gap-y-2 font-body-sm text-body-sm text-on-surface-variant">
+<span class="tabular-nums">Daily cap 30 · used today 12</span>
+<span>
+                Who signs:
+                <a class="text-primary-container underline underline-offset-2 hover:text-primary font-medium focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded" href="#">Maya Chen</a>
+</span>
+</div>
+<div class="pt-space-sm border-t border-outline-variant/60 flex items-center justify-end">
+<button class="font-label-lg text-label-lg text-error hover:underline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1 py-0.5" type="button">
+                Remove mailbox
+              </button>
+</div>
+</article>
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<div class="flex flex-wrap items-start justify-between gap-space-sm">
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">sales@fernhill-analytics.example · IMAP</h3>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error-container/60 text-error font-label-md text-label-md">
+<span class="material-symbols-outlined" data-icon="error" style="font-size: 16px;">error</span>
+                Needs reconnecting
+              </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Password changed on 4 Dec</p>
+<div class="pt-space-sm border-t border-outline-variant/60 flex flex-wrap items-center justify-between gap-space-md">
+<button class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+                Reconnect
+              </button>
+<button class="font-label-lg text-label-lg text-error hover:underline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1 py-0.5" type="button">
+                Remove mailbox
+              </button>
+</div>
+</article>
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<div class="flex flex-wrap items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-md">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Domain safety</h3>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">3 of 4 checks pass</span>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-md text-label-md">
+<span class="material-symbols-outlined" data-icon="warning" style="font-size: 16px;">warning</span>
+                Needs check
+              </span>
+</div>
+<div class="pt-space-xs">
+<button aria-controls="dns-details-panel" aria-expanded="false" class="inline-flex items-center gap-1.5 font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded py-1" id="dns-toggle-btn" type="button">
+<span class="material-symbols-outlined transition-transform duration-150" data-icon="chevron_right" id="dns-chevron">chevron_right</span>
+                Show technical details (DNS records)
+              </button>
+<div class="hidden mt-space-md pt-space-md border-t border-outline-variant/60 space-y-2" id="dns-details-panel">
+<div class="grid grid-cols-12 gap-2 font-label-sm text-label-sm text-on-surface-variant pb-1">
+<div class="col-span-3">Record</div>
+<div class="col-span-6">Host</div>
+<div class="col-span-3 text-right">Status</div>
+</div>
+<div class="grid grid-cols-12 gap-2 items-center font-body-sm text-body-sm py-1.5 border-t border-outline-variant/40">
+<div class="col-span-3 font-medium text-on-surface">SPF</div>
+<div class="col-span-6 text-on-surface-variant truncate">fernhill-analytics.example</div>
+<div class="col-span-3 text-right text-secondary font-medium">Pass</div>
+</div>
+<div class="grid grid-cols-12 gap-2 items-center font-body-sm text-body-sm py-1.5 border-t border-outline-variant/40">
+<div class="col-span-3 font-medium text-on-surface">DKIM</div>
+<div class="col-span-6 text-on-surface-variant truncate">selector1._domainkey</div>
+<div class="col-span-3 text-right text-secondary font-medium">Pass</div>
+</div>
+<div class="grid grid-cols-12 gap-2 items-center font-body-sm text-body-sm py-1.5 border-t border-outline-variant/40">
+<div class="col-span-3 font-medium text-on-surface">DMARC</div>
+<div class="col-span-6 text-on-surface-variant truncate">_dmarc.fernhill-analytics.example</div>
+<div class="col-span-3 text-right text-on-tertiary-fixed-variant font-medium">Needs check</div>
+</div>
+<div class="grid grid-cols-12 gap-2 items-center font-body-sm text-body-sm py-1.5 border-t border-outline-variant/40">
+<div class="col-span-3 font-medium text-on-surface">MX</div>
+<div class="col-span-6 text-on-surface-variant truncate">fernhill-analytics.example</div>
+<div class="col-span-3 text-right text-secondary font-medium">Pass</div>
+</div>
+</div>
+</div>
+</article>
+</section>
+</div>
+</div>
+</main>
+<script>
+    (function () {
+      const toggleBtn = document.getElementById('dns-toggle-btn');
+      const panel = document.getElementById('dns-details-panel');
+      const chevron = document.getElementById('dns-chevron');
+
+      if (toggleBtn && panel && chevron) {
+        toggleBtn.addEventListener('click', function () {
+          const isExpanded = toggleBtn.getAttribute('aria-expanded') === 'true';
+          toggleBtn.setAttribute('aria-expanded', String(!isExpanded));
+          panel.classList.toggle('hidden');
+          chevron.style.transform = isExpanded ? 'rotate(0deg)' : 'rotate(90deg)';
+        });
+      }
+    })();
+  </script>
+</body></html>

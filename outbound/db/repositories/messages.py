@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import ColumnElement, and_, func, select
 
 from outbound.db.models import CompanyRow, InboundMessageRow, MessageRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
@@ -93,11 +93,25 @@ class MessageRepository(ScopedRepository):
         )
         return [snapshot(row, Message) for row in self._session.scalars(stmt)]
 
+    def _lead_not_archived(self) -> ColumnElement[bool]:
+        """For queues and counts: a message of an archived lead is not waiting for anyone."""
+        return MessageRow.company_id.not_in(
+            select(CompanyRow.id).where(
+                CompanyRow.workspace_id == self._workspace_id,
+                CompanyRow.archived_at.is_not(None),
+            )
+        )
+
     def count_in_state(self, state: MessageState) -> int:
+        """Messages in a state, those of archived leads left out."""
         stmt = (
             select(func.count())
             .select_from(MessageRow)
-            .where(MessageRow.workspace_id == self._workspace_id, MessageRow.state == state)
+            .where(
+                MessageRow.workspace_id == self._workspace_id,
+                MessageRow.state == state,
+                self._lead_not_archived(),
+            )
         )
         return int(self._session.scalar(stmt) or 0)
 
@@ -180,9 +194,11 @@ class MessageRepository(ScopedRepository):
     ) -> list[Message]:
         """Messages in a state, oldest first; or, with ``best_first``, the best-fitting lead's
         first (hot leads are the top of that), the oldest first among equals. A lead with no
-        score comes last."""
+        score comes last. Messages of archived leads are left out."""
         stmt = select(MessageRow).where(
-            MessageRow.workspace_id == self._workspace_id, MessageRow.state == state
+            MessageRow.workspace_id == self._workspace_id,
+            MessageRow.state == state,
+            self._lead_not_archived(),
         )
         if best_first:
             stmt = stmt.join(
@@ -213,6 +229,7 @@ class MessageRepository(ScopedRepository):
                 MessageRow.workspace_id == self._workspace_id,
                 MessageRow.state == MessageState.GENERATED,
                 CompanyRow.fit_score > HOT_ABOVE,
+                CompanyRow.archived_at.is_(None),
             )
         )
         return int(self._session.scalar(stmt) or 0)

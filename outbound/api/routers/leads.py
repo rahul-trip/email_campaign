@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, Query
 from outbound.api.deps import Services, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
+    ArchiveManyIn,
+    ArchiveManyOut,
     CompanyOut,
     CompanyPage,
     CompanyRowOut,
@@ -17,6 +19,7 @@ from outbound.api.schemas import (
     DirectoryReportIn,
     DirectorySkipIn,
     EmailOut,
+    FilterCountsOut,
     FindEmailAgainIn,
     FindEmailAgainOut,
     FindPeopleIn,
@@ -47,6 +50,9 @@ from outbound.api.schemas import (
     RetryEmailOut,
     RetryManyIn,
     RetryManyOut,
+    RuleOutIn,
+    RuleOutOut,
+    RuleOutUndoIn,
     SkipCheckIn,
     TimelineOut,
     WaterfallOut,
@@ -116,6 +122,7 @@ def companies(
     plan_due: bool | None = None,
     matching_roles: bool | None = None,
     outcome: Literal["any", "none", "replied", "interview", "not_here", "no"] | None = None,
+    archived: bool = False,
     sort: Literal[
         "newest", "fit", "updated", "name", "status", "country", "source", "priority"
     ] = "newest",
@@ -139,6 +146,7 @@ def companies(
         plan_due=plan_due,
         matching_roles=matching_roles,
         outcome=outcome,
+        archived=archived,
         sort=sort,
         direction=direction,
         limit=limit,
@@ -159,6 +167,101 @@ def companies(
             row.summary = LeadSummaryOut.model_validate(found)
         rows.append(row)
     return CompanyPage(items=rows, total=total)
+
+
+@router.get(
+    "/companies/counts",
+    response_model=FilterCountsOut,
+    dependencies=[Depends(require(P.LEADS_READ))],
+)
+def company_counts(
+    svc: Annotated[Services, Depends(services)],
+    status: CompanyStatus | None = None,
+    hold_reason: HoldReason | None = None,
+    campaign_id: str | None = None,
+    q: str | None = None,
+    waiting_for_credits: bool | None = None,
+    min_fit: Annotated[int | None, Query(ge=0, le=100)] = None,
+    hot: bool | None = None,
+    source: CompanySource | None = None,
+    country: Annotated[str | None, Query(min_length=2, max_length=2)] = None,
+    bucket: Bucket | None = None,
+    plan: Literal["any", "approve", "linkedin", "add_person", "retry", "wait", "skip"]
+    | None = None,
+    plan_due: bool | None = None,
+    matching_roles: bool | None = None,
+    outcome: Literal["any", "none", "replied", "interview", "not_here", "no"] | None = None,
+    archived: bool = False,
+) -> FilterCountsOut:
+    """How many leads ``GET /api/companies`` matches with these filters, and how many it would
+    with one of the filters the list offers set as well (or instead of its current value)."""
+    return FilterCountsOut.model_validate(
+        svc.leads.filter_counts(
+            status=status,
+            hold_reason=hold_reason,
+            campaign_id=campaign_id,
+            text=q,
+            waiting_for_credits=waiting_for_credits,
+            min_fit=min_fit,
+            hot=hot,
+            source=source,
+            country=country,
+            bucket=bucket,
+            plan=plan,
+            plan_due=plan_due,
+            matching_roles=matching_roles,
+            outcome=outcome,
+            archived=archived,
+        )
+    )
+
+
+@router.post(
+    "/companies/archive",
+    response_model=ArchiveManyOut,
+    dependencies=[Depends(require(P.LEADS_WRITE))],
+)
+def archive(body: ArchiveManyIn, svc: Annotated[Services, Depends(services)]) -> ArchiveManyOut:
+    """Set leads aside: out of the lists, counts and review queue, and not worked on. Their
+    status and everything kept on them stay as they are."""
+    changed, skipped = svc.leads.set_archived(body.company_ids, True)
+    return ArchiveManyOut(changed=changed, skipped=skipped)
+
+
+@router.post(
+    "/companies/unarchive",
+    response_model=ArchiveManyOut,
+    dependencies=[Depends(require(P.LEADS_WRITE))],
+)
+def unarchive(body: ArchiveManyIn, svc: Annotated[Services, Depends(services)]) -> ArchiveManyOut:
+    """Restore archived leads as they were."""
+    changed, skipped = svc.leads.set_archived(body.company_ids, False)
+    return ArchiveManyOut(changed=changed, skipped=skipped)
+
+
+@router.post(
+    "/companies/{company_id}/rule-out",
+    response_model=RuleOutOut,
+    dependencies=[Depends(require(P.CAMPAIGNS_WRITE))],
+)
+def add_rule_out(
+    company_id: str, body: RuleOutIn, svc: Annotated[Services, Depends(services)]
+) -> RuleOutOut:
+    """Not a fit: add the person's reason to the brief of the lead's campaign as a rule-out.
+    The lead and its email are not changed."""
+    return RuleOutOut.model_validate(svc.settings.add_rule_out(company_id, body.reason))
+
+
+@router.post(
+    "/companies/{company_id}/rule-out/undo",
+    response_model=RuleOutOut,
+    dependencies=[Depends(require(P.CAMPAIGNS_WRITE))],
+)
+def undo_rule_out(
+    company_id: str, body: RuleOutUndoIn, svc: Annotated[Services, Depends(services)]
+) -> RuleOutOut:
+    """Remove a rule-out added from this lead."""
+    return RuleOutOut.model_validate(svc.settings.remove_rule_out(company_id, body.text))
 
 
 @router.put(

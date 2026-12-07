@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Today — Customer Search</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed": "#2c1700",
+            "surface-container-lowest": "#ffffff",
+            "inverse-primary": "#ecb1ff",
+            "surface-tint": "#7d4a8f",
+            "surface-dim": "#dcdad4",
+            "on-error-container": "#93000a",
+            "primary-fixed": "#f9d8ff",
+            "on-primary-container": "#c088d2",
+            "primary-fixed-dim": "#ecb1ff",
+            "outline-variant": "#d0c3cf",
+            "on-tertiary-container": "#d58d36",
+            "on-secondary": "#ffffff",
+            "primary": "#36034a",
+            "surface-container-high": "#ebe8e2",
+            "secondary-fixed-dim": "#6bd8cb",
+            "outline": "#7e747f",
+            "error-container": "#ffdad6",
+            "secondary-fixed": "#89f5e7",
+            "on-primary": "#ffffff",
+            "surface-container-low": "#f6f3ed",
+            "inverse-on-surface": "#f3f0ea",
+            "surface-container": "#f0eee8",
+            "secondary": "#006a61",
+            "on-primary-fixed": "#320046",
+            "error": "#ba1a1a",
+            "on-tertiary-fixed-variant": "#683d00",
+            "surface-variant": "#e5e2dc",
+            "on-secondary-fixed-variant": "#005049",
+            "primary-container": "#4e1e61",
+            "on-secondary-fixed": "#00201d",
+            "on-tertiary": "#ffffff",
+            "on-primary-fixed-variant": "#633276",
+            "surface": "#fcf9f3",
+            "background": "#fcf9f3",
+            "inverse-surface": "#31312d",
+            "surface-container-highest": "#e5e2dc",
+            "on-background": "#1c1c18",
+            "on-surface-variant": "#4d444e",
+            "tertiary-fixed-dim": "#ffb86a",
+            "on-error": "#ffffff",
+            "secondary-container": "#86f2e4",
+            "tertiary-container": "#4e2c00",
+            "surface-bright": "#fcf9f3",
+            "tertiary-fixed": "#ffdcbc",
+            "tertiary": "#301a00",
+            "on-secondary-container": "#006f66",
+            "on-surface": "#1c1c18"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-sm": "0.5rem",
+            "gutter": "1.5rem",
+            "margin": "1.5rem",
+            "space-xl": "2rem",
+            "space-md": "1rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "label-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "label-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"]
+          },
+          "fontSize": {
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-slow {
+      animation: spin-slow 2s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex">
+<!-- Left Sidebar (248px wide) -->
+<aside class="w-[248px] shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col justify-between min-h-screen sticky top-0 h-screen">
+<div>
+<!-- Workspace Switcher -->
+<div class="p-space-md border-b border-outline-variant">
+<button class="w-full flex items-center justify-between p-2 rounded-lg hover:bg-surface-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 text-left" type="button">
+<div class="min-w-0"><div class="font-label-lg text-label-lg text-on-surface truncate">Fernhill Analytics</div><div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm"><span class="w-1.5 h-1.5 rounded-full bg-on-primary"></span>Customer Search</div></div>
+<span class="material-symbols-outlined text-on-surface-variant text-[18px]">unfold_more</span>
+</button>
+</div>
+<!-- Navigation (ONLY 7 items) -->
+<nav aria-label="Primary" class="py-space-md px-3 space-y-1">
+<!-- 1. Today (selected, teal 3px bar) -->
+<a aria-current="page" class="relative flex items-center justify-between px-3 py-2 rounded-lg bg-surface-container text-on-surface font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-primary-container"></span>
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px] text-primary-container">today</span>
+<span>Today</span>
+</span>
+</a>
+<!-- 2. To approve (badge 5) -->
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">approval</span>
+<span>To approve</span>
+</span>
+<span class="tabular-nums px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface font-label-sm text-label-sm">6</span>
+</a>
+<!-- 3. Needs you (badge 2) -->
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">notifications_active</span>
+<span>Needs you</span>
+</span>
+<span class="tabular-nums px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">3</span>
+</a>
+<!-- 4. Companies -->
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">business</span>
+<span>Accounts</span>
+</span>
+</a>
+<!-- 5. Searches -->
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">manage_search</span>
+<span>Searches</span>
+</span>
+</a>
+<!-- 6. Target profile -->
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">person</span>
+<span>ICP brief</span>
+</span>
+</a>
+<!-- 7. Settings -->
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span>Settings</span>
+</span>
+</a>
+</nav>
+</div>
+<!-- Subtle Sidebar Footer -->
+<div class="p-space-md border-t border-outline-variant">
+<div class="flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm">
+<span>Outbound Dual-Mode</span>
+<span class="tabular-nums font-label-sm text-label-sm">v2.4</span>
+</div>
+</div>
+</aside>
+<!-- Main Workspace Area -->
+<div class="flex-1 flex flex-col min-w-0">
+<!-- Top App Bar (with 3px teal strip on top) -->
+<header class="sticky top-0 z-20 bg-surface-container-low border-t-[3px] border-primary-container">
+<div class="max-w-[1360px] mx-auto px-space-lg h-16 flex items-center justify-between gap-space-md">
+<!-- Page Title -->
+<div class="flex items-center gap-3 min-w-0">
+<h1 class="font-headline-sm text-headline-sm text-on-surface truncate">Today — Customer Search</h1>
+</div>
+<!-- Global Search -->
+<div class="flex-1 max-w-md">
+<label class="sr-only" for="global-search">Search companies, people</label>
+<div class="relative">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full pl-9 pr-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" id="global-search" placeholder="Search accounts, people…" type="search"/>
+</div>
+</div>
+<!-- Right Cluster: Engine Indicator Chip + Account Avatar -->
+<div class="flex items-center gap-space-md shrink-0">
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant font-label-md text-label-md text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-secondary animate-spin-slow">progress_activity</span>
+<span class="tabular-nums">Engine running · next search 14:00</span>
+</div>
+<span class="tabular-nums font-label-md text-label-md text-on-surface-variant">1,820 credits</span><button aria-label="Account menu" class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-label-md text-label-md focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+            AR
+          </button>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 max-w-[1360px] w-full mx-auto px-space-lg py-space-lg">
+<!-- Page Heading -->
+<div class="mb-space-lg">
+<h2 class="font-headline-lg text-headline-lg text-on-surface">Today</h2>
+<p class="mt-1 font-body-md text-body-md text-on-surface-variant tabular-nums">6 drafts ready for approval · 3 accounts need you</p>
+</div>
+<!-- 12-Column Master Grid -->
+<div class="grid grid-cols-12 gap-gutter">
+<!-- Row 1: Three DECISION CARDS (4 cols each on desktop) -->
+<!-- Card 1 (Primary Aubergine CTA) -->
+<article class="col-span-12 lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between"><div><div class="flex items-start justify-between gap-3"><h3 class="font-headline-sm text-headline-sm text-on-surface leading-snug">Larkspur Logistics</h3><div class="shrink-0 text-right"><div class="font-label-sm text-label-sm text-on-surface-variant">ICP fit</div><div class="font-headline-md text-headline-md text-on-surface tabular-nums">81</div></div></div><dl class="mt-space-md grid grid-cols-2 gap-x-4 gap-y-2.5 pt-space-md border-t border-outline-variant"><div><dt class="font-label-sm text-label-sm text-on-surface-variant">Company size / stage</dt><dd class="font-body-sm text-body-sm text-on-surface">120–250 · Series B</dd></div><div><dt class="font-label-sm text-label-sm text-on-surface-variant">Buying signal</dt><dd class="font-body-sm text-body-sm text-on-surface">Hiring demand planner</dd></div><div><dt class="font-label-sm text-label-sm text-on-surface-variant">Email verification</dt><dd class="font-body-sm text-body-sm text-[#047857] font-medium inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">verified_user</span>Verified</dd></div><div><dt class="font-label-sm text-label-sm text-on-surface-variant">ICP fit</dt><dd class="font-body-sm text-body-sm text-on-surface tabular-nums">81</dd></div></dl><div class="mt-space-md flex flex-wrap items-center gap-3 pt-3 border-t border-outline-variant font-label-md text-label-md tabular-nums"><span class="inline-flex items-center gap-1 text-[#047857]"><span class="material-symbols-outlined text-[16px]">check_circle</span>4 Pass</span><span class="inline-flex items-center gap-1 text-[#BE123C]"><span class="material-symbols-outlined text-[16px]">cancel</span>0 Fail</span><span class="inline-flex items-center gap-1 text-[#57534E]"><span class="material-symbols-outlined text-[16px]">help</span>1 Unknown</span></div></div><div class="mt-space-lg flex items-center gap-3"><button class="flex-1 px-4 py-2 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:bg-primary transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">Review draft</button><button class="px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">Not a fit</button></div></article>
+<!-- Card 2 (Secondary Outline CTA) -->
+<article class="col-span-12 lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between"><div><div class="flex items-start justify-between gap-3"><h3 class="font-headline-sm text-headline-sm text-on-surface leading-snug">Bramble Foods Supply</h3><div class="shrink-0 text-right"><div class="font-label-sm text-label-sm text-on-surface-variant">ICP fit</div><div class="font-headline-md text-headline-md text-on-surface tabular-nums">77</div></div></div><dl class="mt-space-md grid grid-cols-2 gap-x-4 gap-y-2.5 pt-space-md border-t border-outline-variant"><div><dt class="font-label-sm text-label-sm text-on-surface-variant">Company size / stage</dt><dd class="font-body-sm text-body-sm text-on-surface">80–150 · PE-backed</dd></div><div><dt class="font-label-sm text-label-sm text-on-surface-variant">Buying signal</dt><dd class="font-body-sm text-body-sm text-on-surface">New warehouse (Mar)</dd></div><div><dt class="font-label-sm text-label-sm text-on-surface-variant">Email verification</dt><dd class="font-body-sm text-body-sm text-[#047857] font-medium inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">verified_user</span>Verified</dd></div><div><dt class="font-label-sm text-label-sm text-on-surface-variant">ICP fit</dt><dd class="font-body-sm text-body-sm text-on-surface tabular-nums">77</dd></div></dl><div class="mt-space-md flex flex-wrap items-center gap-3 pt-3 border-t border-outline-variant font-label-md text-label-md tabular-nums"><span class="inline-flex items-center gap-1 text-[#047857]"><span class="material-symbols-outlined text-[16px]">check_circle</span>4 Pass</span><span class="inline-flex items-center gap-1 text-[#BE123C]"><span class="material-symbols-outlined text-[16px]">cancel</span>0 Fail</span><span class="inline-flex items-center gap-1 text-[#57534E]"><span class="material-symbols-outlined text-[16px]">help</span>1 Unknown</span></div></div><div class="mt-space-lg flex items-center gap-3"><button class="flex-1 px-4 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg hover:bg-surface-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">Review draft</button><button class="px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">Not a fit</button></div></article>
+<!-- Card 3 (Secondary Outline CTA) -->
+<article class="col-span-12 lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between"><div><div class="flex items-start justify-between gap-3"><h3 class="font-headline-sm text-headline-sm text-on-surface leading-snug">Ironleaf Industrial</h3><div class="shrink-0 text-right"><div class="font-label-sm text-label-sm text-on-surface-variant">ICP fit</div><div class="font-headline-md text-headline-md text-on-surface tabular-nums">72</div></div></div><dl class="mt-space-md grid grid-cols-2 gap-x-4 gap-y-2.5 pt-space-md border-t border-outline-variant"><div><dt class="font-label-sm text-label-sm text-on-surface-variant">Company size / stage</dt><dd class="font-body-sm text-body-sm text-on-surface">200–400 · Bootstrapped</dd></div><div><dt class="font-label-sm text-label-sm text-on-surface-variant">Buying signal</dt><dd class="font-body-sm text-body-sm text-on-surface">ERP migration post</dd></div><div><dt class="font-label-sm text-label-sm text-on-surface-variant">Email verification</dt><dd class="font-body-sm text-body-sm text-[#A16207] font-medium inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">warning</span>Needs check</dd></div><div><dt class="font-label-sm text-label-sm text-on-surface-variant">ICP fit</dt><dd class="font-body-sm text-body-sm text-on-surface tabular-nums">72</dd></div></dl><div class="mt-space-md flex flex-wrap items-center gap-3 pt-3 border-t border-outline-variant font-label-md text-label-md tabular-nums"><span class="inline-flex items-center gap-1 text-[#047857]"><span class="material-symbols-outlined text-[16px]">check_circle</span>4 Pass</span><span class="inline-flex items-center gap-1 text-[#BE123C]"><span class="material-symbols-outlined text-[16px]">cancel</span>0 Fail</span><span class="inline-flex items-center gap-1 text-[#57534E]"><span class="material-symbols-outlined text-[16px]">help</span>1 Unknown</span></div></div><div class="mt-space-lg flex items-center gap-3"><button class="flex-1 px-4 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg hover:bg-surface-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">Review draft</button><button class="px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">Not a fit</button></div></article>
+<!-- Row 2 Left (8 cols): "Needs you" compact list card -->
+<section class="col-span-12 lg:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-center justify-between mb-space-md">
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Needs you</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Items paused awaiting your input</p>
+</div>
+<span class="tabular-nums px-2.5 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">3 items</span>
+</div>
+<div class="divide-y divide-outline-variant"><div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="min-w-0"><div class="font-body-md text-body-md text-on-surface font-medium">Ironleaf Industrial — email is catch-all · LinkedIn path ready</div><div class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">VP Operations · Warm intro path via 2nd-degree connection</div></div><button class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg hover:bg-surface-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">Open LinkedIn draft<span class="material-symbols-outlined text-[16px]">open_in_new</span></button></div><div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="min-w-0"><div class="font-body-md text-body-md text-on-surface font-medium">Coastline Beverage Co. — waiting for credits</div><div class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Paused until monthly credit allocation refreshes</div></div></div><div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="min-w-0"><div class="font-body-md text-body-md text-on-surface font-medium">Pinecrest Wholesale — held: matches a rule-out?</div><div class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Flagged for manual verification against exclusion list</div></div><button class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg hover:bg-surface-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">Check</button></div></div>
+</section>
+<!-- Row 2 Right (4 cols): Pipeline stepper card "This week" -->
+<section class="col-span-12 lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-space-md">This week</h3>
+<ol class="space-y-2.5">
+<li class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Discovery</span>
+<span class="tabular-nums font-label-lg text-label-lg text-on-surface">42</span>
+</li>
+<li class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Research</span>
+<span class="tabular-nums font-label-lg text-label-lg text-on-surface">30</span>
+</li>
+<li class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Qualification</span>
+<span class="tabular-nums font-label-lg text-label-lg text-on-surface">18</span>
+</li>
+<li class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Contact lookup</span>
+<span class="tabular-nums font-label-lg text-label-lg text-on-surface">12</span>
+</li>
+<li class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Copy</span>
+<span class="tabular-nums font-label-lg text-label-lg text-on-surface">7</span>
+</li>
+<li class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface font-medium">Human review</span>
+<span class="tabular-nums font-label-lg text-label-lg text-primary-container">5</span>
+</li>
+<li class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Mailbox draft</span>
+<span class="tabular-nums font-label-lg text-label-lg text-on-surface">3</span>
+</li>
+</ol>
+<div class="mt-space-md pt-space-md border-t border-outline-variant"><div class="flex items-center justify-between font-body-sm text-body-sm mb-1.5"><span class="text-on-surface-variant">Spend this week</span><span class="tabular-nums font-label-md text-label-md text-on-surface">214 credits of 2,000</span></div><div class="w-full h-1.5 bg-surface-container-highest rounded-full overflow-hidden"><div class="h-full bg-primary-container rounded-full" style="width: 10.7%"></div></div></div></div>
+<!-- Effort-saved chips -->
+<div class="mt-space-md pt-space-md border-t border-outline-variant flex flex-wrap gap-2"><span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm"><span class="material-symbols-outlined text-[14px] text-primary-container">auto_awesome</span>ICP pre-filled from site</span><span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm"><span class="material-symbols-outlined text-[14px] text-primary-container">check_circle</span>6 drafts ready</span></div>
+</section>
+</div>
+</main>
+</div>
+</body></html>

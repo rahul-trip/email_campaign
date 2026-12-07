@@ -214,7 +214,7 @@ def build(app: FastAPI, base_url: str) -> MCPServer:
         instructions=INSTRUCTIONS,
         version=app.version,
         website_url=base,
-        icons=[  # the web app's own icons (web3/public)
+        icons=[  # the web app's own icons (web4/public)
             Icon(src=f"{base}/favicon.svg", mime_type="image/svg+xml", sizes=["any"]),
             Icon(src=f"{base}/apple-touch-icon.png", mime_type="image/png", sizes=["180x180"]),
         ],

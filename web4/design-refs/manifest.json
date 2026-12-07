@@ -1,0 +1,423 @@
+[
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "3284febaca1344d6b928dabc1a539a47",
+    "title": "Outbound Dual-Mode — Components & States",
+    "png": "design-refs/00-components-sheet.png",
+    "html": "design-refs/html/00-components-sheet.html",
+    "feeds": "src/ui/* (tokens, type, buttons, inputs, pills, badges, cards, toasts, stepper, empty states)"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "d5f8cfb346264d419b632882d86108da",
+    "title": "Landing — Job Search",
+    "png": "design-refs/01-landing-job-search.png",
+    "html": "design-refs/html/01-landing-job-search.html",
+    "feeds": "app/Public.tsx, pages/public/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "61fa6011c7e446ae8a40b97ff8ff3dc2",
+    "title": "Landing — Customer Search",
+    "png": "design-refs/02-landing-customer-search.png",
+    "html": "design-refs/html/02-landing-customer-search.html",
+    "feeds": "app/Public.tsx, pages/public/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "478c7752eff045539819df53a0203c68",
+    "title": "Sign in — mode preserved (both modes)",
+    "png": "design-refs/03-sign-in-mode-preserved.png",
+    "html": "design-refs/html/03-sign-in-mode-preserved.html",
+    "feeds": "app/SignIn.tsx"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "2bae176bf03c4ab09649c9ff817df7fc",
+    "title": "Proof page — public (Job Search)",
+    "png": "design-refs/04-proof-page-public.png",
+    "html": "design-refs/html/04-proof-page-public.html",
+    "feeds": "server-rendered proof page (outbound/api/proof_html.py), not in web4"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "cdbcd3b34ae34ff8b4568350c4f45b87",
+    "title": "Job onboarding 1 — Résumé seed",
+    "png": "design-refs/10-job-onboarding-1-resume.png",
+    "html": "design-refs/html/10-job-onboarding-1-resume.html",
+    "feeds": "pages/onboarding/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "72aeb186692842568b606be0939523f5",
+    "title": "Job onboarding 2 — Target roles",
+    "png": "design-refs/11-job-onboarding-2-target-roles.png",
+    "html": "design-refs/html/11-job-onboarding-2-target-roles.html",
+    "feeds": "pages/onboarding/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "14d48ce6ad51419ba397740a4d492a9e",
+    "title": "Job onboarding 3 — Proof & tone",
+    "png": "design-refs/12-job-onboarding-3-proof-tone.png",
+    "html": "design-refs/html/12-job-onboarding-3-proof-tone.html",
+    "feeds": "pages/onboarding/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "105abe2a49fd4d3ab725a2b76fabe452",
+    "title": "Job onboarding 4 — Preview matches & calibrate",
+    "png": "design-refs/13-job-onboarding-4-preview-calibrate.png",
+    "html": "design-refs/html/13-job-onboarding-4-preview-calibrate.html",
+    "feeds": "pages/onboarding/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "2d1d22c693e14749bf7ae2a440acdc45",
+    "title": "Job onboarding 5 — Connect mailbox on approve",
+    "png": "design-refs/14-job-onboarding-5-mailbox-on-approve.png",
+    "html": "design-refs/html/14-job-onboarding-5-mailbox-on-approve.html",
+    "feeds": "pages/onboarding/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "31970c5c5fb84e3db80bcbc869ac37a3",
+    "title": "Customer onboarding 1 — Website seed",
+    "png": "design-refs/20-customer-onboarding-1-website.png",
+    "html": "design-refs/html/20-customer-onboarding-1-website.html",
+    "feeds": "pages/onboarding/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "9c61ca6e6eb849758c81b2c79f4c0a6c",
+    "title": "Customer onboarding 2 — ICP brief",
+    "png": "design-refs/21-customer-onboarding-2-icp-brief.png",
+    "html": "design-refs/html/21-customer-onboarding-2-icp-brief.html",
+    "feeds": "pages/onboarding/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "5b23855fe62a4dcd92ef5674ec883e7f",
+    "title": "Customer onboarding 3 — Proof, CTA & opt-outs",
+    "png": "design-refs/22-customer-onboarding-3-proof-cta-optouts.png",
+    "html": "design-refs/html/22-customer-onboarding-3-proof-cta-optouts.html",
+    "feeds": "pages/onboarding/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "4305ace9564944119366ffb945cf561a",
+    "title": "Customer onboarding 4 — Preview accounts & calibrate",
+    "png": "design-refs/23-customer-onboarding-4-preview-calibrate.png",
+    "html": "design-refs/html/23-customer-onboarding-4-preview-calibrate.html",
+    "feeds": "pages/onboarding/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "d3663b57f1b04acd8275bf3dda8bdb76",
+    "title": "Customer onboarding 5 — Work mailbox & safety",
+    "png": "design-refs/24-customer-onboarding-5-mailbox-safety.png",
+    "html": "design-refs/html/24-customer-onboarding-5-mailbox-safety.html",
+    "feeds": "pages/onboarding/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "532a4c68db3c47bd8faced1b32c122a7",
+    "title": "Today — Job Search",
+    "png": "design-refs/30-today-job-search.png",
+    "html": "design-refs/html/30-today-job-search.html",
+    "feeds": "pages/Today.tsx"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "fc0cd892e2b4491fb3da21588411caa0",
+    "title": "Today — Customer Search",
+    "png": "design-refs/31-today-customer-search.png",
+    "html": "design-refs/html/31-today-customer-search.html",
+    "feeds": "pages/Today.tsx"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "91c63feafda24a4d8352c87830c2f4d1",
+    "title": "Today — Job Search (mobile)",
+    "png": "design-refs/32-today-job-search-mobile.png",
+    "html": "design-refs/html/32-today-job-search-mobile.html",
+    "feeds": "pages/Today.tsx"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "48ca9c5d83cd4b81bb21e40c408d05ac",
+    "title": "Review — Job Search (intro notes)",
+    "png": "design-refs/40-review-job-search.png",
+    "html": "design-refs/html/40-review-job-search.html",
+    "feeds": "pages/Review.tsx, pages/review/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "516e05406cd44ab397af06117d666163",
+    "title": "Review — Customer Search (outreach drafts)",
+    "png": "design-refs/41-review-customer-search.png",
+    "html": "design-refs/html/41-review-customer-search.html",
+    "feeds": "pages/Review.tsx, pages/review/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "4ef8a13f998e4ae6bc9139095d935da8",
+    "title": "Review — Customer Search (mobile)",
+    "png": "design-refs/42-review-customer-search-mobile.png",
+    "html": "design-refs/html/42-review-customer-search-mobile.html",
+    "feeds": "pages/Review.tsx, pages/review/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "7fd2c613838b4186bf920cf339e3a54d",
+    "title": "Accounts — filters, zero results & undo",
+    "png": "design-refs/50-accounts-list-filters-zero-results-undo.png",
+    "html": "design-refs/html/50-accounts-list-filters-zero-results-undo.html",
+    "feeds": "pages/Records.tsx, pages/records/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "902018e55dc147b298ec637e3eed5159",
+    "title": "Company detail — Job Search (evidence & pipeline)",
+    "png": "design-refs/51-company-detail-job-search.png",
+    "html": "design-refs/html/51-company-detail-job-search.html",
+    "feeds": "pages/Record.tsx"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "598bbe70321144809102cad2601e7ed9",
+    "title": "Settings — grouped (workspace, team, billing, developer, account)",
+    "png": "design-refs/60-settings-mailboxes.png",
+    "html": "design-refs/html/60-settings-mailboxes.html",
+    "feeds": "pages/Settings.tsx, pages/settings/*"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "78fa80ae0d8f484ba7ff8a14677bca48",
+    "title": "Do not contact & privacy — Customer Search",
+    "png": "design-refs/61-do-not-contact.png",
+    "html": "design-refs/html/61-do-not-contact.html",
+    "feeds": "pages/Compliance.tsx"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "2d22d9926b594b82a4d6dc9d9a185841",
+    "title": "Account detail (Customer Search)",
+    "png": "design-refs/62-account-detail-cs.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07; the better of two copies (evidence, source and age on every criterion); the other is 62b"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "b19359ebeeff4527bcb18c0d91c174f6",
+    "title": "Account detail (Customer Search), second copy",
+    "png": "design-refs/62b-account-detail-cs.png",
+    "html": null,
+    "feeds": null,
+    "superseded": true,
+    "superseded_by": "2d22d9926b594b82a4d6dc9d9a185841",
+    "note": "saved 2026-12-07; weaker copy (less evidence per criterion); use 62"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "0cfc7a5d94384ac6aa4230e0ed084407",
+    "title": "Companies list (Job Search)",
+    "png": "design-refs/63-companies-js-list.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "a25fd36d57fb42968425032b93ad7d1f",
+    "title": "Searches",
+    "png": "design-refs/64-searches.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "72660244b38a4ff296492ccd0cb7506f",
+    "title": "Needs you (Job Search)",
+    "png": "design-refs/66-needs-you-js.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "bda5b29983cb4e25ba7d2f94396d3962",
+    "title": "Needs you (Customer Search)",
+    "png": "design-refs/65-needs-you-cs.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "6dcfd96388124fda974fbe4413a242e7",
+    "title": "Target profile",
+    "png": "design-refs/67-target-profile-js.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "b3d05fca81604310978198646ec9cb95",
+    "title": "Reports",
+    "png": "design-refs/68-reports-cs-v1.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07; superseded by part 2 85 Reports (CS), design-refs/part2/85-reports-cs.png",
+    "superseded": true,
+    "superseded_by": "8dde22a7bb164e97b52861b37c86b463"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "1b3d8331858f40f1951aeb5bee765168",
+    "title": "First-day Today (Job Search)",
+    "png": "design-refs/69-today-first-day-js.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "ce2a54b77c3f473d8b1849730bfaa3d1",
+    "title": "First-day Today (Customer Search)",
+    "png": "design-refs/6a-today-first-day-cs.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "897942d2db654b11977d55b60c741e6f",
+    "title": "States board",
+    "png": "design-refs/6b-states-board.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "9d78e3103c574336aabb3016fc84f545",
+    "title": "Admin overview",
+    "png": "design-refs/6c-admin-overview.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "0e86b6a094c440a1a6acece30dbab8dc",
+    "title": "Chat apps",
+    "png": "design-refs/6d-chat-apps.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "78c96d0a32e943f2b82c2464f1354615",
+    "title": "Review mobile (Job Search)",
+    "png": "design-refs/6e-review-js-mobile.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07"
+  },
+  {
+    "tag": "web4",
+    "part": 1,
+    "stitch_project": "15443564456104898467",
+    "screen_id": "757678dbcc504991aad2251658224e40",
+    "title": "Plan & credits",
+    "png": "design-refs/6f-plan-credits-cs-v1.png",
+    "html": null,
+    "feeds": null,
+    "note": "saved 2026-12-07; superseded by part 2 99 Plan & credits (CS), design-refs/part2/99-plan-credits-cs.png",
+    "superseded": true,
+    "superseded_by": "0494e3a661574a3d93f0d105a7664f1c"
+  }
+]

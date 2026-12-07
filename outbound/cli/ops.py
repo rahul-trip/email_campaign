@@ -327,6 +327,8 @@ def register(app: typer.Typer) -> None:
         for provider, cost in report.by_provider.items():
             calls = report.calls_by_provider[provider]
             typer.echo(f"{provider:<18}{_credits(cost):>12}  {calls} call(s)")
+        if report.lead_charges:
+            typer.echo(f"{'per lead':<18}{_credits(report.lead_charges):>12}")
         typer.echo(f"total {_credits(report.total)} over {days} day(s)")
         if report.per_prospect is not None:
             typer.echo(f"per prospect {_credits(report.per_prospect)} across {report.prospects}")

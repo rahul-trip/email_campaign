@@ -8,6 +8,7 @@ a row the server can revoke; the browser holds only a random token in an HTTP-on
 
 from __future__ import annotations
 
+import contextlib
 import secrets
 import threading
 import time
@@ -62,6 +63,7 @@ log = get_logger(__name__)
 INVITE_TTL = timedelta(days=7)
 RESET_TTL = timedelta(minutes=30)
 REMOVAL_TTL = timedelta(days=1)
+SIGN_IN_TTL = timedelta(minutes=15)
 USER_IDLE, USER_ABSOLUTE = timedelta(hours=24), timedelta(days=14)
 STAFF_IDLE, STAFF_ABSOLUTE = timedelta(hours=8), timedelta(days=3)
 SEEN_EVERY = timedelta(minutes=5)  # how often last_seen_at is written
@@ -177,6 +179,41 @@ class AccountThrottle:
             self._failures.pop(key, None)
 
 
+@dataclass
+class LinkRequestLimit:
+    """How often an emailed link may be asked for: at most ``per_address`` for one address and
+    ``per_client`` from one client in ``window`` seconds. Counted the same whether or not the
+    address has an account. Kept in memory, like the sign-in throttles."""
+
+    per_address: int = 3
+    per_client: int = 10
+    window: float = 900.0
+    _asked: dict[str, deque[float]] = field(default_factory=dict)
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def allow(self, address: str, client: str | None, now: float | None = None) -> bool:
+        """Whether to send, counting it if so. A refused request is not counted, so asking
+        again and again does not push the wait out."""
+        moment = time.monotonic() if now is None else now
+        limits = [(f"address:{address}", self.per_address)]
+        if client:
+            limits.append((f"client:{client}", self.per_client))
+        with self._lock:
+            if len(self._asked) > 10_000:  # forget what is old, so it cannot grow for ever
+                self._asked = {
+                    k: v for k, v in self._asked.items() if v and moment - v[-1] <= self.window
+                }
+            for key, most in limits:
+                asked = self._asked.setdefault(key, deque())
+                while asked and moment - asked[0] > self.window:
+                    asked.popleft()
+                if len(asked) >= most:
+                    return False
+            for key, _ in limits:
+                self._asked[key].append(moment)
+        return True
+
+
 class IdentityService:
     def __init__(
         self,
@@ -200,6 +237,8 @@ class IdentityService:
         self._base_url = base_url.rstrip("/")
         self._terms_version = terms_version
         self._throttle = throttle or AccountThrottle()
+        self._reset_limit = LinkRequestLimit()
+        self._sign_in_limit = LinkRequestLimit()
 
     # ------------------------------------------------------------------ sessions
 
@@ -390,6 +429,7 @@ class IdentityService:
             ids.users.set_password(current.user.id, hash_password(new))
             ids.sessions.revoke_for_user(current.user.id, keep=current.session_id)
             ids.api_tokens.revoke_for_user(current.user.id)  # chat apps must connect again
+            ids.tokens.revoke_open(AuthTokenPurpose.SIGN_IN, current.user.email)
             ids.audit.record("password_changed", actor_user_id=current.user.id)
             ids.commit()
         self._send(
@@ -398,8 +438,12 @@ class IdentityService:
             name=current.user.name,
         )
 
-    def forgot(self, email: str) -> None:
-        """Email a reset link if the account exists. The caller always says the same thing."""
+    def forgot(self, email: str, *, client: str | None = None) -> None:
+        """Email a reset link if the account exists. The caller always says the same thing,
+        also when the request is over the limit and nothing is sent."""
+        if not self._reset_limit.allow(normalise_email(email), client):
+            log.warning("reset_link_limited", client_ip=client)
+            return
         with self._identity() as ids:
             user = ids.users.by_email(email)
             if user is None or user.status is not UserStatus.ACTIVE:
@@ -414,6 +458,50 @@ class IdentityService:
             templates.password_reset(user.email, link, RESET_TTL, utcnow() + RESET_TTL),
             name=user.name,
         )
+
+    # ------------------------------------------------------------------ sign-in by emailed link
+
+    def request_sign_in_link(self, email: str, *, client: str | None = None) -> None:
+        """Email a single-use sign-in link to an active account that is not platform staff's.
+        Anyone else gets nothing, and the caller says the same thing every time. A newer link
+        retires the earlier ones."""
+        if not self._sign_in_limit.allow(normalise_email(email), client):
+            log.warning("sign_in_link_limited", client_ip=client)
+            return
+        with self._identity() as ids:
+            user = ids.users.by_email(email)
+            if user is None or not _may_use_a_link(user):
+                return
+            token, token_hash = new_token()
+            expires = utcnow() + SIGN_IN_TTL
+            ids.tokens.revoke_open(AuthTokenPurpose.SIGN_IN, user.email)
+            ids.tokens.create(AuthTokenPurpose.SIGN_IN, user.email, token_hash, expires)
+            ids.commit()
+        link = f"{self._base_url}/sign-in-link?token={token}"
+        # A failure is logged by ``_send``; passing it on would say the account exists.
+        with contextlib.suppress(IdentityError):
+            self._send(
+                user.email,
+                templates.sign_in_link(user.email, link, SIGN_IN_TTL, expires),
+                name=user.name,
+            )
+
+    def sign_in_with_link(
+        self, token: str, *, ip: str | None = None, user_agent: str | None = None
+    ) -> SignedIn:
+        """Sign in with an emailed link, once. The account is checked again now: it may have
+        been disabled, or made platform staff's, since the link was sent."""
+        gone = IdentityError(400, "link_invalid", "This link has expired or was already used.")
+        with self._identity() as ids:
+            found = self._usable(ids, token, AuthTokenPurpose.SIGN_IN)
+            user = ids.users.by_email(found.email)
+            if user is None or not _may_use_a_link(user) or not ids.tokens.claim(found.id):
+                raise gone
+            ids.audit.record("signed_in_by_link", actor_user_id=user.id)
+            ids.commit()
+        signed = self._open_session(user, ip=ip, user_agent=user_agent)
+        log.info("login_succeeded", user_id=user.id, method="email_link")
+        return signed
 
     def request_data_removal(self, email: str) -> None:
         """A person asks to be removed from the lead directory. A link is sent to the address
@@ -456,6 +544,7 @@ class IdentityService:
             ids.tokens.use(found.id)
             ids.sessions.revoke_for_user(user.id)
             ids.api_tokens.revoke_for_user(user.id)
+            ids.tokens.revoke_open(AuthTokenPurpose.SIGN_IN, user.email)
             ids.audit.record("password_reset", actor_user_id=user.id)
             ids.commit()
         return self._open_session(user)
@@ -1175,6 +1264,11 @@ class IdentityService:
             raise IdentityError(
                 502, "email_failed", "The email could not be sent. Try again."
             ) from None
+
+
+def _may_use_a_link(user: User) -> bool:
+    """Platform staff sign in with their password only: their accounts reach every workspace."""
+    return user.status is UserStatus.ACTIVE and user.platform_role is None
 
 
 def _require_name(name: str, kind: WorkspaceKind) -> None:

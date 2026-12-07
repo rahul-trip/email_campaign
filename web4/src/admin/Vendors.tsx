@@ -1,0 +1,308 @@
+/**
+ * Vendors and keys. Closed by default: one line per group of vendors, opened one at a time, so the
+ * page does not start with a hundred controls. AI models live on their own page. A saved key is
+ * never shown again: it can be replaced, tested or removed.
+ */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
+import { useId, useState } from "react";
+import { client, ok, type Schemas } from "../api/client";
+import { cx } from "../lib/cx";
+import { credits, usd, wholeCredits } from "../lib/format";
+import { Button, PageHeader } from "../ui/core";
+import { Field, Input, Textarea } from "../ui/form";
+import { Notice } from "../ui/Notice";
+import { ConfirmDialog } from "../ui/overlay";
+import { Dialog, Gate, Pill, Problem, Section, Table, Td, Th, When, lines } from "./kit";
+
+type Vendor = Schemas["VendorOut"];
+type Slot = { vendor: Vendor; slot: number };
+const SHOWN_KEYS = 5;
+const path = (vendor: string) => ({ params: { path: { vendor } } });
+const inSlot = (vendor: string, slot: number) => ({ params: { path: { vendor }, query: { slot } } });
+
+/** One word for a vendor's state. "Needs check" when it is refused, paused or out of credit. */
+function stateOf(v: Vendor): { tone: "good" | "attention" | "error" | "muted"; word: string } {
+  if (v.paused_for_credit) return { tone: "error", word: "Out of credit" };
+  if (v.paused) return { tone: "error", word: "Paused" };
+  if (v.source === "none") return { tone: "muted", word: "Off" };
+  if (v.key_refusals >= 3) return { tone: "attention", word: "Needs check: key refused" };
+  return { tone: "good", word: "Live" };
+}
+
+export function VendorsPage() {
+  const queryClient = useQueryClient();
+  const vendors = useQuery({ queryKey: ["admin", "vendors"], queryFn: () => ok(client.GET("/api/admin/vendors")) });
+  const [replacing, setReplacing] = useState<Slot | null>(null);
+  const [adding, setAdding] = useState<Vendor | null>(null);
+  const [capping, setCapping] = useState<Vendor | null>(null);
+  const [removing, setRemoving] = useState<Slot | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
+  const [tested, setTested] = useState<Record<string, { ok: boolean | null; message: string }>>({});
+  const refresh = (data: unknown) => queryClient.setQueryData(["admin", "vendors"], data);
+  const test = useMutation({
+    mutationFn: async ({ vendor, slot }: Slot) => ({ id: `${vendor.code}:${slot}`, result: await ok(client.POST("/api/admin/vendors/{vendor}/test", inSlot(vendor.code, slot))) }),
+    onSuccess: ({ id, result }) => setTested((all) => ({ ...all, [id]: result })),
+  });
+  const rollback = useMutation({ mutationFn: ({ vendor, slot }: Slot) => ok(client.POST("/api/admin/vendors/{vendor}/rollback", inSlot(vendor.code, slot))), onSuccess: refresh });
+  const remove = useMutation({
+    mutationFn: ({ vendor, slot }: Slot) => ok(client.DELETE("/api/admin/vendors/{vendor}/key", inSlot(vendor.code, slot))),
+    onSuccess: (data) => {
+      setRemoving(null);
+      refresh(data);
+    },
+  });
+  const pause = useMutation({ mutationFn: (v: Vendor) => ok(client.PUT("/api/admin/vendors/{vendor}/paused", { ...path(v.code), body: { paused: !v.paused } })), onSuccess: refresh });
+  const actions = { setReplacing, setAdding, setCapping, setRemoving, test, rollback, pause, tested };
+  return (
+    <>
+      <PageHeader title="Vendors and keys" subtitle="The third-party services the platform pays for. A vendor can have many keys: each call uses one at random and skips a key that is refused or out of credit. A new key reaches the worker on its next run; no restart. AI models are set up on their own page." />
+      {added && <Notice tone="good" title={added} className="mb-3" />}
+      <Problem error={rollback.error ?? pause.error ?? test.error} className="mb-3" />
+      <Gate query={vendors} rows={5}>
+        {(data) => {
+          const groups = new Map<string, Vendor[]>();
+          for (const v of data.vendors) groups.set(v.role, [...(groups.get(v.role) ?? []), v]);
+          const check = data.vendors.filter((v) => stateOf(v).tone === "attention" || stateOf(v).tone === "error").length;
+          return (
+            <div className="space-y-3">
+              <p className="text-body text-muted">
+                {data.vendors.length} vendors in {groups.size} groups · {check === 0 ? "none needs a check" : `${check} need a check`}
+              </p>
+              {[...groups].map(([role, list]) => (
+                <Group key={role} role={role} vendors={list} {...actions} />
+              ))}
+              <FreeServices services={data.free_services ?? []} />
+            </div>
+          );
+        }}
+      </Gate>
+      {adding && (
+        <AddKeys
+          vendor={adding}
+          onClose={() => setAdding(null)}
+          onDone={(data) => {
+            refresh(data);
+            setAdded(`${adding.name}: ${data.added} ${data.added === 1 ? "key" : "keys"} added${data.already_there ? `; ${data.already_there} ${data.already_there === 1 ? "was" : "were"} already there` : ""}.`);
+            setAdding(null);
+          }}
+        />
+      )}
+      {replacing && <ReplaceKey target={replacing} onClose={() => setReplacing(null)} onDone={(data) => { refresh(data); setReplacing(null); }} />}
+      {capping && <CapDialog vendor={capping} onClose={() => setCapping(null)} onDone={(data) => { refresh(data); setCapping(null); }} />}
+      <ConfirmDialog open={Boolean(removing)} title={`Remove ${removing?.vendor.name ?? ""} key ${removing?.slot ?? ""}?`} confirmLabel="Remove the key" danger busy={remove.isPending} onCancel={() => setRemoving(null)} onConfirm={() => removing && remove.mutate(removing)}>
+        The platform stops using this key now. It can be rolled back for 30 days.
+        <Problem error={remove.error} className="mt-2" />
+      </ConfirmDialog>
+    </>
+  );
+}
+
+type Actions = {
+  setReplacing: (s: Slot) => void;
+  setAdding: (v: Vendor) => void;
+  setCapping: (v: Vendor) => void;
+  setRemoving: (s: Slot) => void;
+  test: { mutate: (s: Slot) => void; isPending: boolean; variables?: Slot };
+  rollback: { mutate: (s: Slot) => void };
+  pause: { mutate: (v: Vendor) => void };
+  tested: Record<string, { ok: boolean | null; message: string }>;
+};
+
+/** A group of vendors that do the same job: one line when closed, the vendors when open. */
+function Group({ role, vendors, ...actions }: { role: string; vendors: Vendor[] } & Actions) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const bad = vendors.filter((v) => ["attention", "error"].includes(stateOf(v).tone)).length;
+  return (
+    <section className="card">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex min-h-12 w-full items-center gap-3 rounded-card px-5 py-3 text-left hover:bg-surface-2">
+        <ChevronDown className={cx("size-4 shrink-0 transition-transform duration-150", !open && "-rotate-90")} aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-heading font-semibold text-ink">{role}</span>
+          <span className="block text-small text-muted">{vendors.map((v) => v.name).join(", ")}</span>
+        </span>
+        {bad > 0 ? <Pill tone="attention">{bad} need a check</Pill> : <Pill tone="good">OK</Pill>}
+      </button>
+      {open && (
+        <div id={id} className="space-y-4 border-t border-line p-5">
+          {vendors.map((v) => (
+            <VendorBlock key={v.code} v={v} {...actions} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function VendorBlock({ v, setReplacing, setAdding, setCapping, setRemoving, test, rollback, pause, tested }: { v: Vendor } & Actions) {
+  const [all, setAll] = useState(false);
+  const state = stateOf(v);
+  const busy = (slot: number) => test.isPending && test.variables?.vendor.code === v.code && test.variables.slot === slot;
+  const result = (slot: number) => {
+    const r = tested[`${v.code}:${slot}`];
+    return r ? <div role="status" className={cx("mt-1 text-small", r.ok === false ? "text-error" : r.ok ? "text-good" : "text-muted")}>{r.message}</div> : null;
+  };
+  return (
+    <div className="rounded-xl border border-line p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-body font-semibold text-ink">{v.name}</h3>
+          <Pill tone={state.tone}>{state.word}</Pill>
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button variant="secondary" size="sm" onClick={() => setAdding(v)}>{v.keys.length ? "Add keys" : "Add key"}</Button>
+          {v.source !== "none" && <Button variant="tertiary" size="sm" onClick={() => pause.mutate(v)}>{v.paused ? "Resume" : "Pause"}</Button>}
+        </div>
+      </div>
+      <div className="tnum mt-1 text-small text-muted">
+        {credits(v.credits_milli)} this month{v.cap_credits != null ? ` of a cap of ${wholeCredits(v.cap_credits)}` : ""} · {usd(v.cost_micro_usd)} billed (staff only)
+        {v.balance != null && <span className={v.balance <= 0 ? "font-semibold text-error" : undefined}> · {v.balance.toLocaleString()} {v.balance_unit} left{v.balance_note ? `, ${v.balance_note}` : ""}</span>}
+        {" · "}
+        <button type="button" onClick={() => setCapping(v)} className="min-h-6 font-semibold text-primary hover:underline">{v.cap_credits != null ? "Change cap" : "Set cap"}</button>
+      </div>
+      {v.key_refusals > 0 && <div className="mt-1 text-small text-error">Refused {v.key_refusals} times in the last day.</div>}
+      {v.paused_for_credit && <div className="mt-1 text-small text-muted">Paused by itself; resumes when it has credit.</div>}
+      {v.keys.length === 0 ? (
+        <div className="mt-3 text-small text-muted">
+          <span className="font-mono">{v.key}</span>
+          {v.source === "environment" && " · from the environment"}
+          {v.source === "environment" && v.can_test && (
+            <Button variant="tertiary" size="sm" busy={busy(1)} onClick={() => test.mutate({ vendor: v, slot: 1 })}>Test</Button>
+          )}
+          {result(1)}
+        </div>
+      ) : (
+        <ul className="mt-3 divide-y divide-line">
+          {(all ? v.keys : v.keys.slice(0, SHOWN_KEYS)).map((k) => (
+            <li key={k.slot} className="py-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-mono text-small">{k.key}</span>
+                <span className="text-small text-muted">key {k.slot} · <When iso={k.set_at} /></span>
+                {k.balance && <span className={cx("text-small", k.state === "ok" ? "text-muted" : "font-semibold text-error")}>{k.balance}</span>}
+                <span className="ml-auto flex flex-wrap items-center gap-0.5">
+                  <Button variant="tertiary" size="sm" onClick={() => setReplacing({ vendor: v, slot: k.slot })}>Replace</Button>
+                  {v.can_test && <Button variant="tertiary" size="sm" busy={busy(k.slot)} onClick={() => test.mutate({ vendor: v, slot: k.slot })} title="Makes one small real call to check the key works">Test</Button>}
+                  {k.can_roll_back && <Button variant="tertiary" size="sm" onClick={() => rollback.mutate({ vendor: v, slot: k.slot })}>Roll back</Button>}
+                  <Button variant="tertiary" size="sm" onClick={() => setRemoving({ vendor: v, slot: k.slot })}><span className="text-error">Remove</span></Button>
+                </span>
+              </div>
+              {result(k.slot)}
+            </li>
+          ))}
+          {v.keys.length > SHOWN_KEYS && (
+            <li className="py-2">
+              <button type="button" onClick={() => setAll(!all)} className="min-h-6 text-small font-semibold text-primary hover:underline">{all ? "Show fewer" : `Show all ${v.keys.length} keys`}</button>
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const FREE_NAMES: Record<string, string> = {
+  github: "GitHub (job seekers' accounts)",
+  job_boards: "Job boards (open roles)",
+  yc_directory: "Y Combinator directory",
+  techeu: "Tech.eu",
+  hn_hiring: "HN Who is hiring",
+  hiring_boards: "Company job boards",
+  directory: "Our lead directory",
+};
+
+function FreeServices({ services }: { services: Schemas["FreeServiceOut"][] }) {
+  return (
+    <Section fold title="Free services" subtitle="They cost nothing and have no key. The last 24 hours, all customers.">
+      <Table>
+        <thead>
+          <tr>
+            <Th>Service</Th>
+            <Th className="text-right">Calls</Th>
+            <Th className="text-right">Errors</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {services.map((s) => (
+            <tr key={s.name}>
+              <Td className="font-medium">{FREE_NAMES[s.name] ?? s.name}</Td>
+              <Td className="tnum text-right">{s.calls_24h}</Td>
+              <Td className={cx("tnum text-right", s.errors_24h ? "font-semibold text-error" : "text-muted")}>{s.errors_24h}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </Section>
+  );
+}
+
+function AddKeys({ vendor, onClose, onDone }: { vendor: Vendor; onClose: () => void; onDone: (data: Schemas["KeysAddedOut"]) => void }) {
+  const [text, setText] = useState("");
+  const keys = lines(text);
+  const save = useMutation({ mutationFn: () => ok(client.POST("/api/admin/vendors/{vendor}/keys", { ...path(vendor.code), body: { keys } })), onSuccess: onDone });
+  return (
+    <Dialog
+      title={`Add ${vendor.name} keys`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" busy={save.isPending} disabled={keys.length === 0} onClick={() => save.mutate()}>{keys.length > 1 ? `Add ${keys.length} keys` : "Add key"}</Button>
+        </>
+      }
+    >
+      <Field label="Keys, one per line" hint="Each key gets its own slot, stored encrypted and never shown again. A key the vendor already has is skipped.">
+        {(p) => <Textarea {...p} rows={6} autoComplete="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} className="font-mono" />}
+      </Field>
+      <Problem error={save.error} />
+    </Dialog>
+  );
+}
+
+function ReplaceKey({ target, onClose, onDone }: { target: Slot; onClose: () => void; onDone: (data: unknown) => void }) {
+  const { vendor, slot } = target;
+  const [key, setKey] = useState("");
+  const save = useMutation({ mutationFn: () => ok(client.PUT("/api/admin/vendors/{vendor}/key", { ...inSlot(vendor.code, slot), body: { key } })), onSuccess: onDone });
+  return (
+    <Dialog
+      title={`Replace ${vendor.name} key ${slot}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" busy={save.isPending} disabled={key.trim().length < 8} onClick={() => save.mutate()}>Save key</Button>
+        </>
+      }
+    >
+      <Field label="New key" hint="Stored encrypted and never shown again. The previous key is kept for 30 days so you can roll back.">
+        {(p) => <Input {...p} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />}
+      </Field>
+      <Problem error={save.error} />
+    </Dialog>
+  );
+}
+
+function CapDialog({ vendor, onClose, onDone }: { vendor: Vendor; onClose: () => void; onDone: (data: unknown) => void }) {
+  const [cap, setCap] = useState(vendor.cap_credits == null ? "" : String(vendor.cap_credits));
+  const save = useMutation({
+    mutationFn: () => ok(client.PUT("/api/admin/vendors/{vendor}/cap", { ...path(vendor.code), body: { cap_credits: cap.trim() === "" ? null : Math.max(0, Math.round(Number(cap))) } })),
+    onSuccess: onDone,
+  });
+  return (
+    <Dialog
+      title={`Monthly cap for ${vendor.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>Save</Button>
+        </>
+      }
+    >
+      <Field label="Cap in AI credits" hint="When this month's calls to it reach the cap, across every customer, the vendor is paused and staff are emailed. Empty: no cap.">
+        {(p) => <Input {...p} type="number" min={0} step="100" value={cap} onChange={(e) => setCap(e.target.value)} className="w-40" />}
+      </Field>
+      <Problem error={save.error} />
+    </Dialog>
+  );
+}

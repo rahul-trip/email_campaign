@@ -1,0 +1,68 @@
+/**
+ * One workspace, one mode. Shared components never write a domain noun: they ask this dictionary.
+ * A workspace's kind is fixed when it is made (`seller` or `job_seeker`), so the mode is too, and
+ * job targets and B2B prospects never share a queue.
+ */
+import type { Schemas } from "../api/client";
+
+export type Mode = "job" | "customer";
+type Kind = Schemas["WorkspaceKind"];
+
+export const modeOf = (kind?: Kind | null): Mode => (kind === "job_seeker" ? "job" : "customer");
+
+export type Words = {
+  /** The badge in the top bar. */
+  name: string;
+  /** What the person writes down about who to look for. */
+  criteria: string;
+  record: string;
+  records: string;
+  contact: string;
+  score: string;
+  message: string;
+  messages: string;
+  /** The four fixed facts every card shows, in order. */
+  slots: readonly [string, string, string, string];
+  /** What a person still has to do, in the sidebar. */
+  toApprove: string;
+  needsYou: string;
+  searches: string;
+};
+
+export const DICTIONARY: Record<Mode, Words> = {
+  job: {
+    name: "Job Search",
+    criteria: "Target profile",
+    record: "Company",
+    records: "Companies",
+    contact: "Hiring manager",
+    score: "Fit score",
+    message: "Intro note",
+    messages: "Intro notes",
+    slots: ["Role focus", "Remote / timezone", "Salary / stage", "Hiring signal"],
+    toApprove: "To approve",
+    needsYou: "Needs you",
+    searches: "Searches",
+  },
+  customer: {
+    name: "Customer Search",
+    criteria: "ICP brief",
+    record: "Account",
+    records: "Accounts",
+    contact: "Decision-maker",
+    score: "Qualification score",
+    message: "Outreach draft",
+    messages: "Outreach drafts",
+    slots: ["Size / stage", "Buying signal", "Email", "ICP fit"],
+    toApprove: "To approve",
+    needsYou: "Needs you",
+    searches: "Searches",
+  },
+};
+
+/** "1 draft", "3 drafts". */
+export const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** The word with its article: "an account", "a company", "an intro note". */
+export const a = (word: string): string => `${/^[aeio]/i.test(word) ? "an" : "a"} ${word}`;
+export const A = (word: string): string => `${/^[aeio]/i.test(word) ? "An" : "A"} ${word}`;

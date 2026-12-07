@@ -49,6 +49,7 @@ from outbound.domain.enums import (
     WorkspaceKind,
     WorkspaceStatus,
 )
+from outbound.domain.outcomes import Bucket
 
 
 @dataclass(frozen=True)
@@ -100,9 +101,23 @@ class Company:
     manual_fields: tuple[str, ...] = field(default=())
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    # Set aside by a person: out of the lists and counts, and not worked on. Not a status.
+    archived_at: datetime | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "manual_fields", tuple(self.manual_fields))
+
+
+@dataclass(frozen=True)
+class FilterCounts:
+    """How many leads match the chosen filters, and how many would with one filter set."""
+
+    total: int
+    hot: int
+    min_fit_70: int
+    source_discovery: int
+    matching_roles: int
+    buckets: dict[Bucket, int]
 
 
 @dataclass(frozen=True)

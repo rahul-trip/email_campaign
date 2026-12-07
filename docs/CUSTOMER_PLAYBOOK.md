@@ -11,7 +11,7 @@ shows, as counts only: setup steps done (x of y), the first run (when, and how i
 companies found, leads, emails waiting in Emails ready, emails approved, when they were last
 active and the AI credits they have left. **Suggested next message** picks the message for the
 day (you can pick another); **Copy message** fills in the names and counts and copies it. Read it
-before you send it. The wording lives in `web3/src/admin/whatsapp.ts`; this page mirrors it.
+before you send it. The wording lives in `web4/src/admin/whatsapp.ts`; this page mirrors it.
 
 Which message the card suggests: **Day 0** on the day the workspace was made, **Day 1** on days
 1 and 2, **Day 3** on days 3 and 4, and **Day 5** from the fifth day on. If they replied earlier,

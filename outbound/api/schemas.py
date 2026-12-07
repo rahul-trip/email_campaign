@@ -96,6 +96,14 @@ class ForgotIn(In):
     email: str = Field(max_length=320)
 
 
+class SignInLinkIn(In):
+    email: str = Field(max_length=320)
+
+
+class SignInLinkUseIn(In):
+    token: str = Field(max_length=200)
+
+
 class ResetIn(In):
     token: str = Field(max_length=200)
     password: str = Field(max_length=256)
@@ -292,6 +300,8 @@ class CompanyOut(Out):
     # A job seeker's open roles that match what they look for (0: read, none match). Left out
     # when the roles were never read, so a seller's answers are what they were.
     matching_roles: int | None = Field(default=None, exclude_if=lambda v: v is None)
+    # When a person archived the lead. Left out while it is not archived, likewise.
+    archived_at: datetime | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @field_validator("last_error")
     @classmethod
@@ -576,7 +586,10 @@ class JourneyOut(Out):
     next_step: str
     origin: OriginOut
     stages: list[StageOut]
+    # Everything the lead used: its lead charges plus the credits of calls made before them.
     total_credits_milli: int
+    # Of the total, the lead's flat price (ADR 0045); a stage's credits_milli counts its calls.
+    lead_charges_milli: int = 0
 
 
 class CompanyPatch(In):
@@ -1242,16 +1255,21 @@ class FunnelOut(Out):
 class CostOut(Out):
     """AI credits used, in thousandths."""
 
+    # Everything used in the period, as Settings → Plan counts "used": lead charges plus the
+    # per-call credits of calls made before per-lead pricing (ADR 0045).
     total: int
     per_prospect: int | None
     prospects: int
-    by_provider: dict[str, int]
+    by_provider: dict[str, int]  # per-call credits only: calls since ADR 0045 carry none
     calls_by_provider: dict[str, int]
     outcomes: dict[str, int]
     paid_calls: int
     # Of the total, what no run made: LinkedIn writing, finding people, brief drafting and
     # rewrites. A run's own credits plus this equal the total.
     outside_runs: int = 0
+    # Of the total, the flat price of leads researched (4) or reached (10), charged per lead
+    # rather than per call, so no provider carries it. by_provider plus this equal the total.
+    lead_charges: int = 0
 
 
 # ------------------------------------------------------------------ settings
@@ -2299,6 +2317,39 @@ class RetryManyIn(In):
     company_ids: list[str] = Field(min_length=1, max_length=200)
 
 
+class ArchiveManyIn(In):
+    company_ids: list[str] = Field(min_length=1, max_length=200)
+
+
+class ArchiveManyOut(Out):
+    changed: int  # leads archived (or restored) by this request
+    skipped: int  # not in this workspace, or already that way
+
+
+class FilterCountsOut(Out):
+    total: int  # what GET /api/companies gives for the same parameters
+    # Each: the total with that one parameter set so, and the others as given.
+    hot: int  # hot=true
+    min_fit_70: int  # min_fit=70
+    source_discovery: int  # source=discovery
+    matching_roles: int  # matching_roles=true
+    buckets: dict[Bucket, int]  # bucket=<each>
+
+
+class RuleOutIn(In):
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class RuleOutUndoIn(In):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+class RuleOutOut(Out):
+    campaign_id: str
+    rule_out: str  # as stored (or as removed)
+    disqualifiers: list[str]  # the brief's rule-outs now
+
+
 class RetryManyOut(Out):
     queued_run_id: str | None  # None: nothing was retried, so no run was queued
     retried: int
@@ -2431,7 +2482,7 @@ class LinkedInSentOut(Out):
     email_held: bool
 
 
-# --------------------------------------------------------------------------- web3 read models
+# ---------------------------------------------------------------- read models for the web app
 
 
 class DayOut(Out):
@@ -2440,7 +2491,7 @@ class DayOut(Out):
     approved: int
     reviewed: int
     sent: int
-    credits_milli: int  # AI credits used that day, in thousandths
+    credits_milli: int  # AI credits used that day (lead charges + old per-call), thousandths
     outside_runs_milli: int = 0  # of those, the part no run made
 
 

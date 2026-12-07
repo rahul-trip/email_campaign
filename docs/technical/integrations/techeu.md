@@ -43,7 +43,7 @@ Docs: <https://funding.tech.eu/api-docs>, <https://funding.tech.eu/api/v1/openap
 
 A company becomes `CompanyMention(name, domain=registrable_domain(website), description, tags=sectors, country, founded, stage=round stage, source="techeu", source_url=<its page on funding.tech.eu>, evidence="Tech.eu Funding Explorer: <stage> round of €<amount> on <date> from <investors>. <city, country>; <sectors>; founded <year>; round https://funding.tech.eu/deals/<id>")`.
 
-**Attribution:** the evidence line names the Explorer and links the round, and the run page shows each candidate's source page as a link (`web3/src/pages/RunDetail.tsx::CandidateRow`), which is what CC BY 4.0 asks.
+**Attribution:** the evidence line names the Explorer and links the round, and the run page shows each candidate's source page as a link (`web4/src/pages/finding/`), which is what CC BY 4.0 asks.
 
 ## Terms
 

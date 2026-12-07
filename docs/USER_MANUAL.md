@@ -72,7 +72,7 @@ uv run outbound worker     # does the work you start from the browser
   It asks for a password: at least 15 characters, and a few ordinary words make a good one. Add `--platform-role superadmin` to make yourself the platform's staff as well.
 - **Moving an install from before Phase 6b** (one shared password): `uv run python -m scripts.migrate_first_tenant --name "Your company" --email you@example.com` shows what it would do; add `--apply` to do it. It renames the `default` workspace and makes you its admin and the platform's superadmin.
 - The web app listens only on your own computer. Five wrong passwords in a minute from one computer, or ten in 15 minutes for one account, pause sign-in. A sign-in lasts until you have been away for 24 hours, and at most 14 days (8 hours and 3 days for platform staff).
-- **Forgot your password?** Ask for a reset link on the sign-in page. It works once, for 30 minutes, and signs you out everywhere else.
+- **Forgot your password?** Ask for a reset link on the sign-in page. It works once, for 30 minutes, and signs you out everywhere else. At most three links are sent to one address in 15 minutes: after that, wait before asking again.
 - The database is the local file `outbound.db` unless `.env` says `DATABASE_BACKEND=postgres`, which uses `POSTGRES_URL` (the Supabase database) instead. Change that one line to switch.
 - First time only: `uv run outbound db upgrade` and `uv run outbound seed` create the database, a default workspace, a default campaign and the country rules.
 - **On the server** the app and worker run all the time, at the address your team set up (always https). A deploy sets up the database itself and restarts both processes for a few seconds, so avoid deploying while a run is going. Logs, restarts and CLI commands on the server are in the [deployment guide](technical/operations/deployment.md), section 3; when something goes wrong there, see the [runbooks](technical/operations/runbooks/README.md).
@@ -122,10 +122,10 @@ about, with a short line on what it does for you; a little rocket moves along th
 
 It opens once per browser. To see it again, open your account menu and choose **Take the guided tour**.
 
-**For whoever changes the app:** the tour is data. Its steps (text, emoji, the element each points
-at) are in `web3/src/tour/steps.ts`; the player is `web3/src/tour/Tour.tsx`. Keep it short: one
-step per screen that matters. Give the element `data-tour="name"` and use that name as the step's
-`target`. `web3/e2e/tour.spec.ts` walks every step and fails if one points at something missing.
+**For whoever changes the app:** the tour is data. Its steps are in `web4/src/tour/steps.ts`; the
+player is `web4/src/tour/Tour.tsx`. Keep it short: one step per screen that matters. Give the element
+`data-tour="name"` and use that name in the step's `targets`. A step with none of its targets on
+screen is skipped, and no test walks the tour, so look at it after changing a menu.
 
 ---
 
@@ -358,7 +358,7 @@ Run states: *Queued* (waiting for the worker), *Running*, *Succeeded*, *Failed* 
 
 **Writing quality** (last 30 days): *First try*, the drafts the writer got right without a rewrite (counted only for drafts written since this was tracked), and *Needed your tick*, the drafts that reached Review flagged for you to check; when some were flagged, a link opens Emails ready. Job seekers see notes and Notes ready.
 
-Quality since the start (sent without an edit against the 80% target, flagged share, catch-all share), spend for the period you choose (7, 30 or 90 days, or a year: total, per prospect against your budget, and how many calls were answered from the cache), where leads are held, and cost per vendor: calls, spend and average cost per call, which is what the vendor bake-off decides on. **From a company found to a draft** follows the period you chose: the companies discovery named (and how many of them the model read), what screening decided, where the leads added in that time are now (waiting, disqualified at the fit check, failed at a step, held and why, or ready for review) and how often each vendor failed. The same table is `outbound report funnel --days 30`. **Where good leads come from** lists each place discovery looks (Y Combinator, Tech.eu, Companies House, Exa, lists and articles) with how many companies it named over the last 90 days, how many became leads and how many passed the fit check; discovery asks the best ones first.
+Quality since the start (sent without an edit against the 80% target, flagged share, catch-all share), spend for the period you choose (7, 30 or 90 days, or a year: total, per prospect against your budget, and how many calls were answered from the cache), where leads are held, and cost per vendor: calls, spend and average cost per call, which is what the vendor bake-off decides on. The AI credits a report shows for a period are counted the way Settings → Plan counts *Used*: each lead's flat price (10 for a lead reached, 4 for one researched but not reached), on the day it was charged, plus per-call credits from before per-lead pricing. A lead's price is not any one vendor's, so it is its own line (*per lead*) beside the per-vendor figures, which show only those earlier per-call credits. **From a company found to a draft** follows the period you chose: the companies discovery named (and how many of them the model read), what screening decided, where the leads added in that time are now (waiting, disqualified at the fit check, failed at a step, held and why, or ready for review) and how often each vendor failed. The same table is `outbound report funnel --days 30`. **Where good leads come from** lists each place discovery looks (Y Combinator, Tech.eu, Companies House, Exa, lists and articles) with how many companies it named over the last 90 days, how many became leads and how many passed the fit check; discovery asks the best ones first.
 
 ### 5.7a What the lead page shows from research
 
@@ -452,41 +452,33 @@ The chat app reads lead research, websites and drafts, which come from the web. 
 
 ---
 
-## 5a. The new app (web3, being tried out)
+## The dual-mode app (web4): what is in production now
 
-A redesigned app does everything the current one does, on the same data. It is switched on by
-whoever runs the service (`WEB_APP=web3`); the addresses are the same, so bookmarks keep working.
-What is different:
+Since 2026-12-07 the app you see is **web4**, a redesign for the two kinds of workspace:
+**Customer Search** and **Job Search**. Your data, accounts and bookmarks are unchanged. The
+sections of this manual that describe screens were written for the earlier app: the work is the
+same, but names and places differ as below.
 
-- **Today** replaces the Dashboard: how many drafts wait and how long the oldest has waited, what
-  you reviewed today (and your streak), when discovery next runs, the week's approved drafts,
-  leads and spend against last week, and folding sections for what needs you, the pipeline, the
-  active campaign with its fit scores, where good leads come from, and what happened.
-- **Every page section folds.** The first is open; the rest show a one-line summary.
-  *Expand all* and *Collapse all* sit above them, and your choice is remembered in this browser.
-- **⌘K (Ctrl+K)** opens a search box anywhere: type part of a company's name or website to open
-  it, or a page's name to go there.
-- **Review** shows the email as it will be drafted, with the action bar always in view and
-  *Ctrl+Enter* to approve. "Why this lead" lists each must-have, signal and rule-out with its
-  evidence.
-- **Leads** has saved views (Hot, Waiting review, On hold…), filters for fit, source and country,
-  sorting, and shows each lead's contact, address status and spend.
-- **A lead's Journey** is a tab on the lead's page, next to *Overview* and *Activity*.
-- **On a phone** the screens that are tables on a laptop change shape so nothing runs off the screen: Discovery runs are a list of cards (when, state, what it did, credits, *Open*), each country rule on Policies and privacy is a block with labelled fields, and Leads leaves out the extra *Journey* link (the company's name opens the lead). In the admin console on a phone, the Customers, Users and Vendors lists are blocks with each value under its column's name, the section bar has full-size buttons, and the banner is short.
-- **Discovery runs**: *Start a run now* opens a panel showing what will run, how many companies to
-  find (10, 25 or 50), which sources suit your brief and how often their leads passed recently.
-  While a run is going, a card at the top shows its six steps and how far it has got, what it has
-  found and the AI credits it has used so far, with *Cancel run*. Beside it, *While it runs* says
-  how many emails already wait in Emails ready, with a button to start reviewing them.
-- **Setting up** opens with a short welcome: pick what you want first (book meetings in a new
-  market, work through your own list, or both) and see an example of the finished draft you will
-  review, clearly marked as an example. Then come five steps with your progress at the top, and a
-  last page with what happens next.
-- **A new workspace** starts on a page that says the engine is ready and asks who to look for.
-  *Create your campaign* goes to the form; each starter campaign shows who it reaches, where, the
-  signal it looks for and who it rules out, and *Use this* fills the form from it.
-- **Notifications** (the bell): on a phone the list opens across the screen, under the header.
-- **Dark, light or system** theme, from your account menu. It follows your computer's light or dark setting until you choose; your choice is kept in this browser.
+- **The badge** under the workspace's name says which mode you are in. A job search calls things
+  Companies, Intro notes and Target profile; customer search calls them Accounts, Outreach drafts
+  and ICP brief.
+- **The menu:** Today, To approve (was Emails ready), Needs you (was Failed leads, plus holds),
+  Accounts or Companies (was Leads), Searches (was Discovery runs), ICP brief or Target profile
+  (was Campaigns), Settings, and Jobs in a job search. LinkedIn messages, What to do next and
+  Reports are reached with **⌘K** (Ctrl+K) or from Today.
+- **Sign in with an emailed link:** on the sign-in page choose *Email me a sign-in link*, then
+  press *Sign me in* on the page the link opens. A link works once, for 15 minutes. Platform staff
+  use their password. Reset and sign-in emails are limited to 3 an address in 15 minutes.
+- **Not a fit** on a draft or account can also add your reason to the rule-outs, with Undo.
+- **Archive** an account from the list or its page; the engine stops working on it. *Archived*
+  shows them and *Restore* brings one back. A draft already in your mailbox stays there.
+- **Guided tour:** it opens once per browser after setup: six steps, one for each place in the
+  menu. *Next* (or →, Enter) goes on, *Back* (or ←) goes back, *Skip tour* or Escape closes it.
+  To see it again press ⌘K and choose *Take the tour*, or choose it in your account menu.
+- **Plan & credits** (Settings) is open to members too, who may ask for more AI credits.
+- **Setup check** (Settings) lists what is still missing, with one button to fix each.
+
+---
 
 ## 6. What happens to a company, step by step
 

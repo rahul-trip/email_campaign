@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Review — Job Search (intro notes) | Alex's job search</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-error-container": "#93000a",
+            "surface-variant": "#e5e2dc",
+            "surface-container-lowest": "#ffffff",
+            "on-primary": "#ffffff",
+            "surface-bright": "#fcf9f3",
+            "surface-tint": "#7d4a8f",
+            "on-secondary-fixed-variant": "#005049",
+            "primary-container": "#4e1e61",
+            "inverse-on-surface": "#f3f0ea",
+            "tertiary-fixed": "#ffdcbc",
+            "on-primary-container": "#c088d2",
+            "error-container": "#ffdad6",
+            "secondary-fixed-dim": "#6bd8cb",
+            "secondary-fixed": "#89f5e7",
+            "on-tertiary": "#ffffff",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed": "#320046",
+            "on-tertiary-fixed": "#2c1700",
+            "inverse-primary": "#ecb1ff",
+            "primary-fixed": "#f9d8ff",
+            "primary": "#36034a",
+            "surface-container-high": "#ebe8e2",
+            "on-surface-variant": "#4d444e",
+            "outline-variant": "#d0c3cf",
+            "on-surface": "#1c1c18",
+            "inverse-surface": "#31312d",
+            "tertiary-fixed-dim": "#ffb86a",
+            "surface-container": "#f0eee8",
+            "secondary-container": "#86f2e4",
+            "tertiary": "#301a00",
+            "outline": "#7e747f",
+            "on-primary-fixed-variant": "#633276",
+            "on-secondary-container": "#006f66",
+            "tertiary-container": "#4e2c00",
+            "primary-fixed-dim": "#ecb1ff",
+            "error": "#ba1a1a",
+            "on-tertiary-container": "#d58d36",
+            "surface": "#fcf9f3",
+            "on-secondary-fixed": "#00201d",
+            "surface-dim": "#dcdad4",
+            "secondary": "#006a61",
+            "on-tertiary-fixed-variant": "#683d00",
+            "surface-container-low": "#f6f3ed",
+            "on-background": "#1c1c18",
+            "on-error": "#ffffff",
+            "background": "#fcf9f3",
+            "surface-container-highest": "#e5e2dc"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem",
+            "gutter": "1.5rem",
+            "space-xl": "2rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-sm": ["Inter"],
+            "label-lg": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-md": ["Inter"]
+          },
+          "fontSize": {
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #d0c3cf;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background antialiased selection:bg-primary-fixed selection:text-on-primary-fixed overflow-hidden h-screen flex flex-col">
+<!-- 3px Teal Accent Strip at Top -->
+<div class="h-[3px] w-full bg-secondary shrink-0"></div>
+<!-- App Shell -->
+<div class="flex flex-1 min-h-0 overflow-hidden">
+<!-- Left Sidebar (248px) -->
+<aside class="w-[248px] shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col justify-between">
+<div>
+<!-- Workspace Header -->
+<div class="px-space-md pt-space-lg pb-space-md">
+<div class="flex items-center justify-between gap-2">
+<h1 class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Alex's job search</h1>
+</div>
+<div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="font-label-sm text-label-sm">Job Search</span>
+</div>
+</div>
+<!-- Navigation Items -->
+<nav aria-label="Workspace navigation" class="px-2 space-y-0.5 mt-2">
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-2.5 font-label-lg text-label-lg font-medium">
+<span class="material-symbols-outlined text-[18px]">today</span>
+              Today
+            </span>
+</a>
+<a aria-current="page" class="relative flex items-center justify-between px-3 py-2 rounded-lg bg-surface-container-lowest text-on-surface border border-outline-variant/60 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-secondary"></span>
+<span class="flex items-center gap-2.5 font-label-lg text-label-lg pl-1">
+<span class="material-symbols-outlined text-[18px] text-secondary" style="font-variation-settings: 'FILL' 1;">mark_email_unread</span>
+              To approve
+            </span>
+<span class="tabular-nums px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm">5</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-2.5 font-label-lg text-label-lg font-medium">
+<span class="material-symbols-outlined text-[18px]">error_outline</span>
+              Needs you
+            </span>
+<span class="tabular-nums px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">2</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-2.5 font-label-lg text-label-lg font-medium">
+<span class="material-symbols-outlined text-[18px]">apartment</span>
+              Companies
+            </span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-2.5 font-label-lg text-label-lg font-medium">
+<span class="material-symbols-outlined text-[18px]">saved_search</span>
+              Searches
+            </span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-2.5 font-label-lg text-label-lg font-medium">
+<span class="material-symbols-outlined text-[18px]">person</span>
+              Target profile
+            </span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-2.5 font-label-lg text-label-lg font-medium">
+<span class="material-symbols-outlined text-[18px]">settings</span>
+              Settings
+            </span>
+</a>
+</nav>
+</div>
+<!-- Sidebar Footer -->
+<div class="p-space-md border-t border-outline-variant/60">
+<div class="flex items-center gap-2.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px]">keyboard</span>
+<span class="font-body-sm text-body-sm">Press <kbd class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface font-label-sm text-label-sm">?</kbd> for shortcuts</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<div class="flex-1 flex flex-col min-w-0 bg-background">
+<!-- Top Bar -->
+<header class="h-14 px-space-lg bg-surface-container-low/80 border-b border-outline-variant flex items-center justify-between gap-4 shrink-0">
+<div class="relative w-full max-w-md">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full pl-9 pr-4 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface placeholder:text-on-surface-variant/70 font-body-sm text-body-sm focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1" placeholder="Search companies, roles, or notes..." type="text"/>
+</div>
+<div class="flex items-center gap-4">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant">
+<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+<span class="font-label-md text-label-md text-on-surface">Engine running</span>
+</div>
+<button class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-label-md text-label-md focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" title="Alex Rivera" type="button">
+            AR
+          </button>
+</div>
+</header>
+<!-- Master-Detail Split (12-column grid) -->
+<main class="flex-1 grid grid-cols-12 min-h-0 overflow-hidden">
+<!-- LEFT List (4 columns, scrollable) -->
+<section class="col-span-4 border-r border-outline-variant bg-surface-container-low/50 flex flex-col min-h-0">
+<div class="px-space-md py-3.5 border-b border-outline-variant flex items-center justify-between gap-2 shrink-0 bg-surface-container-low">
+<h2 class="font-label-lg text-label-lg text-on-surface">5 notes to approve</h2>
+<div class="relative">
+<select aria-label="Sort notes" class="appearance-none pl-2.5 pr-7 py-1 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 cursor-pointer">
+<option>Best fit first</option>
+<option>Newest drafted</option>
+<option>Company A–Z</option>
+</select>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">expand_more</span>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto scrollbar-thin p-2 space-y-1.5" id="notes-list">
+<!-- Row 1 (Selected) -->
+<button class="note-row w-full text-left p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant shadow-sm relative transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1" data-index="0" type="button">
+<span class="row-indicator absolute left-0 top-3 bottom-3 w-[3px] rounded-r bg-secondary"></span>
+<div class="flex items-start justify-between gap-2">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Kestrel Data</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Founding Backend Engineer</p>
+</div>
+<span class="tabular-nums px-2 py-0.5 rounded-md bg-secondary-container/70 text-on-secondary-container font-label-md text-label-md">86</span>
+</div>
+<div class="mt-2.5 flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span>Priya N., Founder</span>
+<span>Drafted 2h ago</span>
+</div>
+</button>
+<!-- Row 2 -->
+<button class="note-row w-full text-left p-3.5 rounded-xl bg-transparent hover:bg-surface-container-lowest/80 border border-transparent hover:border-outline-variant/60 relative transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1" data-index="1" type="button">
+<span class="row-indicator hidden absolute left-0 top-3 bottom-3 w-[3px] rounded-r bg-secondary"></span>
+<div class="flex items-start justify-between gap-2">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Northbeam Ledger</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Staff Distributed Systems Eng</p>
+</div>
+<span class="tabular-nums px-2 py-0.5 rounded-md bg-surface-container-high text-on-surface font-label-md text-label-md">82</span>
+</div>
+<div class="mt-2.5 flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span>Marcus V., VP Eng</span>
+<span>Drafted 3h ago</span>
+</div>
+</button>
+<!-- Row 3 -->
+<button class="note-row w-full text-left p-3.5 rounded-xl bg-transparent hover:bg-surface-container-lowest/80 border border-transparent hover:border-outline-variant/60 relative transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1" data-index="2" type="button">
+<span class="row-indicator hidden absolute left-0 top-3 bottom-3 w-[3px] rounded-r bg-secondary"></span>
+<div class="flex items-start justify-between gap-2">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Bramble Systems</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Senior Platform Engineer</p>
+</div>
+<span class="tabular-nums px-2 py-0.5 rounded-md bg-surface-container-high text-on-surface font-label-md text-label-md">79</span>
+</div>
+<div class="mt-2.5 flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span>Elena R., CTO</span>
+<span>Drafted 4h ago</span>
+</div>
+</button>
+<!-- Row 4 -->
+<button class="note-row w-full text-left p-3.5 rounded-xl bg-transparent hover:bg-surface-container-lowest/80 border border-transparent hover:border-outline-variant/60 relative transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1" data-index="3" type="button">
+<span class="row-indicator hidden absolute left-0 top-3 bottom-3 w-[3px] rounded-r bg-secondary"></span>
+<div class="flex items-start justify-between gap-2">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Tidewater Health</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Backend Infrastructure Lead</p>
+</div>
+<span class="tabular-nums px-2 py-0.5 rounded-md bg-surface-container-high text-on-surface font-label-md text-label-md">74</span>
+</div>
+<div class="mt-2.5 flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span>Devon K., Head of Platform</span>
+<span>Drafted 5h ago</span>
+</div>
+</button>
+<!-- Row 5 -->
+<button class="note-row w-full text-left p-3.5 rounded-xl bg-transparent hover:bg-surface-container-lowest/80 border border-transparent hover:border-outline-variant/60 relative transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1" data-index="4" type="button">
+<span class="row-indicator hidden absolute left-0 top-3 bottom-3 w-[3px] rounded-r bg-secondary"></span>
+<div class="flex items-start justify-between gap-2">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Ashgrove Labs</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Principal Backend Engineer</p>
+</div>
+<span class="tabular-nums px-2 py-0.5 rounded-md bg-surface-container-high text-on-surface font-label-md text-label-md">71</span>
+</div>
+<div class="mt-2.5 flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span>Samira T., Co-founder</span>
+<span>Drafted 6h ago</span>
+</div>
+</button>
+</div>
+</section>
+<!-- RIGHT Panel (8 columns) -->
+<section class="col-span-8 flex flex-col min-h-0 bg-background">
+<!-- Scrollable Content -->
+<div class="flex-1 overflow-y-auto scrollbar-thin px-space-xl py-space-lg space-y-space-lg">
+<!-- 1. Header & Mini Pipeline Stepper -->
+<div class="flex flex-wrap items-start justify-between gap-4">
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface" id="detail-title">Intro note to Priya N., Founder · Kestrel Data</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Founding Backend Engineer · Fit score <span class="tabular-nums font-semibold text-on-surface">86</span></p>
+</div>
+<!-- Compact Mini Pipeline Stepper -->
+<div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant font-label-sm text-label-sm">
+<span class="text-on-secondary-container flex items-center gap-1">
+                  … Copy
+                  <span class="material-symbols-outlined text-[14px]">check</span>
+</span>
+<span class="text-on-surface-variant">→</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface">Human review (current)</span>
+<span class="text-on-surface-variant">→</span>
+<span class="text-on-surface-variant">Mailbox draft</span>
+</div>
+</div>
+<!-- 2. Editor Card -->
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-space-lg">
+<div class="grid grid-cols-12 gap-space-lg">
+<!-- Intro Note Text -->
+<div class="col-span-8 pr-2">
+<div class="font-body-md text-body-md text-on-surface leading-relaxed focus:outline-none" contenteditable="true" id="note-editor">
+                    Hi Priya — I've been following Kestrel Data's push into real-time financial telemetry and would love to be considered for the Founding Backend Engineer role. Most recently, I led the <span class="border-b-2 border-secondary bg-secondary-container/30 px-1 rounded-sm font-medium">Payments ledger rewrite</span> in Go and Postgres, which delivered a <span class="border-b-2 border-secondary bg-secondary-container/30 px-1 rounded-sm font-medium">40% p95 latency cut</span> under peak load. I also <span class="border-b-2 border-on-tertiary-fixed-variant bg-tertiary-fixed/60 px-1 rounded-sm font-medium text-on-tertiary-fixed" id="unverified-claim">led a team of 10</span> engineers through our multi-region migration. Happy to share a quick architecture walkthrough if helpful.
+                  </div>
+</div>
+<!-- Side Legend -->
+<div class="col-span-4 border-l border-outline-variant/60 pl-space-md space-y-3">
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Cited from your profile</p>
+<ul class="space-y-2 font-body-sm text-body-sm text-on-surface">
+<li class="flex items-start gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary mt-1.5 shrink-0"></span>
+<span><strong class="font-medium">Payments ledger rewrite</strong> <span class="text-on-surface-variant">(GitHub)</span></span>
+</li>
+<li class="flex items-start gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary mt-1.5 shrink-0"></span>
+<span><strong class="font-medium">40% p95 latency cut</strong> <span class="text-on-surface-variant">(Résumé)</span></span>
+</li>
+</ul>
+</div>
+</div>
+<!-- Amber Warning Chip -->
+<div class="mt-space-md pt-space-md border-t border-outline-variant/60 flex flex-wrap items-center justify-between gap-3" id="warning-banner">
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px]">warning</span>
+<span>1 claim not in your profile: 'led a team of 10'</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1" id="btn-remove-claim" type="button">
+                    Remove
+                  </button>
+<button class="px-2.5 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container font-label-md text-label-md transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1" id="btn-keep-claim" type="button">
+                    Keep
+                  </button>
+</div>
+</div>
+</div>
+<!-- 3. Tone Controls Row -->
+<div class="flex flex-wrap items-center justify-between gap-4">
+<div aria-label="Tone controls" class="inline-flex items-center p-1 rounded-lg bg-surface-container border border-outline-variant" role="group">
+<button class="tone-btn px-3 py-1.5 rounded-md bg-surface-container-lowest text-on-surface shadow-sm font-label-md text-label-md transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1" type="button">Peer-to-peer</button>
+<button class="tone-btn px-3 py-1.5 rounded-md text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1" type="button">Warmer</button>
+<button class="tone-btn px-3 py-1.5 rounded-md text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1" type="button">Shorter</button>
+</div>
+<span class="tabular-nums font-body-sm text-body-sm text-on-surface-variant" id="word-count">78 words</span>
+</div>
+<!-- 4. Context Card: Why this company -->
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant p-space-lg">
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-space-md">Why this company</h3>
+<div class="divide-y divide-outline-variant/60">
+<div class="py-2.5 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container/60 text-on-secondary-container font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+                      Pass
+                    </span>
+<span class="font-label-lg text-label-lg text-on-surface">Remote</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant text-right">"US/Canada remote-first engineering team" · <span class="text-on-surface">Careers page</span></p>
+</div>
+<div class="py-2.5 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container/60 text-on-secondary-container font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+                      Pass
+                    </span>
+<span class="font-label-lg text-label-lg text-on-surface">Go / Postgres</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant text-right">"Core ledger written in Go 1.22 + PostgreSQL" · <span class="text-on-surface">Job spec</span></p>
+</div>
+<div class="py-2.5 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container/60 text-on-secondary-container font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+                      Pass
+                    </span>
+<span class="font-label-lg text-label-lg text-on-surface">Series A–B</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant text-right">"$18M Series A led by Benchmark (Nov 2024)" · <span class="text-on-surface">Crunchbase</span></p>
+</div>
+<div class="py-2.5 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">help</span>
+                      Unknown
+                    </span>
+<span class="font-label-lg text-label-lg text-on-surface">Salary</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant text-right">No compensation band listed · <span class="text-on-surface">Job spec</span></p>
+</div>
+</div>
+</div>
+</div>
+<!-- 5. Sticky Bottom Action Bar -->
+<footer class="px-space-xl py-3.5 bg-surface-container-low border-t border-outline-variant flex flex-wrap items-center justify-between gap-4 shrink-0">
+<button class="text-on-surface-variant hover:text-error font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-lg px-2 py-1.5" type="button">
+              Not a fit → add reason to deal-breakers
+            </button>
+<div class="flex items-center gap-3">
+<span class="font-body-sm text-body-sm text-on-surface-variant mr-2 hidden sm:inline">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface font-label-sm text-label-sm">A</kbd> approve · <kbd class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface font-label-sm text-label-sm">J/K</kbd> next
+              </span>
+<button class="px-4 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+                Skip
+              </button>
+<button class="px-4 py-2 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+                Approve &amp; save draft to alex.rivera@mailbox.example
+              </button>
+</div>
+</footer>
+</section>
+</main>
+</div>
+</div>
+<script>
+    // Row selection interaction
+    const rows = document.querySelectorAll('.note-row');
+    rows.forEach((row) => {
+      row.addEventListener('click', () => {
+        rows.forEach((r) => {
+          r.classList.remove('bg-surface-container-lowest', 'border-outline-variant', 'shadow-sm');
+          r.classList.add('bg-transparent', 'border-transparent');
+          r.querySelector('.row-indicator').classList.add('hidden');
+        });
+        row.classList.remove('bg-transparent', 'border-transparent');
+        row.classList.add('bg-surface-container-lowest', 'border-outline-variant', 'shadow-sm');
+        row.querySelector('.row-indicator').classList.remove('hidden');
+      });
+    });
+
+    // Tone segmented control interaction
+    const toneBtns = document.querySelectorAll('.tone-btn');
+    toneBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        toneBtns.forEach((b) => {
+          b.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+          b.classList.add('text-on-surface-variant');
+        });
+        btn.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+        btn.classList.remove('text-on-surface-variant');
+      });
+    });
+
+    // Remove / Keep amber warning claim
+    const removeBtn = document.getElementById('btn-remove-claim');
+    const keepBtn = document.getElementById('btn-keep-claim');
+    const warningBanner = document.getElementById('warning-banner');
+    const unverifiedClaim = document.getElementById('unverified-claim');
+
+    if (removeBtn && warningBanner && unverifiedClaim) {
+      removeBtn.addEventListener('click', () => {
+        unverifiedClaim.remove();
+        warningBanner.classList.add('hidden');
+        document.getElementById('word-count').textContent = '73 words';
+      });
+    }
+
+    if (keepBtn && warningBanner) {
+      keepBtn.addEventListener('click', () => {
+        warningBanner.classList.add('hidden');
+      });
+    }
+  </script>
+</body></html>

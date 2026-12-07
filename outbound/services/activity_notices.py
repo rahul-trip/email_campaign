@@ -168,7 +168,7 @@ class ActivityNotifier:
 
 
 def _needs_a_person(company: Company) -> bool:
-    return (
+    return company.archived_at is None and (
         bucket_of(
             company.status,
             hold_reason=company.hold_reason,

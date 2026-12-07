@@ -17,6 +17,7 @@ from typing import Any
 
 from outbound.domain.company_size import SizeClass
 from outbound.domain.enums import WorkspaceKind
+from outbound.domain.errors import InvalidInput
 from outbound.domain.words import say
 
 MAX_ITEMS = 12
@@ -123,6 +124,55 @@ def _sizes(value: object) -> tuple[str, ...]:
     """The known size classes in the value, once each, in enum order."""
     given = {str(v).strip().lower() for v in value} if isinstance(value, list | tuple) else set()
     return tuple(c.value for c in SizeClass if c.value in given)
+
+
+class RuleOutRefused(ValueError):
+    """A rule-out could not be added or removed; ``code`` names why for the caller."""
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(detail)
+        self.code = code
+
+
+@dataclass(frozen=True)
+class RuleOut:
+    """A change to a campaign's rule-outs: which one, and what the list is now."""
+
+    campaign_id: str
+    rule_out: str
+    disqualifiers: tuple[str, ...]
+
+
+def rule_out_text(text: str) -> str:
+    """A person's reason as a rule-out is kept: one line. Refused when blank or longer than an
+    item of the brief may be, rather than cut short without their knowing."""
+    cleaned = " ".join(text.split())
+    if not cleaned:
+        raise InvalidInput("say what rules a company out")
+    if len(cleaned) > MAX_ITEM_CHARS:
+        raise InvalidInput(f"a rule-out can be at most {MAX_ITEM_CHARS} characters: shorten it")
+    return cleaned
+
+
+def with_rule_out(brief: Brief, text: str) -> Brief:
+    """``brief`` with one more rule-out (``text`` as ``rule_out_text`` gives it)."""
+    if text.lower() in {d.lower() for d in brief.disqualifiers}:
+        raise RuleOutRefused("rule_out_duplicate", "That is already a rule-out.")
+    if len(brief.disqualifiers) >= MAX_ITEMS:
+        raise RuleOutRefused(
+            "rule_out_full",
+            f"There are already {MAX_ITEMS} rule-outs, the most there can be: remove one first.",
+        )
+    return replace(brief, disqualifiers=(*brief.disqualifiers, text))
+
+
+def without_rule_out(brief: Brief, text: str) -> Brief:
+    """``brief`` without that rule-out, matched ignoring case and extra spaces."""
+    wanted = " ".join(text.split()).lower()
+    kept = tuple(d for d in brief.disqualifiers if d.lower() != wanted)
+    if len(kept) == len(brief.disqualifiers):
+        raise RuleOutRefused("rule_out_not_found", "That is not one of the rule-outs.")
+    return replace(brief, disqualifiers=kept)
 
 
 def gaps(brief: Brief, kind: WorkspaceKind | None = None) -> tuple[str, ...]:

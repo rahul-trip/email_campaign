@@ -153,10 +153,10 @@ Read in `outbound/api/auth.py` and `deploy/`:
 ### R-16 · P2 · Supply chain: gaps in update and pinning coverage
 
 - **What:**
-  - Dependabot covers `uv`, `npm` in `/web` and GitHub Actions. It does not cover `/web3`, the app that is actually served, or the Docker base images. (Version-update PRs are paused anyway: [R-34](#r-34--p2--dependencies-advisory-checks-and-update-prs-are-switched-off-during-development).)
+  - Dependabot covers `uv`, `npm` in `/web` and GitHub Actions. It does not cover `/web4`, the app that is served, or the Docker base images. (Version-update PRs are paused anyway: [R-34](#r-34--p2--dependencies-advisory-checks-and-update-prs-are-switched-off-during-development).)
   - Actions are pinned by tag, not by commit SHA. Base images are pinned by tag, not digest. The Doppler apt channel is `any-version`.
   - No container image scan runs.
-  - ~~CI still builds, tests and audits the legacy `web/`, which is no longer served.~~ Fixed 2026-11-19: commit `621c6f5` removed those jobs; CI now builds, tests and audits `web3` only (jobs `web3`, `web3-browser`, `security`).
+  - ~~CI still builds, tests and audits the legacy `web/`, which is no longer served.~~ Fixed 2026-11-19 (commit `621c6f5`); since 2026-12-07 CI builds, checks and audits `web4` only (jobs `web4`, `web4-browser`, `security`).
 - **Read:** `.github/dependabot.yml`, `.github/workflows/ci.yml`, `Dockerfile`.
 - **Links:** [supply chain](security/supply-chain.md).
 
@@ -359,6 +359,12 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 
 ## Closed entries
 
+### R-78 · P2 · Reports: AI credits showed 0 for all work since per-lead pricing — closed 2026-12-07
+
+- **Was:** since [ADR 0045](adr/0045-a-flat-price-per-lead.md) a call carries no credits (`Meter.record` stamps `credits_milli = 0`) and a lead pays a flat price (`lead_charges`), but the customer's reports still summed `provider_calls.credits_milli`: the cost report (`GET /api/reports/cost`: total, per prospect, prospects, by vendor, outside runs), the daily report (`GET /api/reports/daily`, Today's and Review's sparklines), a lead's credits on the leads list (`include=summary`) and its journey (`total_credits_milli`), and the MCP `outbound_get_report` and lead answers built on them, showed 0 for all new work while Settings → Plan showed the real figure. The golden seller walk recorded it: cost `total` 0 against usage `used_milli` 52,000.
+- **Fixed:** each figure is lead charges plus per-call credits, as `outbound/db/repositories/plans.py::UsageRepository.credits_used` counts used (`outbound/db/repositories/reports.py::ReportRepository.lead_charges`, `spend_by_company`, `credits_outside_runs`, `daily`, `lead_summaries`; `outbound/services/reports.py::CostReport.lead_charges`; `outbound/services/journey.py::Journey.lead_charges_milli`, from `outbound/db/repositories/lead_charges.py::LeadChargeRepository.charged`). A charge falls on the day it was charged; a charge with no run counts as outside runs. Per-vendor and per-stage figures cannot carry a lead's price, so it is its own field (`CostOut.lead_charges`, `JourneyOut.lead_charges_milli`; MCP `per_lead_charges`; CLI `outbound report cost` line *per lead*). Tests: `tests/db/test_report_credits.py`, `tests/api/test_web3_reads.py::test_reports_and_a_leads_journey_count_its_lead_charges_as_usage_does`; `tests/api/fixtures/seller_walk.json` recorded again.
+- **Left:** a run's per-vendor call summary (`ProviderCallRepository.summary_for_run`) and the lead page's per-call waterfall still show each call's own credits (0 since ADR 0045), which is true per call; the run's own total already adds its leads' charges. The admin console's per-vendor figures are the platform's and stay per call.
+
 ### R-77 · P1 · Discovery: role search found the right companies and the screen threw them out — closed 2026-12-05
 
 - **Was:** the first live job-seeker run (2026-12-05) searched six times, confirmed 158 matching roles at 25 companies on their own job boards (Glean, Databricks, Together AI, Rubrik and others), and the screen rejected 24 of them as "the description does not show what they do": a company found through a job board came with job titles only, no description, and only a description that shows the company's work may pass. The searches also asked for "Remote Generative AI Architect" as an exact title, because a work-mode word was saved in the role wanted.
@@ -436,7 +442,7 @@ Chat tests of the MCP server against the live workspace (2026-12-01 and 02) foun
 
 - **Was:** `ReviewService.queue` read the lead, the person, the address and the event history one email at a time, plus the workspace settings again for each, about six queries per email. The database is a network away (about 30 ms from the VM), so 44 waiting emails took 11.7 s and sent 689 KB, most of it each lead's whole research record. Today asked for the entire queue every 15 s to show ten emails, and the other requests on the page queued behind it (each took about 3 s while it ran).
 - **Fixed by:** `ReviewService.queue` reads the emails, then their leads, people and addresses together (`get_many` on the three repositories, one events query, the settings once): six queries however long the queue is. `GET /api/review` takes `limit`, `best` and `slim`; `StatusOut.waiting_hot` replaces counting hot emails in the list; Today asks for its ten best, slim.
-- **Evidence:** `tests/db/test_review_queue.py` (a queue of 14 costs the same number of queries as a queue of 2; best first; the same items as read one at a time; the hot count), `tests/api/test_web3_reads.py` (the parameters and the status count); also run on Postgres.
+- **Evidence:** `tests/db/test_review_queue.py` (a queue of 14 costs the same number of queries as a queue of 2; best first; the same items as read one at a time; the hot count), `tests/api/test_web_app_reads.py` (the parameters and the status count); also run on Postgres.
 - **Still open:** other lists may read per row in the same way (the Failed leads rows and the lead page were not measured); look for it by counting queries, as the new test does.
 
 ### R-53 · P2 · Normal drop-outs were shown as failures, so the few wins were buried — closed 2026-11-19

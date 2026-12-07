@@ -19,9 +19,6 @@ test_keys.py
 .ruff_cache
 .import_linter_cache
 **/node_modules
-web2/dist
-web2/test-results
-web2/playwright-report
 
 agent/
 web/
@@ -32,8 +29,15 @@ scripts/*
 docs/
 deploy/
 .deploy-local/
-web3/dist
-web3/node_modules
-web3/test-results
-web3/playwright-report
+# Retired web apps: kept in the repository, never built.
 web2/
+web3/
+# web4 is built in the image; its local output, design references and notes stay out.
+web4/dist
+web4/node_modules
+web4/test-results
+web4/e2e
+web4/playwright.config.ts
+web4/design-refs
+web4/audit
+web4/memory.md

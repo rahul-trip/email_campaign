@@ -1,0 +1,237 @@
+/**
+ * Job step 1, Résumé: the résumé (PDF or Word) or pasted text, plus GitHub, a portfolio and LinkedIn.
+ * What is read lands in "What we found" as boxes and chips a person edits in place; anything the
+ * reading could not find is an amber "Needs check" row with the box to fix it.
+ */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Check, FileText, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ApiProblem, asUpload, client, multipart, ok, type Schemas } from "../../../api/client";
+import { cx } from "../../../lib/cx";
+import { StatusBadge } from "../../../ui/badges";
+import { Block, Button, Card } from "../../../ui/core";
+import { ChipEditor, Field, Input, Segmented, Textarea } from "../../../ui/form";
+import { Notice } from "../../../ui/Notice";
+import { useSetup } from "../../../lib/setup";
+import { isDone, itemsOf, useProfile } from "../api";
+import { SaveError, StepFooter, StepTitle } from "../Frame";
+import { RowList } from "../Parts";
+import { fillFrom, type Seeker } from "./form";
+
+type Sources = Schemas["CandidateSourcesOut"];
+type Kind = Schemas["CandidateSourceKind"];
+const MAX = 5 * 1024 * 1024;
+const FILES = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const msg = (e: unknown) => (e instanceof ApiProblem ? e.message : e instanceof Error ? e.message : "That did not work. Try again.");
+
+export function useSources() {
+  return useQuery({ queryKey: ["candidate-sources"], queryFn: () => ok(client.GET("/api/candidate/sources")), staleTime: 10_000 });
+}
+
+function useChange() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["candidate-source"],
+    mutationFn: (c: { kind: Kind; url: string } | { kind: Kind; file: File } | { remove: string }) => {
+      if ("remove" in c) return ok(client.DELETE("/api/candidate/sources/id/{source_id}", { params: { path: { source_id: c.remove } } }));
+      const path = { params: { path: { kind: c.kind } } };
+      if ("url" in c) return ok(client.PUT("/api/candidate/sources/{kind}", { ...path, body: { url: c.url } }));
+      if (c.file.size > MAX) throw new Error("The file is larger than 5 MB. Use a smaller file, or paste the text.");
+      return ok(client.POST("/api/candidate/sources/{kind}/upload", { ...path, body: { file: asUpload(c.file) }, bodySerializer: multipart }));
+    },
+    onSuccess: (view) => {
+      queryClient.setQueryData(["candidate-sources"], view);
+      for (const k of ["candidate-sources", "setup"]) void queryClient.invalidateQueries({ queryKey: [k] });
+    },
+  });
+}
+
+export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: Seeker; set: (p: Partial<Seeker>) => void }) {
+  const sources = useSources();
+  const profile = useProfile();
+  const setup = useSetup();
+  const change = useChange();
+  const [tab, setTab] = useState<"upload" | "paste">("upload");
+  const [pasted, setPasted] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const resume = sources.data?.sources.find((s) => s.kind === "resume");
+  const ready = sources.data?.ready ?? false;
+
+  // The profile as saved fills what is blank, once.
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current || !profile.data) return;
+    seeded.current = true;
+    set(fillFrom(seeker, profile.data as Record<string, unknown>));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile.data]);
+
+  // Once there is enough to read, ask for the draft (the server keeps one; a new one is made when none is).
+  const draft = useMutation({
+    mutationFn: async () => {
+      const kept = await ok(client.GET("/api/setup/profile-draft")).catch(() => null);
+      const fields = (kept as { fields?: Record<string, unknown> } | null)?.fields;
+      if (fields) return fields;
+      const made = await ok(client.POST("/api/setup/profile-draft"));
+      if (!made.drafted) throw new Error("We could not read the sources just now. Fill in the boxes yourself; nothing is lost.");
+      return made.fields as Record<string, unknown>;
+    },
+    onSuccess: (fields) => set(fillFrom(seeker, fields)),
+  });
+  const asked = useRef(false);
+  const signature = sources.data?.sources.map((s) => `${s.id}:${s.read_at}`).join();
+  useEffect(() => {
+    if (!ready || !profile.isSuccess) return;
+    if (asked.current && draftedFor.current === signature) return;
+    asked.current = true;
+    draftedFor.current = signature;
+    draft.mutate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, signature, profile.isSuccess]);
+  const draftedFor = useRef<string | undefined>(undefined);
+
+  const pick = (f: File | undefined) => {
+    if (!f) return;
+    setError(null);
+    change.mutate({ kind: "resume", file: f }, { onError: (e) => setError(msg(e)) });
+    if (file.current) file.current.value = "";
+  };
+  const addPaste = () => {
+    setError(null);
+    const f = new File([pasted], "pasted-profile.txt", { type: "text/plain" });
+    change.mutate({ kind: "document", file: f }, { onSuccess: () => setPasted(""), onError: (e) => setError(msg(e)) });
+  };
+  const next = () => {
+    if (!isDone(itemsOf(setup.data?.items), "sources") && !ready) {
+      setError("Add your résumé to go on. No résumé? Two of GitHub, a website and LinkedIn work too.");
+      file.current?.focus();
+      return;
+    }
+    go(2);
+  };
+  const need = (k: keyof Seeker) => !String(seeker[k]).trim();
+  const label = "mb-1 block text-small font-semibold text-ink-2";
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="space-y-4">
+        <StepTitle title="Start with what you've already written">Upload your résumé or paste your LinkedIn or portfolio text. We fill in the rest; you correct anything we got wrong.</StepTitle>
+        <Card className="space-y-4 p-5">
+          <Segmented label="How to add it" value={tab} onChange={setTab} options={[{ value: "upload", label: "Upload PDF" }, { value: "paste", label: "Paste text" }]} />
+          {resume && (
+            <div className="flex items-center gap-3 rounded-xl border border-good-dot/40 bg-good-soft px-4 py-3">
+              <FileText className="size-5 shrink-0 text-good" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">{resume.filename ?? "Your résumé"}</span>
+              <StatusBadge kind="pass" label={resume.error ? "Could not read" : "Read"} />
+            </div>
+          )}
+          {resume?.error && <SaveError message={resume.error} />}
+          {tab === "upload" ? (
+            <>
+              <input ref={file} type="file" accept={FILES} className="sr-only" id="ob-resume" aria-label="Choose your résumé" onChange={(e) => pick(e.target.files?.[0])} />
+              <label htmlFor="ob-resume" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); }} className={cx("flex min-h-36 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line-strong bg-surface-2 p-4 text-center transition-colors duration-150 hover:bg-surface-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary", change.isPending && "opacity-60")}>
+                <Upload className="size-6 text-ink-2" aria-hidden />
+                <span className="text-body font-semibold text-ink">{change.isPending ? "Reading…" : resume ? "Replace your résumé" : "Drop a PDF résumé or click to choose"}</span>
+                <span className="text-small text-muted">PDF or Word (.docx), up to 5 MB</span>
+              </label>
+            </>
+          ) : (
+            <div className="space-y-2">
+              <Field label="Paste your LinkedIn or portfolio text">{(p) => <Textarea {...p} rows={6} value={pasted} onChange={(e) => setPasted(e.target.value)} />}</Field>
+              <p className="text-small text-muted">Pasted text helps the draft, but it does not count as one of the four sources (résumé, GitHub, website, LinkedIn).</p>
+              <Button busy={change.isPending} disabled={pasted.trim().length < 40} onClick={addPaste}>Add this text</Button>
+            </div>
+          )}
+          <SaveError message={error} />
+        </Card>
+        <Card className="space-y-4 p-5">
+          <LinkBox kind="github" label="GitHub" placeholder="https://github.com/your-name" sources={sources.data} change={change} />
+          <LinkBox kind="website" label="Portfolio URL" placeholder="https://your-site.dev" sources={sources.data} change={change} />
+          <LinkBox kind="linkedin" label="LinkedIn" placeholder="https://linkedin.com/in/your-name" sources={sources.data} change={change} />
+        </Card>
+      </div>
+
+      <Card className="p-5" as="section" aria-label="What we found">
+        <div className="mb-4 flex items-baseline justify-between gap-3 border-b border-line pb-3">
+          <h2 className="text-heading font-semibold text-ink">What we found</h2>
+          <span className="text-small text-muted">Click any field to edit</span>
+        </div>
+        {!ready ? (
+          <Notice title="Nothing read yet">{sources.isPending ? "Looking at your sources…" : "Add your résumé on the left and what we find appears here."}</Notice>
+        ) : draft.isPending ? (
+          <div className="space-y-3" aria-busy="true" role="status"><p className="text-small text-muted">Reading your sources. This takes up to a minute.</p><Block className="h-10" /><Block className="h-10" /><Block className="h-28" /></div>
+        ) : (
+          <div className="space-y-5">
+            {draft.error && <Notice tone="warn" title="We could not read your sources">{msg(draft.error)}</Notice>}
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
+              <Field label="Current title">{(p) => <Input {...p} value={seeker.title} onChange={(e) => set({ title: e.target.value })} />}</Field>
+              <Field label="Years">{(p) => <Input {...p} inputMode="numeric" value={seeker.years} onChange={(e) => set({ years: e.target.value.replace(/\D/g, "").slice(0, 2) })} />}</Field>
+            </div>
+            <div>
+              <div className={label}>Stack</div>
+              <ChipEditor label="Stack" values={seeker.skills} onChange={(v) => set({ skills: v })} placeholder="Add a skill" />
+            </div>
+            <div>
+              <div className={label}>Achievements</div>
+              <RowList label="Achievements" icon={Check} values={seeker.proof} onChange={(v) => set({ proof: v })} placeholder="Something you did, with a number if you can" empty="None found. Add one or two you are proud of." />
+            </div>
+            {(need("name") || need("location") || need("overlap") || need("title") || need("years")) && (
+              <div className="space-y-2" role="group" aria-label="Needs check">
+                {need("name") && <Row label="Your name" why="Not found. It ends every note.">{(p) => <Input {...p} value={seeker.name} autoComplete="name" onChange={(e) => set({ name: e.target.value })} />}</Row>}
+                {need("location") && <Row label="Location" why="Not found. Where do you live?">{(p) => <Input {...p} value={seeker.location} placeholder="e.g. Lisbon, Portugal" onChange={(e) => set({ location: e.target.value })} />}</Row>}
+                {need("overlap") && <Row label="Timezone" why="Not found.">{(p) => <Input {...p} value={seeker.overlap} placeholder="e.g. UTC+0 / Europe/Lisbon" onChange={(e) => set({ overlap: e.target.value })} />}</Row>}
+              </div>
+            )}
+            {!need("name") && (
+              <Field label="Your name">{(p) => <Input {...p} value={seeker.name} autoComplete="name" onChange={(e) => set({ name: e.target.value })} />}</Field>
+            )}
+            <p className="text-small text-muted">
+              Source: {sources.data?.sources.filter((s) => s.counted).length ?? 0} source(s) read
+              {sources.data?.sources.some((s) => s.kind === "resume") ? " including your résumé" : ""}.
+            </p>
+          </div>
+        )}
+      </Card>
+      <StepFooter note="Nothing is sent. No mailbox needed yet.">
+        <Button variant="primary" onClick={next} busy={change.isPending}>Continue to target roles <ArrowRight className="size-4" aria-hidden /></Button>
+      </StepFooter>
+    </div>
+  );
+}
+
+/** One address: saved when the box loses focus; clearing it removes the source. */
+function LinkBox({ kind, label, placeholder, sources, change }: { kind: Kind; label: string; placeholder: string; sources: Sources | undefined; change: ReturnType<typeof useChange> }) {
+  const held = sources?.sources.find((s) => s.kind === kind && s.url);
+  const [value, setValue] = useState(held?.url ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const synced = useRef(false);
+  useEffect(() => {
+    if (!synced.current && held?.url) {
+      synced.current = true;
+      setValue(held.url);
+    }
+  }, [held?.url]);
+  const commit = () => {
+    const url = value.trim();
+    setError(null);
+    if (url === (held?.url ?? "")) return;
+    if (!url && held) return void change.mutate({ remove: held.id }, { onError: (e) => setError(msg(e)) });
+    if (url) change.mutate({ kind, url }, { onError: (e) => setError(msg(e)) });
+  };
+  return (
+    <Field label={`${label} (optional)`} error={error ?? (held?.error ? held.error : null)} hint={held && !held.error ? "Saved and read." : undefined}>
+      {(p) => <Input {...p} type="url" inputMode="url" value={value} placeholder={placeholder} onChange={(e) => setValue(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), commit())} />}
+    </Field>
+  );
+}
+
+/** An amber row: what is missing, and the box to fix it right there. */
+function Row({ label, why, children }: { label: string; why: string; children: Parameters<typeof Field>[0]["children"] }) {
+  return (
+    <div className="rounded-xl border border-attention-dot/50 bg-attention-soft p-3">
+      <div className="mb-1.5 flex flex-wrap items-center gap-2"><StatusBadge kind="check" /> <span className="text-body text-ink">{why}</span></div>
+      <Field label={label}>{children}</Field>
+    </div>
+  );
+}

@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Outbound — Mailbox &amp; domain safety</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed": "#320046",
+            "primary-fixed-dim": "#ecb1ff",
+            "tertiary-fixed": "#ffdcbc",
+            "on-surface": "#1c1c18",
+            "on-tertiary-fixed": "#2c1700",
+            "secondary": "#006a61",
+            "primary-container": "#4e1e61",
+            "secondary-container": "#86f2e4",
+            "surface-container-low": "#f6f3ed",
+            "on-secondary": "#ffffff",
+            "outline": "#7e747f",
+            "surface-tint": "#7d4a8f",
+            "tertiary-fixed-dim": "#ffb86a",
+            "inverse-primary": "#ecb1ff",
+            "on-primary-fixed-variant": "#633276",
+            "on-surface-variant": "#4d444e",
+            "surface-variant": "#e5e2dc",
+            "on-tertiary-fixed-variant": "#683d00",
+            "on-tertiary-container": "#d58d36",
+            "secondary-fixed-dim": "#6bd8cb",
+            "error-container": "#ffdad6",
+            "background": "#fcf9f3",
+            "surface-container-highest": "#e5e2dc",
+            "primary-fixed": "#f9d8ff",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-high": "#ebe8e2",
+            "on-secondary-container": "#006f66",
+            "primary": "#36034a",
+            "surface-container": "#f0eee8",
+            "outline-variant": "#d0c3cf",
+            "error": "#ba1a1a",
+            "inverse-surface": "#31312d",
+            "surface-dim": "#dcdad4",
+            "on-secondary-fixed-variant": "#005049",
+            "on-background": "#1c1c18",
+            "on-error": "#ffffff",
+            "on-error-container": "#93000a",
+            "surface": "#fcf9f3",
+            "secondary-fixed": "#89f5e7",
+            "tertiary": "#301a00",
+            "on-tertiary": "#ffffff",
+            "inverse-on-surface": "#f3f0ea",
+            "tertiary-container": "#4e2c00",
+            "on-primary": "#ffffff",
+            "on-primary-container": "#c088d2",
+            "on-secondary-fixed": "#00201d",
+            "surface-bright": "#fcf9f3"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "gutter": "1.5rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "body-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-md": ["Inter"],
+            "label-md": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "label-lg": ["Inter"]
+          },
+          "fontSize": {
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-background text-on-surface font-body-md text-body-md antialiased min-h-screen flex flex-col">
+<!-- TOP BAR (Onboarding Shell) -->
+<header class="w-full bg-surface-container-low sticky top-0 z-30">
+<div class="max-w-[1360px] mx-auto px-space-lg h-16 flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md">
+<span class="font-headline-sm text-headline-sm font-bold tracking-tight text-on-surface">Outbound</span>
+<span class="inline-flex items-center px-3 py-1 rounded-full bg-primary-container text-on-primary font-label-md text-label-md">Customer Search</span>
+<span class="hidden sm:inline-block text-outline-variant">|</span>
+<span class="hidden sm:inline-block font-body-sm text-body-sm text-on-surface-variant">Fernhill Analytics</span>
+</div>
+<div class="flex items-center gap-space-lg">
+<span class="inline-flex items-center gap-1.5 font-body-sm text-body-sm text-outline">
+<span class="material-symbols-outlined text-[16px] text-secondary">cloud_done</span>
+          Saved automatically
+        </span>
+<button class="px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg hover:bg-surface-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+          Finish later
+        </button>
+</div>
+</div>
+</header>
+<main class="flex-1 w-full max-w-[1360px] mx-auto px-space-lg py-space-xl">
+<!-- STEPPER -->
+<nav aria-label="Onboarding progress" class="mb-space-xl">
+<ol class="flex flex-wrap items-center gap-y-3 gap-x-2 sm:gap-x-4">
+<li class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</span>
+<span class="font-label-md text-label-md text-on-surface-variant">1 Your company</span>
+</li>
+<li class="text-outline-variant">/</li>
+<li class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</span>
+<span class="font-label-md text-label-md text-on-surface-variant">2 ICP brief</span>
+</li>
+<li class="text-outline-variant">/</li>
+<li class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</span>
+<span class="font-label-md text-label-md text-on-surface-variant">3 Proof &amp; CTA</span>
+</li>
+<li class="text-outline-variant">/</li>
+<li class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</span>
+<span class="font-label-md text-label-md text-on-surface-variant">4 Preview accounts</span>
+</li>
+<li class="text-outline-variant">/</li>
+<li aria-current="step" class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm flex items-center justify-center tabular-nums">5</span>
+<span class="font-label-lg text-label-lg text-primary-container">5 Mailbox &amp; safety</span>
+</li>
+</ol>
+</nav>
+<!-- CONTEXT LINE -->
+<div class="mb-space-lg">
+<h1 class="font-headline-lg text-headline-lg text-on-surface mb-1">Mailbox &amp; domain safety</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant">
+        You approved your first draft (<span class="font-label-lg text-label-lg text-on-surface">Larkspur Logistics</span>). Connect the mailbox it should be saved to.
+      </p>
+</div>
+<!-- MAIN 12-COLUMN GRID -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
+<!-- LEFT COLUMN (7 columns): Three stacked cards -->
+<div class="lg:col-span-7 flex flex-col gap-space-lg">
+<!-- CARD 1: Connect a work mailbox -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-headline-md text-headline-md text-on-surface mb-space-md">Connect a work mailbox</h2>
+<div aria-label="Email provider" class="grid grid-cols-1 sm:grid-cols-3 gap-space-sm mb-space-md" role="radiogroup">
+<!-- Microsoft 365 (Selected) -->
+<button class="provider-btn flex items-center justify-between gap-2 px-space-md py-3 rounded-lg border-2 border-primary-container bg-primary-fixed/20 text-left focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" data-provider="m365" type="button">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[20px] text-primary-container">mail</span>
+<span class="font-label-lg text-label-lg text-on-surface">Microsoft 365</span>
+</div>
+<span class="material-symbols-outlined text-[18px] text-primary-container">check_circle</span>
+</button>
+<!-- Google Workspace -->
+<button class="provider-btn flex items-center justify-between gap-2 px-space-md py-3 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-left focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" data-provider="google" type="button">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">mail</span>
+<span class="font-label-lg text-label-lg text-on-surface">Google Workspace</span>
+</div>
+</button>
+<!-- Other (IMAP) -->
+<button class="provider-btn flex items-center justify-between gap-2 px-space-md py-3 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-left focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" data-provider="imap" type="button">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">settings_ethernet</span>
+<span class="font-label-lg text-label-lg text-on-surface">Other (IMAP)</span>
+</div>
+</button>
+</div>
+<!-- Connected result row -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm px-space-md py-3 rounded-lg bg-surface-container-low border border-outline-variant">
+<div class="flex flex-wrap items-center gap-2.5">
+<span class="font-body-md text-body-md text-on-surface font-medium">maya@fernhill-analytics.example</span>
+<span class="text-outline">·</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-[15px]">check</span>
+                Connected
+              </span>
+</div>
+<button class="font-label-lg text-label-lg text-primary-container hover:underline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded" type="button">
+              Change
+            </button>
+</div>
+</section>
+<!-- CARD 2: Daily caps -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-headline-md text-headline-md text-on-surface mb-space-md">Daily caps</h2>
+<div class="flex flex-col gap-space-lg">
+<!-- Stepper input -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md pb-space-md border-b border-outline-variant">
+<div>
+<label class="block font-label-lg text-label-lg text-on-surface" for="daily-cap-input">New emails per day</label>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Start low; raise after two clean weeks.</p>
+</div>
+<div class="inline-flex items-center border border-outline-variant rounded-lg bg-surface-container-lowest overflow-hidden">
+<button aria-label="Decrease daily cap" class="w-10 h-10 flex items-center justify-center text-on-surface hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary transition-colors" id="cap-decrease" type="button">
+<span class="material-symbols-outlined text-[18px]">remove</span>
+</button>
+<input class="w-14 h-10 text-center font-label-lg text-label-lg text-on-surface bg-transparent border-x border-outline-variant tabular-nums focus:outline-none" id="daily-cap-input" readonly="" type="text" value="30"/>
+<button aria-label="Increase daily cap" class="w-10 h-10 flex items-center justify-center text-on-surface hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary transition-colors" id="cap-increase" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+</button>
+</div>
+</div>
+<!-- Toggle row locked ON -->
+<div class="flex items-start sm:items-center justify-between gap-space-md">
+<div>
+<div class="flex items-center gap-2">
+<span class="font-label-lg text-label-lg text-on-surface">Drafts only — sending stays off</span>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant" title="Locked on">lock</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Human approval is on by default</p>
+</div>
+<button aria-checked="true" aria-disabled="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-not-allowed rounded-full border-2 border-transparent bg-primary-container opacity-90 focus:outline-none" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-on-primary shadow ring-0 transition duration-200 ease-in-out"></span>
+</button>
+</div>
+</div>
+</section>
+<!-- CARD 3: Is this domain safe to send from? -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex flex-wrap items-center justify-between gap-space-sm mb-space-md">
+<h2 class="font-headline-md text-headline-md text-on-surface">Is this domain safe to send from?</h2>
+<button class="inline-flex items-center gap-1 font-label-lg text-label-lg text-primary-container hover:underline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded" id="toggle-tech-details" type="button">
+<span>Show technical details</span>
+<span class="material-symbols-outlined text-[18px] transition-transform" id="tech-chevron">expand_more</span>
+</button>
+</div>
+<ul class="divide-y divide-outline-variant">
+<li class="py-3 flex items-center justify-between gap-space-md">
+<span class="font-body-md text-body-md text-on-surface">Sending is authorised for this domain</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md shrink-0">
+<span class="material-symbols-outlined text-[15px]">check</span>
+                Pass
+              </span>
+</li>
+<li class="py-3 flex items-center justify-between gap-space-md">
+<span class="font-body-md text-body-md text-on-surface">Messages are signed</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md shrink-0">
+<span class="material-symbols-outlined text-[15px]">check</span>
+                Pass
+              </span>
+</li>
+<li class="py-3 flex flex-col gap-1.5">
+<div class="flex items-center justify-between gap-space-md">
+<span class="font-body-md text-body-md text-on-surface">A policy for spoofed mail exists</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-md text-label-md shrink-0">
+<span class="material-symbols-outlined text-[15px]">warning</span>
+                  Needs check
+                </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+                Ask your IT admin to add a DMARC policy (<a class="text-primary-container font-label-md hover:underline focus:outline-none focus:ring-2 focus:ring-primary rounded" href="#dmarc-how">how</a>)
+              </p>
+</li>
+<li class="py-3 flex items-center justify-between gap-space-md">
+<span class="font-body-md text-body-md text-on-surface">Not on public blocklists</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md shrink-0">
+<span class="material-symbols-outlined text-[15px]">check</span>
+                Pass
+              </span>
+</li>
+</ul>
+<!-- Collapsed technical details -->
+<div class="hidden mt-space-md p-space-md rounded-lg bg-surface-container-low border border-outline-variant font-body-sm text-body-sm text-on-surface-variant space-y-1.5" id="tech-details-panel">
+<div><span class="font-label-md text-on-surface">SPF:</span> <code class="tabular-nums">v=spf1 include:spf.protection.outlook.com -all</code></div>
+<div><span class="font-label-md text-on-surface">DKIM:</span> <code class="tabular-nums">selector1._domainkey.fernhill-analytics.example</code> (2048-bit RSA)</div>
+<div><span class="font-label-md text-on-surface">DMARC:</span> No TXT record found at <code class="tabular-nums">_dmarc.fernhill-analytics.example</code></div>
+</div>
+</section>
+</div>
+<!-- RIGHT COLUMN (5 columns): Summary card -->
+<aside class="lg:col-span-5 lg:sticky lg:top-24">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-headline-md text-headline-md text-on-surface mb-space-md">Before your first draft lands</h2>
+<ul class="divide-y divide-outline-variant mb-space-lg">
+<li class="py-3 flex items-center justify-between gap-space-md">
+<span class="font-body-md text-body-md text-on-surface">Verified email</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-[15px]">check</span>
+                Pass
+              </span>
+</li>
+<li class="py-3 flex items-center justify-between gap-space-md">
+<span class="font-body-md text-body-md text-on-surface">Not suppressed</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-[15px]">check</span>
+                Pass
+              </span>
+</li>
+<li class="py-3 flex items-center justify-between gap-space-md">
+<span class="font-body-md text-body-md text-on-surface">Opt-out line present</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-[15px]">check</span>
+                Pass
+              </span>
+</li>
+<li class="py-3 flex items-center justify-between gap-space-md">
+<span class="font-body-md text-body-md text-on-surface">Cost of this draft</span>
+<span class="font-label-lg text-label-lg text-on-surface tabular-nums">3 credits</span>
+</li>
+</ul>
+<div class="flex flex-col gap-space-sm">
+<button class="w-full py-3 px-space-md rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:bg-primary transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 text-center" type="button">
+              Approve &amp; save draft to maya@fernhill-analytics.example
+            </button>
+<button class="w-full py-2.5 px-space-md rounded-lg text-on-surface-variant font-label-lg text-label-lg hover:bg-surface-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 text-center" type="button">
+              Not now
+            </button>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<script>
+    (function () {
+      // Provider selection
+      const providerBtns = document.querySelectorAll('.provider-btn');
+      providerBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          providerBtns.forEach(b => {
+            b.classList.remove('border-2', 'border-primary-container', 'bg-primary-fixed/20');
+            b.classList.add('border', 'border-outline-variant', 'bg-surface-container-lowest');
+            const check = b.querySelector('.check-icon');
+            if (check) check.remove();
+          });
+          btn.classList.remove('border', 'border-outline-variant', 'bg-surface-container-lowest');
+          btn.classList.add('border-2', 'border-primary-container', 'bg-primary-fixed/20');
+        });
+      });
+
+      // Daily cap stepper
+      const capInput = document.getElementById('daily-cap-input');
+      const decBtn = document.getElementById('cap-decrease');
+      const incBtn = document.getElementById('cap-increase');
+      if (capInput && decBtn && incBtn) {
+        decBtn.addEventListener('click', () => {
+          const val = parseInt(capInput.value, 10) || 30;
+          if (val > 5) capInput.value = val - 5;
+        });
+        incBtn.addEventListener('click', () => {
+          const val = parseInt(capInput.value, 10) || 30;
+          if (val < 200) capInput.value = val + 5;
+        });
+      }
+
+      // Technical details toggle
+      const techBtn = document.getElementById('toggle-tech-details');
+      const techPanel = document.getElementById('tech-details-panel');
+      const techChevron = document.getElementById('tech-chevron');
+      if (techBtn && techPanel && techChevron) {
+        techBtn.addEventListener('click', () => {
+          const isHidden = techPanel.classList.contains('hidden');
+          techPanel.classList.toggle('hidden');
+          techChevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+          techBtn.querySelector('span').textContent = isHidden ? 'Hide technical details' : 'Show technical details';
+        });
+      }
+    })();
+  </script>
+</body></html>

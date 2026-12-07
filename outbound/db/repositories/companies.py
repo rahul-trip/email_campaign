@@ -6,7 +6,7 @@ from collections.abc import Collection, Mapping
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, exists, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select, true
 
 from outbound.db.models import (
     CampaignRow,
@@ -21,7 +21,7 @@ from outbound.db.repositories.proof_pages import ProofPageRepository
 from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
 from outbound.domain.discovery import QUALIFIED
-from outbound.domain.entities import Company
+from outbound.domain.entities import Company, FilterCounts
 from outbound.domain.enums import (
     CampaignStatus,
     CompanySource,
@@ -143,6 +143,16 @@ _SORTS: dict[str, tuple[Any, str]] = {
 }
 SORTABLE = tuple(_SORTS)
 
+FIT_FILTER = 70  # the "fit 70 or better" filter the list offers a count for
+
+# An archived lead is out of every list, count and queue until a person restores it.
+_NOT_ARCHIVED = CompanyRow.archived_at.is_(None)
+
+
+def _hot_filter(hot: bool) -> ColumnElement[bool]:
+    """A hot lead scores above 75 (domain.qualification.HOT_ABOVE); unscored is neither."""
+    return CompanyRow.fit_score > HOT_ABOVE if hot else CompanyRow.fit_score <= HOT_ABOVE
+
 
 class CompanyRepository(ScopedRepository):
     def _in_a_live_campaign(self) -> Any:
@@ -216,6 +226,7 @@ class CompanyRepository(ScopedRepository):
                 CompanyRow.workspace_id == self._workspace_id,
                 CompanyRow.campaign_id == campaign_id,
                 CompanyRow.status.in_(sorted(QUALIFIED)),
+                _NOT_ARCHIVED,
             )
             .order_by(CompanyRow.fit_score.desc().nulls_last(), CompanyRow.created_at)
             .limit(limit)
@@ -234,6 +245,7 @@ class CompanyRepository(ScopedRepository):
             .where(
                 CompanyRow.workspace_id == self._workspace_id,
                 CompanyRow.status == status,
+                _NOT_ARCHIVED,  # a person set it aside: no stage works on it
                 CompanyRow.credit_wait_step.is_(
                     None
                 ),  # waiting for credits: not due until released
@@ -251,6 +263,7 @@ class CompanyRepository(ScopedRepository):
         stmt = select(CompanyRow.id).where(
             CompanyRow.workspace_id == self._workspace_id,
             CompanyRow.status.in_(statuses),
+            _NOT_ARCHIVED,
             CompanyRow.credit_wait_step.is_(None),
             or_(CompanyRow.next_action_at.is_(None), CompanyRow.next_action_at <= moment),
             self._in_a_live_campaign(),
@@ -263,6 +276,7 @@ class CompanyRepository(ScopedRepository):
         stmt = select(func.count()).where(
             CompanyRow.workspace_id == self._workspace_id,
             CompanyRow.campaign_id == campaign_id,
+            _NOT_ARCHIVED,
             CompanyRow.status.in_(statuses),
             CompanyRow.credit_wait_step.is_(None),
         )
@@ -285,6 +299,7 @@ class CompanyRepository(ScopedRepository):
         plan_due: bool | None = None,
         matching_roles: bool | None = None,
         outcome: str | None = None,
+        archived: bool | None = False,
         sort: str = "newest",
         direction: str | None = None,
         limit: int = 50,
@@ -298,8 +313,153 @@ class CompanyRepository(ScopedRepository):
         last either way. ``plan`` keeps leads with a person's plan (``any``) or one choice;
         ``plan_due`` keeps those whose plan's date has come (true) or is still to come or has
         none (false). ``outcome`` keeps companies with a recorded outcome (``any``) or one value,
-        or (``none``) those contacted with none recorded."""
+        or (``none``) those contacted with none recorded. ``archived`` false (the default) leaves
+        archived leads out, true keeps only those, ``None`` keeps both."""
+        filters = self._filters(
+            status=status,
+            hold_reason=hold_reason,
+            campaign_id=campaign_id,
+            text=text,
+            waiting_for_credits=waiting_for_credits,
+            country=country,
+            plan=plan,
+            plan_due=plan_due,
+            outcome=outcome,
+            archived=archived,
+            now=now,
+        )
+        filters += self._counted_filters(
+            hot=hot,
+            min_fit=min_fit,
+            source=source,
+            matching_roles=matching_roles,
+            bucket=bucket,
+        ).values()
+        total = self._session.scalar(select(func.count()).select_from(CompanyRow).where(*filters))
+        column, natural = _SORTS.get(sort, _SORTS["newest"])
+        descending = (direction or natural) == "desc"
+        key = column.desc() if descending else column.asc()
+        order: tuple[Any, ...] = (key.nulls_last(), CompanyRow.created_at.desc())
+        stmt = (
+            select(CompanyRow)
+            .where(*filters)
+            .order_by(*order, CompanyRow.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return [snapshot(row, Company) for row in self._session.scalars(stmt)], int(total or 0)
+
+    def filter_counts(
+        self,
+        *,
+        status: CompanyStatus | None = None,
+        hold_reason: HoldReason | None = None,
+        campaign_id: str | None = None,
+        text: str | None = None,
+        waiting_for_credits: bool | None = None,
+        min_fit: int | None = None,
+        hot: bool | None = None,
+        source: CompanySource | None = None,
+        country: str | None = None,
+        bucket: Bucket | None = None,
+        plan: str | None = None,
+        plan_due: bool | None = None,
+        matching_roles: bool | None = None,
+        outcome: str | None = None,
+        archived: bool | None = False,
+        now: datetime | None = None,
+    ) -> FilterCounts:
+        """How many leads ``search`` would match, and, for each filter the list offers, how many
+        it would match with that one filter set to the offered value and the others as given (a
+        value already chosen for it is replaced, not added to). One query."""
+        base = self._filters(
+            status=status,
+            hold_reason=hold_reason,
+            campaign_id=campaign_id,
+            text=text,
+            waiting_for_credits=waiting_for_credits,
+            country=country,
+            plan=plan,
+            plan_due=plan_due,
+            outcome=outcome,
+            archived=archived,
+            now=now,
+        )
+        chosen = self._counted_filters(
+            hot=hot,
+            min_fit=min_fit,
+            source=source,
+            matching_roles=matching_roles,
+            bucket=bucket,
+        )
+
+        def count(name: str | None = None, instead: ColumnElement[bool] | None = None) -> Any:
+            wanted = [condition for key, condition in chosen.items() if key != name]
+            if instead is not None:
+                wanted.append(instead)
+            return func.coalesce(func.sum(case((and_(true(), *wanted), 1), else_=0)), 0)
+
+        stmt = (
+            select(
+                count(),
+                count("hot", _hot_filter(True)),
+                count("min_fit", CompanyRow.fit_score >= FIT_FILTER),
+                count("source", CompanyRow.source == CompanySource.DISCOVERY),
+                count("matching_roles", CompanyRow.matching_roles > 0),
+                *(count("bucket", _bucket_filter(each)) for each in Bucket),
+            )
+            .select_from(CompanyRow)
+            .where(*base)
+        )
+        total, hot_n, fit_n, found_n, roles_n, *per_bucket = (
+            int(n) for n in self._session.execute(stmt).one()
+        )
+        return FilterCounts(
+            total, hot_n, fit_n, found_n, roles_n, dict(zip(Bucket, per_bucket, strict=True))
+        )
+
+    @staticmethod
+    def _counted_filters(
+        *,
+        hot: bool | None,
+        min_fit: int | None,
+        source: CompanySource | None,
+        matching_roles: bool | None,
+        bucket: Bucket | None,
+    ) -> dict[str, ColumnElement[bool]]:
+        """The chosen filters that ``filter_counts`` offers a count for, by parameter name."""
+        chosen: dict[str, ColumnElement[bool]] = {}
+        if matching_roles:  # a job seeker's companies with at least one matching open role
+            chosen["matching_roles"] = CompanyRow.matching_roles > 0
+        if min_fit is not None:
+            chosen["min_fit"] = CompanyRow.fit_score >= min_fit
+        if hot is not None:
+            chosen["hot"] = _hot_filter(hot)
+        if source is not None:
+            chosen["source"] = CompanyRow.source == source
+        if bucket is not None:
+            chosen["bucket"] = _bucket_filter(bucket)
+        return chosen
+
+    def _filters(
+        self,
+        *,
+        status: CompanyStatus | None,
+        hold_reason: HoldReason | None,
+        campaign_id: str | None,
+        text: str | None,
+        waiting_for_credits: bool | None,
+        country: str | None,
+        plan: str | None,
+        plan_due: bool | None,
+        outcome: str | None,
+        archived: bool | None,
+        now: datetime | None,
+    ) -> list[ColumnElement[bool]]:
+        """The workspace and every chosen filter that ``filter_counts`` does not vary."""
         filters = [CompanyRow.workspace_id == self._workspace_id]
+        if archived is not None:
+            filters.append(CompanyRow.archived_at.is_not(None) if archived else _NOT_ARCHIVED)
         if plan is not None or plan_due is not None:
             planned = select(LeadPlanRow.id).where(
                 LeadPlanRow.workspace_id == self._workspace_id,
@@ -322,24 +482,11 @@ class CompanyRepository(ScopedRepository):
                 if outcome != "any":
                     recorded = recorded.where(LeadOutcomeRow.outcome == outcome)
                 filters.append(recorded.exists())
-        if matching_roles:  # a job seeker's companies with at least one matching open role
-            filters.append(CompanyRow.matching_roles > 0)
-        if min_fit is not None:
-            filters.append(CompanyRow.fit_score >= min_fit)
-        if hot is not None:
-            # A hot lead scores above 75 (domain.qualification.HOT_ABOVE); unscored is neither.
-            filters.append(
-                CompanyRow.fit_score > HOT_ABOVE if hot else CompanyRow.fit_score <= HOT_ABOVE
-            )
-        if source is not None:
-            filters.append(CompanyRow.source == source)
         if country:
             filters.append(func.upper(CompanyRow.country_code) == country.strip().upper())
         if waiting_for_credits is not None:
             parked = CompanyRow.credit_wait_step.is_not(None)
             filters.append(parked if waiting_for_credits else ~parked)
-        if bucket is not None:
-            filters.append(_bucket_filter(bucket))
         if status is not None:
             filters.append(CompanyRow.status == status)
         if hold_reason is not None:
@@ -353,26 +500,18 @@ class CompanyRepository(ScopedRepository):
                     func.lower(CompanyRow.domain).like(like), func.lower(CompanyRow.name).like(like)
                 )
             )
-        total = self._session.scalar(select(func.count()).select_from(CompanyRow).where(*filters))
-        column, natural = _SORTS.get(sort, _SORTS["newest"])
-        descending = (direction or natural) == "desc"
-        key = column.desc() if descending else column.asc()
-        order: tuple[Any, ...] = (key.nulls_last(), CompanyRow.created_at.desc())
-        stmt = (
-            select(CompanyRow)
-            .where(*filters)
-            .order_by(*order, CompanyRow.id.desc())
-            .limit(limit)
-            .offset(offset)
-        )
-        return [snapshot(row, Company) for row in self._session.scalars(stmt)], int(total or 0)
+        return filters
 
     def with_research(self) -> list[tuple[str, str | None, str, dict[str, Any]]]:
         """``(id, name, domain, research)`` of every company here that has research, newest
         first. Only those four columns are read; callers pick what they need from the JSON."""
         stmt = (
             select(CompanyRow.id, CompanyRow.name, CompanyRow.domain, CompanyRow.research)
-            .where(CompanyRow.workspace_id == self._workspace_id, CompanyRow.research.is_not(None))
+            .where(
+                CompanyRow.workspace_id == self._workspace_id,
+                CompanyRow.research.is_not(None),
+                _NOT_ARCHIVED,
+            )
             .order_by(CompanyRow.created_at.desc(), CompanyRow.id.desc())
         )
         return [
@@ -392,6 +531,7 @@ class CompanyRepository(ScopedRepository):
                 CompanyRow.workspace_id == self._workspace_id,
                 CompanyRow.status == CompanyStatus.HELD,
                 CompanyRow.hold_reason == reason,
+                _NOT_ARCHIVED,
                 or_(CompanyRow.next_action_at.is_(None), CompanyRow.next_action_at <= moment),
             )
             .order_by(CompanyRow.priority, CompanyRow.created_at, CompanyRow.id)
@@ -400,7 +540,9 @@ class CompanyRepository(ScopedRepository):
         return [snapshot(row, Company) for row in self._session.scalars(stmt)]
 
     def count_by_status(self) -> dict[CompanyStatus, int]:
-        stmt = select(CompanyRow.status).where(CompanyRow.workspace_id == self._workspace_id)
+        stmt = select(CompanyRow.status).where(
+            CompanyRow.workspace_id == self._workspace_id, _NOT_ARCHIVED
+        )
         counts: dict[CompanyStatus, int] = {}
         for status in self._session.scalars(stmt):
             counts[status] = counts.get(status, 0) + 1
@@ -419,6 +561,7 @@ class CompanyRepository(ScopedRepository):
             CompanyRow.workspace_id == self._workspace_id,
             CompanyRow.status == CompanyStatus.FAILED,
             CompanyRow.failure_kind.in_([FailureKind.NO_PERSON, FailureKind.NO_EMAIL]),
+            _NOT_ARCHIVED,
         )
         return set(self._session.scalars(stmt))
 
@@ -432,7 +575,7 @@ class CompanyRepository(ScopedRepository):
             CompanyRow.attempts,
             CompanyRow.fit_score,
             CompanyRow.credit_wait_step,
-        ).where(CompanyRow.workspace_id == self._workspace_id)
+        ).where(CompanyRow.workspace_id == self._workspace_id, _NOT_ARCHIVED)
         reachable = self.with_linkedin_messages(None)
         return {
             company_id: bucket_of(
@@ -563,6 +706,7 @@ class CompanyRepository(ScopedRepository):
             .where(
                 CompanyRow.workspace_id == self._workspace_id,
                 CompanyRow.credit_wait_step.is_not(None),
+                _NOT_ARCHIVED,
             )
             .order_by(CompanyRow.updated_at, CompanyRow.id)
             .limit(limit)
@@ -580,6 +724,27 @@ class CompanyRepository(ScopedRepository):
         self._flush()
         self._events.append(EntityType.COMPANY, row.id, "resumed", actor, {"step": step.value})
         return step
+
+    def archived(self) -> dict[str, str]:
+        """The archived leads' websites, by id."""
+        stmt = select(CompanyRow.id, CompanyRow.domain).where(
+            CompanyRow.workspace_id == self._workspace_id, CompanyRow.archived_at.is_not(None)
+        )
+        return {row.id: row.domain for row in self._session.execute(stmt)}
+
+    def set_archived(self, company_id: str, archived: bool, *, actor: str) -> bool:
+        """Archive a lead or restore it, with an event. Its status and everything the engine
+        keeps on it stay as they are. False when it already was that way. The row's version
+        moves on, so a stage working on it now cannot write its result."""
+        row = self._row(CompanyRow, company_id)
+        if (row.archived_at is not None) == archived:
+            return False
+        row.archived_at = utcnow() if archived else None
+        self._flush()
+        self._events.append(
+            EntityType.COMPANY, row.id, "archived" if archived else "unarchived", actor, {}
+        )
+        return True
 
     def set_skip_directory(self, company_id: str, skip: bool, *, actor: str) -> None:
         """Find this lead's emails with the vendors (True) or the shared directory (False)."""

@@ -239,6 +239,14 @@ class ReviewService:
             if expected_version is not None and message.row_version != expected_version:
                 raise ConcurrencyConflict("the message changed since you opened it")
             item = self._item(uow, message)
+            if item.company.archived_at is not None:
+                raise ReviewError(
+                    say_in(
+                        uow,
+                        "This lead is archived: restore it before approving.",
+                        "This company is archived: restore it before approving.",
+                    )
+                )
             if item.address.email and uow.suppressions.blocks(item.address.email):
                 raise ReviewError("that address or its domain is now on the do-not-contact list")
             if item.skips and not acknowledge_skips:

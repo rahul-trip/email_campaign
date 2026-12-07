@@ -1,0 +1,128 @@
+/**
+ * What a notification says and where it leads. The server sends only its kind and data; the words
+ * (in the workspace's own vocabulary) and the link are made here, for the bell and for Today.
+ */
+import { Check, CircleCheck, CircleX, FileText, Flame, Info, Pause, SearchCheck, ShieldAlert, TriangleAlert, UserPlus, X, type LucideIcon } from "lucide-react";
+import type { Schemas } from "../api/client";
+import { DICTIONARY, count, modeOf } from "../mode/dictionary";
+
+export type Notice = Schemas["NotificationOut"];
+export type Tone = "plain" | "attention" | "working" | "error" | "good";
+
+/** Where a notice leads: a page in a workspace (with its search), a URL outside the workspaces, or nowhere. */
+export type Target = { path: string; search?: Record<string, string> } | { url: string } | null;
+
+export type Described = { title: string; detail: string; icon: LucideIcon; tone: Tone; to: Target };
+
+export const num = (value: unknown): number => (typeof value === "number" ? value : 0);
+export const str = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
+
+/** What a notice says, in the words of the workspace it is about, and where it belongs. */
+export function describe(n: Notice, kind: Schemas["WorkspaceKind"] | undefined): Described {
+  const words = DICTIONARY[modeOf(kind)];
+  const job = modeOf(kind) === "job";
+  const d = n.data;
+  const records = words.records.toLowerCase();
+  const draft = job ? ["intro note", "intro notes"] : ["draft", "drafts"];
+  const workspace = str(d.workspace_name) ?? "a workspace";
+  const run = str(d.run_id);
+  switch (n.kind) {
+    case "drafts_ready": {
+      const hot = num(d.hot);
+      return {
+        title: `${count(num(d.drafts), draft[0], draft[1])} ready`,
+        detail: hot ? `${hot} of them above your hot line` : `Waiting for you in ${words.toApprove}`,
+        icon: FileText,
+        tone: "plain",
+        to: { path: "/review" },
+      };
+    }
+    case "hot_lead":
+      return {
+        title: `Hot ${words.record.toLowerCase()}: ${str(d.company) ?? "Not known"}`,
+        detail: `Score ${num(d.fit)}, above your hot line of 75`,
+        icon: Flame,
+        tone: "attention",
+        to: { path: "/triage" },
+      };
+    case "needs_attention": {
+      const held = num(d.held);
+      const failed = num(d.failed);
+      const parts = [held ? `${held} held` : "", failed ? `${failed} stopped after every try` : ""].filter(Boolean);
+      return {
+        title: `${count(held + failed, words.record.toLowerCase(), records)} ${held + failed === 1 ? "needs" : "need"} you`,
+        detail: parts.join(", ") || `Open ${words.needsYou}`,
+        icon: TriangleAlert,
+        tone: "attention",
+        to: { path: "/attention" },
+      };
+    }
+    case "auto_approved":
+      return {
+        title: `${count(num(d.approved), `cold ${draft[0]}`, `cold ${draft[1]}`)} approved for you`,
+        detail: "Saved to your mailbox as drafts",
+        icon: CircleCheck,
+        tone: "good",
+        to: { path: "/leads" },
+      };
+    case "run_finished":
+      return {
+        title: "Search finished",
+        detail: `${count(num(d.moved), words.record.toLowerCase(), records)} moved on, ${count(num(d.drafts), draft[0], draft[1])} written`,
+        icon: SearchCheck,
+        tone: "working",
+        to: { path: run ? `/runs/${run}` : "/runs" },
+      };
+    case "run_failed":
+      return {
+        title: "Search failed",
+        detail: str(d.reason) ? `${str(d.reason)}. Try again from ${words.searches}` : `Try again from ${words.searches}`,
+        icon: CircleX,
+        tone: "error",
+        to: { path: run ? `/runs/${run}` : "/runs" },
+      };
+    case "discovery_paused":
+      return {
+        title: `Discovery paused while ${count(num(d.waiting), draft[0], draft[1])} wait`,
+        detail: `It starts again when fewer than ${num(d.limit) || num(d.waiting)} ${draft[1]} are waiting for you`,
+        icon: Pause,
+        tone: "attention",
+        to: { path: "/runs" },
+      };
+    case "join_requested":
+      return {
+        title: `${str(d.name) ?? str(d.email) ?? "Someone"} asked to join`,
+        detail: "Answer in Settings › Team",
+        icon: UserPlus,
+        tone: "plain",
+        to: { path: "/settings", search: { tab: "team" } },
+      };
+    case "join_approved":
+      return { title: `You can now open ${workspace}`, detail: "Your request to join was accepted", icon: Check, tone: "good", to: { path: "/" } };
+    case "join_rejected":
+      return { title: `${workspace} did not accept your request`, detail: "Ask an admin there to invite you", icon: X, tone: "plain", to: null };
+    case "account":
+      return { title: str(d.text) ?? "A notice about your account", detail: "See your plan", icon: Info, tone: "plain", to: { path: "/settings", search: { tab: "plan" } } };
+    case "platform_alert": {
+      const link = str(d.link);
+      return {
+        title: str(d.title) ?? "Something needs the platform team",
+        detail: (str(d.text) ?? "").split("\n")[0],
+        icon: ShieldAlert,
+        tone: "error",
+        to: { url: link && link.startsWith("/") ? link : "/admin" },
+      };
+    }
+  }
+}
+
+export const TONE: Record<Tone, string> = {
+  plain: "border border-line bg-surface text-ink-2",
+  attention: "bg-attention-soft text-attention",
+  working: "bg-working-soft text-working",
+  error: "bg-error-soft text-error",
+  good: "bg-good-soft text-good",
+};
+
+/** The icon colour for each tone, where a notice is a line rather than a badge. */
+export const TONE_TEXT: Record<Tone, string> = { plain: "text-ink-2", attention: "text-attention", working: "text-working", error: "text-error", good: "text-good" };

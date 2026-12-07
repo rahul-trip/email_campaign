@@ -8,12 +8,11 @@
 #      docs/design.md "Choosing colours" (AA contrast, an accent never taken for a status).
 #
 # Outputs (never edit them by hand):
-#   web3/src/theme.generated.css         the web app: light, and dark twice (the system's, the switch's)
+#   web4/src/theme.generated.css         the web app: light, and dark twice (the system's, the switch's)
 #   outbound/domain/theme_tokens.py      the public proof page and Outbound's own emails
-#   web3/src/components/proof-page.css   the app's preview of the proof page
 #   outbound/api/mcp/app.html            the chat-app card's fallback colours (between its theme marks)
-#   web3/public/favicon.svg              the small logo, and its PNG fallbacks favicon-32.png and
-#                                        apple-touch-icon.png (rendered with web3's Playwright)
+#   web4/public/favicon.svg              the small logo, and its PNG fallbacks favicon-32.png and
+#                                        apple-touch-icon.png (rendered with web4's Playwright)
 #
 # A value is a colour ("#rrggbb", "rgb(r g b / a)"), a shadow, or "{token}": another token of the
 # same mode. The web app keeps "{token}" as var(--token); the proof page, the emails and the logo
@@ -198,7 +197,7 @@ accent = "{primary}"
 
 # ------------------------------------------------------------------ the small logo
 
-# web3/public/favicon.svg switches with the browser's theme; the PNGs take the light values.
+# web4/public/favicon.svg switches with the browser's theme; the PNGs take the light values.
 [favicon]
 loop = "{primary}"
 arrow = "{teal}"

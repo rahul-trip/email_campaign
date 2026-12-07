@@ -311,6 +311,44 @@
         "title": "ApproveWorkspaceIn",
         "type": "object"
       },
+      "ArchiveManyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "company_ids": {
+            "items": {
+              "maxLength": 10000,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Company Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company_ids"
+        ],
+        "title": "ArchiveManyIn",
+        "type": "object"
+      },
+      "ArchiveManyOut": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed",
+          "skipped"
+        ],
+        "title": "ArchiveManyOut",
+        "type": "object"
+      },
       "AttentionOut": {
         "properties": {
           "detail": {
@@ -1342,6 +1380,18 @@
       },
       "CompanyOut": {
         "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
           "attempts": {
             "default": 0,
             "title": "Attempts",
@@ -1732,6 +1782,18 @@
       },
       "CompanyRowOut": {
         "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
           "attempts": {
             "default": 0,
             "title": "Attempts",
@@ -2290,6 +2352,11 @@
             },
             "title": "Calls By Provider",
             "type": "object"
+          },
+          "lead_charges": {
+            "default": 0,
+            "title": "Lead Charges",
+            "type": "integer"
           },
           "outcomes": {
             "additionalProperties": {
@@ -4151,6 +4218,50 @@
         "title": "FailureKind",
         "type": "string"
       },
+      "FilterCountsOut": {
+        "properties": {
+          "buckets": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Bucket"
+            },
+            "title": "Buckets",
+            "type": "object"
+          },
+          "hot": {
+            "title": "Hot",
+            "type": "integer"
+          },
+          "matching_roles": {
+            "title": "Matching Roles",
+            "type": "integer"
+          },
+          "min_fit_70": {
+            "title": "Min Fit 70",
+            "type": "integer"
+          },
+          "source_discovery": {
+            "title": "Source Discovery",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "hot",
+          "min_fit_70",
+          "source_discovery",
+          "matching_roles",
+          "buckets"
+        ],
+        "title": "FilterCountsOut",
+        "type": "object"
+      },
       "FindEmailAgainIn": {
         "additionalProperties": false,
         "properties": {
@@ -5282,6 +5393,11 @@
           "headline": {
             "title": "Headline",
             "type": "string"
+          },
+          "lead_charges_milli": {
+            "default": 0,
+            "title": "Lead Charges Milli",
+            "type": "integer"
           },
           "next_step": {
             "title": "Next Step",
@@ -10419,6 +10535,64 @@
         "title": "RowOut",
         "type": "object"
       },
+      "RuleOutIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RuleOutIn",
+        "type": "object"
+      },
+      "RuleOutOut": {
+        "properties": {
+          "campaign_id": {
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "disqualifiers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Disqualifiers",
+            "type": "array"
+          },
+          "rule_out": {
+            "title": "Rule Out",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "rule_out",
+          "disqualifiers"
+        ],
+        "title": "RuleOutOut",
+        "type": "object"
+      },
+      "RuleOutUndoIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "RuleOutUndoIn",
+        "type": "object"
+      },
       "RunCallOut": {
         "properties": {
           "avg_latency_ms": {
@@ -11335,6 +11509,36 @@
           "redirect_url"
         ],
         "title": "SignInDoneOut",
+        "type": "object"
+      },
+      "SignInLinkIn": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "SignInLinkIn",
+        "type": "object"
+      },
+      "SignInLinkUseIn": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "maxLength": 200,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "SignInLinkUseIn",
         "type": "object"
       },
       "SignInOut": {
@@ -17310,6 +17514,94 @@
         ]
       }
     },
+    "/api/auth/sign-in-link": {
+      "post": {
+        "description": "Public. Email a sign-in link. The answer is always the same, and is given before anything\nis looked up or sent, so neither its words nor its time say whether an account exists.",
+        "operationId": "request_sign_in_link_api_auth_sign_in_link_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Request Sign In Link Api Auth Sign In Link Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Sign In Link",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/sign-in-link/use": {
+      "post": {
+        "description": "Public. Sign in with the link's token. Only this POST uses it up: a mail scanner that\nopens the link's page does not.",
+        "operationId": "use_sign_in_link_api_auth_sign_in_link_use_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInLinkUseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Use Sign In Link",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/candidate/sources": {
       "get": {
         "operationId": "sources_api_candidate_sources_get",
@@ -17821,6 +18113,16 @@
           },
           {
             "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Archived",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
@@ -17923,6 +18225,337 @@
           }
         },
         "summary": "Companies",
+        "tags": [
+          "leads"
+        ]
+      }
+    },
+    "/api/companies/archive": {
+      "post": {
+        "description": "Set leads aside: out of the lists, counts and review queue, and not worked on. Their\nstatus and everything kept on them stay as they are.",
+        "operationId": "archive_api_companies_archive_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveManyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveManyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive",
+        "tags": [
+          "leads"
+        ]
+      }
+    },
+    "/api/companies/counts": {
+      "get": {
+        "description": "How many leads ``GET /api/companies`` matches with these filters, and how many it would\nwith one of the filters the list offers set as well (or instead of its current value).",
+        "operationId": "company_counts_api_companies_counts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CompanyStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hold_reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/HoldReason"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hold Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "campaign_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "waiting_for_credits",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Waiting For Credits"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_fit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Fit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hot",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hot"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CompanySource"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bucket",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Bucket"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bucket"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plan",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "any",
+                    "approve",
+                    "linkedin",
+                    "add_person",
+                    "retry",
+                    "wait",
+                    "skip"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plan"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plan_due",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plan Due"
+            }
+          },
+          {
+            "in": "query",
+            "name": "matching_roles",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Matching Roles"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "any",
+                    "none",
+                    "replied",
+                    "interview",
+                    "not_here",
+                    "no"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Archived",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterCountsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Company Counts",
         "tags": [
           "leads"
         ]
@@ -18138,6 +18771,48 @@
           }
         },
         "summary": "Retry Many",
+        "tags": [
+          "leads"
+        ]
+      }
+    },
+    "/api/companies/unarchive": {
+      "post": {
+        "description": "Restore archived leads as they were.",
+        "operationId": "unarchive_api_companies_unarchive_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveManyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveManyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unarchive",
         "tags": [
           "leads"
         ]
@@ -19365,6 +20040,112 @@
           }
         },
         "summary": "Retry",
+        "tags": [
+          "leads"
+        ]
+      }
+    },
+    "/api/companies/{company_id}/rule-out": {
+      "post": {
+        "description": "Not a fit: add the person's reason to the brief of the lead's campaign as a rule-out.\nThe lead and its email are not changed.",
+        "operationId": "add_rule_out_api_companies__company_id__rule_out_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleOutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleOutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Rule Out",
+        "tags": [
+          "leads"
+        ]
+      }
+    },
+    "/api/companies/{company_id}/rule-out/undo": {
+      "post": {
+        "description": "Remove a rule-out added from this lead.",
+        "operationId": "undo_rule_out_api_companies__company_id__rule_out_undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleOutUndoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleOutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Rule Out",
         "tags": [
           "leads"
         ]

@@ -1,12 +1,13 @@
 name: ci
 
 # Lean pull requests, full runs on main (decision 76; docs/technical/quality/ci-cd.md).
-# Pull request: lint, types, layers, the web build and checks, gitleaks over the pull request's
+# Pull request: lint, types, layers, web4's build and checks, gitleaks over the pull request's
 # commits, and only the affected tests (scripts/affected_tests.py --lean): Python on SQLite in at
-# most two shards (the whole suite when the selector says FULL, still on SQLite only), the affected
-# browser specs in one job (a smoke set when it says FULL), Postgres in one job only when outbound/db
-# or tests/db/test_rls* change, the Docker image and dependency audits only when their files change.
-# FULL matrix (Python on SQLite and Postgres in four shards each, every browser shard, the image,
+# most two shards (the whole suite when the selector says FULL, still on SQLite only), the web4
+# browser check when the app or the server it drives changed, Postgres in one job only when
+# outbound/db or tests/db/test_rls* change, the Docker image and dependency audits only when their
+# files change. web2/ and web3/ are retired: nothing here builds or tests them.
+# FULL matrix (Python on SQLite and Postgres in four shards each, the browser check, the image,
 # the audits): a push to main, every night, a manual run (the default), before a deploy, and a pull
 # request labelled `full-tests`.
 on:
@@ -52,10 +53,7 @@ jobs:
       py_files: ${{ steps.plan.outputs.py_files }}
       py_shards: ${{ steps.plan.outputs.py_shards }}
       py_total: ${{ steps.plan.outputs.py_total }}
-      e2e_full: ${{ steps.plan.outputs.e2e_full }}
-      e2e_specs: ${{ steps.plan.outputs.e2e_specs }}
-      e2e_shards: ${{ steps.plan.outputs.e2e_shards }}
-      e2e_total: ${{ steps.plan.outputs.e2e_total }}
+      browser: ${{ steps.plan.outputs.browser }}
       pg_targets: ${{ steps.plan.outputs.pg_targets }}
       pg_shards: ${{ steps.plan.outputs.pg_shards }}
       pg_total: ${{ steps.plan.outputs.pg_total }}
@@ -84,7 +82,7 @@ jobs:
             || uv run python -m scripts.affected_tests --full --github-output "$GITHUB_OUTPUT"
           {
             echo "### Tests chosen (full run: $FULL)"
-            grep -E '^((py|e2e)_(reason|total)|pg_(total|targets)|image|audit)=' "$GITHUB_OUTPUT" | sed 's/^/- /'
+            grep -E '^(py_(reason|total)|browser(_reason)?|pg_(total|targets)|image|audit)=' "$GITHUB_OUTPUT" | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
 
   checks:
@@ -180,8 +178,10 @@ jobs:
       # One database per worker (tests/db/conftest.py). The legacy agent/ tests never ran here.
       - run: uv run pytest $TARGETS -n auto --dist loadfile || [ $? -eq 5 ]
 
-  web3:
-    name: Web types, build, API client and route parity
+  # The web app. It runs on every change: any API change can make its generated client stale. Its
+  # colours are also covered by `scripts.theme --check` in the checks job.
+  web4:
+    name: Web4 types, design tokens, build and API client
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -195,44 +195,36 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web3/package-lock.json
+          cache-dependency-path: web4/package-lock.json
       - run: uv sync --frozen
       - run: npm ci
-        working-directory: web3
+        working-directory: web4
       - name: Generated client matches the API
-        working-directory: web3
+        working-directory: web4
         run: |
           npm run gen:api
           git diff --exit-code openapi.json src/api/schema.ts
-      - run: npm run build
-        working-directory: web3
-      - name: Every API route web2 uses is used by web3
-        working-directory: web3
-        run: npm run check:parity
+      - name: Types
+        working-directory: web4
+        run: npx tsc --noEmit
       - name: Every colour and font size comes from the design system
-        working-directory: web3
-        run: npm run check:tokens
-      - name: React hooks are called in the same order every render (rules-of-hooks)
-        working-directory: web3
-        run: npm run lint:hooks
+        working-directory: web4
+        run: node scripts/check-tokens.mjs
+      - run: npm run build
+        working-directory: web4
 
-  # The browser tests take about 3.5 minutes in one piece. Each shard is a separate runner with its
-  # own server and database (scripts/e2e_server.py), so they cannot disturb each other, and the
-  # slowest one sets the time. Four shards bring a full run to about two minutes; a lean pull
-  # request runs its selected specs (or the smoke set) in one job.
-  web3-browser:
-    name: Web browser tests and tour (${{ matrix.shard }}/${{ needs.select.outputs.e2e_total }})
+  # Every page of web4, both kinds of workspace, light and dark, wide and narrow, and a few flows
+  # (web4/scripts/browser-pass.mjs), against the real server and worker with fake vendors
+  # (scripts/e2e_server.py). One job: about ten minutes, most of it page loads.
+  web4-browser:
+    name: Web4 browser check
     needs: select
-    if: needs.select.outputs.e2e_total != '0'
+    if: needs.select.outputs.browser == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.select.outputs.e2e_shards) }}
     env:
-      PLAYWRIGHT_CHANNEL: chrome  # the runner's own Chrome: no browser download, no apt
-      E2E_SPECS: ${{ needs.select.outputs.e2e_specs }}  # empty: every spec (web3/e2e/shard.mjs)
+      WEB4_URL: http://127.0.0.1:8765  # the Python server hands out web4/dist, as in production
+      API_URL: http://127.0.0.1:8765
     steps:
       - uses: actions/checkout@v4
         with:
@@ -244,18 +236,45 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web3/package-lock.json
+          cache-dependency-path: web4/package-lock.json
       - run: uv sync --frozen
       - run: npm ci
-        working-directory: web3
+        working-directory: web4
       - run: npm run build
-        working-directory: web3
-      # The selected spec files (or all of them) by measured seconds (web3/e2e/shard.mjs, shard-weights.json); fails if a shard would be empty.
-      # list: each test's time shows in the log.
-      - run: |
-          specs=$(node e2e/shard.mjs ${{ matrix.shard }} ${{ needs.select.outputs.e2e_total }})  # an assignment: a failure stops the step before Playwright runs everything
-          npx playwright test --reporter=list $specs
-        working-directory: web3
+        working-directory: web4
+      # Both checks below drive the runner's own Chrome (channel "chrome"): no browser download, no
+      # apt. Both run against `uv run python -m scripts.e2e_server` (:8765, serving web4/dist built
+      # above, a new throwaway database each start), each with its own server, so what one changes
+      # the other never sees. The browser pass step starts it, waits for /api/health, seeds invented
+      # leads and a job-search workspace (web4/scripts/seed-e2e.sh), waits for the worker's drafts
+      # and stops it by PID. The specs step's server is started by Playwright itself (`webServer`
+      # in web4/playwright.config.ts), unseeded: the specs make their own data.
+      - name: Every page and flow, on the fake-vendor server
+        run: |
+          uv run python -m scripts.e2e_server > e2e-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 60); do curl -sf "$API_URL/api/health" > /dev/null && break; sleep 1; done
+          curl -sf "$API_URL/api/health"
+          sh web4/scripts/seed-e2e.sh
+          sleep 30  # the worker writes the drafts the pages show
+          cd web4 && node scripts/browser-pass.mjs
+      # web4/e2e/*.spec.ts: the safety specs (approval, public pages, destructive actions, roles)
+      # and the chat-app card (outbound/api/mcp/app.html). One worker (the config).
+      - name: Browser specs, on a new fake-vendor server
+        if: hashFiles('web4/e2e/*.spec.ts') != ''
+        working-directory: web4
+        run: npx playwright test --reporter=list
+      - name: Report, screenshots, traces and server log of a failed check
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web4-browser-pass
+          path: |
+            web4/test-results/
+            e2e-server.log
+          retention-days: 7
+          if-no-files-found: ignore
 
   image:
     name: Docker image builds and starts
@@ -309,10 +328,10 @@ jobs:
         if: needs.select.outputs.audit == 'true'
         with:
           node-version: 22
-      - name: Known vulnerabilities in web3 dependencies
+      - name: Known vulnerabilities in web4 dependencies
         if: needs.select.outputs.audit == 'true'
         continue-on-error: true
-        working-directory: web3
+        working-directory: web4
         run: npm audit --audit-level=high
 
   # The one check to require in branch protection: the test jobs above change in number and name
@@ -322,7 +341,7 @@ jobs:
   ci-result:
     name: CI result
     if: always()
-    needs: [select, checks, tests-sqlite, tests-postgres, web3, web3-browser, image, security]
+    needs: [select, checks, tests-sqlite, tests-postgres, web4, web4-browser, image, security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

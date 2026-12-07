@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Today — Alex's job search</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-container": "#d58d36",
+            "on-secondary-container": "#006f66",
+            "secondary": "#006a61",
+            "surface-variant": "#e5e2dc",
+            "outline": "#7e747f",
+            "on-error-container": "#93000a",
+            "on-tertiary-fixed-variant": "#683d00",
+            "inverse-on-surface": "#f3f0ea",
+            "tertiary-fixed-dim": "#ffb86a",
+            "on-surface": "#1c1c18",
+            "surface": "#fcf9f3",
+            "on-background": "#1c1c18",
+            "tertiary-container": "#4e2c00",
+            "on-secondary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "primary-fixed-dim": "#ecb1ff",
+            "secondary-container": "#86f2e4",
+            "surface-bright": "#fcf9f3",
+            "on-primary-fixed-variant": "#633276",
+            "background": "#fcf9f3",
+            "on-primary-fixed": "#320046",
+            "on-secondary-fixed-variant": "#005049",
+            "on-primary": "#ffffff",
+            "surface-container": "#f0eee8",
+            "error": "#ba1a1a",
+            "primary-fixed": "#f9d8ff",
+            "surface-dim": "#dcdad4",
+            "on-tertiary-fixed": "#2c1700",
+            "surface-tint": "#7d4a8f",
+            "error-container": "#ffdad6",
+            "tertiary": "#301a00",
+            "outline-variant": "#d0c3cf",
+            "tertiary-fixed": "#ffdcbc",
+            "on-error": "#ffffff",
+            "primary": "#36034a",
+            "surface-container-low": "#f6f3ed",
+            "inverse-surface": "#31312d",
+            "surface-container-high": "#ebe8e2",
+            "secondary-fixed": "#89f5e7",
+            "on-surface-variant": "#4d444e",
+            "on-secondary-fixed": "#00201d",
+            "on-tertiary": "#ffffff",
+            "on-primary-container": "#c088d2",
+            "primary-container": "#4e1e61",
+            "inverse-primary": "#ecb1ff",
+            "secondary-fixed-dim": "#6bd8cb",
+            "surface-container-highest": "#e5e2dc"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem",
+            "space-md": "1rem",
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "gutter": "1.5rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "label-lg": ["Inter"],
+            "body-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-sm": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-md": ["Inter"]
+          },
+          "fontSize": {
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+    }
+    .material-symbols-outlined.filled {
+      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-low text-on-surface min-h-screen flex justify-center">
+<!-- Mobile 390px Frame -->
+<div class="w-full max-w-[390px] bg-surface-container-low min-h-screen flex flex-col relative pb-36">
+<!-- 3px Teal Accent Strip at the very top -->
+<div class="w-full h-[3px] bg-secondary shrink-0"></div>
+<!-- Top App Bar (no border-b, tonal separation) -->
+<header class="bg-surface-container-low px-space-md pt-space-sm pb-space-xs sticky top-0 z-20">
+<div class="flex items-center justify-between h-11">
+<div class="flex items-center gap-space-sm">
+<button aria-label="Open menu" class="w-11 h-11 -ml-2 flex items-center justify-center rounded-lg text-on-surface hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" type="button">
+<span class="material-symbols-outlined">menu</span>
+</button>
+<div class="flex items-center gap-space-sm">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight">Alex's job search</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm">Job Search</span>
+</div>
+</div>
+<button aria-label="User profile AR" class="w-11 h-11 -mr-1 flex items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="w-8 h-8 rounded-full bg-surface-container-high border border-outline-variant flex items-center justify-center font-label-md text-label-md text-on-surface">AR</span>
+</button>
+</div>
+<!-- Engine Status Line -->
+<div class="flex items-center gap-2 pl-1 pb-2">
+<span class="w-2 h-2 rounded-full bg-secondary inline-block shrink-0"></span>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">Engine running · next search 14:00</p>
+</div>
+</header>
+<!-- Main Content -->
+<main class="px-space-md pt-space-sm flex-1 flex flex-col gap-space-md">
+<!-- Page Heading -->
+<section class="pt-1">
+<h1 class="font-headline-md text-headline-md text-on-surface">Today</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 tabular-nums">5 notes ready · 2 need you</p>
+</section>
+<!-- Decision Card 1 (Primary Action) -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-md flex flex-col gap-space-md">
+<div class="flex items-start justify-between gap-space-sm">
+<div>
+<p class="font-label-md text-label-md text-on-surface-variant">Kestrel Data</p>
+<h2 class="font-headline-sm text-headline-sm text-on-surface mt-0.5">Founding Backend Engineer</h2>
+</div>
+<div class="flex flex-col items-end shrink-0 bg-surface-container-low border border-outline-variant rounded-lg px-2.5 py-1.5">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Fit</span>
+<span class="font-headline-sm text-headline-sm text-on-surface tabular-nums">86</span>
+</div>
+</div>
+<!-- 2x2 Metadata Grid -->
+<div class="grid grid-cols-2 gap-x-space-md gap-y-space-sm pt-1 border-t border-surface-container">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">code</span>
+<span class="font-body-sm text-body-sm text-on-surface">Go, Postgres</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">public</span>
+<span class="font-body-sm text-body-sm text-on-surface tabular-nums">Remote, 5h overlap</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">payments</span>
+<span class="font-body-sm text-body-sm text-on-surface tabular-nums">Seed, $170–190k</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">schedule</span>
+<span class="font-body-sm text-body-sm text-on-surface tabular-nums">Posted 3d ago</span>
+</div>
+</div>
+<!-- Status Summary Row (colour + icon + word) -->
+<div class="flex items-center gap-space-sm flex-wrap">
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md tabular-nums">
+<span class="material-symbols-outlined filled" style="font-size: 15px;">check_circle</span>
+            3 Pass
+          </span>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md tabular-nums">
+<span class="material-symbols-outlined" style="font-size: 15px;">help</span>
+            1 Unknown
+          </span>
+</div>
+<!-- Primary Button (ONLY ONE on screen) -->
+<button class="w-full min-h-[44px] rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-2 hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-opacity" type="button">
+          Review note
+        </button>
+</article>
+<!-- Subtle Swipe Hint -->
+<div class="flex items-center justify-center gap-1.5 py-0.5 text-on-surface-variant">
+<span class="material-symbols-outlined" style="font-size: 16px;">swipe_left</span>
+<span class="font-body-sm text-body-sm">Swipe left: not a fit</span>
+</div>
+<!-- Decision Card 2 (Secondary Action) -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-md flex flex-col gap-space-md">
+<div class="flex items-start justify-between gap-space-sm">
+<div>
+<p class="font-label-md text-label-md text-on-surface-variant">Northwind Robotics</p>
+<h2 class="font-headline-sm text-headline-sm text-on-surface mt-0.5">Senior Platform Engineer</h2>
+</div>
+<div class="flex flex-col items-end shrink-0 bg-surface-container-low border border-outline-variant rounded-lg px-2.5 py-1.5">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Fit</span>
+<span class="font-headline-sm text-headline-sm text-on-surface tabular-nums">79</span>
+</div>
+</div>
+<!-- 2x2 Metadata Grid -->
+<div class="grid grid-cols-2 gap-x-space-md gap-y-space-sm pt-1 border-t border-surface-container">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">code</span>
+<span class="font-body-sm text-body-sm text-on-surface">Rust, Kafka</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">public</span>
+<span class="font-body-sm text-body-sm text-on-surface">Remote, US/EU</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">payments</span>
+<span class="font-body-sm text-body-sm text-on-surface tabular-nums">Series A, $185–210k</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">schedule</span>
+<span class="font-body-sm text-body-sm text-on-surface tabular-nums">Posted 2d ago</span>
+</div>
+</div>
+<!-- Status Summary Row (colour + icon + word) -->
+<div class="flex items-center gap-space-sm flex-wrap">
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md tabular-nums">
+<span class="material-symbols-outlined filled" style="font-size: 15px;">check_circle</span>
+            3 Pass
+          </span>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md tabular-nums">
+<span class="material-symbols-outlined" style="font-size: 15px;">help</span>
+            1 Unknown
+          </span>
+</div>
+<!-- Secondary Outlined Button -->
+<button class="w-full min-h-[44px] rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg flex items-center justify-center gap-2 hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" type="button">
+          Review note
+        </button>
+</article>
+<!-- "Needs you" Section -->
+<section class="pt-space-sm flex flex-col gap-space-sm">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Needs you</h2>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl divide-y divide-surface-container overflow-hidden">
+<!-- Row 1 -->
+<button class="w-full min-h-[44px] px-space-md py-3 flex items-start justify-between gap-space-sm text-left hover:bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary transition-colors" type="button">
+<div class="flex flex-col gap-1">
+<span class="inline-flex items-center gap-1 self-start px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined filled" style="font-size: 14px;">warning</span>
+                Needs check
+              </span>
+<p class="font-body-sm text-body-sm text-on-surface">Tidewater Health — no email found · LinkedIn path ready</p>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant shrink-0 mt-1">chevron_right</span>
+</button>
+<!-- Row 2 -->
+<button class="w-full min-h-[44px] px-space-md py-3 flex items-start justify-between gap-space-sm text-left hover:bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary transition-colors" type="button">
+<div class="flex flex-col gap-1">
+<span class="inline-flex items-center gap-1 self-start px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined filled" style="font-size: 14px;">warning</span>
+                Needs check
+              </span>
+<p class="font-body-sm text-body-sm text-on-surface">Ashgrove Labs — website needs check</p>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant shrink-0 mt-1">chevron_right</span>
+</button>
+</div>
+</section>
+</main>
+<!-- Floating Undo Toast -->
+<div class="fixed bottom-20 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] z-30" id="undo-toast">
+<div class="bg-inverse-surface text-inverse-on-surface rounded-xl px-space-md py-2.5 flex items-center justify-between gap-space-sm shadow-md">
+<p class="font-body-sm text-body-sm truncate">Dismissed Tidewater Health</p>
+<button class="min-h-[44px] px-2 -my-2 font-label-lg text-label-lg text-inverse-primary hover:underline focus:outline-none focus:ring-2 focus:ring-inverse-primary rounded" onclick="document.getElementById('undo-toast').style.display='none'" type="button">
+          Undo
+        </button>
+</div>
+</div>
+<!-- Fixed Bottom Tab Bar (no border-t, tonal shift + subtle shadow) -->
+<nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface-container-lowest shadow-[0_-2px_10px_rgba(28,28,24,0.06)] z-30">
+<div class="grid grid-cols-5 h-16">
+<!-- Tab 1: Today (Active) -->
+<a aria-current="page" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-primary-container relative focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary" href="#">
+<span class="w-8 h-0.5 bg-secondary rounded-full absolute top-0"></span>
+<span class="material-symbols-outlined filled">today</span>
+<span class="font-label-sm text-label-sm">Today</span>
+</a>
+<!-- Tab 2: To approve -->
+<a class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface relative focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary" href="#">
+<div class="relative">
+<span class="material-symbols-outlined">fact_check</span>
+<span class="absolute -top-1 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-secondary text-on-secondary font-label-sm text-[10px] leading-4 text-center tabular-nums">5</span>
+</div>
+<span class="font-label-sm text-label-sm">To approve</span>
+</a>
+<!-- Tab 3: Needs you -->
+<a class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface relative focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary" href="#">
+<div class="relative">
+<span class="material-symbols-outlined">notifications_active</span>
+<span class="absolute -top-1 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-[10px] leading-4 text-center tabular-nums">2</span>
+</div>
+<span class="font-label-sm text-label-sm">Needs you</span>
+</a>
+<!-- Tab 4: Companies -->
+<a class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary" href="#">
+<span class="material-symbols-outlined">apartment</span>
+<span class="font-label-sm text-label-sm">Companies</span>
+</a>
+<!-- Tab 5: More -->
+<a class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary" href="#">
+<span class="material-symbols-outlined">more_horiz</span>
+<span class="font-label-sm text-label-sm">More</span>
+</a>
+</div>
+</nav>
+</div>
+</body></html>

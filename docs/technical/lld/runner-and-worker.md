@@ -111,6 +111,8 @@ sequenceDiagram
     Note over R: ConcurrencyConflict → undo, skipped · lead deleted → skipped · other error → undo, failed or deferred
 ```
 
+An archived lead ([ADR 0049](../adr/0049-archived-leads-are-hidden-not-moved.md)) is never picked (`due`, `any_due`, `due_held`, `waiting_for_credits` leave it out), is skipped if it was archived after the list was made, and keeps its state if archived while a stage works on it: the version check refuses the write (the saved draft is undone), and no failure is recorded.
+
 ### Guards (`Guards.check`), in order
 
 | # | Guard | Applies to | Refusal | What the runner does |

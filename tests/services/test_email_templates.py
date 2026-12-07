@@ -26,7 +26,7 @@ LAYOUT = EmailLayout(
 )
 LINK = f"{BASE}/invite/abc123"
 
-SECURITY = {"invite", "platform_invite", "seeker_ready", "reset", "changed", "removal"}
+SECURITY = {"invite", "platform_invite", "seeker_ready", "reset", "changed", "removal", "sign_in"}
 
 
 def contents() -> dict[str, EmailContent]:
@@ -48,6 +48,12 @@ def contents() -> dict[str, EmailContent]:
             f"{BASE}/reset-password?token=t0k3n",
             timedelta(minutes=30),
             WHEN + timedelta(minutes=30),
+        ),
+        "sign_in": t.sign_in_link(
+            "maya@example.com",
+            f"{BASE}/sign-in-link?token=t0k3n",
+            timedelta(minutes=15),
+            WHEN + timedelta(minutes=15),
         ),
         "changed": t.password_changed(LAYOUT, "maya@example.com", WHEN),
         "deleted": t.account_deleted(LAYOUT, "maya@example.com"),

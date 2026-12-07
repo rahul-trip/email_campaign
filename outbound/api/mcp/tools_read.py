@@ -1014,7 +1014,7 @@ def register(server: MCPServer, access: Access) -> None:
         response_format: ResponseFormat = "concise",
     ) -> dict[str, Any]:
         """One report from the Reports page, chosen by `kind`: what became of the companies
-        discovery found (funnel), AI credits spent by vendor and step (cost), day-by-day counts
+        discovery found (funnel), AI credits used, per lead and by vendor (cost), day-by-day counts
         (daily), how often emails were sent unedited or flagged (quality), which sources bring
         leads that fit (sources), the spread of fit scores (fit), or which sources the next
         discovery run would ask (discovery_plan). The answer's `report` names the kind. Concise

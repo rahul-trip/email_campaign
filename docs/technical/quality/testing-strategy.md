@@ -25,7 +25,7 @@ How Outbound is tested, what each kind of test proves, and the rules every test 
 
 ```mermaid
 flowchart TB
-    E2E["Browser tests (Playwright)<br/>web2/e2e: 38+ tests across 7 spec files<br/>real API + worker, fake vendors"]
+    E2E["Browser tests (Playwright)<br/>web4: browser pass and web4/e2e<br/>real API + worker, fake vendors"]
     API["API tests: tests/api (183)<br/>TestClient against the real app and database"]
     SYS["Pipeline end-to-end: tests/db/test_pipeline_e2e.py<br/>targets → drafts with the fake world"]
     DB["Repository, service, stage and runner tests: tests/db (652)<br/>SQLite or Postgres, including row-level security"]
@@ -44,7 +44,7 @@ flowchart TB
 | API | `tests/api/` | 183 | Every endpoint, sign-in and session revocation, every route's declared permission, CSRF, errors, headers, path traversal, the per-workspace webhook, request logging, a worker loop |
 | CLI, config, logging, hygiene | `tests/*.py` | 45 | Commands, the settings switch (three database URLs), log shape and redaction, the no-network rule |
 | Scripts | `tests/scripts/` | 24 | The bake-off's collection and simulation |
-| Browser | `web2/e2e/` | 38+ (7 spec files, including `credits.spec.ts`) | Whole operator and admin flows, every screen on desktop and phone, the guided tour's targets, the credit wait/resume flow |
+| Browser | `web4/scripts/browser-pass.mjs`, `web4/e2e/` | every page; 21 card specs | The pass: every web4 page for both kinds of workspace, light and dark, wide and narrow (console errors, failed API calls, sideways overflow, headings) and a few flows. `e2e/mcp-app.spec.ts`: the chat-app card in a stand-in host. Most actions have no browser test since web3 was retired |
 | Legacy | `agent/tests/` | 61 | The retiring `agent/` package (deleted after the first live run) |
 | **Python total** | | **1,982 collected** (`uv run pytest --collect-only -q`) | |
 
@@ -62,7 +62,7 @@ The counts in [CLAUDE.md](../../../CLAUDE.md) and [phases/README.md](../../phase
 | `tests/providers/helpers.py` | `httpx` mock-transport handlers |
 | `tests/providers/fixtures/` | JSON from vendor documentation ([README](../../../tests/providers/fixtures/README.md)); Scrubby's non-pending shapes are guesses |
 | `tests/contract/` | Shared contracts for finders, verifiers, resolvers and search |
-| `scripts/e2e_server.py` | The real app and worker on throwaway SQLite with the fake world, for Playwright and for local UI work |
+| `scripts/e2e_server.py` | The real app and worker on throwaway SQLite with the fake world, serving `web4/dist`, for the browser checks and local UI work |
 | `scripts/pg_tests.py` | Runs pytest against a throwaway Postgres (`pgserver`), with no Docker |
 
 ## Running tests
@@ -74,8 +74,8 @@ The counts in [CLAUDE.md](../../../CLAUDE.md) and [phases/README.md](../../phase
 | On a given Postgres | `TEST_DATABASE_URL=postgresql+psycopg://… uv run pytest tests` |
 | One area | `uv run pytest tests/db/test_runner.py -q` |
 | Lint, format, types, layers | `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports` |
-| Web types and build | `cd web2 && npm run typecheck && npm run build` |
-| Browser tests | `cd web2 && npm run build && npx playwright test` |
+| Web types and build | `cd web4 && npm run typecheck && npm run check:tokens && npm run build` |
+| Browser checks | [web4/README.md](../../../web4/README.md#how-it-is-served): the pass and `npm run test:e2e` against `scripts/e2e_server.py` |
 
 ## Writing a test
 
@@ -99,5 +99,5 @@ The counts in [CLAUDE.md](../../../CLAUDE.md) and [phases/README.md](../../phase
 ```bash
 uv run pytest --collect-only -q | tail -1
 for d in tests/api tests/db tests/domain tests/providers tests/stages tests/scripts agent; do echo "$d $(uv run pytest --collect-only -q $d | tail -1)"; done
-cd web2 && npx playwright test --list | tail -1
+cd web4 && npx playwright test --list | tail -1
 ```

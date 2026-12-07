@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
@@ -11,7 +11,14 @@ from urllib.parse import urlsplit
 from outbound.db.errors import NotFound
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
-from outbound.domain.brief import Brief
+from outbound.domain.brief import (
+    Brief,
+    RuleOut,
+    RuleOutRefused,
+    rule_out_text,
+    with_rule_out,
+    without_rule_out,
+)
 from outbound.domain.candidate import enough_sources
 from outbound.domain.entities import Campaign, CountryPolicy, Workspace
 from outbound.domain.enums import (
@@ -376,6 +383,56 @@ class SettingsService:
             )
             uow.commit()
             return updated
+
+    # ------------------------------------------------------------------ rule-outs from a lead
+
+    def add_rule_out(self, company_id: str, reason: str) -> RuleOut:
+        """Add a person's reason to the brief of the lead's campaign, so that later screening and
+        qualification rule such companies out. The lead itself is not changed."""
+        text = rule_out_text(reason)
+        return self._change_rule_outs(company_id, text, with_rule_out, "campaign_rule_out_added")
+
+    def remove_rule_out(self, company_id: str, text: str) -> RuleOut:
+        """Take a rule-out away again (the undo of ``add_rule_out``)."""
+        return self._change_rule_outs(
+            company_id, " ".join(text.split()), without_rule_out, "campaign_rule_out_removed"
+        )
+
+    def _change_rule_outs(
+        self, company_id: str, text: str, change: Callable[[Brief, str], Brief], event: str
+    ) -> RuleOut:
+        with self._uow(self._workspace_id) as uow:
+            company = uow.companies.get(company_id)  # NotFound for another workspace's lead
+            if company.campaign_id is None:
+                raise RuleOutRefused(
+                    "rule_out_no_campaign",
+                    say_in(
+                        uow,
+                        "This lead belongs to no campaign, so there is no brief to add it to.",
+                        "This company belongs to no job search, so there is no brief to add it to.",
+                    ),
+                )
+            brief = Brief.from_json(uow.campaigns.get(company.campaign_id).icp_brief)
+            if brief.is_empty:
+                # A brief holding only a rule-out would replace the description as what
+                # companies are judged against.
+                raise RuleOutRefused(
+                    "rule_out_no_brief",
+                    say_in(
+                        uow,
+                        "This campaign has no brief yet: draft it on the Campaigns page first.",
+                        "This job search has no brief yet: draft it first.",
+                    ),
+                )
+            changed = change(brief, text)
+            uow.campaigns.update(company.campaign_id, {"icp_brief": changed.to_json()})
+            uow.candidates.discard_stale(company.campaign_id)  # judged against the old brief
+            # The words are not copied into the history: they may name someone.
+            self._record_change(
+                uow, event, {"campaign_id": company.campaign_id, "company_id": company_id}
+            )
+            uow.commit()
+        return RuleOut(company.campaign_id, text, changed.disqualifiers)
 
     # ------------------------------------------------------------------ country policies
 

@@ -390,6 +390,7 @@ class AuthTokenPurpose(StrEnum):
     INVITE = "invite"
     RESET = "reset"
     REMOVE_DATA = "remove_data"  # confirms a request to be removed from the lead directory
+    SIGN_IN = "sign_in"  # signs an existing person in from their email (never platform staff)
 
 
 class EngineStop(StrEnum):
