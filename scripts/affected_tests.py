@@ -43,6 +43,7 @@ pull request it adds ``--lean`` (decision 76): Python on at most two shards, Pos
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import math
 import re
@@ -131,6 +132,114 @@ EXTRA_TESTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("web4/src/api/", API_TESTS),
     ("web4/openapi.json", API_TESTS),
 )
+
+# Files whose changes are usually local to a few named symbols. When the diff against the base
+# touches only named settings, classes, functions or enum members (no imports, validators,
+# ``model_config`` or other module-level code), only the tests that name those symbols run.
+NARROW = (
+    "outbound/config.py",
+    "outbound/api/schemas.py",
+    "outbound/domain/enums.py",
+    "outbound/domain/platform_settings.py",
+    "tests/stages/fakes.py",
+    "tests/stages/world.py",
+    "tests/api/conftest.py",
+)
+NARROW_MAX_SYMBOLS = 15
+_ENV_NAMES = ("outbound/config.py",)  # settings: also match the environment variable
+
+
+def _named(node: ast.stmt) -> str | None:
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return node.name
+    if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+        return node.target.id
+    if isinstance(node, ast.Assign) and len(node.targets) == 1:
+        target = node.targets[0]
+        if isinstance(target, ast.Name):
+            return target.id
+    return None
+
+
+def _special(node: ast.stmt, name: str) -> bool:
+    """A class member whose change reaches every field: ``model_config`` or a validator."""
+    if name == "model_config":
+        return True
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return any("validator" in ast.dump(d) for d in node.decorator_list)
+    return False
+
+
+def _parts(source: str) -> dict[str, str]:
+    """Every comparable piece as ``{key: ast dump}``: named top-level symbols, named class members
+    (``Class.member``), each class's header, and keys starting ``!`` for what cannot be narrowed
+    (imports and other module-level code, ``model_config``, validators)."""
+    parts: dict[str, str] = {}
+    other: list[str] = []
+    for node in ast.parse(source).body:
+        name = _named(node)
+        if name is None:
+            other.append(ast.dump(node))
+            continue
+        if not isinstance(node, ast.ClassDef):
+            parts[name] = ast.dump(node)
+            continue
+        header = [ast.dump(n) for n in (*node.bases, *node.keywords, *node.decorator_list)]
+        for member in node.body:
+            member_name = _named(member)
+            if member_name is None:
+                header.append(ast.dump(member))
+                continue
+            key = f"{name}.{member_name}"
+            parts[f"!{key}" if _special(member, member_name) else key] = ast.dump(member)
+        parts[name] = "\n".join(header)
+    parts["!module code"] = "\n".join(other)
+    return parts
+
+
+def changed_symbols(old: str, new: str) -> tuple[set[str] | None, str]:
+    """The names a change touches, or None and why the change cannot be narrowed."""
+    try:
+        before, after = _parts(old), _parts(new)
+    except (SyntaxError, ValueError) as error:
+        return None, f"cannot parse ({error.__class__.__name__})"
+    keys = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
+    special = sorted(k[1:] for k in keys if k.startswith("!"))
+    if special:
+        return None, f"{', '.join(special)} changed"
+    names = {k.rsplit(".", 1)[-1] if k.startswith("Settings.") else k for k in keys}
+    if len(names) > NARROW_MAX_SYMBOLS:
+        return None, f"{len(names)} symbols changed (over {NARROW_MAX_SYMBOLS})"
+    return names, ""
+
+
+def _narrow(path: str, repo: Repo) -> tuple[set[str] | None, str]:
+    """Test files that can notice this change to a NARROW file, or None and why not."""
+    old = repo.old_text_of(path) if repo.old_text_of else None
+    if old is None or not repo.exists(path):
+        return None, "new, deleted or no base version"
+    names, why = changed_symbols(old, repo.text_of(path))
+    if names is None:
+        return None, why
+    if not names:
+        return set(), "nothing named changed"
+    # ``Class.member`` is matched by its class; a setting by its name and its environment variable.
+    words = {n.split(".")[0] for n in names}
+    words |= {n.upper() for n in words} if path in _ENV_NAMES else set()
+    pattern = re.compile(r"\b(" + "|".join(sorted(map(re.escape, words))) + r")\b")
+    found = {t for t in repo.tests if t != path and pattern.search(repo.text_of(t))}
+    module, graph = module_of(path), repo.graph
+    if module and graph is not None and module in graph.modules:
+        for user in graph.importers(module):  # modules that use a changed name, then their tests
+            user_path = path_of(user, repo.exists)
+            if not user_path or not pattern.search(repo.text_of(user_path)):
+                continue
+            for hit in {user, *graph.importers(user)}:
+                hit_path = path_of(hit, repo.exists)
+                if hit_path and is_test_file(hit_path):
+                    found.add(hit_path)
+    return found, f"{', '.join(sorted(names))} changed"
+
 
 # --- rules: the browser check ------------------------------------------------------------------
 
@@ -278,6 +387,8 @@ class Repo:
         str
     ]  # every Python file under PACKAGES (data-file readers are looked up here)
     graph: Graph | None
+    # A file's version at the merge base (None: new, or unknown); read only for NARROW files.
+    old_text_of: Callable[[str], str | None] | None = None
 
 
 def _matches(path: str, patterns: Iterable[re.Pattern[str]]) -> bool:
@@ -302,6 +413,17 @@ def select_python(changed: Sequence[str], repo: Repo) -> Selection:
     changed = _live(changed)
     if len(changed) > HUGE_DIFF:
         return Selection.everything(f"{len(changed)} files changed (over {HUGE_DIFF})")
+    narrowed: set[str] = set()
+    notes: list[str] = []
+    for path in [p for p in changed if p in NARROW]:
+        tests, why = _narrow(path, repo)
+        if tests is None:
+            if _matches(path, PY_FULL):
+                return Selection.everything(f"{path}: {why}, so it can change every test")
+            continue  # not narrowed: the ordinary rules below handle it
+        narrowed |= tests
+        notes.append(f"{path}: {why}")
+        changed = [p for p in changed if p != path]
     for path in changed:
         if _matches(path, PY_FULL):
             return Selection.everything(f"{path} can change every test")
@@ -364,10 +486,10 @@ def select_python(changed: Sequence[str], repo: Repo) -> Selection:
                 selected.add(test)
     # A changed test file is always itself selected.
     selected.update(p for p in changed if is_test_file(p) and repo.exists(p))
+    selected |= narrowed
     selected &= set(repo.tests)
-    return Selection(
-        reason=f"{len(selected)} of {len(repo.tests)} test files", files=sorted(selected)
-    )
+    reason = f"{len(selected)} of {len(repo.tests)} test files"
+    return Selection(reason="; ".join([reason, *notes]), files=sorted(selected))
 
 
 # --- browser check ----------------------------------------------------------------------------
@@ -590,7 +712,20 @@ def _text(path: str) -> str:
     return _text_cache[path]
 
 
-def build_repo() -> Repo:
+def _old_text(base: str) -> Callable[[str], str | None]:
+    """A file's text at the merge base with ``base`` (None: not there, or git cannot tell)."""
+
+    def read(path: str) -> str | None:
+        try:
+            merge_base = _git("merge-base", base, "HEAD").strip()
+            return _git("show", f"{merge_base}:{path}")
+        except subprocess.CalledProcessError:
+            return None
+
+    return read
+
+
+def build_repo(base: str = "origin/main") -> Repo:
     tracked = _tracked(["*.py"])
     python_files = [p for p in tracked if p.split("/")[0] in PACKAGES]
     tests = [p for p in python_files if is_test_file(p)]
@@ -604,15 +739,22 @@ def build_repo() -> Repo:
         text_of=_text,
         python_files=python_files,
         graph=graph,
+        old_text_of=_old_text(base),
     )
 
 
-def compute(changed: Sequence[str], *, full: bool = False, lean_run: bool = False) -> Plan:
+def compute(
+    changed: Sequence[str],
+    *,
+    full: bool = False,
+    lean_run: bool = False,
+    base: str = "origin/main",
+) -> Plan:
     if full:
         python = Selection.everything("full run requested")
         browser = Selection.everything("full run requested")
     else:
-        python = select_python(changed, build_repo())
+        python = select_python(changed, build_repo(base))
         browser = select_browser(changed)
     plan = make_plan(python, browser, _load_weights(ROOT / "tests" / "shard_weights.json"))
     return lean(plan, changed) if lean_run else plan
@@ -656,7 +798,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         changed = []
         args.full = True
-    plan = compute(changed, full=args.full, lean_run=args.lean and not args.full)
+    plan = compute(changed, full=args.full, lean_run=args.lean and not args.full, base=args.base)
 
     if args.github_output:
         with open(args.github_output, "a", encoding="utf-8") as out:
