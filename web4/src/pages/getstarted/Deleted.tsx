@@ -11,7 +11,7 @@ import { client, ok } from "../../api/client";
 import type { Me } from "../../app/session";
 import { cx } from "../../lib/cx";
 import { Block, Button, ErrorState } from "../../ui/core";
-import { Field, Textarea } from "../../ui/form";
+import { Field, Input, Textarea } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
 import { problemMessage } from "../public/shared";
 import { DetailRows, GetStartedFrame, shortWhen, useSignOut, type Kind } from "./Frame";
@@ -42,8 +42,10 @@ function Pill({ tone, children }: { tone: "deleted" | "sent"; children: string }
 function Ask({ me, onSent }: { me: Me; onSent: () => void }) {
   const [kind, setKind] = useState<Kind>("seller");
   const [note, setNote] = useState("");
+  const [name, setName] = useState("");
+  const [website, setWebsite] = useState("");
   const ask = useMutation({
-    mutationFn: () => ok(client.POST("/api/me/workspace-request", { body: { name: requestName(me, kind), kind, note: note.trim() } })),
+    mutationFn: () => ok(client.POST("/api/me/workspace-request", { body: { name: name.trim() || requestName(me, kind), website: website.trim(), kind, note: note.trim() } })),
     onSuccess: onSent,
   });
   return (
@@ -81,6 +83,12 @@ function Ask({ me, onSent }: { me: Me; onSent: () => void }) {
             })}
           </div>
         </fieldset>
+        <Field label={kind === "job_seeker" ? "Name (optional)" : "Company name (optional)"}>
+          {(props) => <Input {...props} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        <Field label="Website (optional)">
+          {(props) => <Input {...props} type="url" value={website} maxLength={255} onChange={(e) => setWebsite(e.target.value)} placeholder="https://" />}
+        </Field>
         <Field label="Anything we should know? (optional)">
           {(props) => <Textarea {...props} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} placeholder="For example: our team of 3 wants to keep prospecting in Canada." />}
         </Field>

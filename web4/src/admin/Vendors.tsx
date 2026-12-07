@@ -1,7 +1,7 @@
 /**
  * Vendors and keys. Closed by default: one line per group of vendors, opened one at a time, so the
  * page does not start with a hundred controls. AI models live on their own page. A saved key is
- * never shown again: it can be replaced, tested or removed.
+ * masked: it can be replaced, tested, revealed (audited) or removed.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
@@ -34,6 +34,7 @@ export function VendorsPage() {
   const queryClient = useQueryClient();
   const vendors = useQuery({ queryKey: ["admin", "vendors"], queryFn: () => ok(client.GET("/api/admin/vendors")) });
   const [replacing, setReplacing] = useState<Slot | null>(null);
+  const [revealing, setRevealing] = useState<Slot | null>(null);
   const [adding, setAdding] = useState<Vendor | null>(null);
   const [capping, setCapping] = useState<Vendor | null>(null);
   const [removing, setRemoving] = useState<Slot | null>(null);
@@ -53,7 +54,7 @@ export function VendorsPage() {
     },
   });
   const pause = useMutation({ mutationFn: (v: Vendor) => ok(client.PUT("/api/admin/vendors/{vendor}/paused", { ...path(v.code), body: { paused: !v.paused } })), onSuccess: refresh });
-  const actions = { setReplacing, setAdding, setCapping, setRemoving, test, rollback, pause, tested };
+  const actions = { setReplacing, setRevealing, setAdding, setCapping, setRemoving, test, rollback, pause, tested };
   return (
     <>
       <PageHeader title="Vendors and keys" subtitle="The third-party services the platform pays for. A vendor can have many keys: each call uses one at random and skips a key that is refused or out of credit. A new key reaches the worker on its next run; no restart. AI models are set up on their own page." />
@@ -88,6 +89,7 @@ export function VendorsPage() {
           }}
         />
       )}
+      {revealing && <RevealKey target={revealing} onClose={() => setRevealing(null)} />}
       {replacing && <ReplaceKey target={replacing} onClose={() => setReplacing(null)} onDone={(data) => { refresh(data); setReplacing(null); }} />}
       {capping && <CapDialog vendor={capping} onClose={() => setCapping(null)} onDone={(data) => { refresh(data); setCapping(null); }} />}
       <ConfirmDialog open={Boolean(removing)} title={`Remove ${removing?.vendor.name ?? ""} key ${removing?.slot ?? ""}?`} confirmLabel="Remove the key" danger busy={remove.isPending} onCancel={() => setRemoving(null)} onConfirm={() => removing && remove.mutate(removing)}>
@@ -100,6 +102,7 @@ export function VendorsPage() {
 
 type Actions = {
   setReplacing: (s: Slot) => void;
+  setRevealing: (s: Slot) => void;
   setAdding: (v: Vendor) => void;
   setCapping: (v: Vendor) => void;
   setRemoving: (s: Slot) => void;
@@ -135,7 +138,7 @@ function Group({ role, vendors, ...actions }: { role: string; vendors: Vendor[] 
   );
 }
 
-function VendorBlock({ v, setReplacing, setAdding, setCapping, setRemoving, test, rollback, pause, tested }: { v: Vendor } & Actions) {
+function VendorBlock({ v, setReplacing, setRevealing, setAdding, setCapping, setRemoving, test, rollback, pause, tested }: { v: Vendor } & Actions) {
   const [all, setAll] = useState(false);
   const state = stateOf(v);
   const busy = (slot: number) => test.isPending && test.variables?.vendor.code === v.code && test.variables.slot === slot;
@@ -182,6 +185,7 @@ function VendorBlock({ v, setReplacing, setAdding, setCapping, setRemoving, test
                 {k.balance && <span className={cx("text-small", k.state === "ok" ? "text-muted" : "font-semibold text-error")}>{k.balance}</span>}
                 <span className="ml-auto flex flex-wrap items-center gap-0.5">
                   <Button variant="tertiary" size="sm" onClick={() => setReplacing({ vendor: v, slot: k.slot })}>Replace</Button>
+                  <Button variant="tertiary" size="sm" onClick={() => setRevealing({ vendor: v, slot: k.slot })} title="Shows the full key. Recorded in the audit log.">Reveal</Button>
                   {v.can_test && <Button variant="tertiary" size="sm" busy={busy(k.slot)} onClick={() => test.mutate({ vendor: v, slot: k.slot })} title="Makes one small real call to check the key works">Test</Button>}
                   {k.can_roll_back && <Button variant="tertiary" size="sm" onClick={() => rollback.mutate({ vendor: v, slot: k.slot })}>Roll back</Button>}
                   <Button variant="tertiary" size="sm" onClick={() => setRemoving({ vendor: v, slot: k.slot })}><span className="text-error">Remove</span></Button>
@@ -255,6 +259,24 @@ function AddKeys({ vendor, onClose, onDone }: { vendor: Vendor; onClose: () => v
         {(p) => <Textarea {...p} rows={6} autoComplete="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} className="font-mono" />}
       </Field>
       <Problem error={save.error} />
+    </Dialog>
+  );
+}
+
+/** The full key, fetched as soon as it opens. Every reveal is written to the audit log by the server. */
+function RevealKey({ target, onClose }: { target: Slot; onClose: () => void }) {
+  const { vendor, slot } = target;
+  const reveal = useQuery({ queryKey: ["reveal", vendor.code, slot], gcTime: 0, staleTime: Infinity, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: () => ok(client.POST("/api/admin/vendors/{vendor}/reveal", inSlot(vendor.code, slot))) });
+  return (
+    <Dialog title={`${vendor.name} key ${slot}`} onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Done</Button>}>
+      <Notice tone="warn" title="This view is recorded in the audit log." />
+      {reveal.isPending ? (
+        <p className="text-small text-muted">Loading the key…</p>
+      ) : reveal.isError ? (
+        <Problem error={reveal.error} />
+      ) : (
+        <code className="block rounded-lg border border-line bg-surface-2 p-3 font-mono text-small break-all text-ink select-all">{reveal.data.key}</code>
+      )}
     </Dialog>
   );
 }

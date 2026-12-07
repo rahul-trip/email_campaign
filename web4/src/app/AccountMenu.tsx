@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Compass, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { Compass, LogOut, MessageSquare, ShieldCheck, UserRound } from "lucide-react";
 import { useCallback, useRef } from "react";
 import { client } from "../api/client";
 import { cx } from "../lib/cx";
@@ -43,7 +43,9 @@ const row = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left t
 
 /** The signed-in person's initials: their account, the theme, the admin console for staff, and sign out. */
 export function AccountMenu({ open, onOpen }: MenuProps) {
-  const { me } = useCurrent();
+  const { me, workspace } = useCurrent();
+  // Only a workspace admin can connect an app; everyone else is shown how it works.
+  const admin = workspace.role === "admin";
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => onOpen(false), [onOpen]);
   useDismiss(root, open, close);
@@ -85,6 +87,18 @@ export function AccountMenu({ open, onOpen }: MenuProps) {
               <Compass className="size-4 text-ink-2" aria-hidden />
               Take the tour
             </button>
+            {admin ? (
+              <Link to="/settings" search={{ tab: "chat" } as never} role="menuitem" onClick={close} className={row}>
+                <MessageSquare className="size-4 text-ink-2" aria-hidden />
+                Connect a chat app
+              </Link>
+            ) : (
+              <a href="/help/chat-apps" target="_blank" rel="noopener noreferrer" role="menuitem" onClick={close} className={row}>
+                <MessageSquare className="size-4 text-ink-2" aria-hidden />
+                Use Outbound from a chat app
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            )}
             <div className="flex min-h-12 items-center justify-between gap-3 px-3">
               <span className="text-body text-ink">Theme</span>
               <ThemeSwitch />

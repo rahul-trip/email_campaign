@@ -125,6 +125,16 @@ def test_pages_carry_security_headers(served: Callable[..., TestClient]) -> None
     assert served().get("/api/health").headers["cache-control"] == "no-store"
 
 
+def test_images_may_come_from_the_app_and_the_company_logo_host_only(
+    served: Callable[..., TestClient],
+) -> None:
+    policy = served().get("/").headers["content-security-policy"]
+    directives = {name: sources for name, *sources in (part.split() for part in policy.split(";"))}
+    assert directives["img-src"] == ["'self'", "data:", "https://icons.duckduckgo.com"]
+    # The logo host is allowed for images and for nothing else.
+    assert policy.count("https://") == 1
+
+
 def test_hashed_assets_cache_for_good_and_the_page_is_always_revalidated(
     served: Callable[..., TestClient],
 ) -> None:

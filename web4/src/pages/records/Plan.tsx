@@ -1,7 +1,7 @@
 import { CalendarClock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { client, ok, type Schemas } from "../../api/client";
-import { shortDay } from "../../lib/format";
+import { ago, shortDay } from "../../lib/format";
 import { PLAN_CHOICES, planChoice, type PlanChoice } from "../../lib/plan";
 import { useKind } from "../../lib/words";
 import { Button, Card } from "../../ui/core";
@@ -67,7 +67,7 @@ export function PlanCard({ companyId, plan, readOnly }: { companyId: string; pla
       )}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         {readOnly ? (
-          <span className="text-small text-ink-2">{savedDue ? `Due ${shortDay(savedDue)}` : "No due date"}</span>
+          <span className="text-small text-ink-2">{savedDue ? `Due ${shortDay(savedDue)}` : "No due date"}{plan?.updated_at ? ` · saved ${ago(plan.updated_at)}` : ""}</span>
         ) : (
           <label className="flex items-center gap-2 text-small text-ink-2">
             Due

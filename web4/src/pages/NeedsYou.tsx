@@ -5,17 +5,20 @@ import { useState } from "react";
 import { client, ok } from "../api/client";
 import { isViewing, useCurrent, useIsAdmin } from "../app/session";
 import { useEngine } from "../lib/engine";
+import { shortDay } from "../lib/format";
 import { count } from "../mode/dictionary";
 import { useMode } from "../mode/ModeContext";
 import { Block, Button, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
 import { Tabs } from "../ui/nav";
 import { ConfirmDialog } from "../ui/overlay";
 import { findEmailAgain, useAct } from "./needsyou/act";
+import { apply, NeedsFilter, OPEN, type Narrow } from "./needsyou/Filter";
 import { HeldCard, type Ask } from "./needsyou/HeldCard";
 import { CreditCard, FailedCard, WebsiteRow } from "./needsyou/OtherRows";
 import { useRefreshAll, type SearchBag } from "./records/data";
 
 type Tab = "held" | "failed" | "credits" | "website";
+const STEP_WORD: Record<string, string> = { research: "research", gate: "the fit check", contacts: "finding people", email: "finding an address", copy: "writing", deliver: "the mailbox" };
 /** Older links named the tab by cause. */
 const OLD_TAB: Record<string, Tab> = { contact: "held", rule: "held", stopped: "failed" };
 type Question = Parameters<Ask>[0];
@@ -36,6 +39,7 @@ export function NeedsYouPage() {
   const [question, setQuestion] = useState<Question | null>(null);
   // Which "Resume at" is open: one at a time, so there is one primary button. Undefined: the first.
   const [resumeId, setResumeId] = useState<string | null | undefined>(undefined);
+  const [narrow, setNarrow] = useState<Narrow>(OPEN);
 
   const decision = useQuery({
     queryKey: ["companies", "needs", "decision"],
@@ -58,12 +62,16 @@ export function NeedsYouPage() {
   const reads = [decision, checking, parked, waiting];
 
   const items = decision.data?.items ?? [];
-  const held = [...items.filter((c) => c.status === "held"), ...(checking.data?.items ?? [])];
-  const failed = items.filter((c) => c.status === "failed");
-  const credits = parked.data?.items ?? [];
+  const allHeld = [...items.filter((c) => c.status === "held"), ...(checking.data?.items ?? [])];
+  const allFailed = items.filter((c) => c.status === "failed");
+  const allCredits = parked.data?.items ?? [];
+  // The tab counts stay whole; the search, filters and sort narrow and order the cards shown.
+  const held = apply(allHeld, narrow);
+  const failed = apply(allFailed, narrow);
+  const credits = apply(allCredits, narrow);
   const sites = waiting.data ?? [];
   const addedWaiting = usage.data?.waiting_rows ?? 0;
-  const counts: Record<Tab, number> = { held: held.length, failed: failed.length, credits: credits.length + addedWaiting, website: sites.length };
+  const counts: Record<Tab, number> = { held: allHeld.length, failed: allFailed.length, credits: allCredits.length + addedWaiting, website: sites.length };
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
   const loading = reads.some((q) => q.isPending);
   const failedRead = reads.some((q) => q.isError);
@@ -88,6 +96,13 @@ export function NeedsYouPage() {
   const linkedin = held.filter((c) => c.hold_reason === "linkedin_contacted").slice(0, 200).map((c) => c.id);
   const unproven = held.filter((c) => c.hold_reason === "catch_all_unverified").slice(0, 200).map((c) => c.id);
   const retryable = failed.slice(0, 200).map((c) => c.id);
+  const byStep = Object.entries(
+    failed.reduce<Record<string, string[]>>((acc, c) => {
+      if (c.failed_stage) (acc[c.failed_stage] ??= []).push(c.id);
+      return acc;
+    }, {}),
+  );
+  const renew = usage.data?.period_end ? shortDay(usage.data.period_end) : null;
   const address = mode === "job" ? "address" : "email";
 
   const releaseAll = () =>
@@ -167,6 +182,15 @@ export function NeedsYouPage() {
                 <p className="mt-2 px-1 text-small text-muted">Their {address} step runs again at no cost, knowing about your message.</p>
               </div>
             )}
+            {tab !== "website" && (tab === "held" ? allHeld : tab === "failed" ? allFailed : allCredits).length > 0 && (
+              <NeedsFilter
+                value={narrow}
+                onChange={setNarrow}
+                rows={tab === "held" ? allHeld : tab === "failed" ? allFailed : allCredits}
+                shown={(tab === "held" ? held : tab === "failed" ? failed : credits).length}
+                total={(tab === "held" ? allHeld : tab === "failed" ? allFailed : allCredits).length}
+              />
+            )}
             {bulk && (
               <div className="mb-3 flex justify-end">
                 <Button size="sm" onClick={() => ask(bulk.q)}>
@@ -178,6 +202,32 @@ export function NeedsYouPage() {
               <p className="mb-3 text-small text-muted">
                 Showing {items.length} of {decision.data?.total}. Counts here are for those shown.
               </p>
+            )}
+            {tab === "failed" && !readOnly && byStep.length > 1 && (
+              <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+                <span className="text-small text-muted">Try again by step:</span>
+                {byStep.map(([step, ids]) => (
+                  <Button
+                    key={step}
+                    size="sm"
+                    variant="tertiary"
+                    onClick={() =>
+                      ask({
+                        title: `Try ${count(ids.length, record, records)} at ${STEP_WORD[step] ?? step} again?`,
+                        body: "Each goes back to that step and runs now. Steps that use AI credits will use them again; what was already found is reused.",
+                        label: "Try again",
+                        done: "Started again.",
+                        run: () => ok(client.POST("/api/companies/retry", { body: { company_ids: ids } })),
+                      })
+                    }
+                  >
+                    {(STEP_WORD[step] ?? step).replace(/^./, (ch) => ch.toUpperCase())} ({ids.length})
+                  </Button>
+                ))}
+              </div>
+            )}
+            {tab === "credits" && renew && (allCredits.length > 0 || addedWaiting > 0) && (
+              <p className="mb-3 text-body text-ink-2">Paused where they are, losing nothing. Your AI credits renew {renew}.</p>
             )}
             {tab === "credits" && addedWaiting > 0 && (
               <p className="mb-3 text-body text-ink-2">
@@ -196,7 +246,7 @@ export function NeedsYouPage() {
                   ))}
                 </ul>
               ) : (
-                <Empty title="Nothing held" />
+                <Empty title={allHeld.length ? "Nothing matches" : "Nothing held"} />
               )
             ) : tab === "failed" ? (
               failed.length ? (
@@ -206,7 +256,7 @@ export function NeedsYouPage() {
                   ))}
                 </ul>
               ) : (
-                <Empty title="Nothing failed" />
+                <Empty title={allFailed.length ? "Nothing matches" : "Nothing failed"} />
               )
             ) : tab === "credits" ? (
               credits.length ? (
@@ -216,7 +266,7 @@ export function NeedsYouPage() {
                   ))}
                 </ul>
               ) : addedWaiting ? null : (
-                <Empty title="Nothing waiting for credits" />
+                <Empty title={allCredits.length ? "Nothing matches" : "Nothing waiting for credits"} />
               )
             ) : sites.length ? (
               <ul className={list}>

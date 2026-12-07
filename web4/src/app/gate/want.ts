@@ -18,6 +18,24 @@ export const SIZES = [
 export const ROLE_OPTIONS = ["Backend Engineer", "Full-stack Engineer", "Frontend Engineer", "Senior Software Engineer", "Staff Software Engineer", "Platform Engineer", "DevOps Engineer", "Site Reliability Engineer", "AI/ML Engineer", "LLM/GenAI Engineer", "Data Engineer", "Engineering Manager", "Tech Lead"];
 export const TITLE_OPTIONS = ["CTO", "VP Engineering", "Head of Engineering", "Director of Engineering", "Engineering Manager", "Head of AI", "Tech Lead", "Founder", "Co-founder", "Technical Recruiter", "Talent Acquisition", "Head of Talent"];
 const WRITE_TO = ["CTO", "VP Engineering", "Head of Engineering", "Founder"];
+/** Starting points for the gate. They fill the form; nothing is saved until the person saves. */
+export const SEEKER_STARTERS: { title: string; line: string; fill: Partial<Want> }[] = [
+  {
+    title: "Funded AI startups, backend, remote",
+    line: "Seed to Series B. Startups building AI products.",
+    fill: { roles: ["Backend Engineer"], companies: "Startups that build AI products and have raised money", stages: ["Seed", "Series A", "Series B"], where: ["Remote"], avoid: "Agencies and consultancies" },
+  },
+  {
+    title: "Indian product startups, Bengaluru or remote",
+    line: "Startups in India with their own product.",
+    fill: { companies: "Startups with their own product and a team in Bengaluru, or a remote team", stages: ["Seed", "Series A", "Series B"], where: ["India", "Remote"], avoid: "Outsourcing and IT services companies" },
+  },
+  {
+    title: "European startups hiring across borders",
+    line: "Startups in Europe open to people in other countries.",
+    fill: { companies: "Startups that hire engineers who live in other countries", stages: ["Seed", "Series A", "Series B"], where: ["Germany", "Netherlands", "Ireland", "Sweden", "Remote"], avoid: "Companies that hire only in their own country" },
+  },
+];
 export const QUESTIONS = ["Are they hiring engineers now? For which roles?", "What is their technical stack?"];
 
 /** The sizes a saved brief asks for; all of them is the same as none (any size). */

@@ -105,6 +105,9 @@ export function SetupCheck() {
       {heading}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="tnum text-body font-semibold text-ink">{summary}</p>
+        {missing > 0 && admin && !viewing && (
+          <Link to="/onboarding" className={buttonClass("secondary", "sm")}>Guide me through it</Link>
+        )}
         <div role="progressbar" aria-label="Setup done" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done} aria-valuetext={`${done} of ${items.length} done`} className="h-2 w-48 overflow-hidden rounded-full bg-surface-3">
           <div className="h-full rounded-full bg-primary" style={{ width: `${items.length ? (done / items.length) * 100 : 0}%` }} />
         </div>

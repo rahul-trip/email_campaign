@@ -119,9 +119,14 @@ export function JobsPage() {
           <Empty
             title="No open roles found yet"
             action={
-              <Link to="/runs" className={buttonClass("secondary")}>
-                See {words.searches.toLowerCase()}
-              </Link>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link to="/runs" className={buttonClass("secondary")}>
+                  See {words.searches.toLowerCase()}
+                </Link>
+                <Link to="/settings" search={{ tab: "profile" } as never} className={buttonClass("tertiary")}>
+                  Check your profile
+                </Link>
+              </div>
             }
           >
             Roles appear here as companies are researched and their job boards are read.
@@ -144,6 +149,7 @@ export function JobsPage() {
             )}
             <span className="tnum text-small text-ink-2">
               Showing {items.length} of {total}
+              {first.companies > 0 && ` at ${first.companies} ${first.companies === 1 ? "company" : "companies"}`}
             </span>
           </div>
         </>

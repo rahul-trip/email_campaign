@@ -14,6 +14,7 @@ import { useToast } from "../../../ui/overlay";
 import { Problem } from "../parts";
 import { diff, parseAnswer, promptFor, show, type Change, type Profile } from "./changes";
 import { useSources } from "./Sources";
+import { TrueCheck } from "../../onboarding/Parts";
 
 /** `at`: when it was made, so a new one starts with every row ticked again. */
 export type Proposal = { from: "assistant" | "draft"; rows: Change[]; at: number };
@@ -99,6 +100,21 @@ export function AssistantCard({ proposal, setProposal, open, setOpen }: { propos
               }}
               className="font-mono text-small"
             />
+            <label className="mt-1 inline-flex min-h-8 cursor-pointer items-center text-small font-semibold text-primary hover:underline has-focus-visible:outline-2 has-focus-visible:outline-primary">
+              Upload JSON
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  if (file.size > 100_000) return setProblem("This file is larger than 100 KB. A profile is much smaller.");
+                  void file.text().then((t) => (setAnswer(t), setProblem(null)));
+                }}
+              />
+            </label>
           </Step>
           <Step n={3} title="Check the changes">
             <Button variant="secondary" size="sm" disabled={!answer.trim() || !template.data} onClick={preview}>
@@ -122,6 +138,7 @@ export function AssistantCard({ proposal, setProposal, open, setOpen }: { propos
 /** The rows that would change, each ticked; only the ticked ones are saved. */
 function ChangesTable({ proposal, onDone }: { proposal: Proposal; onDone: () => void }) {
   const [off, setOff] = useState<Set<string>>(new Set());
+  const [sure, setSure] = useState(false);
   const queryClient = useQueryClient();
   const toast = useToast();
   const picked = proposal.rows.filter((r) => !off.has(r.key));
@@ -183,14 +200,16 @@ function ChangesTable({ proposal, onDone }: { proposal: Proposal; onDone: () => 
         </table>
       </div>
       <Problem error={save.error} className="mt-3" />
+      <div className="mt-3">
+        <TrueCheck checked={sure} onChange={setSure} disabled={save.isPending} about="Saving confirms your whole profile, not only these changes." />
+      </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button variant="secondary" busy={save.isPending} disabled={!picked.length} onClick={() => save.mutate()}>
+        <Button variant="secondary" busy={save.isPending} disabled={!picked.length || !sure} onClick={() => save.mutate()}>
           Save checked changes
         </Button>
         <Button variant="tertiary" disabled={save.isPending} onClick={onDone}>
           Discard
         </Button>
-        <span className="text-small text-muted">Saving confirms them as true.</span>
       </div>
     </div>
   );

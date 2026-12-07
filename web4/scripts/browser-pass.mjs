@@ -21,7 +21,7 @@ async function session(scheme, width) {
   const page = await ctx.newPage();
   await page.goto(B + "/sign-in");
   await page.getByLabel("Work or personal email").fill("operator@e2e.example");
-  await page.getByLabel("Password").fill("e2e-password-1234567");
+  await page.getByLabel("Password", { exact: true }).fill("e2e-password-1234567");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForTimeout(2500);
   // The guided tour opens once per browser and covers the page: mark it seen for this account.
@@ -31,7 +31,13 @@ async function session(scheme, width) {
 async function check(page, url, name) {
   const errs = [];
   const onErr = (e) => errs.push("CRASH " + String(e).slice(0, 160));
-  const onCon = (m) => m.type() === "error" && errs.push("console " + m.text().slice(0, 160));
+  // A company logo the icon service does not have is a 404 the page handles (it shows the initial):
+  // the fake server's invented domains have none, so those are not errors.
+  const onCon = (m) => {
+    if (m.type() !== "error") return;
+    if ((m.location()?.url ?? "").includes("icons.duckduckgo.com")) return;
+    errs.push("console " + m.text().slice(0, 160));
+  };
   const onRes = (r) => r.status() >= 400 && r.url().includes("/api/") && !/auth\/me|sign-in-link\/use/.test(r.url()) && errs.push(`${r.status()} ${r.request().method()} ${r.url().replace(/^https?:\/\/[^/]+/, "")}`);
   page.on("pageerror", onErr); page.on("console", onCon); page.on("response", onRes);
   await page.goto(B + url); await page.waitForTimeout(2200);

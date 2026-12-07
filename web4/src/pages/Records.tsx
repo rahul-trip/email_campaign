@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, FilterX, Play, Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowDownUp, ArrowUp, ChevronLeft, ChevronRight, FilterX, Play, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
@@ -13,7 +13,8 @@ import { useToast } from "../ui/overlay";
 import { useArchive } from "./records/archive";
 import { TAB_BUCKET, TAB_LABEL, TAB_ORDER, useRefreshAll, type SearchBag, type TabKey } from "./records/data";
 import { FilterBar, useActiveFilters, type ActiveFilter } from "./records/FilterBar";
-import { CLEAR, filterCounts, listQuery, PAGE_SIZE, sortOf, tabOf, type FilterKey } from "./records/query";
+import { CLEAR, filterCounts, listQuery, PAGE_SIZE, sortOf, directionOf, tabOf, type FilterKey } from "./records/query";
+import { FindPeopleDialog, MAX_FIND } from "./records/FindPeople";
 import { RecordTable } from "./records/Table";
 import { ViewMenu } from "./records/ViewMenu";
 
@@ -23,6 +24,9 @@ const SORTS = [
   ["updated", "Last changed"],
   ["name", "Name A to Z"],
   ["status", "Status"],
+  ["country", "Country"],
+  ["source", "Source"],
+  ["priority", "Priority"],
 ] as const;
 
 /** Every filter out of the link. */
@@ -42,6 +46,7 @@ export function RecordsPage() {
 
   const tab = tabOf(search);
   const sort = sortOf(search);
+  const direction = directionOf(search);
   const page = Math.max(1, Number(search.page) || 1);
   const [typed, setTyped] = useState(typeof search.q === "string" ? search.q : "");
   useEffect(() => setTyped(typeof search.q === "string" ? search.q : ""), [search.q]);
@@ -55,7 +60,7 @@ export function RecordsPage() {
   const query = listQuery(search);
   const list = useQuery({
     queryKey: ["companies", "records", search],
-    queryFn: () => ok(client.GET("/api/companies", { params: { query: { ...query, sort, include: "summary", limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE } } })),
+    queryFn: () => ok(client.GET("/api/companies", { params: { query: { ...query, sort, direction, include: "summary", limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE } } })),
     placeholderData: keepPreviousData,
     refetchInterval: 15_000,
   });
@@ -71,6 +76,7 @@ export function RecordsPage() {
   // Selecting rows (bulk)
   const [picked, setPicked] = useState<string[]>([]);
   useEffect(() => setPicked([]), [search]);
+  const [finding, setFinding] = useState(false);
   const items = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -138,6 +144,14 @@ export function RecordsPage() {
           ))}
         </Select>
         </div>
+        <Button
+          variant="secondary"
+          aria-label={`Order: ${direction === "asc" ? "ascending" : direction === "desc" ? "descending" : "usual"}. Change it`}
+          title={direction === "asc" ? "Ascending" : direction === "desc" ? "Descending" : "Usual order"}
+          onClick={() => set({ dir: direction === "asc" ? "desc" : direction === "desc" ? undefined : "asc" })}
+        >
+          {direction === "asc" ? <ArrowUp className="size-4" aria-hidden /> : direction === "desc" ? <ArrowDown className="size-4" aria-hidden /> : <ArrowDownUp className="size-4" aria-hidden />}
+        </Button>
       </div>
       <FilterBar search={search} active={active} counts={counts.data} set={set}>
         {filtered && (
@@ -174,6 +188,10 @@ export function RecordsPage() {
                   <Button size="sm" variant="tertiary" busy={bulk.isPending} onClick={() => bulk.mutate()}>
                     Try again
                   </Button>
+                  <span aria-hidden className="text-faint">·</span>
+                  <Button size="sm" variant="tertiary" onClick={() => setFinding(true)} title={picked.length > MAX_FIND ? `Searches the first ${MAX_FIND} selected` : undefined}>
+                    Find more people{picked.length > MAX_FIND ? ` (first ${MAX_FIND})` : ""}
+                  </Button>
                 </>
               )}
             </>
@@ -182,6 +200,16 @@ export function RecordsPage() {
             Clear
           </Button>
         </div>
+      )}
+
+      {finding && (
+        <FindPeopleDialog
+          targets={picked.slice(0, MAX_FIND).map((id) => {
+            const row = items.find((r) => r.id === id);
+            return { id, name: row?.name ?? row?.domain ?? id };
+          })}
+          onClose={() => setFinding(false)}
+        />
       )}
 
       <div className="mt-4" aria-live="polite">

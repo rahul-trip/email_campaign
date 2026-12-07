@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
@@ -10,6 +10,7 @@ import { useKind, useWhen, type Kind } from "../lib/words";
 import { useMode } from "../mode/ModeContext";
 import { Block, Button, Card, Empty, ErrorState, PageHeader } from "../ui/core";
 import { Input } from "../ui/form";
+import { LeadIcon } from "../ui/LeadIcon";
 import { Notice } from "../ui/Notice";
 import { Tabs } from "../ui/nav";
 import { StatusBadge, type StatusKind } from "../ui/badges";
@@ -45,6 +46,8 @@ export function SearchPage() {
   const leads = useQuery({ queryKey: ["run-leads", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/leads", path)), refetchInterval: poll, enabled: !!run.data });
   const calls = useQuery({ queryKey: ["run-calls", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/calls", path)), refetchInterval: poll, enabled: !!run.data });
   const [show, setShow] = useUrlParam<Show>("show", "all", SHOWS);
+  // Job seekers: why a search's companies did not become ones to work (sellers get 409, so it is not asked).
+  const screening = useQuery({ queryKey: ["run-screening", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/screening", path)), enabled: kind === "job_seeker" && !live && !!run.data });
 
   const back = (
     <Link to="/runs" className="mb-3 inline-flex min-h-8 items-center gap-1 text-small font-semibold text-ink-2 hover:text-ink">
@@ -124,8 +127,15 @@ export function SearchPage() {
           ) : (
             <p className="text-body text-muted">{live ? "Nothing has finished yet." : "Nothing was due, so nothing moved."}</p>
           )}
-          <p className="mt-3 text-small text-muted">Credits are charged only for {words.records.toLowerCase()} that pass. Reused answers cost nothing.</p>
+          <p className="mt-3 text-small text-muted">
+            Credits are charged only for {words.records.toLowerCase()} that pass. Reused answers cost nothing.{" "}
+            <Link to="/settings" search={{ tab: "plan" } as never} className="font-semibold text-primary-on-soft underline">
+              See where your credits went
+            </Link>
+          </p>
         </Card>
+
+        {kind === "job_seeker" && !live && madeLeads === 0 && (data.params as { mode?: string } | null)?.mode !== "manual" && screening.data && <WhyNothing screening={screening.data} />}
 
         <AskedCard params={data.params} />
 
@@ -167,12 +177,27 @@ export function SearchPage() {
           <Details label="Where it looked">
             <ul className="divide-y divide-line">
               {searches.data!.map((q, i) => (
-                <li key={i} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-small">
-                  <span className="min-w-0">
-                    <span className="mr-2 font-semibold text-muted">{discoverySource[q.source] ?? plain(q.source)}</span>
-                    {q.query}
-                  </span>
-                  <span className="tnum text-muted">{q.found} found</span>
+                <li key={i} className="py-2 text-small">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="min-w-0">
+                      <span className="mr-2 font-semibold text-muted">{discoverySource[q.source] ?? plain(q.source)}</span>
+                      {q.query}
+                      {q.angle && <span className="text-muted"> · {q.angle}</span>}
+                    </span>
+                    <span className="tnum text-muted">{q.found} found</span>
+                  </div>
+                  {q.pages.length > 0 && (
+                    <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                      {q.pages.map((url) => (
+                        <li key={url} className="min-w-0">
+                          <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-72 items-center gap-1 truncate text-primary-on-soft hover:underline">
+                            <span className="truncate">{hostOf(url)}</span> <ExternalLink className="size-3 shrink-0" aria-hidden />
+                            <span className="sr-only"> (opens in a new tab)</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ul>
@@ -221,6 +246,14 @@ export function SearchPage() {
                         <Td>{c.provider}</Td><Td>{plain(c.operation)}</Td><Td right>{c.calls}</Td><Td right>{c.reused}</Td><Td right>{c.errors}</Td><Td right>{credits(c.credits_milli, false)}</Td>
                       </tr>
                     ))}
+                    <tr className="font-semibold">
+                      <Td>Total</Td>
+                      <Td />
+                      <Td right>{calls.data!.reduce((n, c) => n + c.calls, 0)}</Td>
+                      <Td right>{calls.data!.reduce((n, c) => n + c.reused, 0)}</Td>
+                      <Td right>{calls.data!.reduce((n, c) => n + c.errors, 0)}</Td>
+                      <Td right>{credits(calls.data!.reduce((n, c) => n + c.credits_milli, 0), false)}</Td>
+                    </tr>
                   </tbody>
                 </TableWrap>
               )}
@@ -256,6 +289,7 @@ function CandidateCard({ candidate: c, runId }: { candidate: Candidate; runId: s
   return (
     <li>
       <Card className="flex flex-wrap items-start gap-3 p-4">
+        <LeadIcon domain={c.domain} name={c.name} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             {c.company_id ? (
@@ -269,7 +303,21 @@ function CandidateCard({ candidate: c, runId }: { candidate: Candidate; runId: s
           </div>
           {c.domain && <div className="text-small text-muted">{c.domain}</div>}
           {(c.reason || c.evidence || c.description) && <p className="mt-1 line-clamp-2 text-small text-ink-2">{c.reason || c.evidence || c.description}</p>}
-          <p className="mt-1 text-label text-muted">Found in {c.sources.map((s) => discoverySource[s] ?? plain(s)).join(", ") || "Not known"}</p>
+          <p className="mt-1 text-label text-muted">
+            Found in {c.sources.map((s) => discoverySource[s] ?? plain(s)).join(", ") || "Not known"}
+            {c.source_urls.slice(0, 2).map((url) => (
+              <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex items-center gap-0.5 text-primary-on-soft hover:underline">
+                {hostOf(url)} <ExternalLink className="size-3" aria-hidden />
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            ))}
+          </p>
+          {c.lead_status && (
+            <p className="mt-0.5 text-label text-ink-2">
+              {words.record} now: {describe(leadStatus, c.lead_status, kind).label}
+              {c.lead_fit != null ? `, fit ${c.lead_fit} after research` : ""}
+            </p>
+          )}
         </div>
         <div className="text-right">
           <div className="text-label font-semibold text-muted">{words.score}</div>
@@ -377,10 +425,15 @@ function TouchedLeads({ leads, live }: { leads: ReturnType<typeof useQuery<RunLe
                   return (
                     <tr key={lead.company_id} className="hover:bg-surface-2">
                       <Td>
-                        <Link to="/leads/$companyId" params={{ companyId: lead.company_id }} className="font-semibold text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink">
-                          {lead.name ?? lead.domain}
-                        </Link>
-                        {lead.name && <div className="text-label text-muted">{lead.domain}</div>}
+                        <div className="flex items-start gap-3">
+                          <LeadIcon domain={lead.domain} name={lead.name} />
+                          <div className="min-w-0">
+                            <Link to="/leads/$companyId" params={{ companyId: lead.company_id }} className="font-semibold text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink">
+                              {lead.name ?? lead.domain}
+                            </Link>
+                            {lead.name && <div className="text-label text-muted">{lead.domain}</div>}
+                          </div>
+                        </div>
                       </Td>
                       <Td>
                         <StatusBadge kind={touch.kind} label={touch.label} />
@@ -414,5 +467,41 @@ function TouchedLeads({ leads, live }: { leads: ReturnType<typeof useQuery<RunLe
         </Card>
       )}
     </section>
+  );
+}
+
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).host.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
+
+const LEFT_OUT: Record<string, string> = {
+  not_a_fit: "did not fit your target profile",
+  already_known: "were already in your list",
+  no_website: "had no website we could find",
+  over_limit: "were over this search's limit",
+  not_judged: "were not judged yet",
+};
+
+/** A job seeker's search that added nothing: how many it looked at and why each group was left out. */
+function WhyNothing({ screening }: { screening: Schemas["RunScreeningOut"] }) {
+  const reasons = Object.entries(screening.left_out).filter(([, n]) => n > 0);
+  return (
+    <Notice tone="info" title={screening.looked_at ? `Looked at ${screening.looked_at}, added none` : "It found no companies to look at"}>
+      {reasons.length > 0 ? (
+        <ul className="mt-1 space-y-0.5">
+          {reasons.map(([key, n]) => (
+            <li key={key}>
+              {n} {LEFT_OUT[key] ?? plain(key)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        "Add more to your target profile, or look in more places, and search again."
+      )}
+    </Notice>
   );
 }

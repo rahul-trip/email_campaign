@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import type { components } from "../../api/schema";
 import { Card } from "../../ui/core";
+import { LeadIcon } from "../../ui/LeadIcon";
 
 type YcJobs = components["schemas"]["YcJobsOut"];
 
@@ -24,9 +25,12 @@ export function StartupCard({ items }: { items: YcJobs[] }) {
       <ul className="divide-y divide-line">
         {items.map((y) => (
           <li key={y.company_id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 sm:px-6">
-            <Link to="/leads/$companyId" params={{ companyId: y.company_id }} className="text-body font-medium text-ink hover:underline">
-              {y.company_name}
-            </Link>
+            <span className="flex min-w-0 items-center gap-3">
+              <LeadIcon domain={y.domain} name={y.company_name} />
+              <Link to="/leads/$companyId" params={{ companyId: y.company_id }} className="min-w-0 text-body font-medium break-words text-ink hover:underline">
+                {y.company_name}
+              </Link>
+            </span>
             <a href={y.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-small font-medium text-ink-2 hover:text-ink hover:underline">
               See roles on Work at a Startup <ArrowUpRight className="size-3.5" aria-hidden />
               <span className="sr-only">(opens in a new tab)</span>

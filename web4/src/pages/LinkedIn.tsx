@@ -1,7 +1,7 @@
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { a } from "../mode/dictionary";
 import { Link } from "@tanstack/react-router";
-import { FilterX, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, FilterX, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client, ok } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
@@ -22,6 +22,7 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: "newest", label: "Newest" },
   { value: "company", label: "Name A to Z" },
 ];
+const FITS = [60, SCORE_MIN, 80, 90];
 const COUNTRY_PILLS = 3; // the busiest countries get a pill; the rest are in "More filters"
 const TAB_LABEL: Record<State, string> = { drafted: "Drafted", sent: "Sent", skipped: "Skipped" };
 type FilterKey = "q" | "hot" | "fit" | "noemail" | "country";
@@ -30,8 +31,8 @@ type FilterKey = "q" | "hot" | "fit" | "noemail" | "country";
 const filtersOf = (s: Bag, omit?: FilterKey) => ({
   q: omit === "q" ? undefined : str(s.q),
   hot: omit !== "hot" && flag(s.hot) ? true : undefined,
-  min_fit: omit !== "fit" && Number(s.fit) === SCORE_MIN ? SCORE_MIN : undefined,
-  no_email: omit !== "noemail" && flag(s.noemail) ? true : undefined,
+  min_fit: omit !== "fit" && FITS.includes(Number(s.fit)) ? Number(s.fit) : undefined,
+  no_email: omit === "noemail" ? undefined : flag(s.noemail) ? true : s.noemail === false || s.noemail === "false" ? false : undefined,
   country: omit !== "country" && str(s.country)?.length === 2 ? str(s.country)!.toUpperCase() : undefined,
 });
 const countOf = (state: State, f: ReturnType<typeof filtersOf>) => ok(client.GET("/api/linkedin", { params: { query: { state, ...f, limit: 1 } } })).then((r) => r.total);
@@ -50,19 +51,20 @@ export function LinkedInPage() {
   const [limit, setLimit] = useState(PAGE);
   const state: State = STATES.includes(search.state as State) ? (search.state as State) : "drafted";
   const sort: Sort = SORTS.some((o) => o.value === search.sort) ? (search.sort as Sort) : state === "drafted" ? "fit" : "newest";
-  const direction = sort === "company" ? "asc" : "desc";
+  const usual = sort === "company" ? "asc" : "desc";
+  const direction = search.dir === "asc" || search.dir === "desc" ? search.dir : usual;
   const f = filtersOf(search);
   const hotWord = mode === "job" ? "Best matches" : "Hot";
 
   const list = useQuery({
-    queryKey: ["linkedin", "page", state, f, sort, limit],
+    queryKey: ["linkedin", "page", state, f, sort, direction, limit],
     queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state, ...f, sort, direction, limit } } })),
     placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
   const tabCounts = useQueries({ queries: STATES.map((s) => ({ queryKey: ["linkedin", "count", s, f], queryFn: () => countOf(s, f), staleTime: 15_000 })) });
   const pillOf = (extra: Partial<ReturnType<typeof filtersOf>>) => ({ queryKey: ["linkedin", "pill", state, f, extra], queryFn: () => countOf(state, { ...f, ...extra }), staleTime: 15_000 });
-  const [hotCount, fitCount, noEmailCount] = useQueries({ queries: [pillOf({ hot: true }), pillOf({ min_fit: SCORE_MIN }), pillOf({ no_email: true })] });
+  const [hotCount, fitCount, noEmailCount, hasEmailCount] = useQueries({ queries: [pillOf({ hot: true }), pillOf({ min_fit: f.min_fit ?? SCORE_MIN }), pillOf({ no_email: true }), pillOf({ no_email: false })] });
 
   // Which countries are in this list, and how many each: read without the country filter.
   const noCountry = filtersOf(search, "country");
@@ -94,7 +96,7 @@ export function LinkedInPage() {
   useEffect(() => {
     if (at >= 0) last.current = at;
   }, [at]);
-  const filtered = Boolean(f.q || f.hot || f.min_fit || f.no_email || f.country);
+  const filtered = Boolean(f.q || f.hot || f.min_fit || f.no_email !== undefined || f.country);
   const readOnly = isViewing(workspace);
 
   const detail = useRef<HTMLDivElement>(null);
@@ -127,15 +129,16 @@ export function LinkedInPage() {
   type Pill = { key: FilterKey; label: string; on: boolean; patch: Bag; off: Bag; count: number | undefined; reason: string };
   const hotPill: Pill = { key: "hot", label: `${hotWord} only`, on: Boolean(f.hot), patch: { hot: true }, off: { hot: undefined }, count: hotCount?.data, reason: "None is a strong match right now" };
   const morePills: Pill[] = [
-    { key: "fit", label: `Score ${SCORE_MIN}+`, on: Boolean(f.min_fit), patch: { fit: SCORE_MIN }, off: { fit: undefined }, count: fitCount?.data, reason: `None scores ${SCORE_MIN} or more here` },
-    { key: "noemail", label: mode === "job" ? "No address" : "No email", on: Boolean(f.no_email), patch: { noemail: true }, off: { noemail: undefined }, count: noEmailCount?.data, reason: "Every one has an address" },
+    { key: "fit", label: `Score ${f.min_fit ?? SCORE_MIN}+`, on: Boolean(f.min_fit), patch: { fit: SCORE_MIN }, off: { fit: undefined }, count: fitCount?.data, reason: `None scores ${SCORE_MIN} or more here` },
+    { key: "noemail", label: mode === "job" ? "No address" : "No email", on: f.no_email === true, patch: { noemail: true }, off: { noemail: undefined }, count: noEmailCount?.data, reason: "Every one has an address" },
+    { key: "noemail", label: mode === "job" ? "Has address" : "Has email", on: f.no_email === false, patch: { noemail: false }, off: { noemail: undefined }, count: hasEmailCount?.data, reason: "None has an address" },
   ];
   const countryPill = (code: string, count: number): Pill => ({ key: "country", label: countryLabel(code), on: f.country === code, patch: { country: code }, off: { country: undefined }, count, reason: "None there right now" });
   const pillButton = (p: Pill) => (
     <FilterPill key={p.label} label={p.label} selected={p.on} count={p.on ? total : (p.count ?? 0)} onToggle={() => set({ ...(p.on ? p.off : p.patch), draft: undefined, company: undefined })} disabledReason={p.reason} />
   );
   const [moreOpen, setMoreOpen] = useState(false);
-  const moreUsed = Boolean(f.q || f.min_fit || f.no_email || str(search.sort));
+  const moreUsed = Boolean(f.q || f.min_fit || f.no_email !== undefined || str(search.sort) || str(search.dir));
   const more = moreOpen || moreUsed;
   const active = [
     ...(f.q ? [{ key: "q" as FilterKey, label: `“${f.q}”`, off: { q: undefined } as Bag }] : []),
@@ -153,7 +156,7 @@ export function LinkedInPage() {
         <Segmented
           label="State"
           value={state}
-          onChange={(v) => set({ state: v === "drafted" ? undefined : v, draft: undefined, company: undefined, sort: undefined })}
+          onChange={(v) => set({ state: v === "drafted" ? undefined : v, draft: undefined, company: undefined, sort: undefined, dir: undefined })}
           options={states.map((s) => ({ value: s.value, label: s.count === undefined ? TAB_LABEL[s.value] : `${TAB_LABEL[s.value]} ${s.count}` }))}
         />
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters" data-tour="linkedin-filter">
@@ -162,7 +165,7 @@ export function LinkedInPage() {
           <Button variant="tertiary" size="sm" aria-expanded={more} aria-controls="linkedin-more" disabled={moreUsed} onClick={() => setMoreOpen(!moreOpen)}>
             <SlidersHorizontal className="size-4" aria-hidden /> More filters
           </Button>
-          {filtered && <ResetFilters keep={["state", "sort"]} />}
+          {filtered && <ResetFilters keep={["state", "sort", "dir"]} />}
         </div>
       </div>
       {more && (
@@ -173,6 +176,24 @@ export function LinkedInPage() {
               {SORTS.map((o) => (
                 <option key={o.value} value={o.value}>
                   Sort: {o.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <Button
+            variant="secondary"
+            aria-label={`Order: ${direction === "asc" ? "ascending" : "descending"}. Change it`}
+            title={direction === "asc" ? "Ascending" : "Descending"}
+            onClick={() => set({ dir: direction === usual ? (usual === "asc" ? "desc" : "asc") : undefined, draft: undefined, company: undefined })}
+          >
+            {direction === "asc" ? <ArrowUp className="size-4" aria-hidden /> : <ArrowDown className="size-4" aria-hidden />}
+          </Button>
+          <div className="w-40">
+            <Select aria-label="Lowest score" value={f.min_fit === undefined ? "" : String(f.min_fit)} onChange={(e) => set({ fit: e.target.value ? Number(e.target.value) : undefined, draft: undefined, company: undefined })}>
+              <option value="">Score: Any</option>
+              {FITS.map((n) => (
+                <option key={n} value={n}>
+                  Score {n}+
                 </option>
               ))}
             </Select>
@@ -244,7 +265,7 @@ export function LinkedInPage() {
             )}
           </div>
           <div ref={detail} className="min-w-0 scroll-mt-20">
-            {current && <Reader row={current} people={rows.filter((r) => r.item.company_id === current.item.company_id).length} readOnly={readOnly} onChanged={refresh} onRestored={pick} />}
+            {current && <Reader row={current} people={rows.filter((r) => r.item.company_id === current.item.company_id).length} readOnly={readOnly} onChanged={refresh} onRestored={pick} at={index} of={ordered.length} onStep={step} />}
           </div>
         </div>
       )}

@@ -16,6 +16,7 @@ import { Notice } from "../../ui/Notice";
 import { useToast } from "../../ui/overlay";
 import { toForm, specificity, type Campaign } from "./briefModel";
 import { Details, inSentence, problemText } from "./common";
+import { StartNow } from "./StartNow";
 
 const AMOUNTS = [
   { value: "10", label: "10" },
@@ -38,6 +39,7 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
   const [places, setPlaces] = useState<string[]>([]);
   const [skipDirectory, setSkipDirectory] = useState(false);
   const canSkip = usage.data?.features.includes("directory_bypass") ?? false;
+  const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const plan = useQuery({
     queryKey: ["run-plan", places],
     queryFn: () => ok(client.GET("/api/runs/plan", { params: { query: places.length ? { places } : {} } })),
@@ -164,7 +166,7 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
             </div>
             {canSkip && (
               <div className="flex items-center gap-3">
-                <Switch checked={skipDirectory} onChange={setSkipDirectory} label="Find emails with paid vendors, not the shared directory" />
+                <Switch checked={skipDirectory} onChange={setSkipDirectory} disabled={readOnly} label="Find emails with paid vendors, not the shared directory" />
                 <span className="text-small text-ink-2">Find emails with paid vendors, not the shared directory</span>
               </div>
             )}
@@ -198,6 +200,12 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
             <p className="text-small text-muted">
               {readOnly ? "Read-only access: no search can be started from here." : busy ? "A search is already working. Start another when it finishes." : engineStopped ? "Automatic work is stopped. A search you start here still runs." : "It also moves along anything you added by hand."}
             </p>
+            {settings.data && (
+              <p className="text-small text-muted">
+                Budget per {words.record.toLowerCase()}: {settings.data.budget_per_prospect_credits == null ? "no limit" : `${settings.data.budget_per_prospect_credits} credits`}.
+              </p>
+            )}
+            <StartNow quietWhileBusy />
           </div>
           <Button variant={engineStopped ? "secondary" : "primary"} busy={start.isPending} disabled={busy || readOnly} title={readOnly ? "Read-only access" : undefined} onClick={() => start.mutate()}>
             <Play className="size-4" aria-hidden /> Start search

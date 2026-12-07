@@ -2,10 +2,17 @@ import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
-import { shortDay } from "../../lib/format";
+import { useQuery } from "@tanstack/react-query";
+import { client, ok } from "../../api/client";
+import { credits, plainError, shortDay } from "../../lib/format";
+import { planText } from "../../lib/plan";
+import { useKind } from "../../lib/words";
+import { countryName } from "../records/fields";
+import { SOURCES } from "../records/query";
 import { useMode } from "../../mode/ModeContext";
 import { StatusBadge } from "../../ui/badges";
 import { Card } from "../../ui/core";
+import { LeadIcon } from "../../ui/LeadIcon";
 import type { Row } from "../records/data";
 
 const TONE = {
@@ -32,23 +39,66 @@ export const textButton =
 /** One card: name and pill, why, a line of facts, the actions at the right, and room below. */
 export function NeedCard({ company: c, pill, why, note, actions, children }: { company: Row; pill?: PillDef; why: ReactNode; note?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   const { words } = useMode();
+  const kind = useKind();
   const title = c.name ?? c.domain;
-  const facts = [c.summary?.contact_name, c.fit_score != null ? `${words.score} ${c.fit_score}` : null, c.updated_at ? `Last change ${shortDay(c.updated_at)}` : null].filter(Boolean).join(" · ");
+  // Shared with the other pages that read the campaigns; only the minimum fit is used here.
+  const campaigns = useQuery({ queryKey: ["campaigns"], queryFn: () => ok(client.GET("/api/settings/campaigns")) });
+  const minimum = campaigns.data?.find((x) => x.id === c.campaign_id)?.min_fit_score ?? null;
+  const person = [c.summary?.contact_name, c.summary?.contact_title].filter(Boolean).join(", ");
+  const spent = c.summary?.credits_milli ?? 0;
+  const facts = [
+    person || null,
+    c.fit_score != null ? `${words.score} ${c.fit_score}` : null,
+    SOURCES[c.source as keyof typeof SOURCES] ?? null,
+    spent ? `${credits(spent)} used so far` : null,
+    c.updated_at ? `Last change ${shortDay(c.updated_at)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const below = c.status === "failed" && minimum != null && c.fit_score != null && c.fit_score < minimum;
   return (
     <li>
       <Card as="article" aria-label={title} className="p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-          <div className="min-w-0 flex-1 basis-72">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Link to="/leads/$companyId" params={{ companyId: c.id }} className="min-w-0 text-heading font-semibold break-words text-ink hover:text-primary">
-                {title}
-              </Link>
-              {pill && <Pill {...pill} />}
-              {c.hot && <StatusBadge kind="check" label="Worth a look" />}
+          <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
+            <LeadIcon domain={c.domain} name={title} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Link to="/leads/$companyId" params={{ companyId: c.id }} className="min-w-0 text-heading font-semibold break-words text-ink hover:text-primary">
+                  {title}
+                </Link>
+                {pill && <Pill {...pill} />}
+                {c.hot && <StatusBadge kind="check" label="Worth a look" />}
+              </div>
+              <p className="mt-1 text-body text-ink-2">{why}</p>
+              {note && <p className="text-small text-ink-2">{note}</p>}
+              <p className="text-small text-muted">
+                <span className="font-mono">{c.domain}</span>
+                {c.country_code && <> · {countryName(c.country_code)}</>}
+                {c.plan && <> · Plan: {planText(c.plan, kind)}</>}
+              </p>
+              {facts && <p className="text-small text-muted">{facts}</p>}
+              {below && <p className="text-small text-ink-2">Fit {c.fit_score} is below your minimum ({minimum}): probably not worth retrying.</p>}
+              {(c.fit_reason || c.last_error) && (
+                <details className="mt-1">
+                  <summary className="min-h-8 cursor-pointer text-small font-semibold text-primary-on-soft">Details</summary>
+                  <div className="mt-1 space-y-1 text-small text-ink-2">
+                    {c.fit_reason && (
+                      <p>
+                        <span className="font-semibold">Why it fits: </span>
+                        {c.fit_reason}
+                      </p>
+                    )}
+                    {c.last_error && (
+                      <p>
+                        <span className="font-semibold">What went wrong: </span>
+                        {plainError(c.last_error)}
+                      </p>
+                    )}
+                  </div>
+                </details>
+              )}
             </div>
-            <p className="mt-1 text-body text-ink-2">{why}</p>
-            {note && <p className="text-small text-ink-2">{note}</p>}
-            {facts && <p className="text-small text-muted">{facts}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>

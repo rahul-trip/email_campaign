@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
-import { ago, credits } from "../lib/format";
+import { ago, credits, usd } from "../lib/format";
+import { AccessPill } from "./Customer";
 import { Button, Empty, PageHeader } from "../ui/core";
 import { ChipToggle, Field, Input, Select } from "../ui/form";
 import { Dialog, Gate, KindBadge, KindOptions, Pill, Problem, Table, Td, Th, healthOf, type Kind } from "./kit";
@@ -95,8 +96,10 @@ export function CustomersPage() {
                   <Th>Customer</Th>
                   <Th>Kind</Th>
                   <Th>Plan</Th>
-                  <Th className="text-right">AI credits left</Th>
+                  <Th>Access</Th>
+                  <Th className="text-right">AI credits used</Th>
                   <Th className="text-right">Used this month</Th>
+                  <Th>Skips directory</Th>
                   <Th>Last activity</Th>
                   <Th>Health</Th>
                 </tr>
@@ -129,11 +132,19 @@ function CustomerLine({ row }: { row: Row }) {
         <KindBadge kind={row.kind} />
       </Td>
       <Td>{row.plan_name}</Td>
+      <Td>
+        <AccessPill row={row} />
+      </Td>
       <Td className="tnum text-right">
-        {row.credits.remaining_milli == null ? "No limit" : credits(row.credits.remaining_milli, false)}
+        {credits(row.credits.used_milli, false)} / {row.credits.allowance == null ? "No limit" : row.credits.allowance}
+        {row.credits.allowance ? <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3"><span className={row.credits.used_milli >= row.credits.allowance * 1000 ? "block h-full bg-error" : row.credits.used_milli >= row.credits.allowance * 800 ? "block h-full bg-attention" : "block h-full bg-primary"} style={{ width: `${Math.min(100, row.credits.used_milli / row.credits.allowance / 10)}%` }} /></span> : null}
         {row.waiting > 0 && <span className="ml-2 inline-block"><Pill tone="attention">{row.waiting} waiting</Pill></span>}
       </Td>
-      <Td className="tnum text-right">{credits(row.credits_milli, false)}</Td>
+      <Td className="tnum text-right">
+        {credits(row.credits_milli, false)}
+        <span className="block text-label text-muted">{usd(row.cost_micro_usd)} cost</span>
+      </Td>
+      <Td className="text-muted">{row.features.includes("directory_bypass") ? "Allowed" : "Off"}</Td>
       <Td className="text-muted">{row.last_active ? ago(row.last_active) : "Never"}</Td>
       <Td>
         <Pill tone={health.tone}>{health.word}</Pill>

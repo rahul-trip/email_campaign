@@ -52,7 +52,7 @@ export function FilterBar({ search, active, counts, set, children }: { search: S
   const counted = (label: string, n: number | undefined) => (n === undefined ? label : `${label} (${n})`);
 
   const plan = query.plan_due === true && !query.plan ? "due" : (query.plan ?? (query.plan_due === undefined ? "" : "due"));
-  const fits = [60, 70, ...(query.min_fit !== undefined && query.min_fit !== 60 && query.min_fit !== 70 ? [query.min_fit] : [])];
+  const fits = [60, 70, 80, 90, ...(query.min_fit !== undefined && ![60, 70, 80, 90].includes(query.min_fit) ? [query.min_fit] : [])];
 
   const toggle = (key: "hot" | "roles", label: string, on: boolean, count: number | undefined, reason: string) => (
     <FilterPill label={label} selected={on} count={on ? counts?.total : count} onToggle={() => set(on ? CLEAR[key] : { ...CLEAR[key], [key]: true })} disabledReason={reason} />

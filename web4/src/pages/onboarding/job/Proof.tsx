@@ -13,7 +13,7 @@ import { Segmented } from "../../../ui/form";
 import { Notice } from "../../../ui/Notice";
 import { activeOf, useCampaigns, useProfile, useSaveProfile } from "../api";
 import { SaveError, StepFooter, StepTitle } from "../Frame";
-import { NotePreview, ProofPicker } from "../Parts";
+import { NotePreview, ProofPicker, TrueCheck } from "../Parts";
 import { useDraft } from "../store";
 import { emptyWant, writeBrief, type Seeker, type Want } from "./form";
 
@@ -39,6 +39,7 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
   } });
   const [errors, setErrors] = useState<{ name?: string; proof?: string }>({});
   const [fail, setFail] = useState<string | null>(null);
+  const [sure, setSure] = useState(false);
   const box = useRef<HTMLFormElement>(null);
   const tone = TONES.find((t) => t.value === d.tone)!;
 
@@ -60,6 +61,7 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
 
   const next = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!sure) return;
     const found: typeof errors = {};
     if (!seeker.name.trim()) found.name = "Add your name: it ends every note.";
     if (!d.picked.length) found.proof = "Pick at least one thing to stand on, or add your own.";
@@ -120,8 +122,8 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
       </div>
       <SaveError message={fail} />
       {brief.isPending && <p role="status" className="text-small text-muted">Writing what we look for from your answers. It can take up to a minute; please stay on this page.</p>}
-      <StepFooter onBack={() => go(2)}>
-        <Button type="submit" variant="primary" busy={save.isPending || brief.isPending}>Show me matching companies <ArrowRight className="size-4" aria-hidden /></Button>
+      <StepFooter onBack={() => go(2)} note={<TrueCheck checked={sure} onChange={setSure} about="Confirms your whole profile: steps 1 to 3." />}>
+        <Button type="submit" variant="primary" busy={save.isPending || brief.isPending} disabled={!sure}>Show me matching companies <ArrowRight className="size-4" aria-hidden /></Button>
       </StepFooter>
     </form>
   );

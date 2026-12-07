@@ -282,6 +282,7 @@ export function RecordEditor({ record, set, limits, source }: { record: NonNulla
         </div>
       ))}
       <Count n={items.length} max={max} what="projects" />
+      <LimitedText single label="Where it can be checked (optional)" placeholder="https://" value={record.source} max={1000} onChange={(v) => set({ ...record, source: v })} />
       {source && <p className="text-small text-muted">Counted on {source.label || source.url}. Counts stay as that one source states them.</p>}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="tertiary" disabled={items.length >= max} onClick={() => set({ ...record, items: [...items, { label: "", value: "" }] })}>

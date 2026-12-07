@@ -1,11 +1,21 @@
 import { useState } from "react";
-import { ApiProblem } from "../../api/client";
+import { ApiProblem, type Schemas } from "../../api/client";
 import { useToast } from "../../ui/overlay";
 import { useRefreshAll } from "./data";
 
 /** The server's own words for a refusal when it gave some, else a plain fallback. */
 export const problemText = (e: unknown, fallback = "That didn't go through. Nothing was changed."): string =>
   e instanceof ApiProblem && e.message ? e.message : fallback;
+
+/** What a "do not contact" did, in words; `left` is true when a draft is still in the mailbox. */
+export function privacyResult(r: Schemas["PrivacyOut"]): { text: string; left: boolean } {
+  const left = r.drafts_left.length;
+  const drafts = (n: number) => `${n} ${n === 1 ? "draft" : "drafts"}`;
+  return {
+    left: left > 0,
+    text: `Unsent messages cancelled: ${r.messages_cancelled}. Mailbox drafts deleted: ${r.drafts_deleted}.${left ? ` ${drafts(left)} could not be deleted: remove ${left === 1 ? "it" : "them"} from your Drafts folder.` : ""}`,
+  };
+}
 
 type Opts = {
   /** The success toast; a function when it depends on how the write went. */

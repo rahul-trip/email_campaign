@@ -100,7 +100,7 @@ That is about 147 operations on 130 paths (`web2/openapi.json`), up from 59 on 4
 ### Headers and static files
 
 - **Every response** (except a 500, R-17) carries:
-  - `Content-Security-Policy: default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'`;
+  - `Content-Security-Policy: default-src 'self'; img-src 'self' data: https://icons.duckduckgo.com; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'`;
   - `X-Content-Type-Options: nosniff`;
   - `Referrer-Policy: no-referrer`.
 - **`/api/*` responses** also get `Cache-Control: no-store`.

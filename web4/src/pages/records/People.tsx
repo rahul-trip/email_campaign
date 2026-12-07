@@ -4,13 +4,16 @@ import { ExternalLink, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { client, ok, type Schemas } from "../../api/client";
 import { emailKind } from "../../lib/cards";
+import { ago } from "../../lib/format";
+import { serviceName } from "../../lib/status";
 import { useKind } from "../../lib/words";
 import { useMode } from "../../mode/ModeContext";
 import { StatusBadge } from "../../ui/badges";
 import { Button, Empty } from "../../ui/core";
 import { ChipToggle, Field, Input, Segmented, Select, Textarea } from "../../ui/form";
+import { Notice } from "../../ui/Notice";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
-import { problemText, useAct } from "./act";
+import { privacyResult, problemText, useAct } from "./act";
 import type { Company } from "./data";
 
 type Contact = Schemas["ContactOut"];
@@ -18,7 +21,6 @@ type Email = Schemas["EmailOut"];
 type Reach = NonNullable<Schemas["FindPeopleIn"]["reach"]>;
 const WORKABLE = new Set(["candidate", "active"]);
 const PROVEN = new Set(["valid", "catch_all_resolved"]);
-const ROLES = ["Founder", "CEO", "CTO", "Head of Engineering", "Recruiter", "Head of Talent", "Head of Sales"];
 const BASES: [Schemas["ConsentBasis"], string][] = [
   ["express", "They agreed to be contacted"],
   ["conspicuous_publication", "Address published openly"],
@@ -28,44 +30,52 @@ const BASES: [Schemas["ConsentBasis"], string][] = [
 
 const primaryEmail = (c: Contact): Email | undefined => c.emails.find((x) => x.is_primary) ?? c.emails[0];
 
-/** The address, as a status: Verified, Needs check, Invalid or No address. */
-function AddressPill({ contact }: { contact: Contact }) {
-  const e = primaryEmail(contact);
-  if (!e?.email) return <StatusBadge kind="unknown" label="No address" />;
+/** One address's status: Verified, Needs check, Invalid or Check skipped. */
+function AddressPill({ email: e }: { email: Email }) {
   if (e.verification_skipped) return <StatusBadge kind="check" label="Check skipped" />;
   const k = emailKind(e.status);
   return <StatusBadge kind={k} label={k === "verified" ? "Verified" : k === "fail" ? "Invalid" : "Needs check"} />;
 }
 
-type Confirming = { title: string; body: string; label: string; danger?: boolean; key: string; run: () => Promise<unknown>; done: string };
+type Confirming = { title: string; body: string; label: string; danger?: boolean; key: string; run: () => Promise<unknown>; done: string | (() => string); after?: (result: unknown) => void };
 
 /**
- * Everyone found at this company, each with their address status and a More menu to correct them.
- * Below: check who still works here, find more by role, add someone you know.
+ * Everyone found at this company, each with their addresses and a More menu to correct them.
+ * People who work elsewhere are listed apart. Below: check who still works here, find more by role, add someone you know.
  */
 export function PeopleCard({ company, contacts, readOnly, liveRecipient }: { company: Company; contacts: Contact[]; readOnly: boolean; liveRecipient?: string | null }) {
   const { words } = useMode();
   const act = useAct();
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const here = contacts.filter((c) => c.status !== "not_here");
-  const away = contacts.length - here.length;
+  const away = contacts.filter((c) => c.status === "not_here");
+  // What the last "do not contact" did, kept on the card: a toast would be gone before a leftover draft is removed.
+  const [suppressed, setSuppressed] = useState<{ name: string; text: string; left: boolean } | null>(null);
   const record = words.record.toLowerCase();
   const confirm = async () => {
     if (!confirming) return;
-    if (await act.run(confirming.key, confirming.run, { done: confirming.done })) setConfirming(null);
+    if (await act.run(confirming.key, confirming.run, { done: confirming.done, after: confirming.after })) setConfirming(null);
   };
+  let checked = "Checked who works here.";
+  const person = (c: Contact) => <Person key={c.id} contact={c} company={company} readOnly={readOnly} act={act} ask={setConfirming} writtenTo={c.id === liveRecipient} onSuppressed={setSuppressed} />;
   return (
     <div>
+      {suppressed && (
+        <Notice tone={suppressed.left ? "warn" : "good"} title={`${suppressed.name} is on the do-not-contact list`} className="mb-4">
+          {suppressed.text}
+        </Notice>
+      )}
       {here.length === 0 ? (
         <Empty title="No people yet">Research looks for people on the company's site. Find more by role below, or add someone you know.</Empty>
       ) : (
-        <ul className="divide-y divide-line">
-          {here.map((c) => (
-            <Person key={c.id} contact={c} company={company} readOnly={readOnly} act={act} ask={setConfirming} writtenTo={c.id === liveRecipient} />
-          ))}
-        </ul>
+        <ul className="divide-y divide-line">{here.map(person)}</ul>
       )}
-      {away > 0 && <p className="mt-3 text-small text-muted">{away} found who work elsewhere were set aside and are never written to.</p>}
+      {away.length > 0 && (
+        <details className="mt-3">
+          <summary className="min-h-8 cursor-pointer text-small text-muted">{away.length} found who work elsewhere (set aside, never written to)</summary>
+          <ul className="mt-2 divide-y divide-line">{away.map(person)}</ul>
+        </details>
+      )}
       {!readOnly && (
         <div className="mt-4 space-y-3 border-t border-line pt-4">
           <Button
@@ -78,8 +88,12 @@ export function PeopleCard({ company, contacts, readOnly, liveRecipient }: { com
                 title: "Check who still works here?",
                 body: `Each person's public profile is looked up again to see whether they still work at ${company.name ?? company.domain}. This uses AI credits for each person checked. Anyone who has left is set aside and never written to.`,
                 label: "Check, using credits",
-                done: "Checked who works here.",
+                done: () => checked,
                 run: () => ok(client.POST("/api/companies/{company_id}/check-people", { params: { path: { company_id: company.id } } })),
+                after: (r) => {
+                  const c = r as Schemas["PeopleCheckOut"];
+                  checked = c.checked ? `Checked ${c.checked}: ${c.works_here} work here, ${c.not_here} set aside, ${c.unsure} still unsure.` : "Nobody to check.";
+                },
               })
             }
           >
@@ -98,7 +112,7 @@ export function PeopleCard({ company, contacts, readOnly, liveRecipient }: { com
 
 type Act = ReturnType<typeof useAct>;
 
-function Person({ contact: c, company, readOnly, act, ask, writtenTo }: { contact: Contact; company: Company; readOnly: boolean; act: Act; ask: (c: Confirming) => void; writtenTo: boolean }) {
+function Person({ contact: c, company, readOnly, act, ask, writtenTo, onSuppressed }: { contact: Contact; company: Company; readOnly: boolean; act: Act; ask: (c: Confirming) => void; writtenTo: boolean; onSuppressed: (r: { name: string; text: string; left: boolean }) => void }) {
   const { words } = useMode();
   const kind = useKind();
   const [panel, setPanel] = useState<null | "edit" | "consent" | "skip">(null);
@@ -107,13 +121,22 @@ function Person({ contact: c, company, readOnly, act, ask, writtenTo }: { contac
   const cid = { params: { path: { contact_id: c.id } } };
   const record = words.record.toLowerCase();
   const workable = WORKABLE.has(c.status);
+  const unconfirmed = c.status === "unconfirmed";
+  const away = c.status === "not_here";
+  const optedOut = c.status === "opted_out";
+  const forgotten = c.status === "forgotten"; // erased: nothing is left to change
+  const addresses = [...c.emails].sort((x, y) => Number(y.is_primary) - Number(x.is_primary));
   const items: (MenuItem | "divider")[] = [
     { label: "Edit person", onSelect: () => setPanel("edit") },
-    {
-      label: "Doesn't work here",
-      onSelect: () =>
-        ask({ key: `${c.id}:not-here`, title: `${name} doesn't work here?`, body: `They are set aside and never written to from this ${record}. Anything unsent to them is cancelled, and the next person in line is used.`, label: "They don't work here", done: `${name} set aside.`, run: () => ok(client.POST("/api/contacts/{contact_id}/not-here", { ...cid, body: { note: "" } })) }),
-    },
+    ...(away
+      ? []
+      : [
+          {
+            label: "Doesn't work here",
+            onSelect: () =>
+              ask({ key: `${c.id}:not-here`, title: `${name} doesn't work here?`, body: `They are set aside and never written to from this ${record}. Anything unsent to them is cancelled, and the next person in line is used.`, label: "They don't work here", done: `${name} set aside.`, run: () => ok(client.POST("/api/contacts/{contact_id}/not-here", { ...cid, body: { note: "" } })) }),
+          },
+        ]),
     ...(!writtenTo && workable
       ? [
           {
@@ -141,7 +164,16 @@ function Person({ contact: c, company, readOnly, act, ask, writtenTo }: { contac
             });
           },
         }
-      : { label: "Find LinkedIn", onSelect: () => void act.run(`${c.id}:li`, () => ok(client.POST("/api/contacts/{contact_id}/find-linkedin", cid)), { done: "LinkedIn search finished." }) },
+      : {
+          label: "Find LinkedIn",
+          onSelect: () => {
+            let found = false;
+            void act.run(`${c.id}:li`, () => ok(client.POST("/api/contacts/{contact_id}/find-linkedin", cid)), {
+              after: (r) => (found = Boolean((r as Schemas["LinkedInOut"]).url)),
+              done: () => (found ? "LinkedIn profile found." : "No clear match found: add it by hand under Edit person."),
+            });
+          },
+        },
     { label: "Record consent", onSelect: () => setPanel("consent") },
     ...(email?.email
       ? email.verification_skipped
@@ -151,6 +183,26 @@ function Person({ contact: c, company, readOnly, act, ask, writtenTo }: { contac
           : [{ label: "Skip the address check", onSelect: () => setPanel("skip") }]
       : []),
     "divider",
+    // Both roles that may change a record hold suppressions.write (outbound/domain/permissions.py).
+    ...(optedOut
+      ? []
+      : [
+          {
+            label: "Do not contact",
+            danger: true,
+            onSelect: () =>
+              ask({
+                key: `${c.id}:suppress`,
+                danger: true,
+                title: `Never contact ${name} again?`,
+                body: `Their address goes on the do-not-contact list, unsent ${words.messages.toLowerCase()} to them are cancelled, and any draft waiting in your mailbox is deleted. This is permanent: it cannot be undone.`,
+                label: "Do not contact",
+                done: `${name} is on the do-not-contact list.`,
+                run: () => ok(client.POST("/api/contacts/{contact_id}/suppress", cid)),
+                after: (result) => onSuppressed({ name, ...privacyResult(result as Schemas["PrivacyOut"]) }),
+              }),
+          },
+        ]),
     {
       label: "Remove person",
       danger: true,
@@ -162,25 +214,54 @@ function Person({ contact: c, company, readOnly, act, ask, writtenTo }: { contac
     <li className="py-4 first:pt-0">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-body font-semibold text-ink">{name}</div>
-          <div className="text-small text-ink-2">{c.title ?? "Role not known"}</div>
+          <div className="flex items-center gap-2 text-body font-semibold text-ink">
+            <span className="tnum inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-label text-ink-2" title="Rank: the first usable person is written to" aria-label={`Rank ${c.rank}`}>
+              {c.rank}
+            </span>
+            {name}
+          </div>
+          <div className="text-small text-ink-2">
+            {c.title ?? "Role not known"}
+            {c.created_at && <span className="text-muted"> · found {ago(c.created_at)}</span>}
+          </div>
+          <ul className="mt-1.5 space-y-1">
+            {addresses.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center gap-1.5">
+                <span className="min-w-0 text-small break-all text-ink">{e.email ?? "(erased)"}</span>
+                {e.email && <AddressPill email={e} />}
+                {(e.found_by || e.verified_by) && (
+                  <span className="text-small text-muted">
+                    {e.found_by && `found by ${serviceName(e.found_by)}`}
+                    {e.found_by && e.verified_by && " · "}
+                    {e.verified_by && `checked by ${serviceName(e.verified_by)}${e.verified_at ? ` ${ago(e.verified_at)}` : ""}`}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <AddressPill contact={c} />
-            {c.status === "unconfirmed" && <StatusBadge kind="check" label="Not confirmed" />}
+            {addresses.length === 0 && <StatusBadge kind="unknown" label="No address" />}
+            {c.refresh_email && <StatusBadge kind="working" label="Search queued: runs within 15 minutes" />}
+            {writtenTo && <StatusBadge kind="working" label={`The ${words.message.toLowerCase()} is to this person`} />}
+            {unconfirmed && <StatusBadge kind="check" label="Not confirmed" />}
+            {away && <StatusBadge kind="unknown" label="Works elsewhere" />}
+            {optedOut && <StatusBadge kind="fail" label="Do not contact" />}
+            {forgotten && <StatusBadge kind="unknown" label="Erased" />}
             {c.linkedin_url && (
               <a href={c.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center gap-1 text-label font-semibold text-primary hover:underline">
                 LinkedIn <ExternalLink className="size-3" aria-hidden />
               </a>
             )}
           </div>
+          {(unconfirmed || away) && c.placement_note && <p className="mt-1 text-small text-muted">{c.placement_note}</p>}
         </div>
-        {!readOnly && <MoreMenu label={`More for ${name}`} items={items} busy={act.busy?.startsWith(c.id) ?? false} />}
+        {!readOnly && !forgotten && <MoreMenu label={`More for ${name}`} items={items} busy={act.busy?.startsWith(c.id) ?? false} />}
       </div>
-      {!readOnly && (c.status === "unconfirmed" || workable) && (
+      {!readOnly && (unconfirmed || away || workable) && (
         <div className="mt-2 flex flex-wrap gap-x-1 gap-y-1">
-          {c.status === "unconfirmed" && (
+          {(unconfirmed || away) && (
             <Button size="sm" variant="secondary" busy={act.is(`${c.id}:confirm`)} onClick={() => void act.run(`${c.id}:confirm`, () => ok(client.POST("/api/contacts/{contact_id}/confirm", cid)), { done: `${name} confirmed.` })}>
-              Confirm they work here
+              {away ? "They do work here" : "Confirm they work here"}
             </Button>
           )}
           {workable && !(email?.email && (PROVEN.has(email.status) || email.verification_skipped)) && (
@@ -384,17 +465,46 @@ function SkipForm({ email, name, onClose }: { email: Email; name: string; onClos
   );
 }
 
+const SEEKER_ROLES = ["Founder", "Co-founder", "CEO", "CTO", "Head of Engineering", "Engineering Manager", "Recruiter", "Head of Talent"];
+const SELLER_ROLES = ["Founder", "Co-founder", "CEO", "CTO", "Head of Engineering", "Recruiter", "Head of Talent", "Head of Sales"];
+type Found = Schemas["PeopleFoundOut"];
+
+/** What happened for one person found, in a few plain words. */
+function foundLines(p: Schemas["ReachedPersonOut"], seeker: boolean): string[] {
+  const address = seeker ? "work address" : "email";
+  if (!p.confirmed) return p.email || p.linkedin ? ["confirm they work here first"] : ["not placed at the company yet: confirm them above"];
+  const lines: string[] = [];
+  if (p.email) lines.push(p.email === "asked" ? `looking for their ${address}` : `${address}: ${p.email}`);
+  if (p.linkedin) lines.push(p.linkedin === "written" ? "LinkedIn message written" : `LinkedIn: ${p.linkedin}`);
+  return lines;
+}
+
 function FindMore({ company }: { company: Company }) {
   const kind = useKind();
+  const seeker = kind === "job_seeker";
+  const record = useMode().words.record.toLowerCase();
   const { run, is } = useAct();
   const [open, setOpen] = useState(false);
   const [roles, setRoles] = useState<string[]>([]);
+  const [own, setOwn] = useState("");
   const [reach, setReach] = useState<Reach>("none");
-  const find = () =>
+  const [result, setResult] = useState<Found | null>(null);
+  const chips = [...(seeker ? SEEKER_ROLES : SELLER_ROLES), ...roles.filter((r) => !(seeker ? SEEKER_ROLES : SELLER_ROLES).includes(r))];
+  const toggle = (r: string) => setRoles((a) => (a.includes(r) ? a.filter((x) => x !== r) : a.length < 4 ? [...a, r] : a));
+  const addOwn = () => {
+    const r = own.trim();
+    if (!r || roles.length >= 4) return;
+    if (!roles.some((x) => x.toLowerCase() === r.toLowerCase())) setRoles([...roles, r]);
+    setOwn("");
+  };
+  const find = () => {
+    setResult(null);
     void run("find-people", () => ok(client.POST("/api/companies/{company_id}/find-people", { params: { path: { company_id: company.id } }, body: { roles, reach } })), {
+      after: (r) => setResult(r as Found),
       done: "Search finished.",
       fail: "The search didn't finish. Nothing was changed.",
     });
+  };
   return (
     <div>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-10 w-full items-center justify-center text-body font-semibold text-primary hover:underline">
@@ -403,11 +513,29 @@ function FindMore({ company }: { company: Company }) {
       {open && (
         <div className="space-y-3 rounded-lg border border-line p-3">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Roles">
-            {ROLES.map((r) => (
-              <ChipToggle key={r} picked={roles.includes(r)} onToggle={() => setRoles((a) => (a.includes(r) ? a.filter((x) => x !== r) : a.length < 4 ? [...a, r] : a))}>
+            {chips.map((r) => (
+              <ChipToggle key={r} picked={roles.includes(r)} onToggle={() => toggle(r)}>
                 {r}
               </ChipToggle>
             ))}
+          </div>
+          <div className="flex gap-2">
+            <Input
+              aria-label="Another role"
+              value={own}
+              onChange={(e) => setOwn(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addOwn();
+                }
+              }}
+              placeholder="Another role, e.g. Head of Operations"
+              className="min-w-0 flex-1"
+            />
+            <Button size="sm" onClick={addOwn} disabled={!own.trim() || roles.length >= 4}>
+              Add
+            </Button>
           </div>
           <p className="text-small text-muted">Up to 4. Leave empty to use your usual titles. A search uses a few AI credits.</p>
           <Segmented
@@ -416,7 +544,7 @@ function FindMore({ company }: { company: Company }) {
             onChange={setReach}
             options={[
               { value: "none", label: "Just add them" },
-              { value: "email", label: kind === "job_seeker" ? "Find address" : "Find email" },
+              { value: "email", label: seeker ? "Find address" : "Find email" },
               { value: "linkedin", label: "LinkedIn message" },
               { value: "both", label: "Both" },
             ]}
@@ -424,6 +552,36 @@ function FindMore({ company }: { company: Company }) {
           <Button variant="secondary" size="sm" busy={is("find-people")} onClick={find}>
             Search
           </Button>
+          {result && (
+            <div role="status" className="space-y-2 border-t border-line pt-3">
+              <p className="text-body text-ink">
+                Found {result.found}, added {result.added}
+                {result.added ? `: ${result.works_here} work here, ${result.unsure} to confirm.` : "."}
+                {result.retried ? ` The ${record} goes on at the next run.` : ""}
+                {result.queued_run_id ? ` A run is looking for their ${seeker ? "work addresses" : "email addresses"}.` : ""}
+              </p>
+              {(result.people ?? []).length === 0 ? (
+                <p className="text-small text-muted">Nobody new.</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {(result.people ?? []).map((p) => (
+                    <li key={p.contact_id} className="py-2">
+                      <div className="flex flex-wrap items-center gap-2 text-body">
+                        <span className="font-semibold text-ink">{p.name}</span>
+                        {p.title && <span className="text-muted">{p.title}</span>}
+                        {!p.confirmed && <StatusBadge kind="check" label="To confirm" />}
+                      </div>
+                      {foundLines(p, seeker).map((line) => (
+                        <p key={line} className="text-small text-muted">
+                          {line}
+                        </p>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -472,7 +630,9 @@ function AddPerson({ company }: { company: Company }) {
     <details id="add-person" className="rounded-lg border border-line" open={consentHold ? true : undefined}>
       <summary className="min-h-10 cursor-pointer px-3 py-2 text-body font-semibold text-ink hover:bg-surface-2">Add someone you know</summary>
       <div className="grid gap-3 border-t border-line p-3">
-        <Field label="Full name">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+        <Field label="Full name" hint={name.trim() && !/\s/.test(name.trim()) && !email.trim() ? "First and last name, or give their work email, so the address can be found." : undefined}>
+          {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="First and last name" />}
+        </Field>
         <Field label="Role">{(p) => <Input {...p} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
         <Field label="Email (optional)">{(p) => <Input {...p} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
         <Field label="Why you may contact them" hint="Needed for some countries; also releases a consent hold.">

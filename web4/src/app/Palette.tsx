@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Compass, CornerDownLeft, Plus, Search, SunMoon, type LucideIcon } from "lucide-react";
+import { Ban, Compass, CornerDownLeft, List, Plus, Search, SunMoon, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
 import { describe, leadStatus } from "../lib/status";
 import { useTheme } from "../lib/theme";
 import { useMode } from "../mode/ModeContext";
+import { LeadIcon } from "../ui/LeadIcon";
 import { MORE_PAGES, useNav } from "./nav";
 import { useCurrent } from "./session";
 import { startTour } from "../tour/start";
@@ -54,7 +55,7 @@ const Kbd = ({ children }: { children: ReactNode }) => (
   <kbd className="inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-md border border-line-strong bg-surface px-1.5 font-sans text-label font-semibold text-ink-2">{children}</kbd>
 );
 
-type Row = { id: string; group: "pages" | "records" | "actions"; label: string; detail?: string; icon?: LucideIcon; key?: string; run: () => void };
+type Row = { id: string; group: "pages" | "records" | "actions"; label: string; detail?: string; domain?: string; icon?: LucideIcon; key?: string; run: () => void };
 
 /**
  * ⌘K: every page, the workspace's records by name or website, and a few actions, all from the keyboard.
@@ -104,16 +105,19 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
 
   const rows = useMemo<Row[]>(() => {
     const match = (label: string) => !q || label.toLowerCase().includes(q);
-    const pages = [...nav, ...MORE_PAGES].filter((p) => match(p.label)).map<Row>((p) => ({ id: `page:${p.to}`, group: "pages", label: p.label, icon: p.icon, run: () => go(p.to) }));
+    const pages = [...nav, ...MORE_PAGES, { to: "/compliance", label: "Do not contact", icon: Ban }].filter((p) => match(p.label)).map<Row>((p) => ({ id: `page:${p.to}`, group: "pages", label: p.label, icon: p.icon, run: () => go(p.to) }));
     const records = term.length >= 2 && term === query.trim()
       ? (found.data?.items ?? []).map<Row>((c) => ({
           id: `record:${c.id}`,
           group: "records",
           label: c.name || c.domain,
+          domain: c.domain,
           detail: [c.country_code, c.fit_score != null ? `score ${c.fit_score}` : null, describe(leadStatus, c.status, workspace.kind).label].filter(Boolean).join(" · "),
           run: () => go(`/leads/${c.id}`),
         }))
       : [];
+    if (query.trim())
+      records.push({ id: "records:all", group: "records", label: `Show every ${words.record.toLowerCase()} matching “${query.trim()}”`, icon: List, run: () => go("/leads", { q: query.trim() }) });
     const actions: Row[] = ([
       { id: "action:add", group: "actions", label: `Add ${words.record === "Account" ? "an" : "a"} ${words.record.toLowerCase()}`, icon: Plus, key: "A", run: () => go("/targets") },
       { id: "action:search", group: "actions", label: "Start a search", icon: Search, key: "S", run: () => go("/runs") },
@@ -221,6 +225,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
                     className={cx("relative flex cursor-pointer items-center gap-3 px-5", r.detail ? "min-h-16 py-2" : "min-h-11", on && "bg-surface-2")}
                   >
                     {on && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-accent-mode" />}
+                    {r.domain && <LeadIcon domain={r.domain} name={r.label} />}
                     {Icon && <Icon className="size-4.5 shrink-0 text-ink-2" aria-hidden />}
                     <span className="min-w-0 flex-1">
                       <span className={cx("block truncate text-body text-ink", r.group === "records" && "font-semibold")}>{r.label}</span>

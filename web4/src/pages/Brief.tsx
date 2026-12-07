@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Briefcase, Building2, FileText, Globe, Info, ListChecks, PencilLine, SlidersHorizontal, Sparkles, ThumbsUp, UserRound, X, Zap } from "lucide-react";
+import { Ban, Building2, FileText, Globe, Info, ListChecks, PencilLine, SlidersHorizontal, Sparkles, ThumbsUp, UserRound, X, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { client, ok } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
@@ -202,13 +202,13 @@ function Editor({ campaign }: { campaign: Campaign }) {
         </Section>
 
         <Section
-          icon={job ? Briefcase : UserRound}
-          title={job ? "Roles" : "Decision-makers"}
+          icon={UserRound}
+          title={job ? "Who to write to" : "Decision-makers"}
           count={`${form.titles.length} ${form.titles.length === 1 ? "title" : "titles"}`}
           open
-          hint={job ? "The job titles you want. Searches and the people found are matched to them." : "Best first. People found are ranked against these."}
+          hint={job ? "Job titles of the people we write to at each company, best first. The roles you want are in Settings, under your profile." : "Best first. People found are ranked against these."}
         >
-          <ChipRow label={job ? "Target titles" : "Decision-maker titles"} values={form.titles} onChange={(v) => set({ titles: v })} />
+          <ChipRow label={job ? "Job titles to write to" : "Decision-maker titles"} values={form.titles} onChange={(v) => set({ titles: v })} />
         </Section>
 
         <Section icon={Globe} title="Where" summary={summaryOf(job && form.remote && "Remote", form.lists.regions)} open>

@@ -6,8 +6,9 @@
 import { useMutation } from "@tanstack/react-query";
 import { Outlet, RouterProvider, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { ArrowLeft, Bot, ClipboardList, Database, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, SlidersHorizontal, UserCog, Users } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SIGNED_OUT, actIn, client } from "../api/client";
+import { Bell } from "../app/Bell";
 import { go, useMe } from "../app/session";
 import { Button, Empty } from "../ui/core";
 import { AdminSettingsPage } from "./AdminSettings";
@@ -53,6 +54,7 @@ function Layout() {
   const signOut = useMutation({ mutationFn: () => client.POST("/api/auth/logout"), onSuccess: () => go("/sign-in") });
   const groups = GROUPS.map((g) => ({ label: g.label, items: g.items.filter((item) => !("superOnly" in item) || isSuper) })).filter((g) => g.items.length);
   const items = groups.flatMap((g) => g.items);
+  const [bell, setBell] = useState(false);
   return (
     <div className="min-h-screen bg-bg">
       <div className="fixed inset-x-0 top-0 z-40">
@@ -62,12 +64,14 @@ function Layout() {
         </div>
         <header className="flex h-12 items-center gap-3 border-b border-line bg-surface px-4">
           <A to="/" className="flex min-h-8 items-center gap-2 rounded-lg text-heading font-semibold tracking-tight text-ink">
+            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-6" />
             Outbound <span className="text-small font-normal text-muted">Admin</span>
           </A>
           <div className="ml-auto flex items-center gap-2 text-body">
             <span className="hidden text-small text-muted sm:inline">
               {me?.user.email} · {role}
             </span>
+            <Bell open={bell} onOpen={setBell} />
             <a href="/" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-small text-ink-2 hover:bg-surface-2 hover:text-ink">
               <ArrowLeft className="size-4" aria-hidden /> Back to app
             </a>

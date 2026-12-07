@@ -4,14 +4,14 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { EyeOff, Globe, PenLine, RefreshCw, ExternalLink } from "lucide-react";
+import { Check, Copy, EyeOff, Globe, PenLine, RefreshCw, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiProblem, client, ok, type Schemas } from "../../api/client";
 import { moment, shortDay } from "../../lib/format";
 import { OUTCOME_LABELS, type OutcomeValue } from "../../lib/outcome";
 import { cx } from "../../lib/cx";
 import { Block, Button, buttonClass, Card } from "../../ui/core";
-import { ConfirmDialog } from "../../ui/overlay";
+import { ConfirmDialog, useToast } from "../../ui/overlay";
 import { useAct } from "./act";
 import type { Company } from "./data";
 
@@ -46,6 +46,7 @@ export function OpenRolesCard({ company, readOnly, ycJobsUrl }: { company: Compa
   const read = Array.isArray(research.open_roles);
   const board = Boolean(research.open_roles_board);
   const from = roles[0]?.source === "page" ? "from their careers page" : "from their job board";
+  const matching = roles.filter((r) => r.match).length;
   return (
     <Card as="section" aria-labelledby="open-roles" className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -57,6 +58,9 @@ export function OpenRolesCard({ company, readOnly, ycJobsUrl }: { company: Compa
             <p className="text-small text-ink-2">
               Checked {moment(research.open_roles_read_at)} · {from}
             </p>
+          )}
+          {read && roles.length > 0 && (
+            <p className="text-small font-semibold text-ink-2">{matching ? `${matching} of ${roles.length} match you` : `${roles.length} open, none in your line of work`}</p>
           )}
         </div>
         {!readOnly && (board || read) && (
@@ -80,6 +84,11 @@ export function OpenRolesCard({ company, readOnly, ycJobsUrl }: { company: Compa
           {roles.map((r, i) => (
             <li key={`${r.title}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
               <span className="min-w-0 text-body text-ink">
+                {r.match && (
+                  <span className="mr-1.5 inline-flex items-center gap-0.5 align-middle text-label font-semibold text-good">
+                    <Check className="size-3.5" aria-hidden /> Match
+                  </span>
+                )}
                 {[r.title, where(r), r.published ? `posted ${shortDay(r.published)}` : ""].filter(Boolean).join(" — ")}
               </span>
               {r.url && (
@@ -216,10 +225,14 @@ export function ProofCard({ company, readOnly, archived }: { company: Company; r
             <span className="tnum">{p.views ?? 0}</span> {p.views === 1 ? "view" : "views"}
             {p.published_at && ` · published ${shortDay(p.published_at)}`}
           </p>
+          <p className="text-small text-muted">Mail scanners open links too, so this can be higher than the number of people.</p>
           {href && (
-            <a href={href} target="_blank" rel="noopener noreferrer" className="mt-2 block truncate text-body font-semibold text-primary hover:underline">
-              {href.replace(/^https?:\/\//, "")}
-            </a>
+            <div className="mt-2 flex min-w-0 items-center gap-2">
+              <a href={href} target="_blank" rel="noopener noreferrer" className="block min-w-0 truncate text-body font-semibold text-primary hover:underline">
+                {href.replace(/^https?:\/\//, "")}
+              </a>
+              <CopyAddress href={href} />
+            </div>
           )}
           {!readOnly && (
             <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -242,5 +255,20 @@ export function ProofCard({ company, readOnly, archived }: { company: Company; r
         Its address stops working for good: anyone who opens the link sees that the page is gone, and it cannot be put back up. A note that still carries the link will point to nothing.
       </ConfirmDialog>
     </Card>
+  );
+}
+
+/** Copies the page's address; says so, or says to select it when the browser refuses. */
+function CopyAddress({ href }: { href: string }) {
+  const toast = useToast();
+  const copy = () =>
+    navigator.clipboard.writeText(href).then(
+      () => toast({ message: "Copied." }),
+      () => toast({ tone: "error", message: "Your browser did not allow copying. Select the address instead." }),
+    );
+  return (
+    <Button variant="tertiary" size="sm" aria-label="Copy the address" title="Copy the address" onClick={() => void copy()}>
+      <Copy className="size-4" aria-hidden />
+    </Button>
   );
 }

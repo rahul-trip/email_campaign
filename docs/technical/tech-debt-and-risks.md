@@ -153,7 +153,7 @@ Read in `outbound/api/auth.py` and `deploy/`:
 ### R-16 · P2 · Supply chain: gaps in update and pinning coverage
 
 - **What:**
-  - Dependabot covers `uv`, `npm` in `/web` and GitHub Actions. It does not cover `/web4`, the app that is served, or the Docker base images. (Version-update PRs are paused anyway: [R-34](#r-34--p2--dependencies-advisory-checks-and-update-prs-are-switched-off-during-development).)
+  - Dependabot covers `uv`, `npm` in `/web4` (the app that is served; it watched the retired `/web` until 2026-12-08) and GitHub Actions. It does not cover the Docker base images. (Version-update PRs are paused anyway: [R-34](#r-34--p2--dependencies-advisory-checks-and-update-prs-are-switched-off-during-development).)
   - Actions are pinned by tag, not by commit SHA. Base images are pinned by tag, not digest. The Doppler apt channel is `any-version`.
   - No container image scan runs.
   - ~~CI still builds, tests and audits the legacy `web/`, which is no longer served.~~ Fixed 2026-11-19 (commit `621c6f5`); since 2026-12-07 CI builds, checks and audits `web4` only (jobs `web4`, `web4-browser`, `security`).

@@ -4,7 +4,7 @@ import { shortDay } from "../../lib/format";
 import { Card } from "../../ui/core";
 import type { Company } from "./data";
 
-type NewsItem = { date?: string; headline?: string; url?: string; source?: string };
+type NewsItem = { date?: string; headline?: string; url?: string; source?: string; detail?: string; matters?: string };
 
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim()) : []);
@@ -48,7 +48,9 @@ export function ResearchCard({ company }: { company: Company }) {
   const r = (company.research ?? {}) as Record<string, unknown>;
   const summary = text(r.summary);
   const products = list(r.products);
+  const hooks = list(r.hooks);
   const news = [...((Array.isArray(r.news_items) ? r.news_items : []) as NewsItem[])].filter((n) => text(n?.headline));
+  const market = [...((Array.isArray(r.triggers) ? r.triggers : []) as NewsItem[])].filter((n) => text(n?.headline));
   const hiring = text(r.hiring) || list(r.hiring).join(" · ");
   const tech = list(r.tech);
   const answers = Object.entries(company.research_answers ?? {})
@@ -79,28 +81,55 @@ export function ResearchCard({ company }: { company: Company }) {
         </Section>
       ),
     });
+  if (hooks.length)
+    sections.push({
+      key: "hooks",
+      node: (first) => (
+        <Section title="Worth mentioning" first={first}>
+          <ul className="list-disc space-y-1.5 pl-5 text-body break-words text-ink marker:text-muted">
+            {hooks.map((h, i) => (
+              <li key={i}>{h}</li>
+            ))}
+          </ul>
+        </Section>
+      ),
+    });
+  const newsList = (items: NewsItem[]) => (
+    <ul className="list-disc space-y-1.5 pl-5 text-body text-ink marker:text-muted">
+      {items.map((n, i) => (
+        <li key={i}>
+          {n.date && <span className="tnum">{dayOf(n.date)} · </span>}
+          {n.headline}
+          {n.url && (
+            <>
+              {" "}
+              <span className="text-muted">—</span>{" "}
+              <a href={n.url} target="_blank" rel="noreferrer" className="text-muted hover:text-primary hover:underline">
+                {text(n.source) || hostOf(n.url) || "source"}
+              </a>
+            </>
+          )}
+          {text(n.detail) && <span className="block text-small text-ink-2">{text(n.detail)}</span>}
+          {text(n.matters) && <span className="block text-small text-ink-2">Why it matters: {text(n.matters)}</span>}
+        </li>
+      ))}
+    </ul>
+  );
   if (news.length)
     sections.push({
       key: "news",
       node: (first) => (
         <Section title="In the news" first={first}>
-          <ul className="list-disc space-y-1.5 pl-5 text-body text-ink marker:text-muted">
-            {news.map((n, i) => (
-              <li key={i}>
-                {n.date && <span className="tnum">{dayOf(n.date)} · </span>}
-                {n.headline}
-                {n.url && (
-                  <>
-                    {" "}
-                    <span className="text-muted">—</span>{" "}
-                    <a href={n.url} target="_blank" rel="noreferrer" className="text-muted hover:text-primary hover:underline">
-                      {text(n.source) || hostOf(n.url) || "source"}
-                    </a>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
+          {newsList(news)}
+        </Section>
+      ),
+    });
+  if (market.length)
+    sections.push({
+      key: "market",
+      node: (first) => (
+        <Section title="Market news that may matter" first={first}>
+          {newsList(market)}
         </Section>
       ),
     });

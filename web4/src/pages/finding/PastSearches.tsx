@@ -74,7 +74,9 @@ export function PastSearches({ runs, busy }: { runs: Run[]; busy: boolean }) {
               // RunOut gives no retry time and no cause, so the sentence ends with what we know.
               line = `Started ${clockOrDay(start)} · no progress for ${span(now - new Date(stuck).getTime())}. ${run.status === "queued" ? "Nothing is picking it up." : "No step has finished since it started."}`;
             } else {
-              const facts = [f ? `${f.found} found, ${f.fit} fit` : null, drafts ? `${drafts} ${words.messages.toLowerCase()}` : null, run.credits_milli ? credits(run.credits_milli) : null].filter(Boolean);
+              // How long it took, once it has finished (c-engine: counts and duration on each row).
+              const took = run.started_at && run.finished_at ? `took ${span(new Date(run.finished_at).getTime() - new Date(run.started_at).getTime())}` : null;
+              const facts = [f ? `${f.found} found, ${f.fit} fit` : null, drafts ? `${drafts} ${words.messages.toLowerCase()}` : null, run.credits_milli ? credits(run.credits_milli) : null, took].filter(Boolean);
               line = [clockOrDay(start, true), facts.join(", ")].filter(Boolean).join(" · ");
             }
             return (

@@ -3,11 +3,13 @@
  * A job seeker's card names the role. Only the first card's button is filled.
  */
 import { Link } from "@tanstack/react-router";
+import { Flag, Flame } from "lucide-react";
 import { isViewing, useCurrent } from "../../app/session";
 import { tallyOf, type ReviewItem } from "../../lib/cards";
 import { useMode } from "../../mode/ModeContext";
 import { StatusBadge } from "../../ui/badges";
 import { buttonClass, Card } from "../../ui/core";
+import { LeadIcon } from "../../ui/LeadIcon";
 
 export function TopCard({
   item,
@@ -23,12 +25,15 @@ export function TopCard({
   const role = item.best_role?.title;
   const score = company.fit_score;
   const t = tallyOf(company);
+  const hotWord = mode === "job" ? "Best match" : "Hot";
   const who = [contact.full_name, contact.title].filter(Boolean).join(", ");
   return (
     <Card as="article" className="flex flex-col gap-3 p-5" aria-label={name}>
       {mode === "job" ? (
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="min-w-0 text-heading font-semibold break-words text-ink">
+        <div className="flex items-start gap-3">
+          <LeadIcon domain={company.domain} name={name} />
+          <h3 className="min-w-0 flex-1 text-heading font-semibold break-words text-ink">
+            {company.hot && <Flame className="mr-1 inline size-4 align-[-2px] text-attention-dot" aria-label={hotWord} />}
             {name}
             {role && ` — ${role}`}
           </h3>
@@ -39,12 +44,21 @@ export function TopCard({
           )}
         </div>
       ) : (
-        <h3 className="text-heading font-semibold break-words text-ink">
-          {name}
-          {score != null && <span className="tnum"> · ICP fit {score}</span>}
-        </h3>
+        <div className="flex items-start gap-3">
+          <LeadIcon domain={company.domain} name={name} />
+          <h3 className="min-w-0 text-heading font-semibold break-words text-ink">
+            {company.hot && <Flame className="mr-1 inline size-4 align-[-2px] text-attention-dot" aria-label={hotWord} />}
+            {name}
+            {score != null && <span className="tnum"> · ICP fit {score}</span>}
+          </h3>
+        </div>
       )}
       {who && <p className="-mt-2 truncate text-small text-muted">{who}</p>}
+      {item.flagged && (
+        <span className="inline-flex items-center gap-1 text-label font-semibold text-attention">
+          <Flag className="size-3" aria-hidden /> Flagged
+        </span>
+      )}
       {t && (
         <div
           className="flex flex-wrap gap-1.5"

@@ -55,6 +55,14 @@ const routeTree = root.addChildren([
   page("/compliance", CompliancePage),
   page("/settings", SettingsPage),
   page("/onboarding", OnboardingPage),
+  // web3's journey page is now the Journey section of the record's page.
+  createRoute({
+    getParentRoute: () => root,
+    path: "/leads/$companyId/journey",
+    beforeLoad: ({ params }) => {
+      throw redirect({ to: "/leads/$companyId", params: { companyId: params.companyId }, hash: "journey" });
+    },
+  }),
   createRoute({
     getParentRoute: () => root,
     path: "/mailboxes",

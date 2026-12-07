@@ -29,12 +29,17 @@ export function OverviewPage() {
           return (
             <div className="space-y-6">
               <EngineCard />
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                <Stat label="Active workspaces" value={o.customers} hint={`${DICTIONARY.job.name} ${o.job_seekers ?? 0} · ${DICTIONARY.customer.name} ${o.sellers ?? 0}`} />
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+                <Stat label="Active workspaces" value={o.customers} hint={`${DICTIONARY.job.name} ${o.job_seekers ?? 0} · ${DICTIONARY.customer.name} ${o.sellers ?? 0}${o.expiring ? ` · ${o.expiring} end within 7 days` : ""}`} tone={o.expiring ? "attention" : undefined} />
                 {/* The server counts drafts made and credits used this month; it keeps no count of approvals today or of credits granted. */}
                 <Stat label="Drafts made this month" value={o.drafts_made.toLocaleString()} hint={`${o.leads_added.toLocaleString()} leads added`} />
                 <Stat label="Waiting on staff" value={waiting} hint={waiting ? "Requests, endings, mailboxes" : "Queue clear"} tone={waiting ? "attention" : undefined} />
                 <Stat label="AI credits used this month" value={credits(o.credits_milli, false)} hint={`Platform cost ${usd(o.cost_micro_usd)} (vendor bills)`} />
+                <Stat label="Waiting for credits" value={o.waiting.toLocaleString()} hint={o.waiting_customers === 1 ? "1 customer" : `${o.waiting_customers} customers`} tone={o.waiting ? "attention" : undefined} />
+              </div>
+              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+                <WritingCard writing={o.writing} />
+                <ByVendorCard credits={o.credits_by_provider} cost={o.cost_by_provider} />
               </div>
               <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <Gate query={customers} rows={4}>{(rows) => <WorkspacesTable rows={rows} />}</Gate>
@@ -342,5 +347,71 @@ function RequestRow({ r }: { r: Schemas["WorkspaceRequestOut"] }) {
         <Problem error={dismiss.error} className="mt-2" />
       </ConfirmDialog>
     </li>
+  );
+}
+
+const pct = (rate: number | null) => (rate == null ? "—" : `${Math.round(rate * 100)}%`);
+
+function Bar({ share, label }: { share: number; label: string }) {
+  return (
+    <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-3" role="img" aria-label={label}>
+      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(0, Math.min(100, share * 100))}%` }} />
+    </div>
+  );
+}
+
+/** All customers: drafts and notes written right first time, and those that reached Review flagged. */
+function WritingCard({ writing: w }: { writing: Schemas["WritingQualityOut"] }) {
+  return (
+    <Section title="Writing quality" subtitle="All customers: drafts and notes the writer got right first time, and those that reached Review flagged for someone to check." actions={<span className="text-small text-muted">Last {w.window_days} days</span>}>
+      {w.drafts === 0 ? (
+        <p className="text-body text-muted">No drafts written in the last {w.window_days} days.</p>
+      ) : (
+        <div className="space-y-3 text-body">
+          <div>
+            <div className="flex justify-between gap-3">
+              <span>First try: {w.first_try} of {w.measured} drafts</span>
+              <span className="tnum font-semibold">{pct(w.first_try_rate)}</span>
+            </div>
+            <Bar share={w.first_try_rate ?? 0} label={`First try ${pct(w.first_try_rate)}`} />
+          </div>
+          <div>
+            <div className="flex justify-between gap-3">
+              <span>Needed a check: {w.flagged} of {w.drafts}</span>
+              <span className="tnum font-semibold">{pct(w.flagged_rate)}</span>
+            </div>
+            <Bar share={w.flagged_rate ?? 0} label={`Needed a check ${pct(w.flagged_rate)}`} />
+          </div>
+          {w.measured < w.drafts && <p className="text-small text-muted">Drafts written before this was tracked aren&rsquo;t counted in the first-try figure.</p>}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+/** This month's AI credits per vendor, with what each billed the platform. */
+function ByVendorCard({ credits: byCredits, cost }: { credits: Record<string, number>; cost: Record<string, number> }) {
+  const rows = Object.entries(byCredits).sort((a, b) => b[1] - a[1]);
+  const top = rows[0]?.[1] ?? 0;
+  return (
+    <Section title="AI credits by vendor" subtitle="This month, all customers, with what each vendor billed the platform.">
+      {rows.length === 0 ? (
+        <p className="text-body text-muted">No vendor calls yet this month.</p>
+      ) : (
+        <ul className="space-y-2.5 text-body">
+          {rows.map(([vendor, milli]) => (
+            <li key={vendor}>
+              <div className="flex justify-between gap-3">
+                <span className="min-w-0 truncate">{vendor.replaceAll("_", " ")}</span>
+                <span className="tnum shrink-0 text-ink-2">
+                  {credits(milli, false)} · {usd(cost[vendor] ?? 0)}
+                </span>
+              </div>
+              <Bar share={top ? milli / top : 0} label={`${vendor} ${credits(milli, false)} credits`} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
   );
 }

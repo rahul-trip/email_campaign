@@ -147,6 +147,7 @@ function Section({ icon, title, action, children, first }: { icon: ReactNode; ti
 /** One thing held: its name, when it was read or why not, and Remove. */
 function Entry({ source, can, note }: { source: Source; can: boolean; note?: ReactNode }) {
   const change = useChange();
+  const [sure, setSure] = useState(false);
   const name = nameOf(source);
   return (
     <div>
@@ -161,10 +162,21 @@ function Entry({ source, can, note }: { source: Source; can: boolean; note?: Rea
           <Working change={change} />
           {change.error && <ErrorLine>{errorText(change.error)}</ErrorLine>}
         </div>
-        {can && (
-          <Button variant="tertiary" size="sm" className="-mr-2" aria-label={`Remove ${name}`} disabled={change.isPending} onClick={() => change.mutate({ remove: source.id })}>
+        {can && source.error && source.url && (
+          <Button variant="tertiary" size="sm" disabled={change.isPending} onClick={() => change.mutate({ kind: source.kind, url: source.url! })}>
+            Try again
+          </Button>
+        )}
+        {can && !sure && (
+          <Button variant="tertiary" size="sm" className="-mr-2" aria-label={`Remove ${name}`} disabled={change.isPending} onClick={() => setSure(true)}>
             Remove
           </Button>
+        )}
+        {can && sure && (
+          <span className="flex items-center gap-1">
+            <Button variant="tertiary" size="sm" onClick={() => setSure(false)}>Keep</Button>
+            <Button variant="danger" size="sm" aria-label={`Remove ${name} anyway`} disabled={change.isPending} onClick={() => (setSure(false), change.mutate({ remove: source.id }))}>Remove anyway</Button>
+          </span>
         )}
       </div>
     </div>
@@ -235,14 +247,36 @@ function Links({ view, kind, icon, title, add, label, placeholder, can }: { view
 function OneFile({ view, kind, icon, title, pick, note, can, first }: { view: View; kind: "resume" | "linkedin"; icon: ReactNode; title: string; pick: string; note?: string; can: boolean; first?: boolean }) {
   const held = ofKind(view, kind);
   const change = useChange();
+  const [typing, setTyping] = useState(false);
   const hasFile = held.some((s) => s.filename);
+  // LinkedIn also takes the profile's address (kept, never opened).
+  const address = kind === "linkedin" && can && !typing && !held.some((s) => s.url);
   return (
     <Section
       first={first}
       icon={icon}
       title={title}
-      action={can && !hasFile ? <FilePick label={pick} accept={PDF_WORD} busy={change.isPending} onFiles={([file]) => change.mutate({ kind, file })} /> : undefined}
+      action={
+        can && (!hasFile || address) ? (
+          <span className="flex flex-wrap gap-2">
+            {address && <Button variant="secondary" size="sm" onClick={() => setTyping(true)}>Add the address</Button>}
+            {!hasFile && <FilePick label={pick} accept={PDF_WORD} busy={change.isPending} onFiles={([file]) => change.mutate({ kind, file })} />}
+          </span>
+        ) : undefined
+      }
     >
+      {typing && (
+        <LinkForm
+          kind="linkedin"
+          label="LinkedIn profile address"
+          placeholder="https://www.linkedin.com/in/your-name"
+          change={change}
+          onDone={() => {
+            setTyping(false);
+            change.reset();
+          }}
+        />
+      )}
       {held.map((s) => (
         <Entry key={s.id} source={s} can={can} note={kind === "linkedin" ? (s.filename ? note : "Address only, never opened. Upload its Save to PDF file for us to read.") : undefined} />
       ))}
@@ -387,6 +421,21 @@ export function SourcesCard({ can }: { can: boolean }) {
         </>
       )}
     </Card>
+  );
+}
+
+/** The sources beside the résumé, for setup's first step: LinkedIn, GitHub accounts, websites and other documents. */
+export function MoreSources() {
+  const view = useSources().data;
+  if (!view) return <Block className="h-40" />;
+  return (
+    <div>
+      <Found view={view} />
+      <OneFile first view={view} kind="linkedin" icon={<IdCard className="size-5" />} title="LinkedIn" pick="Upload the PDF" note="We never open LinkedIn itself; upload its Save to PDF file." can />
+      <Links view={view} kind="github" icon={<CodeXml className="size-5" />} title="GitHub accounts" add="Add a GitHub account" label="GitHub username or link" placeholder="your-username" can />
+      <Links view={view} kind="website" icon={<Globe className="size-5" />} title="Websites" add="Add a website" label="Website address" placeholder="https://your-site.com" can />
+      <Documents view={view} can />
+    </div>
   );
 }
 

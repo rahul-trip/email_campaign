@@ -13,6 +13,19 @@ const WEIGHTS = [
   { value: "3", label: "High" },
 ] as const;
 
+/** The person's own confirmation. Saving the profile marks it confirmed, so the save waits for this. */
+export function TrueCheck({ checked, onChange, about, disabled }: { checked: boolean; onChange: (on: boolean) => void; about: ReactNode; disabled?: boolean }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-2.5 text-left pointer-coarse:min-h-11">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
+      <span className="min-w-0">
+        <span className="block text-body font-semibold text-ink">Everything here is true</span>
+        <span className="block text-small text-muted">{about}</span>
+      </span>
+    </label>
+  );
+}
+
 /** Things that must be true, each with how much it counts (1 to 3). */
 export function MustHaves({ values, onChange, placeholder, label = "Must-haves" }: { values: Must[]; onChange: (v: Must[]) => void; placeholder: string; label?: string }) {
   const [draft, setDraft] = useState("");

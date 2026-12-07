@@ -1,0 +1,65 @@
+/**
+ * TEST-GAPS 11: the admin console as staff. Deleting a customer needs their name typed; a grant
+ * sends what was chosen. Each test makes its own customer, so the default workspace is untouched.
+ */
+import type { Page } from "@playwright/test";
+import { expect, signIn, signInStaff, test, track, writes, type Schemas } from "./helpers";
+
+async function newCustomer(page: Page, stem: string) {
+  const api = await signIn(page);
+  const name = `${stem} ${Date.now().toString(36)}`;
+  const made = await api.write<Schemas["MyWorkspace"]>("/api/me/workspaces", { name, kind: "seller" });
+  await track(page);
+  await signInStaff(page);
+  return { id: made.id, name };
+}
+
+test("deleting a customer needs their name typed, and Cancel sends nothing", async ({ page }) => {
+  const { id, name } = await newCustomer(page, "Delete Check");
+  await page.goto(`/admin/customers/${id}?tab=access`, { waitUntil: "networkidle" });
+  const dialog = page.getByRole("dialog", { name: `Delete ${name}?` });
+  const confirm = dialog.getByRole("button", { name: "Delete in 30 days" });
+  const typed = dialog.getByRole("textbox", { name: `Type “${name}” to confirm` });
+
+  await page.getByRole("button", { name: "Delete the customer" }).click();
+  await expect(confirm).toBeDisabled();
+  for (const wrong of [name.slice(0, -1), name.toUpperCase(), `${name}x`]) {
+    await typed.fill(wrong);
+    await expect(confirm).toBeDisabled();
+  }
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await writes(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Delete the customer" }).click();
+  await expect(typed).toHaveValue("");
+  await typed.fill(name);
+  const path = `/api/admin/customers/${id}/delete`;
+  const sent = page.waitForResponse((r) => r.url().endsWith(path));
+  await confirm.click();
+  const answer = await sent;
+  expect(answer.ok()).toBe(true);
+  expect(answer.request().postDataJSON()).toEqual({ confirm: name, now: false, note: "" });
+  expect(await writes(page)).toEqual([`POST ${path}`]);
+  await expect(page.getByRole("button", { name: "Delete the customer" })).toHaveCount(0);
+});
+
+test("granting AI credits sends the amount and expiry chosen, once", async ({ page }) => {
+  const { id, name } = await newCustomer(page, "Grant Check");
+  await page.goto(`/admin/customers/${id}`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Grant AI credits" }).click();
+  const dialog = page.getByRole("dialog", { name: `Grant AI credits · ${name}` });
+  await dialog.getByRole("spinbutton", { name: "AI credits" }).fill("0");
+  await expect(dialog.getByRole("button", { name: /^Grant / })).toBeDisabled();
+  await dialog.getByRole("spinbutton", { name: "AI credits" }).fill("750");
+  await dialog.getByRole("radio", { name: "Never" }).click();
+  await dialog.getByRole("textbox", { name: "Note" }).fill("Alpha thank-you");
+  const path = `/api/admin/customers/${id}/grants`;
+  const sent = page.waitForResponse((r) => r.url().endsWith(path));
+  await dialog.getByRole("button", { name: /^Grant / }).click();
+  const answer = await sent;
+  expect(answer.ok()).toBe(true);
+  expect(answer.request().postDataJSON()).toMatchObject({ amount: 750, expires_at: null, note: "Alpha thank-you" });
+  await expect(dialog.getByText(/^Granted /)).toBeVisible();
+  expect(await writes(page)).toEqual([`POST ${path}`]);
+});

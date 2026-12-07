@@ -37,14 +37,16 @@ export function describe(n: Notice, kind: Schemas["WorkspaceKind"] | undefined):
         to: { path: "/review" },
       };
     }
-    case "hot_lead":
+    case "hot_lead": {
+      const lead = str(d.company_id);
       return {
         title: `Hot ${words.record.toLowerCase()}: ${str(d.company) ?? "Not known"}`,
         detail: `Score ${num(d.fit)}, above your hot line of 75`,
         icon: Flame,
         tone: "attention",
-        to: { path: "/triage" },
+        to: { path: lead ? `/leads/${lead}` : "/triage" },
       };
+    }
     case "needs_attention": {
       const held = num(d.held);
       const failed = num(d.failed);

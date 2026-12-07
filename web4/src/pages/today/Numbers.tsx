@@ -18,17 +18,25 @@ type Figure = { label: string; query: Read; value: ReactNode; note: string };
 function useFigures(): Figure[] {
   const { mode, words } = useMode();
   const daily = useQuery({
-    queryKey: ["report-daily", 7],
+    queryKey: ["report-daily", 14],
     queryFn: () =>
-      ok(client.GET("/api/reports/daily", { params: { query: { days: 7 } } })),
+      ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })),
     refetchInterval: 60_000,
   });
   const quality = useQuery({
     queryKey: ["quality"],
     queryFn: () => ok(client.GET("/api/reports/quality")),
   });
+  // Fourteen days are read: the last seven are the figures, the seven before them the change.
+  const days = daily.data?.days ?? [];
+  const week = days.slice(-7);
+  const before = days.slice(-14, -7);
   const sum = (key: "approved" | "leads" | "credits_milli") =>
-    daily.data?.days.reduce((total, day) => total + day[key], 0) ?? 0;
+    week.reduce((total, day) => total + day[key], 0);
+  const lastWeek = before.reduce((total, day) => total + day.approved, 0);
+  const change = sum("approved") - lastWeek;
+  const streak = daily.data?.review_streak ?? 0;
+  const best = Math.max(0, ...days.map((d) => d.reviewed));
   const q = quality.data;
   const job = mode === "job";
   const sent: Figure = {
@@ -44,8 +52,13 @@ function useFigures(): Figure[] {
     {
       label: job ? `${words.messages} approved` : "Approved",
       query: daily,
-      value: sum("approved"),
-      note: "Last 7 days",
+      value: (
+        <span className="flex items-end gap-3">
+          {sum("approved")}
+          <Sparkline values={week.map((d) => d.approved)} />
+        </span>
+      ),
+      note: before.length ? `Last 7 days · ${change === 0 ? "same as" : `${change > 0 ? "+" : ""}${change} on`} last week` : "Last 7 days",
     },
     {
       label: `New ${words.records.toLowerCase()}`,
@@ -61,7 +74,7 @@ function useFigures(): Figure[] {
             label: "Reviewed today",
             query: daily,
             value: daily.data?.days.at(-1)?.reviewed ?? 0,
-            note: "Since 00:00 UTC",
+            note: streak > 1 ? `${streak}-day streak · best ${best}` : `Since 00:00 UTC · best ${best}`,
           },
         ]),
     {
@@ -148,5 +161,17 @@ export function NumberCard() {
         ))}
       </dl>
     </Card>
+  );
+}
+
+/** Seven days as a small line; drawn only when some day has a number. */
+function Sparkline({ values }: { values: number[] }) {
+  const top = Math.max(...values, 0);
+  if (values.length < 2 || top === 0) return null;
+  const points = values.map((v, i) => `${(i / (values.length - 1)) * 56},${18 - (v / top) * 16}`).join(" ");
+  return (
+    <svg viewBox="0 0 56 20" className="mb-1.5 h-5 w-14 text-primary" aria-hidden>
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
   );
 }
