@@ -18,6 +18,8 @@ const WHY: { [reason: string]: string } = {
   no_model: "Drafting is not available right now. Fill in the profile yourself, or use your chat assistant below.",
   daily_limit: "You have drafted as often as a day allows. Try again tomorrow.",
   model_failed: "The draft did not work this time. Try again.",
+  model_unavailable: "Drafting is unavailable right now — your sources were read. Try again in a few minutes, or fill in the profile yourself.",
+  nothing_readable: "We could not read anything from your sources. Fill in the profile yourself, or add another source.",
 };
 
 export function JobProfile({ can, form }: { can: boolean; form: ReactNode }) {

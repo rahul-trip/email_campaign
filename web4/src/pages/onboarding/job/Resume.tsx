@@ -13,7 +13,7 @@ import { Block, Button, Card } from "../../../ui/core";
 import { ChipEditor, Field, Input, Segmented, Textarea } from "../../../ui/form";
 import { Notice } from "../../../ui/Notice";
 import { useSetup } from "../../../lib/setup";
-import { isDone, itemsOf, useProfile } from "../api";
+import { isDone, itemsOf, useProfile, useSaveProfile } from "../api";
 import { SaveError, StepFooter, StepTitle } from "../Frame";
 import { RowList } from "../Parts";
 import { MoreSources } from "../../settings/profile/Sources";
@@ -24,6 +24,22 @@ type Kind = Schemas["CandidateSourceKind"];
 const MAX = 5 * 1024 * 1024;
 const FILES = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const msg = (e: unknown) => (e instanceof ApiProblem ? e.message : e instanceof Error ? e.message : "That did not work. Try again.");
+
+/** Why the draft was not made, in the person's words (never the engine's). */
+class DraftFailed extends Error {
+  readonly title: string;
+  constructor(reason: string | null) {
+    const unavailable = reason === "model_unavailable" || reason === "no_model" || reason === "daily_limit";
+    super(
+      reason === "daily_limit"
+        ? "You have drafted as often as a day allows. Fill in the boxes yourself; nothing is lost."
+        : unavailable
+          ? "Drafting is unavailable right now — your sources were read. Try again in a few minutes, or fill in the boxes yourself."
+          : "We could not read the sources just now. Fill in the boxes yourself; nothing is lost.",
+    );
+    this.title = unavailable ? "Drafting is unavailable" : "We could not read your sources";
+  }
+}
 
 export function useSources() {
   return useQuery({ queryKey: ["candidate-sources"], queryFn: () => ok(client.GET("/api/candidate/sources")), staleTime: 10_000 });
@@ -52,6 +68,7 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
   const profile = useProfile();
   const setup = useSetup();
   const change = useChange();
+  const save = useSaveProfile();
   const [tab, setTab] = useState<"upload" | "paste">("upload");
   const [pasted, setPasted] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +92,7 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
       const fields = (kept as { fields?: Record<string, unknown> } | null)?.fields;
       if (fields) return fields;
       const made = await ok(client.POST("/api/setup/profile-draft"));
-      if (!made.drafted) throw new Error("We could not read the sources just now. Fill in the boxes yourself; nothing is lost.");
+      if (!made.drafted) throw new DraftFailed(made.reason ?? null);
       return made.fields as Record<string, unknown>;
     },
     onSuccess: (fields) => set(fillFrom(seeker, fields)),
@@ -109,6 +126,16 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
       file.current?.focus();
       return;
     }
+    // What was typed here is saved now, not only at step 3, so it sticks when the person leaves
+    // (a failed draft leaves the boxes to them). Blank boxes are not sent, so nothing is wiped.
+    const n = Number(seeker.years);
+    const typed = {
+      ...(seeker.name.trim() && { signature_name: seeker.name.trim() }),
+      ...(seeker.title.trim() && { signature_title: seeker.title.trim() }),
+      ...(seeker.years.trim() && Number.isFinite(n) && { years: n }),
+      ...(seeker.skills.length && { technologies: seeker.skills }),
+    };
+    if (Object.keys(typed).length) save.mutate(typed);
     go(2);
   };
   const need = (k: keyof Seeker) => !String(seeker[k]).trim();
@@ -165,7 +192,7 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
           <div className="space-y-3" aria-busy="true" role="status"><p className="text-small text-muted">Reading your sources. This takes up to a minute.</p><Block className="h-10" /><Block className="h-10" /><Block className="h-28" /></div>
         ) : (
           <div className="space-y-5">
-            {draft.error && <Notice tone="warn" title="We could not read your sources">{msg(draft.error)}</Notice>}
+            {draft.error && <Notice tone="warn" title={draft.error instanceof DraftFailed ? draft.error.title : "We could not read your sources"}>{msg(draft.error)}</Notice>}
             <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
               <Field label="Current title">{(p) => <Input {...p} value={seeker.title} onChange={(e) => set({ title: e.target.value })} />}</Field>
               <Field label="Years">{(p) => <Input {...p} inputMode="numeric" value={seeker.years} onChange={(e) => set({ years: e.target.value.replace(/\D/g, "").slice(0, 2) })} />}</Field>
@@ -196,7 +223,7 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
         )}
       </Card>
       <StepFooter note="Nothing is sent. No mailbox needed yet.">
-        <Button variant="primary" onClick={next} busy={change.isPending}>Continue to target roles <ArrowRight className="size-4" aria-hidden /></Button>
+        <Button variant="primary" onClick={next} busy={change.isPending || save.isPending}>Continue to target roles <ArrowRight className="size-4" aria-hidden /></Button>
       </StepFooter>
     </div>
   );

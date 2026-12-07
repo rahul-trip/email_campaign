@@ -1681,7 +1681,14 @@ class ProfileDraftOut(Out):
     drafted: bool
     reason: (
         Literal[
-            "no_model", "no_search", "bad_website", "site_unreadable", "model_failed", "daily_limit"
+            "no_model",
+            "no_search",
+            "bad_website",
+            "site_unreadable",
+            "model_failed",
+            "daily_limit",
+            "nothing_readable",
+            "model_unavailable",
         ]
         | None
     )

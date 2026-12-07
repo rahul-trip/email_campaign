@@ -133,7 +133,8 @@ class ProfileDraft:
     drafted: bool
     reason: (
         str | None
-    )  # no_model, no_search, bad_website, site_unreadable, model_failed, daily_limit
+    )  # no_model, no_search, bad_website, site_unreadable, model_failed, daily_limit;
+    # a job seeker's: nothing_readable, model_unavailable
     fields: dict[str, Any]
     pages: tuple[str, ...]
 
@@ -273,6 +274,8 @@ class SetupDrafts:
             raise InvalidInput(
                 "Add your résumé, website or GitHub first: there is nothing to read yet."
             )
+        if not any(text.strip() for _, text in material):
+            return no("nothing_readable")
         if self._llm is None:
             return no("no_model")
         if len(recent) >= DAILY_LIMIT and self._now() - recent[0].created_at < timedelta(hours=24):
@@ -287,7 +290,7 @@ class SetupDrafts:
             )
         except ProviderError as error:
             log.warning("profile_draft_failed", step="model", reason=str(error)[:200])
-            return no("model_failed")
+            return no("model_unavailable")  # the sources were read; the model was not there
 
         fields: dict[str, Any] = {}
         for key, limit in _SEEKER_TEXT.items():

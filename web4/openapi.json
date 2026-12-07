@@ -9342,7 +9342,9 @@
                   "bad_website",
                   "site_unreadable",
                   "model_failed",
-                  "daily_limit"
+                  "daily_limit",
+                  "nothing_readable",
+                  "model_unavailable"
                 ],
                 "type": "string"
               },
