@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { CheckCircle2, FileSpreadsheet, Plus, SearchCheck, Upload } from "lucide-react";
 import { useState } from "react";
 import { asUpload, client, multipart, ok, type Schemas } from "../api/client";
@@ -14,6 +13,7 @@ import { Notice } from "../ui/Notice";
 import { useToast } from "../ui/overlay";
 import { problemText } from "./finding/common";
 import { Report } from "./finding/Report";
+import { StartNow } from "./finding/StartNow";
 import { useUrlParam } from "./finding/useUrlParam";
 
 type Tab = "add" | "upload" | "confirm";
@@ -81,19 +81,23 @@ function AddOne({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [text, setText] = useState("");
-  const [more, setMore] = useState({ person: "", title: "", country: "", notes: "", priority: "", campaign_id: "" });
+  const EMPTY = { website: "", email: "", company: "", person: "", title: "", country: "", notes: "", priority: "", campaign_id: "" };
+  const [more, setMore] = useState(EMPTY);
+  const ready = Boolean(text.trim() || more.website.trim() || more.email.trim() || more.company.trim());
   const [checkOnly, setCheckOnly] = useState(false);
   const add = useMutation({
     mutationFn: () => {
-      const body: Schemas["TargetIn"] = { ...parseAnchor(text), validate_only: checkOnly };
-      for (const k of ["person", "title", "country", "notes", "campaign_id"] as const) if (more[k].trim()) body[k] = more[k].trim();
+      const body: Schemas["TargetIn"] = { validate_only: checkOnly };
+      // The website, email and name given apart go together; what the main field says wins over its own kind.
+      for (const k of ["website", "email", "company", "person", "title", "country", "notes", "campaign_id"] as const) if (more[k].trim()) body[k] = more[k].trim();
+      if (text.trim()) Object.assign(body, parseAnchor(text));
       if (more.priority) body.priority = Number(more.priority);
       return ok(client.POST("/api/targets", { body }));
     },
     onSuccess: (report) => {
       if (report.validate_only) return;
       setText("");
-      setMore({ person: "", title: "", country: "", notes: "", priority: "", campaign_id: "" });
+      setMore(EMPTY);
       toast({ message: `Added. It is researched within 15 minutes.` });
       invalidate(queryClient);
     },
@@ -105,7 +109,7 @@ function AddOne({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (text.trim()) add.mutate();
+          if (ready) add.mutate();
         }}
       >
         <Field label={`${words.record}, website, work email or LinkedIn profile`} hint="One piece is enough. A name alone uses a web search to find the website, and asks you if it is not sure. A LinkedIn profile is never opened.">
@@ -114,6 +118,9 @@ function AddOne({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
         <details className="group rounded-xl border border-line">
           <summary className="flex min-h-10 cursor-pointer items-center px-4 text-small font-semibold text-ink-2 hover:text-ink">Add detail (optional)</summary>
           <div className="grid gap-4 border-t border-line p-4 sm:grid-cols-2">
+            <Field label="Website">{(p) => <Input {...p} value={more.website} onChange={m("website")} placeholder="acme.example" />}</Field>
+            <Field label="Work email">{(p) => <Input {...p} type="email" value={more.email} onChange={m("email")} />}</Field>
+            <Field label={`${words.record} name`}>{(p) => <Input {...p} value={more.company} onChange={m("company")} />}</Field>
             <Field label={words.contact} hint="Tried first.">{(p) => <Input {...p} value={more.person} onChange={m("person")} placeholder="First and last name" />}</Field>
             <Field label="Their job title">{(p) => <Input {...p} value={more.title} onChange={m("title")} />}</Field>
             <Field label="Country" hint="For example GB, US or Germany. Blank means worked out for you.">{(p) => <Input {...p} value={more.country} onChange={m("country")} />}</Field>
@@ -132,7 +139,7 @@ function AddOne({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
         {add.isError && <Notice tone="error" title={checkOnly ? "We could not check it" : "We could not add it"}>{problemText(add.error)}</Notice>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-small text-muted">The same website is never added twice. Your do-not-contact list always wins.</span>
-          <Button type="submit" variant="primary" busy={add.isPending} disabled={!text.trim()}>
+          <Button type="submit" variant="primary" busy={add.isPending} disabled={!ready}>
             {checkOnly ? (
               <>
                 <SearchCheck className="size-4" aria-hidden /> Check {words.record.toLowerCase()}
@@ -146,10 +153,11 @@ function AddOne({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
         </div>
       </form>
       {add.data && <Report report={add.data} />}
-      {add.data && !add.data.validate_only && (
-        <p className="mt-3 text-small text-muted">
-          <Link to="/runs" className="font-semibold text-ink underline">See searches</Link> to follow it.
-        </p>
+      {add.data && !add.data.validate_only && add.data.rows.some((r) => r.status === "accepted" || r.status === "merged") && (
+        <div className="mt-3 space-y-2">
+          <p className="text-small text-muted">Added. It is researched within 15 minutes, or now:</p>
+          <StartNow />
+        </div>
       )}
     </Card>
   );
@@ -201,6 +209,12 @@ function UploadList({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
         </div>
       </div>
       {send.isError && <div className="mt-3"><Notice tone="error" title="We could not read that file">{problemText(send.error)}</Notice></div>}
+      {send.data && !send.data.preview && send.data.report.rows.some((r) => r.status === "accepted" || r.status === "merged") && (
+        <div className="mt-3 space-y-2">
+          <p className="text-small text-muted">Imported. The accepted rows are researched within 15 minutes, or now:</p>
+          <StartNow />
+        </div>
+      )}
       {send.data && <Report report={send.data.report} />}
     </Card>
   );

@@ -67,7 +67,7 @@ function Steps({ resume, initial }: { resume: number; initial: Seeker }) {
   return (
     <OnboardingFrame steps={STEPS} step={step} reach={reach} onGoto={go} rail={rails[step]}>
       {step === 1 && <Resume go={go} seeker={seeker} set={set} />}
-      {step === 2 && <Roles go={go} rail={rail} seeker={seeker} />}
+      {step === 2 && <Roles go={go} rail={rail} seeker={seeker} set={set} />}
       {step === 3 && <Proof go={go} rail={rail} seeker={seeker} set={set} />}
       {step === 4 && <PreviewStep go={go} rail={rail} finish={finish} />}
       {step === 5 && <JobMailbox go={go} finish={finish} />}

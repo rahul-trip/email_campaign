@@ -13,6 +13,7 @@ import { StatusBadge } from "../../../ui/badges";
 import { Notice } from "../../../ui/Notice";
 import { str, strs, useProfile, useSaveProfile, type Profile } from "../api";
 import { focusFirstInvalid, SaveError, StepFooter, StepTitle } from "../Frame";
+import { TrueCheck } from "../Parts";
 import { useDraft } from "../store";
 
 const WHY: Record<string, string> = {
@@ -34,6 +35,7 @@ type D = {
   value_propositions: string[];
   target_verticals: string[];
   case_studies: string[];
+  technologies: string[];
   /** Sizes the company serves, used on the next step (the profile has no field for it). */
   size_served: string;
   /** What the last reading filled, and the pages it used. */
@@ -50,6 +52,7 @@ const initial = (p: Profile): D => ({
   value_propositions: strs(p.value_propositions),
   target_verticals: strs(p.target_verticals),
   case_studies: strs(p.case_studies),
+  technologies: strs(p.technologies),
   size_served: "",
   read: null,
 });
@@ -74,10 +77,12 @@ function Form({ profile, go }: { profile: Profile; go: (n: number) => void }) {
   const box = useRef<HTMLFormElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [fail, setFail] = useState<string | null>(null);
+  const [sure, setSure] = useState(false);
   const read = useMutation({
     mutationFn: () => ok(client.POST("/api/setup/profile-draft", { body: { website: d.website.trim() } })),
     onSuccess: (found) => {
       if (!found.drafted) return;
+      setSure(false); // new words arrived: they are checked again
       // Only blank fields change: what the person typed stays.
       const f = found.fields as Record<string, unknown>;
       const patch: Partial<D> = {};
@@ -94,6 +99,7 @@ function Form({ profile, go }: { profile: Profile; go: (n: number) => void }) {
 
   const next = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!sure) return;
     if (!d.company_name.trim() && !d.website.trim()) {
       setError("Add your company name, or your website and press Read, so we have something to write from.");
       focusFirstInvalid(box.current);
@@ -117,6 +123,7 @@ function Form({ profile, go }: { profile: Profile; go: (n: number) => void }) {
         value_propositions: d.value_propositions,
         target_verticals: d.target_verticals,
         case_studies: d.case_studies,
+        technologies: d.technologies,
       },
       { onSuccess: () => go(2), onError: (e) => setFail(e instanceof ApiProblem ? e.message : "We could not save this just now. What you typed is still here; try again.") },
     );
@@ -185,6 +192,10 @@ function Form({ profile, go }: { profile: Profile; go: (n: number) => void }) {
                 <div className={label}>Proof you can show</div>
                 <ChipEditor label="Proof" values={d.case_studies} onChange={(v) => set({ case_studies: v })} placeholder="Add a result" />
               </div>
+              <div>
+                <div className={label}>Technologies (optional)</div>
+                <ChipEditor label="Technologies" values={d.technologies} onChange={(v) => set({ technologies: v })} placeholder="Add a tool" />
+              </div>
               {(d.company_name.trim() || d.industry.trim()) && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {d.company_name.trim() && <Field label="Company name" error={error}>{(p) => <Input {...p} value={d.company_name} onChange={(e) => (set({ company_name: e.target.value }), setError(null))} autoComplete="organization" />}</Field>}
@@ -222,8 +233,8 @@ function Form({ profile, go }: { profile: Profile; go: (n: number) => void }) {
         </Card>
       </div>
       <SaveError message={fail} />
-      <StepFooter note="No mailbox needed yet. Nothing is sent.">
-        <Button type="submit" variant="primary" busy={save.isPending}>Continue to ICP brief <ArrowRight className="size-4" aria-hidden /></Button>
+      <StepFooter note={<TrueCheck checked={sure} onChange={setSure} about="Continue saves and confirms your company profile. Nothing is sent." />}>
+        <Button type="submit" variant="primary" busy={save.isPending} disabled={!sure}>Continue to ICP brief <ArrowRight className="size-4" aria-hidden /></Button>
       </StepFooter>
     </form>
   );

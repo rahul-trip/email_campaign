@@ -25,16 +25,23 @@ const SIZES = [
 ];
 const OVERLAP = ["", "No preference", "At least 4 hours with my timezone", "At least 2 hours with my timezone", "Same timezone (within 1 hour)"];
 
-export function Roles({ go, rail, seeker }: { go: (n: number) => void; rail: (node: React.ReactNode) => void; seeker: Seeker }) {
-  const { workspace } = useCurrent();
+type Props = { go: (n: number) => void; rail: (node: React.ReactNode) => void; seeker: Seeker; set?: (p: Partial<Seeker>) => void };
+
+/** Waits for the saved search, so the titles it already writes to start the form. */
+export function Roles(props: Props) {
   const campaigns = useCampaigns();
-  const active = activeOf(campaigns.data);
-  const [w, set] = useDraft<Want>(`ob.want.${workspace.id}`, emptyWant(seeker.roles));
+  if (campaigns.isPending) return <div aria-busy="true" className="space-y-3"><Block className="h-24" /><Block className="h-40" /></div>;
+  return <RolesForm {...props} active={activeOf(campaigns.data)} />;
+}
+
+function RolesForm({ go, rail, seeker, set: setSeeker, active }: Props & { active: ReturnType<typeof activeOf> }) {
+  const { workspace } = useCurrent();
+  const [w, set] = useDraft<Want>(`ob.want.${workspace.id}`, { ...emptyWant(seeker.roles), ...(active?.target_titles.length ? { titles: active.target_titles } : {}) });
   const [overlap, setOverlap] = useState(seeker.overlap);
   const save = useSaveSearch();
   const queryClient = useQueryClient();
   const prefs = useMutation({
-    mutationFn: () => ok(client.PATCH("/api/settings/seeker-preferences", { body: { roles_sought: w.roles.slice(0, 10), geographic_focus: [...(w.arrangement === "remote" ? ["Remote"] : []), ...w.places.filter((p) => p !== "Remote")].join(", ").slice(0, 200), overlap_hours: overlap.slice(0, 80) } })),
+    mutationFn: () => ok(client.PATCH("/api/settings/seeker-preferences", { body: { roles_sought: w.roles.slice(0, 10), geographic_focus: [...(w.arrangement === "remote" ? ["Remote"] : []), ...w.places.filter((p) => p !== "Remote")].join(", ").slice(0, 200), overlap_hours: overlap.slice(0, 80), notice_period: seeker.notice.slice(0, 80) } })),
     onSuccess: (saved) => queryClient.setQueryData(["sender"], saved),
   });
   const box = useRef<HTMLFormElement>(null);
@@ -50,7 +57,9 @@ export function Roles({ go, rail, seeker }: { go: (n: number) => void; rail: (no
     e.preventDefault();
     const found: typeof errors = {};
     if (!w.roles.length) found.roles = "Pick or add at least one role you want.";
+    if (!w.titles.length) found.titles = "Add at least one job title to write to.";
     setErrors(found);
+    if (!found.roles && found.titles) return void box.current?.querySelector<HTMLElement>('[aria-label="Job titles to write to: add"]')?.focus();
     if (found.roles) return void window.setTimeout(() => box.current?.querySelector<HTMLElement>('[aria-label="Roles: add"]')?.focus(), 0);
     setFail(null);
     const skills = seeker.skills;
@@ -64,14 +73,13 @@ export function Roles({ go, rail, seeker }: { go: (n: number) => void; rail: (no
       },
     );
   };
-  if (campaigns.isPending) return <div aria-busy="true" className="space-y-3"><Block className="h-24" /><Block className="h-40" /></div>;
   const roleOptions = [...new Set([...w.roles, ...(seeker.title ? [seeker.title] : []), ...ROLE_OPTIONS])];
   const toggle = <K extends "sizes">(k: K, v: string) => set({ [k]: w[k].includes(v) ? w[k].filter((x) => x !== v) : [...w[k], v] } as Partial<Want>);
 
   return (
     <form ref={box} onSubmit={next} noValidate className="space-y-4">
       <StepTitle title="What would make a role worth it?">Define your criteria so we only surface roles and companies that fit your actual bar.</StepTitle>
-      <Facet title="Target titles" aside="Select all that apply">
+      <Facet title="Roles you want" aside="Select all that apply">
         <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Roles you want">
           {roleOptions.slice(0, 14).map((r) => (
             <ChipToggle key={r} picked={w.roles.includes(r)} onToggle={() => (set({ roles: w.roles.includes(r) ? w.roles.filter((x) => x !== r) : [...w.roles, r] }), setErrors((o) => ({ ...o, roles: undefined })))}>
@@ -81,6 +89,10 @@ export function Roles({ go, rail, seeker }: { go: (n: number) => void; rail: (no
         </div>
         <ChipEditor label="Roles" values={w.roles.filter((r) => !roleOptions.slice(0, 14).includes(r))} onChange={(extra) => set({ roles: [...w.roles.filter((r) => roleOptions.slice(0, 14).includes(r)), ...extra] })} placeholder="Add a role" />
         {errors.roles && <p role="alert" className="mt-2 text-small text-error">{errors.roles}</p>}
+      </Facet>
+      <Facet title="Job titles to write to, best first" hint="Who we write to at each company, tried in this order. Not the role you want.">
+        <ChipEditor label="Job titles to write to" values={w.titles} onChange={(titles) => (set({ titles }), setErrors((o) => ({ ...o, titles: undefined })))} placeholder="Add a title" />
+        {errors.titles && <p role="alert" className="mt-2 text-small text-error">{errors.titles}</p>}
       </Facet>
       <Facet title="Where">
         <div className="space-y-4">
@@ -95,6 +107,9 @@ export function Roles({ go, rail, seeker }: { go: (n: number) => void; rail: (no
                   {[...new Set([overlap, ...OVERLAP])].map((o) => <option key={o} value={o}>{o || "Choose"}</option>)}
                 </Select>
               )}
+            </Field>
+            <Field label="Notice period (optional)">
+              {(p) => <Input {...p} value={seeker.notice} maxLength={80} placeholder="e.g. 30 days" onChange={(e) => setSeeker?.({ notice: e.target.value })} />}
             </Field>
             <div>
               <div className="mb-1 text-small font-semibold text-ink-2">Locations</div>

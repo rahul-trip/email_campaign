@@ -35,6 +35,7 @@ const WAIT_MS = 10 * 60_000;
 const useMcp = (enabled: boolean, poll = false) => useQuery({ queryKey: ["mcp"], queryFn: () => ok(client.GET("/api/integrations/mcp")), enabled, refetchInterval: poll ? 3000 : false });
 
 const FIRST_QUESTIONS = ["Give me my Outbound daily briefing", "What's waiting for me?", "How many AI credits are left?"];
+const SEEKER_QUESTIONS = ["Give me my Outbound daily briefing", "What's waiting for me?", "Show me my best matches"];
 
 export function ChatAppsTab() {
   const admin = useAdmin();
@@ -105,7 +106,7 @@ export function ChatAppsTab() {
           <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
             {connected ? (
               <Notice tone="good" title={`Connected: ${connected}`} className="w-full">
-                Ask it something, for example: {FIRST_QUESTIONS.map((q, i) => <span key={q}>{i ? " · " : ""}<em>“{q}”</em></span>)}.
+                Ask it something, for example: {say(FIRST_QUESTIONS, SEEKER_QUESTIONS).map((q, i) => <span key={q}>{i ? " · " : ""}<em>“{q}”</em></span>)}.
               </Notice>
             ) : watch ? (
               <Notice tone="info" title="Waiting for your chat app…" className="w-full" action={<Button variant="secondary" size="sm" onClick={() => setWatch(null)}>Stop waiting</Button>}>
@@ -306,6 +307,7 @@ function steps(app: ChatApp, url: string, oauth: boolean): ReactNode {
           <li>Run:<CopyBox text={`gemini mcp add --transport http outbound ${url}`} label="Gemini CLI command" /></li>
           {oauth ? <li>In Gemini CLI, run <code className="font-mono">/mcp auth outbound</code> and sign in in your browser.</li> : noSignIn}
           {oauth && approve}
+          <li>Antigravity CLI: add this to <code className="font-mono">~/.gemini/config/mcp_config.json</code>:<CopyBox block text={JSON.stringify({ mcpServers: { outbound: { serverUrl: url } } }, null, 2)} label="Antigravity config" /></li>
         </>
       );
     case "claude-code":

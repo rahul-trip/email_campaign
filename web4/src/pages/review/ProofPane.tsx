@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Eye, Pencil } from "lucide-react";
+import { Copy, ExternalLink, Eye, Pencil } from "lucide-react";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { client, ok, type Schemas } from "../../api/client";
@@ -7,6 +7,7 @@ import { StatusBadge } from "../../ui/badges";
 import { Button } from "../../ui/core";
 import { Field, Textarea } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
+import { PagePreview as WholePage } from "../proof/Preview";
 import { pagesSeen, putBack, takeOut } from "./local";
 import { Modal } from "./Parts";
 
@@ -42,28 +43,58 @@ export function usePageGate(messageId: string, page: Page | null | undefined, te
 
 export const needsLook = (messageId: string, page: Page | null | undefined, text: string) => page?.state === "draft" && linkedIn(page, text) && !pagesSeen.has(messageId);
 
-/** The page's own words, as its reader will see them. Opened from the pane or from "See the page first". */
+/**
+ * The whole page as its reader will see it (the same rendering as the page editor's), so nothing
+ * is published unseen. Opened from the pane or from "See the page first".
+ */
 export function PagePreview({ page, open, onClose }: { page: Page; open: boolean; onClose: () => void }) {
-  const c = page.content;
   return (
-    <Modal open={open} title="Preview of your page" wide onClose={onClose}>
-      <div className="space-y-3 text-body text-ink-2">
-        <p className="text-heading font-semibold text-ink">{c.headline}</p>
-        {c.noticed && <p>{c.noticed}</p>}
-        {c.looking_for && <p>{c.looking_for}</p>}
-        {c.done.length > 0 && (
-          <ul className="list-disc space-y-1 pl-5">
-            {c.done.map((d) => (
-              <li key={d.title}>
-                <span className="font-semibold text-ink">{d.title}</span> {d.text}
-              </li>
-            ))}
-          </ul>
-        )}
-        {c.ask && <p>{c.ask}</p>}
-      </div>
+    <Modal open={open} title="Preview of your page" page onClose={onClose}>
       <p className="text-small text-muted">{page.state === "published" ? "This page is live." : page.state === "withdrawn" ? "This page is down." : "Not public yet."}</p>
+      {open && <WholePage content={page.content} edited={page.content.edited ?? []} className="[overflow-wrap:anywhere] max-sm:!p-4" />}
     </Modal>
+  );
+}
+
+/** The page's address: a link only while it is live, struck out once taken down, with a copy button. */
+function Address({ address, state }: { address: string; state: Page["state"] }) {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const shown = address.replace(/^https?:\/\//, "");
+  if (state === "withdrawn")
+    return (
+      <p className="text-small break-all text-muted">
+        <s>{shown}</s> <span className="break-normal">This address no longer works.</span>
+      </p>
+    );
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {state === "published" ? (
+        <a href={address} target="_blank" rel="noreferrer" className="min-w-0 rounded text-small font-semibold break-all text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          {shown}
+          <ExternalLink className="ml-1 inline size-3.5 align-baseline" aria-hidden />
+          <span className="sr-only"> (opens your page in a new tab)</span>
+        </a>
+      ) : (
+        <span className="min-w-0 text-small break-all text-muted">{shown}</span>
+      )}
+      <Button
+        variant="tertiary"
+        size="sm"
+        aria-label="Copy the address"
+        onClick={() => {
+          const copy = navigator.clipboard?.writeText(address) ?? Promise.reject(new Error("no clipboard"));
+          copy.then(
+            () => setCopied(true),
+            () => setCopied(false),
+          );
+        }}
+      >
+        <Copy className="size-4" aria-hidden />
+      </Button>
+      <span role="status" className="text-small text-muted">
+        {copied === null ? "" : copied ? "Copied." : "Not copied: select the address instead."}
+      </span>
+    </div>
   );
 }
 
@@ -117,8 +148,8 @@ export function ProofPane({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         {page.state === "published" ? <StatusBadge kind="verified" label="Live" /> : page.state === "withdrawn" ? <StatusBadge kind="unknown" label="Taken down" /> : linked ? <StatusBadge kind="working" label="Goes live when you approve" /> : <StatusBadge kind="check" label="Will not go live" />}
-        {page.address && <span className="min-w-0 text-small break-all text-muted">{page.address.replace(/^https?:\/\//, "")}</span>}
       </div>
+      {page.address && <Address key={page.address} address={page.address} state={page.state} />}
       <p className="text-small text-muted">{pageHint(page, linked)}</p>
       {trouble === "gone" && (
         <Notice

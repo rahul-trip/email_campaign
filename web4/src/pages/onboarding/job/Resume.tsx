@@ -16,9 +16,10 @@ import { useSetup } from "../../../lib/setup";
 import { isDone, itemsOf, useProfile } from "../api";
 import { SaveError, StepFooter, StepTitle } from "../Frame";
 import { RowList } from "../Parts";
+import { MoreSources } from "../../settings/profile/Sources";
 import { fillFrom, type Seeker } from "./form";
+import { parseAnswer, promptFor, type Profile } from "../../settings/profile/changes";
 
-type Sources = Schemas["CandidateSourcesOut"];
 type Kind = Schemas["CandidateSourceKind"];
 const MAX = 5 * 1024 * 1024;
 const FILES = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -145,11 +146,12 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
           )}
           <SaveError message={error} />
         </Card>
-        <Card className="space-y-4 p-5">
-          <LinkBox kind="github" label="GitHub" placeholder="https://github.com/your-name" sources={sources.data} change={change} />
-          <LinkBox kind="website" label="Portfolio URL" placeholder="https://your-site.dev" sources={sources.data} change={change} />
-          <LinkBox kind="linkedin" label="LinkedIn" placeholder="https://linkedin.com/in/your-name" sources={sources.data} change={change} />
+        <Card className="p-5" as="section" aria-label="More sources">
+          <h2 className="text-heading font-semibold text-ink">More sources <span className="font-normal text-muted">(optional)</span></h2>
+          <p className="text-small text-muted">No résumé? Two of LinkedIn, GitHub and a website work too. Documents add detail.</p>
+          <MoreSources />
         </Card>
+        <OwnAssistant seeker={seeker} set={set} />
       </div>
 
       <Card className="p-5" as="section" aria-label="What we found">
@@ -200,32 +202,6 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
   );
 }
 
-/** One address: saved when the box loses focus; clearing it removes the source. */
-function LinkBox({ kind, label, placeholder, sources, change }: { kind: Kind; label: string; placeholder: string; sources: Sources | undefined; change: ReturnType<typeof useChange> }) {
-  const held = sources?.sources.find((s) => s.kind === kind && s.url);
-  const [value, setValue] = useState(held?.url ?? "");
-  const [error, setError] = useState<string | null>(null);
-  const synced = useRef(false);
-  useEffect(() => {
-    if (!synced.current && held?.url) {
-      synced.current = true;
-      setValue(held.url);
-    }
-  }, [held?.url]);
-  const commit = () => {
-    const url = value.trim();
-    setError(null);
-    if (url === (held?.url ?? "")) return;
-    if (!url && held) return void change.mutate({ remove: held.id }, { onError: (e) => setError(msg(e)) });
-    if (url) change.mutate({ kind, url }, { onError: (e) => setError(msg(e)) });
-  };
-  return (
-    <Field label={`${label} (optional)`} error={error ?? (held?.error ? held.error : null)} hint={held && !held.error ? "Saved and read." : undefined}>
-      {(p) => <Input {...p} type="url" inputMode="url" value={value} placeholder={placeholder} onChange={(e) => setValue(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), commit())} />}
-    </Field>
-  );
-}
-
 /** An amber row: what is missing, and the box to fix it right there. */
 function Row({ label, why, children }: { label: string; why: string; children: Parameters<typeof Field>[0]["children"] }) {
   return (
@@ -233,5 +209,36 @@ function Row({ label, why, children }: { label: string; why: string; children: P
       <div className="mb-1.5 flex flex-wrap items-center gap-2"><StatusBadge kind="check" /> <span className="text-body text-ink">{why}</span></div>
       <Field label={label}>{children}</Field>
     </div>
+  );
+}
+
+/** "Use your own chat assistant": copy a prompt, paste its JSON answer, and it fills the blank boxes below. Nothing is saved here. */
+function OwnAssistant({ seeker, set }: { seeker: Seeker; set: (p: Partial<Seeker>) => void }) {
+  const template = useQuery({ queryKey: ["sender-template", "current"], queryFn: () => ok(client.GET("/api/settings/sender-profile/template", { params: { query: { current: true } } })) as Promise<Profile> });
+  const [answer, setAnswer] = useState("");
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const prompt = template.data ? promptFor(template.data, []) : "";
+  const fill = () => {
+    if (!template.data) return;
+    try {
+      set(fillFrom(seeker, parseAnswer(answer, template.data) as Record<string, unknown>));
+      setNote({ ok: true, text: "Filled what was blank. Check every box below." });
+    } catch (e) {
+      setNote({ ok: false, text: e instanceof Error ? e.message : "That answer could not be read." });
+    }
+  };
+  return (
+    <Card className="p-5 max-sm:hidden" as="section" aria-label="Use your own chat assistant">
+      <details>
+        <summary className="cursor-pointer text-heading font-semibold text-ink">Use your own chat assistant <span className="font-normal text-muted">(optional)</span></summary>
+        <div className="mt-3 space-y-3">
+          <p className="text-small text-muted">1. Copy this prompt into ChatGPT, Claude or Gemini, with your résumé. It answers with JSON.</p>
+          <Button size="sm" variant="secondary" disabled={!prompt} onClick={() => void navigator.clipboard.writeText(prompt).catch(() => undefined)}>Copy the prompt</Button>
+          <Field label="2. Paste its answer">{(p) => <Textarea {...p} rows={4} className="font-mono text-small" value={answer} onChange={(e) => (setAnswer(e.target.value), setNote(null))} />}</Field>
+          <Button size="sm" variant="secondary" disabled={!answer.trim() || !template.data} onClick={fill}>Fill the form</Button>
+          {note && <p role="status" className={cx("text-small", note.ok ? "text-good" : "text-error")}>{note.text}</p>}
+        </div>
+      </details>
+    </Card>
   );
 }

@@ -1,9 +1,10 @@
-import { Pencil } from "lucide-react";
+import { Flame, Pencil } from "lucide-react";
 import { cx } from "../../lib/cx";
 import { useMode } from "../../mode/ModeContext";
 import { StatusBadge } from "../../ui/badges";
 import { Block } from "../../ui/core";
-import type { Group, Row } from "./data";
+import { LeadIcon } from "../../ui/LeadIcon";
+import { countryLabel, hasNoEmail, type Group, type Row } from "./data";
 
 export const GRID = "grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]";
 
@@ -42,7 +43,7 @@ function PersonRow({ row, active, onPick }: { row: Row; active: boolean; onPick:
 
 /** Everyone written to, together under their company. On a narrow screen it scrolls in its own box above the message. */
 export function Queue({ groups, current, onPick }: { groups: Group[]; current: string | undefined; onPick: (id: string) => void }) {
-  const { words } = useMode();
+  const { mode, words } = useMode();
   return (
     <nav aria-label={`${words.records} with messages`} data-tour="linkedin-queue" className="card max-h-80 overflow-y-auto lg:max-h-[calc(100vh-10rem)]">
       <ul className="divide-y divide-line">
@@ -50,9 +51,15 @@ export function Queue({ groups, current, onPick }: { groups: Group[]; current: s
           const head = g.rows[0]!;
           return (
             <li key={g.id}>
-              <h2 className="border-b border-line bg-bg px-5 py-3 text-small font-semibold text-ink-2 [overflow-wrap:anywhere]">
-                {head.company_name ?? head.domain}
-                {head.fit_score != null && <span className="tnum"> · score {head.fit_score}</span>}
+              <h2 className="flex items-center gap-3 border-b border-line bg-bg px-5 py-3 text-small font-semibold text-ink-2">
+                <LeadIcon domain={head.domain} name={head.company_name} />
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {head.hot && <Flame className="mr-1 inline size-3.5 align-[-2px] text-attention-dot" aria-label={mode === "job" ? "Best match" : "Hot"} />}
+                  {head.company_name ?? head.domain}
+                  {head.fit_score != null && <span className="tnum"> · score {head.fit_score}</span>}
+                  {head.country_code && <span> · {countryLabel(head.country_code)}</span>}
+                  {hasNoEmail(head) && <span className="font-normal text-muted"> · {mode === "job" ? "no address" : "no email"}</span>}
+                </span>
               </h2>
               <ul className="divide-y divide-line">
                 {g.rows.map((row) => (

@@ -8,20 +8,13 @@ import { client, ok } from "../../api/client";
 import { count } from "../../mode/dictionary";
 import { useMode } from "../../mode/ModeContext";
 import { Block, buttonClass, Card, ErrorState } from "../../ui/core";
+import { LeadIcon } from "../../ui/LeadIcon";
 import { groupByCompany, PAGE } from "../linkedin/data";
 import { LINK } from "./parts";
 
 const NAMED = 3;
 const CHIP =
   "inline-flex min-h-8 max-w-full items-center rounded-full bg-surface-3 px-3 text-small font-semibold text-ink-2";
-
-const initials = (text: string) =>
-  text
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
 
 export function LinkedInReady() {
   const { mode, words } = useMode();
@@ -73,8 +66,13 @@ export function LinkedInReady() {
               key={g.id}
               to="/linkedin"
               search={{ company: g.id }}
-              className={`${CHIP} hover:text-ink hover:underline`}
+              className={`${CHIP} gap-2 !pl-1 hover:text-ink hover:underline`}
             >
+              <LeadIcon
+                domain={g.rows[0].domain}
+                name={g.rows[0].company_name}
+                className="!size-6 !rounded-full"
+              />
               <span className="truncate">
                 {g.rows[0].company_name ?? g.rows[0].domain}
               </span>
@@ -94,28 +92,23 @@ export function LinkedInReady() {
     );
   }
 
-  // One message per person, so the count of messages is the count of people.
-  const shown = items.slice(0, NAMED);
+  // One message per person, so the count of messages is the count of people. The logos are the
+  // first few companies those people work at, each once.
+  const shown = groupByCompany(items).slice(0, NAMED);
   return (
     <Card
       as="section"
       className="flex flex-wrap items-center gap-x-4 gap-y-3 p-5 sm:p-6"
       aria-labelledby="linkedin-ready"
     >
-      <div aria-hidden className="flex shrink-0 -space-x-2">
-        {shown.map((row) => (
-          <span
-            key={row.item.id}
-            className="flex size-9 items-center justify-center rounded-full border-2 border-surface bg-surface-3 text-label font-semibold text-ink-2"
-          >
-            {initials(row.person ?? row.company_name ?? row.domain)}
-          </span>
+      <div aria-hidden className="flex shrink-0 gap-1.5">
+        {shown.map((g) => (
+          <LeadIcon
+            key={g.id}
+            domain={g.rows[0].domain}
+            name={g.rows[0].company_name}
+          />
         ))}
-        {total > NAMED && (
-          <span className="tnum flex size-9 items-center justify-center rounded-full border-2 border-surface bg-surface-3 text-label font-semibold text-ink-2">
-            +{total - NAMED}
-          </span>
-        )}
       </div>
       <h2
         id="linkedin-ready"

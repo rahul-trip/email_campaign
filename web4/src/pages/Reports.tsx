@@ -9,7 +9,7 @@ import { Block, ErrorState, PageHeader } from "../ui/core";
 import { Segmented } from "../ui/form";
 import { DailyChart } from "./reports/charts";
 import { FunnelPanel, SourcesPanel } from "./reports/Found";
-import { Change, Loaded, Panel, Tile } from "./reports/parts";
+import { Bar, Change, Loaded, Panel, Tile } from "./reports/parts";
 import { MAX_DAYS, periodName, PERIODS, type PeriodValue } from "./reports/period";
 import { FitPanel, NotAddedPanel, OutcomesPanel, WritingPanel } from "./reports/Quality";
 import { VendorDetail } from "./reports/VendorDetail";
@@ -95,10 +95,17 @@ export function ReportsPage() {
                 </div>
               )}
               {settings.data && <div>{budget == null ? `No budget per ${record}` : `Budget per ${record}: ${budget.toLocaleString()}`}</div>}
+              {budget != null && budget > 0 && c.per_prospect != null && c.prospects > 0 && (
+                <div className="mt-1 space-y-1">
+                  <Bar share={Math.min(1, c.per_prospect / 1000 / budget)} tint={c.per_prospect / 1000 > budget ? "bg-error" : "bg-primary"} />
+                  <div>Average per {record}: {percent(c.per_prospect / 1000 / budget)} of the budget used</div>
+                </div>
+              )}
             </Tile>
           <Tile label="Answers reused" value={answers ? percent(reused / answers) : "–"} className="col-span-2 md:col-span-1">
               <div className="text-muted">{periodName(days)}</div>
               <div>{answers ? "Earlier results used again, not bought again" : "No lookups yet"}</div>
+              {q.catch_all_share != null && <div>Catch-all addresses: {percent(q.catch_all_share)}</div>}
             </Tile>
           </div>
         ) : (

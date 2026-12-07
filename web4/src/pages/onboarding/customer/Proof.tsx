@@ -10,11 +10,12 @@ import { ApiProblem, client, ok } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { cx } from "../../../lib/cx";
 import { Block, Button, buttonClass } from "../../../ui/core";
-import { Field, Input, Segmented, Switch } from "../../../ui/form";
+import { Field, Input, Segmented, Switch, Textarea } from "../../../ui/form";
 import { Notice } from "../../../ui/Notice";
 import { str, strs, useProfile, useSaveProfile, type Profile } from "../api";
 import { focusFirstInvalid, SaveError, StepFooter, StepTitle } from "../Frame";
-import { Facet, NotePreview, ProofPicker } from "../Parts";
+import { privacyProblem } from "../../settings/Profile";
+import { Facet, NotePreview, ProofPicker, TrueCheck } from "../Parts";
 import { useDraft } from "../store";
 
 const ASKS: { id: string; title: string; goal: string; ask: string; icon: LucideIcon }[] = [
@@ -29,14 +30,15 @@ const TONES = [
 ] as const;
 type Tone = (typeof TONES)[number]["value"];
 
-type D = { picked: string[]; own: string[]; ask: string; other: string; tone: Tone; name: string; title: string };
+type Legal = { legal_name: string; postal_address: string; registration_details: string; contact_info: string; privacy_url: string };
+type D = { picked: string[]; own: string[]; ask: string; other: string; tone: Tone; name: string; title: string } & Legal;
 
 const toneOf = (g: string): Tone => (g === "Dear" ? "formal" : g === "Hello" ? "warm" : "plain");
 const askOf = (goal: string) => ASKS.find((a) => a.goal === goal)?.id ?? (goal ? "other" : "");
 
 function initial(p: Profile, account: string): D {
   const proof = strs(p.case_studies);
-  return { picked: proof.slice(0, 1), own: [], ask: askOf(str(p.outreach_goal)), other: ASKS.some((a) => a.goal === str(p.outreach_goal)) ? "" : str(p.outreach_goal), tone: toneOf(str(p.greeting)), name: str(p.signature_name) || account, title: str(p.signature_title) };
+  return { picked: proof.slice(0, 1), own: [], ask: askOf(str(p.outreach_goal)), other: ASKS.some((a) => a.goal === str(p.outreach_goal)) ? "" : str(p.outreach_goal), tone: toneOf(str(p.greeting)), name: str(p.signature_name) || account, title: str(p.signature_title), legal_name: str(p.legal_name), postal_address: str(p.postal_address), registration_details: str(p.registration_details), contact_info: str(p.contact_info), privacy_url: str(p.privacy_url) };
 }
 
 export function Proof({ go, rail }: { go: (n: number) => void; rail: (node: React.ReactNode) => void }) {
@@ -57,7 +59,13 @@ function Form({ profile, go, rail }: { profile: Profile; go: (n: number) => void
   const [d, set] = useDraft<D>(`ob.proof.${workspace.id}`, initial(profile, me.user.name ?? ""));
   const save = useSaveProfile();
   const box = useRef<HTMLFormElement>(null);
-  const [errors, setErrors] = useState<{ ask?: string; name?: string }>({});
+  const [errors, setErrors] = useState<{ ask?: string; name?: string; legal_name?: string; postal_address?: string }>({});
+  const [sure, setSure] = useState(false);
+  // With country rules on, the setup list requires a legal name and a postal address.
+  const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
+  const rulesOn = settings.data?.country_rules === "on";
+  const privacy = privacyProblem(d.privacy_url);
+  const legal = (key: keyof Legal) => (e: { target: { value: string } }) => (set({ [key]: e.target.value } as Partial<D>), setErrors((o) => ({ ...o, [key]: undefined })));
   const [fail, setFail] = useState<string | null>(null);
   const saved = strs(profile.case_studies);
   const items = [...saved, ...d.own.filter((o) => !saved.includes(o))];
@@ -84,16 +92,19 @@ function Form({ profile, go, rail }: { profile: Profile; go: (n: number) => void
 
   const next = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!sure) return;
     const found: typeof errors = {};
     if (!askText) found.ask = "Choose what the email asks for, or write your own.";
     if (!d.name.trim()) found.name = "Add the name that ends every email.";
+    if (rulesOn && !d.legal_name.trim()) found.legal_name = "Add your legal name: country footers print it.";
+    if (rulesOn && !d.postal_address.trim()) found.postal_address = "Add your postal address: country footers print it.";
     setErrors(found);
-    if (found.name) return focusFirstInvalid(box.current);
+    if (found.name || found.legal_name || found.postal_address || privacy) return focusFirstInvalid(box.current);
     if (found.ask) return void box.current?.querySelector<HTMLElement>('[role="radio"]')?.focus();
     setFail(null);
     const rest = items.filter((i) => !d.picked.includes(i));
     save.mutate(
-      { case_studies: [...d.picked, ...rest], outreach_goal: askText, signature_name: d.name.trim(), signature_title: d.title.trim(), greeting: greeting as "Hi" },
+      { case_studies: [...d.picked, ...rest], outreach_goal: askText, signature_name: d.name.trim(), signature_title: d.title.trim(), greeting: greeting as "Hi", legal_name: d.legal_name.trim(), postal_address: d.postal_address.trim(), registration_details: d.registration_details.trim(), contact_info: d.contact_info.trim(), privacy_url: d.privacy_url.trim() },
       { onSuccess: () => go(4), onError: (er) => setFail(er instanceof ApiProblem ? er.message : "We could not save this just now. What you typed is still here; try again.") },
     );
   };
@@ -135,10 +146,19 @@ function Form({ profile, go, rail }: { profile: Profile; go: (n: number) => void
           <Field label="Your title">{(p) => <Input {...p} value={d.title} autoComplete="organization-title" onChange={(e) => set({ title: e.target.value })} />}</Field>
         </div>
       </Facet>
+      <Facet title="Legal footer" hint={rulesOn ? "Country rules are on: legal name and postal address are needed." : "Optional. Printed at the bottom of every email when given."}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Legal name" hint={rulesOn ? undefined : "Your company name is used when blank."} error={errors.legal_name}>{(p) => <Input {...p} value={d.legal_name} onChange={legal("legal_name")} />}</Field>
+          <Field label="Contact details" hint="A way to reach you.">{(p) => <Input {...p} value={d.contact_info} onChange={legal("contact_info")} />}</Field>
+          <Field label="Postal address" hint="The US, EU and Canada expect one in cold email." error={errors.postal_address}>{(p) => <Textarea {...p} rows={2} value={d.postal_address} onChange={legal("postal_address")} />}</Field>
+          <Field label="Registration details" hint="Company number and where registered, for the UK.">{(p) => <Textarea {...p} rows={2} value={d.registration_details} onChange={legal("registration_details")} />}</Field>
+          <Field label="Privacy policy link" error={privacy} className="sm:col-span-2">{(p) => <Input {...p} type="url" inputMode="url" maxLength={300} placeholder="https://example.com/privacy" value={d.privacy_url} onChange={legal("privacy_url")} />}</Field>
+        </div>
+      </Facet>
       <OptOuts />
       <SaveError message={fail} />
-      <StepFooter onBack={() => go(2)} note="Nothing is sent. No mailbox needed yet.">
-        <Button type="submit" variant="primary" busy={save.isPending}>Show me qualified accounts <ArrowRight className="size-4" aria-hidden /></Button>
+      <StepFooter onBack={() => go(2)} note={<TrueCheck checked={sure} onChange={setSure} about="Continue saves and confirms your profile. Nothing is sent." />}>
+        <Button type="submit" variant="primary" busy={save.isPending} disabled={!sure}>Show me qualified accounts <ArrowRight className="size-4" aria-hidden /></Button>
       </StepFooter>
     </form>
   );

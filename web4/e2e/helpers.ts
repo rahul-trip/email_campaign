@@ -6,7 +6,7 @@
  * noted the moment the app asks for it, and `writes` reads that list after the page has finished
  * the work it had queued.
  */
-import { expect, test as base, type Page, type Route } from "@playwright/test";
+import { expect, test as base, type Browser, type BrowserContext, type Page, type Route } from "@playwright/test";
 import type { components } from "../src/api/schema";
 
 export type Schemas = components["schemas"];
@@ -17,10 +17,19 @@ export const STAFF = "staff@e2e.example"; // superadmin, member of no workspace
 export const PASSWORD = "e2e-password-1234567";
 const WRITE = { "X-Requested-With": "outbound" };
 
+/** A 1x1 transparent GIF: every company logo, so no test asks the network for one. */
+const PIXEL = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+
+/** Company logos come from DuckDuckGo's icon service; here they are answered locally, never fetched. */
+export async function quietIcons(target: Page | BrowserContext) {
+  await target.route(/^https:\/\/icons\.duckduckgo\.com\//, (route) => route.fulfill({ status: 200, contentType: "image/gif", body: PIXEL }));
+}
+
 /** Every test fails if the page throws or the server answers 5xx. */
 export const test = base.extend<{ healthy: void }>({
   healthy: [
     async ({ context }, use) => {
+      await quietIcons(context);
       const problems: string[] = [];
       context.on("page", (page) => page.on("pageerror", (e) => problems.push(`page error: ${e.message}`)));
       context.on("response", (r) => {
@@ -36,6 +45,7 @@ export { expect };
 
 /** Note every write the page asks for, and keep the guided tour from covering the page. */
 export async function track(page: Page) {
+  await quietIcons(page); // pages opened outside the test's context too
   await page.addInitScript(() => {
     const real = Storage.prototype.getItem;
     Storage.prototype.getItem = function (key: string) {
@@ -153,4 +163,34 @@ export async function asJobSeeker(page: Page) {
     for (const w of me.workspaces) w.kind = "job_seeker";
     await route.fulfill({ response, json: me });
   });
+}
+
+/** Invite `email` to the admin's workspace with `role`, and accept as them (name Mia). */
+export async function invite(api: Session, browser: Browser, baseURL: string | undefined, email: string, role: "member" | "admin" = "member") {
+  await api.write("/api/team/invitations", { email, role });
+  const joiner = await browser.newPage({ baseURL });
+  const sent = (await (await joiner.request.get("/e2e/outbox")).json()) as { to: string; text: string }[];
+  const token = sent.filter((m) => m.to === email).at(-1)?.text.match(/\/invite\/([\w-]+)/)?.[1];
+  expect(token, "the invitation link").toBeTruthy();
+  const accepted = await joiner.request.post(`/api/auth/invitations/${token}/accept`, {
+    data: { name: "Mia", password: PASSWORD, accept_terms: true },
+    headers: WRITE,
+  });
+  expect(accepted.ok(), await accepted.text()).toBeTruthy();
+  await joiner.close();
+}
+
+/** Sign in as staff, who belong to no workspace: for the admin console. */
+export async function signInStaff(page: Page) {
+  const response = await page.request.post("/api/auth/login", { data: { email: STAFF, password: PASSWORD }, headers: WRITE });
+  expect(response.ok(), "signing in as staff").toBeTruthy();
+}
+
+/** Add one target and give back its lead's id. */
+export async function addTarget(api: Session, website: string, country = "US"): Promise<string> {
+  await api.write("/api/targets", { website, country });
+  const found = await api.read<{ items: { id: string; domain: string }[] }>(`/api/companies?q=${encodeURIComponent(website)}&limit=5`);
+  const lead = found.items.find((c) => c.domain === website);
+  expect(lead, `the lead for ${website}`).toBeTruthy();
+  return lead!.id;
 }

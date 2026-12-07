@@ -8,6 +8,7 @@ import { shortDay } from "../../lib/format";
 import { planChoice } from "../../lib/plan";
 import { useMode } from "../../mode/ModeContext";
 import { ErrorState } from "../../ui/core";
+import { LeadIcon } from "../../ui/LeadIcon";
 import { LINK, Panel, Rows } from "./parts";
 
 const SHOWN = 5;
@@ -54,6 +55,7 @@ export function PlansDue() {
               const until = row.plan?.until;
               return (
                 <li key={row.id} className="flex items-center gap-3 py-2.5">
+                  <LeadIcon domain={row.domain} name={name} />
                   <div className="min-w-0 flex-1">
                     <p className="text-body break-words text-ink-2">
                       <span className="font-semibold text-ink">{name}</span>

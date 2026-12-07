@@ -145,7 +145,7 @@ function Body({ data }: { data: Listing }) {
                       <div className="max-w-56 truncate font-mono text-label text-muted" title={m.base_url}>{m.base_url || "the provider's own address"}</div>
                     </Td>
                     <Td className="tnum text-small">{m.input_credits || m.output_credits ? `${m.input_credits} in · ${m.output_credits} out` : <span className="text-muted">Not set</span>}</Td>
-                    <Td className="text-small">{m.key ? "Own key saved" : <span className="text-muted">Shared key</span>}</Td>
+                    <Td className="text-small">{m.key ? <span className="font-mono">{m.key}</span> : <span className="text-muted">Shared key</span>}</Td>
                     <Td className="text-right whitespace-nowrap">
                       <Button variant="tertiary" size="sm" busy={test.isPending && test.variables === m.code} onClick={() => test.mutate(m.code)} title="One tiny real call to the model">Test</Button>
                       <Button variant="tertiary" size="sm" onClick={() => setEditing(m)}>Edit</Button>

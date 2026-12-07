@@ -9,6 +9,7 @@ import { useMode } from "../../mode/ModeContext";
 import { CriteriaList } from "../../ui/Criteria";
 import { Notice } from "../../ui/Notice";
 import { StatusBadge } from "../../ui/badges";
+import { LeadIcon } from "../../ui/LeadIcon";
 import { Block, Button, buttonClass, Card, ErrorState } from "../../ui/core";
 import { ChipToggle, Field, Input, Segmented, Textarea } from "../../ui/form";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
@@ -16,7 +17,7 @@ import { ago, when } from "../../lib/format";
 import { RULE_OUT_EFFECT, RULE_OUT_MAX, ruleOutProblem, useRuleOut, useRuleOutWords } from "../records/ruleOut";
 import { diffCount, readDraft, removeSentence, scoreParts, splitFooter, splitTerms, wordDiff, writeDraft, type Term } from "./local";
 import { EmailBadge, emailOf } from "./Queue";
-import { Fold, Kbd, RoleLine } from "./Parts";
+import { ChecksFold, Fold, Kbd, ResearchFold, RoleLine } from "./Parts";
 import { addressTrouble, linkedIn, PagePreview, pageHint, ProofPane, usePageGate } from "./ProofPane";
 
 type Lint = { word_count?: number; reading_grade?: number; issues?: { rule: string; message: string }[] };
@@ -26,6 +27,8 @@ const TONES = {
   customer: ["More formal.", "Warmer and more personal.", "Shorter.", "More specific about what we offer.", "Softer ask."],
 };
 const REASONS = { job: ["Not the kind of company I want", "Wrong person", "Not hiring for my role"], customer: ["Not our kind of company", "Wrong person", "Already in touch"] };
+
+const PROVENANCE = { operator_given: "Given by you", publicly_published: "Published publicly", api_database: "From a data vendor", pattern_inferred: "Guessed from a pattern", referral: "Referral" } as const;
 
 const wordCount = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0);
 
@@ -82,6 +85,9 @@ export function DraftPanel({
   const { company, contact } = item;
   const name = company.name ?? company.domain;
 
+  // Whether country rules apply now (read-only answer of the settings), for the Checks facts.
+  const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
+  const rulesOn = (settings.data as { country_rules?: string } | undefined)?.country_rules === "on";
   const detail = useQuery({ queryKey: ["review", id], queryFn: () => ok(client.GET("/api/review/{message_id}", { params: { path: { message_id: id } } })) });
 
   // ---- the text: kept on this device as it is typed, so nothing is lost on reload or offline
@@ -252,7 +258,16 @@ export function DraftPanel({
   };
   const score = scoreParts(company.research);
 
-  const opening = (item.message.snippets as { opening?: { headline: string; url: string } | null } | null)?.opening;
+  const opening = (item.message.snippets as { opening?: { headline: string; url: string; date?: string | null } | null } | null)?.opening;
+  // Where the address came from and who checked it (seller only, b-daily:224).
+  const provenance = !job && address && (
+    <p className="mt-0.5 text-label text-muted">
+      {PROVENANCE[address.provenance]}
+      {address.found_by && `, found by ${address.found_by}`}
+      {address.verified_by && `, checked by ${address.verified_by}`}
+      {address.verified_at && ` ${ago(address.verified_at)}`}
+    </p>
+  );
   const title = `${job ? "Intro note" : "Outreach draft"} to ${contact.full_name ?? words.contact}${contact.title ? `, ${contact.title}` : ""}`;
 
   const preflight = (
@@ -405,7 +420,8 @@ export function DraftPanel({
   const cardHead = compactJob && (
     <div className="mb-4">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="min-w-0 text-heading font-semibold break-words text-ink">
+        <LeadIcon domain={company.domain} name={name} />
+        <h2 className="min-w-0 flex-1 text-heading font-semibold break-words text-ink">
           <Link to="/leads/$companyId" params={{ companyId: company.id }} className="hover:underline">
             {name}
           </Link>
@@ -589,14 +605,16 @@ export function DraftPanel({
   const tallyText = tally ? `${tally.pass} Pass${tally.fail ? ` · ${tally.fail} Fail` : ""}${tally.unknown ? ` · ${tally.unknown} Unknown` : ""}` : "Not scored against a brief";
   const evidence = (
     <>
-      {opening && (
+      {opening ? (
         <p className="mb-3 text-small text-muted">
           Opens with:{" "}
           <a href={opening.url} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">
             {opening.headline}
           </a>
-          . Check it is right before you approve.
+          {opening.date && ` (${opening.date})`}. Check it is right before you approve.
         </p>
+      ) : (
+        !job && <p className="mb-3 text-small text-muted">Opens with a fact from their own site: research found no dated news about them.</p>
       )}
       {company.fit_reason && !criteria.length && <p className="mb-3 text-body text-ink-2">{company.fit_reason}</p>}
       <CriteriaList criteria={criteria} />
@@ -653,8 +671,9 @@ export function DraftPanel({
   const header = compactJob ? null : compact ? (
     <Card className="p-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-heading font-semibold text-ink">
+        <LeadIcon domain={company.domain} name={name} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-heading font-semibold break-words text-ink">
             <Link to="/leads/$companyId" params={{ companyId: company.id }} className="hover:underline">
               {name}
             </Link>
@@ -668,6 +687,8 @@ export function DraftPanel({
           {words.score} <span className="tnum text-primary">{company.fit_score ?? "—"}</span>
         </span>
       </div>
+      {!job && address?.email && <p className="mt-1 text-small break-all text-muted">{address.email}</p>}
+      {provenance}
       {!job && <div className="mt-3">{preflight}</div>}
       {job && item.best_role && <RoleLine role={item.best_role} className="mt-2 text-small" />}
       {job && (
@@ -678,12 +699,15 @@ export function DraftPanel({
     </Card>
   ) : (
     <div className="space-y-2">
-      <h2 className="text-title font-semibold text-ink">
-        {title} ·{" "}
-        <Link to="/leads/$companyId" params={{ companyId: company.id }} className="hover:underline">
-          {name}
-        </Link>
-      </h2>
+      <div className="flex items-start gap-3">
+        <LeadIcon domain={company.domain} name={name} size="lg" />
+        <h2 className="min-w-0 text-title font-semibold break-words text-ink">
+          {title} ·{" "}
+          <Link to="/leads/$companyId" params={{ companyId: company.id }} className="hover:underline">
+            {name}
+          </Link>
+        </h2>
+      </div>
       {job ? (
         <p className="flex flex-wrap items-start gap-x-2 text-body text-ink-2">
           {item.best_role && (
@@ -698,7 +722,18 @@ export function DraftPanel({
           {address?.email && <span className="text-muted">· {address.email}</span>}
         </p>
       ) : (
-        preflight
+        <>
+          {/* Who it goes to, before anything is approved (b-daily:223). */}
+          <p className="flex flex-wrap items-center gap-x-2 text-body text-ink-2">
+            <span>
+              To {contact.full_name ?? words.contact}
+              {contact.title && `, ${contact.title}`}
+            </span>
+            {address?.email && <span className="break-all text-muted">· {address.email}</span>}
+          </p>
+          {provenance}
+          {preflight}
+        </>
       )}
       {pipeline}
     </div>
@@ -756,6 +791,7 @@ export function DraftPanel({
               Not a fit
             </Button>
           </div>
+          {address?.email && <p className="truncate text-small text-muted">To {address.email}</p>}
           {primary("w-full", "Approve & save to")}
         </div>
       )}
@@ -872,6 +908,8 @@ export function DraftPanel({
       {yourChanges}
       {!compactJob && toneRow}
       {whyCard}
+      <ResearchFold research={company.research} answers={company.research_answers} />
+      <ChecksFold job={job} lint={item.message.lint_report ? lint : null} flagged={item.flagged} company={company} rulesOn={rulesOn} />
       {proof}
       {changes}
       {history}

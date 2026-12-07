@@ -1,4 +1,5 @@
 /** The full-screen frame both flows share: top bar, a five-step strip, the step, and one forward button. */
+import { useIsMutating } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ArrowLeft, Check, CloudCheck, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -20,6 +21,14 @@ export function OnboardingFrame({ steps, step, reach, onGoto, children, rail }: 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [step]);
+  // While a save is on its way, leaving the page asks first.
+  const saving = useIsMutating() > 0;
+  useEffect(() => {
+    if (!saving) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saving]);
   const current = steps.find((s) => s.id === step);
   return (
     <div className="min-h-screen bg-bg text-ink">

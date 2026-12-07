@@ -1,7 +1,11 @@
 import { AlertTriangle, Check, CircleSlash, Clock, Hourglass, Loader } from "lucide-react";
 import { cx } from "../../lib/cx";
 import { STAGES } from "../../lib/pipeline";
+import { openJourney } from "./calls";
 import type { Company } from "./data";
+
+/** Each shared step's stage in the Journey, where a click on the step goes. */
+const JOURNEY_STAGE: Record<string, string> = { discovery: "intake", research: "research", qualification: "qualification", contact: "people", copy: "copy", review: "review", mailbox: "outreach" };
 
 const FAILED_STAGE: Record<string, string> = { research: "research", gate: "qualification", contacts: "contact", email: "contact", copy: "copy", deliver: "mailbox" };
 const HOLD_STAGE: Record<string, string> = { catch_all_unverified: "contact", catch_all_resolving: "contact" };
@@ -43,7 +47,8 @@ const CHIP: Record<State, string> = {
 /**
  * The seven shared stages as numbered steps (01 Discovery ... 07 Mailbox draft), each with one
  * word for where this record is: Done, Now, Needs you, Stopped, Waiting (the next one) or Pending.
- * Read from the record's status only; the server keeps no time per stage.
+ * Read from the record's status only. Each step opens its stage in the Journey section below,
+ * which has the dates, what happened and the credits.
  */
 export function RecordStepper({ company, words }: { company: Company; words: { record: string } }) {
   const { index, problem, stopped } = stageOf(company);
@@ -71,14 +76,21 @@ export function RecordStepper({ company, words }: { company: Company; words: { r
           const word = stage.id === "discovery" && state === "done" && company.source !== "discovery" ? "Added" : WORD[state];
           const current = index === i && !finishedAll;
           return (
-            <li key={stage.id} aria-current={current ? "step" : undefined} className={cx("min-w-0 rounded-lg border px-3 py-2.5", TILE[state])}>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="tnum text-small text-muted">{String(i + 1).padStart(2, "0")}</span>
-                <span className={cx("inline-flex items-center gap-1 text-small", CHIP[state])}>
-                  <Icon className="size-3.5 shrink-0" aria-hidden /> {word}
+            <li key={stage.id} aria-current={current ? "step" : undefined} className="min-w-0">
+              <button
+                type="button"
+                onClick={() => openJourney(JOURNEY_STAGE[stage.id])}
+                className={cx("h-full w-full rounded-lg border px-3 py-2.5 text-left transition-colors hover:border-line-strong focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none", TILE[state])}
+              >
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="tnum text-small text-muted">{String(i + 1).padStart(2, "0")}</span>
+                  <span className={cx("inline-flex items-center gap-1 text-small", CHIP[state])}>
+                    <Icon className="size-3.5 shrink-0" aria-hidden /> {word}
+                  </span>
                 </span>
-              </div>
-              <div className={cx("mt-1 text-body font-semibold break-words", state === "pending" || state === "waiting" ? "text-ink-2" : "text-ink")}>{stage.label}</div>
+                <span className={cx("mt-1 block text-body font-semibold break-words", state === "pending" || state === "waiting" ? "text-ink-2" : "text-ink")}>{stage.label}</span>
+                <span className="sr-only">, show in the Journey</span>
+              </button>
             </li>
           );
         })}

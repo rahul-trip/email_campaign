@@ -1,4 +1,4 @@
-import { Flame } from "lucide-react";
+import { Flag, Flame } from "lucide-react";
 import { emailKind, type ReviewItem } from "../../lib/cards";
 import { cx } from "../../lib/cx";
 import { ago } from "../../lib/format";
@@ -6,6 +6,7 @@ import { useMode } from "../../mode/ModeContext";
 import { StatusBadge } from "../../ui/badges";
 import { Block } from "../../ui/core";
 import { Select } from "../../ui/form";
+import { LeadIcon } from "../../ui/LeadIcon";
 
 export const emailOf = (item: ReviewItem) => item.contact.emails.find((e) => e.is_primary) ?? item.contact.emails[0];
 
@@ -80,6 +81,7 @@ export function Queue({ items, current, skipped, onPick, sort, onSort, reviewed 
                   active ? "border-primary bg-surface-2" : "border-transparent hover:bg-surface-2",
                 )}
               >
+                <LeadIcon domain={item.company.domain} name={name} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 text-body font-semibold text-ink">
                     {item.company.hot && <Flame className="size-3.5 shrink-0 text-attention-dot" aria-label="Hot" />}
@@ -100,6 +102,11 @@ export function Queue({ items, current, skipped, onPick, sort, onSort, reviewed 
                     </div>
                   )}
                   {job && skipped.has(item.message.id) && <div className="text-label font-semibold text-muted">Skipped for now</div>}
+                  {item.flagged && (
+                    <div className="mt-1 inline-flex items-center gap-1 text-label font-semibold text-attention">
+                      <Flag className="size-3" aria-hidden /> Flagged
+                    </div>
+                  )}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1.5" title={words.score}>
                   <span className={cx("tnum rounded-lg px-2 text-body font-semibold", job && active ? "bg-accent-mode-soft text-ink" : "text-ink", job && !active && "bg-surface-3")}>{score}</span>

@@ -26,6 +26,21 @@ const SINGLE = `{
   ]
 }`;
 
+const ONE = `{
+  "event_id": "crm-2026-10-27-0002",
+  "website": "northwind-energy.co.uk",
+  "company": "Northwind Energy"
+}`;
+
+const REPLY = `{
+  "duplicate": false,
+  "batch_id": "0193f0c2-…",
+  "rows": [
+    { "status": "accepted", "domain": "northwind-energy.co.uk", "reason": null },
+    { "status": "merged", "domain": "sunvale.de", "reason": null }
+  ]
+}`;
+
 export function WebhookTab() {
   const admin = useAdmin();
   const viewing = useViewing();
@@ -105,10 +120,14 @@ curl -X POST '${url}' \\
             ))}
           </tbody>
         </table>
-        <div className="text-small font-semibold text-ink-2">Example body</div>
+        <div className="text-small font-semibold text-ink-2">One target</div>
+        <CopyBox block label="One target" text={ONE} />
+        <div className="text-small font-semibold text-ink-2">Several targets</div>
         <CopyBox block label="Example body" text={SINGLE} />
         <div className="text-small font-semibold text-ink-2">Sending it with curl, after setting WEBHOOK_SECRET</div>
         <CopyBox block label="Example curl command" text={curl} />
+        <div className="text-small font-semibold text-ink-2">The reply (a repeated event_id answers {`{"duplicate": true}`})</div>
+        <CopyBox block label="Example reply" text={REPLY} />
       </Details>
       <ConfirmDialog open={asking} danger title="Make a new secret?" confirmLabel="Make a new secret" busy={rotate.isPending} onCancel={() => setAsking(false)} onConfirm={() => rotate.mutate()}>
         The old secret stops working at once. Update every system that sends here with the new one.

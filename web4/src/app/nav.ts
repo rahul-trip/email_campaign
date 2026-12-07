@@ -15,6 +15,10 @@ export function useNav(): NavItem[] {
     { to: "/leads", label: words.records, icon: Building2, tour: "nav-leads" },
     { to: "/runs", label: words.searches, icon: Search, tour: "nav-runs" },
     { to: "/campaigns", label: words.criteria, icon: FileText, tour: "nav-campaigns" },
+    // Owner, 2026-12-08: these are in the menu again (after the daily places, so the phone's bottom bar keeps its four).
+    { to: "/linkedin", label: "LinkedIn messages", icon: MessageSquare },
+    { to: "/triage", label: "What to do next", icon: ListChecks },
+    { to: "/reports", label: "Reports", icon: BarChart3 },
     { to: "/settings", label: "Settings", icon: Settings },
   ];
   // Job Search has one place of its own: the open roles at the companies found.

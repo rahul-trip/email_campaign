@@ -19,7 +19,7 @@ import { emailKind, type ReviewItem } from "../../lib/cards";
 import { useMode } from "../../mode/ModeContext";
 import { needsLook, PagePreview, usePageGate } from "../review/ProofPane";
 import { ScoreChip, StatusBadge } from "../../ui/badges";
-import { Block, Button, Card } from "../../ui/core";
+import { Block, Button, buttonClass, Card } from "../../ui/core";
 import { CriteriaList } from "../../ui/Criteria";
 import { Input, Segmented } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
@@ -160,7 +160,7 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
       ) : mode === "job" ? (
         <JobCards items={items} current={current!} onPick={setChosen} />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <section aria-label="Preview cohort">
             <div className="mb-2 flex items-baseline justify-between text-label font-semibold text-muted uppercase">
               <span>Preview cohort ({n})</span>
@@ -189,6 +189,17 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
       )}
       {n > 0 && mode === "job" && <Detail item={current!} onApprove={onApprove} approving={approve.isPending} />}
       {approve.error && <SaveError message="We could not approve that just now. Open it in To approve to see why." />}
+      {mode === "customer" && (
+        <Card as="section" aria-label="I have my own list" className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <h2 className="text-heading font-semibold text-ink">I have my own list</h2>
+            <p className="text-small text-muted">Add one, or upload a list.{noCredit && !live ? " It needs no search." : ""}</p>
+          </div>
+          <Link to="/targets" className={buttonClass("secondary")}>
+            Add {words.records.toLowerCase()} <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </Card>
+      )}
       {n > 0 && <Calibrate n={n} />}
       <StepFooter onBack={() => go(3)} note={full.isError ? "The search could not start. Try again." : undefined}>
         <Button variant="secondary" busy={full.isPending} disabled={noCredit && !live} onClick={() => full.mutate()}>
@@ -264,7 +275,7 @@ function Detail({ item, onApprove, approving }: { item: ReviewItem; onApprove: (
       <div className="flex flex-wrap items-center justify-end gap-3">
         <span className="mr-auto inline-flex items-center gap-1.5 text-small text-muted"><Info className="size-4 shrink-0" aria-hidden /> {mode === "job" ? "We'll ask you to connect your mailbox when you approve." : "You'll connect a work mailbox when you approve."}</span>
         <Link to="/review" search={{ message: item.message.id } as never} className="inline-flex min-h-10 items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-body font-semibold text-ink hover:bg-surface-2 pointer-coarse:min-h-11"><Pencil className="size-4" aria-hidden /> Edit</Link>
-        <Button variant="primary" busy={approving} disabled={gate.unseen} onClick={() => onApprove(item)}>
+        <Button variant="primary" className="max-sm:w-full" busy={approving} disabled={gate.unseen} onClick={() => onApprove(item)}>
           <ShieldCheck className="size-4" aria-hidden /> {mode === "job" ? "Approve & save to drafts" : "Approve & save draft"}
         </Button>
       </div>

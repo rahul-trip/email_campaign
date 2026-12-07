@@ -3,29 +3,33 @@ import { A } from "../mode/dictionary";
 import { Link, useParams } from "@tanstack/react-router";
 import { AlertTriangle, Archive, ArchiveRestore, Clock, PauseCircle, PenLine } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { client, ok } from "../api/client";
-import { ago, plainError, shortDay } from "../lib/format";
+import { client, ok, type Schemas } from "../api/client";
+import { ago, plainError, shortDay, words as plainWords } from "../lib/format";
 import { describeHold } from "../lib/status";
 import { useKind } from "../lib/words";
 import { useMode } from "../mode/ModeContext";
 import { isViewing, useCurrent } from "../app/session";
 import { StatusBadge } from "../ui/badges";
+import { LeadIcon } from "../ui/LeadIcon";
 import { Block, Button, buttonClass, Card, ErrorState } from "../ui/core";
 import { ConfirmDialog } from "../ui/overlay";
+import { ResumeAt } from "./needsyou/ResumeAt";
 import { useAct } from "./records/act";
 import { useArchive } from "./records/archive";
-import { FAMILY_KIND, plainStatus } from "./records/data";
+import { CountryRuleCard } from "./records/CountryRule";
+import { FAMILY_KIND, plainStatus, type Row } from "./records/data";
 import { DangerZone } from "./records/Danger";
 import { DetailsFold } from "./records/Details";
 import { DirectoryCard } from "./records/Directory";
 import { EditDrawer } from "./records/EditDrawer";
+import { JourneyCard } from "./records/Journey";
 import { countryName, priorityBand } from "./records/fields";
 import { bestRole, OpenRolesCard, OutcomeCard, ProofCard } from "./records/JobExtras";
 import { LinkedInCard } from "./records/LinkedInCard";
 import { PeopleCard } from "./records/People";
 import { PlanCard } from "./records/Plan";
 import { ResearchCard } from "./records/Research";
-import { ScoreCard } from "./records/Score";
+import { blockedByRule, ScoreCard } from "./records/Score";
 import { RecordStepper } from "./records/Stepper";
 
 /** One account or company: what research found, why it scored what it did, who to write to, and your own notes on it. */
@@ -44,6 +48,7 @@ export function RecordPage() {
   // Only to say, on an archived record, that a published page stays up.
   const page = useQuery({ queryKey: ["proof-page", companyId], queryFn: () => ok(client.GET("/api/companies/{company_id}/proof-page", path)), enabled: mode === "job" && !!lead.data?.company.archived_at });
   const [editing, setEditing] = useState(false);
+  const [resuming, setResuming] = useState<string | null>(null); // the record whose "Resume at" choice is open
   const [confirm, setConfirm] = useState<null | { title: string; body: string; label: string; key: string; run: () => Promise<unknown>; done: string }>(null);
 
   if (lead.isPending)
@@ -54,7 +59,8 @@ export function RecordPage() {
         <Block className="h-64" />
       </div>
     );
-  if (lead.isError)
+  // A failed re-read keeps what is on screen (a just-deleted record may still have a dialog open).
+  if (!lead.data)
     return (
       <div className="space-y-3">
         <ErrorState title={`We couldn't load this ${words.record.toLowerCase()}`} onRetry={() => void lead.refetch()} />
@@ -64,7 +70,7 @@ export function RecordPage() {
       </div>
     );
 
-  const { company, contacts, messages } = lead.data;
+  const { company, contacts, messages, notes } = lead.data;
   const job = mode === "job";
   const title = company.name ?? company.domain;
   const archived = !!company.archived_at;
@@ -110,25 +116,42 @@ export function RecordPage() {
       alsoFix = say(retry, "Try again", "Trying again now.", "tertiary");
     } else fix = say(retry, "Try again", "Trying again now.", stripVariant);
   } else if (company.status === "held" && hold) {
-    problem = { title: hold.label, body: `${hold.why} ${hold.fix}` };
-    if (hold.action === "country" && suggestion)
+    problem = { title: hold.label, body: `${hold.why} ${hold.fix}${hold.action === "country" && suggestion?.evidence ? ` Suggested from the research: ${suggestion.evidence}. It is a suggestion, not proof.` : ""}` };
+    const release = () => ok(client.POST("/api/companies/{company_id}/release-hold", { ...path, body: {} }));
+    // The server refuses a release while nothing has changed, and says why.
+    const releaseToo = say(release, "Release hold", "Hold released. It goes on now.", "tertiary");
+    if (hold.action === "country" && suggestion) {
       fix = say(
         async () => {
           await ok(client.PATCH("/api/companies/{company_id}", { ...path, body: { row_version: company.row_version, country_code: suggestion.code } }));
-          return ok(client.POST("/api/companies/{company_id}/release-hold", { ...path, body: {} }));
+          return release();
         },
         `Use ${countryName(suggestion.code)} and release`,
         "Country set and the hold released.",
         stripVariant,
       );
-    else if (hold.action === "person")
+      alsoFix = releaseToo;
+    } else if (hold.action === "person") {
       fix = (
         <a href="#add-person" className={buttonClass(stripVariant)}>
           Add a person who agreed
         </a>
       );
-    else if (company.hold_reason === "catch_all_unverified") fix = say(() => ok(client.POST("/api/companies/find-email-again", { body: { company_ids: [company.id] } })), kind === "job_seeker" ? "Find address again" : "Find email again", "Looking for the address again.", stripVariant);
-    else if (hold.action === "decide") fix = say(() => ok(client.POST("/api/companies/{company_id}/release-hold", { ...path, body: {} })), "Release hold", "Hold released. It goes on now.", stripVariant);
+      alsoFix = releaseToo;
+    } else if (company.hold_reason === "catch_all_unverified") {
+      fix = say(() => ok(client.POST("/api/companies/find-email-again", { body: { company_ids: [company.id] } })), kind === "job_seeker" ? "Find address again" : "Find email again", "Looking for the address again.", stripVariant);
+      alsoFix = releaseToo;
+    } else if (company.hold_reason === "needs_operator") {
+      // Where to go on has no default, so it is chosen under the strip.
+      if (resuming !== company.id)
+        fix = (
+          <Button variant={stripVariant} onClick={() => setResuming(company.id)}>
+            Resume…
+          </Button>
+        );
+    } else if (hold.action !== "wait") fix = say(release, "Release hold", "Hold released. It goes on now.", stripVariant);
+  } else if (blockedByRule(company)) {
+    problem = { title: "This country's rule blocks contact", body: `To go on, skip the country rule for this ${words.record.toLowerCase()}, or change the rule under Policies & privacy.` };
   }
   const writer = contacts.find((c) => (c.status === "candidate" || c.status === "active") && c.linkedin_url);
   const primary: ReactNode = waiting ? (
@@ -148,6 +171,12 @@ export function RecordPage() {
     </a>,
     !job ? `Priority: ${priorityBand(company.priority)}` : null,
     !job && campaign ? `Campaign: ${campaign.name}` : null,
+    company.created_at ? `Added ${ago(company.created_at)}${!job && company.source ? ` (${plainWords(company.source)})` : ""}` : null,
+    !job && company.legal_entity_type && company.legal_entity_type !== "unknown" ? (
+      <span key="type" className="rounded-full bg-surface-3 px-2 text-label text-ink-2">
+        company type: {plainWords(company.legal_entity_type)}
+      </span>
+    ) : null,
   ].filter(Boolean);
 
   return (
@@ -159,26 +188,31 @@ export function RecordPage() {
         / <span className="text-ink">{title}</span>
       </nav>
       <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="flex flex-wrap items-center gap-3 text-page font-semibold text-ink">
-            {title}
-            <span className="inline-flex min-h-6 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-2.5 text-label font-semibold text-ink-2">
-              <Clock className="size-3.5" aria-hidden /> {researchedAt ? `Researched ${ago(researchedAt)}` : "Not researched yet"}
-            </span>
-          </h1>
-          {role && <p className="mt-1 text-body text-ink-2">{role}</p>}
-          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-small text-ink-2">
-            {meta.map((m, i) => (
-              <span key={i} className="inline-flex items-center gap-1.5">
-                {i > 0 && <span aria-hidden>·</span>}
-                {m}
+        <div className="flex min-w-0 items-start gap-3">
+          <LeadIcon domain={company.domain} name={company.name} size="lg" />
+          <div className="min-w-0">
+            <h1 className="flex flex-wrap items-center gap-3 text-page font-semibold text-ink">
+              {title}
+              <span className="inline-flex min-h-6 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-2.5 text-label font-semibold text-ink-2">
+                <Clock className="size-3.5" aria-hidden /> {researchedAt ? `Researched ${ago(researchedAt)}` : "Not researched yet"}
               </span>
-            ))}
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            {!archived && <StatusBadge kind={FAMILY_KIND[st.family]} label={st.label} />}
-            {company.hot && <StatusBadge kind="check" label={job ? "Best match" : "Strong match"} />}
-            {archived && <StatusBadge kind="unknown" label="Archived" />}
+            </h1>
+            {role && <p className="mt-1 text-body text-ink-2">{role}</p>}
+            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-small text-ink-2">
+              {meta.map((m, i) => (
+                <span key={i} className="inline-flex items-center gap-1.5">
+                  {i > 0 && <span aria-hidden>·</span>}
+                  {m}
+                </span>
+              ))}
+            </p>
+            {company.manual_fields.length > 0 && <p className="mt-1 text-small text-muted">Set by you, kept as you set it: {company.manual_fields.map(plainWords).join(", ")}</p>}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {!archived && <StatusBadge kind={FAMILY_KIND[st.family]} label={st.label} />}
+              {company.hot && <StatusBadge kind="check" label={job ? "Best match" : "Strong match"} />}
+              {company.policy_skip_from && <StatusBadge kind="check" label="Country rule skipped" />}
+              {archived && <StatusBadge kind="unknown" label="Archived" />}
+            </div>
           </div>
         </div>
         {!readOnly && (
@@ -248,6 +282,12 @@ export function RecordPage() {
         </Strip>
       )}
 
+      {!locked && company.status === "held" && company.hold_reason === "needs_operator" && resuming === company.id && (
+        <Card className="mb-5 px-5 pb-4">
+          <ResumeAt company={company as unknown as Row} done="Released. It goes on shortly." onCancel={() => setResuming(null)} />
+        </Card>
+      )}
+
       <RecordStepper company={company} words={words} />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -257,8 +297,9 @@ export function RecordPage() {
           <ResearchCard company={company} />
           <ScoreCard company={company} minimum={campaign?.min_fit_score ?? null} readOnly={locked} canRuleOut={!readOnly} judgedAt={researchedAt ?? null} />
           <LinkedInCard companyId={company.id} contacts={contacts} archived={archived} />
+          <JourneyCard key={company.id} companyId={company.id} contacts={contacts} />
           <DetailsFold company={company} events={events} eventsState={timeline} messages={messages} names={names} campaigns={campaignNames} archived={archived} />
-          {!readOnly && <DangerZone company={company} />}
+          {!readOnly && <DangerZone key={company.id} company={company} />}
         </div>
         <div className="min-w-0 space-y-5">
           {job && <ProofCard company={company} readOnly={readOnly} archived={archived} />}
@@ -266,8 +307,10 @@ export function RecordPage() {
             <h2 id="people" className="mb-4 text-title font-semibold text-ink">
               People
             </h2>
-            <PeopleCard company={company} contacts={contacts} readOnly={locked} liveRecipient={liveRecipient} />
+            <PeopleCard key={company.id} company={company} contacts={contacts} readOnly={locked} liveRecipient={liveRecipient} />
           </Card>
+          <CountryRuleCard key={company.id} company={company} events={events} locked={locked} />
+          {notes.length > 0 && <NotesCard title={job ? "Also known" : "Notes"} notes={notes} />}
           <PlanCard companyId={company.id} plan={lead.data.plan} readOnly={readOnly} />
           <DirectoryCard companyId={company.id} contacts={contacts} readOnly={locked} />
         </div>
@@ -288,6 +331,28 @@ export function RecordPage() {
         {confirm?.body}
       </ConfirmDialog>
     </>
+  );
+}
+
+/** What was noted about the record when it came in or was researched, each with where it came from. */
+function NotesCard({ title, notes }: { title: string; notes: Schemas["NoteOut"][] }) {
+  return (
+    <Card as="section" aria-labelledby="notes" className="p-5">
+      <h2 id="notes" className="mb-3 text-title font-semibold text-ink">
+        {title}
+      </h2>
+      <ul className="space-y-2">
+        {notes.map((note) => (
+          <li key={note.id} className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-body break-words text-ink">
+            {note.body}
+            <div className="mt-1 text-label text-muted">
+              {plainWords(note.source)}
+              {note.created_at && ` · ${ago(note.created_at)}`}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

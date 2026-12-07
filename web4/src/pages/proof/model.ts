@@ -36,7 +36,7 @@ export type Draft = {
   done: DoneDraft[];
   figures: Figure[];
   shared_tech: string[];
-  record: { unit: string; items: Figure[] } | null;
+  record: { unit: string; items: Figure[]; source: string } | null;
   open_roles: { title: string; url: string }[];
   links: { label: string; url: string; detail: string }[];
   facts_hidden: string[];
@@ -78,7 +78,7 @@ export function fromContent(c: Content): Draft {
     })),
     figures: (c.figures ?? []).map((f) => ({ value: f.value, label: f.label })),
     shared_tech: [...(c.shared_tech ?? [])],
-    record: c.record ? { unit: c.record.unit, items: c.record.items.map((i) => ({ value: i.value, label: i.label })) } : null,
+    record: c.record ? { unit: c.record.unit, items: c.record.items.map((i) => ({ value: i.value, label: i.label })), source: c.record.source?.url ?? "" } : null,
     open_roles: (c.open_roles ?? []).map((r) => ({ title: r.title, url: r.url })),
     links: c.links.map((l) => ({ label: l.label, url: l.url, detail: l.detail ?? "" })),
     facts_hidden: [...c.facts_hidden].sort(),
@@ -103,7 +103,7 @@ function norm(d: Draft, part: PartKey): unknown {
     case "shared_tech":
       return d.shared_tech.map(trim).filter(Boolean);
     case "record":
-      return d.record ? [trim(d.record.unit), d.record.items.map(figure).filter(Boolean)] : null;
+      return d.record ? [trim(d.record.unit), d.record.items.map(figure).filter(Boolean), d.record.source.trim()] : null;
     case "open_roles":
       return d.open_roles.map((r) => [trim(r.title), r.url.trim()]);
     case "links":
@@ -145,7 +145,7 @@ export function toBody(d: Draft, base: Draft, saved: Content, rowVersion: number
         break;
       case "record": {
         const items = d.record?.items.map(figure).filter((f): f is Figure => f !== null) ?? [];
-        const source = saved.record?.source;
+        const source = recordSource(d, saved);
         body.record = d.record && trim(d.record.unit) && items.length ? { unit: trim(d.record.unit), items, source: source ? { url: source.url, label: source.label } : null } : null;
         break;
       }
@@ -168,6 +168,14 @@ export function toBody(d: Draft, base: Draft, saved: Content, rowVersion: number
 // ------------------------------------------------------------------ what the preview shows
 
 /** The page as it will read once saved: the draft laid over the saved content. */
+/** The track record's link: the saved one while its address is unchanged, else the typed address. */
+function recordSource(d: Draft, saved: Content) {
+  const url = d.record?.source.trim() ?? "";
+  if (!url) return null;
+  const old = saved.record?.source;
+  return old && old.url === url ? old : { label: url, url, detail: "" };
+}
+
 export function viewOf(d: Draft, saved: Content): { content: Content; edited: string[] } {
   const base = fromContent(saved);
   const content: Content = {
@@ -195,7 +203,7 @@ export function viewOf(d: Draft, saved: Content): { content: Content; edited: st
     shared_tech: [...new Set(d.shared_tech.map(trim).filter(Boolean))],
     record: (() => {
       const items = d.record?.items.map(figure).filter((f): f is Figure => f !== null) ?? [];
-      return d.record && trim(d.record.unit) && items.length ? { unit: trim(d.record.unit), items, source: saved.record?.source ?? null } : null;
+      return d.record && trim(d.record.unit) && items.length ? { unit: trim(d.record.unit), items, source: recordSource(d, saved) } : null;
     })(),
     open_roles: d.open_roles.filter((r) => trim(r.title) && r.url.trim()).map((r) => ({ title: trim(r.title), url: r.url.trim() })),
     links: d.links.filter((l) => l.url.trim()).map((l) => {

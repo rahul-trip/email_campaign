@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { AlertCircle, Coins, Globe, UserX } from "lucide-react";
 import { useState } from "react";
 import { client, ok, type Schemas } from "../../api/client";
-import { plainError, words as enumWords } from "../../lib/format";
+import { moment, plainError, words as enumWords } from "../../lib/format";
 import { useMode } from "../../mode/ModeContext";
 import { Button, buttonClass, Card } from "../../ui/core";
 import { Input } from "../../ui/form";
@@ -26,6 +26,16 @@ function failure(c: Row, job: boolean, contact: string): string {
   return `Stopped at ${STEP[c.failed_stage ?? ""] ?? "a step"}${plainError(c.last_error) ? `: ${plainError(c.last_error)}` : "."}`;
 }
 
+/** "Try 2 of 5 · next try 7 Dec, 14:30": how many tries it has had and when the engine tries again by itself. */
+function tries(c: Row): string | null {
+  const max = c.max_tries ?? 0;
+  if (!max) return null;
+  const tried = `Try ${Math.min(c.attempts ?? 0, max)} of ${max}`;
+  if ((c.attempts ?? 0) >= max) return `${tried} · no more automatic tries`;
+  if (!c.next_action_at) return tried;
+  return `${tried} · ${new Date(c.next_action_at) > new Date() ? `next try ${moment(c.next_action_at)}` : "next try due"}`;
+}
+
 export function FailedCard({ company: c, readOnly, stopped }: { company: Row; readOnly: boolean; stopped: boolean }) {
   const act = useAct();
   const { mode, words } = useMode();
@@ -37,6 +47,7 @@ export function FailedCard({ company: c, readOnly, stopped }: { company: Row; re
       company={c}
       pill={contactProblem ? { icon: UserX, label: "Contact problem", tone: "attention" } : { icon: AlertCircle, label: "Failed", tone: "error" }}
       why={failure(c, job, words.contact)}
+      note={tries(c)}
       actions={
         readOnly ? null : (
           <>

@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { Archive, ArchiveRestore, ChevronRight, Info } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronRight, Flame, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
-import { ago, shortDay } from "../../lib/format";
+import { describe, emailStatus } from "../../lib/status";
+import { ago, plainError, shortDay } from "../../lib/format";
 import { OUTCOME_CHIP } from "../../lib/outcome";
 import { planChoice, planText, type Plan } from "../../lib/plan";
 import { useKind, type Kind } from "../../lib/words";
@@ -10,6 +11,7 @@ import type { Mode } from "../../mode/dictionary";
 import { useMode } from "../../mode/ModeContext";
 import { ScoreChip, StatusBadge } from "../../ui/badges";
 import { Button, buttonClass } from "../../ui/core";
+import { LeadIcon } from "../../ui/LeadIcon";
 import { FAMILY_KIND, plainStatus, type Row } from "./data";
 import { countryName } from "./fields";
 import { matchedRole } from "./JobExtras";
@@ -73,6 +75,7 @@ function RecordRow({ row, selected, onSelect, readOnly, busy, onArchive }: RowPr
   const status = (
     <div className="flex min-w-0 flex-col items-start gap-1">
       {archived ? <StatusBadge kind="unknown" label="Archived" /> : <StatusBadge kind={FAMILY_KIND[st.family]} label={st.label} />}
+      {!archived && row.status === "failed" && plainError(row.last_error) && <p className="line-clamp-2 text-small break-words text-muted">{plainError(row.last_error)}</p>}
       {linkedin && (
         <Link to="/linkedin" className="text-small font-semibold text-primary hover:underline">
           Use LinkedIn path
@@ -90,17 +93,25 @@ function RecordRow({ row, selected, onSelect, readOnly, busy, onArchive }: RowPr
     </label>
   );
   const role = mode === "job" ? matchedRole(row) : null;
+  // The person found here and how sure we are of their address, as the old list showed.
+  const who = row.summary?.contact_name;
+  const contact = who ? [who, row.summary?.email_status ? `email ${describe(emailStatus, row.summary.email_status, kind).label.toLowerCase()}` : null].filter(Boolean).join(" · ") : null;
   const name = (className: string) => (
-    <div className="min-w-0">
-      <Link to="/leads/$companyId" params={{ companyId: row.id }} className={cx("font-semibold break-words text-ink hover:text-primary", className)}>
-        {title}
-      </Link>
-      {role && (
-        <p className="text-small break-words text-ink-2">
-          {[role.title, role.where, role.published ? `posted ${ago(role.published)}` : null].filter(Boolean).join(" · ")}
-        </p>
-      )}
-      <p className="text-small break-words text-muted">{subline(row)}</p>
+    <div className="flex min-w-0 items-start gap-3">
+      <LeadIcon domain={row.domain} name={title} />
+      <div className="min-w-0 flex-1">
+        {row.hot && <Flame className="mr-1 inline size-3.5 align-[-2px] text-attention-dot" aria-label={mode === "job" ? "Best match" : "Hot"} />}
+        <Link to="/leads/$companyId" params={{ companyId: row.id }} className={cx("font-semibold break-words text-ink hover:text-primary", className)}>
+          {title}
+        </Link>
+        {role && (
+          <p className="text-small break-words text-ink-2">
+            {[role.title, role.where, role.published ? `posted ${ago(role.published)}` : null].filter(Boolean).join(" · ")}
+          </p>
+        )}
+        <p className="text-small break-words text-muted">{subline(row)}</p>
+        {contact && <p className="text-small break-words text-ink-2">{contact}</p>}
+      </div>
     </div>
   );
   const actions: ReactNode = (

@@ -22,6 +22,7 @@ export function ScoreCard({ company, minimum, readOnly, canRuleOut, judgedAt }: 
   const criteria = criteriaOf(company.research);
   const screenedOut = company.bucket === "screened_out" || company.status === "disqualified";
   const score = company.fit_score;
+  const blocked = blockedByRule(company);
   const parts = partsOf(company.research, score);
   const override = async () => {
     const done = await run("requalify", () => ok(client.POST("/api/companies/{company_id}/requalify", { params: { path: { company_id: company.id } } })), {
@@ -38,7 +39,10 @@ export function ScoreCard({ company, minimum, readOnly, canRuleOut, judgedAt }: 
         {parts && <span className="tnum text-small text-ink-2">{parts}</span>}
       </div>
       {criteria.length > 0 ? (
-        <Evidence criteria={criteria} domain={company.domain} judgedAt={judgedAt ?? null} />
+        <>
+          <Evidence criteria={criteria} domain={company.domain} judgedAt={judgedAt ?? null} weights={weightsOf(company.research)} />
+          {company.fit_reason && !screenedOut && <p className="mt-2 text-small text-muted">{company.fit_reason}</p>}
+        </>
       ) : (
         <p className="py-2 text-body text-ink-2">{company.fit_reason ?? "Not scored yet."}</p>
       )}
@@ -48,7 +52,7 @@ export function ScoreCard({ company, minimum, readOnly, canRuleOut, judgedAt }: 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-2 px-4 py-3">
             <p className="text-small text-ink-2">
               {score != null ? <span className="tnum">Score {score}</span> : "Not scored"}
-              {minimum != null && (
+              {blocked ? " · blocked by this country's rule" : minimum != null && (
                 <>
                   {" · below your minimum of "}
                   <span className="tnum">{minimum}</span>
@@ -56,7 +60,7 @@ export function ScoreCard({ company, minimum, readOnly, canRuleOut, judgedAt }: 
               )}
               {" · stopped after research"}
             </p>
-            {!readOnly && (
+            {!readOnly && !blocked && (
               <Button size="sm" variant="secondary" onClick={() => setAsking(true)}>
                 Override and qualify
               </Button>
@@ -80,6 +84,10 @@ export function ScoreCard({ company, minimum, readOnly, canRuleOut, judgedAt }: 
   );
 }
 
+/** Stopped because its country's rule forbids contact, which is not a low score. */
+export const blockedByRule = (company: Company): boolean =>
+  company.status === "disqualified" && (company.policy_decision as { outcome?: string } | null)?.outcome === "block";
+
 const KIND: Record<string, string> = { must_have: "Must-have", signal: "Good sign", disqualifier: "Rule-out" };
 
 /** "acme.io" from a URL; the company's own site is "their site". Text that is no URL is left out. */
@@ -98,17 +106,19 @@ function sourceName(source: string | undefined, domain: string): string | null {
  * how old the check is. Every criterion is judged in the same research pass, so the age is that
  * pass's time; the server keeps no time per criterion.
  */
-function Evidence({ criteria, domain, judgedAt }: { criteria: Criterion[]; domain: string; judgedAt: string | null }) {
+function Evidence({ criteria, domain, judgedAt, weights }: { criteria: Criterion[]; domain: string; judgedAt: string | null; weights: (number | undefined)[] }) {
   const age = judgedAt ? ago(judgedAt) : null;
   return (
     <ul className="divide-y divide-line">
-      {criteria.map((c) => {
+      {criteria.map((c, i) => {
+        const weight = c.kind === "must_have" ? weights[i] : undefined;
         const from = sourceName(c.source, domain);
         return (
           <li key={c.id || c.text} className="flex items-start justify-between gap-3 py-3">
             <div className="min-w-0 flex-1">
               <div className="text-body font-semibold break-words text-ink">
                 {c.text} <span className="text-label font-semibold text-muted">{KIND[c.kind] ?? c.kind}</span>
+                {weight != null && weight !== 1 && <span className="tnum text-label text-muted"> · counts ×{weight}</span>}
               </div>
               <p className="mt-0.5 text-small break-words text-ink-2">
                 {c.evidence ? <>&lsquo;{c.evidence}&rsquo;</> : <span className="text-muted">No evidence found</span>}
@@ -134,6 +144,10 @@ function Evidence({ criteria, domain, judgedAt }: { criteria: Criterion[]; domai
 }
 
 type RawCriterion = { kind?: string; weight?: number; verdict?: string };
+
+/** Each criterion's weight, in the order `criteriaOf` reads them. */
+const weightsOf = (research: Company["research"]): (number | undefined)[] =>
+  ((research?.qualification as { criteria?: RawCriterion[] } | undefined)?.criteria ?? []).map((c) => (typeof c.weight === "number" ? c.weight : undefined));
 
 /**
  * "Must-haves 56/80 · Signals 10/20", worked out as the server scores (outbound/domain/qualification.py:

@@ -7,6 +7,26 @@ import { asJobSeeker, expect, makeDrafts, serveQueue, signIn, standIn, test, tra
 
 const ADDRESS = "https://pages.example/p/default/secret-token-123";
 const HEADLINE = "Backend engineer who has run grid forecasting";
+const PERSON = "Alex Rowe";
+const NOTICED = "You opened a Leeds office.";
+const WORK = "Cut the day-ahead forecast error";
+const FIGURE = "years building forecasting systems";
+const RECORD_UNIT = "Merged pull requests";
+
+/** The preview is the whole page as its reader sees it: name, figures, work and public record, not a summary. */
+async function showsWholePage(page: Page) {
+  const preview = page.getByRole("dialog", { name: "Preview of your page" });
+  const article = preview.getByRole("article", { name: "The page for Stand-in 1" });
+  await expect(article.getByRole("heading", { level: 1, name: PERSON })).toBeVisible();
+  await expect(article.getByText(HEADLINE)).toBeVisible();
+  await expect(article.getByText(FIGURE)).toBeVisible();
+  await expect(article.getByText(NOTICED)).toBeVisible();
+  await expect(article.getByRole("heading", { level: 3, name: WORK })).toBeVisible();
+  await expect(article.getByText("less forecast error")).toBeVisible();
+  await expect(article.getByText(`${RECORD_UNIT} in 1 project`)).toBeVisible();
+  await expect(article.getByText("pvlib")).toBeVisible();
+  return preview;
+}
 const APPROVE = /\/approve$/;
 
 let template: ReviewItem;
@@ -28,7 +48,20 @@ function withPage(): ReviewItem {
       can_restore: false,
       warnings: [],
       limits: {},
-      content: { person: "Alex Rowe", headline: HEADLINE, company: "Stand-in 1", noticed: "You opened a Leeds office.", done: [], facts: [], links: [], facts_hidden: [], looking_for: "Backend roles.", ask: "Could we talk?" },
+      content: {
+        person: PERSON,
+        headline: HEADLINE,
+        company: "Stand-in 1",
+        noticed: NOTICED,
+        done: [{ title: WORK, text: "Rebuilt the nightly model run as a streaming job.", metric: { value: "20%", label: "less forecast error" } }],
+        figures: [{ value: "7", label: FIGURE }],
+        record: { unit: RECORD_UNIT, items: [{ label: "pvlib", value: "14" }] },
+        facts: [],
+        links: [],
+        facts_hidden: [],
+        looking_for: "Backend roles.",
+        ask: "Could we talk?",
+      },
     },
   });
   item.message.generated_body = `Hi Jane,\n\nI wrote this up for you:\n\n${ADDRESS}\n\nBest,\nAlex\n\n-- \nReply "no" and I will stop.`;
@@ -53,8 +86,7 @@ async function reviewRefusesUntilSeen(page: Page, approvals: { id: string }[]) {
   expect(await writes(page, APPROVE)).toEqual([]);
 
   await page.getByRole("button", { name: "See the page first" }).click();
-  const preview = page.getByRole("dialog", { name: "Preview of your page" });
-  await expect(preview.getByText(HEADLINE)).toBeVisible();
+  const preview = await showsWholePage(page);
   expect(await writes(page, APPROVE)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(preview).toBeHidden();
@@ -80,8 +112,7 @@ async function onboardingRefusesUntilSeen(page: Page, name: RegExp, approvals: {
   expect(await writes(page, APPROVE)).toEqual([]);
 
   await page.getByRole("button", { name: "See the page first" }).first().click();
-  const preview = page.getByRole("dialog", { name: "Preview of your page" });
-  await expect(preview.getByText(HEADLINE)).toBeVisible();
+  const preview = await showsWholePage(page);
   expect(await writes(page, APPROVE)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(preview).toBeHidden();

@@ -10,6 +10,7 @@ import { Block, Button, ErrorState } from "../../ui/core";
 import { Field, Input, Select, Textarea } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
 import { useToast } from "../../ui/overlay";
+import { TrueCheck } from "../onboarding/Parts";
 import { Details, Panel, Problem, ReadOnly, useAdmin, useViewing } from "./parts";
 import { JobProfile } from "./profile/JobProfile";
 
@@ -26,10 +27,11 @@ const SEEKER_LISTS = [
   ["technologies", "Skills and tools", "One per line."],
   ["case_studies", "Work you can show", "One per line, and only what you can show. The writer may quote them."],
   ["target_verticals", "Industries you like", "One per line."],
+  ["value_propositions", "Strengths", "One per line."],
 ] as const;
 
 /** Why a privacy link cannot be saved, or null. Blank is fine; otherwise an https address. */
-function privacyProblem(value: unknown): string | null {
+export function privacyProblem(value: unknown): string | null {
   const text = String(value ?? "").trim();
   if (!text) return null;
   if (text.length > 300) return "Keep the privacy link to 300 characters or fewer.";
@@ -75,6 +77,11 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
   const text = (key: string) => String(draft[key] ?? "");
   const set = (key: string) => (e: { target: { value: string } }) => setDraft((old) => ({ ...old, [key]: e.target.value }));
   const privacy = privacyProblem(draft.privacy_url);
+  // A job seeker ticks that it is all true before a save confirms it.
+  const [sure, setSure] = useState(false);
+  // Only country rules make a job seeker give a postal address: a country's footer prints it.
+  const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")), enabled: seeker });
+  const rulesOn = settings.data?.country_rules === "on";
 
   const save = useMutation({
     mutationFn: () => {
@@ -92,6 +99,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
     },
     onSuccess: () => {
       for (const key of ["sender", "status", "setup"]) void queryClient.invalidateQueries({ queryKey: [key] });
+      setSure(false);
       toast({ message: "Saved and confirmed." });
     },
   });
@@ -117,6 +125,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
+          if (seeker && !sure) return;
           save.mutate();
         }}
       >
@@ -138,7 +147,15 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
                   <Field label="Where you live">{(p) => <Input {...p} value={text("location")} onChange={set("location")} />}</Field>
                   <Field label="Years of experience">{(p) => <Input {...p} type="number" min={0} value={text("years")} onChange={set("years")} />}</Field>
                   <Field label="Notice period">{(p) => <Input {...p} value={text("notice_period")} onChange={set("notice_period")} />}</Field>
+                  <Field label="Where you want to work" hint="In your words. Your notes say this.">{(p) => <Input {...p} value={text("geographic_focus")} onChange={set("geographic_focus")} />}</Field>
+                  <Field label="Your field">{(p) => <Input {...p} value={text("industry")} onChange={set("industry")} />}</Field>
+                  <Field label="The work you want, in one sentence" className="sm:col-span-2">{(p) => <Input {...p} value={text("mission")} onChange={set("mission")} />}</Field>
                   <Field label="Timezone overlap you offer">{(p) => <Input {...p} value={text("overlap_hours")} onChange={set("overlap_hours")} />}</Field>
+                  {(rulesOn || Boolean(text("postal_address"))) && (
+                    <Field label="Postal address" hint="Printed in the footer where a country asks for it." className="sm:col-span-2">
+                      {(p) => <Textarea {...p} rows={2} value={text("postal_address")} onChange={set("postal_address")} />}
+                    </Field>
+                  )}
                 </>
               )}
             </div>
@@ -206,16 +223,24 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
                   {(p) => <Input {...p} type="url" inputMode="url" maxLength={300} placeholder="https://example.com/privacy" value={text("privacy_url")} onChange={set("privacy_url")} />}
                 </Field>
               </div>
+              <div className="mt-4 rounded-xl border border-line bg-surface-2 p-4">
+                <div className="text-label font-semibold text-muted uppercase">Footer preview</div>
+                <p className="text-small text-muted">From this profile. The server builds the real one.</p>
+                <p className="mt-2 text-small whitespace-pre-wrap text-ink-2">
+                  {[text("legal_name") || text("company_name"), text("contact_info"), text("postal_address"), text("registration_details"), text("privacy_url")].map((v) => v.trim()).filter(Boolean).join("\n") || "Nothing to show yet."}
+                </p>
+              </div>
             </Panel>
           )}
         </fieldset>
         <Problem error={save.error} />
         {can && (
           <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface/95 px-4 py-3 backdrop-blur">
-            <Button type="submit" variant={embedded ? "secondary" : "primary"} busy={save.isPending} disabled={Boolean(privacy)}>
+            {seeker && <TrueCheck checked={sure} onChange={setSure} about="Saving confirms every part." />}
+            <Button type="submit" variant={embedded ? "secondary" : "primary"} busy={save.isPending} disabled={Boolean(privacy) || (seeker && !sure)}>
               Confirm and save
             </Button>
-            <span className="text-small text-muted">Saving confirms that everything above is true.</span>
+            {!seeker && <span className="text-small text-muted">Saving confirms that everything above is true.</span>}
           </div>
         )}
       </form>

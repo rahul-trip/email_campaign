@@ -73,10 +73,11 @@ WEB_DIST = ROOT / "web4" / "dist"
 
 
 SECURITY_HEADERS = {
-    # Everything the page loads comes from this server; nothing may frame it (an invisible
-    # frame over the Approve button would be click-jacking); nothing is guessed from content.
+    # Everything the page loads comes from this server, except company logos from DuckDuckGo's
+    # icon service (web4's LeadIcon); nothing may frame it (an invisible frame over the Approve
+    # button would be click-jacking); nothing is guessed from content.
     "Content-Security-Policy": (
-        "default-src 'self'; img-src 'self' data:; "
+        "default-src 'self'; img-src 'self' data: https://icons.duckduckgo.com; "
         "frame-ancestors 'none'; "
         "object-src 'none'; base-uri 'none'; form-action 'self'"
     ),

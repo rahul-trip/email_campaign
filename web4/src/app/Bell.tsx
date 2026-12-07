@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell as BellIcon, ChevronRight } from "lucide-react";
-import { useCallback, useRef } from "react";
+import { useCallback, useContext, useRef } from "react";
 import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
 import { shortDay } from "../lib/format";
 import { describe, str, TONE, type Notice, type Target } from "../lib/notices";
 import { Button } from "../ui/core";
 import { panelClass, useDismiss, type MenuProps } from "./menus";
-import { go, inWorkspace, rememberWorkspace, useCurrent } from "./session";
+import { CurrentContext, go, inWorkspace, rememberWorkspace, useMe } from "./session";
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 const clock = (date: Date) => date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -24,9 +24,15 @@ function stamp(iso: string): string {
   return shortDay(iso);
 }
 
-/** The bell in the top bar: what happened that a person should see, today first, each with a way to it. */
+/**
+ * The bell in the top bar: what happened that a person should see, today first, each with a way to it.
+ * Also in the admin console, outside any workspace: there a notice about a workspace opens it with a full load.
+ */
 export function Bell({ open, onOpen }: MenuProps) {
-  const { me, workspace } = useCurrent();
+  const current = useContext(CurrentContext);
+  const meQuery = useMe();
+  const me = current?.me ?? meQuery.data;
+  const workspace = current?.workspace ?? null;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const root = useRef<HTMLDivElement>(null);
@@ -44,16 +50,17 @@ export function Bell({ open, onOpen }: MenuProps) {
   });
   const unread = notices.data?.unread ?? 0;
   const items = notices.data?.items ?? [];
-  const kindOf = (n: Notice) => me.workspaces.find((w) => w.id === n.workspace_id)?.kind ?? (n.workspace_id === workspace.id ? workspace.kind : undefined);
+  const kindOf = (n: Notice) => me?.workspaces.find((w) => w.id === n.workspace_id)?.kind ?? (workspace && n.workspace_id === workspace.id ? workspace.kind : undefined);
 
   const follow = (n: Notice, to: Target) => {
     if (!n.read) read.mutate(n.id);
     close();
     if (!to) return;
     if ("url" in to) return go(to.url);
-    const slug = str(n.data.slug);
+    const slug = str(n.data.slug) ?? me?.workspaces.find((w) => w.id === n.workspace_id)?.slug ?? null;
     // A notice about another workspace opens that workspace, with a full load.
-    if (slug && slug !== workspace.slug) {
+    if (!workspace && !slug) return;
+    if (slug && slug !== workspace?.slug) {
       rememberWorkspace(slug);
       const query = to.search ? `?${new URLSearchParams(to.search).toString()}` : "";
       return go(`${inWorkspace(slug, to.path)}${query}`);
@@ -125,7 +132,7 @@ export function Bell({ open, onOpen }: MenuProps) {
                   <ul className="divide-y divide-line border-t border-line">
                     {group.rows.map((n) => {
                       const said = describe(n, kindOf(n));
-                      const other = n.workspace_id && n.workspace_id !== workspace.id ? str(n.data.workspace_name) : null;
+                      const other = n.workspace_id && n.workspace_id !== workspace?.id ? str(n.data.workspace_name) : null;
                       const detail = [said.detail, other && n.kind !== "join_approved" && n.kind !== "join_rejected" ? other : null, stamp(n.created_at)].filter(Boolean).join(" · ");
                       const Icon = said.icon;
                       return (

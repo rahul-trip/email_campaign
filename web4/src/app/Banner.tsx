@@ -15,8 +15,8 @@ import { go, isViewing, rememberWorkspace, useCurrent, useIsAdmin } from "./sess
 /** At or over this share of the AI credits used, a notice says so. */
 const NEAR = 0.8;
 const WEEK_MS = 7 * 24 * 3600 * 1000;
-/** Banners shown at once, at most: the most serious first. */
-const AT_ONCE = 2;
+/** Most urgent first: staff viewing, then errors, then what needs attention, then the rest. */
+const RANK: Record<Tone, number> = { dark: 0, error: 1, "attention-line": 2, attention: 2, stopped: 2, "plain-line": 3, plain: 3 };
 const DISMISSED = "outbound.announcement.dismissed";
 
 type Tone = "dark" | "attention" | "attention-line" | "error" | "plain" | "plain-line" | "stopped";
@@ -59,7 +59,7 @@ function readDismissed(): string | null {
 }
 
 /**
- * What stands between the person and their work, at most two at once, the most serious first:
+ * What stands between the person and their work, every one that applies, stacked, the most urgent first:
  * staff viewing, read-only, engine stopped, worker stuck, access ending, credits, country rules off,
  * an announcement, setup unfinished. Each says what it means and offers at most one action.
  */
@@ -238,7 +238,7 @@ export function Banner({ gated = false }: { gated?: boolean }) {
       ),
     });
 
-  const shown = items.slice(0, AT_ONCE);
+  const shown = items.map((item, i) => ({ item, i })).sort((a, b) => RANK[a.item.tone] - RANK[b.item.tone] || a.i - b.i).map(({ item }) => item);
   if (!shown.length) return null;
   return (
     <div className="mb-6 space-y-3">

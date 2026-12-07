@@ -53,6 +53,7 @@ export function Switcher({ open, onOpen, compact }: MenuProps & { compact?: bool
                   >
                     <span className="min-w-0 truncate text-body text-ink">{w.name}</span>
                     <ModeTag mode={modeOfWorkspace(w)} />
+                    <span className="shrink-0 text-label text-muted">{w.role ?? "view only"}</span>
                     <span className="ml-auto flex w-5 shrink-0 justify-end">{current && <Check className="size-4 text-ink" aria-label="Open now" />}</span>
                   </button>
                 </li>

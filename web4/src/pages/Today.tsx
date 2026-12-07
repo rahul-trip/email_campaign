@@ -6,8 +6,11 @@ import { count } from "../mode/dictionary";
 import { useMode } from "../mode/ModeContext";
 import { Stepper } from "../ui/Stepper";
 import { Block, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
+import { Notice } from "../ui/Notice";
+import { isViewing, useCurrent } from "../app/session";
 import { Activity } from "./today/Activity";
 import { CampaignCard } from "./today/CampaignCard";
+import { ChatAppsNudge } from "./today/ChatApps";
 import { FirstDay, firstDaySubtitle, isFirstDay } from "./today/FirstDay";
 import { isLive, useRuns } from "./finding/runs-ui";
 import { LinkedInReady } from "./today/LinkedInReady";
@@ -16,6 +19,7 @@ import { NumberCard, NumberStrip } from "./today/Numbers";
 import { Panel } from "./today/parts";
 import { PlansDue } from "./today/PlansDue";
 import { TopCard } from "./today/TopCard";
+import { inSentence } from "./finding/common";
 
 /**
  * Today opens on what needs a person (the best few drafts to approve), never an empty search bar.
@@ -56,6 +60,7 @@ export function Today() {
         <Activity />
         {job && <PlansDue />}
         <LinkedInReady />
+        <ChatAppsNudge />
       </div>
       <div className="min-w-0 space-y-4">
         {!job && <PlansDue />}
@@ -80,6 +85,8 @@ export function Today() {
       <PageHeader title="Today" subtitle={subtitle} />
 
       {!job && <NumberStrip />}
+      {job && <MailboxLine />}
+      <SearchWaiting />
 
       <section
         aria-label={`${words.messages} ready to approve`}
@@ -125,12 +132,97 @@ function Pipeline() {
   return (
     <Panel id="pipeline" title="Where each one is now">
       {status.data ? (
-        <Stepper byStatus={status.data.by_status} attention="review" />
+        <>
+          <Stepper byStatus={status.data.by_status} attention="review" />
+          <Buckets buckets={status.data.buckets} />
+        </>
       ) : status.isError ? (
         <ErrorState onRetry={() => void status.refetch()} />
       ) : (
         <Block className="h-48" />
       )}
     </Panel>
+  );
+}
+
+/** How many were looked at, and where they went: each number opens that part of the list. */
+function Buckets({ buckets }: { buckets?: Record<string, number> }) {
+  const { words } = useMode();
+  if (!buckets) return null;
+  const total = Object.values(buckets).reduce((n, v) => n + v, 0);
+  if (!total) return null;
+  const links: [string, string, number][] = [
+    ["Reached you", "done", buckets.done ?? 0],
+    ["Being worked on", "working", buckets.working ?? 0],
+    [`Failed ${words.records.toLowerCase()}`, "held", buckets.decision ?? 0],
+    ["Screened out", "stopped", buckets.screened_out ?? 0],
+  ];
+  return (
+    <div className="mt-4 border-t border-line pt-3 text-small text-ink-2">
+      <p>{total} looked at. Most are meant to drop out: screening keeps your list sharp.</p>
+      <ul className="mt-2 grid grid-cols-2 gap-2">
+        {links.map(([label, tab, n]) => (
+          <li key={tab}>
+            <Link to="/leads" search={{ tab } as never} className="flex min-h-11 items-center justify-between gap-2 rounded-control bg-surface-2 px-3 hover:bg-surface-3">
+              <span className="min-w-0 truncate">{label}</span>
+              <span className="tnum font-semibold text-ink">{n}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * One line when automatic searching is held back (as GET /api/runs/auto-discovery reports it);
+ * nothing when it runs normally, is between searches, or was switched off on purpose.
+ */
+function SearchWaiting() {
+  const { words } = useMode();
+  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 60_000 });
+  const d = auto.data;
+  if (!d?.reason) return null;
+  const why: Partial<Record<NonNullable<typeof d.reason>, string>> = {
+    engine_stopped: "Automatic searching is waiting: the engine is stopped.",
+    no_campaign: `Automatic searching is waiting for an active ${inSentence(words.criteria)}.`,
+    no_credits: "Automatic searching is paused: no credits are left this month.",
+    review_full: `Automatic searching is paused: ${d.waiting_for_review} ${words.messages.toLowerCase()} wait for you. It resumes below ${d.review_limit}.`,
+    backlog: `Automatic searching is waiting while the ${words.records.toLowerCase()} already found are worked on.`,
+  };
+  const text = why[d.reason];
+  if (!text) return null;
+  return (
+    <p className="mb-6 text-small text-ink-2">
+      {text}{" "}
+      <Link to="/runs" className="font-semibold text-primary hover:underline">
+        See {words.searches.toLowerCase()}
+      </Link>
+    </p>
+  );
+}
+
+/** Job Search: approved notes wait in the app until a mailbox is connected (or connected again). */
+function MailboxLine() {
+  const readOnly = isViewing(useCurrent().workspace);
+  const boxes = useQuery({ queryKey: ["mailboxes"], queryFn: () => ok(client.GET("/api/mailboxes")) });
+  if (!boxes.data) return null;
+  const none = boxes.data.length === 0;
+  const broken = !none && boxes.data.every((b) => b.status === "needs_reconnect" || b.status === "error");
+  if (!none && !broken) return null;
+  return (
+    <div className="mb-6">
+      <Notice
+        tone="warn"
+        title={none ? "No mailbox yet: approved notes wait until you connect one." : "Your mailbox needs connecting again: approved notes wait until it is."}
+        action={
+          readOnly ? undefined : (
+            <Link to="/settings" search={{ tab: "mailboxes" } as never} className={buttonClass("secondary", "sm")}>
+              {none ? "Connect a mailbox" : "Open mailboxes"}
+            </Link>
+          )
+        }
+      />
+    </div>
   );
 }

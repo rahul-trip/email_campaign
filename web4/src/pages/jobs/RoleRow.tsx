@@ -2,7 +2,9 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, CircleCheck, RefreshCw } from "lucide-react";
 import type { components } from "../../api/schema";
 import { shortDay } from "../../lib/format";
+import { StatusBadge } from "../../ui/badges";
 import { buttonClass } from "../../ui/core";
+import { LeadIcon } from "../../ui/LeadIcon";
 
 export type Role = components["schemas"]["OpenRoleItemOut"];
 
@@ -26,19 +28,23 @@ export function RoleRow({ role, draft }: { role: Role; draft: string | undefined
   const facts = [role.place, REMOTE[role.remote], posted(role.published), SOURCE[role.source]].filter(Boolean).join(" · ");
   return (
     <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-6">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <span className="text-title font-semibold text-ink">{role.title}</span>
-          {role.company_id ? (
-            <Link to="/leads/$companyId" params={{ companyId: role.company_id }} className="text-body text-ink-2 hover:text-ink hover:underline">
-              {role.company_name}
-            </Link>
-          ) : (
-            <span className="text-body text-ink-2">{role.company_name}</span>
-          )}
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <LeadIcon domain={role.domain} name={role.company_name} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <span className="text-title font-semibold text-ink">{role.title}</span>
+            <Closeness value={role.closeness} />
+            {role.company_id ? (
+              <Link to="/leads/$companyId" params={{ companyId: role.company_id }} className="text-body text-ink-2 hover:text-ink hover:underline">
+                {role.company_name}
+              </Link>
+            ) : (
+              <span className="text-body text-ink-2">{role.company_name}</span>
+            )}
+          </div>
+          {facts && <div className="mt-1 text-small text-ink-2">{facts}</div>}
+          {role.why && <div className="mt-1 text-small text-muted">{role.why}</div>}
         </div>
-        {facts && <div className="mt-1 text-small text-ink-2">{facts}</div>}
-        {role.why && <div className="mt-1 text-small text-muted">{role.why}</div>}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
         <Contact contact={role.contact} draft={draft} />
@@ -51,6 +57,12 @@ export function RoleRow({ role, draft }: { role: Role; draft: string | undefined
       </div>
     </li>
   );
+}
+
+/** How close the role is to the person's target: a close match is good news, a related one is worth a look. */
+function Closeness({ value }: { value: Role["closeness"] }) {
+  if (value === "close") return <StatusBadge kind="pass" label="Close match" className="self-center" />;
+  return <span className="inline-flex min-h-6 items-center self-center rounded-full bg-primary-soft px-2.5 text-label font-semibold whitespace-nowrap text-primary-on-soft">Related</span>;
 }
 
 function Contact({ contact, draft }: { contact: Role["contact"]; draft: string | undefined }) {

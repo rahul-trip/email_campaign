@@ -8,6 +8,7 @@ import { useMode } from "../../mode/ModeContext";
 import { StatusBadge } from "../../ui/badges";
 import { Button } from "../../ui/core";
 import { Field, Textarea } from "../../ui/form";
+import { LeadIcon } from "../../ui/LeadIcon";
 import { Notice } from "../../ui/Notice";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
 import { NOTE_LIMIT, safeLink, type Row } from "./data";
@@ -113,22 +114,25 @@ export function PersonDraft({ row, readOnly, onChanged, onRestored, children }: 
   return (
     <article className="card min-w-0 space-y-4 p-5 sm:p-7" aria-label={`Message to ${name}`}>
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-line pb-5">
-        <div className="min-w-0">
-          <h2 className="text-title font-semibold text-ink [overflow-wrap:anywhere]">{name}</h2>
-          <p className="text-small text-ink-2 [overflow-wrap:anywhere]">
-            {row.title && <>{row.title} · </>}
-            <Link to="/leads/$companyId" params={{ companyId: draft.company_id }} className="inline-block min-h-6 underline-offset-4 hover:underline" title={`Open the ${words.record.toLowerCase()}`}>
-              {company}
-            </Link>
-          </p>
-          {(isSent || skipped || draft.issues.length > 0 || draft.edited) && (
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              {isSent && <StatusBadge kind="pass" label={`Sent${draft.sent_at ? ` ${ago(draft.sent_at)}` : ""}`} />}
-              {skipped && <StatusBadge kind="unknown" label="Skipped" />}
-              {!isSent && !skipped && draft.issues.length > 0 && <StatusBadge kind="check" label="Check wording" />}
-              {draft.edited && !isSent && <span className="text-label text-muted">Edited by you</span>}
-            </div>
-          )}
+        <div className="flex min-w-0 items-start gap-3">
+          <LeadIcon domain={row.domain} name={company} size="lg" />
+          <div className="min-w-0">
+            <h2 className="text-title font-semibold text-ink [overflow-wrap:anywhere]">{name}</h2>
+            <p className="text-small text-ink-2 [overflow-wrap:anywhere]">
+              {row.title && <>{row.title} · </>}
+              <Link to="/leads/$companyId" params={{ companyId: draft.company_id }} className="inline-block min-h-6 underline-offset-4 hover:underline" title={`Open the ${words.record.toLowerCase()}`}>
+                {company}
+              </Link>
+            </p>
+            {(isSent || skipped || draft.issues.length > 0 || draft.edited) && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {isSent && <StatusBadge kind="pass" label={`Sent${draft.sent_at ? ` ${ago(draft.sent_at)}` : ""}`} />}
+                {skipped && <StatusBadge kind="unknown" label="Skipped" />}
+                {!isSent && !skipped && draft.issues.length > 0 && <StatusBadge kind="check" label="Check wording" />}
+                {draft.edited && !isSent && <span className="text-label text-muted">Edited by you</span>}
+              </div>
+            )}
+          </div>
         </div>
         {profile ? (
           <a href={profile} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center gap-1.5 text-small font-semibold text-primary-on-soft underline-offset-4 hover:underline">

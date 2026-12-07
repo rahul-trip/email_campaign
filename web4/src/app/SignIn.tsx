@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { AlertCircle, Briefcase, Building2 } from "lucide-react";
+import { AlertCircle, Briefcase, Building2, Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiProblem, client, ok } from "../api/client";
 import { DICTIONARY, type Mode } from "../mode/dictionary";
@@ -25,6 +25,7 @@ export function SignIn() {
   const mode: Mode | null = intent === "job" || intent === "customer" ? intent : null;
   const [email, setEmail] = useState(params.get("email") ?? "");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -114,6 +115,7 @@ export function SignIn() {
           <input
             ref={emailRef}
             type="email"
+            autoFocus={!params.get("email")}
             autoComplete="username"
             placeholder="name@company.com"
             value={email}
@@ -129,15 +131,35 @@ export function SignIn() {
             </span>
           )}
         </label>
-        <label className="block">
+        {/* The label names the field only; the reset link sits beside it, so the field's name is "Password". */}
+        <div className="block">
           <span className="mb-1 flex items-baseline justify-between gap-2 text-small font-semibold text-ink-2">
-            Password
+            <label htmlFor="sign-in-password">Password</label>
             <a href={`/forgot-password${email.includes("@") ? `?email=${encodeURIComponent(email.trim())}` : ""}`} className="font-normal text-muted underline underline-offset-2 hover:text-ink">
               Forgot password?
             </a>
           </span>
-          <input ref={passwordRef} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={refused !== null} className={inputClass} />
-        </label>
+          <span className="relative block">
+            <input
+              id="sign-in-password"
+              ref={passwordRef}
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={refused !== null}
+              className={`${inputClass} pr-11`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-lg text-muted hover:text-ink"
+            >
+              {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+            </button>
+          </span>
+        </div>
         {refused && (
           <p role="alert" className="flex items-start gap-1.5 text-small text-error">
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -164,7 +186,12 @@ export function SignIn() {
             </a>
           </p>
         )}
-        <p className="text-small text-muted">Accounts are by invitation. If you have one, open its link; it brings you straight back here.</p>
+        <p className="text-small text-muted">
+          Accounts are by invitation. If you have one, open its link; it brings you straight back here. No account?{" "}
+          <a href="https://thehumanfriend.com/#contact" className="font-semibold text-ink underline underline-offset-2">
+            Ask for an invitation
+          </a>
+        </p>
       </form>
     </main>
   );

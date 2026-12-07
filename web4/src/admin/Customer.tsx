@@ -28,7 +28,7 @@ const STEP = { discovery: "Finding companies", research: "Research", contacts: "
 const stepName = (step: string) => STEP[step] ?? step.replaceAll("_", " ");
 
 /** The access state in words: suspended, ended, until a date. */
-function AccessPill({ row }: { row: Pick<Row, "access" | "access_until" | "status" | "engine_stop"> }) {
+export function AccessPill({ row }: { row: Pick<Row, "access" | "access_until" | "status" | "engine_stop"> }) {
   if (row.status === "suspended") return <Pill tone="error">Suspended</Pill>;
   if (row.status === "paused") return <Pill tone="attention">Runs paused</Pill>;
   if (row.status === "pending_deletion") return <Pill tone="error">Waiting to be deleted</Pill>;
@@ -107,6 +107,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
             <KindBadge kind={row.kind} />
             <Pill tone="muted">{row.plan_name}</Pill>
             <AccessPill row={row} />
+            {row.country_rules && <Pill tone="muted">Country rules {row.country_rules}</Pill>}
             {row.engine_stop && <Pill tone="attention">{row.engine_stop === "platform" ? "Automatic work stopped by staff" : "Automatic work stopped by the customer"}</Pill>}
             <span>
               {row.members} {row.members === 1 ? "member" : "members"} · {row.mailboxes} {row.mailboxes === 1 ? "mailbox" : "mailboxes"}
@@ -519,7 +520,15 @@ const FEATURES: [string, string, string][] = [
   ["auto_send", "Automatic sending", "Later sending without a person pressing Send (not built yet)."],
 ];
 
-type Dialogs = "plan" | "review" | "country" | "takedown" | "suspend" | "restore" | "engine" | "delete" | null;
+type Dialogs = "plan" | "review" | "country" | "takedown" | "suspend" | "pause" | "restore" | "stop-engine" | "start-engine" | "delete" | null;
+
+/** Whether the worker does this customer's work by itself, and who stopped it. */
+function engineWords(row: Pick<Row, "status" | "access" | "engine_stop">): string {
+  const stop = row.engine_stop === "platform" ? "Stopped by staff" : row.engine_stop ? "Stopped by the customer" : null;
+  if (row.status !== "active") return stop ? `Off: account not active. ${stop}.` : "Off: account not active";
+  if (row.access === "read_only") return stop ? `Off: access ended. ${stop}.` : "Off: access ended";
+  return stop ?? "Running";
+}
 
 function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
   const row = d.row;
@@ -543,12 +552,19 @@ function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
     onChange();
   };
   const suspended = row.status === "suspended" || row.status === "paused";
+  const overrides = d.overrides.filter((o) => o.key !== "monthly_credits").sort((a, b) => b.created_at.localeCompare(a.created_at));
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Section title="Account" subtitle="One place to suspend or restore this customer.">
+      <Section title="Account" subtitle="One place to stop, pause, suspend or restore this customer.">
         <div className="flex flex-wrap items-center gap-2">
           <AccessPill row={row} />
         </div>
+        {!gone && (
+          <p className="mt-3 text-body">
+            <span className="text-muted">Automatic work: </span>
+            <strong className="font-medium">{engineWords(row)}</strong>
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="secondary" disabled={gone} onClick={() => setOpen("plan")}>Change plan</Button>
           {suspended ? (
@@ -556,7 +572,9 @@ function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
           ) : (
             <Button variant="danger" disabled={gone} onClick={() => setOpen("suspend")}>Suspend</Button>
           )}
-          {row.engine_stop && !gone && <Button variant="secondary" onClick={() => setOpen("engine")}>Start automatic work</Button>}
+          {row.engine_stop && !gone && <Button variant="secondary" onClick={() => setOpen("start-engine")}>Start automatic work</Button>}
+          {!row.engine_stop && row.status === "active" && <Button variant="secondary" onClick={() => setOpen("stop-engine")}>Stop automatic work</Button>}
+          {row.status === "active" && <Button variant="secondary" onClick={() => setOpen("pause")}>Pause all runs</Button>}
           <Button variant="secondary" disabled={gone} onClick={() => setOpen("review")}>Review hold limit</Button>
           <Button variant="secondary" disabled={gone} onClick={() => setOpen("country")}>Country rules</Button>
           {row.kind === "job_seeker" && <Button variant="danger" disabled={gone} onClick={() => setOpen("takedown")}>Take down a public page</Button>}
@@ -587,14 +605,15 @@ function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
             ))}
           </tbody>
         </Table>
+        <OverrideHistory d={d} overrides={overrides} onChange={onChange} />
       </Section>
       {edit && <OverrideDialog d={d} keyName={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); onChange(); }} />}
       {open === "plan" && <PlanDialog d={d} onClose={close} onDone={done} />}
       {open === "review" && <ReviewLimitDialog d={d} onClose={close} onDone={done} />}
       {open === "country" && <CountryRulesDialog d={d} onClose={close} onDone={done} />}
       {open === "takedown" && <TakeDown d={d} onClose={close} />}
-      <StatusConfirm d={d} to={open === "restore" ? "active" : open === "suspend" ? "suspended" : null} onClose={close} onDone={done} />
-      <EngineConfirm d={d} open={open === "engine"} onClose={close} onDone={done} />
+      <StatusConfirm d={d} to={open === "restore" ? "active" : open === "suspend" ? "suspended" : open === "pause" ? "paused" : null} onClose={close} onDone={done} />
+      {(open === "stop-engine" || open === "start-engine") && <EngineConfirm d={d} running={open === "start-engine"} onClose={close} onDone={done} />}
       {open === "delete" && <DeleteConfirm d={d} onClose={close} onDone={done} />}
     </div>
   );
@@ -752,41 +771,128 @@ function TakeDown({ d, onClose }: { d: Detail; onClose: () => void }) {
   );
 }
 
-function StatusConfirm({ d, to, onClose, onDone }: { d: Detail; to: "active" | "suspended" | null; onClose: () => void; onDone: () => void }) {
+const STATUS_WORDS = {
+  active: {
+    title: "Restore",
+    confirm: "Restore",
+    effect: "People can work normally and runs go again. A stop of automatic work stays until it is started.",
+    pages: "Their published pages are online again, at the same links.",
+  },
+  paused: {
+    title: "Pause all runs for",
+    confirm: "Pause all runs",
+    effect: "Nothing runs for them: no research or writing, not even a run they start, and their mailboxes are not checked for replies, opt-outs or bounces. They can still sign in. To stop only the automatic work, use Stop automatic work.",
+    pages: "Their public pages go offline too, until you restore the customer.",
+  },
+  suspended: {
+    title: "Suspend",
+    confirm: "Suspend",
+    effect: "Nobody in it can use the workspace and everyone is signed out now. Nothing runs and nothing is deleted.",
+    pages: "Their public pages go offline now and come back on restore, so take down a bad page first.",
+  },
+};
+
+function StatusConfirm({ d, to, onClose, onDone }: { d: Detail; to: "active" | "paused" | "suspended" | null; onClose: () => void; onDone: () => void }) {
   const [note, setNote] = useState("");
   const change = useMutation({
-    mutationFn: (status: "active" | "suspended") => ok(client.PATCH("/api/admin/customers/{workspace_id}/status", { params: { path: { workspace_id: d.row.id } }, body: { status, note } })),
+    mutationFn: (status: "active" | "paused" | "suspended") => ok(client.PATCH("/api/admin/customers/{workspace_id}/status", { params: { path: { workspace_id: d.row.id } }, body: { status, note } })),
     onSuccess: onDone,
   });
-  const suspending = to === "suspended";
+  const words = STATUS_WORDS[to ?? "active"];
   return (
     <ConfirmDialog
       open={to !== null}
-      title={suspending ? `Suspend ${d.row.name}?` : `Restore ${d.row.name}?`}
-      confirmLabel={suspending ? "Suspend" : "Restore"}
-      danger={suspending}
+      title={`${words.title} ${d.row.name}?`}
+      confirmLabel={words.confirm}
+      danger={to === "suspended"}
       busy={change.isPending}
       onCancel={onClose}
       onConfirm={() => to && change.mutate(to)}
     >
-      {suspending ? "Nobody in it can use the workspace and everyone is signed out now. Nothing runs and nothing is deleted. " : "The engine runs again and people can work normally. "}
-      {d.row.kind === "job_seeker" && (suspending ? "Their public pages go offline now and come back on restore, so take down a bad page first." : "Their published pages are online again, at the same links.")}
+      {words.effect}
+      {d.row.kind === "job_seeker" && ` ${words.pages}`}
       <div className="mt-3"><NoteField value={note} onChange={setNote} /></div>
       <Problem error={change.error} className="mt-2" />
     </ConfirmDialog>
   );
 }
 
-function EngineConfirm({ d, open, onClose, onDone }: { d: Detail; open: boolean; onClose: () => void; onDone: () => void }) {
+/** Stop or start a customer's automatic work (``AdminService.set_engine``). A staff stop is lifted only by staff. */
+function EngineConfirm({ d, running, onClose, onDone }: { d: Detail; running: boolean; onClose: () => void; onDone: () => void }) {
+  const [note, setNote] = useState("");
   const change = useMutation({
-    mutationFn: () => ok(client.POST("/api/admin/customers/{workspace_id}/engine", { params: { path: { workspace_id: d.row.id } }, body: { running: true, note: "" } })),
+    mutationFn: () => ok(client.POST("/api/admin/customers/{workspace_id}/engine", { params: { path: { workspace_id: d.row.id } }, body: { running, note } })),
     onSuccess: onDone,
   });
   return (
-    <ConfirmDialog open={open} title={`Start automatic work for ${d.row.name}?`} confirmLabel="Start the engine" busy={change.isPending} onCancel={onClose} onConfirm={() => change.mutate()}>
-      Research, writing, retries and discovery run by themselves again for this customer.
+    <ConfirmDialog
+      open
+      title={`${running ? "Start" : "Stop"} automatic work for ${d.row.name}?`}
+      confirmLabel={running ? "Start automatic work" : "Stop automatic work"}
+      danger={!running}
+      busy={change.isPending}
+      onCancel={onClose}
+      onConfirm={() => change.mutate()}
+    >
+      {running ? (
+        <>Research, writing, retries and automatic search run by themselves again.{d.row.engine_stop === "workspace" && " Their own admins stopped it, so check with them first."}</>
+      ) : (
+        <>
+          <span className="block"><strong className="font-semibold">Stops:</strong> research, writing, retries, automatic search and automatic approval.</span>
+          <span className="mt-1 block"><strong className="font-semibold">Still runs:</strong> runs they start by hand, Sent sync, opt-outs, bounces and mailbox checks.</span>
+          <span className="mt-1 block">Only staff can start it again.</span>
+        </>
+      )}
+      <div className="mt-3"><NoteField value={note} onChange={setNote} /></div>
       <Problem error={change.error} className="mt-2" />
     </ConfirmDialog>
+  );
+}
+
+const overrideName = (key: string) =>
+  key.startsWith("feature.") ? (FEATURES.find(([f]) => `feature.${f}` === key)?.[1] ?? key.slice(8).replaceAll("_", " ")) : (OVERRIDE_LABELS[key] ?? key.replaceAll("_", " "));
+const overrideValue = (value: number | boolean | null) => (value === null ? "No limit" : typeof value === "boolean" ? (value ? "On" : "Off") : String(value));
+
+/** Every change made for this customer apart from monthly credits (those are on the AI credits card), with Undo. */
+function OverrideHistory({ d, overrides, onChange }: { d: Detail; overrides: Detail["overrides"]; onChange: () => void }) {
+  const [undoing, setUndoing] = useState<{ id: string; label: string } | null>(null);
+  const undo = useMutation({
+    mutationFn: (id: string) => ok(client.DELETE("/api/admin/customers/{workspace_id}/overrides/{override_id}", { params: { path: { workspace_id: d.row.id, override_id: id } } })),
+    onSuccess: () => {
+      setUndoing(null);
+      onChange();
+    },
+  });
+  const live = overrides.filter((o) => !o.revoked_at).length;
+  return (
+    <>
+      <details className="mt-4">
+        <summary className="min-h-8 cursor-pointer text-small font-semibold text-ink-2">Changes for this customer ({live})</summary>
+        <ul className="mt-2 divide-y divide-line text-body">
+          {overrides.length === 0 && <li className="py-2 text-muted">None.</li>}
+          {overrides.map((o) => {
+            const label = `${overrideName(o.key)}: ${overrideValue(o.value)}`;
+            return (
+              <li key={o.id} className={`flex flex-wrap items-center justify-between gap-2 py-2 ${o.revoked_at ? "text-muted line-through" : ""}`}>
+                <span>
+                  <strong className="font-medium">{label}</strong> · <When iso={o.created_at} /> · {o.expires_at ? `until ${day(o.expires_at)}` : "no end"}
+                  {o.note && <> · “{o.note}”</>}
+                </span>
+                {!o.revoked_at && (
+                  <button type="button" onClick={() => setUndoing({ id: o.id, label })} className="min-h-6 rounded-md px-2 text-small font-semibold text-error hover:bg-error-soft">
+                    Undo
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+      <ConfirmDialog open={Boolean(undoing)} title="Undo this change?" confirmLabel="Undo" danger busy={undo.isPending} onCancel={() => setUndoing(null)} onConfirm={() => undoing && undo.mutate(undoing.id)}>
+        {undoing?.label}. Its record stays in the history.
+        <Problem error={undo.error} className="mt-2" />
+      </ConfirmDialog>
+    </>
   );
 }
 
