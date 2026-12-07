@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from outbound.api.deps import Services, require, services
+from outbound.api.deps import Services, record_activity, require, services
 from outbound.api.routers.proof import edit_of, page_out
 from outbound.api.schemas import (
     ApproveIn,
@@ -22,11 +23,16 @@ from outbound.api.schemas import (
     RevisionOut,
     SkipOut,
 )
+from outbound.db.types import utcnow
+from outbound.domain import activity as act
+from outbound.domain.enums import ActivityCategory, ProofPageState
 from outbound.domain.job_roles import best_role
 from outbound.domain.permissions import Permission as P
+from outbound.logging import get_logger
 from outbound.services.review import QueueItem
 
 router = APIRouter(prefix="/api/review", tags=["review"])
+log = get_logger(__name__)
 
 
 _PAGE_REASONS = {"no_https", "nothing_to_show", "not_supported", "failed_check"}
@@ -93,6 +99,7 @@ def show(message_id: str, svc: Annotated[Services, Depends(services)]) -> Review
 def approve(
     message_id: str, body: ApproveIn, svc: Annotated[Services, Depends(services)]
 ) -> MessageOut:
+    started = utcnow()
     message = svc.review.approve(
         message_id,
         edited_body=body.edited_body,
@@ -100,6 +107,13 @@ def approve(
         acknowledge_skips=body.acknowledge_skips,
         acknowledge_flag=body.acknowledge_flag,
     )
+    published = _published_since(svc, message.company_id, started)
+    record_activity(
+        svc, act.DRAFT_APPROVED, ActivityCategory.REVIEW,
+        edited=body.edited_body is not None, step=message.step, has_proof_page=published,
+    )  # fmt: skip
+    if published:
+        record_activity(svc, act.PROOF_PAGE_PUBLISHED, ActivityCategory.REVIEW)
     return MessageOut.model_validate(message)
 
 
@@ -128,6 +142,7 @@ def revise(
 ) -> RevisionOut:
     """Rewrite the email as the operator asks. Nothing is saved until they approve it."""
     revision = svc.review.revise(message_id, body.instructions, current=body.current_body)
+    record_activity(svc, act.DRAFT_REVISED, ActivityCategory.REVIEW)
     return RevisionOut(body=revision.body, lint_report=revision.report.to_json())
 
 
@@ -139,7 +154,9 @@ def revise(
 def reject(
     message_id: str, body: RejectIn, svc: Annotated[Services, Depends(services)]
 ) -> MessageOut:
-    return MessageOut.model_validate(svc.review.reject(message_id, body.reason))
+    message = svc.review.reject(message_id, body.reason)
+    record_activity(svc, act.DRAFT_REJECTED, ActivityCategory.REVIEW, step=message.step)
+    return MessageOut.model_validate(message)
 
 
 @router.put(
@@ -156,7 +173,23 @@ def edit_page(
     item, warnings = svc.review.edit_page(
         message_id, edit_of(body), restore=body.restore, expected_version=body.row_version
     )
+    record_activity(svc, act.PROOF_PAGE_EDITED, ActivityCategory.REVIEW, restore=body.restore)
     out = _item(item)
     if out.proof_page is not None:
         out.proof_page.warnings = [ProofWarningOut(field=w.field, text=w.text) for w in warnings]
     return out
+
+
+def _published_since(svc: Services, company_id: str, since: datetime) -> bool:
+    """Whether approving just published the lead's proof page (for the activity log only)."""
+    try:
+        page, _ = svc.review.proof_page(company_id)
+    except Exception:  # the approval is done; this read only feeds the activity log
+        log.warning("proof_page_check_failed", company_id=company_id, exc_info=True)
+        return False
+    return (
+        page is not None
+        and page.state is ProofPageState.PUBLISHED
+        and page.published_at is not None
+        and page.published_at >= since
+    )

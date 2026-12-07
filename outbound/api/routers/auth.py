@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -12,6 +12,7 @@ from outbound.api.deps import current_user, identity
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     AcceptIn,
+    AttributionIn,
     ChangePasswordIn,
     DeleteAccountIn,
     ForgotIn,
@@ -46,6 +47,7 @@ def _me(ids: IdentityService, user: CurrentUser) -> Me:
             email=user.user.email,
             name=user.user.name,
             platform_role=user.user.platform_role.value if user.user.platform_role else None,
+            marketing_opt_in=user.user.marketing_opt_in,
         ),
         workspaces=[
             MyWorkspace(
@@ -67,6 +69,10 @@ def _signed_in(request: Request, response: Response, ids: IdentityService, signe
     return _me(ids, signed.current)
 
 
+def _touch(attribution: AttributionIn | None) -> dict[str, Any] | None:
+    return attribution.model_dump(exclude_none=True) if attribution else None
+
+
 def _refuse(error: IdentityError) -> ApiError:
     return ApiError(error.status, error.code, error.detail)
 
@@ -80,8 +86,9 @@ def login(body: LoginIn, request: Request, response: Response, ids: Ids) -> Me:
         raise ApiError(429, "too_many_attempts", "Too many failed sign-ins. Wait a minute.")
     try:
         signed = ids.login(
-            body.email, body.password, ip=client, user_agent=request.headers.get("user-agent")
-        )
+            body.email, body.password, ip=client, user_agent=request.headers.get("user-agent"),
+            attribution=_touch(body.attribution),
+        )  # fmt: skip
     except IdentityError as error:
         if error.code == "bad_credentials":
             throttle.failed(client)
@@ -130,8 +137,9 @@ def use_sign_in_link(body: SignInLinkUseIn, request: Request, response: Response
     bind(client_ip=_client(request))
     try:
         signed = ids.sign_in_with_link(
-            body.token, ip=_client(request), user_agent=request.headers.get("user-agent")
-        )
+            body.token, ip=_client(request), user_agent=request.headers.get("user-agent"),
+            attribution=_touch(body.attribution),
+        )  # fmt: skip
     except IdentityError as error:
         raise _refuse(error) from None
     return _signed_in(request, response, ids, signed)
@@ -192,6 +200,8 @@ def accept(token: str, body: AcceptIn, request: Request, response: Response, ids
             current=current,
             ip=_client(request),
             user_agent=request.headers.get("user-agent"),
+            marketing_opt_in=body.marketing_opt_in,
+            attribution=_touch(body.attribution),
         )
     except IdentityError as error:
         raise _refuse(error) from None

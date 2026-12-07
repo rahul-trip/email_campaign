@@ -7,11 +7,12 @@ Nothing else in the code reads these tables.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from types import TracebackType
 from typing import Any, Self
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from outbound.db.errors import NotFound
@@ -25,12 +26,14 @@ from outbound.db.models import (
     OAuthClientRow,
     OAuthGrantRow,
     SessionRow,
+    UserActivityRow,
     UserRow,
     WorkspaceRow,
 )
 from outbound.db.repositories.base import snapshot
 from outbound.db.session import bind_workspace
 from outbound.db.types import utcnow
+from outbound.domain.activity import sanitize_attribution, sanitize_properties
 from outbound.domain.entities import (
     ApiToken,
     AuthToken,
@@ -41,8 +44,11 @@ from outbound.domain.entities import (
     OAuthClient,
     OAuthGrant,
     User,
+    UserActivity,
 )
 from outbound.domain.enums import (
+    ActivityCategory,
+    ActivityChannel,
     ApiTokenKind,
     AuthTokenPurpose,
     JoinRequestStatus,
@@ -50,6 +56,7 @@ from outbound.domain.enums import (
     NotificationKind,
     PlatformRole,
     UserStatus,
+    WorkspaceKind,
     WorkspaceStatus,
 )
 
@@ -112,6 +119,26 @@ class UserRepository:
     def set_platform_role(self, user_id: str, role: PlatformRole | None) -> None:
         self._row(user_id).platform_role = role
         self._session.flush()
+
+    # Update marketing opt-in preference and timestamp.
+    def set_marketing_opt_in(self, user_id: str, opt_in: bool) -> User:
+        row = self._row(user_id)
+        row.marketing_opt_in = bool(opt_in)
+        row.marketing_updated_at = utcnow()
+        self._session.flush()
+        return snapshot(row, User)
+
+    # Record first-touch attribution only if not already set on the user.
+    def set_attribution_if_empty(self, user_id: str, attribution: Mapping[str, Any]) -> bool:
+        row = self._row(user_id)
+        if row.attribution:
+            return False
+        clean = sanitize_attribution(attribution)
+        if not clean:
+            return False
+        row.attribution = clean
+        self._session.flush()
+        return True
 
     def delete(self, user_id: str) -> None:
         """Remove the account. Memberships, sessions, notifications and join requests go with
@@ -910,6 +937,267 @@ class NotificationRepository:
         self._session.flush()
 
 
+# Cross-workspace user activity feed repository (no RLS; explicit predicates).
+class UserActivityRepository:
+    """Append, query, anonymize and prune rows in ``user_activity``."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def record(
+        self,
+        category: ActivityCategory,
+        event: str,
+        *,
+        user_id: str | None = None,
+        workspace_id: str | None = None,
+        workspace_kind: WorkspaceKind | None = None,
+        actor_role: str | None = None,
+        channel: ActivityChannel = ActivityChannel.WEB,
+        properties: Mapping[str, Any] | None = None,
+        occurred_at: datetime | None = None,
+    ) -> UserActivity:
+        """Append one activity row with sanitized properties."""
+        row = UserActivityRow(
+            occurred_at=occurred_at or utcnow(),
+            user_id=user_id,
+            workspace_id=workspace_id,
+            workspace_kind=WorkspaceKind(workspace_kind) if workspace_kind is not None else None,
+            actor_role=actor_role[:30] if actor_role else None,
+            category=ActivityCategory(category),
+            event=str(event)[:80],
+            channel=ActivityChannel(channel),
+            properties=sanitize_properties(properties),
+        )
+        self._session.add(row)
+        self._session.flush()
+        return snapshot(row, UserActivity)
+
+    def recent(
+        self,
+        workspace_id: str | None = None,
+        user_id: str | None = None,
+        kind: WorkspaceKind | None = None,
+        category: ActivityCategory | None = None,
+        event: str | None = None,
+        channel: ActivityChannel | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        exclude_staff: bool = False,
+        limit: int = 200,
+    ) -> list[dict[str, Any]]:
+        """Newest first; joins user and workspace metadata when present."""
+        stmt = (
+            select(
+                UserActivityRow,
+                UserRow.email,
+                UserRow.name,
+                UserRow.marketing_opt_in,
+                UserRow.platform_role,
+                UserRow.attribution,
+                WorkspaceRow.name,
+                WorkspaceRow.slug,
+            )
+            .outerjoin(UserRow, UserRow.id == UserActivityRow.user_id)
+            .outerjoin(WorkspaceRow, WorkspaceRow.id == UserActivityRow.workspace_id)
+            .order_by(UserActivityRow.occurred_at.desc(), UserActivityRow.id.desc())
+        )
+        if workspace_id is not None:
+            stmt = stmt.where(UserActivityRow.workspace_id == workspace_id)
+        if user_id is not None:
+            stmt = stmt.where(UserActivityRow.user_id == user_id)
+        if kind is not None:
+            stmt = stmt.where(UserActivityRow.workspace_kind == WorkspaceKind(kind))
+        if category is not None:
+            stmt = stmt.where(UserActivityRow.category == ActivityCategory(category))
+        if event is not None:
+            stmt = stmt.where(UserActivityRow.event == str(event))
+        if channel is not None:
+            stmt = stmt.where(UserActivityRow.channel == ActivityChannel(channel))
+        if since is not None:
+            stmt = stmt.where(UserActivityRow.occurred_at >= since)
+        if until is not None:
+            stmt = stmt.where(UserActivityRow.occurred_at < until)
+        if exclude_staff:
+            stmt = stmt.where(
+                UserRow.platform_role.is_(None),
+                or_(
+                    UserActivityRow.actor_role.is_(None),
+                    UserActivityRow.actor_role.not_in(("superadmin", "platform_admin", "staff")),
+                ),
+            )
+        rows = self._session.execute(stmt.limit(limit)).all()
+        return [
+            {
+                "id": activity.id,
+                "occurred_at": activity.occurred_at,
+                "user_id": activity.user_id,
+                "workspace_id": activity.workspace_id,
+                "workspace_kind": activity.workspace_kind,
+                "actor_role": activity.actor_role,
+                "category": activity.category,
+                "event": activity.event,
+                "channel": activity.channel,
+                "properties": activity.properties or {},
+                "user_email": user_email,
+                "user_name": user_name,
+                "marketing_opt_in": bool(marketing_opt_in),
+                "platform_role": platform_role,
+                "attribution": attribution,
+                "workspace_name": workspace_name,
+                "workspace_slug": workspace_slug,
+            }
+            for (
+                activity,
+                user_email,
+                user_name,
+                marketing_opt_in,
+                platform_role,
+                attribution,
+                workspace_name,
+                workspace_slug,
+            ) in rows
+        ]
+
+    def per_user(
+        self,
+        events: tuple[str, ...],
+        *,
+        since: datetime | None = None,
+        until: datetime | None = None,
+    ) -> dict[str, dict[str, Any]]:
+        """For each person: how many times each of ``events`` happened, when they were last
+        active, and when their first ``onboarding_completed`` was (in the time window)."""
+        columns = [
+            func.sum(case((UserActivityRow.event == name, 1), else_=0)).label(name)
+            for name in events
+        ]
+        stmt = select(
+            UserActivityRow.user_id,
+            func.max(UserActivityRow.occurred_at).label("last_active_at"),
+            func.min(
+                case(
+                    (UserActivityRow.event == "onboarding_completed", UserActivityRow.occurred_at),
+                    else_=None,
+                )
+            ).label("onboarding_completed_at"),
+            *columns,
+        ).where(UserActivityRow.user_id.is_not(None))
+        if since is not None:
+            stmt = stmt.where(UserActivityRow.occurred_at >= since)
+        if until is not None:
+            stmt = stmt.where(UserActivityRow.occurred_at < until)
+        out: dict[str, dict[str, Any]] = {}
+        for row in self._session.execute(stmt.group_by(UserActivityRow.user_id)).mappings():
+            item = dict(row)
+            user_id = item.pop("user_id")
+            out[user_id] = {k: (int(v or 0) if k in events else v) for k, v in item.items()}
+        return out
+
+    @staticmethod
+    def _people(stmt: Any, kind: WorkspaceKind | None, marketing_only: bool) -> Any:
+        """Only customer people (no staff), optionally one workspace kind or opted-in people."""
+        stmt = stmt.join(UserRow, UserRow.id == UserActivityRow.user_id).where(
+            UserRow.platform_role.is_(None),
+            or_(
+                UserActivityRow.actor_role.is_(None),
+                UserActivityRow.actor_role.not_in(("superadmin", "platform_admin", "staff")),
+            ),
+        )
+        if kind is not None:
+            stmt = stmt.where(UserActivityRow.workspace_kind == WorkspaceKind(kind))
+        if marketing_only:
+            stmt = stmt.where(UserRow.marketing_opt_in.is_(True))
+        return stmt
+
+    def reach(
+        self,
+        since: datetime,
+        until: datetime,
+        *,
+        kind: WorkspaceKind | None = None,
+        marketing_only: bool = False,
+    ) -> dict[str, dict[str, int]]:
+        """Per event in the window: rows, distinct people and distinct workspaces. The key
+        ``"*"`` holds the totals over every event (``people`` is the active people)."""
+        window = (UserActivityRow.occurred_at >= since, UserActivityRow.occurred_at < until)
+        cols = (
+            func.count(UserActivityRow.id).label("count"),
+            func.count(func.distinct(UserActivityRow.user_id)).label("people"),
+            func.count(func.distinct(UserActivityRow.workspace_id)).label("workspaces"),
+        )
+        by_event = self._people(select(UserActivityRow.event, *cols), kind, marketing_only)
+        out: dict[str, dict[str, int]] = {}
+        names = ("count", "people", "workspaces")
+        for event, *values in self._session.execute(
+            by_event.where(*window).group_by(UserActivityRow.event)
+        ).all():
+            out[str(event)] = {k: int(v or 0) for k, v in zip(names, values, strict=True)}
+        total = self._session.execute(
+            self._people(select(*cols), kind, marketing_only).where(*window)
+        ).one()  # fmt: skip
+        out["*"] = {k: int(v or 0) for k, v in zip(names, total, strict=True)}
+        return out
+
+    def daily_active(
+        self,
+        since: datetime,
+        until: datetime,
+        *,
+        kind: WorkspaceKind | None = None,
+        marketing_only: bool = False,
+    ) -> list[tuple[str, str | None, int]]:
+        """(day ``YYYY-MM-DD``, workspace kind, distinct people) for each day with activity.
+
+        Rows with no workspace kind (sign-ins, account events) are left out of the series;
+        those people still count in the active-people total.
+        """
+        day = func.date(UserActivityRow.occurred_at)
+        stmt = self._people(
+            select(
+                day.label("day"),
+                UserActivityRow.workspace_kind,
+                func.count(func.distinct(UserActivityRow.user_id)),
+            ),
+            kind,
+            marketing_only,
+        ).where(
+            UserActivityRow.occurred_at >= since,
+            UserActivityRow.occurred_at < until,
+            UserActivityRow.workspace_kind.is_not(None),
+        )
+        rows = self._session.execute(stmt.group_by(day, UserActivityRow.workspace_kind)).all()
+        return [
+            (str(d), str(k) if k is not None else None, int(n or 0)) for d, k, n in rows
+        ]  # fmt: skip
+
+    def has_event(self, workspace_id: str, event: str) -> bool:
+        """Whether ``workspace_id`` already recorded ``event``."""
+        stmt = (
+            select(UserActivityRow.id)
+            .where(
+                UserActivityRow.workspace_id == workspace_id,
+                UserActivityRow.event == str(event),
+            )
+            .limit(1)
+        )
+        return self._session.scalar(stmt) is not None
+
+    def anonymize_user(self, user_id: str) -> int:
+        """Detach ``user_id`` from activity rows when an account is deleted."""
+        result = self._session.execute(
+            update(UserActivityRow).where(UserActivityRow.user_id == user_id).values(user_id=None)
+        )
+        return int(getattr(result, "rowcount", 0) or 0)
+
+    def prune_before(self, cutoff: datetime) -> int:
+        """Delete activity rows strictly older than ``cutoff``; returns how many."""
+        result = self._session.execute(
+            delete(UserActivityRow).where(UserActivityRow.occurred_at < cutoff)
+        )
+        return int(getattr(result, "rowcount", 0) or 0)
+
+
 class IdentityUnitOfWork:
     session: Session
 
@@ -926,6 +1214,7 @@ class IdentityUnitOfWork:
         self.oauth_clients = OAuthClientRepository(self.session)
         self.oauth_grants = OAuthGrantRepository(self.session)
         self.audit = AuditRepository(self.session)
+        self.activity = UserActivityRepository(self.session)
         self.join_requests = JoinRequestRepository(self.session)
         self.notifications = NotificationRepository(self.session)
         return self
@@ -967,6 +1256,13 @@ class IdentityUnitOfWork:
         bind_workspace(self.session, workspace_id)
         return self.session.scalars(
             select(WorkspaceRow.status).where(WorkspaceRow.id == workspace_id)
+        ).one_or_none()
+
+    def workspace_kind(self, workspace_id: str) -> WorkspaceKind | None:
+        """The kind of one workspace, or None if there is none (for the activity log)."""
+        bind_workspace(self.session, workspace_id)
+        return self.session.scalars(
+            select(WorkspaceRow.kind).where(WorkspaceRow.id == workspace_id)
         ).one_or_none()
 
 

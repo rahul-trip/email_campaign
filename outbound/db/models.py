@@ -31,6 +31,8 @@ from sqlalchemy.sql.elements import conv
 from outbound.db.base import AppendOnly, Base, Identified, Mutable
 from outbound.db.types import Json, UtcDateTime, enum_type, utcnow
 from outbound.domain.enums import (
+    ActivityCategory,
+    ActivityChannel,
     ApiTokenKind,
     AuthTokenPurpose,
     CallOutcome,
@@ -753,6 +755,10 @@ class UserRow(Identified, Base):
     last_login_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     terms_version: Mapped[str | None] = mapped_column(String(40))
     terms_accepted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    # Marketing consent and first-touch attribution
+    marketing_opt_in: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    marketing_updated_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    attribution: Mapped[dict[str, str] | None] = mapped_column(Json)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
@@ -918,6 +924,33 @@ class AuditRow(Identified, Base):
     target_id: Mapped[str | None] = mapped_column(String(64))
     note: Mapped[str | None] = mapped_column(Text)
     data: Mapped[dict[str, Any]] = mapped_column(Json, default=dict)
+
+
+# Cross-workspace user activity feed (no RLS; anonymized on user delete).
+class UserActivityRow(Identified, Base):
+    """Product activity across workspaces for the admin activity feed and audience export."""
+
+    __tablename__ = "user_activity"
+    __table_args__ = (
+        Index("ix_user_activity_occurred", "occurred_at"),
+        Index("ix_user_activity_user_time", "user_id", "occurred_at"),
+        Index("ix_user_activity_workspace_time", "workspace_id", "occurred_at"),
+        Index("ix_user_activity_event_time", "event", "occurred_at"),
+    )
+
+    occurred_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    user_id: Mapped[str | None] = mapped_column(String(36))
+    workspace_id: Mapped[str | None] = mapped_column(String(36))
+    workspace_kind: Mapped[WorkspaceKind | None] = mapped_column(
+        enum_type(WorkspaceKind, "workspace_kind")
+    )
+    actor_role: Mapped[str | None] = mapped_column(String(30))
+    category: Mapped[ActivityCategory] = mapped_column(
+        enum_type(ActivityCategory, "activity_category")
+    )
+    event: Mapped[str] = mapped_column(String(80))
+    channel: Mapped[ActivityChannel] = mapped_column(enum_type(ActivityChannel, "activity_channel"))
+    properties: Mapped[dict[str, Any]] = mapped_column(Json, default=dict)
 
 
 # ----------------------------------------------------------------------- plans and usage (6d)

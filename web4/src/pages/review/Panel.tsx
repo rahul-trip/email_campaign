@@ -41,7 +41,7 @@ const off = (readOnly: boolean) => (readOnly ? { title: READ_ONLY, "aria-describ
 const OVER_THE_PAGE = 'dialog[open], [role="dialog"], [role="menu"], nav details[open]';
 
 /** Is the review screen what a key press is meant for? Nothing is open over it, and the focus is on it (or nowhere). */
-// [hydrogen] Shell's `<main id="main" tabIndex={-1}>` receives focus on clicks to non-focusable review elements and Skip-to-content.
+// Shell's `<main id="main" tabIndex={-1}>` receives focus on clicks to non-focusable review elements and Skip-to-content.
 function inReview(target: HTMLElement): boolean {
   if (document.querySelector(OVER_THE_PAGE)) return false;
   if (target === document.body || target === document.documentElement || target.id === "main") return true;

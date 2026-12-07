@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Query, Response
 
-from outbound.api.deps import Services, require, services
+from outbound.api.deps import Services, record_activity, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     CampaignDraftOut,
@@ -24,6 +24,8 @@ from outbound.api.schemas import (
     SuggestionOut,
     SuggestionsOut,
 )
+from outbound.domain import activity as act
+from outbound.domain.enums import ActivityCategory
 from outbound.domain.findings import FIELDS
 from outbound.domain.permissions import Permission as P
 from outbound.domain.suggestions import regions_for_location
@@ -34,6 +36,10 @@ router = APIRouter(prefix="/api/setup", tags=["setup"])
 @router.get("", response_model=SetupOut, dependencies=[Depends(require(P.SETTINGS_READ))])
 def setup(svc: Annotated[Services, Depends(services)]) -> SetupOut:
     report = svc.setup.report()
+    svc.activity.record_onboarding_if_complete(
+        done=report.done, workspace_id=svc.workspace_id, user_id=svc.user_id,
+        workspace_kind=svc.workspace_kind, actor_role=svc.actor_role, channel=svc.channel,
+    )  # fmt: skip
     return SetupOut(
         items=[SetupItemOut.model_validate(i, from_attributes=True) for i in report.items],
         done=report.done,
@@ -54,12 +60,17 @@ def profile_draft(
 ) -> ProfileDraftOut:
     """Read the company's own website and suggest profile fields. Saves nothing. In a
     job-seeker workspace it reads the sources the person gave, and the body may be empty."""
-    if svc.seeker.job_seeker():
+    seeker = svc.seeker.job_seeker()
+    if seeker:
         found = svc.drafts.seeker_profile()
     else:
         if body is None:  # a seller's request is unchanged: the body is required
             raise ApiError(422, "invalid_request", "A request body is required.")
         found = svc.drafts.profile(body.website)
+    record_activity(
+        svc, act.PROFILE_DRAFTED, ActivityCategory.ONBOARDING,
+        mode="seeker" if seeker else "seller", drafted=found.drafted,
+    )  # fmt: skip
     return ProfileDraftOut(
         drafted=found.drafted,
         reason=found.reason,

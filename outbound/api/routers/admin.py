@@ -18,6 +18,8 @@ from fastapi.responses import Response
 from outbound.api.deps import identity, require_platform
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
+    ActivityOut,
+    ActivitySummaryOut,
     AdminCreditsOut,
     AdminMailboxOut,
     AdminRoleIn,
@@ -92,6 +94,8 @@ from outbound.api.schemas import (
 from outbound.db.errors import NotFound
 from outbound.domain.entitlements import Grant, Plan
 from outbound.domain.enums import (
+    ActivityCategory,
+    ActivityChannel,
     MembershipRole,
     PlatformRole,
     UserStatus,
@@ -705,6 +709,89 @@ def audit_csv(
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="audit.csv"'},
     )
+
+
+# ------------------------------------------------------------------ user activity
+
+
+def _activity_filters(
+    workspace_id: str | None = None,
+    user_id: str | None = None,
+    kind: WorkspaceKind | None = None,
+    category: ActivityCategory | None = None,
+    event: str | None = Query(default=None, max_length=80),
+    channel: ActivityChannel | None = None,
+    q: str | None = Query(default=None, max_length=200),
+    since: datetime | None = None,
+    until: datetime | None = None,
+    include_staff: bool = False,
+) -> dict[str, Any]:
+    return {
+        "workspace_id": workspace_id, "user_id": user_id, "kind": kind, "category": category,
+        "event": event, "channel": channel, "q": q, "since": since, "until": until,
+        "exclude_staff": not include_staff,
+    }  # fmt: skip
+
+
+ActivityFilters = Annotated[dict[str, Any], Depends(_activity_filters)]
+
+
+def _csv(text: str, name: str) -> Response:
+    return Response(
+        text,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@router.get("/activity", response_model=list[ActivityOut])
+def activity(
+    _: Reader,
+    service: Admin,
+    filters: ActivityFilters,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+) -> list[ActivityOut]:
+    """What people did across every workspace, newest first (staff are left out unless asked)."""
+    return [ActivityOut.model_validate(r) for r in service.activity(limit=limit, **filters)]
+
+
+@router.get("/activity/summary", response_model=ActivitySummaryOut)
+def activity_summary(
+    _: Reader,
+    service: Admin,
+    since: datetime | None = None,
+    until: datetime | None = None,
+    kind: WorkspaceKind | None = None,
+    marketing_only: bool = False,
+) -> ActivitySummaryOut:
+    """Figures for the activity page: KPIs against the previous period, daily active people,
+    the onboarding funnel, lifecycle stages and where people came from. Staff are left out."""
+    return ActivitySummaryOut.model_validate(
+        service.activity_summary(since=since, until=until, kind=kind, marketing_only=marketing_only)
+    )
+
+
+@router.get("/activity.csv")
+def activity_csv(
+    _: Reader, service: Admin, filters: ActivityFilters, marketing_only: bool = False
+) -> Response:
+    return _csv(service.activity_csv(marketing_only=marketing_only, **filters), "activity.csv")
+
+
+@router.get("/activity/audience.csv")
+def audience_csv(
+    _: Reader,
+    service: Admin,
+    kind: WorkspaceKind | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+    marketing_only: bool = True,
+) -> Response:
+    """One row per person for a marketing list: by default only those who opted in."""
+    text = service.marketing_audience_csv(
+        kind=kind, since=since, until=until, marketing_only=marketing_only
+    )
+    return _csv(text, "audience.csv")
 
 
 # ------------------------------------------------------------------ vendors and keys

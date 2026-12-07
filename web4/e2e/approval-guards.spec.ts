@@ -156,7 +156,7 @@ for (const { name, open, panel } of [
     panel: (page: Page) => page.getByRole("dialog", { name: /shortcuts/i }),
   },
 ]) {
-  // [hydrogen] Restored after fixing inReview() for focus landing on <main id="main" tabIndex={-1}>.
+  // Restored after fixing inReview() for focus landing on <main id="main" tabIndex={-1}>.
   test(`A does nothing while ${name} is open`, async ({ page }) => {
     const approvals = await review(page, [standIn(template, 1)]);
     await expect(approveButton(page)).toBeEnabled();

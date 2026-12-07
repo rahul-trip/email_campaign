@@ -6,6 +6,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
 import { client, ok } from "../../api/client";
+import { readAttribution } from "../../app/attribution";
 import { forgetLinkTarget, linkTarget } from "../../app/signInLink";
 import { DICTIONARY } from "../../mode/dictionary";
 import { go, homeFor, inWorkspace, rememberWorkspace, useMe, type Me } from "../../app/session";
@@ -120,7 +121,7 @@ export function ResetPassword({ token }: { token: string }) {
 export function SignInLink({ token }: { token: string }) {
   const [asked] = useState(linkTarget);
   const use = useMutation({
-    mutationFn: () => ok(client.POST("/api/auth/sign-in-link/use", { body: { token } })),
+    mutationFn: () => ok(client.POST("/api/auth/sign-in-link/use", { body: { token, attribution: readAttribution() } })),
     onSuccess: (me) => {
       // Only for the person who asked in this browser: another account starts at its own home.
       const next = asked && asked.email === me.user.email.toLowerCase() ? asked.next : "/";
@@ -274,10 +275,11 @@ function NewAccount({ token, email, title, subtitle, workspace }: { token: strin
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [terms, setTerms] = useState(false);
+  const [news, setNews] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const accept = useMutation({
-    mutationFn: () => ok(client.POST("/api/auth/invitations/{token}/accept", { params: { path: { token } }, body: { name: name.trim(), password, accept_terms: terms } })),
+    mutationFn: () => ok(client.POST("/api/auth/invitations/{token}/accept", { params: { path: { token } }, body: { name: name.trim(), password, accept_terms: terms, marketing_opt_in: news, attribution: readAttribution() } })),
     onSuccess: (me) => go(joined(me, workspace)),
     onError: () => (name.trim() ? passwordRef.current : nameRef.current)?.focus(),
   });
@@ -315,6 +317,10 @@ function NewAccount({ token, email, title, subtitle, workspace }: { token: strin
             <span className="block text-small text-muted">Lawful lists only, and every opt-out is honoured.</span>
           </span>
         </label>
+        <label className="flex min-h-8 cursor-pointer items-start gap-2.5 text-body text-ink pointer-coarse:min-h-11">
+          <input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
+          <span>Product news and tips by email</span>
+        </label>
         <Button type="submit" variant="primary" busy={accept.isPending} disabled={password.length < MIN_PASSWORD || !terms || !name.trim()} className="w-full">
           Create my account
         </Button>
@@ -325,7 +331,7 @@ function NewAccount({ token, email, title, subtitle, workspace }: { token: strin
 
 function JoinAsYou({ token, workspace, own }: { token: string; workspace: string | null; own: boolean }) {
   const accept = useMutation({
-    mutationFn: () => ok(client.POST("/api/auth/invitations/{token}/accept", { params: { path: { token } }, body: {} })),
+    mutationFn: () => ok(client.POST("/api/auth/invitations/{token}/accept", { params: { path: { token } }, body: { attribution: readAttribution() } })),
     onSuccess: (me) => go(joined(me, workspace)),
   });
   return (

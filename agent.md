@@ -3,8 +3,7 @@
 ## Purpose
 This document gives instructions and context for AI coding assistants working on the Outbound email campaign codebase. The source of truth is `CLAUDE.md` and the docs it names. This file is a quick map.
 
-<!-- [hydrogen] Updated web app section from retired web2 to web4 and current conventions -->
-## Web app (`web4`, [hydrogen])
+## Web app (`web4`)
 - React + Vite + TanStack Router, served by `outbound serve` from `web4/dist` (`web2/` and `web3/` are retired and never built, tested, or served). Design tokens are generated from `theme/theme.toml` into `web4/src/theme.generated.css` via `uv run python -m scripts.theme`.
 - One dual-mode app for both workspace kinds (`seller` = Customer Search, `job_seeker` = Job Search) via `web4/src/mode/dictionary.ts` and `ModeContext.tsx`.
 - Routes under `/w/{slug}` are built in `web4/src/router.tsx` and `web4/src/main.tsx`. Public pages (sign-in, email sign-in link, invitations, workspace chooser, proof pages `/p/{slug}/{token}`) are in `web4/src/app/Public.tsx` and `web4/src/pages/public/`.
@@ -33,8 +32,7 @@ This document gives instructions and context for AI coding assistants working on
 - Research's `fit` node qualifies against the brief criterion by criterion; scoring is `outbound/domain/qualification.py::qualify`. The site worker reports rule-outs (`SiteFacts.ruled_out`) and `after_site` routes a discovered lead it rules out straight to `fit`.
 - Test fakes: `FakeLlm` roles `brief`, `discovery`, `extract`, `screen`, `qualify`; `screen_all(score, Name=score)`; `FakeDirectory` as `World.directory`.
 
-<!-- [hydrogen] Updated working conventions for web4 checks -->
-## Working conventions ([hydrogen])
+## Working conventions
 - One branch per task, named `phase-N/<task>`.
 - Never commit `.env` files or private data.
 - Run `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports && uv run python -m scripts.theme --check && uv run pytest` before a PR. For web changes also `cd web4 && npm run typecheck && npm run check:tokens && npm run build && npm run test:e2e`.

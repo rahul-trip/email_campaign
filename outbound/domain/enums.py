@@ -467,3 +467,27 @@ class DirectoryTarget(StrEnum):
     PERSON = "person"
     COMPANY = "company"
     PATTERN = "pattern"  # a company's email pattern
+
+
+# Activity taxonomy for cross-workspace admin user activity feed.
+class ActivityCategory(StrEnum):
+    AUTH = "auth"
+    ACCOUNT = "account"
+    ONBOARDING = "onboarding"
+    DISCOVERY = "discovery"
+    REVIEW = "review"
+    OUTREACH = "outreach"
+    INTEGRATIONS = "integrations"
+    MCP = "mcp"
+    BILLING = "billing"
+    ADMIN = "admin"
+
+
+# Surface through which a user activity event originated.
+class ActivityChannel(StrEnum):
+    WEB = "web"
+    MCP = "mcp"
+    API = "api"
+    CLI = "cli"
+    WEBHOOK = "webhook"
+    SYSTEM = "system"

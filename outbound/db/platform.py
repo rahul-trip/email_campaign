@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.sql.elements import ColumnElement
 
 from outbound.db.crypto import Keyring
-from outbound.db.identity import AuditRepository
+from outbound.db.identity import AuditRepository, UserActivityRepository
 from outbound.db.models import (
     CompanyRow,
     DiscoveryCandidateRow,
@@ -382,6 +382,7 @@ class PlatformUnitOfWork:
         self.scheduler = SchedulerQueries(self.session)
         self.figures = AdminQueries(self.session)
         self.audit = AuditRepository(self.session)
+        self.activity = UserActivityRepository(self.session)
         self.plans = PlanAdminRepository(self.session)
         self.settings = PlatformSettingsRepository(self.session)
         return self

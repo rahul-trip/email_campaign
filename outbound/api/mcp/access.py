@@ -13,7 +13,7 @@ import functools
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 from urllib.parse import quote
 
@@ -31,8 +31,15 @@ from outbound.api.errors import ApiError
 from outbound.api.mcp import present
 from outbound.bootstrap import Container
 from outbound.db.errors import ConcurrencyConflict, NotFound
+from outbound.domain.activity import MCP_TOOL_CALLED
 from outbound.domain.entities import Workspace
-from outbound.domain.enums import MembershipRole, WorkspaceStatus
+from outbound.domain.enums import (
+    ActivityCategory,
+    ActivityChannel,
+    MembershipRole,
+    WorkspaceKind,
+    WorkspaceStatus,
+)
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import READ, Permission, Principal, can
 from outbound.domain.state_machines import IllegalTransition
@@ -235,11 +242,12 @@ class Access:
         if permission is None:  # an account tool: it names no workspace
             raise RuntimeError(f"{tool} acts on the account, not a workspace")
         started = time.monotonic()
-        outcome, workspace_id = "ok", None
+        outcome, workspace_id, user_id, kind = "ok", None, None, None
         try:
             user = self.caller()
+            user_id = user.user.id
             place = self.workspace(user, workspace)
-            workspace_id = place.id
+            workspace_id, kind = place.id, place.kind
             bind(workspace_id=place.id)
             if not can(Principal(user.user.id, role=MembershipRole.ADMIN), permission):
                 raise ToolError(
@@ -259,6 +267,10 @@ class Access:
                     raise ToolError(refusal)
             source: ServicesSource = self._app.state.services_source
             svc = source.for_tenant(place.id, actor=f"user:{user.user.id}", read_only=reading)
+            svc = replace(
+                svc, user_id=user.user.id, actor_role=MembershipRole.ADMIN.value,
+                workspace_kind=place.kind, channel=ActivityChannel.MCP,
+            )  # fmt: skip
             yield Opened(svc, place, self._base_url)
         except ToolError:
             outcome = "refused"
@@ -275,13 +287,16 @@ class Access:
                 outcome=outcome,
                 duration_ms=round((time.monotonic() - started) * 1000),
             )
+            self._record(tool, outcome, user_id, workspace_id, kind)
 
     @contextmanager
     def account(self, tool: str) -> Iterator[CurrentUser]:
         """The signed-in person, for a tool that names no workspace."""
-        started, outcome = time.monotonic(), "ok"
+        started, outcome, user_id = time.monotonic(), "ok", None
         try:
-            yield self.caller()
+            user = self.caller()
+            user_id = user.user.id
+            yield user
         except ToolError:
             outcome = "refused"
             raise
@@ -296,6 +311,25 @@ class Access:
                 outcome=outcome,
                 duration_ms=round((time.monotonic() - started) * 1000),
             )
+            self._record(tool, outcome, user_id, None, None)
+
+    def _record(
+        self,
+        tool: str,
+        outcome: str,
+        user_id: str | None,
+        workspace_id: str | None,
+        kind: WorkspaceKind | None,
+    ) -> None:
+        """Note the call in the staff's activity log (best-effort), once the caller is known."""
+        if user_id is None:
+            return
+        self.identity.activity.record(
+            MCP_TOOL_CALLED, ActivityCategory.MCP, channel=ActivityChannel.MCP, user_id=user_id,
+            workspace_id=workspace_id, workspace_kind=kind,
+            actor_role=MembershipRole.ADMIN.value if workspace_id else None,
+            properties={"tool": tool, "outcome": outcome, "read_only": self.read_only()},
+        )  # fmt: skip
 
     @property
     def _container(self) -> Container:

@@ -10,7 +10,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
-from outbound.api.deps import Services, ServicesSource, Tenant, current_user, require, services
+from outbound.api.deps import (
+    Services,
+    ServicesSource,
+    Tenant,
+    current_user,
+    record_activity,
+    require,
+    services,
+)
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     ImapIn,
@@ -24,7 +32,8 @@ from outbound.api.schemas import (
     SenderIn,
 )
 from outbound.db.repositories.workspaces import MailboxView
-from outbound.domain.enums import MailboxGateway
+from outbound.domain import activity as act
+from outbound.domain.enums import ActivityCategory, MailboxGateway
 from outbound.domain.permissions import Permission as P
 from outbound.domain.permissions import Principal, can
 from outbound.services.identity import CurrentUser
@@ -80,6 +89,9 @@ def oauth_start(
         )  # fmt: skip
     except MailboxError as error:
         raise _refuse(error) from None
+    record_activity(
+        svc, act.MAILBOX_OAUTH_STARTED, ActivityCategory.INTEGRATIONS, gateway=body.gateway
+    )
     return OAuthStartOut(url=url)
 
 
@@ -107,6 +119,7 @@ def oauth_finish(
         )
     except MailboxError as error:
         raise _refuse(error) from None
+    record_activity(svc, act.MAILBOX_CONNECTED, ActivityCategory.INTEGRATIONS, gateway=view.gateway)
     with svc.container.uow(workspace_id) as uow:
         workspace = uow.workspace()
     return OAuthFinishOut(slug=workspace.slug if workspace else "", mailbox=_out(view))
@@ -121,9 +134,11 @@ def connect_imap(
         password=body.password, drafts_folder=body.drafts_folder, sent_folder=body.sent_folder,
     )  # fmt: skip
     try:
-        return _out(svc.mailboxes.connect_imap(settings, owner_user_id=ctx.user.user.id))
+        view = svc.mailboxes.connect_imap(settings, owner_user_id=ctx.user.user.id)
     except MailboxError as error:
         raise _refuse(error) from None
+    record_activity(svc, act.MAILBOX_CONNECTED, ActivityCategory.INTEGRATIONS, gateway=view.gateway)
+    return _out(view)
 
 
 @router.post("/{mailbox_id}/test", response_model=MailboxCheckOut)
@@ -176,3 +191,4 @@ def disconnect(
 ) -> None:
     _own(ctx, svc, mailbox_id)
     svc.mailboxes.disconnect(mailbox_id)
+    record_activity(svc, act.MAILBOX_DISCONNECTED, ActivityCategory.INTEGRATIONS)

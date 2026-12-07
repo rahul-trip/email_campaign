@@ -222,6 +222,9 @@ CREATE TABLE users (                  -- no workspace_id: a person, not a tenant
   last_login_at   TIMESTAMP,
   terms_version   TEXT,              -- which Terms they accepted, and when
   terms_accepted_at TIMESTAMP,
+  marketing_opt_in BOOLEAN NOT NULL DEFAULT false,  -- the person's own choice of marketing email (0055)
+  marketing_updated_at TIMESTAMP,     -- when they last changed it
+  attribution     JSON,               -- first touch, saved once: utm_*, referrer, landing_path, intent (0055)
   created_at      TIMESTAMP NOT NULL,
   updated_at      TIMESTAMP NOT NULL
 );
@@ -349,7 +352,30 @@ CREATE TABLE audit_log (               -- append-only; platform table, no RLS
   data            JSON NOT NULL DEFAULT '{}'
 );
 CREATE INDEX ix_audit_log_workspace ON audit_log (workspace_id, created_at);
+
+CREATE TABLE user_activity (           -- product activity for staff (0055); platform table, no RLS
+  id              TEXT PRIMARY KEY,
+  occurred_at     TIMESTAMP NOT NULL,
+  user_id         TEXT,               -- no FK; set to NULL when the account is deleted
+  workspace_id    TEXT,               -- no FK: survives workspace deletion
+  workspace_kind  TEXT CHECK (workspace_kind IN ('seller','job_seeker')),
+  actor_role      TEXT,               -- admin, member, staff…; NULL before a workspace
+  category        TEXT NOT NULL CHECK (category IN ('auth','account','onboarding','discovery',
+                    'review','outreach','integrations','mcp','billing','admin')),
+  event           TEXT NOT NULL,      -- noun_verb, e.g. 'draft_approved' (outbound/domain/activity.py)
+  channel         TEXT NOT NULL CHECK (channel IN ('web','mcp','api','cli','webhook','system')),
+  properties      JSON NOT NULL DEFAULT '{}'  -- counts and flags only: never addresses, names, text or secrets
+);
+CREATE INDEX ix_user_activity_occurred ON user_activity (occurred_at);
+CREATE INDEX ix_user_activity_user_time ON user_activity (user_id, occurred_at);
+CREATE INDEX ix_user_activity_workspace_time ON user_activity (workspace_id, occurred_at);
+CREATE INDEX ix_user_activity_event_time ON user_activity (event, occurred_at);
 ```
+
+`audit_log` grants only `SELECT, INSERT`; `user_activity` grants `SELECT, INSERT, UPDATE, DELETE`
+so a deleted account's rows can be anonymised and old rows pruned
+([ADR 0052](../adr/0052-a-user-activity-log-separate-from-the-audit-log.md)).
+Recording is best-effort and `outbound/domain/activity.py::sanitize_properties` strips blocked keys.
 
 Roles: `memberships.role` is `admin` or `member` (`outbound/domain/enums.py::MembershipRole`);
 `users.platform_role` is `admin` or `superadmin`, or null for an ordinary customer user

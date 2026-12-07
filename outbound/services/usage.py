@@ -8,8 +8,11 @@ from datetime import datetime
 from outbound.db.identity import IdentityUnitOfWorkFactory
 from outbound.db.repositories.plans import CreditBreakdown
 from outbound.db.uow import UnitOfWorkFactory
+from outbound.domain.activity import CREDITS_REQUESTED
 from outbound.domain.entitlements import Grant, Quota
+from outbound.domain.enums import ActivityCategory
 from outbound.domain.errors import InvalidInput
+from outbound.services.activity import ActivityRecorder
 from outbound.services.quota import QuotaService
 from outbound.services.resume import ResumeService
 
@@ -68,3 +71,7 @@ class UsageService:
                 data={"amount": amount},
             )
             ids.commit()
+        ActivityRecorder(self._identity).record(
+            CREDITS_REQUESTED, ActivityCategory.BILLING, user_id=user_id,
+            workspace_id=self._workspace_id, properties={"amount": amount},
+        )  # fmt: skip

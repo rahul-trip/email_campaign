@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from outbound.api.deps import Services, require, services
+from outbound.api.deps import Services, record_activity, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     ArchiveManyIn,
@@ -57,7 +57,8 @@ from outbound.api.schemas import (
     TimelineOut,
     WaterfallOut,
 )
-from outbound.domain.enums import CompanySource, CompanyStatus, HoldReason
+from outbound.domain import activity as act
+from outbound.domain.enums import ActivityCategory, CompanySource, CompanyStatus, HoldReason
 from outbound.domain.outcomes import Bucket
 from outbound.domain.permissions import Permission as P
 from outbound.services.leads import LeadDetail, LeadError
@@ -101,6 +102,7 @@ def set_outcome(
     if not svc.seeker.job_seeker():
         raise ApiError(409, "not_job_seeker", "This is only for a job-seeker workspace.")
     record = svc.leads.set_outcome(company_id, body.outcome)
+    record_activity(svc, act.LEAD_OUTCOME_SET, ActivityCategory.OUTREACH, outcome=body.outcome)
     return OutcomeAnswer(outcome=OutcomeOut.model_validate(record) if record else None)
 
 
@@ -225,6 +227,7 @@ def archive(body: ArchiveManyIn, svc: Annotated[Services, Depends(services)]) ->
     """Set leads aside: out of the lists, counts and review queue, and not worked on. Their
     status and everything kept on them stay as they are."""
     changed, skipped = svc.leads.set_archived(body.company_ids, True)
+    record_activity(svc, act.LEAD_ARCHIVED, ActivityCategory.OUTREACH, archived=True, count=changed)
     return ArchiveManyOut(changed=changed, skipped=skipped)
 
 
@@ -236,6 +239,9 @@ def archive(body: ArchiveManyIn, svc: Annotated[Services, Depends(services)]) ->
 def unarchive(body: ArchiveManyIn, svc: Annotated[Services, Depends(services)]) -> ArchiveManyOut:
     """Restore archived leads as they were."""
     changed, skipped = svc.leads.set_archived(body.company_ids, False)
+    record_activity(
+        svc, act.LEAD_ARCHIVED, ActivityCategory.OUTREACH, archived=False, count=changed
+    )
     return ArchiveManyOut(changed=changed, skipped=skipped)
 
 
@@ -249,7 +255,9 @@ def add_rule_out(
 ) -> RuleOutOut:
     """Not a fit: add the person's reason to the brief of the lead's campaign as a rule-out.
     The lead and its email are not changed."""
-    return RuleOutOut.model_validate(svc.settings.add_rule_out(company_id, body.reason))
+    added = svc.settings.add_rule_out(company_id, body.reason)
+    record_activity(svc, act.RULE_OUT_ADDED, ActivityCategory.DISCOVERY)
+    return RuleOutOut.model_validate(added)
 
 
 @router.post(
@@ -274,6 +282,7 @@ def set_plan(company_id: str, body: PlanIn, svc: Annotated[Services, Depends(ser
     skip), with a note and an optional date, or clear it with ``choice`` null. The engine does
     not read it; it changes nothing it does."""
     plan = svc.leads.set_plan(company_id, body.choice, note=body.note, until=body.until)
+    record_activity(svc, act.LEAD_PLAN_SET, ActivityCategory.OUTREACH, choice=body.choice)
     return PlanOut.model_validate(plan) if plan else None
 
 
@@ -318,7 +327,9 @@ def waterfall(company_id: str, svc: Annotated[Services, Depends(services)]) -> l
     dependencies=[Depends(require(P.LEADS_WRITE))],
 )
 def retry(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
-    return CompanyOut.model_validate(svc.leads.retry(company_id))
+    retried = svc.leads.retry(company_id)
+    record_activity(svc, act.LEAD_RETRIED, ActivityCategory.OUTREACH)
+    return CompanyOut.model_validate(retried)
 
 
 @router.post(
@@ -409,6 +420,7 @@ def revoke_policy_skip(company_id: str, svc: Annotated[Services, Depends(service
 def retry_many(body: RetryManyIn, svc: Annotated[Services, Depends(services)]) -> RetryManyOut:
     """Retry every failed lead given, at the stage that failed, in one run started now."""
     retried, skipped = svc.leads.retry_many(body.company_ids)
+    record_activity(svc, act.LEADS_RETRIED_BATCH, ActivityCategory.OUTREACH, count=retried)
     run = svc.runs.queue(RunRequest()) if retried else None
     return RetryManyOut(queued_run_id=run.id if run else None, retried=retried, skipped=skipped)
 

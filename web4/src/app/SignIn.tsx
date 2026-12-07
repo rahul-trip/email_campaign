@@ -5,6 +5,7 @@ import { ApiProblem, client, ok } from "../api/client";
 import { DICTIONARY, type Mode } from "../mode/dictionary";
 import { Button } from "../ui/core";
 import { inputClass } from "../ui/form";
+import { readAttribution } from "./attribution";
 import { go } from "./session";
 import { safeNext, saveLinkTarget } from "./signInLink";
 
@@ -35,7 +36,7 @@ export function SignIn() {
     };
   }, [mode]);
   const login = useMutation({
-    mutationFn: () => ok(client.POST("/api/auth/login", { body: { email: email.trim(), password } })),
+    mutationFn: () => ok(client.POST("/api/auth/login", { body: { email: email.trim(), password, attribution: readAttribution() } })),
     onSuccess: () => go(safeNext(next)),
     onError: (error) => (error instanceof ApiProblem && error.status === 429 ? undefined : passwordRef.current?.focus()),
   });

@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from outbound.api.deps import Services, require, services
+from outbound.api.deps import Services, record_activity, require, services
 from outbound.api.schemas import (
     CompanyOut,
     CompanyPatch,
@@ -17,7 +17,8 @@ from outbound.api.schemas import (
     TargetIn,
     WaitingRowOut,
 )
-from outbound.domain.enums import ImportSource
+from outbound.domain import activity as act
+from outbound.domain.enums import ActivityCategory, ImportRowStatus, ImportSource
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import Permission as P
 from outbound.services.intake import IntakeReport, load_rows
@@ -43,6 +44,8 @@ def add_target(body: TargetIn, svc: Annotated[Services, Depends(services)]) -> I
         campaign_id=body.campaign_id,
         validate_only=body.validate_only,
     )
+    if not body.validate_only:
+        record_activity(svc, act.TARGET_ADDED, ActivityCategory.DISCOVERY)
     return intake_out(report)
 
 
@@ -65,6 +68,12 @@ async def upload_targets(
     report = await run_in_threadpool(
         _import, svc, data, suffix, campaign_id, file.filename, preview
     )
+    if not preview:
+        record_activity(
+            svc, act.TARGETS_UPLOADED, ActivityCategory.DISCOVERY, source=suffix.lstrip("."),
+            total=report.read, accepted=report.count(ImportRowStatus.ACCEPTED),
+            rejected=report.count(ImportRowStatus.REJECTED),
+        )  # fmt: skip
     return intake_out(report)
 
 

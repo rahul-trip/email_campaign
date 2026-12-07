@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from outbound.api.deps import Services, Tenant, require, services
+from outbound.api.deps import Services, Tenant, record_activity, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     AutoDiscoveryOut,
@@ -35,8 +35,9 @@ from outbound.api.schemas import (
     writing_quality,
 )
 from outbound.db.types import utcnow
+from outbound.domain import activity as act
 from outbound.domain.discovery import YIELD_DAYS, run_places
-from outbound.domain.enums import CandidateVerdict
+from outbound.domain.enums import ActivityCategory, CandidateVerdict
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import Permission as P
 from outbound.services.engine import EngineError, EngineState
@@ -66,7 +67,12 @@ def start_run(body: RunIn, svc: Annotated[Services, Depends(services)]) -> RunOu
         skip_directory=body.skip_directory,
         places=run_places(body.places),
     )
-    return RunOut.model_validate(svc.runs.queue(request))
+    run = svc.runs.queue(request)
+    record_activity(
+        svc, act.RUN_STARTED, ActivityCategory.DISCOVERY,
+        mode=body.mode, limit=body.limit, discover=body.discover,
+    )  # fmt: skip
+    return RunOut.model_validate(run)
 
 
 def _engine(state: EngineState) -> EngineOut:
@@ -88,7 +94,9 @@ def stop_engine(
 ) -> EngineOut:
     """Stop the automatic work: no lead work, retries or discovery until started again. Runs a
     person starts still run, and the mailbox upkeep goes on."""
-    return _engine(svc.engine.stop(ctx.user.user.id))
+    state = svc.engine.stop(ctx.user.user.id)
+    record_activity(svc, act.ENGINE_TOGGLED, ActivityCategory.DISCOVERY, running=False)
+    return _engine(state)
 
 
 @router.post("/engine/start", response_model=EngineOut)
@@ -98,9 +106,11 @@ def start_engine(
 ) -> EngineOut:
     """Start the automatic work again; refused while Outbound's staff hold it stopped."""
     try:
-        return _engine(svc.engine.start(ctx.user.user.id))
+        state = svc.engine.start(ctx.user.user.id)
     except EngineError as error:
         raise ApiError(error.status, error.code, error.detail) from None
+    record_activity(svc, act.ENGINE_TOGGLED, ActivityCategory.DISCOVERY, running=True)
+    return _engine(state)
 
 
 @router.get(
@@ -240,14 +250,18 @@ def promote_candidate(
     candidate_id: str, body: PromoteIn, svc: Annotated[Services, Depends(services)]
 ) -> CandidateOut:
     """Add a company the run found, but did not add, as a lead."""
-    return CandidateOut.model_validate(svc.candidates.promote(candidate_id, body.domain))
+    promoted = svc.candidates.promote(candidate_id, body.domain)
+    record_activity(svc, act.CANDIDATE_PROMOTED, ActivityCategory.DISCOVERY)
+    return CandidateOut.model_validate(promoted)
 
 
 @router.post(
     "/runs/{run_id}/cancel", response_model=RunOut, dependencies=[Depends(require(P.RUNS_WRITE))]
 )
 def cancel(run_id: str, svc: Annotated[Services, Depends(services)]) -> RunOut:
-    return RunOut.model_validate(svc.runs.cancel(run_id))
+    run = svc.runs.cancel(run_id)
+    record_activity(svc, act.RUN_CANCELLED, ActivityCategory.DISCOVERY)
+    return RunOut.model_validate(run)
 
 
 @router.get("/status", response_model=StatusOut, dependencies=[Depends(require(P.LEADS_READ))])

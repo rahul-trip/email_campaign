@@ -10,8 +10,7 @@
 - Stitch MCP is connected. Project: **Design System Generator** (`projects/7399113199558765054`), design system `Outbound` (matches `docs/design.md`).
 - Base screen `c3ee94dee52547818ee58ce329eb84a2` ("Outbound — Home Dashboard"). Dashboard Variant 2 (`b82c0f5861154818bfab6fc0ea6a9c98`) is the one implemented.
 
-<!-- [hydrogen] Updated project status and ship conventions to reflect web4 & prod deploy -->
-## Project status (2026-12-07, [hydrogen])
+## Project status (2026-12-07)
 - **web4 is live in production** (`web2/` and `web3/` are retired; `outbound serve` serves `web4/dist`).
   - PR #168 (`phase-6/web4-foundation`) retired `web3/` and shipped `web4/`.
   - PR #169 (`phase-6/web4-follow-up`) restored all 10 high, 41 medium, and 70 low items from `web4/INVENTORY-CHECK.md`, including the Journey section on `Record.tsx`, menu items (`Reports`, `Triage`, `LinkedIn`), and top-bar Add button.
@@ -20,7 +19,7 @@
 - **Database & migrations**: Supabase Postgres (`us-east-1`, session pooler) at migration `0054` (`0053` archived leads, `0054` sign-in link).
 - Permanent constraints: no separate owner role (admin is the top role). A workspace's creator becomes an admin.
 
-## How the operator works ([hydrogen])
+## How the operator works
 - VM: `jijianoagency@136.71.142.213` (SSH key `~/.ssh/gcp_key2`, public URL `https://reachout.thehumanfriend.com` via Cloudflare Tunnel).
 - Deploy workflow: start from fresh `main`, open/merge PR, cancel PR/merge CI runs when shipping fast, and trigger `deploy.yml` with `host=136.71.142.213`, `username=jijianoagency`, `ref=main`, `run_checks=false` (PR CI is the single full check when running CI).
 - `apgent.md` was a stray symlink to `agent.md` and was removed on 2026-11-06. `agent.md` is the single agent file.
