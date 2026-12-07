@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -258,6 +258,46 @@ class PlanAdminRepository:
         """AI credits (thousandths) a workspace used in ``[start, end)``: lead charges plus
         earlier per-call credits."""
         return _credits_used(self._session, workspace_id, start, end)
+
+    # the same reads for every workspace at once (the admin console's list, no N+1)
+    def all_assignments(self) -> dict[str, PlanAssignment]:
+        return {
+            r.workspace_id: _assignment(r) for r in self._session.scalars(select(WorkspacePlanRow))
+        }
+
+    def all_overrides(self) -> dict[str, list[Override]]:
+        found: dict[str, list[Override]] = {}
+        stmt = select(EntitlementOverrideRow).order_by(EntitlementOverrideRow.created_at)
+        for r in self._session.scalars(stmt):
+            found.setdefault(r.workspace_id, []).append(_override(r))
+        return found
+
+    def all_grants(self) -> dict[str, list[Grant]]:
+        found: dict[str, list[Grant]] = {}
+        for r in self._session.scalars(select(CreditGrantRow).order_by(CreditGrantRow.created_at)):
+            found.setdefault(r.workspace_id, []).append(_grant(r))
+        return found
+
+    def credits_used_many(self, windows: dict[str, tuple[datetime, datetime]]) -> dict[str, int]:
+        """``credits_used`` for each workspace's own ``[start, end)``, two queries in all."""
+        used = dict.fromkeys(windows, 0)
+        if not windows:
+            return used
+        for table in (LeadChargeRow, ProviderCallRow):
+            within = or_(
+                *(
+                    and_(table.workspace_id == w, table.created_at >= s, table.created_at < e)
+                    for w, (s, e) in windows.items()
+                )
+            )
+            stmt = (
+                select(table.workspace_id, func.coalesce(func.sum(table.credits_milli), 0))
+                .where(within)
+                .group_by(table.workspace_id)
+            )
+            for workspace_id, total in self._session.execute(stmt):
+                used[workspace_id] += int(total or 0)
+        return used
 
     # writes
     def set_plan(

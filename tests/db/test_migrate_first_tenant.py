@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from pydantic import SecretStr
 from sqlalchemy import Engine
 
@@ -62,8 +63,12 @@ def test_an_unknown_workspace_is_reported(engine: Engine, platform_engine: Engin
 
 
 def test_the_env_mailbox_becomes_the_default_with_its_password_encrypted(
-    engine: Engine, platform_engine: Engine, ws: str
+    engine: Engine, platform_engine: Engine, ws: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The legacy agent's tests load the real .env into os.environ (load_dotenv), so on a shared
+    # xdist worker IMAP_PORT or SENT_FOLDER may already be set: clear every LegacyMailbox field.
+    for name in LegacyMailbox.model_fields:
+        monkeypatch.delenv(name.upper(), raising=False)
     legacy = LegacyMailbox(
         _env_file=None, imap_host="imap.hostinger.com", email_address="Sam@Quantra.example",
         email_password=SecretStr("app-pass-123"), from_name="Sam", drafts_folder="INBOX.Drafts",

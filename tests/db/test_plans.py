@@ -5,13 +5,15 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+import sqlalchemy as sa
 
 from outbound.db.errors import ConcurrencyConflict, NotFound
 from outbound.db.platform import PlatformUnitOfWorkFactory
+from outbound.db.types import Json
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.entitlements import FREE, Plan, compute_quota
 from outbound.domain.enums import CallOutcome, CompanySource, UsageStep, WorkspaceStatus
-from outbound.domain.platform_settings import PlatformSettings
+from outbound.domain.platform_settings import LlmModel, PlatformSettings, to_json
 
 NOW = datetime(2026, 11, 12, 10, 0, tzinfo=UTC)
 START = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
@@ -219,3 +221,29 @@ def test_settings_saved_before_ai_credits_are_read_in_credits() -> None:
     assert old.plan("free").monthly_credits == 100  # the default for the plan
     assert old.plan("free").max_prospect_budget_credits == 50  # $0.50 at a cent a credit
     assert old.vendor_caps == {"hunter": 2000}  # $20 at a cent a credit
+
+
+def test_a_model_stored_before_temperature_reads_as_0_7_and_one_saved_without_reads_as_none(
+    platform: PlatformUnitOfWorkFactory,
+) -> None:
+    old = LlmModel("old", "Old", "openai_compatible", "m", base_url="https://llm.example")
+    none = LlmModel("cold", "Cold", "openai_compatible", "m", "https://llm.example", None)
+    with platform() as p:
+        p.settings.save(PlatformSettings(models={"old": old, "cold": none}), expected_version=0)
+        p.commit()
+    with platform() as p:
+        read, _ = p.settings.get()
+    assert read.models["cold"].temperature is None  # saved as null, read back as null
+    # A row written before the field existed has no "temperature" key at all.
+    data = to_json(read)
+    for model in data["models"]:
+        if model["code"] == "old":
+            del model["temperature"]
+    stored = sa.table("platform_settings", sa.column("id"), sa.column("data", Json))
+    with platform() as p:
+        p.session.execute(sa.update(stored).where(stored.c.id == "platform").values(data=data))
+        p.commit()
+    with platform() as p:
+        read, _ = p.settings.get()
+    assert read.models["old"].temperature == 0.7
+    assert read.models["cold"].temperature is None
