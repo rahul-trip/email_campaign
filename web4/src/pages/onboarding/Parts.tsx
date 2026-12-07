@@ -128,6 +128,8 @@ export function BriefRail({ brief, titles, gaps, extra }: { brief: Brief; titles
               <li key={g}>{g}</li>
             ))}
           </ul>
+          <p className="mt-3 text-small text-muted">Must-haves: what a company has to have for you (e.g. remote, Series B+).</p>
+          <p className="mt-1 text-small text-muted">Rule-outs: what you'd never join (e.g. gambling).</p>
         </Card>
       )}
       {extra}

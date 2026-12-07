@@ -6,7 +6,7 @@ import { itemsOf, isDone } from "../api";
 import { AllSet, Welcome } from "../Bookends";
 import { OnboardingFrame, type StepDef } from "../Frame";
 import { PreviewStep } from "../Preview";
-import { DONE, hasLocalDraft, useFinish, useRawStep, useStepParam } from "../store";
+import { DONE, hasLocalDraft, useFinish, useRawStep, useReach, useStepParam } from "../store";
 import { useSetup } from "../../../lib/setup";
 import { Block } from "../../../ui/core";
 import { BriefStep } from "./Brief";
@@ -55,13 +55,14 @@ export function CustomerFlow() {
 }
 
 function Steps({ resume }: { resume: number }) {
+  const { workspace } = useCurrent();
   const [first] = useState(resume);
   const [step, go] = useStepParam(STEPS.length, first);
   const [rails, setRails] = useState<Record<number, React.ReactNode>>({});
   const rail = useCallback((node: React.ReactNode) => setRails((o) => ({ ...o, [step]: node })), [step]);
   const finish = useFinish();
   // A step that is done opens freely; the next one is the furthest a person may jump to.
-  const reach = Math.max(resume, step);
+  const reach = useReach(`ob.reach.customer.${workspace.id}`, resume, step);
   return (
     <OnboardingFrame steps={STEPS} step={step} reach={reach} onGoto={go} rail={rails[step]}>
       {step === 1 && <Company go={go} />}

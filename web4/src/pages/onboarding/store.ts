@@ -104,6 +104,33 @@ export function useStepParam(total: number, fallback: number): [number, (step: n
   return [current, go];
 }
 
+/**
+ * The furthest step a person has reached on this device, so going back to edit an earlier step
+ * keeps every step they already passed open (and their later answers) until they come forward again.
+ */
+export function useReach(key: string, resume: number, step: number): number {
+  const read = () => {
+    try {
+      return Number(window.localStorage.getItem(key)) || 0;
+    } catch {
+      return 0;
+    }
+  };
+  const [seen, setSeen] = useState(read);
+  const reach = Math.max(resume, step, seen);
+  useEffect(() => {
+    if (reach > seen) {
+      setSeen(reach);
+      try {
+        window.localStorage.setItem(key, String(reach));
+      } catch {
+        /* private window: reach lasts this visit only */
+      }
+    }
+  }, [key, reach, seen]);
+  return reach;
+}
+
 // ------------------------------------------------------------------ before step 1 and after the last
 
 /** The address of the "You're all set" screen. */

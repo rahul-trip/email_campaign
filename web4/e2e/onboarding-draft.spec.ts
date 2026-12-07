@@ -68,9 +68,30 @@ test("a failed draft says the sources were read; Add all adds every link; typed 
   await expect(page.getByRole("button", { name: "Add all found" })).toHaveCount(0);
 
   // 3. What the person types in the boxes is saved when they go on.
-  await found.getByLabel("Current title").fill("Staff Engineer");
+  await found.getByLabel("Current title").fill("GenAI Architect");
   await found.getByLabel("Years").fill("12");
   await page.getByRole("button", { name: /^Continue to target roles/ }).click();
   await expect.poll(() => saved.length).toBeGreaterThan(0);
-  expect(saved[0]).toMatchObject({ signature_title: "Staff Engineer", years: 12 });
+  expect(saved[0]).toMatchObject({ signature_title: "GenAI Architect", years: 12 });
+
+  // 4. Target roles starts with the top suggestion (their own title, casing kept) picked.
+  await expect(page).toHaveURL(/step=2/);
+  await expect(page.getByRole("button", { name: "GenAI Architect", pressed: true })).toBeVisible();
+
+  // 5. A passed step is a link back; going back keeps what was typed and the way forward open.
+  const steps = page.getByRole("navigation", { name: "Setup steps" });
+  await expect(steps.getByRole("button", { name: /Target roles/ })).toHaveAttribute("aria-current", "step");
+  await steps.getByRole("button", { name: /Résumé/ }).click();
+  await expect(page).toHaveURL(/step=1/);
+  await expect(page.getByLabel("Current title")).toHaveValue("GenAI Architect");
+  await steps.getByRole("button", { name: /Target roles/ }).click();
+  await expect(page).toHaveURL(/step=2/);
+  await expect(page.getByRole("button", { name: "GenAI Architect", pressed: true })).toBeVisible();
+
+  // 6. What is typed is kept as a draft at once: a reload brings it back.
+  await steps.getByRole("button", { name: /Résumé/ }).click();
+  await page.getByLabel("Years").fill("13");
+  await expect(page.getByRole("status", { name: "Draft" })).toHaveText("Saved");
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(page.getByLabel("Years")).toHaveValue("13");
 });
