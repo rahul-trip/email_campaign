@@ -64,7 +64,7 @@ uv run outbound worker     # does the work you start from the browser
 ```
 
 - **Both must be running.** The web app only *queues* a run; the worker carries it out, for every workspace in the database. Every 15 minutes it also retries failed leads, collects catch-all answers, reads the Sent folder and runs any leads that are due. If you press Start run and nothing happens, the worker is not running.
-- Open <http://127.0.0.1:8000> and sign in with your **email and password**.
+- Open <http://127.0.0.1:8000> and sign in with your **email and password**, or choose **Email me a sign-in link** to get a single-use link by email (valid for 15 minutes; press **Sign me in** on the page it opens; a newer link replaces earlier ones; platform staff use their password, and at most three links are sent to one address in 15 minutes). `[hydrogen]`
 - **The first account** is made on the command line; everyone after that is invited from the app:
   ```bash
   uv run outbound users create --email you@example.com --workspace default
@@ -110,22 +110,16 @@ When the AI credits run out nothing is lost and nothing fails:
 
 Waiting work continues **by itself** as soon as credits are back: when the month renews, when the team who runs the service gives you extra credits or a larger plan, or when they extend your access. **Resume** (on a lead, or **Resume all now**) tries at once; without credits it says when they renew. Past the **access date** the workspace is read-only: you can read everything, but nothing can be added or run until access is extended. **Settings → Plan and usage** has **Ask for more AI credits** (say how many if you know), which works even then.
 
-### 3.4 The guided tour
+### 3.4 The guided tour `[hydrogen]`
 
-The first time you sign in on a browser (once setup is done), a one-minute tour opens by itself:
-nine steps across seven stops — Welcome, Today, ⌘K search, Emails ready, Failed leads, Leads,
-Discovery runs, Campaigns, and a send-off. Each step spotlights the part of the screen it is
-about, with a short line on what it does for you; a little rocket moves along the track as you go.
+The first time you open a workspace on a browser, once setup is done (and no campaign gate or read-only staff view is active), a short tour opens by itself: six steps, one for each place in the menu (**Today**, **To approve**, **Needs you**, your **Accounts** or **Companies**, **Searches**, and your **ICP brief** or **Target profile**). Each step dims the page, rings the menu item and says what that place is for.
 
-- **Show me / Next** goes on (on the last step it says **Let's go**); **Back** goes back.
-- The **→** and **←** keys do the same; **Escape** or **Skip tour** closes it.
+- **Next** (or **→**, **↓**, **Enter**) goes on; **Back** (or **←**, **↑**) goes back; **Skip tour** or **Escape** closes it; the last step says **Done**.
+- On a phone it points at the bottom bar; **Searches** and the **ICP brief** / **Target profile** sit under **More**.
 
-It opens once per browser. To see it again, open your account menu and choose **Take the guided tour**.
+It opens once per browser for each kind of workspace (`localStorage` only). To see it again, press **⌘K** (**Ctrl+K**) and choose **Take the tour**, or choose **Take the tour** in your account menu.
 
-**For whoever changes the app:** the tour is data. Its steps are in `web4/src/tour/steps.ts`; the
-player is `web4/src/tour/Tour.tsx`. Keep it short: one step per screen that matters. Give the element
-`data-tour="name"` and use that name in the step's `targets`. A step with none of its targets on
-screen is skipped, and no test walks the tour, so look at it after changing a menu.
+**For whoever changes the app:** the tour is data. Its steps are in `web4/src/tour/steps.ts`; the player is `web4/src/tour/Tour.tsx`. Keep it short: one step per screen that matters. Give the element `data-tour="name"` and use that name in the step's `targets` (a fallback like `nav-more` catches phone layouts). A step with none of its targets on screen is skipped, and no browser test walks the tour, so look at it after changing a menu.
 
 ---
 
@@ -141,19 +135,21 @@ screen is skipped, and no test walks the tour, so look at it after changing a me
 
 ---
 
-## 5. The screens
+## 5. The screens `[hydrogen]`
 
-The menu on the left groups the screens by what you do there. The numbers next to **Emails ready** and **Failed leads** are how many items wait for you there; the second counts only what a person can unblock, so a company the engine screened out is never in it. **LinkedIn ready** (the LinkedIn page) shows how many messages are written. **Replies** and **Sending** are marked *Soon*: they arrive in later phases.
+The menu on the left groups the screens by what you do there: **Today**, **To approve**, **Needs you**, **Accounts** (Customer Search) or **Companies** (Job Search), **Jobs** (Job Search only), **Searches**, **ICP brief** (Customer Search) or **Target profile** (Job Search), **LinkedIn messages**, **What to do next**, **Reports**, and **Settings**. The numbers next to **To approve** and **Needs you** are how many items wait for you there; the second counts only what a person can unblock, so a company the engine screened out is never in it.
 
 Across the top:
 
-- **Search** finds a lead by company or domain. Press Enter to open the filtered list; Ctrl+K (Cmd+K on a Mac) jumps to the box from anywhere.
-- A chip shows a run that is queued or in progress. If a run stays queued, a red banner says the worker is not running.
-- The **workspace name**, next to the logo: switch to another workspace you belong to.
-- **Add target**, **Tour**, the **theme** button (it follows the computer to start with; or choose light or dark) and **your account** (your initials): password, sign out everywhere else, sign out.
-- A yellow banner reminds you while the sender profile is not confirmed, because no email is written until it is.
+- **Search** opens the **⌘K** (**Ctrl+K** on Windows/Linux) command palette: jump to any page, search accounts or companies by name or website (press Enter with nothing selected to search the full list), or run quick actions.
+- **Add accounts** (or **Add companies** in Job Search): opens the add page from anywhere (icon-only on medium screens; hidden for read-only viewers, while gated, and in Job Search until sources, profile and search setup are done).
+- The **engine chip** shows whether automatic searching is running (with the next search time), a search is currently running, the engine is waiting its turn, stuck, or stopped, and opens **Searches** (on a phone it shows only its icon when something needs attention).
+- **AI credits** left (and when they renew), opening **Settings → Plan & credits**.
+- The **workspace name** and mode badge sit at the top left (and in the top bar on a phone): switch to another workspace you belong to.
+- The **bell** and **your account** (your initials): your account settings, **Take the tour**, **Connect a chat app** (or **Use Outbound from a chat app** for members), the **Theme** switch (**Light**, **Dark**, or **System**), **Admin console** for staff, and **Sign out**.
+- A banner reminds you while setup steps remain open, when country rules are switched off, when credits are low or access is ending, or when the engine is stopped.
 
-On a narrow screen the menu folds away; open it with the button at the top left.
+On a narrow screen the sidebar becomes a bottom bar with the first four places (**Today**, **To approve**, **Needs you**, **Accounts**/**Companies**) and **More** for the rest.
 
 ### 5.1 Dashboard
 
@@ -285,13 +281,14 @@ For each confirmed decision-maker who has a LinkedIn profile, the engine writes 
 - **Mark sent on LinkedIn** is final and holds the lead's email: the lead goes on hold as *Messaged on LinkedIn*, so the person is not contacted twice at once, and an email waiting for review is withdrawn. Release the hold (on the lead page, or under Failed leads) when you want the email found and written as well; it then says in one clause that you already wrote on LinkedIn. A lead whose email is already in the mailbox or sent is not held: the message is only recorded.
 - Forgetting a person (Policies and privacy) deletes their messages.
 
-### 5.5 Leads
+### 5.5 Leads (Accounts / Companies) `[hydrogen]`
 
-Every company, 25 to a page, each with its website's icon. Search by name or domain; filter by status or by hold reason. Sort by any of date added, last changed, fit, name, status, country, source or priority: choose it in **Sort**, and the arrow beside it reverses the order; or press a column title (Company, Status, Fit, Changed), and press it again to reverse. The filters are part of the page address, so a filtered list can be bookmarked or shared. Each row shows the status (and the hold reason or error), a small bar of the eight stages with the next one named, country, fit, priority and when it last changed, and a **Journey** link.
+Every account (Customer Search) or company (Job Search), 25 to a page, each with its website's icon. Search by name or domain; filter by status tab (*All*, *Ready for you*, *Working on it*, *Needs you*, *Approved & sent*, *Screened out*, *Archived*), hold reason, fit, country, source, outcome (in Job Search), or saved view. Sort by newest, best fit first, last changed, name, status, country, source or priority, and reverse the order with the arrow button. The filters are part of the page address, so a filtered view can be bookmarked or shared. Each row shows the company logo, name (with a flame when hot / best match), matched role in Job Search, website and country, the current contact name and email status, status badge (or error / *Use LinkedIn path*), fit score, your plan note, outcome (in Job Search), AI credits used, and **Archive** / **Restore**. Ticking rows lets you **Archive**/**Restore**, **Try again**, or **Find more people** (up to 20 selected records at once).
 
-**A lead's page** (click its name) shows:
+**An account or company's page** (click its name) shows:
 
-- **The page reads top to bottom in order of importance:** **Research** first (always open), then **Emails**, **People and addresses**, **Add a person**, **LinkedIn**, the **Shared directory**, **Vendor and model calls** and **Activity**; **Country rule**, **Edit this lead**, notes and the **Danger zone** are in the column on the right. To keep the page short, what opens by itself depends on what is inside: *Emails* is open when an email waits for you and otherwise shows one line saying where the email stands; *LinkedIn* opens for a lead with no email we could prove (LinkedIn is its way in) and otherwise says in one line whether messages are written; *People and addresses*, *Vendor calls*, *Activity* and the *Danger zone* start closed and say in one line what is inside. Press a card's title to open it. *People and addresses* opens by itself when the lead needs you there (it failed at the people or email step, or is held for consent), and *Add a person* opens when a link points at it. The run and report pages close their long tables the same way.
+- **Top header and pipeline stepper:** status, match, country-rule and archived badges, action buttons (**Archive**/**Restore**, **Research again**, **Edit**, **Review draft**/**Review intro note** or **Write LinkedIn message**), any attention strip with a one-click fix, and the seven-step **pipeline stepper** (`01` to `07`). Clicking any step in the pipeline stepper scrolls down to and opens that stage in **Journey**. `[hydrogen]`
+- **Left column, top to bottom:** (in Job Search, **Open roles** and **Outcome**), **Research**, **Fit / Qualification score** (with criterion-by-criterion breakdown and rule-outs), **LinkedIn**, **Journey**, the collapsed **Details** fold (*Vendor and model calls*, *Your values kept*, *Next automatic retry*, *Outreach drafts*/*Intro notes*, and *Activity*), and the **Danger zone**; **Right column:** (in Job Search, your **Proof page**), **People**, **Country rule**, **Notes** / **Also known**, **Your plan**, and the **Shared directory**. `[hydrogen]`
 
 - the status, hold reason, company type, country, fit score (a flame when it is above 75) and priority, and which values you set yourself;
 - buttons that appear when they apply: **Journey**, **Research again** (any researched lead whose email has not left: the next run reads the site and searches the news afresh, then checks fit, people and address and writes the email again; an email waiting for review or approved is cancelled; what you set yourself is kept and addresses already found are reused at no cost), **Retry** (failed), **Override and qualify** (disqualified, except where a country rule blocks contact: record a person's consent instead);
@@ -321,14 +318,14 @@ Every company, 25 to a page, each with its website's icon. Search by name or dom
 - **Edit this lead** (right): name, country, priority and campaign. What you save is marked as yours and kept. If something changed the lead meanwhile, you are asked to reload;
 - **Danger zone** (right, red): **Suppress this domain** for everyone at the company, and **Delete permanently…**, which removes the lead for good with its people, addresses, emails, notes and history, and any draft waiting in your mailbox. You must type the lead's domain before the button works, and the server checks it again. You can tick *Also never contact this domain again*. A lead that has already been emailed **cannot** be deleted: suppress it instead. Money already spent stays in the cost totals.
 
-**A lead's journey** (the *Journey* link) tells the whole story of one company:
+**Journey** (`#journey` on the account or company's page; old `/leads/{id}/journey` links redirect here, and clicking any step in the pipeline stepper at the top jumps straight to that stage) tells the whole story of one company: `[hydrogen]`
 
-- what state the lead is in and **what happens next** (and whether the next move is yours), how many of the eight stages are finished, what has been spent on it, and how many people and emails there are;
-- the **stage bar** of the eight stages: Intake, Research, Qualification, People, Email address, Copy, Review, and Draft and outreach. Green is done, blue is next for the engine, amber is held or waiting for you, red is failed or stopped, grey is not reached. Click a stage (or use the arrow keys) to read it. The page opens on the stage that needs attention;
-- each **stage** shows a summary, its details, any holds or failures, and the vendor calls made with their cost;
-- **How this lead arrived:** typed in, imported from a file, sent by the webhook or found by search, who added it and when, exactly what was supplied, and how the website was matched.
+- a headline and **What happens next** (and whether the next move is yours), plus four summary tiles: **Stages done**, **Credits used on this account/company**, **Per-account/Per-company charges**, and **Credits on calls**;
+- collapsible stages (`01` to `08`, opening automatically on the stage that is blocked or next, or the last finished one): each stage shows its summary, any *Holds, failures and overrides*, *What happened* facts, and its vendor/service and model calls with their credits;
+- inside the **Email address** stage, **How the email was found, in order** (or **How the address was found, in order** in Job Search) lists every address lookup, verification, and catch-all check in the exact order tried, tagging the lookup that found the active address with **Found the address**, alongside the total tries and credits;
+- **How this account/company was added**: how it arrived (typed in, imported from a file, webhook, or search), when, by whom, and the origin facts.
 
-It only shows; to act, use **Open the lead to act on it**.
+To see the full call table, your kept values, drafts/notes, and the day-by-day activity log, open the **Details** fold directly beneath **Journey** (its *How the email/address was found* link also jumps straight to the email waterfall inside **Journey**). `[hydrogen]`
 
 ### 5.6 Runs
 
@@ -452,29 +449,39 @@ The chat app reads lead research, websites and drafts, which come from the web. 
 
 ---
 
-## The dual-mode app (web4): what is in production now
+## The dual-mode app (web4): what is in production now `[hydrogen]`
 
 Since 2026-12-07 the app you see is **web4**, a redesign for the two kinds of workspace:
-**Customer Search** and **Job Search**. Your data, accounts and bookmarks are unchanged. The
-sections of this manual that describe screens were written for the earlier app: the work is the
-same, but names and places differ as below.
+**Customer Search** and **Job Search**. Your data, accounts and bookmarks are unchanged. Some earlier
+sections of this manual still mention older screen names (`Emails ready`, `Failed leads`, `Leads`,
+`Discovery runs`, `Campaigns`); the work is the same, with names and places updated as below.
 
 - **The badge** under the workspace's name says which mode you are in. A job search calls things
   Companies, Intro notes and Target profile; customer search calls them Accounts, Outreach drafts
   and ICP brief.
 - **The menu:** Today, To approve (was Emails ready), Needs you (was Failed leads, plus holds),
-  Accounts or Companies (was Leads), Searches (was Discovery runs), ICP brief or Target profile
-  (was Campaigns), Settings, and Jobs in a job search. LinkedIn messages, What to do next and
-  Reports are reached with **⌘K** (Ctrl+K) or from Today.
+  Accounts or Companies (was Leads), Jobs (in a job search), Searches (was Discovery runs),
+  ICP brief or Target profile (was Campaigns), LinkedIn messages, What to do next, Reports, and
+  Settings. You can also jump to any page or record with **⌘K** (Ctrl+K). `[hydrogen]`
+- **Top-bar Add button:** **Add accounts** (or **Add companies** in Job Search) opens the add page
+  from anywhere (icon-only on medium screens; hidden for read-only viewers, while gated, and in
+  Job Search until sources, profile and search setup are done). `[hydrogen]`
+- **Journey on the account/company page:** restored as the **Journey** section (`#journey`) on
+  each record page (old `/leads/{id}/journey` links redirect there). Clicking any step in the
+  pipeline stepper jumps to and opens that stage, and the Email address stage shows the ordered
+  email waterfall (**How the email/address was found, in order**). `[hydrogen]`
 - **Sign in with an emailed link:** on the sign-in page choose *Email me a sign-in link*, then
   press *Sign me in* on the page the link opens. A link works once, for 15 minutes. Platform staff
   use their password. Reset and sign-in emails are limited to 3 an address in 15 minutes.
 - **Not a fit** on a draft or account can also add your reason to the rule-outs, with Undo.
 - **Archive** an account from the list or its page; the engine stops working on it. *Archived*
   shows them and *Restore* brings one back. A draft already in your mailbox stays there.
-- **Guided tour:** it opens once per browser after setup: six steps, one for each place in the
-  menu. *Next* (or →, Enter) goes on, *Back* (or ←) goes back, *Skip tour* or Escape closes it.
-  To see it again press ⌘K and choose *Take the tour*, or choose it in your account menu.
+- **Guided tour:** it opens once per browser per mode after setup: six steps, one for each daily
+  menu place (**Today**, **To approve**, **Needs you**, **Accounts**/**Companies**, **Searches**,
+  **ICP brief**/**Target profile**). *Next* (or →, ↓, Enter) goes on, *Back* (or ←, ↑) goes back,
+  *Skip tour* or Escape closes it, and the last step says *Done*. On a phone, Searches and the
+  brief sit under **More**. To see it again press ⌘K and choose *Take the tour*, or choose it in
+  your account menu. `[hydrogen]`
 - **Plan & credits** (Settings) is open to members too, who may ask for more AI credits.
 - **Setup check** (Settings) lists what is still missing, with one button to fix each.
 
@@ -694,7 +701,7 @@ Every line has `timestamp` (UTC), `level`, `logger`, `event`, `service`, `versio
 | Symptom | Likely cause and fix |
 |---|---|
 | The server will not start: "SMTP_HOST is not set" | In production the app must be able to send invitations and resets. Set the `SMTP_*` settings and `EMAIL_FROM` |
-| Page loads but shows only "Loading…" or a blank | The web app was not built: `cd web2 && npm ci && npm run build` |
+| Page loads but shows only "Loading…" or a blank | The web app was not built: `cd web4 && npm ci && npm run build` `[hydrogen]` |
 | Something failed in the browser and the message ends "Reference: …" | Search the logs for that reference (see 13a); the line with `unhandled_error` has the cause |
 | A lead fails with "has no first and last name" | A person was saved with one word. Open the lead, press **Edit** on the person, give both names (or a work email) and **Save and retry the email step** |
 | A button fails with "The server has no such endpoint" (or, on an older version, "Method Not Allowed") | The page is newer than the running server. Stop `uv run outbound serve` and `uv run outbound worker` and start them again. Do this after every update |
@@ -781,9 +788,9 @@ Each note links one page written for that company: what you noticed, what you ha
 - It also comes down by itself when the note is rejected, when the reader opts out, or when the company is removed.
 - **Views** count mail scanners as well as people.
 
-### The tour
+### The tour `[hydrogen]`
 
-Four short stops, once per browser: Today, Notes ready, Companies, Your profile. Open it again from your account menu.
+Six steps, once per browser, after setup is done: **Today**, **To approve**, **Needs you**, **Companies**, **Searches**, and **Target profile** (on a phone, the last two sit under **More**). Open it again from **⌘K** (**Ctrl+K**) → **Take the tour**, or from **Take the tour** in your account menu.
 
 ## 15. Glossary
 

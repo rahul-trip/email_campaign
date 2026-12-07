@@ -109,17 +109,20 @@ export function RecordsPage() {
           {/* A view replaces the filters; the order stays. */}
           <ViewMenu search={search} onPick={(v) => void navigate({ to: ".", search: { sort: search.sort, ...v.search } as never, replace: true })} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Job Search: a search is where most companies come from. It opens Searches, where a search is started. */}
-          {job && (
-            <Link to="/runs" className={buttonClass("secondary")}>
-              <Play className="size-4" aria-hidden /> Run search
+        {/* [hydrogen] Do not offer Run search / Add action links to a read-only viewer. */}
+        {!readOnly && (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Job Search: a search is where most companies come from. It opens Searches, where a search is started. */}
+            {job && (
+              <Link to="/runs" className={buttonClass("secondary")}>
+                <Play className="size-4" aria-hidden /> Run search
+              </Link>
+            )}
+            <Link to="/targets" className={buttonClass("primary")}>
+              <Plus className="size-4" aria-hidden /> {job ? "Add a company" : `Add ${words.records.toLowerCase()}`}
             </Link>
-          )}
-          <Link to="/targets" className={buttonClass("primary")}>
-            <Plus className="size-4" aria-hidden /> {job ? "Add a company" : `Add ${words.records.toLowerCase()}`}
-          </Link>
-        </div>
+          </div>
+        )}
       </header>
 
       <Tabs label="Status" value={tab} onChange={(t) => set({ ...CLEAR.tab, tab: t === "all" ? undefined : t })} tabs={TAB_ORDER.map((t) => ({ value: t, label: TAB_LABEL[t], count: tabCount(t) }))} />
@@ -236,9 +239,12 @@ export function RecordsPage() {
             <Empty
               title={`No ${words.records.toLowerCase()} yet`}
               action={
-                <Link to="/targets" className={buttonClass("primary")}>
-                  Add {words.records.toLowerCase()}
-                </Link>
+                // [hydrogen] Hide the empty-state Add link for read-only viewers.
+                !readOnly && (
+                  <Link to="/targets" className={buttonClass("primary")}>
+                    Add {words.records.toLowerCase()}
+                  </Link>
+                )
               }
             >
               Add one by website or name, or let a search find some.

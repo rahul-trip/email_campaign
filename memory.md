@@ -10,14 +10,17 @@
 - Stitch MCP is connected. Project: **Design System Generator** (`projects/7399113199558765054`), design system `Outbound` (matches `docs/design.md`).
 - Base screen `c3ee94dee52547818ee58ce329eb84a2` ("Outbound — Home Dashboard"). Dashboard Variant 2 (`b82c0f5861154818bfab6fc0ea6a9c98`) is the one implemented.
 
-## Project status (2026-11-06)
-- Phases 6a–6d, 4a, 6g and the deploy fixes are merged to `main`.
-- Phase 6h (owners-and-join-requests, migration 0017) is merged as PR #40. The join-request flow is in production code but may not be on the VM yet: it needs a deploy with `ref=main`.
-- **Discovery and qualification** is built on four stacked local branches, not pushed: `phase-6/discovery-brief` (0018) → `-sources` (0019) → `-qualification` → `-more-sources`. All checks pass (2063 Python tests, 880 on Postgres, 38 Playwright). A final whole-branch review found 5 important issues, all fixed. 11 minor ones are deferred and listed under *Left* in `docs/phases/PROGRESS-6.md` (Discovery and qualification).
-- **Open live checks for discovery:** Exa and Companies House advanced search against real keys (R-30), whether the YC mirror is fresh (R-29), and one discovery run each for a startup campaign and a UK SME campaign.
-- Still open: `phase-6/technical-docs` (19 commits not on `main`) and `phase-3b/web2` (2 commits not on `main`).
+<!-- [hydrogen] Updated project status and ship conventions to reflect web4 & prod deploy -->
+## Project status (2026-12-07, [hydrogen])
+- **web4 is live in production** (`web2/` and `web3/` are retired; `outbound serve` serves `web4/dist`).
+  - PR #168 (`phase-6/web4-foundation`) retired `web3/` and shipped `web4/`.
+  - PR #169 (`phase-6/web4-follow-up`) restored all 10 high, 41 medium, and 70 low items from `web4/INVENTORY-CHECK.md`, including the Journey section on `Record.tsx`, menu items (`Reports`, `Triage`, `LinkedIn`), and top-bar Add button.
+  - PR #170 (`phase-6/web4-follow-up-2`) shipped `Record.tsx` Journey key fix, top-bar viewer check, and temporary `test.fixme` on `approval-guards.spec.ts` (deployed to VM `136.71.142.213`, release `094c15683fa1`).
+  - Active branch `phase-6/web4-follow-up-3` completed the remaining handover items: triaged & restored the 5 `approval-guards.spec.ts` tests (`Review.tsx` + `review/Panel.tsx`), hid `Add`/`Run search` for read-only viewers in `Records.tsx` + `roles.spec.ts`, hardened `records/Journey.tsx`, added `web4/e2e/journey.spec.ts` and `web4/e2e/gaps-follow-up.spec.ts`, synced `docs/technical/lld/web-frontend.md` and `docs/USER_MANUAL.md`, and passed all 135 Playwright E2E tests (headed, `:8777`) plus `ruff`, `mypy`, `lint-imports`, `scripts.theme --check`, `typecheck`, `check:tokens`, and `vite build`. See `web4/memory.md` for full details.
+- **Database & migrations**: Supabase Postgres (`us-east-1`, session pooler) at migration `0054` (`0053` archived leads, `0054` sign-in link).
 - Permanent constraints: no separate owner role (admin is the top role). A workspace's creator becomes an admin.
 
-## How the operator works
-- The operator opens pull requests themselves. Commit on the task branch, but never push or create a PR.
+## How the operator works ([hydrogen])
+- VM: `jijianoagency@136.71.142.213` (SSH key `~/.ssh/gcp_key2`, public URL `https://reachout.thehumanfriend.com` via Cloudflare Tunnel).
+- Deploy workflow: start from fresh `main`, open/merge PR, cancel PR/merge CI runs when shipping fast, and trigger `deploy.yml` with `host=136.71.142.213`, `username=jijianoagency`, `ref=main`, `run_checks=false` (PR CI is the single full check when running CI).
 - `apgent.md` was a stray symlink to `agent.md` and was removed on 2026-11-06. `agent.md` is the single agent file.

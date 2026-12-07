@@ -156,8 +156,8 @@ for (const { name, open, panel } of [
     panel: (page: Page) => page.getByRole("dialog", { name: /shortcuts/i }),
   },
 ]) {
-  // FIXME: after Escape closes the panel, A no longer approves (the "A still works" control step fails since the follow-up changes); possible regression, not yet triaged.
-  test.fixme(`A does nothing while ${name} is open`, async ({ page }) => {
+  // [hydrogen] Restored after fixing inReview() for focus landing on <main id="main" tabIndex={-1}>.
+  test(`A does nothing while ${name} is open`, async ({ page }) => {
     const approvals = await review(page, [standIn(template, 1)]);
     await expect(approveButton(page)).toBeEnabled();
     await open(page);
