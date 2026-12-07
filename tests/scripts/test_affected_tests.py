@@ -461,3 +461,90 @@ def test_a_push_to_main_is_selected_against_the_previous_commit() -> None:
     ci = (ROOT / ".github/workflows/ci.yml").read_text()
     assert "github.event.before" in ci
     assert "github.event_name != 'pull_request'" not in ci
+
+
+# --- narrow "global" files: only the tests that name a changed symbol -------------------------
+
+OLD_CONFIG = """from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    model_config = {"env_file": ".env"}
+    llm_temperature: float = 0.2
+    llm_model: str = "x"
+
+    @field_validator("llm_model")
+    def _check(cls, v):
+        return v
+"""
+OLD_SCHEMAS = "class LeadOut:\n    id: str\n\n\nclass CampaignOut:\n    id: str\n"
+NARROW_EDGES = {
+    **EDGES,
+    "outbound.config": [],
+    "outbound.api.schemas": [],
+    "outbound.services.llm": ["outbound.config"],
+    "outbound.services.other": ["outbound.config"],
+    "tests.services.test_llm": ["outbound.services.llm"],
+    "tests.services.test_other": ["outbound.services.other"],
+    "tests.test_env": [],
+    "tests.api.test_leads": ["outbound.api.schemas"],
+    "tests.api.test_campaigns": ["outbound.api.schemas"],
+}
+
+
+def narrow_repo(new: dict[str, str], old: dict[str, str]) -> Repo:
+    texts = {
+        "outbound/services/llm.py": "settings.llm_temperature",
+        "outbound/services/other.py": "settings.llm_model",
+        "tests/test_env.py": 'monkeypatch.setenv("LLM_TEMPERATURE", "1")',
+        "tests/api/test_leads.py": "LeadOut(id='1')",
+        "tests/api/test_campaigns.py": "CampaignOut(id='1')",
+        **new,
+    }
+    graph = FakeGraph(NARROW_EDGES)
+    files = [py_path(m) for m in sorted(graph.modules)]
+    return Repo(
+        tests=[f for f in files if at.is_test_file(f)],
+        exists=lambda p: p in files,
+        text_of=lambda p: texts.get(p, ""),
+        python_files=files,
+        graph=graph,
+        old_text_of=old.get,
+    )
+
+
+def test_a_config_field_change_selects_only_its_users() -> None:
+    config = "outbound/config.py"
+    new = OLD_CONFIG.replace("0.2", "0.3")
+    result = select_python([config], narrow_repo({config: new}, {config: OLD_CONFIG}))
+    assert not result.full
+    assert result.files == ["tests/services/test_llm.py", "tests/test_env.py"]
+    assert "outbound/config.py: llm_temperature changed" in result.reason
+
+
+@pytest.mark.parametrize(
+    "new",
+    [
+        OLD_CONFIG.replace("return v", "return v.strip()"),  # a validator
+        OLD_CONFIG.replace('".env"', '".env.local"'),  # model_config
+        "import os\n" + OLD_CONFIG,  # imports
+        OLD_CONFIG + "\nprint(Settings())\n",  # module-level code
+        OLD_CONFIG + "\ndef (:\n",  # cannot parse
+    ],
+)
+def test_a_config_change_that_reaches_every_field_runs_the_full_suite(new: str) -> None:
+    config = "outbound/config.py"
+    assert select_python([config], narrow_repo({config: new}, {config: OLD_CONFIG})).full
+
+
+def test_a_config_file_with_no_base_version_runs_the_full_suite() -> None:
+    assert select_python(["outbound/config.py"], narrow_repo({}, {})).full
+
+
+def test_a_schemas_class_change_selects_its_users() -> None:
+    schemas = "outbound/api/schemas.py"
+    new = OLD_SCHEMAS.replace("    id: str\n\n", "    id: str\n    name: str\n\n", 1)
+    result = select_python([schemas], narrow_repo({schemas: new}, {schemas: OLD_SCHEMAS}))
+    assert not result.full
+    assert "tests/api/test_leads.py" in result.files
+    assert "tests/api/test_campaigns.py" not in result.files
