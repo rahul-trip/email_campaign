@@ -10,6 +10,7 @@ import { Button, Card } from "../../ui/core";
 import { StatusBadge } from "../../ui/badges";
 import { useToast } from "../../ui/overlay";
 import { STAGES, STAGE_LABEL, countsOf, discovering, discoveryLine, phaseLabel, stageLabel, stagesDone, totalsOf } from "./runs";
+import { isViewing, useCurrent } from "../../app/session";
 
 export type Run = Awaited<ReturnType<typeof getRuns>>[number];
 export const getRuns = () => ok(client.GET("/api/runs"));
@@ -120,6 +121,7 @@ export function RunningSearch({ run }: { run: Run }) {
   const kind = useKind();
   const { words } = useMode();
   const cancel = useCancel();
+  const readOnly = isViewing(useCurrent().workspace);
   const done = stagesDone(run.counts);
   const reported = countsOf(run.counts);
   const totals = totalsOf(run.counts);
@@ -145,7 +147,7 @@ export function RunningSearch({ run }: { run: Run }) {
             )}
           </h2>
         </div>
-        <Button variant="tertiary" size="sm" busy={cancel.isPending} onClick={() => cancel.mutate(run.id)}>
+        <Button variant="tertiary" size="sm" busy={cancel.isPending} disabled={readOnly} title={readOnly ? "Read-only access" : undefined} onClick={() => cancel.mutate(run.id)}>
           <Square className="size-3.5" aria-hidden /> Stop search
         </Button>
       </div>

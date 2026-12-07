@@ -330,7 +330,7 @@ class ReportRepository(ScopedRepository):
             LeadChargeRow.created_at < until,
         )
 
-    # ------------------------------------------------------------------ web3 read models
+    # ---------------------------------------------------------------- read models for the web app
 
     def daily(self, since: datetime, until: datetime) -> list[DayRow]:
         """One row per UTC day from ``since`` to ``until``, oldest first, days with nothing

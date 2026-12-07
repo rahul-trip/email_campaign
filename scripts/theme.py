@@ -3,12 +3,11 @@
     uv run python -m scripts.theme           # rewrite the outputs (and re-render the PNG icons)
     uv run python -m scripts.theme --check   # fail when an output is stale or a colour is stray
 
-The outputs are the web app's tokens (``web3/src/theme.generated.css``), the public proof page's
+The outputs are the web app's tokens (``web4/src/theme.generated.css``), the public proof page's
 and Outbound's own emails' colours (``outbound/domain/theme_tokens.py``, which
-``outbound/api/proof_html.py`` and ``outbound/services/email_layout.py`` read), the app's preview
-of the proof page (``web3/src/components/proof-page.css``, by ``scripts/proof_css.py``), the chat
-app card's fallback colours (a marked block in ``outbound/api/mcp/app.html``) and the favicon
-(``web3/public/favicon.svg``, and its PNGs, rendered by ``web3/scripts/render-icons.mjs``).
+``outbound/api/proof_html.py`` and ``outbound/services/email_layout.py`` read), the chat app card's
+fallback colours (a marked block in ``outbound/api/mcp/app.html``) and the favicon
+(``web4/public/favicon.svg``, and its PNGs, rendered by ``web4/scripts/render-icons.mjs``).
 
 ``--check`` also fails when a colour is written anywhere else in ``outbound/``, ``scripts/`` or the
 web app, and when a proof page or email text colour is under AA contrast. The web app's own
@@ -30,14 +29,12 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "theme/theme.toml"
-WEB_CSS = ROOT / "web3/src/theme.generated.css"
-WEB4_CSS = ROOT / "web4/src/theme.generated.css"
+WEB_CSS = ROOT / "web4/src/theme.generated.css"
 TOKENS_PY = ROOT / "outbound/domain/theme_tokens.py"
-PROOF_CSS = ROOT / "web3/src/components/proof-page.css"
 MCP_APP = ROOT / "outbound/api/mcp/app.html"
-FAVICON = ROOT / "web3/public/favicon.svg"
-PNGS = (ROOT / "web3/public/favicon-32.png", ROOT / "web3/public/apple-touch-icon.png")
-GENERATED = (WEB_CSS, WEB4_CSS, TOKENS_PY, PROOF_CSS, FAVICON)
+FAVICON = ROOT / "web4/public/favicon.svg"
+PNGS = (ROOT / "web4/public/favicon-32.png", ROOT / "web4/public/apple-touch-icon.png")
+GENERATED = (WEB_CSS, TOKENS_PY, FAVICON)
 
 MADE = "Made by scripts/theme.py from theme/theme.toml. Do not edit"
 BEGIN = "/* theme: made by scripts/theme.py from theme/theme.toml; do not edit */"
@@ -220,14 +217,6 @@ def tokens_py(theme: Theme) -> str:
     return "\n".join(lines)
 
 
-def proof_css(theme: Theme) -> str:
-    """The app's preview stylesheet, made from the proof page's style with these colours."""
-    from outbound.api.proof_html import build_style
-    from scripts.proof_css import build
-
-    return build(build_style(_proof(theme, "light"), _proof(theme, "dark"), _proof(theme, "print")))
-
-
 def mcp_app(theme: Theme, current: str) -> str:
     light = theme.roles("mcp_app", "light", tuple(MCP_HOST))
     dark = theme.roles("mcp_app", "dark", tuple(MCP_HOST))
@@ -270,7 +259,7 @@ def icon_stamp(theme: Theme) -> str:
 
 
 def png_stamp(path: Path) -> str:
-    """The ``theme`` text chunk of a PNG (written by web3/scripts/render-icons.mjs), or ""."""
+    """The ``theme`` text chunk of a PNG (written by web4/scripts/render-icons.mjs), or ""."""
     data = path.read_bytes() if path.exists() else b""
     at = 8
     while at + 8 <= len(data):
@@ -286,9 +275,7 @@ def outputs(theme: Theme) -> dict[Path, str]:
     """Every text output as it should be."""
     return {
         WEB_CSS: web_css(theme),
-        WEB4_CSS: web_css(theme),
         TOKENS_PY: tokens_py(theme),
-        PROOF_CSS: proof_css(theme),
         MCP_APP: mcp_app(theme, MCP_APP.read_text(encoding="utf-8")),
         FAVICON: favicon(theme),
     }
@@ -296,18 +283,10 @@ def outputs(theme: Theme) -> dict[Path, str]:
 
 # ------------------------------------------------------------------ stray colours
 
-SCANNED = (
-    "outbound",
-    "scripts",
-    "web3/src",
-    "web3/public",
-    "web3/index.html",
-    "web4/src",
-    "web4/index.html",
-)
+SCANNED = ("outbound", "scripts", "web4/src", "web4/public", "web4/index.html")
 TEXT = (".py", ".html", ".css", ".svg", ".ts", ".tsx", ".js", ".mjs")
 # The generated API client (OpenAPI text, not styles), and this file (it names what it looks for).
-SKIPPED = {"web3/src/api/schema.ts", "web4/src/api/schema.ts", "scripts/theme.py"}
+SKIPPED = {"web4/src/api/schema.ts", "scripts/theme.py"}
 # A deliberate exception: (path, the text found) and the reason.
 ALLOWED: dict[tuple[str, str], str] = {}
 NAMED = (
@@ -374,12 +353,12 @@ def stray_colours(files: list[Path], root: Path = ROOT) -> list[str]:
 
 def render_icons(theme: Theme) -> None:
     tile = theme.roles("favicon", "light", ("tile",))["tile"]
-    web3 = ROOT / "web3"
-    if not (web3 / "node_modules/@playwright/test").exists():
-        raise ThemeError("the PNG icons need web3's Playwright: run `npm ci` in web3/, then again")
+    web = ROOT / "web4"
+    if not (web / "node_modules/@playwright/test").exists():
+        raise ThemeError("the PNG icons need web4's Playwright: run `npm ci` in web4/, then again")
     subprocess.run(
         ["node", "scripts/render-icons.mjs", tile, icon_stamp(theme)],  # noqa: S607  (node from PATH)
-        cwd=web3,
+        cwd=web,
         check=True,
     )
 

@@ -6,6 +6,7 @@ process executes them, so the app stays responsive and a long run survives a pag
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections.abc import Awaitable, Callable
@@ -64,23 +65,18 @@ from outbound.services.vendors import LiveProviders, VendorService
 
 log = get_logger(__name__)
 
-# The built web apps; ``WEB_APP`` picks one. web3 is the app; web4 is the dual-mode redesign (served
-# only when chosen and built); web2 stays in the repo, unused. Every one is a single-page app that
-# reads its route from the address, so the page route below hands each of them every path.
+# The built web app (web4/, ADR 0051). It is a single-page app that reads its route from the
+# address, so the page route below hands it every path. web3/ and web2/ stay in the repository but
+# are not built or served, so there is no setting to choose between them.
 ROOT = Path(__file__).resolve().parents[2]
-WEB_DIST = ROOT / "web3" / "dist"
-
-
-def web_dist_for(app_name: str) -> Path:
-    return ROOT / app_name / "dist"
+WEB_DIST = ROOT / "web4" / "dist"
 
 
 SECURITY_HEADERS = {
     # Everything the page loads comes from this server; nothing may frame it (an invisible
     # frame over the Approve button would be click-jacking); nothing is guessed from content.
     "Content-Security-Policy": (
-        # Lead website icons come from DuckDuckGo's icon service, and only from there.
-        "default-src 'self'; img-src 'self' data: https://icons.duckduckgo.com; "
+        "default-src 'self'; img-src 'self' data:; "
         "frame-ancestors 'none'; "
         "object-src 'none'; base-uri 'none'; form-action 'self'"
     ),
@@ -289,8 +285,11 @@ def create_app_from_container(container: Container) -> FastAPI:
     factory = ServicesFactory(
         container, live=checked_every(30, live.get, lambda: api_vendors(config))
     )
-    web_dist = web_dist_for(config.web_app)
-    if not (web_dist / "index.html").exists():
+    # WEB_APP chose the app until web3 was retired. A value left in Doppler or .env is not an
+    # error (settings ignore unknown names); say once that it does nothing.
+    if (stale := os.environ.get("WEB_APP")) and stale != "web4":
+        log.warning("web_app_setting_ignored", web_app=stale, serving="web4")
+    if not (WEB_DIST / "index.html").exists():
         # The API still runs, but every page answers 404: say why once, at start.
-        log.warning("web_app_not_built", web_app=config.web_app, web_dist=str(web_dist))
-    return create_app(factory, web_dist=web_dist)
+        log.warning("web_app_not_built", web_dist=str(WEB_DIST))
+    return create_app(factory, web_dist=WEB_DIST)

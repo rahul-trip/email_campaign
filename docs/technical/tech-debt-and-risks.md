@@ -153,10 +153,10 @@ Read in `outbound/api/auth.py` and `deploy/`:
 ### R-16 · P2 · Supply chain: gaps in update and pinning coverage
 
 - **What:**
-  - Dependabot covers `uv`, `npm` in `/web` and GitHub Actions. It does not cover `/web3`, the app that is actually served, or the Docker base images. (Version-update PRs are paused anyway: [R-34](#r-34--p2--dependencies-advisory-checks-and-update-prs-are-switched-off-during-development).)
+  - Dependabot covers `uv`, `npm` in `/web` and GitHub Actions. It does not cover `/web4`, the app that is served, or the Docker base images. (Version-update PRs are paused anyway: [R-34](#r-34--p2--dependencies-advisory-checks-and-update-prs-are-switched-off-during-development).)
   - Actions are pinned by tag, not by commit SHA. Base images are pinned by tag, not digest. The Doppler apt channel is `any-version`.
   - No container image scan runs.
-  - ~~CI still builds, tests and audits the legacy `web/`, which is no longer served.~~ Fixed 2026-11-19: commit `621c6f5` removed those jobs; CI now builds, tests and audits `web3` only (jobs `web3`, `web3-browser`, `security`).
+  - ~~CI still builds, tests and audits the legacy `web/`, which is no longer served.~~ Fixed 2026-11-19 (commit `621c6f5`); since 2026-12-07 CI builds, checks and audits `web4` only (jobs `web4`, `web4-browser`, `security`).
 - **Read:** `.github/dependabot.yml`, `.github/workflows/ci.yml`, `Dockerfile`.
 - **Links:** [supply chain](security/supply-chain.md).
 
@@ -442,7 +442,7 @@ Chat tests of the MCP server against the live workspace (2026-12-01 and 02) foun
 
 - **Was:** `ReviewService.queue` read the lead, the person, the address and the event history one email at a time, plus the workspace settings again for each, about six queries per email. The database is a network away (about 30 ms from the VM), so 44 waiting emails took 11.7 s and sent 689 KB, most of it each lead's whole research record. Today asked for the entire queue every 15 s to show ten emails, and the other requests on the page queued behind it (each took about 3 s while it ran).
 - **Fixed by:** `ReviewService.queue` reads the emails, then their leads, people and addresses together (`get_many` on the three repositories, one events query, the settings once): six queries however long the queue is. `GET /api/review` takes `limit`, `best` and `slim`; `StatusOut.waiting_hot` replaces counting hot emails in the list; Today asks for its ten best, slim.
-- **Evidence:** `tests/db/test_review_queue.py` (a queue of 14 costs the same number of queries as a queue of 2; best first; the same items as read one at a time; the hot count), `tests/api/test_web3_reads.py` (the parameters and the status count); also run on Postgres.
+- **Evidence:** `tests/db/test_review_queue.py` (a queue of 14 costs the same number of queries as a queue of 2; best first; the same items as read one at a time; the hot count), `tests/api/test_web_app_reads.py` (the parameters and the status count); also run on Postgres.
 - **Still open:** other lists may read per row in the same way (the Failed leads rows and the lead page were not measured); look for it by counting queries, as the new test does.
 
 ### R-53 · P2 · Normal drop-outs were shown as failures, so the few wins were buried — closed 2026-11-19

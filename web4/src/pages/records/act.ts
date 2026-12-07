@@ -8,8 +8,8 @@ export const problemText = (e: unknown, fallback = "That didn't go through. Noth
   e instanceof ApiProblem && e.message ? e.message : fallback;
 
 type Opts = {
-  /** The success toast. */
-  done: string;
+  /** The success toast; a function when it depends on how the write went. */
+  done: string | (() => string);
   /** Makes the toast an undo toast; it runs this, then refreshes. */
   undo?: () => Promise<unknown>;
   fail?: string;
@@ -34,7 +34,7 @@ export function useAct() {
       refresh();
       const undo = opts.undo;
       toast({
-        message: opts.done,
+        message: typeof opts.done === "function" ? opts.done() : opts.done,
         undo: undo
           ? () => {
               undo().then(

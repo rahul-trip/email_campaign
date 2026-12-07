@@ -7,7 +7,7 @@ import { StatusBadge } from "../../ui/badges";
 import { Button } from "../../ui/core";
 import { Field, Textarea } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
-import { putBack, takeOut } from "./local";
+import { pagesSeen, putBack, takeOut } from "./local";
 import { Modal } from "./Parts";
 
 type Page = Schemas["ProofPageOut"];
@@ -22,6 +22,25 @@ export function pageHint(page: Page | null | undefined, linked: boolean): string
   if (page.state === "withdrawn") return "The page is taken down.";
   return linked ? "Approving makes the page public." : "The page stays private: its address is not in the note.";
 }
+
+/**
+ * No page goes live unseen: approving a note that links a draft page publishes it, so every place
+ * that approves holds back until the person has opened the page's preview (`PagePreview`).
+ */
+export function usePageGate(messageId: string, page: Page | null | undefined, text: string) {
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  return {
+    unseen: needsLook(messageId, page, text),
+    previewOpen: openFor === messageId,
+    openPreview: () => {
+      pagesSeen.add(messageId);
+      setOpenFor(messageId);
+    },
+    closePreview: () => setOpenFor(null),
+  };
+}
+
+export const needsLook = (messageId: string, page: Page | null | undefined, text: string) => page?.state === "draft" && linkedIn(page, text) && !pagesSeen.has(messageId);
 
 /** The page's own words, as its reader will see them. Opened from the pane or from "See the page first". */
 export function PagePreview({ page, open, onClose }: { page: Page; open: boolean; onClose: () => void }) {

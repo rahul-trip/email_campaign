@@ -133,7 +133,6 @@ Accounts, sessions and permissions replaced the single operator password in Phas
 | `MCP_ENABLED` | bool | true | | D (`false` to turn it off) | Serves the MCP server at `/mcp`, so workspace admins can read their workspaces from a chat app ([ADR 0038](../adr/0038-mcp-server-for-workspace-admins.md)) |
 | `SUPERADMIN_ENABLED` | bool | true | | D (`false` to disable) | Alpha-only: lets a platform superadmin read any workspace, read-only |
 | `TERMS_VERSION` | str | `2026-10` | | D if changed | The Terms version a person accepts when they set a password |
-| `WEB_APP` | `web3` \| `web4` \| `web2` | `web3` | | D if changed | Which built web app `outbound serve` hands out: `web3/dist` (the app; the Docker image builds it), `web4/dist` (the dual-mode redesign; the Docker image builds it too; locally run `cd web4 && npm ci && npm run build` first) or `web2/dist` (the old app, kept in the repo but no longer used or built). Every path that is not `/api/…`, `/assets/…`, `/mcp`, the MCP sign-in routes or `/p/…` loads the chosen app's `index.html`, so its own routes (`/w/{slug}/…`, `/sign-in`, `/sign-in-link`, `/invite/…`, `/admin`, `/connect`…) work alike (`outbound/api/app.py::create_app`, `tests/api/test_web_app.py`). If the folder has no `index.html`, the API still runs, pages answer 404, and the start logs `web_app_not_built`. |
 | `EMAIL_FROM` | str | `Outbound <no-reply@localhost>` | | D | From-address on invitation/reset emails |
 | `SMTP_HOST` | str | — (blank: log instead of send) | | D in production | The platform's own outbound mail relay for invites and resets — never a customer's mailbox |
 | `SMTP_PORT` | int | 587 | | — | — |
@@ -143,6 +142,8 @@ Accounts, sessions and permissions replaced the single operator password in Phas
 | `API_HOST` | str | `127.0.0.1` | | C (`0.0.0.0` inside the container) | Bind address |
 | `API_PORT` | int | 8000 | | C | Port inside the container (published on `127.0.0.1:$OUTBOUND_PORT`, default 8010) |
 | `FORWARDED_ALLOW_IPS` | str | `127.0.0.1` | | C (`*`) | Proxies whose `X-Forwarded-For` is trusted |
+
+**There is no `WEB_APP` setting.** It chose the web app until web3 was retired ([ADR 0051](../adr/0051-web4-one-app-for-both-kinds-of-workspace.md)). `outbound serve` hands out `web4/dist`, and every path that is not `/api/…`, `/assets/…`, `/mcp`, the MCP sign-in routes or `/p/…` loads its `index.html` (`outbound/api/app.py::create_app`, `tests/api/test_web_app.py`). A `WEB_APP` left in Doppler or `.env` is ignored (settings ignore unknown names): nothing fails, and a start with a value other than `web4` logs `web_app_setting_ignored`. Delete it. If `web4/dist` has no `index.html`, the API still runs, pages answer 404, and the start logs `web_app_not_built`.
 
 **Deployment-only variables** (read by the deploy scripts, not by `Settings`):
 

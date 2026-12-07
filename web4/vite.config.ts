@@ -2,7 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// web4, the dual-mode redesign, runs on :5176 beside web3 (:5175) and forwards /api to the Python server.
+// web4, the dual-mode redesign, runs on :5176 and forwards /api to the Python server.
 const target = process.env.API_TARGET ?? "http://127.0.0.1:8000";
 
 export default defineConfig({

@@ -439,12 +439,25 @@ function AddPerson({ company }: { company: Company }) {
   const [basis, setBasis] = useState<Schemas["ConsentBasis"] | "">("");
   const [evidence, setEvidence] = useState("");
   const consented = Boolean(basis && evidence.trim());
+  // A consent answers only these two holds (outbound/domain/policies.py); every other hold stays.
+  const consentHold = company.status === "held" && (company.hold_reason === "consent_required" || company.hold_reason === "entity_unknown");
+  const releases = consented && consentHold;
+  const record = useMode().words.record.toLowerCase();
+  const [stillHeld, setStillHeld] = useState(false);
   const add = useMutation({
-    mutationFn: () =>
-      run("add-person", async () => {
+    mutationFn: () => {
+      let refused = false;
+      setStillHeld(false);
+      return run("add-person", async () => {
         await ok(client.POST("/api/companies/{company_id}/people", { params: { path: { company_id: company.id } }, body: { full_name: name.trim(), title: title.trim() || null, email: email.trim() || null, consent_basis: consented ? (basis as Schemas["ConsentBasis"]) : null, consent_evidence: consented ? evidence.trim() : null } }));
-        if (consented && company.status === "held") await ok(client.POST("/api/companies/{company_id}/release-hold", { params: { path: { company_id: company.id } }, body: {} }));
-      }, { done: "Person added.", fail: "We couldn't add them. Check the details and try again." }),
+        // The person is saved by now, so a refused release is not a failed add.
+        if (releases)
+          await ok(client.POST("/api/companies/{company_id}/release-hold", { params: { path: { company_id: company.id } }, body: {} })).catch(() => {
+            refused = true;
+            setStillHeld(true);
+          });
+      }, { done: () => (refused ? `Person added. This ${record} stays on hold.` : releases ? "Person added and the hold released." : "Person added."), fail: "We couldn't add them. Check the details and try again." });
+    },
     onSuccess: (done) => {
       if (!done) return;
       setName("");
@@ -456,7 +469,7 @@ function AddPerson({ company }: { company: Company }) {
     onError: (e) => toast({ tone: "error", message: problemText(e) }),
   });
   return (
-    <details id="add-person" className="rounded-lg border border-line" open={company.status === "held" && (company.hold_reason === "consent_required" || company.hold_reason === "entity_unknown") ? true : undefined}>
+    <details id="add-person" className="rounded-lg border border-line" open={consentHold ? true : undefined}>
       <summary className="min-h-10 cursor-pointer px-3 py-2 text-body font-semibold text-ink hover:bg-surface-2">Add someone you know</summary>
       <div className="grid gap-3 border-t border-line p-3">
         <Field label="Full name">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
@@ -475,9 +488,15 @@ function AddPerson({ company }: { company: Company }) {
           )}
         </Field>
         {basis && <Field label="Where that came from">{(p) => <Input {...p} value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="e.g. they replied on 3 Dec" />}</Field>}
+        {releases && <p className="text-small text-ink-2">Adding them also releases the hold, and work on this {record} goes on.</p>}
+        {stillHeld && (
+          <p role="status" className="text-small text-attention">
+            The person is saved. The hold was not released: this {record} stays on hold.
+          </p>
+        )}
         <div>
           <Button variant="secondary" size="sm" busy={add.isPending} disabled={!name.trim() || (Boolean(basis) && !evidence.trim())} onClick={() => add.mutate()}>
-            Add person
+            {releases ? "Add and release hold" : "Add person"}
           </Button>
         </div>
       </div>

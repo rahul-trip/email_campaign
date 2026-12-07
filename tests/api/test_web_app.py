@@ -1,6 +1,5 @@
-"""Which built web app ``outbound serve`` hands out (``WEB_APP``), and that every client-side path
-of web3 and web4 loads the app's page. The built app is a stand-in ``index.html``; nothing is
-built."""
+"""Which built web app ``outbound serve`` hands out (web4), and that every client-side path loads
+the app's page. The built app is a stand-in ``index.html``; nothing is built."""
 
 from __future__ import annotations
 
@@ -8,10 +7,9 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
 from sqlalchemy import Engine
 
-from outbound.api.app import ROOT, WEB_DIST, create_app, web_dist_for
+from outbound.api.app import ROOT, WEB_DIST, create_app
 from outbound.api.deps import ServicesFactory
 from outbound.bootstrap import container_for
 from outbound.config import Settings
@@ -19,7 +17,7 @@ from outbound.providers.adapters.transactional_email import LogEmail
 
 PAGE = "<!doctype html><title>the app</title>"
 
-# Every path web3's and web4's own routers answer (web4/src/main.tsx, web4/src/app/Public.tsx):
+# Every path web4's own routers answer (web4/src/main.tsx, web4/src/app/Public.tsx):
 # a workspace's pages, sign-in and the emailed links, the staff console and the public pages.
 CLIENT_PATHS = [
     "/",
@@ -50,23 +48,20 @@ CLIENT_PATHS = [
 ]
 
 
-def test_web3_stays_the_default() -> None:
-    assert Settings(_env_file=None).web_app == "web3"
-    assert WEB_DIST == ROOT / "web3" / "dist"
+def test_web4_is_the_one_web_app() -> None:
+    assert WEB_DIST == ROOT / "web4" / "dist"
+    assert "web_app" not in Settings.model_fields  # nothing chooses another
 
 
-@pytest.mark.parametrize("name", ["web2", "web3", "web4"])
-def test_each_web_app_is_its_own_built_folder(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("WEB_APP", name)
-    settings = Settings(_env_file=None)
-    assert settings.web_app == name
-    assert web_dist_for(settings.web_app) == ROOT / name / "dist"
-
-
-def test_an_unknown_web_app_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("WEB_APP", "web5")
-    with pytest.raises(ValidationError):
-        Settings(_env_file=None)
+@pytest.mark.parametrize("stale", ["web2", "web3", "web5"])
+def test_a_web_app_setting_left_behind_does_not_stop_the_app(
+    stale: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # WEB_APP in Doppler or in a .env file from before web3 was retired.
+    env_file = tmp_path / ".env"
+    env_file.write_text(f"WEB_APP={stale}\n")
+    monkeypatch.setenv("WEB_APP", stale)
+    Settings(_env_file=env_file)
 
 
 @pytest.fixture

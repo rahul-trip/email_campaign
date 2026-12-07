@@ -40,7 +40,7 @@ from outbound.domain.role_families import (
     titles_in,
 )
 
-# The places the job search offers, in the order it shows them (web3 ``want.ts``).
+# The places the job search offers, in the order it shows them (web4 ``app/gate/want.ts``).
 PLACES = (
     "Remote", "India", "United States", "Europe", "Germany", "Netherlands", "Ireland",
     "United Kingdom", "France", "Spain", "Portugal", "Sweden", "Poland", "Switzerland",

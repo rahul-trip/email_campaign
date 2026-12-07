@@ -74,6 +74,38 @@ export function splitFooter(text: string): { head: string; tail: string } {
   return m ? { head: m[1]!, tail: m[2]! } : { head: text, tail: "" };
 }
 
+/**
+ * The note without the sentences that say `claim`, and nothing else changed: the greeting, the
+ * paragraphs, the line breaks and an address on its own line stay as they were. Null when no
+ * sentence says it.
+ */
+export function removeSentence(text: string, claim: string): string | null {
+  const needle = claim.toLowerCase();
+  const out: string[] = [];
+  let found = false;
+  let gap = false; // a whole line has just gone: do not leave two blank lines where it stood
+  for (const line of text.split("\n")) {
+    // Sentences at the even places, the spaces between them at the odd ones. "U.K." and "e.g." end nothing.
+    const parts = line.split(/(?<=[.!?]["'’”)]*)(?<!\b(?:[A-Z]|e\.g|i\.e)\.)(\s+)/);
+    let kept = "";
+    let dropped = false;
+    for (let i = 0; i < parts.length; i += 2) {
+      const sentence = parts[i]!;
+      if (sentence.toLowerCase().includes(needle) && !/^\s*\S+:\/\/\S+\s*$/.test(sentence)) dropped = found = true;
+      else if (sentence) kept += (kept ? parts[i - 1] : "") + sentence;
+    }
+    if (dropped && !kept.trim()) {
+      gap = true;
+      continue;
+    }
+    if (gap && !line.trim() && !out.at(-1)?.trim()) continue;
+    gap = false;
+    out.push(dropped ? kept : line);
+  }
+  if (gap) while (out.length && !out.at(-1)!.trim()) out.pop();
+  return found ? out.join("\n") : null;
+}
+
 /** The score's two parts, counted as the server counts them (outbound/domain/qualification.py). */
 export function scoreParts(research: { [key: string]: unknown } | null | undefined): { must: number; signals: number } | null {
   const q = research?.qualification as { criteria?: { kind?: string; verdict?: string; weight?: number }[] } | undefined;

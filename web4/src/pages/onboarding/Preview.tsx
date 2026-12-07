@@ -8,7 +8,7 @@ import { a } from "../../mode/dictionary";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, FlaskConical, Info, Lock, Pencil, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiProblem, client, ok } from "../../api/client";
 import { useCurrent } from "../../app/session";
 import { criteriaOf, tally } from "../../lib/criteria";
@@ -17,6 +17,7 @@ import { credits } from "../../lib/format";
 import { useUsage } from "../../lib/usage";
 import { emailKind, type ReviewItem } from "../../lib/cards";
 import { useMode } from "../../mode/ModeContext";
+import { needsLook, PagePreview, usePageGate } from "../review/ProofPane";
 import { ScoreChip, StatusBadge } from "../../ui/badges";
 import { Block, Button, Card } from "../../ui/core";
 import { CriteriaList } from "../../ui/Criteria";
@@ -46,16 +47,23 @@ export const getPending = (workspaceId: string): string | null => {
 /** The drafts waiting for a person, best fit first. */
 export function useSamples(limit: number, poll: boolean) {
   const q = useQuery({ queryKey: ["review"], queryFn: () => ok(client.GET("/api/review")), refetchInterval: poll ? 5000 : false });
+  // The last drafts can land between the final poll and the run's end: read once more then.
+  const { refetch } = q;
+  const polled = useRef(poll);
+  useEffect(() => {
+    if (polled.current && !poll) void refetch();
+    polled.current = poll;
+  }, [poll, refetch]);
   const items = [...(q.data ?? [])].sort((a, b) => (b.company.fit_score ?? -1) - (a.company.fit_score ?? -1)).slice(0, limit);
   return { q, items };
 }
 
-/** Approve one draft: saved to the mailbox as a draft, never sent. A flagged draft or one with skipped steps is read in To approve first. */
+/** Approve one draft: saved to the mailbox as a draft, never sent. A flagged draft, one with skipped steps or one whose page was not seen is read in To approve first. */
 export function useApprove() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (item: ReviewItem) => {
-      if (item.flagged || (item.skips?.length ?? 0) > 0) return { needsReading: true as const, id: item.message.id };
+      if (item.flagged || (item.skips?.length ?? 0) > 0 || needsLook(item.message.id, item.proof_page, item.message.generated_body)) return { needsReading: true as const, id: item.message.id };
       await ok(client.POST("/api/review/{message_id}/approve", { params: { path: { message_id: item.message.id } }, body: { edited_body: null, row_version: item.message.row_version, acknowledge_skips: false, acknowledge_flag: false } }));
       return { needsReading: false as const, id: item.message.id };
     },
@@ -207,6 +215,7 @@ function Detail({ item, onApprove, approving }: { item: ReviewItem; onApprove: (
   const t = tally(criteria);
   const body = item.message.final_body ?? item.message.generated_body;
   const person = [item.contact.full_name, item.contact.title].filter(Boolean).join(", ");
+  const gate = usePageGate(item.message.id, item.proof_page, item.message.generated_body);
   return (
     <Card as="section" className="space-y-5 p-5" aria-label={`Sample for ${item.company.name ?? item.company.domain}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -250,14 +259,28 @@ function Detail({ item, onApprove, approving }: { item: ReviewItem; onApprove: (
           <p className="max-h-72 overflow-auto text-body whitespace-pre-wrap text-ink">{body}</p>
         </div>
       </div>
+      {gate.unseen && <SeePageFirst onSee={gate.openPreview} />}
+      {item.proof_page && <PagePreview page={item.proof_page} open={gate.previewOpen} onClose={gate.closePreview} />}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <span className="mr-auto inline-flex items-center gap-1.5 text-small text-muted"><Info className="size-4 shrink-0" aria-hidden /> {mode === "job" ? "We'll ask you to connect your mailbox when you approve." : "You'll connect a work mailbox when you approve."}</span>
         <Link to="/review" search={{ message: item.message.id } as never} className="inline-flex min-h-10 items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-body font-semibold text-ink hover:bg-surface-2 pointer-coarse:min-h-11"><Pencil className="size-4" aria-hidden /> Edit</Link>
-        <Button variant="primary" busy={approving} onClick={() => onApprove(item)}>
+        <Button variant="primary" busy={approving} disabled={gate.unseen} onClick={() => onApprove(item)}>
           <ShieldCheck className="size-4" aria-hidden /> {mode === "job" ? "Approve & save to drafts" : "Approve & save draft"}
         </Button>
       </div>
     </Card>
+  );
+}
+
+/** Why Approve is off: it would publish a page the person has not seen. */
+export function SeePageFirst({ onSee }: { onSee: () => void }) {
+  return (
+    <p className="text-small text-muted">
+      Approving makes your page public.{" "}
+      <button type="button" onClick={onSee} className="rounded font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        See the page first
+      </button>
+    </p>
   );
 }
 

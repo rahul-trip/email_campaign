@@ -6,8 +6,8 @@ the workspace is made, so the mode is too. Most screens are shared; the two mode
 (`src/mode/dictionary.ts`) and by one accent colour (`--accent-mode`: aubergine for Customer Search, the logo
 teal for Job Search). Palette: the existing one, from `theme/theme.toml`.
 
-**web3 stays the app in use** and nothing here changes it. web4 takes no design cues from web3: web3 is only a
-reference for the API routes and behaviour. Status of each screen, owner decisions and history: `memory.md`.
+**web4 is the only web app.** web3 and web2 stay in the repository but are retired: nothing builds, tests or
+serves them. Status of each screen, owner decisions and history: `memory.md`.
 
 ## Run it
 
@@ -33,11 +33,23 @@ npm run gen:api                        # after any API change: regenerates opena
 
 ## How it is served
 
-`outbound serve` hands out `web4/dist` when `WEB_APP=web4` (default `web3`; `outbound/api/app.py::web_dist_for`).
-Production serves web4 (`deploy/compose.yml`). The image also holds web3: `WEB_APP=web3` in Doppler, then a restart, goes back.
+`outbound serve` hands out `web4/dist` (`outbound/api/app.py::WEB_DIST`); the Docker image builds it. There is
+no setting to choose another app.
 
-CI's **web4** job (`.github/workflows/ci.yml`) runs on every change: the generated client must match the API,
-then `tsc`, `check-tokens` and the build. There are no browser tests for web4 yet.
+CI (`.github/workflows/ci.yml`) has two jobs for it. **web4** runs on every change: the generated client must
+match the API, then `tsc`, `check-tokens` and the build. **web4-browser** runs when the app or the server
+changed: it serves the build from the fake-vendor server and runs `scripts/browser-pass.mjs` (every page, both
+kinds of workspace, and a few flows), then `npm run test:e2e` (`e2e/*.spec.ts`: the safety specs and the chat-app card).
+Both use the machine's own Chrome. To run them as CI does:
+
+```
+cd web4 && npm run build && cd ..
+uv run python -m scripts.e2e_server &        # note its PID, and stop it afterwards
+sh web4/scripts/seed-e2e.sh && sleep 30
+cd web4 && WEB4_URL=http://127.0.0.1:8765 node scripts/browser-pass.mjs
+# stop that server, then: the specs start their own new one (playwright.config.ts)
+npm run test:e2e
+```
 
 ## Design references
 
@@ -65,4 +77,5 @@ server does not hold or do.
 - The Needs you menu badge leaves out the address checks shown on the page.
 - Members can save a campaign; the gates say "an admin has to set this up" only where an admin-only step blocks.
 - A rollback to code before migration 0053 would list and work archived leads again.
-- No browser tests; the guided tour has no check like web3's `tour.spec.ts`.
+- The browser pass loads every page and tries a few flows; most actions have no browser test, and no test walks
+  the guided tour.

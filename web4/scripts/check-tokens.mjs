@@ -1,4 +1,4 @@
-// Fails when web3 steps outside the design system (docs/design.md). Two checks. Run from web3/:
+// Fails when web4 steps outside the design system (docs/design.md). Two checks. Run from web4/:
 // `node scripts/check-tokens.mjs`.
 //
 // 1. Code: a raw colour (hex, rgb(), hsl()), a Tailwind palette colour (`bg-blue-500`), Tailwind's

@@ -2482,7 +2482,7 @@ class LinkedInSentOut(Out):
     email_held: bool
 
 
-# --------------------------------------------------------------------------- web3 read models
+# ---------------------------------------------------------------- read models for the web app
 
 
 class DayOut(Out):

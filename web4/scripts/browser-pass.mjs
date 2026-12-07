@@ -1,7 +1,9 @@
-// Full web4 browser pass: every route, both modes, light/dark, 1440 and 390 wide, plus key flows.
-// How to run it: the "BROWSER TEST PASS" section of web4/memory.md. Read-only except the flows marked WRITE (they change only the fake
-// server's invented data). Output: test-results/browser-pass/{report.json, shots/*.png} under web4/.
-import { chromium } from "../../web3/node_modules/@playwright/test/index.mjs";
+// Full web4 browser pass: every route, both modes, light/dark, 1440 and 390 wide, plus key flows. CI's browser check.
+// Against the Python server (as CI): build web4, `uv run python -m scripts.e2e_server`, `sh web4/scripts/seed-e2e.sh`, wait 30 s, then
+// `WEB4_URL=http://127.0.0.1:8765 node scripts/browser-pass.mjs` from web4/. Without WEB4_URL it drives the dev server on :5176.
+// Uses the machine's own Chrome. Read-only except the flows marked WRITE (they change only the fake server's invented data).
+// Output: test-results/browser-pass/{report.json, shots/*.png} under web4/. Exits 1 when a page has a problem or a flow fails.
+import { chromium } from "@playwright/test";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 const B = process.env.WEB4_URL ?? "http://127.0.0.1:5176";
@@ -96,5 +98,9 @@ await flow("email sign-in link end to end (WRITE: signs in)", async () => {
 });
 writeFileSync(RESULTS + "report.json", JSON.stringify(report, null, 1));
 const bad = report.pages.filter((p) => p.errs.length || p.over > 0 || p.notBuilt || p.h1 === "(no h1)");
-console.log(`pages ${report.pages.length}, with problems ${bad.length}; flows ok ${report.flows.filter((f) => f.ok).length}/${report.flows.length}`);
+const failed = report.flows.filter((f) => !f.ok);
+for (const p of bad) console.log(`PAGE ${p.name} ${p.url}: h1 "${p.h1}", overflow ${p.over}, notBuilt ${p.notBuilt}, ${p.errs.join(" | ")}`);
+for (const f of failed) console.log(`FLOW ${f.name}: ${f.note}`);
+console.log(`pages ${report.pages.length}, with problems ${bad.length}; flows ok ${report.flows.length - failed.length}/${report.flows.length}`);
 await b.close();
+if (bad.length || failed.length) process.exitCode = 1;

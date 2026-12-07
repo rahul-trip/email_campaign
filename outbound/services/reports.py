@@ -284,7 +284,7 @@ class ReportService:
             charged,
         )
 
-    # ------------------------------------------------------------------ web3 read models
+    # ---------------------------------------------------------------- read models for the web app
 
     def daily(self, days: int = 14) -> list[DayRow]:
         """Per-day counts for the last ``days`` days, today included, oldest first."""

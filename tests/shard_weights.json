@@ -28,7 +28,7 @@
  "tests/api/test_seeker_words.py": 5.4,
  "tests/api/test_usage.py": 1.2,
  "tests/api/test_vendors.py": 2.3,
- "tests/api/test_web3_reads.py": 1.2,
+ "tests/api/test_web_app_reads.py": 1.2,
  "tests/api/test_workspace_kind.py": 2.8,
  "tests/db/test_candidate_sources.py": 1.3,
  "tests/db/test_credits.py": 1.2,

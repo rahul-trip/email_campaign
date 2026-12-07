@@ -122,10 +122,10 @@ about, with a short line on what it does for you; a little rocket moves along th
 
 It opens once per browser. To see it again, open your account menu and choose **Take the guided tour**.
 
-**For whoever changes the app:** the tour is data. Its steps (text, emoji, the element each points
-at) are in `web3/src/tour/steps.ts`; the player is `web3/src/tour/Tour.tsx`. Keep it short: one
-step per screen that matters. Give the element `data-tour="name"` and use that name as the step's
-`target`. `web3/e2e/tour.spec.ts` walks every step and fails if one points at something missing.
+**For whoever changes the app:** the tour is data. Its steps are in `web4/src/tour/steps.ts`; the
+player is `web4/src/tour/Tour.tsx`. Keep it short: one step per screen that matters. Give the element
+`data-tour="name"` and use that name in the step's `targets`. A step with none of its targets on
+screen is skipped, and no test walks the tour, so look at it after changing a menu.
 
 ---
 
@@ -457,8 +457,7 @@ The chat app reads lead research, websites and drafts, which come from the web. 
 Since 2026-12-07 the app you see is **web4**, a redesign for the two kinds of workspace:
 **Customer Search** and **Job Search**. Your data, accounts and bookmarks are unchanged. The
 sections of this manual that describe screens were written for the earlier app: the work is the
-same, but names and places differ as below. (Whoever runs the service can go back with
-`WEB_APP=web3`.)
+same, but names and places differ as below.
 
 - **The badge** under the workspace's name says which mode you are in. A job search calls things
   Companies, Intro notes and Target profile; customer search calls them Accounts, Outreach drafts

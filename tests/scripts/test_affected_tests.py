@@ -1,7 +1,7 @@
 """Test selection (scripts/affected_tests.py): which tests a change can affect, and when to run all.
 
-The import graph and the diff are fakes here; the last tests also check the rule tables against
-the real checkout, so a new page or spec cannot be silently skipped.
+The import graph and the diff are fakes here; the last test also checks the named tests against the
+real checkout, so a renamed test cannot be silently skipped.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from scripts import affected_tests as at
-from scripts.affected_tests import E2eRepo, Repo, Selection, select_e2e, select_python
+from scripts.affected_tests import Repo, Selection, select_browser, select_python
 
 
 class FakeGraph:
@@ -62,12 +62,12 @@ EDGES = {
     "tests.helpers": ["outbound.domain.ranking"],
     "tests.domain.test_uses_helper": ["tests.helpers"],
     "tests.stages.test_patches_by_string": [],
-    "scripts.proof_css": [],
+    "scripts.theme": [],
 }
 PYTHON_TEXTS = {
     "tests/stages/test_patches_by_string.py": 'monkeypatch.setattr("outbound.stages.copy.send", x)',
     "outbound/providers/adapters/hiring_boards.py": 'Path(__file__) / "hiring_boards.json"',
-    "scripts/proof_css.py": 'TARGET = "web3/src/components/proof-page.css"',
+    "scripts/theme.py": 'WEB_CSS = "web4/src/theme.generated.css"',
 }
 
 
@@ -153,7 +153,7 @@ def test_a_deeper_conftest_selects_the_tests_below_it() -> None:
 def test_a_huge_diff_runs_the_full_suite() -> None:
     changed = [f"docs/page{n}.md" for n in range(at.HUGE_DIFF + 1)]
     assert select_python(changed, make_repo()).full
-    assert select_e2e(changed, make_e2e_repo()).full
+    assert select_browser(changed).full
 
 
 def test_a_graph_that_cannot_be_built_runs_the_full_suite() -> None:
@@ -172,13 +172,31 @@ def test_the_generated_mcp_reference_selects_its_staleness_test() -> None:
 
 
 def test_web_only_selects_no_python_tests() -> None:
-    assert selected_tests("web3/src/pages/Review.tsx", "web3/e2e/loop.spec.ts") == []
-
-
-def test_web4_selects_no_python_tests_but_its_contract_selects_the_api_tests() -> None:
     assert selected_tests("web4/src/pages/Review.tsx", "web4/package.json", "web4/memory.md") == []
-    assert selected_tests("web4/openapi.json") == selected_tests("web3/openapi.json")
-    assert selected_tests("web4/src/api/schema.ts") == selected_tests("web3/src/api/schema.ts")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "web3/src/pages/Review.tsx",
+        "web3/src/api/schema.ts",
+        "web3/src/theme.generated.css",
+        "web3/openapi.json",
+        "web3/package-lock.json",
+        "web2/src/main.tsx",
+    ],
+)
+def test_the_retired_web_apps_select_nothing(path: str) -> None:
+    assert selected_tests(path) == []
+    assert not select_browser([path]).full
+    plan = at.lean(_full_plan(), [path])
+    assert plan.pg_shards == 0 and not plan.image and not plan.audit
+
+
+def test_many_retired_files_do_not_make_a_huge_diff() -> None:
+    changed = [f"web3/src/p{n}.tsx" for n in range(at.HUGE_DIFF + 1)]
+    assert selected_tests(*changed) == []
+    assert not select_browser(changed).full
 
 
 def test_a_changed_api_contract_selects_the_api_walk_and_staleness_tests() -> None:
@@ -188,8 +206,8 @@ def test_a_changed_api_contract_selects_the_api_walk_and_staleness_tests() -> No
         "tests/api/test_mcp_docs.py",
         "tests/api/test_permissions.py",
     ]
-    assert selected_tests("web3/openapi.json") == expected
-    assert selected_tests("web3/src/api/schema.ts") == expected
+    assert selected_tests("web4/openapi.json") == expected
+    assert selected_tests("web4/src/api/schema.ts") == expected
     assert set(expected) <= set(selected_tests("outbound/api/routers/review.py"))
 
 
@@ -206,10 +224,10 @@ def test_a_data_file_selects_the_tests_that_load_it_through_its_reader() -> None
 
 
 def test_a_web_file_read_by_a_script_selects_the_script_tests() -> None:
-    graph = FakeGraph({**EDGES, "tests.scripts.test_proof_css": ["scripts.proof_css"]})
+    graph = FakeGraph({**EDGES, "tests.scripts.test_theme": ["scripts.theme"]})
     repo = make_repo(graph)
-    assert selected_tests("web3/src/components/proof-page.css", repo=repo) == [
-        "tests/scripts/test_proof_css.py"
+    assert selected_tests("web4/src/theme.generated.css", repo=repo) == [
+        "tests/scripts/test_theme.py"
     ]
 
 
@@ -233,181 +251,55 @@ def test_a_deleted_module_selects_the_tests_of_its_package() -> None:
     assert "tests/domain/test_ranking.py" not in selected  # nothing imported the package
 
 
-# --- browser ----------------------------------------------------------------------------------
-
-SPECS = [
-    "admin.spec.ts",
-    "layout.spec.ts",
-    "loop.spec.ts",
-    "review-mobile.spec.ts",
-    "screens.spec.ts",
-    "seeker-density.spec.ts",
-    "seeker-tour.spec.ts",
-    "today-fast.spec.ts",
-    "tour.spec.ts",
-]
-SPEC_TEXT = {
-    "admin.spec.ts": 'goto("/admin/vendors")',
-    "layout.spec.ts": 'goto(`/w/default${route}`) "/review" "/runs"',
-    "loop.spec.ts": 'goto("/review") goto("/runs") goto("/")',
-    "review-mobile.spec.ts": 'goto("/review")',
-    "screens.spec.ts": '"/review" "/reports" "/runs"',
-    "seeker-density.spec.ts": 'import { x } from "./seeker-helpers"; "/review"',
-    "seeker-tour.spec.ts": 'import { x } from "./seeker-helpers"',
-    "today-fast.spec.ts": 'goto("/")',
-    "tour.spec.ts": 'goto("/sign-in")',
-    "seeker-helpers.ts": 'import { y } from "./helpers"',
-    "helpers.ts": "",
-}
-TS = {
-    "main.tsx": ["router.tsx"],
-    "router.tsx": ["pages/Review.tsx", "pages/SeekerToday.tsx", "pages/Today.tsx"],
-    "pages/Review.tsx": ["components/StatusBadge.tsx", "ui/core.tsx", "lib/words.ts"],
-    "pages/Today.tsx": ["lib/words.ts", "ui/core.tsx"],
-    "pages/SeekerToday.tsx": ["lib/seeker.ts", "ui/core.tsx"],
-    "components/StatusBadge.tsx": ["lib/status.ts"],
-    "components/ProofPage.tsx": ["components/proof-page.css"],
-    "pages/Runs.tsx": [],
-    "pages/onboarding/seeker/Profile.tsx": [],
-    "lib/status.ts": [],
-    "lib/words.ts": [],
-    "lib/seeker.ts": [],
-    "ui/core.tsx": [],
-    "app/Shell.tsx": [],
-    "admin/Plans.tsx": [],
-    "admin/AdminApp.tsx": ["admin/Plans.tsx"],
-    "tour/steps.ts": [],
-    "components/proof-page.css": [],
-    "pages/NewPage.tsx": [],
-}
-
-
-def make_e2e_repo(server: set[str] | None = None) -> E2eRepo:
-    return E2eRepo(
-        specs=SPECS,
-        spec_text=lambda name: SPEC_TEXT.get(name, ""),
-        ts=TS,
-        helpers=["seeker-helpers.ts", "helpers.ts"],
-        server_modules=server
-        if server is not None
-        else {"outbound.services.review", "scripts.e2e_server"},
-    )
-
-
-def specs_for(*changed: str) -> list[str]:
-    result = select_e2e(list(changed), make_e2e_repo())
-    assert not result.full, result.reason
-    return result.files
-
-
-def test_a_page_selects_the_specs_that_visit_it_and_the_screen_smoke_specs() -> None:
-    assert specs_for("web3/src/pages/Review.tsx") == [
-        "layout.spec.ts",
-        "loop.spec.ts",
-        "review-mobile.spec.ts",
-        "screens.spec.ts",
-        "seeker-density.spec.ts",
-        "tour.spec.ts",
-    ]
-
-
-def test_a_component_selects_what_its_pages_select() -> None:
-    assert specs_for("web3/src/components/StatusBadge.tsx") == specs_for(
-        "web3/src/pages/Review.tsx"
-    )
-    assert specs_for("web3/src/lib/status.ts") == specs_for("web3/src/pages/Review.tsx")
-
-
-def test_a_library_used_by_two_pages_selects_both_pages_specs() -> None:
-    selected = specs_for("web3/src/lib/words.ts")
-    assert "today-fast.spec.ts" in selected and "review-mobile.spec.ts" in selected
-
-
-def test_seeker_pages_select_the_seeker_specs() -> None:
-    assert specs_for("web3/src/pages/SeekerToday.tsx") == [
-        "layout.spec.ts",
-        "seeker-density.spec.ts",
-        "seeker-tour.spec.ts",
-        "tour.spec.ts",
-    ]
-    assert "seeker-density.spec.ts" in specs_for("web3/src/pages/onboarding/seeker/Profile.tsx")
-
-
-def test_admin_pages_select_the_admin_specs() -> None:
-    assert "admin.spec.ts" in specs_for("web3/src/admin/Plans.tsx")
-
-
-def test_the_tour_steps_select_the_tour_specs() -> None:
-    assert specs_for("web3/src/tour/steps.ts") == [
-        "layout.spec.ts",
-        "seeker-tour.spec.ts",
-        "tour.spec.ts",
-    ]
+# --- the browser check ------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
     "path",
     [
-        "web3/src/ui/core.tsx",
-        "web3/src/app/Shell.tsx",
-        "web3/src/api/schema.ts",
-        "web3/src/styles.css",
-        "web3/src/main.tsx",
-        "web3/src/pages/NewPage.tsx",  # a page the table does not list
-        "web3/openapi.json",
-        "web3/package.json",
-        "web3/e2e/helpers.ts",
-        "web3/playwright.config.ts",
-        "outbound/api/schemas.py",
+        "web4/src/main.tsx",
+        "web4/src/ui/core.tsx",
+        "web4/public/favicon.svg",
+        "web4/index.html",
+        "web4/package-lock.json",
+        "web4/openapi.json",
+        "web4/vite.config.ts",
+        "web4/scripts/browser-pass.mjs",
+        "web4/scripts/seed-e2e.sh",
+        "outbound/api/routers/review.py",
+        "outbound/services/review.py",
+        "outbound/db/models.py",
         "scripts/e2e_server.py",
         "tests/stages/world.py",
         "tests/stages/fakes.py",
-        "outbound/db/models.py",
         "pyproject.toml",
+        "uv.lock",
         ".github/workflows/ci.yml",
         "somewhere/unknown.bin",
     ],
 )
-def test_shared_or_unknown_changes_select_every_spec(path: str) -> None:
-    assert select_e2e([path], make_e2e_repo()).full
+def test_the_app_the_server_or_an_unknown_file_runs_the_browser_check(path: str) -> None:
+    assert select_browser([path, "docs/PLAN.md"]).full
 
 
-def test_a_shared_ui_file_reached_through_a_component_selects_every_spec() -> None:
-    repo = make_e2e_repo()
-    repo.ts = {
-        **TS,
-        "components/StatusBadge.tsx": ["lib/status.ts"],
-        "app/Shell.tsx": ["lib/status.ts"],
-    }
-    assert select_e2e(["web3/src/lib/status.ts"], repo).full
-
-
-def test_python_only_changes_select_at_most_the_smoke_spec() -> None:
-    assert specs_for("outbound/services/review.py") == ["loop.spec.ts"]
-    assert specs_for("outbound/domain/not_used_by_the_server.py") == []
-    assert specs_for("tests/domain/test_ranking.py", "scripts/lead_timings.py") == []
-
-
-def test_docs_only_selects_no_specs() -> None:
-    assert (
-        specs_for(
-            "docs/PLAN.md", "CLAUDE.md", "web3/FEATURE_MAP.md", "web3/scripts/check-tokens.mjs"
-        )
-        == []
-    )
-
-
-def test_web4_selects_no_specs() -> None:
-    # No browser tests for web4 yet; its own CI job checks it.
-    assert specs_for("web4/src/main.tsx", "web4/package.json", "web4/openapi.json") == []
-
-
-def test_a_changed_spec_selects_itself_and_a_helper_selects_its_users() -> None:
-    assert specs_for("web3/e2e/loop.spec.ts") == ["loop.spec.ts"]
-    assert specs_for("web3/e2e/seeker-helpers.ts") == [
-        "seeker-density.spec.ts",
-        "seeker-tour.spec.ts",
-    ]
+@pytest.mark.parametrize(
+    "path",
+    [
+        "docs/PLAN.md",
+        "CLAUDE.md",
+        "web4/memory.md",
+        "web4/README.md",
+        "web4/design-refs/part2/70.png",
+        "web4/audit/areas-06-10.md",
+        "tests/domain/test_ranking.py",
+        "scripts/lead_timings.py",
+        "theme/theme.toml",
+        "Dockerfile",
+        "deploy/compose.yml",
+    ],
+)
+def test_what_a_browser_cannot_notice_does_not_run_the_check(path: str) -> None:
+    assert not select_browser([path]).full
 
 
 # --- shards and output ------------------------------------------------------------------------
@@ -428,17 +320,11 @@ def test_the_github_output_is_plain_key_value_lines_and_drops_odd_file_names() -
         Selection(reason="2 of 5", files=["tests/a/test_x.py", "tests/a/test y; rm -rf.py"]),
         Selection.everything("ci changed"),
         {},
-        {},
     )
     lines = dict(line.split("=", 1) for line in at.github_output(plan).splitlines())
     assert lines["py_files"] == "tests/a/test_x.py"
     assert lines["py_full"] == "false" and lines["py_shards"] == "[1]"
-    assert (
-        lines["e2e_full"] == "true"
-        and lines["e2e_shards"] == "[1, 2, 3, 4]"
-        and lines["e2e_total"] == "4"
-    )
-    assert lines["e2e_specs"] == ""
+    assert lines["browser"] == "true" and lines["browser_reason"] == "ci changed"
     # Not lean: Postgres follows the Python selection (tests/ only); the image and audits run.
     assert lines["pg_targets"] == "tests/a/test_x.py" and lines["pg_total"] == "1"
     assert lines["image"] == "true" and lines["audit"] == "true"
@@ -446,40 +332,31 @@ def test_the_github_output_is_plain_key_value_lines_and_drops_odd_file_names() -
 
 # --- lean pull requests -----------------------------------------------------------------------
 
-LEAN_SPECS = ["tour.spec.ts", "seeker-tour.spec.ts", "onboarding.spec.ts", "lead.spec.ts"]
-
 
 def _full_plan() -> at.Plan:
-    return at.make_plan(Selection.everything("x"), Selection.everything("x"), {}, {})
+    return at.make_plan(Selection.everything("x"), Selection.everything("x"), {})
 
 
 def test_a_full_run_has_the_whole_matrix() -> None:
     plan = _full_plan()
-    assert plan.py_shards == plan.e2e_shards == plan.pg_shards == at.MAX_SHARDS
-    assert plan.pg_targets == ["tests"] and plan.image and plan.audit
+    assert plan.py_shards == plan.pg_shards == at.MAX_SHARDS
+    assert plan.pg_targets == ["tests"] and plan.browser.full and plan.image and plan.audit
 
 
-def test_a_lean_full_selection_runs_sqlite_on_two_shards_and_the_browser_smoke_set() -> None:
-    plan = at.lean(_full_plan(), ["outbound/config.py"], LEAN_SPECS)
+def test_a_lean_full_selection_runs_sqlite_on_two_shards_and_the_browser_check() -> None:
+    plan = at.lean(_full_plan(), ["outbound/config.py"])
     assert plan.python.full and plan.py_shards == at.LEAN_PY_SHARDS
-    assert not plan.e2e.full and plan.e2e_shards == 1
-    assert plan.e2e.files == ["onboarding.spec.ts", "tour.spec.ts", "seeker-tour.spec.ts"]
+    assert plan.browser.full
     assert plan.pg_shards == 0 and plan.pg_targets == []
     assert not plan.image and not plan.audit
     lines = dict(line.split("=", 1) for line in at.github_output(plan).splitlines())
-    assert lines["e2e_specs"] == "onboarding.spec.ts,tour.spec.ts,seeker-tour.spec.ts"
+    assert lines["browser"] == "true"
     assert lines["pg_total"] == "0" and lines["pg_shards"] == "[]" and lines["image"] == "false"
 
 
-def test_a_lean_selection_runs_the_selected_specs_in_one_job() -> None:
-    many = [f"s{n}.spec.ts" for n in range(30)]
-    plan = at.make_plan(
-        Selection(files=["tests/a/test_x.py"]), Selection(files=many), {}, dict.fromkeys(many, 60.0)
-    )
-    assert plan.e2e_shards == at.MAX_SHARDS
-    lean = at.lean(plan, ["outbound/domain/x.py"], many)
-    assert lean.e2e.files == many and lean.e2e_shards == 1
-    assert at.lean(at.make_plan(Selection(), Selection(), {}, {}), [], LEAN_SPECS).e2e_shards == 0
+def test_nothing_selected_runs_no_jobs() -> None:
+    plan = at.lean(at.make_plan(Selection(), Selection(), {}), [])
+    assert plan.py_shards == plan.pg_shards == 0 and not plan.browser.full
 
 
 @pytest.mark.parametrize(
@@ -487,7 +364,7 @@ def test_a_lean_selection_runs_the_selected_specs_in_one_job() -> None:
     ["outbound/db/migrations/versions/0050_x.py", "outbound/db/repos.py", "tests/db/test_rls.py"],
 )
 def test_a_lean_run_adds_one_postgres_job_for_the_database_layer(path: str) -> None:
-    plan = at.lean(_full_plan(), [path], LEAN_SPECS)
+    plan = at.lean(_full_plan(), [path])
     assert plan.pg_shards == 1 and plan.pg_targets == ["tests/db", "tests/api"]
 
 
@@ -497,7 +374,6 @@ def test_a_lean_run_adds_one_postgres_job_for_the_database_layer(path: str) -> N
         ("Dockerfile", True, False),
         ("deploy/compose.yml", True, False),
         ("uv.lock", True, True),
-        ("web3/package-lock.json", True, True),
         ("web4/package-lock.json", True, True),
         ("outbound/domain/brief.py", False, False),
         ("tests/db/test_other.py", False, False),
@@ -506,15 +382,13 @@ def test_a_lean_run_adds_one_postgres_job_for_the_database_layer(path: str) -> N
 def test_a_lean_run_builds_the_image_and_audits_only_when_their_files_change(
     path: str, image: bool, audit: bool
 ) -> None:
-    plan = at.lean(_full_plan(), [path], LEAN_SPECS)
+    plan = at.lean(_full_plan(), [path])
     assert (plan.image, plan.audit) == (image, audit)
     assert plan.pg_shards == 0
 
 
 def test_the_commands_name_the_selected_files() -> None:
-    plan = at.make_plan(
-        Selection(files=["tests/a/test_x.py"]), Selection(files=["a.spec.ts"]), {}, {}
-    )
+    plan = at.make_plan(Selection(files=["tests/a/test_x.py"]), Selection(), {})
     assert at.pytest_command(plan) == [
         "uv",
         "run",
@@ -525,75 +399,15 @@ def test_the_commands_name_the_selected_files() -> None:
         "loadfile",
         "tests/a/test_x.py",
     ]
-    assert at.playwright_command(plan) == ["npx", "playwright", "test", "e2e/a\\.spec\\.ts$"]
-    empty = at.make_plan(Selection(), Selection(), {}, {})
-    assert at.pytest_command(empty) is None and at.playwright_command(empty) is None
-    full = at.make_plan(Selection.everything("x"), Selection.everything("x"), {}, {})
-    assert at.pytest_command(full) is not None and at.playwright_command(full) == [
-        "npx",
-        "playwright",
-        "test",
-    ]
+    assert at.pytest_command(at.make_plan(Selection(), Selection(), {})) is None
+    assert at.pytest_command(_full_plan()) is not None
 
 
 # --- the rule tables against the real checkout ----------------------------------------------
 
-
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_every_page_is_listed_in_the_route_table_or_an_area() -> None:
-    src = ROOT / "web3" / "src"
-    pages = [
-        p.relative_to(src).as_posix()
-        for folder in ("pages",)
-        for p in (src / folder).rglob("*")
-        if p.suffix in (".ts", ".tsx")
-    ]
-    unlisted = [
-        p
-        for p in pages
-        if p not in at.PAGE_ROUTES and not any(p.startswith(prefix) for prefix, _ in at.E2E_AREAS)
-    ]
-    assert unlisted == [], (
-        f"add these pages to PAGE_ROUTES in scripts/affected_tests.py: {unlisted}"
-    )
-    assert [p for p in at.PAGE_ROUTES if not (src / p).exists()] == []
-
-
-def test_the_lean_smoke_specs_exist() -> None:
-    for spec in at.LEAN_E2E_SMOKE:
-        assert (ROOT / at.E2E_DIR / spec).is_file(), spec
-
-
-def test_the_named_specs_and_tests_exist() -> None:
-    specs = {p.name for p in (ROOT / "web3" / "e2e").glob("*.spec.ts")}
-    assert set(at.TOUR_SPECS + at.BACKEND_SMOKE + at.WEB_SMOKE) <= specs
+def test_the_named_tests_exist() -> None:
     named = [*at.API_TESTS, *at.PROMPT_TESTS, *(t for ts in at.READERS.values() for t in ts)]
     assert [t for t in named if not (ROOT / t).exists()] == []
-
-
-def test_the_real_web_graph_places_every_page_and_the_known_helpers() -> None:
-    ts = at.read_ts_graph(ROOT / "web3" / "src")
-    assert "pages/Review.tsx" in ts and "pages/Review.tsx" in at._importers(ts).get(
-        "ui/core.tsx", set()
-    )
-    assert "router.tsx" in at._importers(ts)["pages/Today.tsx"]
-
-
-def test_a_route_change_that_leaves_the_api_shape_alone_selects_that_routers_specs() -> None:
-    assert specs_for("outbound/api/routers/review.py") == [
-        "layout.spec.ts",
-        "loop.spec.ts",
-        "review-mobile.spec.ts",
-        "screens.spec.ts",
-        "seeker-density.spec.ts",
-        "tour.spec.ts",
-    ]
-
-
-def test_a_route_change_that_changes_the_api_shape_selects_every_spec() -> None:
-    changed = ["outbound/api/routers/review.py", "web3/openapi.json"]
-    assert select_e2e(changed, make_e2e_repo()).full
-    assert select_e2e(["outbound/api/routers/me.py"], make_e2e_repo()).full  # name too short
-    assert select_e2e(["outbound/api/deps.py"], make_e2e_repo()).full  # every request

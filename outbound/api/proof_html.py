@@ -12,9 +12,8 @@ colours come from ``theme/theme.toml`` (``scripts/theme.py`` writes them into
 Everything printed is escaped. A link is printed only when it is an http(s) address, as an anchor
 with ``rel="nofollow noopener noreferrer"``.
 
-The app's own preview (``web3/src/components/ProofSheet.tsx``) prints the same structure with the
-same style: ``scripts/proof_css.py`` makes its stylesheet from ``STYLE``. Change the markup in
-both.
+The web app's editor has its own preview (``web4/src/pages/proof/Preview.tsx``). It does not share
+``STYLE``, so check it when the markup here changes.
 """
 
 # ruff: noqa: E501  (the stylesheet is hashed into the CSP, so it stays as written, line by line)
@@ -260,7 +259,7 @@ def render_not_found() -> str:
 
 @dataclass(frozen=True)
 class _Plan:
-    """The content's parts that are not printed as stored (``ProofSheet.tsx::plan`` is the same)."""
+    """The content's parts that are not printed as stored (``web4/src/pages/proof/model.ts`` plans the preview)."""
 
     role: str
     figures: tuple[Figure, ...]

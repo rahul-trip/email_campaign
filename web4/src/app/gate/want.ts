@@ -1,6 +1,6 @@
 /**
  * What a job seeker wants, and the readable text the job search keeps it as (`icp_description`):
- * one labelled line per answer. The same text as web3's, so either app can fill its form from it.
+ * one labelled line per answer. Saved campaigns already hold this text, so the labels must not change.
  */
 import type { Schemas } from "../../api/client";
 import { strs } from "../../pages/onboarding/api";

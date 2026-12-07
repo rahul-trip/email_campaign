@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Check, Play } from "lucide-react";
 import { useState } from "react";
 import { client, ok } from "../../api/client";
+import { isViewing, useCurrent } from "../../app/session";
 import { credits, percent } from "../../lib/format";
 import { serviceName } from "../../lib/status";
 import { useUsage } from "../../lib/usage";
@@ -32,6 +33,7 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
   const queryClient = useQueryClient();
   const toast = useToast();
   const usage = useUsage();
+  const readOnly = isViewing(useCurrent().workspace);
   const [amount, setAmount] = useState("25");
   const [places, setPlaces] = useState<string[]>([]);
   const [skipDirectory, setSkipDirectory] = useState(false);
@@ -194,10 +196,10 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
               )}
             </div>
             <p className="text-small text-muted">
-              {busy ? "A search is already working. Start another when it finishes." : engineStopped ? "Automatic work is stopped. A search you start here still runs." : "It also moves along anything you added by hand."}
+              {readOnly ? "Read-only access: no search can be started from here." : busy ? "A search is already working. Start another when it finishes." : engineStopped ? "Automatic work is stopped. A search you start here still runs." : "It also moves along anything you added by hand."}
             </p>
           </div>
-          <Button variant={engineStopped ? "secondary" : "primary"} busy={start.isPending} disabled={busy} onClick={() => start.mutate()}>
+          <Button variant={engineStopped ? "secondary" : "primary"} busy={start.isPending} disabled={busy || readOnly} title={readOnly ? "Read-only access" : undefined} onClick={() => start.mutate()}>
             <Play className="size-4" aria-hidden /> Start search
           </Button>
         </div>

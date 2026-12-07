@@ -53,9 +53,9 @@ spacing:
 
 # Outbound design system
 
-The design system of the web app in `web3/`. Its working name is "Airborne Engine", and its Stitch project is `538951827606035367` ("Outbound — Bright Redesign"), with two design systems built from this page: "Outbound Warm Dark" (`assets/2da1bc06547343099115a68e6015a293`, the default look) and "Airborne Engine" (`assets/7e894524ff6145c38495eb09a009b16a`, light). Every colour is written in one file, `theme/theme.toml` (see [How to change the theme](#how-to-change-the-theme)); the other tokens (type, radius, motion) live in `web3/src/styles.css`. This page explains what each token is for, and those files are the source of the values.
+The design system of the web app in `web4/`. Its working name is "Airborne Engine", and its Stitch project is `538951827606035367` ("Outbound — Bright Redesign"), with two design systems built from this page: "Outbound Warm Dark" (`assets/2da1bc06547343099115a68e6015a293`, the default look) and "Airborne Engine" (`assets/7e894524ff6145c38495eb09a009b16a`, light). Every colour is written in one file, `theme/theme.toml` (see [How to change the theme](#how-to-change-the-theme)); the other tokens (type, radius, motion) live in `web4/src/styles.css`. This page explains what each token is for, and those files are the source of the values.
 
-`npm --prefix web3 run check:tokens` (also run in CI) fails on a raw colour (hex, `rgb()`, `hsl()`), a Tailwind palette colour (`bg-blue-500`), Tailwind's own type sizes (`text-sm`) or a hand-written font size (`text-[13px]`) anywhere in `web3/src`. A deliberate exception goes in that script's `ALLOWED` list, with the reason. It also checks the palette itself against the rules in [Choosing colours](#choosing-colours). `uv run python -m scripts.theme --check` (CI's Python lint job) fails on a colour written anywhere else: `outbound/`, `scripts/`, any CSS, SVG or HTML.
+`npm --prefix web4 run check:tokens` (also run in CI) fails on a raw colour (hex, `rgb()`, `hsl()`), a Tailwind palette colour (`bg-blue-500`), Tailwind's own type sizes (`text-sm`) or a hand-written font size (`text-[13px]`) anywhere in `web4/src`. A deliberate exception goes in that script's `ALLOWED` list, with the reason. It also checks the palette itself against the rules in [Choosing colours](#choosing-colours). `uv run python -m scripts.theme --check` (CI's Python lint job) fails on a colour written anywhere else: `outbound/`, `scripts/`, any CSS, SVG or HTML.
 
 The old web app (`web2/`) used an earlier system: Inter, blue `#2F4BFF`, light only. It is frozen and is not described here.
 
@@ -63,13 +63,13 @@ The old web app (`web2/`) used an earlier system: Inter, blue `#2F4BFF`, light o
 
 Outbound is a work tool for someone who reviews AI-written emails and unblocks leads for long stretches. It should feel friendly and calm, as Notion or Attio do, never like a marketing-automation suite. The screens are dense with useful facts, not decoration.
 
-- **The theme follows the computer** (`web3/src/lib/theme.ts`, decision 67). A warm paper light theme and a warm graphite dark theme carry the same roles. A person can pick light, dark or the system setting in the account menu, and the choice is kept per browser.
+- **The theme follows the computer** (`web4/src/lib/theme.ts`, decision 67). A warm paper light theme and a warm graphite dark theme carry the same roles. A person can pick light, dark or the system setting in the account menu, and the choice is kept per browser.
 - **Effects are tasteful and optional:** a faint glow of the accent behind hero areas, glass on the header, a spring "rise" as cards arrive, count-ups on numbers, and confetti at milestones only. All motion stops with `prefers-reduced-motion`.
 - **Never show invented claims** (certifications, "hours saved", "no credit card") or navigation items the product lacks, even when a Stitch mockup has them.
 
 ## Colour
 
-Each colour is a CSS variable on `:root`, redefined for dark, written into `web3/src/theme.generated.css` from `theme/theme.toml`. Tailwind reads the variables through `@theme` (in `styles.css`) (`bg-surface`, `text-muted`, `border-line`), so one class works in both themes.
+Each colour is a CSS variable on `:root`, redefined for dark, written into `web4/src/theme.generated.css` from `theme/theme.toml`. Tailwind reads the variables through `@theme` (in `styles.css`) (`bg-surface`, `text-muted`, `border-line`), so one class works in both themes.
 
 The light theme is warm paper taken from the public site (paper `#f7f4ee`, paper-2 `#efeae0`, ink `#1b1915`, ink-soft `#5c564c`, line `#ddd5c6`). No light surface is pure white; cards are a lighter warm tone than the page. The dark theme is warm graphite: the paper's hue (about 80°) at OKLCH chroma 0.007, one step lighter per layer. The one accent is aubergine.
 
@@ -104,7 +104,7 @@ The light theme is warm paper taken from the public site (paper `#f7f4ee`, paper
 | `stopped` | `#57534e` (dot `#a8a29e`) | `#a8a6a1` (dot `#78756f`) | ended by a choice or a rule; a warm grey |
 | `error` | `#be123c` | `#fb7185` | broken; used sparingly |
 
-`neutral` (`surface-3` with `ink-2`) and `primary` (`primary-soft` with `primary-on-soft`) complete the chip tones (`web3/src/ui/core.tsx::Chip`).
+`neutral` (`surface-3` with `ink-2`) and `primary` (`primary-soft` with `primary-on-soft`) complete the chip tones.
 
 **Selected things** never rely on the tint alone (it is about 1.2:1 against the surface): the selected nav item adds a 3px accent bar, a picked filter an accent border, a selected tab an accent underline.
 
@@ -176,24 +176,19 @@ Animations end with `backwards` fill, never `both` or `forwards`. An element tha
 
 ## Components
 
-They live in `web3/src/ui/`. Use these before writing new markup.
+They live in `web4/src/ui/` (`core`, `badges`, `form`, `nav`, `overlay`, `DecisionCard`, `Stepper`, `Meter`, `Notice`, `Criteria`). Use these before writing new markup. The rules that hold for any of them:
 
-- **core.tsx:** `Button` (variants primary, secondary, ghost, soft and danger; sizes sm 32px, md 40px and lg 48px), `Chip` and `Dot` (status families), `PageHeader`, `Card`, `Callout`, `Skeleton` (lines, cards, table, stat), `Problem` (an error in the web app's words), `QueryState`, `Empty` (always says what to do next), `Field` with `Input`, `Textarea` and `Select`, `Toggle`, `Checkbox`, `Segmented`, `Kbd`, `Avatar`, `Mono`.
-- **sections.tsx:** `SectionGroup` and `Section`. Every page section folds, and the first one starts open (see "Collapsible cards").
-- **overlay.tsx:** `Dialog`, `Drawer` (record details from the right), `Confirm`, `Menu`, `Tabs`, toasts. Each traps focus and closes on Escape.
-- **viz.tsx:** `CountUp`, `Ring`, `Sparkline`, `Delta`, `FitRing`.
-- **lead.tsx, filters.tsx:** lead rows, status and fit badges, filters behind a disclosure on a phone.
-- **compat.tsx:** web2's component API drawn in web3's look, so pages ported from web2 keep their code.
-- **Banners:** `Callout` in a status family, full width under the header. The admin console has a fixed staff banner (`staff-deep` → `staff` → `staff-deep`).
+- **Status** is an icon and a word. **One primary button** per view.
+- **Empty states** always say what to do next. **Overlays** trap focus and close on Escape.
 - **The legal footer in an email** is a shaded block with a lock icon, and it cannot be edited.
 
 ## Logo
 
 The mark is **The Infinite Vector** (Stitch project `538951827606035367`, board "'O' Monogram Exploration Board", variation 3D). It is a loop in the accent colour that closes into the letter O, with a teal arrow leaving it to the top right, set beside the Inter wordmark "Outbound" in bold with tight tracking.
 
-- **In code** it is `web3/src/ui/Logo.tsx::LogoMark`. The loop is `--primary` (so it is aubergine now) and the arrow is `--teal`, a token kept for the logo alone. Whether the arrow moves to the aubergine palette is the owner's call.
+- **In code** it is `web4/src/pages/public/shared.tsx::LogoMark`. The loop is `--primary` (so it is aubergine now) and the arrow is `--teal`, a token kept for the logo alone. Whether the arrow moves to the aubergine palette is the owner's call.
 - **Detail by size:** from 56px the loop carries a faint inner swirl; from 40px it curls round to meet the arrow; below 40px it is the plain open loop with a heavier stroke, which stays clear at 16px.
-- **Favicon:** `web3/public/favicon.svg` is the small version, written by `scripts/theme.py` from `theme/theme.toml` `[favicon]` (loop `primary`, arrow `teal`), switching for a dark browser. The owner chose to keep the teal arrow. `favicon-32.png` and `apple-touch-icon.png` (on the `surface` tile, for a phone's home screen) are fallbacks for browsers that cannot use the SVG; the same command renders them with web3's Playwright and stamps each with what it was made from, so `--check` knows a stale one.
+- **Favicon:** `web4/public/favicon.svg` is the small version, written by `scripts/theme.py` from `theme/theme.toml` `[favicon]` (loop `primary`, arrow `teal`), switching for a dark browser. The owner chose to keep the teal arrow. `favicon-32.png` and `apple-touch-icon.png` (on the `surface` tile, for a phone's home screen) are fallbacks for browsers that cannot use the SVG; the same command renders them with web4's Playwright and the machine's Chrome and stamps each with what it was made from, so `--check` knows a stale one.
 - Use it bare, not in a coloured square.
 
 ## Collapsible cards
@@ -213,14 +208,14 @@ A fit score above 75 is shown with the flame icon and the attention colours (`Fi
 ## Changing the system
 
 1. Mock the change in the Stitch project first, and update its design system from this page (`mcp__stitch__update_design_system`, or upload this file).
-2. Change a colour in `theme/theme.toml` (light, and dark when it differs) and run `uv run python -m scripts.theme`, keeping to [Choosing colours](#choosing-colours). Other tokens (type, radius, motion) are in `web3/src/styles.css`.
-3. Update this page in the same PR, and run `npm run check:tokens`, `npm run build` and the browser tests (`e2e/brand.spec.ts`, `layout.spec.ts`, `mobile.spec.ts` and `overlays.spec.ts` cover the look).
+2. Change a colour in `theme/theme.toml` (light, and dark when it differs) and run `uv run python -m scripts.theme`, keeping to [Choosing colours](#choosing-colours). Other tokens (type, radius, motion) are in `web4/src/styles.css`.
+3. Update this page in the same PR, and run `npm run check:tokens`, `npm run build` and the browser pass (`web4/scripts/browser-pass.mjs`; look at its screenshots).
 
 ## How to change the theme
 
 Every colour in the product is written once, in `theme/theme.toml`: the web app's light and dark palettes (`[light]`, and `[dark]` for what differs), and the roles of the public proof page (`[proof]`), Outbound's own emails (`[email]`, light only), the chat-app card's fallbacks (`[mcp_app]`) and the favicon (`[favicon]`). A role names a palette token (`"{primary}"`) rather than a new value wherever it can, so one change reaches every place that uses it. No other file may write a colour; a component uses a token (`bg-surface`, `var(--primary)`).
 
-1. **Edit** a value in `theme/theme.toml`. For a new token, add it to `[light]` (and `[dark]` if it differs), and map it in `web3/src/styles.css` `@theme` if a Tailwind utility should use it.
-2. **Generate:** `uv run python -m scripts.theme`. It rewrites `web3/src/theme.generated.css`, `outbound/domain/theme_tokens.py` (read by `outbound/api/proof_html.py` and `outbound/services/email_layout.py`), `web3/src/components/proof-page.css`, the marked block in `outbound/api/mcp/app.html`, `web3/public/favicon.svg` and its two PNGs (which need `npm ci` in `web3/` once). It refuses a theme whose proof page or email text is under 4.5:1, or whose email colours are not plain `#rrggbb`.
-3. **Check:** `npm --prefix web3 run check:tokens` (contrast and the accent-against-status rules in [Choosing colours](#choosing-colours)) and look at the app in both themes.
+1. **Edit** a value in `theme/theme.toml`. For a new token, add it to `[light]` (and `[dark]` if it differs), and map it in `web4/src/styles.css` `@theme` if a Tailwind utility should use it.
+2. **Generate:** `uv run python -m scripts.theme`. It rewrites `web4/src/theme.generated.css`, `outbound/domain/theme_tokens.py` (read by `outbound/api/proof_html.py` and `outbound/services/email_layout.py`), the marked block in `outbound/api/mcp/app.html`, `web4/public/favicon.svg` and its two PNGs (which need `npm ci` in `web4/` once, and Chrome). It refuses a theme whose proof page or email text is under 4.5:1, or whose email colours are not plain `#rrggbb`.
+3. **Check:** `npm --prefix web4 run check:tokens` (contrast and the accent-against-status rules in [Choosing colours](#choosing-colours)) and look at the app in both themes.
 4. **Push.** CI runs `uv run python -m scripts.theme --check` (every output current, no colour written anywhere else) and `npm run check:tokens`, so a stale output or a palette that breaks the rules cannot merge.

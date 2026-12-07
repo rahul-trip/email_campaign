@@ -116,9 +116,11 @@ export function ReviewPage() {
           New ones appear here as the engine finishes writing them. Approved ones are saved as drafts in your mailbox within 15 minutes.
         </Empty>
       ) : wide ? (
+        <div data-review-context>
         <MasterDetail list={<Queue items={items} current={current?.message.id} skipped={skipped} onPick={pick} sort={sort} reviewed={reviewed} onSort={(next) => void navigate({ search: (p: Record<string, unknown>) => ({ ...p, sort: next === "fit" ? undefined : next }), replace: true } as never)} />} detail={panel} />
+        </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div data-review-context className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <span className="flex flex-col">
               {/* Job Search on a phone says "1 of 5" once, in the title (screen 6e). */}

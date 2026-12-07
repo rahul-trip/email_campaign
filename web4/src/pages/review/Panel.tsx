@@ -14,10 +14,10 @@ import { ChipToggle, Field, Input, Segmented, Textarea } from "../../ui/form";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
 import { ago, when } from "../../lib/format";
 import { RULE_OUT_EFFECT, RULE_OUT_MAX, ruleOutProblem, useRuleOut, useRuleOutWords } from "../records/ruleOut";
-import { diffCount, pagesSeen, readDraft, scoreParts, splitFooter, splitTerms, wordDiff, writeDraft, type Term } from "./local";
+import { diffCount, readDraft, removeSentence, scoreParts, splitFooter, splitTerms, wordDiff, writeDraft, type Term } from "./local";
 import { EmailBadge, emailOf } from "./Queue";
 import { Fold, Kbd, RoleLine } from "./Parts";
-import { addressTrouble, linkedIn, PagePreview, pageHint, ProofPane } from "./ProofPane";
+import { addressTrouble, linkedIn, PagePreview, pageHint, ProofPane, usePageGate } from "./ProofPane";
 
 type Lint = { word_count?: number; reading_grade?: number; issues?: { rule: string; message: string }[] };
 
@@ -33,6 +33,16 @@ const wordCount = (text: string) => (text.trim() ? text.trim().split(/\s+/).leng
 export const READ_ONLY = "Read-only access";
 const READ_ONLY_NOTE = "review-read-only";
 const off = (readOnly: boolean) => (readOnly ? { title: READ_ONLY, "aria-describedby": READ_ONLY_NOTE } : {});
+
+/** Anything open over the page: a dialog, the palette, the tour, the bell, a menu. */
+const OVER_THE_PAGE = 'dialog[open], [role="dialog"], [role="menu"], nav details[open]';
+
+/** Is the review screen what a key press is meant for? Nothing is open over it, and the focus is on it (or nowhere). */
+function inReview(target: HTMLElement): boolean {
+  if (document.querySelector(OVER_THE_PAGE)) return false;
+  if (target === document.body || target === document.documentElement) return true;
+  return !target.closest("input, textarea, select, [contenteditable]") && Boolean(target.closest("[data-review-context]"));
+}
 
 /** The refresh-and-queue effects every decision needs. */
 function useFinish() {
@@ -124,14 +134,7 @@ export function DraftPanel({
   const page = item.proof_page ?? null;
   const linked = linkedIn(page, text);
   // A page that goes public on approve is seen first (decision: no page goes live unseen).
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [seen, setSeen] = useState(() => pagesSeen.has(id));
-  const openPreview = () => {
-    pagesSeen.add(id);
-    setSeen(true);
-    setPreviewOpen(true);
-  };
-  const unseen = job && page?.state === "draft" && linked && !seen;
+  const { unseen, previewOpen, openPreview, closePreview } = usePageGate(id, page, text);
   // A job seeker may approve with no mailbox: the note waits and is saved once one is connected.
   const waitsForMailbox = job && !sender && !mailboxes.pending;
 
@@ -200,13 +203,14 @@ export function DraftPanel({
   const approveNow = () => {
     if (canApprove) approve.mutate();
   };
-  // A approves, from anywhere that is not a field; Ctrl or Cmd + Enter approves from the editor too.
+  // A approves from the review screen itself; Ctrl or Cmd + Enter approves from the editor too.
   const latest = useRef(approveNow);
   latest.current = approveNow;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable], dialog")) return;
-      if (e.key === "a") latest.current();
+      // A held key must not run on into the next, unread draft.
+      if (e.key !== "a" || e.repeat || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (inReview(e.target as HTMLElement)) latest.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -218,23 +222,26 @@ export function DraftPanel({
     [page],
   );
   const unsupported = useMemo(() => {
+    // Claims about the person first. A quoted phrase may hold an apostrophe ("I'm based in Pune").
     const quoted: string[] = [];
-    for (const i of issues) for (const m of i.message.matchAll(/['"‘“]([^'"’”]{4,})['"’”]/g)) quoted.push(m[1]!);
+    for (const i of [...issues].sort((a, b) => Number(b.rule === "sender_claim") - Number(a.rule === "sender_claim")))
+      for (const m of i.message.matchAll(/“([^”]{2,})”|"([^"]{4,})"|‘([^’]{4,})’|(?<![A-Za-z])'([^']{4,})'(?![A-Za-z])/g)) quoted.push((m[1] ?? m[2] ?? m[3] ?? m[4])!);
     return quoted;
   }, [issues]);
   const terms: Term[] = useMemo(() => [...cites.map((c) => ({ text: c.text, kind: "cited" as const })), ...unsupported.map((t) => ({ text: t, kind: "unsupported" as const }))], [cites, unsupported]);
   const { head, tail } = splitFooter(text);
   const parts = useMemo(() => splitTerms(head, terms), [head, terms]);
   const citedHere = cites.filter((c) => head.toLowerCase().includes(c.text.trim().toLowerCase()) && c.text.trim().length >= 3);
-  const claims = job && item.flagged ? Math.max(1, unsupported.length) : 0;
-  /** Take the sentence that makes the unsupported claim out of the note. */
-  const removeClaim = () => {
-    const claim = unsupported[0];
-    if (!claim) return void document.querySelector<HTMLTextAreaElement>("[data-review-editor]")?.focus();
-    const sentences = head.split(/(?<=[.!?])\s+/);
-    const kept = sentences.filter((x) => !x.toLowerCase().includes(claim.toLowerCase()));
-    setText(kept.join(" ") + tail);
+  const flagged = job && item.flagged;
+  const claims = issues.filter((i) => i.rule === "sender_claim").length;
+  /** The first quoted phrase that is really in the note, with the note as it reads without its sentence. */
+  const removable = unsupported.map((claim) => ({ claim, without: removeSentence(head, claim) })).find((x) => x.without !== null);
+  const editText = () => {
+    setEditing(true);
+    window.setTimeout(() => document.querySelector<HTMLTextAreaElement>("[data-review-editor]")?.focus(), 0);
   };
+  /** Take the sentence that makes the claim out of the note; with no sentence to point at, open the editor. */
+  const removeClaim = () => (removable ? setText(removable.without! + tail) : editText());
 
   const [editing, setEditing] = useState(!compact && !job);
   const [tone, setTone] = useState("");
@@ -264,7 +271,7 @@ export function DraftPanel({
     </ul>
   );
 
-  const flagBox = (item.flagged || skips.length > 0) && !(job && claims > 0 && skips.length === 0) && (
+  const flagBox = (item.flagged || skips.length > 0) && !(job && skips.length === 0) && (
     <div className="space-y-3">
       {item.flagged && !job && (
         <Notice tone="warn" title="The checker flagged this draft">
@@ -277,7 +284,7 @@ export function DraftPanel({
             <p className="mt-2">You edited the text, which counts as reading this.</p>
           ) : (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="secondary" onClick={() => { setEditing(true); window.setTimeout(() => document.querySelector<HTMLTextAreaElement>("[data-review-editor]")?.focus(), 0); }}>
+              <Button size="sm" variant="secondary" onClick={editText}>
                 Remove: edit the text
               </Button>
               <Button size="sm" variant="secondary" aria-pressed={flagRead} onClick={() => setFlagRead(!flagRead)}>
@@ -346,7 +353,7 @@ export function DraftPanel({
           value={head}
           onChange={(e) => setText(e.target.value + tail)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) approveNow();
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.repeat) approveNow();
           }}
           readOnly={readOnly}
           className="w-full resize-y"
@@ -490,26 +497,36 @@ export function DraftPanel({
           </aside>
         )}
       </div>
-      {job && claims > 0 && !edited && (
-        <div className={compactJob ? "mt-4 flex flex-wrap items-center justify-between gap-2 rounded-control bg-attention-soft px-3 py-2" : "mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"}>
-          <span className={compactJob ? "inline-flex min-w-0 items-start gap-2 text-small font-semibold text-attention" : "inline-flex min-h-8 items-center gap-2 rounded-full bg-attention-soft px-3 text-small font-semibold text-attention"}>
-            <AlertTriangle className="size-4 shrink-0" aria-hidden />
-            {claims} {claims === 1 ? "claim" : "claims"} not in your profile{unsupported[0] ? `: '${unsupported[0]}'` : ""}
-          </span>
-          <span className="flex gap-1">
-            <Button size="sm" variant="secondary" disabled={readOnly} {...ro} onClick={removeClaim}>
-              Remove
-            </Button>
-            <Button size="sm" variant="tertiary" aria-pressed={flagRead} onClick={() => setFlagRead(!flagRead)}>
-              {flagRead ? (
-                <>
-                  <CheckIcon className="size-4" aria-hidden /> Kept
-                </>
-              ) : (
-                "Keep"
-              )}
-            </Button>
-          </span>
+      {flagged && (
+        <div className={compactJob ? "mt-4 rounded-control bg-attention-soft px-3 py-2" : "mt-4 border-t border-line pt-3"}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className={compactJob ? "inline-flex min-w-0 items-start gap-2 text-small font-semibold text-attention" : "inline-flex min-h-8 items-center gap-2 rounded-full bg-attention-soft px-3 text-small font-semibold text-attention"}>
+              <AlertTriangle className="size-4 shrink-0" aria-hidden />
+              {claims ? `${claims} ${claims === 1 ? "claim" : "claims"} not in your profile` : "The checker flagged this note"}
+            </span>
+            {!edited && (
+              <span className="flex gap-1">
+                <Button size="sm" variant="secondary" disabled={readOnly} {...ro} onClick={removeClaim}>
+                  {removable ? "Remove" : "Remove: edit the text"}
+                </Button>
+                <Button size="sm" variant="tertiary" aria-pressed={flagRead} onClick={() => setFlagRead(!flagRead)}>
+                  {flagRead ? (
+                    <>
+                      <CheckIcon className="size-4" aria-hidden /> Kept
+                    </>
+                  ) : (
+                    "Keep"
+                  )}
+                </Button>
+              </span>
+            )}
+          </div>
+          <ul aria-label="What the checker flagged" className="mt-2 list-disc space-y-0.5 pl-5 text-small text-ink-2 [overflow-wrap:anywhere]">
+            {issues.map((i) => (
+              <li key={i.rule + i.message}>{i.message}</li>
+            ))}
+          </ul>
+          {edited && <p className="mt-2 text-small text-muted">You edited the text, which counts as reading this.</p>}
         </div>
       )}
       {compactJob && <div className="mt-4 border-t border-line pt-3">{toneRow}</div>}
@@ -859,7 +876,7 @@ export function DraftPanel({
       {changes}
       {history}
       {bar}
-      {job && page && <PagePreview page={page} open={previewOpen} onClose={() => setPreviewOpen(false)} />}
+      {job && page && <PagePreview page={page} open={previewOpen} onClose={closePreview} />}
       <ConfirmDialog
         open={notFit && !readOnly}
         title={`Not a fit: ${name}?`}

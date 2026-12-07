@@ -39,9 +39,7 @@ def test_one_changed_value_reaches_every_output(tmp_path: Path) -> None:
     old, new = theme.outputs(before), theme.outputs(after)
     assert {path for path in old if old[path] != new[path]} == {
         theme.WEB_CSS,
-        theme.WEB4_CSS,
         theme.TOKENS_PY,
-        theme.PROOF_CSS,
         theme.MCP_APP,
         theme.FAVICON,
     }
@@ -78,9 +76,9 @@ def test_a_pale_text_colour_and_a_non_hex_email_colour_are_refused(tmp_path: Pat
 
 
 def test_a_colour_written_outside_the_theme_is_found(tmp_path: Path) -> None:
-    (tmp_path / "web3/src").mkdir(parents=True)
+    (tmp_path / "web4/src").mkdir(parents=True)
     (tmp_path / "outbound").mkdir()
-    tsx = tmp_path / "web3/src/Thing.tsx"
+    tsx = tmp_path / "web4/src/Thing.tsx"
     tsx.write_text('<div style={{ color: "#4f46e5" }} className="bg-white text-ink" />\n')
     py = tmp_path / "outbound/mail.py"
     py.write_text('BORDER = "1px solid rgb(229 231 235)"\nOK = "var(--teal)"  # see issue #12\n')
@@ -88,8 +86,8 @@ def test_a_colour_written_outside_the_theme_is_found(tmp_path: Path) -> None:
     html.write_text(f"{theme.BEGIN}\n--bg: #ffffff;\n{theme.END}\nbody {{ background: white; }}\n")
     found = theme.stray_colours([tsx, py, html], root=tmp_path)
     assert found == [
-        "web3/src/Thing.tsx:1  hex colour: #4f46e5",
-        "web3/src/Thing.tsx:1  Tailwind colour: bg-white",
+        "web4/src/Thing.tsx:1  hex colour: #4f46e5",
+        "web4/src/Thing.tsx:1  Tailwind colour: bg-white",
         "outbound/mail.py:1  colour function: rgb(2",
         "outbound/app.html:4  named colour: background: white",
     ]

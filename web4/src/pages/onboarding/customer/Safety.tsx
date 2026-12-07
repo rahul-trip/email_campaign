@@ -65,7 +65,7 @@ export function Safety({ go, finish }: { go: (n: number) => void; finish: () => 
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-4">
         <StepTitle title="Mailbox & domain safety">
-          {item ? <>You approved your first draft ({item.company.name ?? item.company.domain}). Connect the mailbox it should be saved to.</> : "Connect the mailbox your approved drafts are saved to."}
+          {item ? <>Your first draft ({item.company.name ?? item.company.domain}) is not approved yet. Connect the mailbox it should be saved to, then approve it.</> : "Connect the mailbox your approved drafts are saved to."}
         </StepTitle>
         <Card className="p-5" as="section" aria-label="Connect a work mailbox">
           <h2 className="mb-3 text-heading font-semibold text-ink">Connect a work mailbox</h2>

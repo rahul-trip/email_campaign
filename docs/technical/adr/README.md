@@ -74,4 +74,4 @@ An ADR records one architecturally significant decision: the context, what was d
 | [0048](0048-public-proof-of-work-page.md) | A public proof-of-work page for each note, published only by a person | Accepted | 2026-12-03 |
 | [0049](0049-archived-leads-are-hidden-not-moved.md) | An archived lead is hidden and left alone, not moved to a status | Accepted | 2026-12-07 |
 | [0050](0050-sign-in-by-an-emailed-link.md) | Sign-in by an emailed link, never for platform staff | Accepted; adds to 0026 | 2026-12-07 |
-| [0051](0051-web4-one-app-for-both-kinds-of-workspace.md) | One React app for both kinds of workspace, rebuilt as web4 beside web3 | Accepted; builds on 0047 | 2026-12-07 |
+| [0051](0051-web4-one-app-for-both-kinds-of-workspace.md) | One React app for both kinds of workspace, rebuilt as web4; web3 retired | Accepted; builds on 0047 | 2026-12-07 |

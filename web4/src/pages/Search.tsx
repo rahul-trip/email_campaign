@@ -3,6 +3,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
+import { isViewing, useCurrent } from "../app/session";
 import { ago, credits, duration, plainError, words as plain } from "../lib/format";
 import { candidateVerdict, describe, discoverySource, leadStatus, runStatus } from "../lib/status";
 import { useKind, useWhen, type Kind } from "../lib/words";
@@ -242,6 +243,7 @@ function CandidateCard({ candidate: c, runId }: { candidate: Candidate; runId: s
   const queryClient = useQueryClient();
   const toast = useToast();
   const [domain, setDomain] = useState("");
+  const readOnly = isViewing(useCurrent().workspace);
   const promote = useMutation({
     mutationFn: () => ok(client.POST("/api/candidates/{candidate_id}/promote", { params: { path: { candidate_id: c.id } }, body: { domain: domain.trim() || null } })),
     onSuccess: () => {
@@ -275,8 +277,9 @@ function CandidateCard({ candidate: c, runId }: { candidate: Candidate; runId: s
         </div>
         {can && (
           <div className="flex w-full flex-wrap items-center justify-end gap-2">
-            {!c.domain && <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="website.com" aria-label={`${c.name}'s website`} className="max-w-48" />}
-            <Button size="sm" variant="secondary" busy={promote.isPending} disabled={!c.domain && !domain.trim()} onClick={() => promote.mutate()}>
+            {readOnly && <span className="text-small text-muted">Read-only access</span>}
+            {!c.domain && <Input disabled={readOnly} value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="website.com" aria-label={`${c.name}'s website`} className="max-w-48" />}
+            <Button size="sm" variant="secondary" busy={promote.isPending} disabled={readOnly || (!c.domain && !domain.trim())} onClick={() => promote.mutate()}>
               Add {words.record.toLowerCase()}
             </Button>
           </div>

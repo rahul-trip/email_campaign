@@ -11,7 +11,8 @@ import { Button } from "../../../ui/core";
 import { useToast } from "../../../ui/overlay";
 import { SaveError, StepFooter, StepTitle } from "../Frame";
 import { MailboxConnect, senderOf, useMailboxes } from "../Mailbox";
-import { getPending, setPending, useApprove, useSamples } from "../Preview";
+import { getPending, SeePageFirst, setPending, useApprove, useSamples } from "../Preview";
+import { PagePreview, usePageGate } from "../../review/ProofPane";
 
 export function JobMailbox({ go, finish }: { go: (n: number) => void; finish: () => void }) {
   const { workspace } = useCurrent();
@@ -23,6 +24,7 @@ export function JobMailbox({ go, finish }: { go: (n: number) => void; finish: ()
   const pendingId = getPending(workspace.id);
   const item = items.find((i) => i.message.id === pendingId);
   const approve = useApprove();
+  const gate = usePageGate(item?.message.id ?? "", item?.proof_page, item?.message.generated_body ?? "");
 
   const save = () => {
     if (!item) return finish();
@@ -54,12 +56,14 @@ export function JobMailbox({ go, finish }: { go: (n: number) => void; finish: ()
         </li>
       </ul>
       <SaveError message={approve.error instanceof ApiProblem ? approve.error.message : null} />
+      {gate.unseen && <SeePageFirst onSee={gate.openPreview} />}
+      {item?.proof_page && <PagePreview page={item.proof_page} open={gate.previewOpen} onClose={gate.closePreview} />}
       <StepFooter onBack={() => go(4)} note="Your choice of Job Search is kept; you won't be asked again.">
         <Button variant="tertiary" onClick={finish}>
           Not now: keep it in Outbound
         </Button>
         {sender ? (
-          <Button variant="primary" busy={approve.isPending} onClick={save}>
+          <Button variant="primary" busy={approve.isPending} disabled={gate.unseen} onClick={save}>
             {item ? (
               <span>
                 Approve &amp; save draft to <span className="whitespace-nowrap">{sender.address}</span>

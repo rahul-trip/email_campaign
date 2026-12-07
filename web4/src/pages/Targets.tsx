@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { CheckCircle2, FileSpreadsheet, Plus, SearchCheck, Upload } from "lucide-react";
 import { useState } from "react";
 import { asUpload, client, multipart, ok, type Schemas } from "../api/client";
+import { isViewing, useCurrent } from "../app/session";
 import { words as plain } from "../lib/format";
 import { useUsage } from "../lib/usage";
 import { useMode } from "../mode/ModeContext";
@@ -37,15 +38,20 @@ export function TargetsPage() {
   const campaigns = useQuery({ queryKey: ["campaigns"], queryFn: () => ok(client.GET("/api/settings/campaigns")) });
   const [tab, setTab] = useUrlParam<Tab>("tab", "add", TABS);
   const n = waiting.data?.length ?? 0;
+  const readOnly = isViewing(useCurrent().workspace);
   return (
     <>
       <PageHeader title={`Add ${words.records.toLowerCase()}`} subtitle={`One at a time from whatever you know, or a whole list. The ones you add are researched within 15 minutes.`} />
       <div className="space-y-5">
-        <CreditWait />
+        {readOnly && <Notice tone="info" title="Read-only access">Nothing can be added or changed from here.</Notice>}
+        <CreditWait readOnly={readOnly} />
         <Tabs label="Ways to add" value={tab} onChange={setTab} tabs={[{ value: "add", label: `Add one ${words.record.toLowerCase()}` }, { value: "upload", label: "Upload a list" }, { value: "confirm", label: "Websites to confirm", count: n || undefined }]} />
-        {tab === "add" && <AddOne campaigns={campaigns.data ?? []} />}
-        {tab === "upload" && <UploadList campaigns={campaigns.data ?? []} />}
-        {tab === "confirm" && <Confirm waiting={waiting} />}
+        {/* A disabled fieldset switches off every field and button inside it; the tabs stay usable. */}
+        <fieldset disabled={readOnly} title={readOnly ? "Read-only access" : undefined} className="min-w-0">
+          {tab === "add" && <AddOne campaigns={campaigns.data ?? []} />}
+          {tab === "upload" && <UploadList campaigns={campaigns.data ?? []} />}
+          {tab === "confirm" && <Confirm waiting={waiting} />}
+        </fieldset>
       </div>
     </>
   );
@@ -257,7 +263,7 @@ function ConfirmRow({ row }: { row: Schemas["WaitingRowOut"] }) {
 }
 
 /** Rows that are good but over this month's credits: kept, and added as soon as credits are back. */
-function CreditWait() {
+function CreditWait({ readOnly }: { readOnly: boolean }) {
   const { words } = useMode();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -273,7 +279,7 @@ function CreditWait() {
   const n = usage.data?.waiting_rows ?? 0;
   if (n === 0) return null;
   return (
-    <Notice tone="warn" title={`${n} ${n === 1 ? words.record.toLowerCase() : words.records.toLowerCase()} waiting for credits`} action={<Button size="sm" variant="secondary" busy={resume.isPending} onClick={() => resume.mutate()}>Resume</Button>}>
+    <Notice tone="warn" title={`${n} ${n === 1 ? words.record.toLowerCase() : words.records.toLowerCase()} waiting for credits`} action={<Button size="sm" variant="secondary" busy={resume.isPending} disabled={readOnly} title={readOnly ? "Read-only access" : undefined} onClick={() => resume.mutate()}>Resume</Button>}>
       Your credits are used up this month. They are saved and added when credits are back, by themselves or when you press Resume.
     </Notice>
   );

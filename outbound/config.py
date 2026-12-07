@@ -128,9 +128,6 @@ class Settings(BaseSettings):
     company_address: str = ""
     superadmin_enabled: bool = True  # alpha only: a superadmin may read any workspace
     terms_version: str = "2026-10"  # the Terms a person accepts when they set a password
-    # The built web app `outbound serve` hands out: web3 (the app), web4 (the dual-mode redesign,
-    # not yet switched on; build it first) or web2 (the old one, unused).
-    web_app: Literal["web2", "web3", "web4"] = "web3"
     # The MCP server at /mcp: chat apps read the workspaces a person is an admin of.
     mcp_enabled: bool = True
     email_from: str = "Outbound <no-reply@localhost>"

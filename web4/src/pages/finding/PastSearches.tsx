@@ -10,6 +10,7 @@ import { Button, Card, Empty } from "../../ui/core";
 import { useToast } from "../../ui/overlay";
 import { InfoBadge } from "./common";
 import { countsOf } from "./runs";
+import { isViewing, useCurrent } from "../../app/session";
 import { clockOrDay, foundFit, isLive, Pill, span, stuckSince, useCancel, type Run } from "./runs-ui";
 
 /** In plain words, why a search failed and what happens to the work it did not reach. */
@@ -37,6 +38,7 @@ export function PastSearches({ runs, busy }: { runs: Run[]; busy: boolean }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const cancel = useCancel();
+  const readOnly = isViewing(useCurrent().workspace);
   const again = useMutation({
     mutationFn: (run: Run) => {
       const p = (run.params ?? {}) as { discover?: number; places?: string[] };
@@ -89,14 +91,15 @@ export function PastSearches({ runs, busy }: { runs: Run[]; busy: boolean }) {
                   {(stuck || failed) && (
                     <div className="flex flex-wrap gap-2">
                       {stuck && (
-                        <Button variant="tertiary" busy={cancel.isPending && cancel.variables === run.id} onClick={() => cancel.mutate(run.id)}>
+                        <Button variant="tertiary" busy={cancel.isPending && cancel.variables === run.id} disabled={readOnly} title={readOnly ? "Read-only access" : undefined} onClick={() => cancel.mutate(run.id)}>
                           <Square className="size-3.5" aria-hidden /> Cancel search
                         </Button>
                       )}
                       <Button
                         variant="secondary"
                         busy={again.isPending && again.variables?.id === run.id}
-                        disabled={busy && !stuck}
+                        disabled={readOnly || (busy && !stuck)}
+                        title={readOnly ? "Read-only access" : undefined}
                         onClick={() => (stuck ? void cancel.mutateAsync(run.id).then(() => again.mutate(run), () => undefined) : again.mutate(run))}
                       >
                         <RotateCw className="size-3.5" aria-hidden /> Try again

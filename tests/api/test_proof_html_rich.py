@@ -15,7 +15,6 @@ from fastapi.testclient import TestClient
 from outbound.api import proof_html
 from outbound.api.proof_html import CSP, FONT_PATH, render_not_found, render_page
 from outbound.domain.proof_page import ASK_DEFAULT, ProofPageContent
-from scripts import proof_css
 from tests.domain.test_proof_rich import build, rich
 
 EVIL = '<script>alert("x")</script>'
@@ -230,7 +229,3 @@ def test_the_font_is_one_public_file_cached_for_good(anonymous: TestClient) -> N
         assert found.status_code == 404, other
     licence = Path(proof_html.__file__).parent / "static" / "OFL.txt"
     assert "Reserved Font Name" in licence.read_text()
-
-
-def test_the_apps_preview_has_the_pages_own_style() -> None:
-    assert proof_css.TARGET.read_text() == proof_css.build(), "run: python -m scripts.proof_css"

@@ -1,4 +1,4 @@
-"""The read-only endpoints the new web app (web3) needs: lead filters and summaries, per-day
+"""The read-only endpoints the web app needs: lead filters and summaries, per-day
 counts, fit bands and the discovery plan. None of them writes anything."""
 
 from __future__ import annotations

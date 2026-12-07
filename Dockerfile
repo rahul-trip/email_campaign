@@ -1,17 +1,8 @@
 # One image for every process: the API (`outbound serve`), the worker and one-off CLI commands.
 # Secrets are not baked in: `doppler run` fetches them when the container starts (docs/DEPLOY.md).
 
-# ---- the web apps ------------------------------------------------------------------------------
-# Both are built, so WEB_APP picks which one is served: deploy/compose.yml serves web4 (the
-# dual-mode redesign); "web3" set in Doppler goes back. Switching needs no new image.
+# ---- the web app -------------------------------------------------------------------------------
 FROM node:22-slim AS web
-WORKDIR /web3
-COPY web3/package.json web3/package-lock.json ./
-RUN npm ci --no-audit --no-fund
-COPY web3/ ./
-RUN npm run build
-
-FROM node:22-slim AS web4
 WORKDIR /web4
 COPY web4/package.json web4/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -53,11 +44,9 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --frozen --no-default-groups --no-install-project
 COPY outbound/ ./outbound/
-# Installed in place (editable), so outbound/api/app.py finds the web apps at /app/web3/dist and
-# /app/web4/dist.
+# Installed in place (editable), so outbound/api/app.py finds the web app at /app/web4/dist.
 RUN uv sync --frozen --no-default-groups
-COPY --from=web /web3/dist ./web3/dist
-COPY --from=web4 /web4/dist ./web4/dist
+COPY --from=web /web4/dist ./web4/dist
 # The one operator script run inside the container (`python -m scripts.delete_user`, run from
 # /app); the rest of scripts/ stays out of the image.
 COPY scripts/__init__.py scripts/delete_user.py ./scripts/

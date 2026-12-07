@@ -3,7 +3,7 @@
 The engine records what broke in its own terms (``BudgetExceeded: tavily: ...``, ``failed``,
 ``attempts`` past the limit, a retry time already gone). The web app never shows those raw: a
 lead "stopped at research" because "a data provider's limit was reached", with what happens next
-(``web3/src/lib/status.ts::companyStatus``, ``web3/src/pages/Attention.tsx``). Concise MCP
+(``web4/src/lib/status.ts::companyStatus``, ``web4/src/pages/NeedsYou.tsx``). Concise MCP
 answers use the same words, so a chat app tells the person what the web app would; a detailed
 answer still carries every raw field.
 
@@ -1189,7 +1189,7 @@ def _plural(count: int, word: str) -> str:
 
 
 def notice_text(kind: str, d: dict[str, Any]) -> str:
-    """A notification as the bell says it (``web3/src/app/Bell.tsx::describe``)."""
+    """A notification as the bell says it (``web4/src/lib/notices.ts::describe``)."""
     place = d.get("workspace_name") or "a workspace"
     if kind == "join_requested":
         return f"{d.get('name') or 'Someone'} asks to join {place}"
