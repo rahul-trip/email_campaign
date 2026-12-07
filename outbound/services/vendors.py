@@ -42,6 +42,7 @@ from outbound.providers.adapters.llm import PRESETS, OpenAiCompatibleLlm
 from outbound.providers.balances import HAS_BALANCE, Balance, check
 from outbound.providers.errors import ProviderError
 from outbound.providers.keycheck import KeyCheck, can_test, check_key
+from outbound.providers.keypool import clear_aside
 from outbound.providers.registry import build_llm
 
 log = get_logger(__name__)
@@ -122,6 +123,9 @@ def _key_state(checks: list[KeyBalance], slot: int) -> tuple[str, str]:
     return "unknown", ""
 
 
+_last_stamp: Stamp | None = None  # the vendor settings this process last loaded
+
+
 class VendorService:
     def __init__(
         self,
@@ -153,6 +157,10 @@ class VendorService:
             platform_settings, version = p.settings.get()
             keys = p.vendor_keys.current()
             stamp: Stamp = (version, p.vendor_keys.stamp())
+        global _last_stamp
+        if stamp != _last_stamp:  # keys or caps changed (in any process): every key is tried again
+            clear_aside()
+            _last_stamp = stamp
         update: dict[str, Any] = dict(platform_settings.llm)
         pools: dict[str, list[SecretStr]] = {}
         for vendor in VENDORS:
@@ -229,6 +237,7 @@ class VendorService:
         """A key was added or replaced: forget what we knew, and let a vendor that was paused
         for lack of credit back in at once if the new key has some."""
         self._balances_at = None
+        clear_aside(vendor)  # the pool tries every key again
         with self._platform() as p:
             current, _ = p.settings.get()
         if vendor in current.paused_for_credit and vendor in HAS_BALANCE:
@@ -441,6 +450,7 @@ class VendorService:
                 data={"ok": result.ok, "slot": slot},
             )  # fmt: skip
             p.commit()
+        clear_aside(vendor)  # a tested key is tried again
         return result
 
     def _spend(self, p: PlatformUnitOfWork, *, dollars: bool = False) -> dict[str, int]:

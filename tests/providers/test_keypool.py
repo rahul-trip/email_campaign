@@ -7,9 +7,14 @@ from pydantic import SecretStr
 
 from outbound.config import Settings
 from outbound.providers.errors import BudgetExceeded, ProviderAuthError, ProviderError, RateLimited
-from outbound.providers.keypool import KeyPool, ResolverKeyPool
+from outbound.providers.keypool import KeyPool, ResolverKeyPool, clear_aside
 from outbound.providers.ports import ResolutionResult, ResolutionStatus, ResolutionTicket
 from outbound.providers.registry import build_resolver, build_search, configured_verifiers
+
+
+@pytest.fixture(autouse=True)
+def _no_keys_aside() -> None:
+    clear_aside()  # what one test set aside must not reach the next
 
 
 class Member:
@@ -155,3 +160,49 @@ def test_one_call_tries_at_most_five_keys_then_gives_up() -> None:
     with pytest.raises(ProviderAuthError):
         KeyPool(dead).search("q")
     assert sum(m.calls for m in dead) == TRIES_PER_CALL == 5
+
+
+def test_a_key_at_its_limit_is_set_aside_until_the_limit_lifts() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from outbound.providers.errors import VendorLimitReached
+
+    clock = [datetime(2026, 12, 1, tzinfo=UTC)]
+    lifts = clock[0] + timedelta(hours=2)
+    capped = Member("capped", VendorLimitReached("tavily", "cap", resets_at=lifts))
+    good = Member("good")
+    pool = KeyPool([capped, good], labels=["aside-1", "aside-2"], shuffle=in_order,
+                   now=lambda: clock[0])  # fmt: skip
+    for _ in range(3):
+        assert pool.search("q") == "good:q"
+    assert capped.calls == 1  # tried once, then left alone
+    clock[0] = lifts + timedelta(minutes=1)
+    assert pool.search("q") == "good:q"
+    assert capped.calls == 2  # tried again once its limit lifted
+
+
+def test_a_refused_key_is_set_aside_for_an_hour_and_a_console_change_brings_it_back() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    clock = [datetime(2026, 12, 1, tzinfo=UTC)]
+    refused, good = Member("refused", ProviderAuthError("tavily", "401")), Member("good")
+    pool = KeyPool([refused, good], labels=["auth-1", "auth-2"], shuffle=in_order,
+                   now=lambda: clock[0])  # fmt: skip
+    pool.search("q")
+    clock[0] += timedelta(minutes=59)
+    pool.search("q")
+    assert refused.calls == 1
+    clear_aside("tavily")  # a key was tested or replaced in the console
+    pool.search("q")
+    assert refused.calls == 2
+
+
+def test_when_every_key_is_aside_the_call_fails_without_asking_the_vendor() -> None:
+    a = Member("a", ProviderAuthError("tavily", "401"))
+    b = Member("b", BudgetExceeded("tavily", "432"))
+    pool = KeyPool([a, b], labels=["all-1", "all-2"], shuffle=in_order)
+    with pytest.raises(ProviderError):
+        pool.search("q")
+    with pytest.raises(ProviderError):
+        pool.search("q")
+    assert (a.calls, b.calls) == (1, 1)

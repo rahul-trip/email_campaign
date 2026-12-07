@@ -46,6 +46,7 @@ class CopyStage:
     input_status = CompanyStatus.EMAIL_READY
     guard_policy = True
     spends = True
+    needs_profile = True  # waits (in the guards) until the sender profile is confirmed
 
     def __init__(
         self, llm: LlmClient, *, examples: int | None = None, public_base_url: str = ""

@@ -38,6 +38,7 @@ export function AutoSearch() {
     off: "Switched off.",
     engine_stopped: "Waiting: the engine is stopped.",
     no_campaign: `Waiting for an active ${inSentence(words.criteria)}.`,
+    setup_not_done: "Waiting until setup is finished.",
     no_credits: "Paused: no credits are left this month.",
     run_in_progress: "A search is working now; the next one waits for it.",
     recent_run: `Waiting a few hours after the search you started${d.next_search ? `; next around ${clock(d.next_search)}` : ""}.`,

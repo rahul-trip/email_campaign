@@ -205,3 +205,28 @@ def ws(platform: PlatformUnitOfWorkFactory) -> str:
 @pytest.fixture
 def other_ws(platform: PlatformUnitOfWorkFactory) -> str:
     return make_workspace(platform, "other")
+
+
+class _SetupDone:
+    """Setup counted as finished, so automatic discovery is judged on everything else."""
+
+    def __init__(self, *_: object) -> None:
+        pass
+
+    def report(self) -> object:
+        return type("Report", (), {"done": True})()
+
+
+@pytest.fixture
+def real_setup() -> None:
+    """Ask for this to keep automatic discovery's real setup check."""
+
+
+@pytest.fixture(autouse=True)
+def _setup_done_for_auto_discovery(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Most workspaces made by tests are not set up (no mailbox, no confirmed profile); only the
+    # tests about that gate (``real_setup``) see it.
+    if "real_setup" not in request.fixturenames:
+        monkeypatch.setattr("outbound.services.autodiscovery.SetupService", _SetupDone)

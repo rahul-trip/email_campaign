@@ -1282,11 +1282,25 @@ class AdminService:
         mailboxes, active = figures.mailboxes(), figures.last_activity()
         leads = figures.lead_counts()
         with self._identity() as ids:
-            members = {w.id: len(ids.memberships.members(w.id)) for w in p.workspaces.all()}
+            members = ids.memberships.counts()
             requested = _open_requests(ids.audit.recent(limit=1000))
+        # Every workspace's plan, overrides, grants and credits in a fixed number of queries.
+        workspaces = p.workspaces.all()
+        assigned = p.plans.all_assignments()
+        overrides, grants = p.plans.all_overrides(), p.plans.all_grants()
+        assignments = {w.id: _assignment_of(w, assigned, now) for w in workspaces}
+        windows = {
+            w: period_bounds(a.started_at, now) for w, a in assignments.items()
+        }  # fmt: skip
+        used = p.plans.credits_used_many(windows)
         rows = []
-        for workspace in p.workspaces.all():
-            quota = self._quota(p, settings, workspace, now)
+        for workspace in workspaces:
+            assignment = assignments[workspace.id]
+            quota = compute_quota(
+                assignment, settings.plan(assignment.plan_code),
+                overrides.get(workspace.id, []), grants.get(workspace.id, []),
+                used[workspace.id], workspace.status, now,
+            )  # fmt: skip
             plan = quota.plan
             total, bad = mailboxes.get(workspace.id, (0, 0))
             rows.append(
@@ -1320,6 +1334,15 @@ class AdminService:
             assignment, plan, p.plans.overrides(workspace.id), p.plans.grants(workspace.id),
             p.plans.credits_used(workspace.id, start, end), workspace.status, now,
         )  # fmt: skip
+
+
+def _assignment_of(
+    workspace: Workspace, assigned: dict[str, PlanAssignment], now: datetime
+) -> PlanAssignment:
+    """The workspace's plan assignment, or unlimited from its creation when it has none."""
+    return assigned.get(workspace.id) or PlanAssignment(
+        UNLIMITED.code, workspace.created_at or now, None
+    )
 
 
 def _open_requests(entries: list[dict[str, Any]]) -> set[str]:

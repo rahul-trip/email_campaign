@@ -186,6 +186,11 @@ class MembershipRepository:
             (snapshot(m, Membership), snapshot(u, User)) for m, u in self._session.execute(stmt)
         ]
 
+    def counts(self) -> dict[str, int]:
+        """Members of every workspace, in one query."""
+        stmt = select(MembershipRow.workspace_id, func.count()).group_by(MembershipRow.workspace_id)
+        return {w: int(n) for w, n in self._session.execute(stmt)}
+
     def count(self, workspace_id: str, role: MembershipRole | None = None) -> int:
         stmt = (
             select(func.count())

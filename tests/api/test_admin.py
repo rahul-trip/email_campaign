@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import event
+from sqlalchemy import Engine, event
 
 from outbound.api.deps import Services
 from outbound.domain.enums import (
@@ -18,7 +18,7 @@ from outbound.domain.enums import (
     PlatformRole,
     RunKind,
 )
-from outbound.services.admin import playbook_stage
+from outbound.services.admin import AdminService, playbook_stage
 from tests.api.conftest import ADMIN, Api, add_user, sign_in
 
 STAFF = "ops@platform.example"
@@ -683,3 +683,45 @@ def test_the_playbook_stage_follows_the_days_since_the_workspace_was_made() -> N
     stage = [playbook_stage(now - timedelta(days=d, hours=1), now) for d in (0, 1, 2, 3, 4, 5, 30)]
     assert stage == ["day0", "day1", "day1", "day3", "day3", "day5", "day5"]
     assert playbook_stage(None, now) == "day0"
+
+
+def test_the_customer_list_and_overview_take_the_same_queries_for_any_number_of_workspaces(
+    app_and_services: tuple[FastAPI, Services], free: Services
+) -> None:
+    """No query per workspace: on a remote database each one is a round trip."""
+    app, _ = app_and_services
+    c = free.container
+    service = AdminService(c.platform, c.identity, c.uow)
+
+    def add_workspaces(n: int) -> None:
+        for i in range(n):
+            with c.platform() as p:
+                w = p.workspaces.create(f"Counted {n}-{i}", {}, {})
+                p.plans.set_plan(w.id, "free", started_at=datetime.now(UTC) - timedelta(days=3))
+                p.plans.add_grant(w.id, 5)
+                p.plans.add_override(w.id, "monthly_credits", 50)
+                p.commit()
+            add_user(app, f"counted-{n}-{i}@example.com", w.id)
+
+    def statements() -> dict[str, int]:
+        seen: list[int] = []
+
+        def count(*_: object) -> None:
+            seen.append(1)
+
+        counts: dict[str, int] = {}
+        for name, read in (("customers", service.customers), ("overview", service.overview)):
+            seen.clear()
+            event.listen(Engine, "before_cursor_execute", count)
+            try:
+                read()
+            finally:
+                event.remove(Engine, "before_cursor_execute", count)
+            counts[name] = len(seen)
+        return counts
+
+    add_workspaces(3)
+    few = statements()
+    add_workspaces(3)
+    assert statements() == few
+    assert few["customers"] < 30 and few["overview"] < 40
