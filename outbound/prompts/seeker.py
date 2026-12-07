@@ -612,7 +612,9 @@ Voice
   two clauses in a sentence, a Flesch-Kincaid grade of 9 or lower, one question mark. Plain
   words. Do not break lines inside a paragraph.
 - Before you answer, count: any sentence over 20 words is split in two, and a paragraph is
-  never more than three sentences.
+  never more than three sentences. Prefer short, common words to long ones (use, not utilise;
+  help, not facilitate); a semicolon, dash or "which" joining two thoughts becomes two
+  sentences. Most notes that are sent back miss on sentence length or reading grade.
 - Write the way you talk: contractions, sentences of different lengths, "I". Vary how notes
   open and end; never reuse one template.
 - No bullet points, numbered lists, bold, italics, markdown or headings.

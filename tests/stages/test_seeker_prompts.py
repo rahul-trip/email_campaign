@@ -524,9 +524,22 @@ def test_after_the_last_try_a_message_still_not_grounded_is_flagged(
     invented = {"grounded": False, "human": True, "problem": "Acme has no Leeds office."}
     llm = KindLlm({"actor": draft, "critic": invented})
     out = run_copy(llm, copy_input(kind))
-    assert out.attempts == MAX_REWRITES + EXTRA_REWRITES + 1  # one more try, then flagged
+    if kind is SELLER:
+        assert out.attempts == MAX_REWRITES + EXTRA_REWRITES + 1  # one more try, then flagged
+    else:  # a rewrite that leaves the same problem is not tried again
+        assert out.attempts == 2
     assert [i.rule for i in out.report.issues] == ["grounded"]
     assert out.report.flagged
+
+
+def test_a_seeker_note_with_only_style_issues_gets_one_rewrite() -> None:
+    *head, ask = SEEKER_DRAFT["body"].split("\n\n")
+    padded = "\n\n".join([*head, "I like it here." + " It was good work." * 20, ask])
+    long = {**SEEKER_DRAFT, "body": padded}
+    llm = KindLlm({"actor": long, "critic": FINE})
+    out = run_copy(llm, copy_input(SEEKER))
+    assert out.attempts == 2 and not out.report.flagged
+    assert out.report.issues  # kept as advice for the person
 
 
 # ----------------------------------------------------------------------------- case 10

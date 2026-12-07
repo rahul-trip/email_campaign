@@ -11,9 +11,11 @@ fails is skipped; the search goes on.
 
 from __future__ import annotations
 
+import contextvars
 import json
 import re
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -37,6 +39,7 @@ log = get_logger(__name__)
 DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "hiring_boards.json"
 MAX_BOARDS = 12  # boards read per search
 MAX_TITLES = 3
+READ_TOGETHER = 6  # boards read side by side: public feeds, each its own metered call
 ENGINEERING_WORDS = (
     "engineer", "developer", "sre", "devops", "data", "ml", "backend", "frontend", "full stack",
     "fullstack", "platform", "mobile", "security",
@@ -161,10 +164,11 @@ class HiringBoards:
             candidates.append((-sum(t in stems for t in terms), 0 if first else 1, order, board))
         candidates.sort(key=lambda item: item[:3])
         counted: list[tuple[int, int, CompanyMention]] = []
-        for rank, (*_, board) in enumerate(candidates[:MAX_BOARDS]):
-            try:
-                postings = self._boards.postings(board.ref)
-            except ProviderError as error:
+        chosen = [board for *_, board in candidates[:MAX_BOARDS]]
+        read = self._read_all(chosen)
+        for rank, (board, postings) in enumerate(zip(chosen, read, strict=True)):
+            if isinstance(postings, ProviderError):
+                error = postings
                 log.warning(
                     "hiring_board_failed",
                     board=board.ref.name,
@@ -178,6 +182,22 @@ class HiringBoards:
                 counted.append((-len(titles), rank, _mention(board, titles)))
         counted.sort(key=lambda item: item[:2])  # most roles first, then the rank
         return [mention for *_, mention in counted[:limit]]
+
+    def _read_all(self, boards: Sequence[Board]) -> list[list[JobPosting] | ProviderError]:
+        """Every board's postings, read side by side (each in a copy of the caller's context,
+        so the ledger attributes it to the run); a board that fails gives its error."""
+
+        def one(board: Board) -> list[JobPosting] | ProviderError:
+            try:
+                return self._boards.postings(board.ref)
+            except ProviderError as error:
+                return error
+
+        if len(boards) <= 1:
+            return [one(b) for b in boards]
+        with ThreadPoolExecutor(max_workers=READ_TOGETHER, thread_name_prefix="boards") as pool:
+            futures = [pool.submit(contextvars.copy_context().run, one, b) for b in boards]
+        return [f.result() for f in futures]
 
 
 NOT_ENGINEERING = re.compile(

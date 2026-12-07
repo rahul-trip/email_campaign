@@ -39,6 +39,7 @@ The copy stage writes the first email for the chosen recipient. A model writes f
 | `outbound/stages/copy/graph.py::assemble_email` | function | Greeting, three paragraphs, signature, then `--` and the footer |
 | `outbound/stages/copy/graph.py::Snippets` | model | `hook`, `relevance`, `value`, `ask`, `subject`. The subject is forced onto one line, because a newline would break delivery or inject a header |
 | `outbound/stages/copy/graph.py::MAX_REWRITES` | constant | 2 |
+| `outbound/stages/copy/graph.py::STYLE_ATTEMPTS` | constant | 2. A job seeker's note only: from the second attempt the critic marks it `settled` (no more rewrites, judged by the model as a last attempt) when the rewrite did not cut the number of failing checks, or when only advisory (style) issues are left. A seller's email keeps `MAX_REWRITES` + `EXTRA_REWRITES` |
 
 ## How it works
 

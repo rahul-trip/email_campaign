@@ -23,9 +23,13 @@ Every paid call is metered: the sources, the searches and the model arrive behin
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+import contextvars
+from collections import deque
+from collections.abc import Callable, Generator, Iterable, Iterator, Mapping, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import timedelta
+from functools import partial
 from typing import Any
 
 from outbound.db.types import utcnow
@@ -102,6 +106,7 @@ PAGE_CHARS = 12_000  # of each page the model reads
 PER_SOURCE = 25  # companies asked of each directory, before weighting by its record
 EXAMPLES = 3  # qualified leads given to lookalike sources as examples
 SCREEN_BATCH = 10  # companies screened per model call
+SCREEN_TOGETHER = 3  # screening calls in flight at once
 SCREEN_CARRIED = 40  # earlier, unscreened companies judged per run (a few model calls)
 SCREEN_MIN = 50  # below this a company does not fit
 UNCLEAR_MIN = 60  # a company the text does not place needs more than the pass mark
@@ -435,16 +440,19 @@ def screen_batches(
     brief: Brief,
     found: Sequence[Found],
     kind: WorkspaceKind = WorkspaceKind.SELLER,
-) -> Iterator[dict[str, Screening]]:
+) -> Generator[dict[str, Screening], None, None]:
     """Each company's fit with the brief, by key, one batch of ``SCREEN_BATCH`` at a time: a
     batch is judged only when the caller asks for it, so a run can stop between batches. With
     no model a company fits when its description uses the brief's own words. When the model's
     reply fails, or leaves a company out, that company is ``UNJUDGED``: kept and screened again
     by a later run, never rejected on words alone (a failed batch once rejected 334 companies
     that were never read)."""
-    for start in range(0, len(found), SCREEN_BATCH):
-        batch = found[start : start + SCREEN_BATCH]
-        judged = _judge(llm, brief, batch, kind) if llm is not None else {}
+    batches = [found[i : i + SCREEN_BATCH] for i in range(0, len(found), SCREEN_BATCH)]
+    if llm is None:
+        judgements: Iterator[dict[int, Screening]] = iter([{} for _ in batches])
+    else:
+        judgements = _judged_ahead(llm, brief, batches, kind)
+    for batch, judged in zip(batches, judgements, strict=False):
         out: dict[str, Screening] = {}
         for n, item in enumerate(batch, start=1):
             if llm is None:
@@ -452,6 +460,31 @@ def screen_batches(
             else:
                 out[item.key] = judged.get(n) or UNJUDGED
         yield out
+
+
+def _judged_ahead(
+    llm: LlmClient,
+    brief: Brief,
+    batches: Sequence[Sequence[Found]],
+    kind: WorkspaceKind,
+) -> Iterator[dict[int, Screening]]:
+    """Each batch's verdicts in order, with up to ``SCREEN_TOGETHER`` batches asked side by side
+    (each in a copy of the caller's context, so the ledger attributes it to the run). A caller
+    that stops early leaves at most that many batches asked for nothing."""
+    with ThreadPoolExecutor(max_workers=SCREEN_TOGETHER, thread_name_prefix="screen") as pool:
+        pending: deque[Future[dict[int, Screening]]] = deque()
+        queue = iter(batches)
+        try:
+            while True:
+                while len(pending) < SCREEN_TOGETHER and (batch := next(queue, None)) is not None:
+                    call = partial(_judge, llm, brief, batch, kind)
+                    pending.append(pool.submit(contextvars.copy_context().run, call))
+                if not pending:
+                    return
+                yield pending.popleft().result()
+        finally:
+            for future in pending:
+                future.cancel()
 
 
 def screen(
@@ -746,7 +779,23 @@ class Discoverer:
             self._settled(tally, item)
         tally.already += len(already)
         batches = screen_batches(self.llm, brief, fresh, kind)
-        while not self._paused(tally, RunPhase.SCREENING):
+        try:
+            self._screen_all(campaign, run_id, fresh, batches, count, tally, known_domains)
+        finally:
+            batches.close()  # batches asked ahead and not needed are dropped
+
+    def _screen_all(
+        self,
+        campaign: Campaign,
+        run_id: str | None,
+        fresh: Sequence[Found],
+        batches: Iterator[dict[str, Screening]],
+        count: int,
+        tally: _Tally,
+        known_domains: set[str],
+    ) -> None:
+        # A small run stops screening once it has its leads; the rest are found again later.
+        while tally.added < count and not self._paused(tally, RunPhase.SCREENING):
             try:
                 screenings = next(batches, None)
             except BudgetExceeded as error:
