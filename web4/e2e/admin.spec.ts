@@ -14,7 +14,7 @@ async function newCustomer(page: Page, stem: string) {
   return { id: made.id, name };
 }
 
-test("deleting a customer needs their name typed, and Cancel sends nothing", async ({ page }) => {
+test("deleting a customer needs their name typed, and Cancel sends nothing", { tag: ["@admin"] }, async ({ page }) => {
   const { id, name } = await newCustomer(page, "Delete Check");
   await page.goto(`/admin/customers/${id}?tab=access`, { waitUntil: "networkidle" });
   const dialog = page.getByRole("dialog", { name: `Delete ${name}?` });
@@ -44,7 +44,7 @@ test("deleting a customer needs their name typed, and Cancel sends nothing", asy
   await expect(page.getByRole("button", { name: "Delete the customer" })).toHaveCount(0);
 });
 
-test("granting AI credits sends the amount and expiry chosen, once", async ({ page }) => {
+test("granting AI credits sends the amount and expiry chosen, once", { tag: ["@admin", "@credits"] }, async ({ page }) => {
   const { id, name } = await newCustomer(page, "Grant Check");
   await page.goto(`/admin/customers/${id}`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Grant AI credits" }).click();

@@ -97,7 +97,7 @@ const VIEWER_PATHS = [
 ];
 
 for (const path of VIEWER_PATHS) {
-  test(`a read-only viewer is offered no change on ${path}`, async ({ page }) => {
+  test(`a read-only viewer is offered no change on ${path}`, { tag: ["@roles"] }, async ({ page }) => {
     await track(page);
     await signIn(page, STAFF);
     const sent: string[] = [];
@@ -140,7 +140,7 @@ async function failedAtTwoSteps(page: Page) {
 }
 const byStep = (page: Page) => page.getByRole("main").getByText("Try again by step:");
 
-test("a read-only viewer is offered no Try again by step on failed leads", async ({ page }) => {
+test("a read-only viewer is offered no Try again by step on failed leads", { tag: ["@roles", "@records"] }, async ({ page }) => {
   await track(page);
   await signIn(page, STAFF);
   await failedAtTwoSteps(page);
@@ -151,7 +151,7 @@ test("a read-only viewer is offered no Try again by step on failed leads", async
   expect(await writes(page)).toEqual([]);
 });
 
-test("a read-only viewer who selects leads is offered no Archive, Try again or Find more people", async ({ page }) => {
+test("a read-only viewer who selects leads is offered no Archive, Try again or Find more people", { tag: ["@roles", "@records"] }, async ({ page }) => {
   await track(page);
   await signIn(page, STAFF);
   await open(page, "/leads");
@@ -163,7 +163,7 @@ test("a read-only viewer who selects leads is offered no Archive, Try again or F
   expect(await writes(page)).toEqual([]);
 });
 
-test("a read-only viewer sees the skipped country rule but is offered no change to it", async ({ page }) => {
+test("a read-only viewer sees the skipped country rule but is offered no change to it", { tag: ["@roles", "@holds"] }, async ({ page }) => {
   await track(page);
   await signIn(page, STAFF);
   await open(page, `/leads/${skipped}`);
@@ -193,7 +193,7 @@ const ADMIN_ONLY: AdminOnly[] = [
 ];
 
 for (const { what, path, control } of ADMIN_ONLY) {
-  test(`${what} is offered to an admin and not to a member`, async ({ page, browser, baseURL }) => {
+  test(`${what} is offered to an admin and not to a member`, { tag: ["@roles"] }, async ({ page, browser, baseURL }) => {
     await track(page);
     await signIn(page, OPERATOR);
     await open(page, path());
@@ -227,7 +227,7 @@ const MEMBER_MAY: { what: string; path: string; prepare?: (page: Page) => Promis
 ];
 
 for (const { what, path, prepare, control } of MEMBER_MAY) {
-  test(`${what} is offered to a member`, async ({ page }) => {
+  test(`${what} is offered to a member`, { tag: ["@roles"] }, async ({ page }) => {
     await track(page);
     await signIn(page, member);
     const at = path.replace("$lead", lead);
@@ -239,7 +239,7 @@ for (const { what, path, prepare, control } of MEMBER_MAY) {
   });
 }
 
-test("Try again by step asks first and retries only that step's leads", async ({ page }) => {
+test("Try again by step asks first and retries only that step's leads", { tag: ["@roles"] }, async ({ page }) => {
   await track(page);
   await signIn(page, member);
   await failedAtTwoSteps(page);
@@ -263,7 +263,7 @@ test("Try again by step asks first and retries only that step's leads", async ({
 
 // ------------------------------------------------------------------ the admin console: staff only
 
-test("a workspace admin who is not staff is offered nothing in the admin console", async ({ page }) => {
+test("a workspace admin who is not staff is offered nothing in the admin console", { tag: ["@roles", "@admin"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page, OPERATOR);
   for (const path of ["/admin/vendors", `/admin/customers/${api.workspace.id}?tab=access`]) {
@@ -274,7 +274,7 @@ test("a workspace admin who is not staff is offered nothing in the admin console
   expect(await writes(page)).toEqual([]);
 });
 
-test("staff reveal a vendor key only when asked, and once", async ({ page }) => {
+test("staff reveal a vendor key only when asked, and once", { tag: ["@roles", "@admin"] }, async ({ page }) => {
   await track(page);
   await signInStaff(page);
   let revealed = 0;
@@ -308,7 +308,7 @@ test("staff reveal a vendor key only when asked, and once", async ({ page }) => 
   expect(await writes(page, /reveal/)).toHaveLength(1);
 });
 
-test("a member who adds a lead is offered Start now, which starts one run of what is here", async ({ page }) => {
+test("a member who adds a lead is offered Start now, which starts one run of what is here", { tag: ["@roles"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page, member);
   await open(page, "/targets");

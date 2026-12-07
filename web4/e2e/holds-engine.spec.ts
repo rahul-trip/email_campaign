@@ -5,7 +5,7 @@
  */
 import { addTarget, expect, leadOf, runEngine, signIn, test, track, unique, writes } from "./helpers";
 
-test("skipping the country rule on a record needs a reason, and sends the step and the reason", async ({ page }) => {
+test("skipping the country rule on a record needs a reason, and sends the step and the reason", { tag: ["@holds"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const id = await addTarget(api, unique("skip-why"), "IN");
@@ -42,7 +42,7 @@ test("skipping the country rule on a record needs a reason, and sends the step a
   expect((await leadOf(api, id)).company.policy_skip_from).toBe(from);
 });
 
-test("stopping the engine asks first, shows the banner, and the banner starts it again", async ({ page }) => {
+test("stopping the engine asks first, shows the banner, and the banner starts it again", { tag: ["@engine", "@today"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   try {

@@ -40,7 +40,7 @@ async function openStage(page: Page, key: string) {
 }
 
 // 1. Journey section on /leads/$companyId
-test("Journey section shows headline, next step, 4 tiles, 8 numbered stages, and how it was added", async ({ page }) => {
+test("Journey section shows headline, next step, 4 tiles, 8 numbered stages, and how it was added", { tag: ["@journey", "@records"] }, async ({ page }) => {
   await track(page);
   const api: Session = await signIn(page);
   const id = draft.company.id;
@@ -74,7 +74,7 @@ test("Journey section shows headline, next step, 4 tiles, 8 numbered stages, and
 });
 
 // 2. /leads/$companyId/journey redirects to /leads/$companyId#journey
-test("/leads/$companyId/journey redirects to /leads/$companyId#journey", async ({ page }) => {
+test("/leads/$companyId/journey redirects to /leads/$companyId#journey", { tag: ["@journey", "@records"] }, async ({ page }) => {
   await track(page);
   await signIn(page);
   const id = draft.company.id;
@@ -87,7 +87,7 @@ test("/leads/$companyId/journey redirects to /leads/$companyId#journey", async (
 });
 
 // 3. Clicking a step in RecordStepper opens & scrolls to that stage in Journey
-test("clicking a step in RecordStepper opens and scrolls to that stage in Journey", async ({ page }) => {
+test("clicking a step in RecordStepper opens and scrolls to that stage in Journey", { tag: ["@journey", "@records"] }, async ({ page }) => {
   await track(page);
   await signIn(page);
   const id = draft.company.id;
@@ -103,7 +103,7 @@ test("clicking a step in RecordStepper opens and scrolls to that stage in Journe
 });
 
 // 4. Email waterfall: ordered lookups, "Found the address" badge, and unmatched finder summary
-test("email waterfall renders lookups in order and marks the find lookup matching primary found_by", async ({ page }) => {
+test("email waterfall renders lookups in order and marks the find lookup matching primary found_by", { tag: ["@journey", "@records"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const id = draft.company.id;
@@ -181,7 +181,7 @@ test("email waterfall renders lookups in order and marks the find lookup matchin
 });
 
 // 4b. Unmatched finder summary when no find call matches found_by
-test("email waterfall shows unmatched finder summary when no find lookup matches found_by", async ({ page }) => {
+test("email waterfall shows unmatched finder summary when no find lookup matches found_by", { tag: ["@journey", "@records"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const id = draft.company.id;
@@ -233,7 +233,7 @@ test("email waterfall shows unmatched finder summary when no find lookup matches
 });
 
 // 5. Hold/failure incidents inside opened stage and non-pending empty waterfall message
-test("hold and failure incidents render inside opened stage and non-pending empty waterfall says No address lookups yet.", async ({ page }) => {
+test("hold and failure incidents render inside opened stage and non-pending empty waterfall says No address lookups yet.", { tag: ["@journey", "@records"] }, async ({ page }) => {
   await track(page);
   await signIn(page);
   const id = draft.company.id;
@@ -275,7 +275,7 @@ test("hold and failure incidents render inside opened stage and non-pending empt
 });
 
 // 6. Job-seeker mode wording in Journey
-test("job-seeker mode shows company wording, job-seeker stage names, address heading, and Service and model calls", async ({ page }) => {
+test("job-seeker mode shows company wording, job-seeker stage names, address heading, and Service and model calls", { tag: ["@journey", "@records"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   await asJobSeeker(page);
