@@ -19,7 +19,7 @@ def build(
     preset: str = "openai",
     *,
     base_url: str = "",
-    temperature: float = 0.7,
+    temperature: float | None = 0.7,
     max_tokens: int = 1_000,
     reasoning_effort: str = "",
 ) -> OpenAiCompatibleLlm:
@@ -218,3 +218,38 @@ def test_the_reasoning_effort_and_a_separate_writer_model_come_from_settings() -
     )
     assert build_llm(settings).model == "cheap/research-model"
     assert build_llm(settings, model="strong/writer-model").model == "strong/writer-model"
+
+
+def test_a_model_without_a_temperature_never_sends_one_even_when_a_call_asks() -> None:
+    seen, handler = capture()
+    build(handler, temperature=None).complete("sys", "usr", temperature=0.1)
+    assert "temperature" not in json.loads(seen[0].content)
+
+
+def test_a_refused_temperature_is_dropped_once_and_never_sent_again() -> None:
+    bodies: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        if "temperature" in body:
+            refusal = {"error": {"message": "`temperature` is deprecated for this model."}}
+            return httpx.Response(400, json=refusal)
+        return respond("llm/chat.json")
+
+    llm = build(handler, "anthropic")
+    assert llm.complete("sys", "usr").text
+    llm.complete("sys", "usr", temperature=0.2)
+    assert ["temperature" in b for b in bodies] == [True, False, False]
+
+
+def test_another_400_is_not_retried() -> None:
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(400, json={"error": {"message": "max_tokens too large"}})
+
+    with pytest.raises(ProviderError):
+        build(handler).complete("sys", "usr")
+    assert len(calls) == 1

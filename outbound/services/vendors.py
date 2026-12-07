@@ -7,6 +7,7 @@ environment values stand."""
 
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -37,9 +38,11 @@ from outbound.domain.vendors import (
     mask,
 )
 from outbound.logging import get_logger
-from outbound.providers.adapters.llm import PRESETS
+from outbound.providers.adapters.llm import PRESETS, OpenAiCompatibleLlm
 from outbound.providers.balances import HAS_BALANCE, Balance, check
+from outbound.providers.errors import ProviderError
 from outbound.providers.keycheck import KeyCheck, can_test, check_key
+from outbound.providers.registry import build_llm
 
 log = get_logger(__name__)
 
@@ -129,6 +132,8 @@ class VendorService:
         balance_of: Callable[[str, str], Balance | None] = check,
     ) -> None:
         self._balance_of = balance_of
+        # The provider a model save is checked against; tests and the e2e server stand one in.
+        self.llm_client: httpx.Client | None = None
         self._checks: dict[str, list[KeyBalance]] = {}
         self._balances_at: datetime | None = None
         self._balance_lock = threading.Lock()
@@ -618,6 +623,7 @@ class VendorService:
     def save_model(self, model: LlmModel, *, api_key: str | None, by: str | None) -> None:
         """Add a model or change one. ``api_key`` None keeps the stored key; "" removes it."""
         _check_model(model)
+        self._probe(model, api_key)
         with self._platform() as p:
             current, version = p.settings.get()
             has_key = bool(p.vendor_keys.summaries().get(model.key_name))
@@ -637,6 +643,34 @@ class VendorService:
                       "base_url": model.base_url, "key_changed": api_key is not None},
             )  # fmt: skip
             p.commit()
+
+    def _probe(self, model: LlmModel, api_key: str | None) -> None:
+        """One tiny real call with the settings about to be saved: a provider that refuses one of
+        them (a 400 naming it) refuses the save. Any other failure (no key, a 401, the network)
+        does not block it: Test says what is wrong with the key or connection."""
+        with self._platform() as p:
+            current, _ = p.settings.get()
+            keys = dict(p.vendor_keys.current())
+        if api_key:
+            keys[model.key_name] = [api_key.strip()]
+        elif api_key == "":
+            keys.pop(model.key_name, None)
+        trial = replace(
+            current, models={**current.models, model.code: model},
+            default_model=model.code, writer_model="", extract_model="",
+        )  # fmt: skip
+        update: dict[str, Any] = {**current.llm, **_model_update(trial, keys, {})}
+        if "llm" in keys and "llm_api_key" not in update:
+            update["llm_api_key"] = SecretStr(keys["llm"][0])
+        try:
+            llm = build_llm(self._base.model_copy(update=update), self.llm_client)
+            if isinstance(llm, OpenAiCompatibleLlm):
+                llm.drop_refused_temperature = False
+            llm.complete("Reply with the single word OK.", "ping")
+        except ProviderError as error:
+            if error.status_code == 400:
+                raise InvalidInput(refused_setting(error.body)) from None
+            log.info("model_probe_inconclusive", model=model.code, status=error.status_code)
 
     def remove_model(self, code: str, *, by: str | None) -> None:
         with self._platform() as p:
@@ -824,6 +858,31 @@ def _model_update(
     return update
 
 
+# What a provider names in a refusal, and what the staff member should change.
+_REFUSED = (
+    ("temperature", "This model does not take a temperature: leave Temperature empty."),
+    ("reasoning", "This model does not take a reasoning effort: set Reasoning effort to None."),
+    ("max_tokens", "This model does not take that many tokens: lower Max tokens."),
+    ("max_completion_tokens", "This model does not take that many tokens: lower Max tokens."),
+)
+
+
+def refused_setting(body: str) -> str:
+    """The plain message for a provider's 400, naming our field when the refusal names one."""
+    lowered = body.lower()
+    for name, message in _REFUSED:
+        if name in lowered:
+            return message
+    try:
+        said = json.loads(body)
+        error = said.get("error", said) if isinstance(said, dict) else said
+        text = error.get("message") if isinstance(error, dict) else None
+    except ValueError:
+        text = None
+    short = " ".join(str(text or body).split())[:200] or "no reason given"
+    return f"The provider refused these settings: {short}"
+
+
 def _check_model(model: LlmModel) -> None:
     code = model.code.strip()
     if not code or not code.replace("-", "").replace("_", "").replace(".", "").isalnum():
@@ -840,7 +899,7 @@ def _check_model(model: LlmModel) -> None:
         raise InvalidInput("the base URL must start with https:// (or http:// for a local one)")
     if model.reasoning_effort not in REASONING_EFFORTS:
         raise InvalidInput("reasoning effort is low, medium, high or none")
-    if not 0 <= model.temperature <= 2:
+    if model.temperature is not None and not 0 <= model.temperature <= 2:
         raise InvalidInput("temperature is between 0 and 2")
     if not 16 <= model.max_tokens <= 200_000:
         raise InvalidInput("max tokens is between 16 and 200,000")

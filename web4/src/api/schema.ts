@@ -6361,7 +6361,7 @@ export interface components {
              * Temperature
              * @default 0.7
              */
-            temperature?: number;
+            temperature?: number | null;
         };
         /** LlmModelOut */
         LlmModelOut: {
@@ -6386,7 +6386,7 @@ export interface components {
             /** Reasoning Effort */
             reasoning_effort: string;
             /** Temperature */
-            temperature: number;
+            temperature: number | null;
         };
         /**
          * LlmProviderOut

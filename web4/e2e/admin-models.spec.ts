@@ -46,3 +46,23 @@ test("staff add an Anthropic model and edit every setting", { tag: ["@admin"] },
   await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
   await expect(row).toBeHidden();
 });
+
+test("a setting the provider refuses is named next to its field", { tag: ["@admin"] }, async ({ page }) => {
+  await signInStaff(page);
+  await page.goto("/admin/models", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Add a model" }).click();
+  const add = page.getByRole("dialog");
+  await add.getByLabel("Name shown here").fill("No temperature stand-in");
+  await add.getByLabel("Code").fill(`notemp-${Date.now().toString(36)}`);
+  await add.getByLabel("Provider type").selectOption("anthropic");
+  await expect(add.getByLabel("Reasoning effort")).toHaveCount(0);
+  await add.getByLabel("Model name at the provider").fill("claude-no-temperature");
+  await add.getByLabel("API key").fill(KEY);
+  await add.getByLabel("Temperature").fill("0.7");
+  await add.getByRole("button", { name: "Save model" }).click();
+  await expect(add.getByRole("alert")).toContainText("leave Temperature empty");
+  await add.getByLabel("Temperature").fill("");
+  await add.getByRole("button", { name: "Save model" }).click();
+  await expect(add).toBeHidden();
+  await expect(page.getByRole("row").filter({ hasText: "No temperature stand-in" })).toContainText("no temperature");
+});

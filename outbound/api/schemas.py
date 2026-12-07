@@ -2185,7 +2185,7 @@ class LlmModelOut(Out):
     provider: str
     model: str
     base_url: str
-    temperature: float
+    temperature: float | None
     max_tokens: int
     reasoning_effort: str
     input_credits: float  # AI credits per million input tokens
@@ -2200,7 +2200,7 @@ class LlmModelIn(In):
     ]
     model: str = Field(min_length=1, max_length=200)
     base_url: str = Field(default="", max_length=500)
-    temperature: float = Field(default=0.7, ge=0, le=2)
+    temperature: float | None = Field(default=0.7, ge=0, le=2)  # None: send none
     max_tokens: int = Field(default=4_000, ge=16, le=200_000)
     reasoning_effort: Literal["", "low", "medium", "high"] = ""
     input_credits: float = Field(default=0, ge=0, le=1_000_000)
