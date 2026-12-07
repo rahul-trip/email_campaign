@@ -4548,7 +4548,7 @@ export interface components {
             /** Per Day */
             per_day: number;
             /** Reason */
-            reason: ("off" | "engine_stopped" | "no_campaign" | "no_credits" | "run_in_progress" | "recent_run" | "review_full" | "backlog" | "not_yet") | null;
+            reason: ("off" | "engine_stopped" | "no_campaign" | "setup_not_done" | "no_credits" | "run_in_progress" | "recent_run" | "review_full" | "backlog" | "not_yet") | null;
             /** Review Limit */
             review_limit: number;
             /** Waiting For Review */

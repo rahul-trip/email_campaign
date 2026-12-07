@@ -186,6 +186,7 @@ function SearchWaiting() {
   const why: Partial<Record<NonNullable<typeof d.reason>, string>> = {
     engine_stopped: "Automatic searching is waiting: the engine is stopped.",
     no_campaign: `Automatic searching is waiting for an active ${inSentence(words.criteria)}.`,
+    setup_not_done: "Automatic searching starts once setup is finished.",
     no_credits: "Automatic searching is paused: no credits are left this month.",
     review_full: `Automatic searching is paused: ${d.waiting_for_review} ${words.messages.toLowerCase()} wait for you. It resumes below ${d.review_limit}.`,
     backlog: `Automatic searching is waiting while the ${words.records.toLowerCase()} already found are worked on.`,

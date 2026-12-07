@@ -252,3 +252,13 @@ def test_an_automatic_run_does_not_count_as_a_persons_run(
         uow.runs.cancel(first)
         uow.commit()
     assert service.state().reason == autodiscovery.NOT_YET
+
+
+def test_nothing_is_searched_until_setup_is_done(
+    factory: UnitOfWorkFactory, ws: str, real_setup: None
+) -> None:
+    campaign(factory, ws)
+    service = auto(factory, ws)
+    assert service.state().reason == autodiscovery.SETUP_NOT_DONE
+    assert service.queue_due() is None
+    assert queued(factory, ws) == []

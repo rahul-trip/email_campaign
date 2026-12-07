@@ -626,9 +626,22 @@ def test_a_seeker_whose_profile_is_not_confirmed_gets_no_draft(
     cid = copy_lead(factory, ws)
     llm = KindLlm({"actor": SEEKER_DRAFT})
     copy_run(factory, ws, llm)
-    status, error = status_of(factory, ws, cid)
-    assert status is CompanyStatus.FAILED and "review and save your sender profile" in error
+    # The profile is the workspace's to confirm, not the company's fault: it waits in place,
+    # with no attempt used, and goes on by itself once the profile is confirmed.
+    status, _ = status_of(factory, ws, cid)
+    assert status is CompanyStatus.EMAIL_READY
     assert llm.calls == []
+    with factory(ws) as uow:
+        assert uow.companies.get(cid).attempts == 0
+        workspace = uow.workspace()
+        assert workspace is not None
+        uow.own_workspace.set_sender_profile(
+            {**workspace.sender_profile, "reviewed_at": "2026-12-01T00:00:00+00:00"}
+        )
+        uow.commit()
+    copy_run(factory, ws, llm)
+    assert status_of(factory, ws, cid)[0] is not CompanyStatus.EMAIL_READY
+    assert llm.calls
 
 
 def test_the_seekers_note_is_held_to_50_to_125_words_by_default(

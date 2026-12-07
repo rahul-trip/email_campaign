@@ -21,7 +21,10 @@ from __future__ import annotations
 
 import hashlib
 import random
+import threading
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from outbound.logging import get_logger
@@ -30,6 +33,7 @@ from outbound.providers.errors import (
     ProviderAuthError,
     ProviderError,
     RateLimited,
+    VendorLimitReached,
 )
 from outbound.providers.ports import CatchAllResolver, ResolutionResult, ResolutionTicket
 
@@ -40,6 +44,37 @@ _KEY_FAILURES = (ProviderAuthError, RateLimited, BudgetExceeded)
 
 # How many of a vendor's keys one call may try before it gives up and the backup vendor is asked.
 TRIES_PER_CALL = 5
+
+
+# A key that failed is set aside for a while, so later calls pick among the others and do not
+# try it again and again: a cap until its window resets (an hour when it does not say), a refused
+# key or one out of credit for an hour, a rate-limited one for its Retry-After (a minute at most).
+# Kept in memory per process, by vendor and a hash of the key (pools are rebuilt with the
+# services); a key added, replaced or tested in the console clears it (``clear_aside``).
+SET_ASIDE = timedelta(hours=1)
+RATE_LIMIT_ASIDE = timedelta(minutes=1)
+
+
+@dataclass
+class _Aside:
+    until: datetime
+    state: str  # what was wrong, so the warning is logged once per key per state
+    error: ProviderError
+
+
+_aside: dict[tuple[str, str], _Aside] = {}
+_aside_lock = threading.Lock()
+
+
+def clear_aside(vendor: str | None = None) -> None:
+    """Forget which keys are set aside (for one vendor, or all): a key changed or was tested."""
+    with _aside_lock:
+        for slot in [s for s in _aside if vendor is None or s[0] == vendor]:
+            del _aside[slot]
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
 
 
 def key_label(key: str) -> str:
@@ -56,12 +91,14 @@ class KeyPool:
         *,
         labels: Sequence[str] = (),
         shuffle: Callable[[list[int]], None] = random.shuffle,
+        now: Callable[[], datetime] = _now,
     ) -> None:
         if not members:
             raise ValueError("a key pool needs at least one key")
         self._members = list(members)
         self._labels = list(labels) or [f"k{n}" for n in range(1, len(self._members) + 1)]
         self._shuffle = shuffle
+        self._now = now
         self.name: str = self._members[0].name
 
     def __len__(self) -> int:
@@ -70,16 +107,47 @@ class KeyPool:
     def _order(self) -> list[int]:
         order = list(range(len(self._members)))
         self._shuffle(order)
-        return order[:TRIES_PER_CALL]
+        return order
+
+    def _slot(self, index: int) -> tuple[str, str]:
+        return (self.name, self._labels[index])
+
+    def _usable(self, order: list[int]) -> list[int]:
+        """The keys not set aside; when every one is, the latest error is raised as before."""
+        moment = self._now()
+        with _aside_lock:
+            entries = [_aside.get(self._slot(i)) for i in range(len(self._members))]
+        live = [i for i in range(len(self._members)) if not (e := entries[i]) or e.until <= moment]
+        if not live:
+            latest = max((e for e in entries if e), key=lambda e: e.until)
+            raise latest.error
+        return [i for i in order if i in live][:TRIES_PER_CALL]
+
+    def _set_aside(self, index: int, error: ProviderError) -> bool:
+        """Set the key aside; whether to warn (not aside already for the same reason)."""
+        moment = self._now()
+        if isinstance(error, VendorLimitReached):
+            state, until = "limit", error.resets_at or moment + SET_ASIDE
+        elif isinstance(error, RateLimited):
+            wait = timedelta(seconds=error.retry_after or 60)
+            state, until = "rate_limited", moment + min(wait, RATE_LIMIT_ASIDE)
+        elif isinstance(error, ProviderAuthError):
+            state, until = "refused", moment + SET_ASIDE
+        else:
+            state, until = "no_credit", moment + SET_ASIDE
+        with _aside_lock:
+            before = _aside.get(self._slot(index))
+            _aside[self._slot(index)] = _Aside(until, state, error)
+        return before is None or before.state != state
 
     def _try(self, call: Callable[[Any], Any], order: list[int] | None = None) -> tuple[int, Any]:
         failures: list[ProviderError] = []
-        for index in order if order is not None else self._order():
+        for index in order if order is not None else self._usable(self._order()):
             try:
                 return index, call(self._members[index])
             except _KEY_FAILURES as error:
                 failures.append(error)
-                log.warning(
+                (log.warning if self._set_aside(index, error) else log.debug)(
                     "vendor_key_skipped",
                     vendor=self.name,
                     key=index + 1,
