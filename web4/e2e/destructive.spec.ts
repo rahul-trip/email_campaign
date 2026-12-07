@@ -13,7 +13,7 @@ async function openLead(page: Page) {
 }
 const suppressions = (api: Session) => api.read<Schemas["SuppressionOut"][]>("/api/settings/suppressions");
 
-test("deleting a lead needs its domain typed", async ({ page }) => {
+test("deleting a lead needs its domain typed", { tag: ["@records"] }, async ({ page }) => {
   const { api, domain, id } = await openLead(page);
   await page.getByRole("button", { name: /^Delete this / }).click();
   const dialog = page.getByRole("dialog", { name: /^Delete / });
@@ -42,7 +42,7 @@ test("deleting a lead needs its domain typed", async ({ page }) => {
   expect((await page.request.get(`/api/companies/${id}`, { headers: api.headers })).status()).toBe(404);
 });
 
-test("Do not contact sends nothing on Cancel or Escape", async ({ page }) => {
+test("Do not contact sends nothing on Cancel or Escape", { tag: ["@compliance"] }, async ({ page }) => {
   const { api, id } = await openLead(page);
   const before = (await suppressions(api)).length;
   const open = page.getByRole("button", { name: "Do not contact this company" });
@@ -65,7 +65,7 @@ test("Do not contact sends nothing on Cancel or Escape", async ({ page }) => {
   expect((await suppressions(api)).length).toBe(before + 1);
 });
 
-test("erasing a person sends nothing on Cancel", async ({ page }) => {
+test("erasing a person sends nothing on Cancel", { tag: ["@compliance"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const email = `robin.sample@${unique("erase")}`;
@@ -93,7 +93,7 @@ test("erasing a person sends nothing on Cancel", async ({ page }) => {
   expect(await writes(page)).toEqual(["POST /api/privacy/forget"]);
 });
 
-test("a pasted Do not contact list adds exactly its entries, and nothing on Cancel", async ({ page }) => {
+test("a pasted Do not contact list adds exactly its entries, and nothing on Cancel", { tag: ["@compliance"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const domain = unique("pasted");
@@ -123,7 +123,7 @@ test("a pasted Do not contact list adds exactly its entries, and nothing on Canc
   expect((await suppressions(api)).length).toBe(before + 2);
 });
 
-test("archiving keeps the lead and everything in it, and can be undone", async ({ page }) => {
+test("archiving keeps the lead and everything in it, and can be undone", { tag: ["@records"] }, async ({ page }) => {
   const { api, id } = await openLead(page);
   const before = await leadOf(api, id);
 

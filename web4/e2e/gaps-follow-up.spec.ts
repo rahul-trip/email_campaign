@@ -85,7 +85,7 @@ function makeProofPage(state: "draft" | "published" | "withdrawn" = "published",
 
 // ------------------------------------------------------------------ 1. Onboarding & gates (TEST-GAPS 8)
 
-test("onboarding: reload keeps the step and locally typed draft without saving prematurely", async ({ page }) => {
+test("onboarding: reload keeps the step and locally typed draft without saving prematurely", { tag: ["@onboarding"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const ws = await createWorkspace(api, "Onboard Reload", "seller");
@@ -120,7 +120,7 @@ test("onboarding: reload keeps the step and locally typed draft without saving p
   await expect(page.getByText("Step 2 of 5")).toBeVisible();
 });
 
-test("customer campaign gate: template fills the form, Save campaign writes it and clears the gate", async ({ page }) => {
+test("customer campaign gate: template fills the form, Save campaign writes it and clears the gate", { tag: ["@onboarding"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const ws = await createWorkspace(api, "Seller Gate", "seller");
@@ -147,7 +147,7 @@ test("customer campaign gate: template fills the form, Save campaign writes it a
   await expect(page.getByRole("heading", { level: 1, name: "Create your campaign" })).toHaveCount(0);
 });
 
-test("job campaign gate: saving search sends seeker preferences and campaign, then clears the gate", async ({ page }) => {
+test("job campaign gate: saving search sends seeker preferences and campaign, then clears the gate", { tag: ["@onboarding"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const ws = await createWorkspace(api, "Job Gate", "job_seeker");
@@ -243,7 +243,7 @@ async function mockProofEndpoints(page: Page, companyId: string, initialState: "
   };
 }
 
-test("proof editor: edit, save, reload keeps changes; 409 conflict keeps edits and shows conflict message", async ({ page }) => {
+test("proof editor: edit, save, reload keeps changes; 409 conflict keeps edits and shows conflict message", { tag: ["@proof", "@records"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const id = await addTarget(api, unique("proof-edit"));
@@ -285,7 +285,7 @@ test("proof editor: edit, save, reload keeps changes; 409 conflict keeps edits a
   await expect(page.getByRole("textbox", { name: "What I noticed about them" })).toHaveValue("Conflicting local edit.");
 });
 
-test("proof page take down asks for confirmation, sends withdraw, and shows taken-down state", async ({ page }) => {
+test("proof page take down asks for confirmation, sends withdraw, and shows taken-down state", { tag: ["@proof", "@records"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const id = await addTarget(api, unique("proof-takedown"));
@@ -318,7 +318,7 @@ test("proof page take down asks for confirmation, sends withdraw, and shows take
 
 // ------------------------------------------------------------------ 3. Out-of-credits & Resume (TEST-GAPS 12)
 
-test("low and zero credits banners and Plan tab waiting-for-credits breakdown", async ({ page }) => {
+test("low and zero credits banners and Plan tab waiting-for-credits breakdown", { tag: ["@credits", "@holds"] }, async ({ page }) => {
   await track(page);
   await signIn(page);
 
@@ -360,7 +360,7 @@ test("low and zero credits banners and Plan tab waiting-for-credits breakdown", 
   await expect(page.getByText("1 you added is waiting to be added")).toBeVisible();
 });
 
-test("NeedsYou Credits tab shows waiting rows and Resume sends resume call", async ({ page }) => {
+test("NeedsYou Credits tab shows waiting rows and Resume sends resume call", { tag: ["@credits", "@holds"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const id = await addTarget(api, unique("credits-wait"));
@@ -401,7 +401,7 @@ test("NeedsYou Credits tab shows waiting rows and Resume sends resume call", asy
   expect(await writes(page, new RegExp(`/api/companies/${id}/resume$`))).toEqual([`POST /api/companies/${id}/resume`]);
 });
 
-test("NeedsYou Resume at sends the chosen status on release-hold", async ({ page }) => {
+test("NeedsYou Resume at sends the chosen status on release-hold", { tag: ["@credits", "@holds"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const id = await addTarget(api, unique("resume-at"), "IN");
@@ -433,7 +433,7 @@ test("NeedsYou Resume at sends the chosen status on release-hold", async ({ page
 
 // ------------------------------------------------------------------ 4. Admin gaps (TEST-GAPS 11)
 
-test("platform-admin (non-superadmin) sees Plans read-only with Read-only badge and no edit controls", async ({ page, browser, baseURL }) => {
+test("platform-admin (non-superadmin) sees Plans read-only with Read-only badge and no edit controls", { tag: ["@admin", "@roles"] }, async ({ page, browser, baseURL }) => {
   await track(page);
   await signInStaff(page);
 
@@ -474,7 +474,7 @@ test("platform-admin (non-superadmin) sees Plans read-only with Read-only badge 
   expect(await writes(page)).toEqual([]);
 });
 
-test("engine kill switch on Admin Overview requires typed confirmation", async ({ page }) => {
+test("engine kill switch on Admin Overview requires typed confirmation", { tag: ["@admin", "@roles", "@engine"] }, async ({ page }) => {
   await track(page);
   await signInStaff(page);
 
@@ -532,7 +532,7 @@ test("engine kill switch on Admin Overview requires typed confirmation", async (
 
 // ------------------------------------------------------------------ 5. Review rewrite & remove-claim
 
-test("review Ask for changes tone chip rewrites draft and Write it again sends rewrite", async ({ page }) => {
+test("review Ask for changes tone chip rewrites draft and Write it again sends rewrite", { tag: ["@review"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const [draft] = await makeDrafts(api, [unique("revise-me")]);
@@ -562,7 +562,7 @@ test("review Ask for changes tone chip rewrites draft and Write it again sends r
   await expect(page.getByText(/Sent back to be written again/)).toBeVisible();
 });
 
-test("review flagged claim: Remove strips the offending sentence, preserves layout, and enables Approve", async ({ page }) => {
+test("review flagged claim: Remove strips the offending sentence, preserves layout, and enables Approve", { tag: ["@review"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const [template] = await makeDrafts(api, [unique("claim-tpl")]);
@@ -601,7 +601,7 @@ test("review flagged claim: Remove strips the offending sentence, preserves layo
 
 // ------------------------------------------------------------------ 6. Do-not-contact CSV upload
 
-test("Compliance CSV upload parses entries, reports invalid tokens, and submits on confirm", async ({ page }) => {
+test("Compliance CSV upload parses entries, reports invalid tokens, and submits on confirm", { tag: ["@compliance"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const domain = unique("csvdnc");
@@ -637,7 +637,7 @@ test("Compliance CSV upload parses entries, reports invalid tokens, and submits 
 
 // ------------------------------------------------------------------ 7. Job-seeker record, Accounts contact line, and Today waiting line
 
-test("job-seeker record: Open roles card and What came of it outcome saving", async ({ page }) => {
+test("job-seeker record: Open roles card and What came of it outcome saving", { tag: ["@records", "@proof"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const ws = await createWorkspace(api, "Job Record", "job_seeker");
@@ -722,7 +722,7 @@ test("job-seeker record: Open roles card and What came of it outcome saving", as
   );
 });
 
-test("Accounts table shows contact name and email status line", async ({ page }) => {
+test("Accounts table shows contact name and email status line", { tag: ["@records"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const domain = unique("table-contact");
@@ -736,7 +736,7 @@ test("Accounts table shows contact name and email status line", async ({ page })
   await expect(row.locator("p:visible", { hasText: new RegExp(`${escaped} · email `) })).toBeVisible();
 });
 
-test('Today shows "Automatic searching is waiting…" reason line when auto-discovery reports a reason', async ({ page }) => {
+test('Today shows "Automatic searching is waiting…" reason line when auto-discovery reports a reason', { tag: ["@today", "@engine"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   await makeDrafts(api, [unique("today-wait")]);

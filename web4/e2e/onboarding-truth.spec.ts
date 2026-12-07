@@ -14,7 +14,7 @@ const STEPS = [
 const truth = (page: Page) => page.getByRole("checkbox", { name: /Everything here is true/ });
 
 for (const { who, step, button } of STEPS) {
-  test(`${who} step ${step}: Continue is off until "Everything here is true" is ticked`, async ({ page }) => {
+  test(`${who} step ${step}: Continue is off until "Everything here is true" is ticked`, { tag: ["@onboarding"] }, async ({ page }) => {
     await track(page);
     await signIn(page);
     if (who === "job seeker") await asJobSeeker(page);

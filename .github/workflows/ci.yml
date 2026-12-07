@@ -7,9 +7,10 @@ name: ci
 # browser check when the app or the server it drives changed, Postgres in one job only when
 # outbound/db or tests/db/test_rls* change, the Docker image and dependency audits only when their
 # files change. web2/ and web3/ are retired: nothing here builds or tests them.
+# A push to main is selected the same way, against the commit main was at before the push.
 # FULL matrix (Python on SQLite and Postgres in four shards each, the browser check, the image,
-# the audits): a push to main, every night, a manual run (the default), before a deploy, and a pull
-# request labelled `full-tests`.
+# the audits): every night, a manual run (the default), before a deploy, a pull request labelled
+# `full-tests`, and a push to main whose previous commit is unknown.
 on:
   push:
     branches: [main]
@@ -44,7 +45,7 @@ permissions:
   contents: read
 
 jobs:
-  # Chooses the tests. Everything that is not a pull request runs them all.
+  # Chooses the tests: from the diff on a pull request or a push to main, else all of them.
   select:
     name: Choose the tests
     runs-on: ubuntu-latest
@@ -54,6 +55,9 @@ jobs:
       py_shards: ${{ steps.plan.outputs.py_shards }}
       py_total: ${{ steps.plan.outputs.py_total }}
       browser: ${{ steps.plan.outputs.browser }}
+      browser_grep: ${{ steps.plan.outputs.browser_grep }}
+      browser_files: ${{ steps.plan.outputs.browser_files }}
+      browser_pass: ${{ steps.plan.outputs.browser_pass }}
       pg_targets: ${{ steps.plan.outputs.pg_targets }}
       pg_shards: ${{ steps.plan.outputs.pg_shards }}
       pg_total: ${{ steps.plan.outputs.pg_total }}
@@ -72,17 +76,22 @@ jobs:
       - name: Which tests can this change affect
         id: plan
         env:
-          FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-tests') || inputs.full == true }}
-          BASE: origin/${{ github.base_ref || 'main' }}
+          # FULL only: nightly, a manual or deploy run with `full`, a pull request labelled
+          # `full-tests`, or a push to main whose previous commit is unknown (new branch, force push).
+          FULL: ${{ github.event_name == 'schedule' || contains(github.event.pull_request.labels.*.name, 'full-tests') || inputs.full == true || (github.event_name == 'push' && (github.event.before == '' || github.event.before == '0000000000000000000000000000000000000000')) }}
+          # A push to main compares with the commit main was at before; a pull request with its base.
+          BASE: ${{ github.event_name == 'push' && github.event.before || format('origin/{0}', github.base_ref || 'main') }}
         run: |
-          # A pull request without `full-tests` gets the lean plan (fewer runners, fewer jobs).
+          # Pull requests and pushes to main get the lean plan (fewer runners, fewer jobs).
           if [ "$FULL" = "true" ]; then args="--full"; else args="--lean"; fi
+          # A push's previous commit may be gone (force push): then run everything.
+          if [ "$args" = "--lean" ] && ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then args="--full"; fi
           # If the selection itself breaks, run everything rather than nothing.
           uv run python -m scripts.affected_tests --base "$BASE" $args --github-output "$GITHUB_OUTPUT" \
             || uv run python -m scripts.affected_tests --full --github-output "$GITHUB_OUTPUT"
           {
             echo "### Tests chosen (full run: $FULL)"
-            grep -E '^(py_(reason|total)|browser(_reason)?|pg_(total|targets)|image|audit)=' "$GITHUB_OUTPUT" | sed 's/^/- /'
+            grep -E '^(py_(reason|total)|browser(_reason|_grep|_files|_pass)?|pg_(total|targets)|image|audit)=' "$GITHUB_OUTPUT" | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
 
   checks:
@@ -249,7 +258,9 @@ jobs:
       # leads and a job-search workspace (web4/scripts/seed-e2e.sh), waits for the worker's drafts
       # and stops it by PID. The specs step's server is started by Playwright itself (`webServer`
       # in web4/playwright.config.ts), unseeded: the specs make their own data.
+      # A targeted run (only tagged pages or specs changed) skips the crawl; see ci-cd.md.
       - name: Every page and flow, on the fake-vendor server
+        if: needs.select.outputs.browser_pass == 'true'
         run: |
           uv run python -m scripts.e2e_server > e2e-server.log 2>&1 &
           server=$!
@@ -264,7 +275,16 @@ jobs:
       - name: Browser specs, on a new fake-vendor server
         if: hashFiles('web4/e2e/*.spec.ts') != ''
         working-directory: web4
-        run: npx playwright test --reporter=list
+        env:
+          GREP: ${{ needs.select.outputs.browser_grep }}
+          SPECS: ${{ needs.select.outputs.browser_files }}
+        run: |
+          # Grep and file names are checked to safe characters by scripts/affected_tests.py.
+          # Playwright ANDs --grep with file names, so tagged tests and changed specs run apart.
+          if [ -z "$GREP$SPECS" ]; then npx playwright test --reporter=list; fi
+          if [ -n "$GREP" ]; then npx playwright test --reporter=list --grep "$GREP"; fi
+          # shellcheck disable=SC2086
+          if [ -n "$SPECS" ]; then npx playwright test --reporter=list $SPECS; fi
       - name: Report, screenshots, traces and server log of a failed check
         if: failure()
         uses: actions/upload-artifact@v4

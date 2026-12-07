@@ -42,7 +42,7 @@ const recipientOf = (lead: Schemas["LeadOut"]) => {
 // ------------------------------------------------------------------ 1. who it goes to
 
 for (const [size, viewport] of [["desktop", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]] as const) {
-  test(`To approve (${size}) shows the recipient's address before anything is approved`, async ({ page }) => {
+  test(`To approve (${size}) shows the recipient's address before anything is approved`, { tag: ["@review"] }, async ({ page }) => {
     await page.setViewportSize(viewport);
     await track(page);
     const api = await signIn(page);
@@ -79,7 +79,7 @@ async function openLead(page: Page, api: Session, id: string) {
   return api;
 }
 
-test("Do not contact for one person: says it is permanent, Cancel sends nothing, confirm sends once", async ({ page }) => {
+test("Do not contact for one person: says it is permanent, Cancel sends nothing, confirm sends once", { tag: ["@compliance", "@records", "@roles"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const [draft] = await makeDrafts(api, [unique("person-dnc")]);
@@ -122,7 +122,7 @@ test("Do not contact for one person: says it is permanent, Cancel sends nothing,
   await expect(page.getByRole("menu", { name: `More for ${name}` }).getByRole("menuitem", { name: "Do not contact" })).toHaveCount(0);
 });
 
-test("Do not contact for one person is offered to a member, and to no read-only viewer", async ({ page, browser, baseURL }) => {
+test("Do not contact for one person is offered to a member, and to no read-only viewer", { tag: ["@compliance", "@records", "@roles"] }, async ({ page, browser, baseURL }) => {
   const api = await signIn(page);
   const [draft] = await makeDrafts(api, [unique("person-dnc-roles")]);
   const name = recipientOf(await leadOf(api, draft!.company.id)).contact.full_name!;
@@ -149,7 +149,7 @@ test("Do not contact for one person is offered to a member, and to no read-only 
 
 const WHY = "They asked us to write after the trade fair";
 
-test("a skipped country rule is shown on the record; only an admin applies it again", async ({ page, browser, baseURL }) => {
+test("a skipped country rule is shown on the record; only an admin applies it again", { tag: ["@holds", "@records", "@roles"] }, async ({ page, browser, baseURL }) => {
   const api = await signIn(page);
   const id = await addTarget(api, unique("rule-skip"));
   await api.write(`/api/companies/${id}/policy-skip`, { from_stage: "gate", reason: WHY });
@@ -182,7 +182,7 @@ test("a skipped country rule is shown on the record; only an admin applies it ag
 
 // ------------------------------------------------------------------ 5. staff stop a customer's work
 
-test("staff stop and start a customer's automatic work, asked first, with the note sent", async ({ page }) => {
+test("staff stop and start a customer's automatic work, asked first, with the note sent", { tag: ["@admin", "@engine", "@roles"] }, async ({ page }) => {
   const api = await signIn(page);
   const name = `Stop Check ${Date.now().toString(36)}`;
   const made = await api.write<Schemas["MyWorkspace"]>("/api/me/workspaces", { name, kind: "seller" });
@@ -225,7 +225,7 @@ test("staff stop and start a customer's automatic work, asked first, with the no
   expect(await writes(page)).toEqual([`POST ${path}`, `POST ${path}`]);
 });
 
-test("a workspace admin who is not staff is offered no stop of a customer's work", async ({ page }) => {
+test("a workspace admin who is not staff is offered no stop of a customer's work", { tag: ["@admin", "@engine", "@roles"] }, async ({ page }) => {
   const api = await signIn(page);
   await track(page);
   await page.goto(`/admin/customers/${api.workspace.id}?tab=access`, { waitUntil: "networkidle" });
@@ -269,7 +269,7 @@ async function fillPerson(page: Page, domain: string, consent = true) {
   return form;
 }
 
-test("adding a person with consent releases a consent hold", async ({ page }) => {
+test("adding a person with consent releases a consent hold", { tag: ["@holds", "@records"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const id = await consentHeld(api);
@@ -287,7 +287,7 @@ test("adding a person with consent releases a consent hold", async ({ page }) =>
   expect(after.contacts.map((c) => c.full_name)).toContain("Robin Sample");
 });
 
-test("an unknown legal entity hold is released by consent too", async ({ page }) => {
+test("an unknown legal entity hold is released by consent too", { tag: ["@holds", "@records"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const id = await consentHeld(api);
@@ -298,7 +298,7 @@ test("an unknown legal entity hold is released by consent too", async ({ page })
 });
 
 for (const reason of ["linkedin_contacted", "catch_all_unverified", "needs_operator", "country_unknown"]) {
-  test(`adding a person with consent leaves a ${reason} hold alone`, async ({ page }) => {
+  test(`adding a person with consent leaves a ${reason} hold alone`, { tag: ["@holds", "@records"] }, async ({ page }) => {
     await track(page);
     const api = await signIn(page);
     const id = await consentHeld(api);
@@ -317,7 +317,7 @@ for (const reason of ["linkedin_contacted", "catch_all_unverified", "needs_opera
   });
 }
 
-test("a refused release keeps the person, clears the form and says the lead stays held", async ({ page }) => {
+test("a refused release keeps the person, clears the form and says the lead stays held", { tag: ["@holds", "@records"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const id = await consentHeld(api);

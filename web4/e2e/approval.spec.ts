@@ -1,7 +1,7 @@
 /** Safety 1: only what a person approves, with their words, ever becomes a draft. Real server. */
 import { expect, leadOf, makeDrafts, runEngine, signIn, test, track, unique, writes, type Schemas } from "./helpers";
 
-test("approving one edited draft approves that one alone; the other is never drafted", async ({ page }) => {
+test("approving one edited draft approves that one alone; the other is never drafted", { tag: ["@review"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const [chosen, other] = await makeDrafts(api, [unique("approve-me"), unique("leave-me")]);
@@ -35,7 +35,7 @@ test("approving one edited draft approves that one alone; the other is never dra
   expect((await leadOf(api, other!.company.id)).messages.map((m) => m.state)).toEqual(["generated"]);
 });
 
-test("rejecting a draft needs a reason, and then ends the lead without drafting it", async ({ page }) => {
+test("rejecting a draft needs a reason, and then ends the lead without drafting it", { tag: ["@review"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page);
   const [draft] = await makeDrafts(api, [unique("reject-me")]);

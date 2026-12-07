@@ -6,7 +6,7 @@ import { expect, invite, PASSWORD, signIn, test, track, unique, writes } from ".
 
 const WRITE = { "X-Requested-With": "outbound" };
 
-test("a reset link sets a new password once, signs in, and then cannot be used again", async ({ page, browser, baseURL }) => {
+test("a reset link sets a new password once, signs in, and then cannot be used again", { tag: ["@public"] }, async ({ page, browser, baseURL }) => {
   const person = `reset@${unique("reset")}`;
   const admin = await browser.newPage({ baseURL });
   await invite(await signIn(admin), browser, baseURL, person);
@@ -53,7 +53,7 @@ test("a reset link sets a new password once, signs in, and then cannot be used a
   expect((await login(fresh)).ok()).toBe(true);
 });
 
-test("a reset link with no code asks for a new one and sends nothing", async ({ page }) => {
+test("a reset link with no code asks for a new one and sends nothing", { tag: ["@public"] }, async ({ page }) => {
   await track(page);
   await page.goto("/reset-password");
   await expect(page.getByText("The reset link is missing its code")).toBeVisible();
@@ -61,7 +61,7 @@ test("a reset link with no code asks for a new one and sends nothing", async ({ 
   expect(await writes(page)).toEqual([]);
 });
 
-test("a made-up invitation link cannot be used", async ({ page }) => {
+test("a made-up invitation link cannot be used", { tag: ["@public"] }, async ({ page }) => {
   await track(page);
   await page.goto(`/invite/not-a-real-invitation-${Date.now()}`);
   await expect(page.getByRole("heading", { name: "This invitation cannot be used" })).toBeVisible();

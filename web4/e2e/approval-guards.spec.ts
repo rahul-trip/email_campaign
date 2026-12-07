@@ -37,7 +37,7 @@ async function review(page: Page, items: ReviewItem[]) {
 const approveButton = (page: Page) => page.getByRole("button", { name: /^Approve & save draft to/ });
 const showing = (page: Page, name: string) => expect(page.getByRole("heading", { level: 2, name: new RegExp(`${name}$`) })).toBeVisible();
 
-test("a flagged draft shows what was flagged and cannot be approved until it is kept", async ({ page }) => {
+test("a flagged draft shows what was flagged and cannot be approved until it is kept", { tag: ["@review"] }, async ({ page }) => {
   const approvals = await review(page, [flagged(1)]);
   await expect(page.getByText(CHECKER)).toBeVisible();
   await expect(approveButton(page)).toBeDisabled();
@@ -52,7 +52,7 @@ test("a flagged draft shows what was flagged and cannot be approved until it is 
   expect(approvals[0]!.body).toMatchObject({ acknowledge_flag: true, edited_body: null });
 });
 
-test("editing a flagged draft counts as reading it, and sends the edit", async ({ page }) => {
+test("editing a flagged draft counts as reading it, and sends the edit", { tag: ["@review"] }, async ({ page }) => {
   const approvals = await review(page, [flagged(1)]);
   await expect(approveButton(page)).toBeDisabled();
   const editor = page.getByRole("textbox", { name: "Message" });
@@ -64,7 +64,7 @@ test("editing a flagged draft counts as reading it, and sends the edit", async (
   expect(approvals[0]!.body.edited_body).toContain("I changed the opening.");
 });
 
-test("a skipped check must be ticked; neither A nor Ctrl+Enter approves before", async ({ page }) => {
+test("a skipped check must be ticked; neither A nor Ctrl+Enter approves before", { tag: ["@review"] }, async ({ page }) => {
   const approvals = await review(page, [standIn(template, 1, { skips: [SKIP] })]);
   await expect(page.getByText("The address was not verified.")).toBeVisible();
   await expect(approveButton(page)).toBeDisabled();
@@ -80,7 +80,7 @@ test("a skipped check must be ticked; neither A nor Ctrl+Enter approves before",
   expect(approvals[0]!.body.acknowledge_skips).toBe(true);
 });
 
-test("flagged and skipped needs both acknowledgements", async ({ page }) => {
+test("flagged and skipped needs both acknowledgements", { tag: ["@review"] }, async ({ page }) => {
   const approvals = await review(page, [flagged(1, { skips: [SKIP] })]);
   await page.getByRole("button", { name: "Keep as written" }).click();
   await expect(approveButton(page)).toBeDisabled();
@@ -92,7 +92,7 @@ test("flagged and skipped needs both acknowledgements", async ({ page }) => {
   expect(approvals[0]!.body).toMatchObject({ acknowledge_flag: true, acknowledge_skips: true });
 });
 
-test("a job seeker sees what the checker flagged before approving", async ({ page }) => {
+test("a job seeker sees what the checker flagged before approving", { tag: ["@review"] }, async ({ page }) => {
   await track(page);
   await signIn(page);
   await asJobSeeker(page);
@@ -109,7 +109,7 @@ test("a job seeker sees what the checker flagged before approving", async ({ pag
   expect(approvals[0]!.body.acknowledge_flag).toBe(true);
 });
 
-test("holding A approves one draft only, never the next one unread", async ({ page }) => {
+test("holding A approves one draft only, never the next one unread", { tag: ["@review"] }, async ({ page }) => {
   const approvals = await review(page, [standIn(template, 1), standIn(template, 2), standIn(template, 3)]);
   await showing(page, "Stand-in 1");
   await page.keyboard.down("a");
@@ -120,7 +120,7 @@ test("holding A approves one draft only, never the next one unread", async ({ pa
   expect(approvals.map((a) => a.id)).toEqual(["stand-in-1"]);
 });
 
-test("A with Shift, Ctrl, Cmd or Alt held does not approve", async ({ page }) => {
+test("A with Shift, Ctrl, Cmd or Alt held does not approve", { tag: ["@review"] }, async ({ page }) => {
   const approvals = await review(page, [standIn(template, 1)]);
   await expect(approveButton(page)).toBeEnabled();
   for (const chord of ["Shift+A", "Shift+a", "Control+a", "Meta+a", "Alt+a"]) await page.keyboard.press(chord);
@@ -157,7 +157,7 @@ for (const { name, open, panel } of [
   },
 ]) {
   // Restored after fixing inReview() for focus landing on <main id="main" tabIndex={-1}>.
-  test(`A does nothing while ${name} is open`, async ({ page }) => {
+  test(`A does nothing while ${name} is open`, { tag: ["@review"] }, async ({ page }) => {
     const approvals = await review(page, [standIn(template, 1)]);
     await expect(approveButton(page)).toBeEnabled();
     await open(page);

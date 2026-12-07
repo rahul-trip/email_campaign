@@ -80,7 +80,7 @@ const LEAD = (n: number, extra: object = {}) => ({
   contact: `Person ${n}, CTO`, email: "Proven", web_url: `https://app.example/w/acme/leads/c${n}`, ...extra,
 });
 
-test("the app shakes hands as the spec says and fits its frame", async ({ page }) => {
+test("the app shakes hands as the spec says and fits its frame", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_get_overview", { leads: {}, emails_to_approve: 0, engine: { running: true } });
   await expect(app.getByText("Engine running")).toBeVisible();
   const log = await sent(page);
@@ -90,7 +90,7 @@ test("the app shakes hands as the spec says and fits its frame", async ({ page }
   await expect.poll(async () => (await sent(page)).some((m) => m.method === "ui/notifications/size-changed")).toBe(true);
 });
 
-test("the overview shows the counts, the engine and the way into the web app", async ({ page }) => {
+test("the overview shows the counts, the engine and the way into the web app", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_get_overview", {
     workspace: { slug: "acme", name: "Acme Ltd" },
     leads: { "Ready for you": 9, "The engine is on it": 4, "Needs a decision": 3, "Screened out": 11 },
@@ -116,7 +116,7 @@ test("the overview shows the counts, the engine and the way into the web app", a
   await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Show me the emails waiting for approval in Review." } } });
 });
 
-test("a list of leads pages through the same tool", async ({ page }) => {
+test("a list of leads pages through the same tool", { tag: ["@mcp"] }, async ({ page }) => {
   const first = { items: [LEAD(1), LEAD(2)], total: 3, offset: 0, limit: 2, next_offset: 2 };
   const second = { items: [LEAD(3, { state: "Stopped at research", why: "A data provider's usage limit was reached, so this step could not run.", next_step: "Retry it once the provider's limit resets.", tries: "5 of 5" })], total: 3, offset: 2, limit: 2, next_offset: null };
   const app = await open(page, "outbound_search_leads", first, { args: { hot: true, limit: 2 }, pages: { 2: second } });
@@ -136,14 +136,14 @@ test("a list of leads pages through the same tool", async ({ page }) => {
   await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Tell me about Company 3 (company_id c3)." } } });
 });
 
-test("without the host's tools or links the app shows the data and no dead buttons", async ({ page }) => {
+test("without the host's tools or links the app shows the data and no dead buttons", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_search_leads", { items: [LEAD(1)], total: 5, offset: 0, limit: 1, next_offset: 1 }, { capabilities: {} });
   await expect(app.getByText("Company 1")).toBeVisible();
   await expect(app.getByRole("button", { name: "Next" })).toHaveCount(0);
   await expect(app.getByRole("button", { name: "Open" })).toHaveCount(0);
 });
 
-test("one lead shows its people, their addresses, emails and LinkedIn messages", async ({ page }) => {
+test("one lead shows its people, their addresses, emails and LinkedIn messages", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_get_lead", {
     id: "c1", name: "Lumen Labs", domain: "lumenlabs.com", state: "Held: Address not proven",
     why: "The address could not be proven.", next_step: "Use Find email again on the lead page.", fit_score: 88, fit_reason: "Series A fintech hiring sales.",
@@ -164,7 +164,7 @@ test("one lead shows its people, their addresses, emails and LinkedIn messages",
   await expect(app.getByText("Hi Ada, saw your raise")).toBeVisible();
 });
 
-test("emails waiting for review show who they are to and open in Review", async ({ page }) => {
+test("emails waiting for review show who they are to and open in Review", { tag: ["@mcp"] }, async ({ page }) => {
   const item = { message_id: "m1", company_id: "c1", company: "Lumen Labs", to: "Ada Park, CEO", subject: "A thought on hiring", preview: "Hi Ada, a short preview of the email…", fit_score: 91, check_this: "The checker flagged something; read it before approving.", web_url: "https://app.example/w/acme/review?message=m1" };
   const app = await open(page, "outbound_list_review_queue", { items: [item], total: 1, offset: 0, limit: 25, next_offset: null });
   await expect(app.getByText("A thought on hiring")).toBeVisible();
@@ -176,7 +176,7 @@ test("emails waiting for review show who they are to and open in Review", async 
   await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/review?message=m1" } });
 });
 
-test("text from the web is shown as text, never run as HTML", async ({ page }) => {
+test("text from the web is shown as text, never run as HTML", { tag: ["@mcp"] }, async ({ page }) => {
   const evil = '<img src=x onerror="parent.postMessage({jsonrpc:\'2.0\',method:\'pwned\'},\'*\')">';
   const app = await open(page, "outbound_get_lead", { id: "c1", name: evil, domain: "x.com", state: "New", fit_reason: evil, people: [] });
   await expect(app.getByRole("heading", { name: evil })).toBeVisible();
@@ -184,12 +184,12 @@ test("text from the web is shown as text, never run as HTML", async ({ page }) =
   expect((await sent(page)).some((m) => m.method === "pwned")).toBe(false);
 });
 
-test("a refusal from the server is shown plainly", async ({ page }) => {
+test("a refusal from the server is shown plainly", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_get_lead", null, { isError: true, text: "That does not exist in this workspace." });
   await expect(app.getByText("That does not exist in this workspace.")).toBeVisible();
 });
 
-test("LinkedIn messages show who they are for, and Mark sent records it through the host", async ({ page }) => {
+test("LinkedIn messages show who they are for, and Mark sent records it through the host", { tag: ["@mcp"] }, async ({ page }) => {
   const row = (id: string, state: string) => ({ linkedin_id: id, company_id: "c1", note: "Hi Ada, saw your raise", message_preview: "Longer follow-up message", state, person: "Ada Park", title: "CEO", company: "Lumen Labs", profile: "https://www.linkedin.com/in/ada", fit_score: 85, web_url: "https://app.example/w/acme/leads/c1" });
   const app = await open(page, "outbound_list_linkedin_messages", { items: [row("l1", "drafted")], total: 1, offset: 0, limit: 25, next_offset: null }, {
     args: { workspace: "acme" },
@@ -206,7 +206,7 @@ test("LinkedIn messages show who they are for, and Mark sent records it through 
   await expectSent(page, { method: "ui/open-link", params: { url: "https://www.linkedin.com/in/ada" } });
 });
 
-test("a refused Mark sent says why and can be tried again", async ({ page }) => {
+test("a refused Mark sent says why and can be tried again", { tag: ["@mcp"] }, async ({ page }) => {
   const item = { linkedin_id: "l1", company_id: "c1", note: "n", message_preview: "m", state: "drafted", person: "Ada", company: "x.com" };
   const app = await open(page, "outbound_list_linkedin_messages", { items: [item], total: 1, offset: 0, limit: 25, next_offset: null }, {
     replies: { outbound_mark_linkedin_sent: { isError: true, content: [{ type: "text", text: "This connection is read-only, so it cannot change anything." }] } },
@@ -216,7 +216,7 @@ test("a refused Mark sent says why and can be tried again", async ({ page }) => 
   await expect(app.getByRole("button", { name: "Mark sent" })).toBeEnabled();
 });
 
-test("runs list and one run show what happened and what it spent", async ({ page }) => {
+test("runs list and one run show what happened and what it spent", { tag: ["@mcp"] }, async ({ page }) => {
   const runsApp = await open(page, "outbound_list_runs", { items: [{ id: "r1", what: "Discovery and pipeline run", campaign: "UK fintech", status: "finished, but every lead stopped", outcome: "10 new leads found; 10 stopped.", ai_credits: 2.5, started_at: "2026-12-01T09:00:00Z", web_url: "https://app.example/w/acme/runs/r1" }], total: 1, offset: 0, limit: 25, next_offset: null });
   await expect(runsApp.getByText("Discovery and pipeline run", { exact: true })).toBeVisible();
   await expect(runsApp.getByText("2.5 AI credits")).toBeVisible();
@@ -237,7 +237,7 @@ test("runs list and one run show what happened and what it spent", async ({ page
   await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "List every lead the run r1 moved, held or failed." } } });
 });
 
-test("credits show what is used, what is left and what waits", async ({ page }) => {
+test("credits show what is used, what is left and what waits", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_get_usage", {
     credits: { used: 1576, left: 524, allowance: 2100, renews: "2026-12-31T00:00:00Z" }, plan: "Starter", waiting_for_credits: { research: 3 },
     usage: { plan_name: "Starter", period_end: "2026-12-31T00:00:00Z", access: "full", credits: { monthly: 2000, granted: 100, allowance: 2100, used_milli: 1575500, remaining_milli: 524500 }, waiting_leads: { research: 3, email: 0 } },
@@ -251,7 +251,7 @@ test("credits show what is used, what is left and what waits", async ({ page }) 
   await expect(app.getByText("2 imported targets")).toBeVisible();
 });
 
-test("each report draws its own card", async ({ page }) => {
+test("each report draws its own card", { tag: ["@mcp"] }, async ({ page }) => {
   let app = await open(page, "outbound_get_report", { report: "sources", items: [{ source: "Y Combinator directory", found: 40, leads: 12, qualified: 8, qualified_share: "20%", days: 90 }] });
   await expect(app.getByRole("heading", { name: "Where good leads come from" })).toBeVisible();
   await expect(app.getByText("Y Combinator directory")).toBeVisible();
@@ -274,7 +274,7 @@ test("each report draws its own card", async ({ page }) => {
   }
 });
 
-test("the briefing is calm: tiles, three rows a section, See all, empty sections hidden", async ({ page }) => {
+test("the briefing is calm: tiles, three rows a section, See all, empty sections hidden", { tag: ["@mcp"] }, async ({ page }) => {
   const review = (n: number) => ({ message_id: `m${n}`, subject: `Idea ${n}`, company: `Company ${n}`, fit_score: 80 + n, to: `Person ${n}` });
   const app = await open(page, "outbound_get_briefing", {
     workspace: { name: "Acme Ltd" },
@@ -305,12 +305,12 @@ test("the briefing is calm: tiles, three rows a section, See all, empty sections
   await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/review" } });
 });
 
-test("a list says where its page sits", async ({ page }) => {
+test("a list says where its page sits", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_search_leads", { items: [LEAD(1)], total: 37, offset: 0, limit: 10, next_offset: 10, showing: "1 to 10 of 37" });
   await expect(app.getByText("1 to 10 of 37")).toBeVisible();
 });
 
-test("a stopped lead reads as an outcome, never as an engine error", async ({ page }) => {
+test("a stopped lead reads as an outcome, never as an engine error", { tag: ["@mcp"] }, async ({ page }) => {
   const stopped = LEAD(1, { state: "Stopped at finding the email address", why: "No valid email found for 2 contact(s).", next_step: "Use Find email again on the lead page, or add a person you know.", tries: "5 of 5" });
   let app = await open(page, "outbound_search_leads", { items: [stopped], total: 1, offset: 0, limit: 10, next_offset: null });
   await expect(app.getByText("Stopped at finding the email address")).toBeVisible();
@@ -320,7 +320,7 @@ test("a stopped lead reads as an outcome, never as an engine error", async ({ pa
   for (const raw of ["BudgetExceeded", "StageFailure", "tavily", "[object"]) await expect(app.locator("main")).not.toContainText(raw);
 });
 
-test("suggested follow-up questions are chips that ask the chat", async ({ page }) => {
+test("suggested follow-up questions are chips that ask the chat", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_get_briefing", {
     workspace: { name: "Acme Ltd" }, counts: { to_approve: 2, linkedin_to_send: 0, need_a_decision: 0 }, review: [], linkedin: [], decisions: [],
     blockers: ["No mailbox is connected: approved emails wait and nothing reaches anyone until one is (Settings → Mailboxes)."],
@@ -334,13 +334,13 @@ test("suggested follow-up questions are chips that ask the chat", async ({ page 
   await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Why did Greptile stop?" } } });
 });
 
-test("a card with no follow-ups shows no suggestion row", async ({ page }) => {
+test("a card with no follow-ups shows no suggestion row", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_search_leads", { items: [LEAD(1)], total: 1, offset: 0, limit: 10, next_offset: null });
   await expect(app.getByText("Company 1")).toBeVisible();
   await expect(app.getByRole("group", { name: "Suggested questions" })).toHaveCount(0);
 });
 
-test("LinkedIn rows warn of an email waiting and count the others at the company", async ({ page }) => {
+test("LinkedIn rows warn of an email waiting and count the others at the company", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_list_linkedin_messages", {
     items: [{ linkedin_id: "l1", company_id: "c1", note: "Hi Ada", state: "drafted", person: "Ada Park", company: "Lumen Labs", email_waiting: true, others_here: 2 }],
     total: 1, offset: 0, limit: 10, next_offset: null, follow_ups: ["Which of these also have an email waiting?"],
@@ -350,12 +350,12 @@ test("LinkedIn rows warn of an email waiting and count the others at the company
   await expect(app.getByRole("button", { name: "Which of these also have an email waiting?" })).toBeVisible();
 });
 
-test("a lead a retry cannot fix says so", async ({ page }) => {
+test("a lead a retry cannot fix says so", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_search_leads", { items: [LEAD(1, { state: "No decision-maker found", why: "No decision-maker could be found.", next_step: "Add a person you know on the lead page.", retry_helps: false })], total: 1, offset: 0, limit: 10, next_offset: null });
   await expect(app.getByText("A retry alone won't help")).toBeVisible();
 });
 
-test("hot-lead triage counts each next action and opens where it is done", async ({ page }) => {
+test("hot-lead triage counts each next action and opens where it is done", { tag: ["@mcp"] }, async ({ page }) => {
   const rows = [
     { n: 1, id: "c1", name: "Zep AI", fit_score: 100, action: "Approve the email", why: "“A thought” waits in Review.", contact: "Ian Smith", email: "Proven", email_waiting: true, message_id: "m1", do_it_at: "https://app.example/w/acme/review?message=m1", lead_url: "https://app.example/w/acme/leads/c1" },
     { n: 2, id: "c2", name: "Hatchet", fit_score: 97, action: "Send the LinkedIn message", why: "A note to Alex is ready to paste.", linkedin_ready: true, linkedin_to: "Alex", linkedin_id: "l2", do_it_at: "https://app.example/w/acme/leads/c2", lead_url: "https://app.example/w/acme/leads/c2" },

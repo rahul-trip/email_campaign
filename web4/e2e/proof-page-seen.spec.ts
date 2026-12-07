@@ -96,7 +96,7 @@ async function reviewRefusesUntilSeen(page: Page, approvals: { id: string }[]) {
 }
 
 for (const [size, viewport] of [["wide", { width: 1280, height: 800 }], ["phone", { width: 390, height: 844 }]] as const) {
-  test(`To approve (${size}): the page is opened before the note can be approved`, async ({ page }) => {
+  test(`To approve (${size}): the page is opened before the note can be approved`, { tag: ["@proof", "@review"] }, async ({ page }) => {
     await page.setViewportSize(viewport);
     const { approvals } = await seeker(page);
     await page.goto("/w/default/review");
@@ -126,14 +126,14 @@ async function onboardingRefusesUntilSeen(page: Page, name: RegExp, approvals: {
   expect(approvals.map((a) => a.id)).toEqual(["stand-in-1"]);
 }
 
-test("onboarding preview never approves a note whose page was not seen", async ({ page }) => {
+test("onboarding preview never approves a note whose page was not seen", { tag: ["@proof", "@onboarding"] }, async ({ page }) => {
   const { approvals } = await seeker(page);
   await page.goto("/w/default/onboarding?step=4");
   await expect(page.getByRole("region", { name: "Sample for Stand-in 1" })).toBeVisible();
   await onboardingRefusesUntilSeen(page, /^Approve & save to drafts/, approvals);
 });
 
-test("onboarding mailbox step never approves a note whose page was not seen", async ({ page }) => {
+test("onboarding mailbox step never approves a note whose page was not seen", { tag: ["@proof", "@onboarding"] }, async ({ page }) => {
   const { api, item, approvals } = await seeker(page);
   await page.addInitScript(([key, id]) => localStorage.setItem(key!, id!), [`ob.approve.${api.workspace.id}`, item.message.id]);
   await page.goto("/w/default/onboarding?step=5");
