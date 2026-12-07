@@ -28,8 +28,9 @@ from urllib.parse import urlencode, urlsplit
 from outbound.db.crypto import Keyring, Sealed, SecretUnreadable
 from outbound.db.identity import IdentityUnitOfWorkFactory
 from outbound.db.types import utcnow
+from outbound.domain import activity as act
 from outbound.domain.entities import ApiToken, OAuthClient, OAuthGrant, User, Workspace
-from outbound.domain.enums import ApiTokenKind, MembershipRole, UserStatus
+from outbound.domain.enums import ActivityCategory, ApiTokenKind, MembershipRole, UserStatus
 from outbound.domain.errors import ConfigurationError
 from outbound.domain.passwords import hash_token
 from outbound.logging import get_logger
@@ -300,6 +301,10 @@ class OAuthService:
             )  # fmt: skip
             ids.commit()
         log.info("oauth_sign_in_approved", client_id=client.id)
+        self._people.activity.record(
+            act.MCP_APP_AUTHORIZED, ActivityCategory.INTEGRATIONS, user_id=current.user.id,
+            properties={"client_name": client.name, "read_only": read_only},
+        )  # fmt: skip
         return _redirect(grant, code=code)
 
     def refuse(self, current: CurrentUser, request_id: str) -> str:
@@ -450,6 +455,9 @@ class OAuthService:
             )  # fmt: skip
             ids.commit()
         log.info("oauth_app_disconnected", client_id=client_id)
+        self._people.activity.record(
+            act.MCP_APP_DISCONNECTED, ActivityCategory.INTEGRATIONS, user_id=current.user.id
+        )
 
 
 def _aad(client_id: str) -> bytes:

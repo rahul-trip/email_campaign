@@ -165,7 +165,7 @@ function Tile({ label, value }: { label: string; value: string }) {
 }
 
 function StageFold({ stage, number, open, onToggle, extra, calls, kind }: { stage: Stage; number: number; open: boolean; onToggle: (open: boolean) => void; extra: ReactNode; calls: Call[]; kind: ReturnType<typeof useKind> }) {
-  // [hydrogen] Fall back to pending styling if the server sends an unknown stage state.
+  // Fall back to pending styling if the server sends an unknown stage state.
   const look = LOOK[stage.state] ?? LOOK.pending;
   const mark = MARK[stage.state] ?? MARK.pending;
   const name = journeyStage(stage, kind);
@@ -277,7 +277,7 @@ function Waterfall({ stage, state, contacts }: { stage: Stage; state: { data?: S
   // For each person, the service that found their address, as the address itself records it.
   const finders = new Map<string, string>();
   for (const c of contacts) {
-    // [hydrogen] Prefer the primary address's finder (don't fall back to a secondary address when primary has none).
+    // Prefer the primary address's finder (don't fall back to a secondary address when primary has none).
     const primary = c.emails.find((e) => e.is_primary);
     const found = primary ?? c.emails.find((e) => e.found_by);
     const finder = found?.found_by?.trim();
@@ -312,7 +312,7 @@ function Waterfall({ stage, state, contacts }: { stage: Stage; state: { data?: S
                 </div>
                 <div className="mt-0.5 text-small break-words text-ink-2">
                   {s.asked?.trim() || "What it asked: not recorded"}
-                  {/* [hydrogen] Treat whitespace-only full_name the same as missing */}
+                  {/* Treat whitespace-only full_name the same as missing */}
                   {who && <span className="text-muted"> · for {who.full_name?.trim() || "a person with no name"}</span>}
                 </div>
                 <div className="text-label text-muted">{moment(s.at)}</div>
@@ -327,7 +327,7 @@ function Waterfall({ stage, state, contacts }: { stage: Stage; state: { data?: S
       </ol>
       <p className="mt-2 text-small text-muted">
         {steps.length} {steps.length === 1 ? "try" : "tries"}, {credits(total)} in all.
-        {/* [hydrogen] Treat whitespace-only full_name the same as missing */}
+        {/* Treat whitespace-only full_name the same as missing */}
         {unmatched.map(([contactId, finder]) => ` ${person(contactId)?.full_name?.trim() || "One person"}'s address: found by ${serviceName(finder)}.`).join("")}
       </p>
     </div>

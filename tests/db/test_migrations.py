@@ -39,6 +39,8 @@ EXPECTED_TABLES = {
     "candidate_sources", "lead_plans", "lead_outcomes",
     "lead_charges",
     "proof_pages",
+    # migration 0055: user activity log
+    "user_activity",
 }  # fmt: skip
 
 
@@ -52,8 +54,9 @@ def table_names(url: str) -> set[str]:
 
 def test_the_models_describe_exactly_the_tables_of_the_spec() -> None:
     assert set(Base.metadata.tables) == EXPECTED_TABLES
+    # +1 for user_activity (0055)
     assert (
-        len(EXPECTED_TABLES) == 47
+        len(EXPECTED_TABLES) == 48
     )  # schema v1's 17, 6b's five identity tables, 6c's one, 6d's six, 6g's six, 6h's two,
     # discovery's one (0019), LinkedIn messages' one (0026), MCP tokens' one (0032), OAuth's
     # two (0033), lead plans' one (0039), lead charges' one (0042), proof pages' one,
@@ -107,7 +110,8 @@ def _enum_columns() -> list[tuple[str, sa.Enum, str]]:
 def test_there_is_a_check_constraint_for_every_enum_column() -> None:
     # 0039: lead_plans.choice; 0041: workspaces.country_rules; 0042: lead_charges.part
     # 0044: workspaces.kind; 0045: candidate_sources.kind; 0049: lead_outcomes.outcome
-    assert len(_enum_columns()) == 58
+    # 0055: user_activity.{workspace_kind, category, channel}
+    assert len(_enum_columns()) == 61
 
 
 @pytest.fixture(scope="module")

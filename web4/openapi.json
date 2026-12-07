@@ -9,6 +9,21 @@
             "title": "Accept Terms",
             "type": "boolean"
           },
+          "attribution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttributionIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marketing_opt_in": {
+            "default": false,
+            "title": "Marketing Opt In",
+            "type": "boolean"
+          },
           "name": {
             "default": "",
             "maxLength": 200,
@@ -29,6 +44,373 @@
           }
         },
         "title": "AcceptIn",
+        "type": "object"
+      },
+      "ActivityCategory": {
+        "enum": [
+          "auth",
+          "account",
+          "onboarding",
+          "discovery",
+          "review",
+          "outreach",
+          "integrations",
+          "mcp",
+          "billing",
+          "admin"
+        ],
+        "title": "ActivityCategory",
+        "type": "string"
+      },
+      "ActivityChannel": {
+        "enum": [
+          "web",
+          "mcp",
+          "api",
+          "cli",
+          "webhook",
+          "system"
+        ],
+        "title": "ActivityChannel",
+        "type": "string"
+      },
+      "ActivityDayOut": {
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "kind",
+          "people"
+        ],
+        "title": "ActivityDayOut",
+        "type": "object"
+      },
+      "ActivityFunnelStepOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "count",
+          "unit"
+        ],
+        "title": "ActivityFunnelStepOut",
+        "type": "object"
+      },
+      "ActivityKpisOut": {
+        "properties": {
+          "active_people": {
+            "title": "Active People",
+            "type": "integer"
+          },
+          "drafts_approved": {
+            "title": "Drafts Approved",
+            "type": "integer"
+          },
+          "mcp_calls": {
+            "title": "Mcp Calls",
+            "type": "integer"
+          },
+          "new_signups": {
+            "title": "New Signups",
+            "type": "integer"
+          },
+          "onboarding_finished": {
+            "title": "Onboarding Finished",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active_people",
+          "new_signups",
+          "onboarding_finished",
+          "drafts_approved",
+          "mcp_calls"
+        ],
+        "title": "ActivityKpisOut",
+        "type": "object"
+      },
+      "ActivityOut": {
+        "properties": {
+          "actor_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Role"
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "marketing_opt_in": {
+            "title": "Marketing Opt In",
+            "type": "boolean"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "title": "Properties",
+            "type": "object"
+          },
+          "user_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Email"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Name"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "workspace_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workspace_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Name"
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "user_id",
+          "user_email",
+          "user_name",
+          "marketing_opt_in",
+          "attribution",
+          "workspace_id",
+          "workspace_name",
+          "workspace_kind",
+          "actor_role",
+          "category",
+          "event",
+          "channel",
+          "properties"
+        ],
+        "title": "ActivityOut",
+        "type": "object"
+      },
+      "ActivitySourceOut": {
+        "properties": {
+          "activated": {
+            "title": "Activated",
+            "type": "integer"
+          },
+          "campaign": {
+            "title": "Campaign",
+            "type": "string"
+          },
+          "medium": {
+            "title": "Medium",
+            "type": "string"
+          },
+          "signups": {
+            "title": "Signups",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "medium",
+          "campaign",
+          "signups",
+          "activated"
+        ],
+        "title": "ActivitySourceOut",
+        "type": "object"
+      },
+      "ActivityStageOut": {
+        "properties": {
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "people"
+        ],
+        "title": "ActivityStageOut",
+        "type": "object"
+      },
+      "ActivitySummaryOut": {
+        "properties": {
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityDayOut"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "funnel": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityFunnelStepOut"
+            },
+            "title": "Funnel",
+            "type": "array"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/ActivityKpisOut"
+          },
+          "lifecycle": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityStageOut"
+            },
+            "title": "Lifecycle",
+            "type": "array"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/ActivityKpisOut"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ActivitySourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "kpis",
+          "previous",
+          "daily",
+          "funnel",
+          "lifecycle",
+          "sources"
+        ],
+        "title": "ActivitySummaryOut",
         "type": "object"
       },
       "AdminCreditsOut": {
@@ -393,6 +775,110 @@
           "detail"
         ],
         "title": "AttentionOut",
+        "type": "object"
+      },
+      "AttributionIn": {
+        "additionalProperties": false,
+        "description": "Where a person first came from (first touch), saved once on their account.",
+        "properties": {
+          "intent": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent"
+          },
+          "landing_path": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing Path"
+          },
+          "referrer": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referrer"
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Campaign"
+          },
+          "utm_content": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Content"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Medium"
+          },
+          "utm_source": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Source"
+          },
+          "utm_term": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Term"
+          }
+        },
+        "title": "AttributionIn",
         "type": "object"
       },
       "AuditOut": {
@@ -6313,6 +6799,16 @@
       "LoginIn": {
         "additionalProperties": false,
         "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttributionIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "email": {
             "maxLength": 320,
             "title": "Email",
@@ -6490,6 +6986,20 @@
           "dns_check"
         ],
         "title": "MailboxOut",
+        "type": "object"
+      },
+      "MarketingPreferenceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "marketing_opt_in": {
+            "title": "Marketing Opt In",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "marketing_opt_in"
+        ],
+        "title": "MarketingPreferenceIn",
         "type": "object"
       },
       "McpAppOut": {
@@ -11529,6 +12039,16 @@
       "SignInLinkUseIn": {
         "additionalProperties": false,
         "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttributionIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "token": {
             "maxLength": 200,
             "title": "Token",
@@ -12802,6 +13322,11 @@
             "title": "Id",
             "type": "string"
           },
+          "marketing_opt_in": {
+            "default": false,
+            "title": "Marketing Opt In",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -13852,6 +14377,599 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/activity": {
+      "get": {
+        "description": "What people did across every workspace, newest first (staff are left out unless asked).",
+        "operationId": "activity_api_admin_activity_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workspace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkspaceKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityCategory"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityChannel"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_staff",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Staff",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityOut"
+                  },
+                  "title": "Response Activity Api Admin Activity Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activity",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/activity.csv": {
+      "get": {
+        "operationId": "activity_csv_api_admin_activity_csv_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "marketing_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Marketing Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workspace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkspaceKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityCategory"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityChannel"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_staff",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Staff",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activity Csv",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/activity/audience.csv": {
+      "get": {
+        "description": "One row per person for a marketing list: by default only those who opted in.",
+        "operationId": "audience_csv_api_admin_activity_audience_csv_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkspaceKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "marketing_only",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Marketing Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Audience Csv",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/activity/summary": {
+      "get": {
+        "description": "Figures for the activity page: KPIs against the previous period, daily active people,\nthe onboarding funnel, lifecycle stages and where people came from. Staff are left out.",
+        "operationId": "activity_summary_api_admin_activity_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkspaceKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "marketing_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Marketing Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivitySummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activity Summary",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/audit": {
       "get": {
         "operationId": "audit_api_admin_audit_get",
@@ -21963,6 +23081,48 @@
           }
         },
         "summary": "Request To Join",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/marketing": {
+      "patch": {
+        "description": "Opt in to, or out of, marketing email. Acts only on the caller's own account.",
+        "operationId": "set_marketing_api_me_marketing_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketingPreferenceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Marketing",
         "tags": [
           "me"
         ]

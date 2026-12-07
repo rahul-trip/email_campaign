@@ -11,6 +11,8 @@ from datetime import datetime
 from typing import Any
 
 from outbound.domain.enums import (
+    ActivityCategory,
+    ActivityChannel,
     ApiTokenKind,
     AuthTokenPurpose,
     CallOutcome,
@@ -398,6 +400,10 @@ class User:
     status: UserStatus
     last_login_at: datetime | None
     created_at: datetime
+    # Marketing opt-in consent and first-touch attribution
+    marketing_opt_in: bool = False
+    marketing_updated_at: datetime | None = None
+    attribution: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -506,6 +512,21 @@ class OAuthGrant:
     expires_at: datetime
     used_at: datetime | None
     read_only: bool  # the person approved reading only; its tokens inherit it (0034)
+
+
+# Immutable snapshot of a user_activity row.
+@dataclass(frozen=True)
+class UserActivity:
+    id: str
+    occurred_at: datetime
+    user_id: str | None
+    workspace_id: str | None
+    workspace_kind: WorkspaceKind | None
+    actor_role: str | None
+    category: ActivityCategory
+    event: str
+    channel: ActivityChannel
+    properties: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

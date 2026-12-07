@@ -53,6 +53,7 @@ OPEN = {
     "/api/me/workspace-request",  # after a deletion, ask the staff for a new workspace
     "/api/me/notifications",
     "/api/me/notifications/read",
+    "/api/me/marketing",  # the caller's own marketing consent
     # The provider's return page knows no workspace: the route finds it in the session's pending
     # sign-in and checks mailboxes.own there itself.
     "/api/mailboxes/oauth/finish",

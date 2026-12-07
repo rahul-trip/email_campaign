@@ -118,7 +118,7 @@ for (const path of VIEWER_PATHS) {
       await page.keyboard.press("a");
       expect(await writes(page)).toEqual([]);
     }
-    // [hydrogen] The Records page header's "Add accounts" / "Add a company" link is not offered to a viewer.
+    // The Records page header's "Add accounts" / "Add a company" link is not offered to a viewer.
     if (path === "/leads") {
       await expect(page.getByRole("main").getByRole("link", { name: /^Add (accounts|a company|companies)$/ })).toHaveCount(0);
     }

@@ -13,12 +13,14 @@ from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     CreateWorkspaceIn,
     JoinIn,
+    MarketingPreferenceIn,
     MyJoinRequestOut,
     MyWorkspace,
     MyWorkspaceRequestOut,
     NotificationOut,
     NotificationsOut,
     ReadIn,
+    UserOut,
     WorkspaceRequestIn,
 )
 from outbound.db.types import utcnow
@@ -115,3 +117,16 @@ def notifications(user: User, ids: Ids) -> NotificationsOut:
 @router.post("/notifications/read", status_code=204)
 def mark_read(body: ReadIn, user: User, ids: Ids) -> None:
     ids.mark_notifications_read(user, body.id)
+
+
+@router.patch("/marketing", response_model=UserOut)
+def set_marketing(body: MarketingPreferenceIn, user: User, ids: Ids) -> UserOut:
+    """Opt in to, or out of, marketing email. Acts only on the caller's own account."""
+    found = ids.set_marketing_preference(user.user.id, body.marketing_opt_in)
+    return UserOut(
+        id=found.id,
+        email=found.email,
+        name=found.name,
+        platform_role=found.platform_role.value if found.platform_role else None,
+        marketing_opt_in=found.marketing_opt_in,
+    )

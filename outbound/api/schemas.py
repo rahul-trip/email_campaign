@@ -56,9 +56,23 @@ class In(BaseModel):
 # ------------------------------------------------------------------ auth
 
 
+class AttributionIn(In):
+    """Where a person first came from (first touch), saved once on their account."""
+
+    utm_source: str | None = Field(default=None, max_length=200)
+    utm_medium: str | None = Field(default=None, max_length=200)
+    utm_campaign: str | None = Field(default=None, max_length=200)
+    utm_term: str | None = Field(default=None, max_length=200)
+    utm_content: str | None = Field(default=None, max_length=200)
+    referrer: str | None = Field(default=None, max_length=500)
+    landing_path: str | None = Field(default=None, max_length=500)
+    intent: str | None = Field(default=None, max_length=50)
+
+
 class LoginIn(In):
     email: str = Field(max_length=320)
     password: str = Field(max_length=256)
+    attribution: AttributionIn | None = None
 
 
 class UserOut(Out):
@@ -66,6 +80,11 @@ class UserOut(Out):
     email: str
     name: str
     platform_role: Literal["admin", "superadmin"] | None = None
+    marketing_opt_in: bool = False
+
+
+class MarketingPreferenceIn(In):
+    marketing_opt_in: bool
 
 
 class MyWorkspace(Out):
@@ -102,6 +121,7 @@ class SignInLinkIn(In):
 
 class SignInLinkUseIn(In):
     token: str = Field(max_length=200)
+    attribution: AttributionIn | None = None
 
 
 class ResetIn(In):
@@ -131,6 +151,8 @@ class AcceptIn(In):
     name: str = Field(default="", max_length=200)
     password: str | None = Field(default=None, max_length=256)
     accept_terms: bool = False
+    marketing_opt_in: bool = False
+    attribution: AttributionIn | None = None
 
 
 class MemberOut(Out):
@@ -1797,6 +1819,68 @@ class AdminMailboxOut(Out):
     status: str
     last_checked_at: datetime | None
     dns_ok: bool | None
+
+
+class ActivityOut(Out):
+    id: str
+    occurred_at: datetime
+    user_id: str | None
+    user_email: str | None
+    user_name: str | None
+    marketing_opt_in: bool
+    attribution: dict[str, str] | None
+    workspace_id: str | None
+    workspace_name: str | None
+    workspace_kind: WorkspaceKind | None
+    actor_role: str | None
+    category: str
+    event: str
+    channel: str
+    properties: dict[str, Any]
+
+
+class ActivityKpisOut(Out):
+    active_people: int
+    new_signups: int
+    onboarding_finished: int
+    drafts_approved: int
+    mcp_calls: int
+
+
+class ActivityDayOut(Out):
+    day: str
+    kind: WorkspaceKind | None
+    people: int
+
+
+class ActivityFunnelStepOut(Out):
+    step: str
+    count: int
+    unit: str
+
+
+class ActivityStageOut(Out):
+    stage: str
+    people: int
+
+
+class ActivitySourceOut(Out):
+    source: str
+    medium: str
+    campaign: str
+    signups: int
+    activated: int
+
+
+class ActivitySummaryOut(Out):
+    since: datetime
+    until: datetime
+    kpis: ActivityKpisOut
+    previous: ActivityKpisOut
+    daily: list[ActivityDayOut]
+    funnel: list[ActivityFunnelStepOut]
+    lifecycle: list[ActivityStageOut]
+    sources: list[ActivitySourceOut]
 
 
 class AuditOut(Out):

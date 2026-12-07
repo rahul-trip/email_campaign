@@ -5,12 +5,13 @@
  */
 import { useMutation } from "@tanstack/react-query";
 import { Outlet, RouterProvider, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { ArrowLeft, Bot, ClipboardList, Database, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, SlidersHorizontal, UserCog, Users } from "lucide-react";
+import { Activity, ArrowLeft, Bot, ClipboardList, Database, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, SlidersHorizontal, UserCog, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { SIGNED_OUT, actIn, client } from "../api/client";
 import { Bell } from "../app/Bell";
 import { go, useMe } from "../app/session";
 import { Button, Empty } from "../ui/core";
+import { ActivityPage } from "./Activity";
 import { AdminSettingsPage } from "./AdminSettings";
 import { AuditPage } from "./Audit";
 import { CustomerPage } from "./Customer";
@@ -43,7 +44,13 @@ const GROUPS = [
       { to: "/settings", label: "Settings", icon: Settings },
     ],
   },
-  { label: "Records", items: [{ to: "/audit", label: "Audit log", icon: ClipboardList }] },
+  {
+    label: "Records",
+    items: [
+      { to: "/activity", label: "Activity", icon: Activity },
+      { to: "/audit", label: "Audit log", icon: ClipboardList },
+    ],
+  },
 ] as const;
 
 const linkBase = "relative flex min-h-9 items-center gap-2 rounded-lg px-3 text-body text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink";
@@ -137,6 +144,7 @@ const tree = root.addChildren([
   page("/models", ModelsPage),
   page("/vendors", VendorsPage),
   page("/directory", DirectoryPage),
+  page("/activity", ActivityPage),
   page("/audit", AuditPage),
   page("/settings", AdminSettingsPage),
 ]);

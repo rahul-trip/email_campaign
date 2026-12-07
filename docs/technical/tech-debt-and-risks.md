@@ -357,6 +357,12 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Also:** an opt-out removes the person from the shared directory for good, stricter than a per-workspace opt-out (owner asked for "never served again"). People with no verified address are not contributed: open decision for the owner (richer directory-first versus sharing unverified named people).
 - **Next:** a "left the company" inbox rule is the cheapest remaining win. Done: a domain-level catch-all fact (`outbound/stages/contribute.py::share_catch_all`, `outbound/stages/email/waterfall.py::Target.known_catch_all`); a known catch-all domain spares the verifier call and the guessed formats, never the resolver's proof of the address.
 
+### R-79 · P2 · Privacy: user activity has no retention prune — open
+
+- **Risk:** `user_activity` rows (migration 0055) are kept for ever. They hold no direct personal data and lose `user_id` on account deletion, but a live account's behaviour accumulates with no limit.
+- **Mitigation now:** properties are sanitised (`outbound/domain/activity.py::sanitize_properties`); the table's grants allow `DELETE`, and `ix_user_activity_occurred` supports a time-based prune.
+- **Next:** a worker job deleting rows older than a period the owner chooses (365 days proposed).
+
 ## Closed entries
 
 ### R-78 · P2 · Reports: AI credits showed 0 for all work since per-lead pricing — closed 2026-12-07

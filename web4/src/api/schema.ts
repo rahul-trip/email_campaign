@@ -4,6 +4,84 @@
  */
 
 export interface paths {
+    "/api/admin/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity
+         * @description What people did across every workspace, newest first (staff are left out unless asked).
+         */
+        get: operations["activity_api_admin_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/activity.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Activity Csv */
+        get: operations["activity_csv_api_admin_activity_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/activity/audience.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audience Csv
+         * @description One row per person for a marketing list: by default only those who opted in.
+         */
+        get: operations["audience_csv_api_admin_activity_audience_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/activity/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity Summary
+         * @description Figures for the activity page: KPIs against the previous period, daily active people,
+         *     the onboarding funnel, lifecycle stages and where people came from. Staff are left out.
+         */
+        get: operations["activity_summary_api_admin_activity_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/audit": {
         parameters: {
             query?: never;
@@ -2814,6 +2892,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/marketing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set Marketing
+         * @description Opt in to, or out of, marketing email. Acts only on the caller's own account.
+         */
+        patch: operations["set_marketing_api_me_marketing_patch"];
+        trace?: never;
+    };
     "/api/me/notifications": {
         parameters: {
             query?: never;
@@ -4133,6 +4231,12 @@ export interface components {
              * @default false
              */
             accept_terms?: boolean;
+            attribution?: components["schemas"]["AttributionIn"] | null;
+            /**
+             * Marketing Opt In
+             * @default false
+             */
+            marketing_opt_in?: boolean;
             /**
              * Name
              * @default
@@ -4140,6 +4244,128 @@ export interface components {
             name?: string;
             /** Password */
             password?: string | null;
+        };
+        /**
+         * ActivityCategory
+         * @enum {string}
+         */
+        ActivityCategory: "auth" | "account" | "onboarding" | "discovery" | "review" | "outreach" | "integrations" | "mcp" | "billing" | "admin";
+        /**
+         * ActivityChannel
+         * @enum {string}
+         */
+        ActivityChannel: "web" | "mcp" | "api" | "cli" | "webhook" | "system";
+        /** ActivityDayOut */
+        ActivityDayOut: {
+            /** Day */
+            day: string;
+            kind: components["schemas"]["WorkspaceKind"] | null;
+            /** People */
+            people: number;
+        };
+        /** ActivityFunnelStepOut */
+        ActivityFunnelStepOut: {
+            /** Count */
+            count: number;
+            /** Step */
+            step: string;
+            /** Unit */
+            unit: string;
+        };
+        /** ActivityKpisOut */
+        ActivityKpisOut: {
+            /** Active People */
+            active_people: number;
+            /** Drafts Approved */
+            drafts_approved: number;
+            /** Mcp Calls */
+            mcp_calls: number;
+            /** New Signups */
+            new_signups: number;
+            /** Onboarding Finished */
+            onboarding_finished: number;
+        };
+        /** ActivityOut */
+        ActivityOut: {
+            /** Actor Role */
+            actor_role: string | null;
+            /** Attribution */
+            attribution: {
+                [key: string]: string;
+            } | null;
+            /** Category */
+            category: string;
+            /** Channel */
+            channel: string;
+            /** Event */
+            event: string;
+            /** Id */
+            id: string;
+            /** Marketing Opt In */
+            marketing_opt_in: boolean;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Properties */
+            properties: {
+                [key: string]: unknown;
+            };
+            /** User Email */
+            user_email: string | null;
+            /** User Id */
+            user_id: string | null;
+            /** User Name */
+            user_name: string | null;
+            /** Workspace Id */
+            workspace_id: string | null;
+            workspace_kind: components["schemas"]["WorkspaceKind"] | null;
+            /** Workspace Name */
+            workspace_name: string | null;
+        };
+        /** ActivitySourceOut */
+        ActivitySourceOut: {
+            /** Activated */
+            activated: number;
+            /** Campaign */
+            campaign: string;
+            /** Medium */
+            medium: string;
+            /** Signups */
+            signups: number;
+            /** Source */
+            source: string;
+        };
+        /** ActivityStageOut */
+        ActivityStageOut: {
+            /** People */
+            people: number;
+            /** Stage */
+            stage: string;
+        };
+        /** ActivitySummaryOut */
+        ActivitySummaryOut: {
+            /** Daily */
+            daily: components["schemas"]["ActivityDayOut"][];
+            /** Funnel */
+            funnel: components["schemas"]["ActivityFunnelStepOut"][];
+            kpis: components["schemas"]["ActivityKpisOut"];
+            /** Lifecycle */
+            lifecycle: components["schemas"]["ActivityStageOut"][];
+            previous: components["schemas"]["ActivityKpisOut"];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Sources */
+            sources: components["schemas"]["ActivitySourceOut"][];
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
         };
         /** AdminCreditsOut */
         AdminCreditsOut: {
@@ -4260,6 +4486,28 @@ export interface components {
             workspace_id: string;
             /** Workspace Name */
             workspace_name: string;
+        };
+        /**
+         * AttributionIn
+         * @description Where a person first came from (first touch), saved once on their account.
+         */
+        AttributionIn: {
+            /** Intent */
+            intent?: string | null;
+            /** Landing Path */
+            landing_path?: string | null;
+            /** Referrer */
+            referrer?: string | null;
+            /** Utm Campaign */
+            utm_campaign?: string | null;
+            /** Utm Content */
+            utm_content?: string | null;
+            /** Utm Medium */
+            utm_medium?: string | null;
+            /** Utm Source */
+            utm_source?: string | null;
+            /** Utm Term */
+            utm_term?: string | null;
         };
         /** AuditOut */
         AuditOut: {
@@ -6175,6 +6423,7 @@ export interface components {
         };
         /** LoginIn */
         LoginIn: {
+            attribution?: components["schemas"]["AttributionIn"] | null;
             /** Email */
             email: string;
             /** Password */
@@ -6235,6 +6484,11 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "paused" | "error" | "needs_reconnect";
+        };
+        /** MarketingPreferenceIn */
+        MarketingPreferenceIn: {
+            /** Marketing Opt In */
+            marketing_opt_in: boolean;
         };
         /** McpAppOut */
         McpAppOut: {
@@ -7911,6 +8165,7 @@ export interface components {
         };
         /** SignInLinkUseIn */
         SignInLinkUseIn: {
+            attribution?: components["schemas"]["AttributionIn"] | null;
             /** Token */
             token: string;
         };
@@ -8339,6 +8594,11 @@ export interface components {
             email: string;
             /** Id */
             id: string;
+            /**
+             * Marketing Opt In
+             * @default false
+             */
+            marketing_opt_in?: boolean;
             /** Name */
             name: string;
             /** Platform Role */
@@ -8686,6 +8946,156 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    activity_api_admin_activity_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                workspace_id?: string | null;
+                user_id?: string | null;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
+                category?: components["schemas"]["ActivityCategory"] | null;
+                event?: string | null;
+                channel?: components["schemas"]["ActivityChannel"] | null;
+                q?: string | null;
+                since?: string | null;
+                until?: string | null;
+                include_staff?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activity_csv_api_admin_activity_csv_get: {
+        parameters: {
+            query?: {
+                marketing_only?: boolean;
+                workspace_id?: string | null;
+                user_id?: string | null;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
+                category?: components["schemas"]["ActivityCategory"] | null;
+                event?: string | null;
+                channel?: components["schemas"]["ActivityChannel"] | null;
+                q?: string | null;
+                since?: string | null;
+                until?: string | null;
+                include_staff?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    audience_csv_api_admin_activity_audience_csv_get: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["WorkspaceKind"] | null;
+                since?: string | null;
+                until?: string | null;
+                marketing_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activity_summary_api_admin_activity_summary_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+                until?: string | null;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
+                marketing_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     audit_api_admin_audit_get: {
         parameters: {
             query?: {
@@ -13930,6 +14340,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyJoinRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_marketing_api_me_marketing_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketingPreferenceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
                 };
             };
             /** @description Validation Error */

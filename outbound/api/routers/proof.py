@@ -12,7 +12,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 
-from outbound.api.deps import Services, require, services
+from outbound.api.deps import Services, record_activity, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     ProofAchievementOut,
@@ -22,8 +22,9 @@ from outbound.api.schemas import (
     ProofPageOut,
     ProofWarningOut,
 )
+from outbound.domain import activity as act
 from outbound.domain.entities import ProofPage
-from outbound.domain.enums import WorkspaceKind
+from outbound.domain.enums import ActivityCategory, WorkspaceKind
 from outbound.domain.permissions import Permission as P
 from outbound.domain.proof_edit import ClaimWarning
 from outbound.domain.proof_page import LIMITS, ProofPageContent
@@ -87,6 +88,7 @@ def read_page(company_id: str, svc: Annotated[Services, Depends(services)]) -> P
 def withdraw_page(company_id: str, svc: Annotated[Services, Depends(services)]) -> ProofPageOut:
     """Take the page down. Safe to repeat. Its address stops working and cannot come back."""
     page, address = svc.review.withdraw_page(company_id)
+    record_activity(svc, act.PROOF_PAGE_WITHDRAWN, ActivityCategory.REVIEW)
     found = page_out(page, address)
     if found is None:  # withdraw_page refuses a lead with no page first
         raise ApiError(
@@ -115,6 +117,7 @@ def edit_company_page(
     page, address, warnings = svc.review.edit_company_page(
         company_id, edit_of(body), restore=body.restore, expected_version=body.row_version
     )
+    record_activity(svc, act.PROOF_PAGE_EDITED, ActivityCategory.REVIEW, restore=body.restore)
     found = page_out(page, address, warnings)
     if found is None:  # edit_company_page refuses a company with no page first
         raise ApiError(404, "not_found", "This company has no proof page.")

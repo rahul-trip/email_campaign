@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from outbound.api.deps import Services, require, services
+from outbound.api.deps import Services, record_activity, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     CandidateSourceIn,
@@ -20,9 +20,10 @@ from outbound.api.schemas import (
     ResumeGlanceOut,
     SuggestedLinkOut,
 )
+from outbound.domain import activity as act
 from outbound.domain.candidate import LIMITS
 from outbound.domain.entities import CandidateSource
-from outbound.domain.enums import CandidateSourceKind
+from outbound.domain.enums import ActivityCategory, CandidateSourceKind
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import Permission as P
 from outbound.domain.resume_glance import glance, site_glance
@@ -102,7 +103,9 @@ def set_source(
     _job_seeker(svc)
     # A plain ``def``: FastAPI runs it in a worker thread, where the database check and the
     # network reads of a site or GitHub may block.
-    return _out(svc.seeker.set_link(kind, body.url))
+    view = svc.seeker.set_link(kind, body.url)
+    record_activity(svc, act.CANDIDATE_SOURCE_ADDED, ActivityCategory.ONBOARDING, kind=kind)
+    return _out(view)
 
 
 @router.post(
@@ -135,7 +138,9 @@ def _upload(
     svc: Services, kind: CandidateSourceKind, data: bytes, filename: str | None
 ) -> SourcesView:
     _job_seeker(svc)
-    return svc.seeker.upload(kind, data, filename)
+    view = svc.seeker.upload(kind, data, filename)
+    record_activity(svc, act.CANDIDATE_SOURCE_ADDED, ActivityCategory.ONBOARDING, kind=kind)
+    return view
 
 
 @router.delete(
@@ -147,7 +152,9 @@ def remove_source(
     kind: CandidateSourceKind, svc: Annotated[Services, Depends(services)]
 ) -> CandidateSourcesOut:
     _job_seeker(svc)
-    return _out(svc.seeker.remove(kind))
+    view = svc.seeker.remove(kind)
+    record_activity(svc, act.CANDIDATE_SOURCE_REMOVED, ActivityCategory.ONBOARDING, kind=kind)
+    return _out(view)
 
 
 @router.delete(
@@ -160,4 +167,6 @@ def remove_source_by_id(
 ) -> CandidateSourcesOut:
     """Remove one source by its id. Another workspace's source answers 404."""
     _job_seeker(svc)
-    return _out(svc.seeker.remove_source(source_id))
+    view = svc.seeker.remove_source(source_id)
+    record_activity(svc, act.CANDIDATE_SOURCE_REMOVED, ActivityCategory.ONBOARDING)
+    return _out(view)

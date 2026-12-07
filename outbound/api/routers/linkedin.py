@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from outbound.api.deps import Services, require, services
+from outbound.api.deps import Services, record_activity, require, services
 from outbound.api.schemas import (
     LinkedInDraftOut,
     LinkedInDraftPage,
@@ -14,7 +14,8 @@ from outbound.api.schemas import (
     LinkedInEditIn,
     LinkedInSentOut,
 )
-from outbound.domain.enums import LinkedInState
+from outbound.domain import activity as act
+from outbound.domain.enums import ActivityCategory, LinkedInState
 from outbound.domain.permissions import Permission as P
 
 router = APIRouter(prefix="/api", tags=["linkedin"])
@@ -86,24 +87,31 @@ def company_drafts(company_id: str, svc: Svc) -> list[LinkedInDraftOut]:
 @router.post("/contacts/{contact_id}/linkedin", response_model=LinkedInDraftOut, dependencies=WRITE)
 def write_draft(contact_id: str, svc: Svc) -> LinkedInDraftOut:
     """Write (or rewrite) the connection note and message for one person who works here."""
-    return _out(svc.linkedin.write(contact_id))
+    draft = svc.linkedin.write(contact_id)
+    record_activity(svc, act.LINKEDIN_DRAFT_WRITTEN, ActivityCategory.OUTREACH)
+    return _out(draft)
 
 
 @router.patch("/linkedin/{linkedin_id}", response_model=LinkedInDraftOut, dependencies=WRITE)
 def edit_draft(linkedin_id: str, body: LinkedInEditIn, svc: Svc) -> LinkedInDraftOut:
-    return _out(svc.linkedin.edit(linkedin_id, note=body.note, message=body.message))
+    draft = svc.linkedin.edit(linkedin_id, note=body.note, message=body.message)
+    record_activity(svc, act.LINKEDIN_DRAFT_EDITED, ActivityCategory.OUTREACH)
+    return _out(draft)
 
 
 @router.post("/linkedin/{linkedin_id}/sent", response_model=LinkedInSentOut, dependencies=WRITE)
 def mark_sent(linkedin_id: str, svc: Svc) -> LinkedInSentOut:
     """Say you sent it on LinkedIn. The lead's email then waits until you release it."""
     result = svc.linkedin.mark_sent(linkedin_id)
+    record_activity(svc, act.LINKEDIN_MARKED_SENT, ActivityCategory.OUTREACH)
     return LinkedInSentOut(item=_out(result.message), email_held=result.email_held)
 
 
 @router.post("/linkedin/{linkedin_id}/skip", response_model=LinkedInDraftOut, dependencies=WRITE)
 def skip_draft(linkedin_id: str, svc: Svc) -> LinkedInDraftOut:
-    return _out(svc.linkedin.skip(linkedin_id))
+    draft = svc.linkedin.skip(linkedin_id)
+    record_activity(svc, act.LINKEDIN_SKIPPED, ActivityCategory.OUTREACH)
+    return _out(draft)
 
 
 @router.post("/linkedin/{linkedin_id}/restore", response_model=LinkedInDraftOut, dependencies=WRITE)

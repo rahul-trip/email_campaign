@@ -13,8 +13,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Annotated, Protocol
+from dataclasses import dataclass, replace
+from typing import Annotated, Any, Protocol
 
 from fastapi import Depends, Request
 
@@ -24,12 +24,19 @@ from outbound.bootstrap import Container
 from outbound.db.types import utcnow
 from outbound.domain.actors import OPERATOR
 from outbound.domain.entitlements import AccessLevel
-from outbound.domain.enums import PlatformRole, WorkspaceStatus
+from outbound.domain.enums import (
+    ActivityCategory,
+    ActivityChannel,
+    PlatformRole,
+    WorkspaceKind,
+    WorkspaceStatus,
+)
 from outbound.domain.permissions import READ, Permission, Principal, can
 from outbound.logging import bind, get_logger
 from outbound.metering.quota import access_in
 from outbound.providers.ports import CodeHost, JobBoard, LlmClient, SearchProvider
 from outbound.providers.registry import build_oauth_apps
+from outbound.services.activity import ActivityRecorder
 from outbound.services.autodiscovery import AutoDiscovery
 from outbound.services.candidate import CandidateProfile
 from outbound.services.candidates import CandidateService
@@ -87,6 +94,24 @@ class Services:
     engine: EngineService
     open_roles: OpenRoles
     roles: RolesList
+    activity: ActivityRecorder
+    # Who acts, for the activity log; set per request by ``services`` and by the MCP server.
+    user_id: str | None = None
+    actor_role: str | None = None
+    workspace_kind: WorkspaceKind | None = None
+    channel: ActivityChannel = ActivityChannel.WEB
+
+
+def record_activity(
+    svc: Services, event: str, category: ActivityCategory, **properties: Any
+) -> None:
+    """Note what the person did in this workspace (best-effort; never raises). Pass no
+    personal data in ``properties``: no emails, names, message text or secrets."""
+    svc.activity.record(
+        event, category, channel=svc.channel, user_id=svc.user_id,
+        workspace_id=svc.workspace_id, workspace_kind=svc.workspace_kind,
+        actor_role=svc.actor_role, properties=properties,
+    )  # fmt: skip
 
 
 def build_services(
@@ -139,6 +164,8 @@ def build_services(
         engine=EngineService(uow, workspace_id),
         open_roles=OpenRoles(uow, workspace_id, job_board),
         roles=RolesList(uow, workspace_id),
+        activity=ActivityRecorder(container.identity),
+        user_id=actor.removeprefix("user:") if actor.startswith("user:") else None,
         mailboxes=MailboxService(
             uow, container.identity, workspace_id,
             apps=build_oauth_apps(container.settings), base_url=container.settings.app_base_url,
@@ -392,8 +419,11 @@ def require_platform(permission: Permission) -> Check:
 
 def services(request: Request, context: Annotated[Tenant, Depends(tenant)]) -> Services:
     source: ServicesSource = request.app.state.services_source
-    return source.for_tenant(
+    svc = source.for_tenant(
         context.workspace_id,
         actor=context.actor,
         read_only=context.principal.superadmin_view,
     )
+    principal = context.principal
+    role = principal.role or principal.platform_role
+    return replace(svc, user_id=principal.user_id, actor_role=role.value if role else None)

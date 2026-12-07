@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Activity — Outbound Admin Console</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface": "#fcf9f3",
+            "secondary-fixed-dim": "#6bd8cb",
+            "on-surface": "#1c1c18",
+            "on-primary-fixed": "#320046",
+            "on-tertiary-fixed-variant": "#4f4711",
+            "on-secondary-fixed": "#00201d",
+            "tertiary-container": "#b7ac6c",
+            "on-primary-container": "#c088d2",
+            "on-secondary": "#ffffff",
+            "on-tertiary-container": "#47400a",
+            "tertiary-fixed-dim": "#d3c885",
+            "primary-fixed-dim": "#ecb1ff",
+            "surface-tint": "#7d4a8f",
+            "on-tertiary": "#ffffff",
+            "outline-variant": "#d0c3cf",
+            "surface-variant": "#e5e2dc",
+            "surface-container-highest": "#e5e2dc",
+            "primary": "#36034a",
+            "on-primary-fixed-variant": "#633276",
+            "surface-dim": "#dcdad4",
+            "secondary": "#006a61",
+            "on-primary": "#ffffff",
+            "on-error": "#ffffff",
+            "secondary-container": "#86f2e4",
+            "on-secondary-fixed-variant": "#005049",
+            "on-background": "#1c1c18",
+            "tertiary": "#685f27",
+            "inverse-primary": "#ecb1ff",
+            "background": "#fcf9f3",
+            "on-secondary-container": "#006f66",
+            "error-container": "#ffdad6",
+            "surface-container": "#f0eee8",
+            "inverse-on-surface": "#f3f0ea",
+            "tertiary-fixed": "#f0e49e",
+            "primary-fixed": "#f9d8ff",
+            "surface-bright": "#fcf9f3",
+            "inverse-surface": "#31312d",
+            "error": "#ba1a1a",
+            "outline": "#7e747f",
+            "on-tertiary-fixed": "#201c00",
+            "surface-container-high": "#ebe8e2",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-low": "#f6f3ed",
+            "on-surface-variant": "#4d444e",
+            "secondary-fixed": "#89f5e7",
+            "on-error-container": "#93000a",
+            "primary-container": "#4e1e61"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-xl": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-md": "0.75rem",
+            "gutter": "1rem",
+            "space-lg": "1rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-sm": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "label-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-lg": ["Inter"]
+          },
+          "fontSize": {
+            "body-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "body-lg": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["15px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-md": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface min-h-screen flex flex-col">
+<!-- Thin Aubergine Staff Strip -->
+<div class="bg-primary-container text-on-primary h-7 px-6 flex items-center justify-between shrink-0">
+<span class="font-label-sm text-label-sm tracking-wider">ADMIN CONSOLE · PLATFORM STAFF</span>
+<span class="font-label-sm text-label-sm opacity-80">Internal operations · Staff excluded from analytics</span>
+</div>
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-6 h-14 shrink-0">
+<div class="flex items-center gap-3">
+<a class="text-headline-md font-headline-md text-primary dark:text-inverse-primary tracking-tight" href="#">Outbound</a>
+<span class="h-4 w-px bg-outline-variant"></span>
+<span class="font-label-md text-label-md text-on-surface-variant">Staff Admin</span>
+</div>
+<div class="flex items-center gap-4">
+<span class="font-body-sm text-body-sm text-on-surface-variant">alex.morgan@outbound.app</span>
+<a class="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg inline-flex items-center hover:bg-surface-container transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container" href="#">Back to app</a>
+<a class="h-8 px-3 rounded-lg text-on-surface-variant font-label-lg text-label-lg inline-flex items-center hover:bg-surface-container hover:text-on-surface transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container" href="#">Sign out</a>
+</div>
+</header>
+<!-- Main Shell: Left Sidebar + Content -->
+<div class="flex flex-1 min-h-0">
+<!-- SideNavBar -->
+<aside class="bg-surface-container-lowest dark:bg-inverse-surface border-r border-outline-variant dark:border-outline flex flex-col w-52 shrink-0 py-4 px-2">
+<div class="px-3 mb-4">
+<div class="font-label-sm text-label-sm text-on-surface-variant">ADMIN CONSOLE</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant opacity-80">PLATFORM STAFF</div>
+</div>
+<nav aria-label="Admin navigation" class="flex flex-col gap-0.5">
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">business</span>
+<span>Customers</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">group</span>
+<span>Users</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">payments</span>
+<span>Plans</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>Settings</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">vpn_key</span>
+<span>Vendors &amp; keys</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">contacts</span>
+<span>Lead directory</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">receipt_long</span>
+<span>Audit log</span>
+</a>
+<a aria-current="page" class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-label-lg text-label-lg border-l-4 border-primary dark:border-inverse-primary bg-primary-fixed/30 dark:bg-primary-container text-primary dark:text-on-primary-container font-semibold transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">monitoring</span>
+<span>Activity</span>
+</a>
+</nav>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 min-w-0 p-6 space-y-5 max-w-[1232px]">
+<!-- 1. Page Header -->
+<div class="flex items-start justify-between gap-4">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Activity</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">What people do in the app, across every workspace. Staff are left out.</p>
+</div>
+<div class="flex items-center gap-2.5 shrink-0">
+<button class="h-9 px-3.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg inline-flex items-center gap-1.5 hover:bg-surface-container transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container" type="button">
+<span class="material-symbols-outlined">download</span>
+<span>Export activity CSV</span>
+</button>
+<button class="h-9 px-3.5 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg inline-flex items-center gap-1.5 hover:bg-primary transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container" type="button">
+<span class="material-symbols-outlined">download</span>
+<span>Export audience CSV</span>
+</button>
+</div>
+</div>
+<!-- 2. Filter Row -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 flex flex-wrap items-center gap-3">
+<!-- Segmented Control -->
+<div aria-label="Timeframe" class="inline-flex items-center bg-surface-container p-0.5 rounded-lg border border-outline-variant" role="group">
+<button class="range-btn h-7 px-3 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-range="7d" type="button">7 days</button>
+<button class="range-btn h-7 px-3 rounded-md font-label-md text-label-md bg-surface-container-lowest text-on-surface border border-outline-variant font-semibold" data-range="30d" type="button">30 days</button>
+<button class="range-btn h-7 px-3 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-range="90d" type="button">90 days</button>
+</div>
+<!-- Selects -->
+<div class="flex items-center gap-2">
+<select aria-label="Workspace kind" class="h-9 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container">
+<option>Workspace kind: All</option>
+<option>Customer Search</option>
+<option>Job Search</option>
+</select>
+<select aria-label="Category" class="h-9 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container">
+<option>Category: All</option>
+<option>Outreach</option>
+<option>Search</option>
+<option>Onboarding</option>
+<option>Integrations</option>
+<option>Auth</option>
+</select>
+<select aria-label="Channel" class="h-9 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container">
+<option>Channel: All</option>
+<option>Web</option>
+<option>Chat app</option>
+</select>
+</div>
+<!-- Search Input -->
+<div class="relative flex-1 min-w-[220px]">
+<span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">search</span>
+<input class="w-full h-9 pl-8 pr-3 rounded-lg border border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary-container" placeholder="Person, workspace or event" type="text"/>
+</div>
+<!-- Checkbox -->
+<label class="inline-flex items-center gap-2 cursor-pointer select-none ml-auto">
+<input class="w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+<span class="font-body-md text-body-md text-on-surface-variant">Only people who agreed to marketing emails</span>
+</label>
+</div>
+<!-- 3. Five KPI Tiles -->
+<div class="grid grid-cols-5 gap-4">
+<!-- KPI 1 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between">
+<div class="font-label-md text-label-md text-on-surface-variant">Active people</div>
+<div class="flex items-end justify-between mt-2">
+<div>
+<div class="font-headline-lg text-headline-lg text-on-surface tabular-nums">142</div>
+<div class="font-label-sm text-label-sm text-secondary tabular-nums mt-0.5">+12% vs prev 30d</div>
+</div>
+<svg aria-hidden="true" class="w-16 h-7" fill="none" viewbox="0 0 64 28">
+<polyline points="2,22 12,20 22,17 32,19 42,12 52,10 62,5" stroke="#4e1e61" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"></polyline>
+</svg>
+</div>
+</div>
+<!-- KPI 2 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between">
+<div class="font-label-md text-label-md text-on-surface-variant">New sign-ups</div>
+<div class="flex items-end justify-between mt-2">
+<div>
+<div class="font-headline-lg text-headline-lg text-on-surface tabular-nums">38</div>
+<div class="font-label-sm text-label-sm text-secondary tabular-nums mt-0.5">+5% vs prev 30d</div>
+</div>
+<svg aria-hidden="true" class="w-16 h-7" fill="none" viewbox="0 0 64 28">
+<polyline points="2,18 12,16 22,20 32,14 42,15 52,11 62,9" stroke="#4e1e61" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"></polyline>
+</svg>
+</div>
+</div>
+<!-- KPI 3 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between">
+<div class="font-label-md text-label-md text-on-surface-variant">Finished onboarding</div>
+<div class="flex items-end justify-between mt-2">
+<div>
+<div class="font-headline-lg text-headline-lg text-on-surface tabular-nums">24</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant tabular-nums mt-0.5">63% of sign-ups</div>
+</div>
+<svg aria-hidden="true" class="w-16 h-7" fill="none" viewbox="0 0 64 28">
+<polyline points="2,21 12,19 22,16 32,15 42,13 52,12 62,10" stroke="#006a61" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"></polyline>
+</svg>
+</div>
+</div>
+<!-- KPI 4 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between">
+<div class="font-label-md text-label-md text-on-surface-variant">Drafts approved</div>
+<div class="flex items-end justify-between mt-2">
+<div>
+<div class="font-headline-lg text-headline-lg text-on-surface tabular-nums">1,204</div>
+<div class="font-label-sm text-label-sm text-secondary tabular-nums mt-0.5">+18% vs prev 30d</div>
+</div>
+<svg aria-hidden="true" class="w-16 h-7" fill="none" viewbox="0 0 64 28">
+<polyline points="2,24 12,21 22,18 32,14 42,11 52,7 62,4" stroke="#4e1e61" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"></polyline>
+</svg>
+</div>
+</div>
+<!-- KPI 5 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between">
+<div class="font-label-md text-label-md text-on-surface-variant">Chat-app tool calls</div>
+<div class="flex items-end justify-between mt-2">
+<div>
+<div class="font-headline-lg text-headline-lg text-on-surface tabular-nums">316</div>
+<div class="font-label-sm text-label-sm text-error tabular-nums mt-0.5">−4% vs prev 30d</div>
+</div>
+<svg aria-hidden="true" class="w-16 h-7" fill="none" viewbox="0 0 64 28">
+<polyline points="2,10 12,12 22,11 32,15 42,14 52,17 62,19" stroke="#7e747f" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"></polyline>
+</svg>
+</div>
+</div>
+</div>
+<!-- 4. Two Cards Side by Side (2:1 Grid) -->
+<div class="grid grid-cols-3 gap-4">
+<!-- Left (2 cols): Active people per day -->
+<div class="col-span-2 bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col">
+<div class="flex items-center justify-between mb-3">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Active people per day</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Daily active people by workspace kind over the last 30 days</p>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-primary-container inline-block"></span>
+<span class="font-label-md text-label-md text-on-surface">Customer Search</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary inline-block"></span>
+<span class="font-label-md text-label-md text-on-surface">Job Search</span>
+</div>
+</div>
+</div>
+<!-- Line Chart SVG -->
+<div class="flex-1 min-h-[210px] w-full">
+<svg aria-label="Active people per day line chart" class="w-full h-full" role="img" viewbox="0 0 680 210">
+<!-- Horizontal Gridlines -->
+<line stroke="#e5e2dc" stroke-width="1" x1="36" x2="668" y1="20" y2="20"></line>
+<line stroke="#e5e2dc" stroke-width="1" x1="36" x2="668" y1="62" y2="62"></line>
+<line stroke="#e5e2dc" stroke-width="1" x1="36" x2="668" y1="104" y2="104"></line>
+<line stroke="#e5e2dc" stroke-width="1" x1="36" x2="668" y1="146" y2="146"></line>
+<line stroke="#d0c3cf" stroke-width="1" x1="36" x2="668" y1="184" y2="184"></line>
+<!-- Y-axis labels -->
+<text class="tabular-nums" fill="#4d444e" font-size="11" text-anchor="end" x="28" y="24">100</text>
+<text class="tabular-nums" fill="#4d444e" font-size="11" text-anchor="end" x="28" y="66">75</text>
+<text class="tabular-nums" fill="#4d444e" font-size="11" text-anchor="end" x="28" y="108">50</text>
+<text class="tabular-nums" fill="#4d444e" font-size="11" text-anchor="end" x="28" y="150">25</text>
+<text class="tabular-nums" fill="#4d444e" font-size="11" text-anchor="end" x="28" y="188">0</text>
+<!-- X-axis labels -->
+<text fill="#4d444e" font-size="11" x="40" y="202">Nov 18</text>
+<text fill="#4d444e" font-size="11" x="190" y="202">Nov 25</text>
+<text fill="#4d444e" font-size="11" x="340" y="202">Dec 2</text>
+<text fill="#4d444e" font-size="11" x="490" y="202">Dec 9</text>
+<text fill="#4d444e" font-size="11" x="630" y="202">Dec 17</text>
+<!-- Customer Search (#4e1e61) -->
+<polyline fill="none" points="40,94 62,88 84,96 106,82 128,78 150,86 172,92 194,74 216,70 238,76 260,64 282,68 304,60 326,65 348,58 370,52 392,59 414,48 436,51 458,44 480,49 502,41 524,45 546,38 568,42 590,34 612,37 634,30 656,28" stroke="#4e1e61" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></polyline>
+<!-- Job Search (#006a61 / #0d9488) -->
+<polyline fill="none" points="40,142 62,138 84,144 106,134 128,131 150,136 172,139 194,126 216,124 238,128 260,118 282,122 304,116 326,119 348,114 370,108 392,113 414,104 436,107 458,101 480,105 502,96 524,99 546,92 568,95 590,89 612,92 634,86 656,84" stroke="#006a61" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></polyline>
+</svg>
+</div>
+</div>
+<!-- Right (1 col): Onboarding funnel -->
+<div class="col-span-1 bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Onboarding funnel</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-4">30-day cohort conversion</p>
+<div class="space-y-3">
+<div>
+<div class="flex justify-between font-body-sm text-body-sm mb-1">
+<span class="text-on-surface">Signed up</span>
+<span class="tabular-nums text-on-surface font-medium">38 <span class="text-on-surface-variant">(100%)</span></span>
+</div>
+<div class="h-2 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 100%"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between font-body-sm text-body-sm mb-1">
+<span class="text-on-surface">Profile drafted</span>
+<span class="tabular-nums text-on-surface font-medium">33 <span class="text-on-surface-variant">(87%)</span></span>
+</div>
+<div class="h-2 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 87%"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between font-body-sm text-body-sm mb-1">
+<span class="text-on-surface">Sources or campaign added</span>
+<span class="tabular-nums text-on-surface font-medium">29 <span class="text-on-surface-variant">(76%)</span></span>
+</div>
+<div class="h-2 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 76%"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between font-body-sm text-body-sm mb-1">
+<span class="text-on-surface">Onboarding finished</span>
+<span class="tabular-nums text-on-surface font-medium">24 <span class="text-on-surface-variant">(63%)</span></span>
+</div>
+<div class="h-2 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 63%"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between font-body-sm text-body-sm mb-1">
+<span class="text-on-surface">First draft approved</span>
+<span class="tabular-nums text-on-surface font-medium">17 <span class="text-on-surface-variant">(45%)</span></span>
+</div>
+<div class="h-2 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 45%"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- 5. Two Cards Side by Side (1:1 Grid) -->
+<div class="grid grid-cols-2 gap-4">
+<!-- Left: Lifecycle -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Lifecycle</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-3">Active and recent people by stage</p>
+<div class="space-y-2.5">
+<div class="flex items-center gap-3">
+<div class="w-48 font-body-md text-body-md text-on-surface truncate">New</div>
+<div class="flex-1 h-2 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 9%"></div>
+</div>
+<div class="w-10 text-right font-body-md text-body-md text-on-surface tabular-nums font-medium">12</div>
+</div>
+<div class="flex items-center gap-3">
+<div class="w-48 font-body-md text-body-md text-on-surface truncate">Onboarding</div>
+<div class="flex-1 h-2 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 10%"></div>
+</div>
+<div class="w-10 text-right font-body-md text-body-md text-on-surface tabular-nums font-medium">14</div>
+</div>
+<div class="flex items-center gap-3">
+<div class="w-48 font-body-md text-body-md text-on-surface truncate">Activated</div>
+<div class="flex-1 h-2 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-secondary rounded-full" style="width: 30%"></div>
+</div>
+<div class="w-10 text-right font-body-md text-body-md text-on-surface tabular-nums font-medium">41</div>
+</div>
+<div class="flex items-center gap-3">
+<div class="w-48 font-body-md text-body-md text-on-surface truncate">Engaged</div>
+<div class="flex-1 h-2 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 38%"></div>
+</div>
+<div class="w-10 text-right font-body-md text-body-md text-on-surface tabular-nums font-medium">52</div>
+</div>
+<div class="flex items-center gap-3">
+<div class="w-48 font-body-md text-body-md text-on-surface truncate">At risk <span class="text-on-surface-variant">(no activity for 14 days)</span></div>
+<div class="flex-1 h-2 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-outline rounded-full" style="width: 13%"></div>
+</div>
+<div class="w-10 text-right font-body-md text-body-md text-on-surface tabular-nums font-medium">17</div>
+</div>
+</div>
+</div>
+<div class="mt-4 pt-3 border-t border-outline-variant flex items-center justify-between">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Opted in to marketing: <strong class="text-on-surface font-semibold tabular-nums">88 of 142</strong></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant tabular-nums">62%</span>
+</div>
+</div>
+<!-- Right: Where people came from -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Where people came from</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-3">Attribution for 30-day sign-ups</p>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant">
+<th class="py-2 font-label-md text-label-md text-on-surface-variant">Source / medium / campaign</th>
+<th class="py-2 font-label-md text-label-md text-on-surface-variant text-right">Sign-ups</th>
+<th class="py-2 font-label-md text-label-md text-on-surface-variant text-right">Activated</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant">
+<tr class="h-10 hover:bg-surface-container transition-colors">
+<td class="py-2 font-body-md text-body-md text-on-surface">linkedin / social / dec-launch</td>
+<td class="py-2 font-body-md text-body-md text-on-surface text-right tabular-nums">14</td>
+<td class="py-2 font-body-md text-body-md text-on-surface text-right tabular-nums">71%</td>
+</tr>
+<tr class="h-10 hover:bg-surface-container transition-colors">
+<td class="py-2 font-body-md text-body-md text-on-surface">google / organic</td>
+<td class="py-2 font-body-md text-body-md text-on-surface text-right tabular-nums">9</td>
+<td class="py-2 font-body-md text-body-md text-on-surface text-right tabular-nums">56%</td>
+</tr>
+<tr class="h-10 hover:bg-surface-container transition-colors">
+<td class="py-2 font-body-md text-body-md text-on-surface">newsletter / email / week-49</td>
+<td class="py-2 font-body-md text-body-md text-on-surface text-right tabular-nums">6</td>
+<td class="py-2 font-body-md text-body-md text-on-surface text-right tabular-nums">50%</td>
+</tr>
+<tr class="h-10 hover:bg-surface-container transition-colors">
+<td class="py-2 font-body-md text-body-md text-on-surface">direct</td>
+<td class="py-2 font-body-md text-body-md text-on-surface text-right tabular-nums">9</td>
+<td class="py-2 font-body-md text-body-md text-on-surface text-right tabular-nums">44%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<!-- 6. Full-width Events Table -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden">
+<div class="px-4 py-3 border-b border-outline-variant flex items-center justify-between">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Events</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Live stream of workspace actions</p>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">Showing 50 of 4,812</span>
+</div>
+<div class="overflow-x-auto max-h-[520px] overflow-y-auto">
+<table class="w-full text-left border-collapse">
+<thead class="sticky top-0 bg-surface-container-lowest border-b border-outline-variant z-10">
+<tr>
+<th class="px-4 py-2.5 font-label-md text-label-md text-on-surface-variant whitespace-nowrap">Time</th>
+<th class="px-4 py-2.5 font-label-md text-label-md text-on-surface-variant whitespace-nowrap">Person</th>
+<th class="px-4 py-2.5 font-label-md text-label-md text-on-surface-variant whitespace-nowrap">Workspace</th>
+<th class="px-4 py-2.5 font-label-md text-label-md text-on-surface-variant whitespace-nowrap">Role</th>
+<th class="px-4 py-2.5 font-label-md text-label-md text-on-surface-variant whitespace-nowrap">Category</th>
+<th class="px-4 py-2.5 font-label-md text-label-md text-on-surface-variant whitespace-nowrap">Event</th>
+<th class="px-4 py-2.5 font-label-md text-label-md text-on-surface-variant whitespace-nowrap">Channel</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant">
+<!-- Row 1 -->
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-4 py-2.5 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap tabular-nums">4 min ago</td>
+<td class="px-4 py-2.5">
+<div class="flex items-center gap-1.5">
+<span class="font-body-md text-body-md text-on-surface font-medium">Maya Lin</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Marketing</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">maya.lin@northstarfreight.io</div>
+</td>
+<td class="px-4 py-2.5">
+<div class="font-body-md text-body-md text-on-surface">Northstar Freight</div>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-primary-container/10 text-primary-container font-label-sm text-label-sm">Customer Search</span>
+</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Owner</td>
+<td class="px-4 py-2.5"><span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Outreach</span></td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface">Approved a draft</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Web</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-4 py-2.5 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap tabular-nums">11 min ago</td>
+<td class="px-4 py-2.5">
+<div class="flex items-center gap-1.5">
+<span class="font-body-md text-body-md text-on-surface font-medium">Daniel Okafor</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">d.okafor@gmail.com</div>
+</td>
+<td class="px-4 py-2.5">
+<div class="font-body-md text-body-md text-on-surface">Daniel's Search</div>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm">Job Search</span>
+</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Owner</td>
+<td class="px-4 py-2.5"><span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Search</span></td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface">Started a search</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Web</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-4 py-2.5 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap tabular-nums">19 min ago</td>
+<td class="px-4 py-2.5">
+<div class="flex items-center gap-1.5">
+<span class="font-body-md text-body-md text-on-surface font-medium">Hannah Lindqvist</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Marketing</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">hannah@fjordrobotics.se</div>
+</td>
+<td class="px-4 py-2.5">
+<div class="font-body-md text-body-md text-on-surface">Fjord Robotics</div>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-primary-container/10 text-primary-container font-label-sm text-label-sm">Customer Search</span>
+</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Member</td>
+<td class="px-4 py-2.5"><span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Integrations</span></td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface">Connected a mailbox</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Web</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-4 py-2.5 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap tabular-nums">28 min ago</td>
+<td class="px-4 py-2.5">
+<div class="flex items-center gap-1.5">
+<span class="font-body-md text-body-md text-on-surface font-medium">Tomasz Kowalski</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Marketing</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">tomasz@kestrelcloud.com</div>
+</td>
+<td class="px-4 py-2.5">
+<div class="font-body-md text-body-md text-on-surface">Kestrel Cloud</div>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-primary-container/10 text-primary-container font-label-sm text-label-sm">Customer Search</span>
+</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Admin</td>
+<td class="px-4 py-2.5"><span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Outreach</span></td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface">Used a chat app tool</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Chat app</td>
+</tr>
+<!-- Row 5 -->
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-4 py-2.5 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap tabular-nums">41 min ago</td>
+<td class="px-4 py-2.5">
+<div class="flex items-center gap-1.5">
+<span class="font-body-md text-body-md text-on-surface font-medium">Priya Nair</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">priya.nair@outlook.com</div>
+</td>
+<td class="px-4 py-2.5">
+<div class="font-body-md text-body-md text-on-surface">Priya — Product Roles</div>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm">Job Search</span>
+</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Owner</td>
+<td class="px-4 py-2.5"><span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Onboarding</span></td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface">Published a proof page</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Web</td>
+</tr>
+<!-- Row 6 -->
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-4 py-2.5 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap tabular-nums">53 min ago</td>
+<td class="px-4 py-2.5">
+<div class="flex items-center gap-1.5">
+<span class="font-body-md text-body-md text-on-surface font-medium">Lucas Meyer</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Marketing</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">lmeyer@veridianbio.com</div>
+</td>
+<td class="px-4 py-2.5">
+<div class="font-body-md text-body-md text-on-surface">Veridian Bio</div>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-primary-container/10 text-primary-container font-label-sm text-label-sm">Customer Search</span>
+</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Member</td>
+<td class="px-4 py-2.5"><span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Auth</span></td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface">Signed in</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Web</td>
+</tr>
+<!-- Row 7 -->
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-4 py-2.5 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap tabular-nums">1 hr ago</td>
+<td class="px-4 py-2.5">
+<div class="flex items-center gap-1.5">
+<span class="font-body-md text-body-md text-on-surface font-medium">Claire Beaumont</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Marketing</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">claire@ateliermeridian.fr</div>
+</td>
+<td class="px-4 py-2.5">
+<div class="font-body-md text-body-md text-on-surface">Atelier Meridian</div>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-primary-container/10 text-primary-container font-label-sm text-label-sm">Customer Search</span>
+</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Owner</td>
+<td class="px-4 py-2.5"><span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Outreach</span></td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface">Approved a draft</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Web</td>
+</tr>
+<!-- Row 8 -->
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-4 py-2.5 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap tabular-nums">1 hr ago</td>
+<td class="px-4 py-2.5">
+<div class="flex items-center gap-1.5">
+<span class="font-body-md text-body-md text-on-surface font-medium">Samir Patel</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">samir.patel@proton.me</div>
+</td>
+<td class="px-4 py-2.5">
+<div class="font-body-md text-body-md text-on-surface">Samir — Engineering</div>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm">Job Search</span>
+</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Owner</td>
+<td class="px-4 py-2.5"><span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Outreach</span></td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface">Used a chat app tool</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Chat app</td>
+</tr>
+<!-- Row 9 -->
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-4 py-2.5 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap tabular-nums">2 hr ago</td>
+<td class="px-4 py-2.5">
+<div class="flex items-center gap-1.5">
+<span class="font-body-md text-body-md text-on-surface font-medium">Elena Rostova</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Marketing</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">elena@balticgrid.eu</div>
+</td>
+<td class="px-4 py-2.5">
+<div class="font-body-md text-body-md text-on-surface">Baltic Grid</div>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-primary-container/10 text-primary-container font-label-sm text-label-sm">Customer Search</span>
+</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Admin</td>
+<td class="px-4 py-2.5"><span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Search</span></td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface">Started a search</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Web</td>
+</tr>
+<!-- Row 10 -->
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-4 py-2.5 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap tabular-nums">2 hr ago</td>
+<td class="px-4 py-2.5">
+<div class="flex items-center gap-1.5">
+<span class="font-body-md text-body-md text-on-surface font-medium">Noah Takahashi</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Marketing</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">noah@cedarops.co</div>
+</td>
+<td class="px-4 py-2.5">
+<div class="font-body-md text-body-md text-on-surface">Cedar Ops</div>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-primary-container/10 text-primary-container font-label-sm text-label-sm">Customer Search</span>
+</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Member</td>
+<td class="px-4 py-2.5"><span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Integrations</span></td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface">Connected a mailbox</td>
+<td class="px-4 py-2.5 font-body-md text-body-md text-on-surface-variant">Web</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Footer -->
+<div class="px-4 py-3 border-t border-outline-variant bg-surface-container-lowest flex items-center justify-between">
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">Showing 50 of 4,812</span>
+<button class="h-8 px-3.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg hover:bg-surface-container transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container" type="button">Load more</button>
+</div>
+</div>
+</main>
+</div>
+<script>
+    document.querySelectorAll('.range-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.range-btn').forEach((b) => {
+          b.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'border', 'border-outline-variant', 'font-semibold');
+          b.classList.add('text-on-surface-variant');
+        });
+        btn.classList.add('bg-surface-container-lowest', 'text-on-surface', 'border', 'border-outline-variant', 'font-semibold');
+        btn.classList.remove('text-on-surface-variant');
+      });
+    });
+  </script>
+</body></html>

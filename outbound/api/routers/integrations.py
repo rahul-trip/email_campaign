@@ -12,7 +12,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
-from outbound.api.deps import Services, Tenant, identity, require, services
+from outbound.api.deps import Services, Tenant, identity, record_activity, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     McpAppOut,
@@ -23,6 +23,8 @@ from outbound.api.schemas import (
     WebhookInfoOut,
     WebhookSecretOut,
 )
+from outbound.domain import activity as act
+from outbound.domain.enums import ActivityCategory
 from outbound.domain.permissions import Permission as P
 from outbound.services.identity import IdentityError, IdentityService
 from outbound.services.oauth import OAuthService
@@ -48,7 +50,9 @@ def webhook_info(svc: Svc) -> WebhookInfoOut:
 @router.post("/webhook/rotate", response_model=WebhookSecretOut, dependencies=MANAGE)
 def rotate_webhook_secret(svc: Svc) -> WebhookSecretOut:
     """A new secret, shown this once. Senders using the old one are refused from now on."""
-    return WebhookSecretOut(path=_path(svc), secret=svc.webhook.rotate_secret())
+    secret = svc.webhook.rotate_secret()
+    record_activity(svc, act.WEBHOOK_SECRET_ROTATED, ActivityCategory.INTEGRATIONS)
+    return WebhookSecretOut(path=_path(svc), secret=secret)
 
 
 def _mcp(request: Request, ids: IdentityService, ctx: Tenant) -> McpOut:

@@ -13,7 +13,7 @@ import secrets
 import threading
 import time
 from collections import defaultdict, deque
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
@@ -23,6 +23,7 @@ from outbound.db.identity import IdentityUnitOfWork, IdentityUnitOfWorkFactory, 
 from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
+from outbound.domain import activity as act
 from outbound.domain.entities import (
     ApiToken,
     AuthToken,
@@ -33,6 +34,7 @@ from outbound.domain.entities import (
     Workspace,
 )
 from outbound.domain.enums import (
+    ActivityCategory,
     ApiTokenKind,
     AuthTokenPurpose,
     JoinRequestStatus,
@@ -55,6 +57,7 @@ from outbound.domain.passwords import (
 from outbound.logging import get_logger
 from outbound.providers.ports import TransactionalEmail
 from outbound.services import email_templates as templates
+from outbound.services.activity import ActivityRecorder
 from outbound.services.email_layout import EmailContent, EmailLayout
 from outbound.services.workspaces import create_workspace
 
@@ -239,11 +242,18 @@ class IdentityService:
         self._throttle = throttle or AccountThrottle()
         self._reset_limit = LinkRequestLimit()
         self._sign_in_limit = LinkRequestLimit()
+        self.activity = ActivityRecorder(identity)
 
     # ------------------------------------------------------------------ sessions
 
     def login(
-        self, email: str, password: str, *, ip: str | None = None, user_agent: str | None = None
+        self,
+        email: str,
+        password: str,
+        *,
+        ip: str | None = None,
+        user_agent: str | None = None,
+        attribution: Mapping[str, Any] | None = None,
     ) -> SignedIn:
         key = normalise_email(email)
         if self._throttle.blocked(key):
@@ -257,12 +267,20 @@ class IdentityService:
                 verify_password(_DUMMY_HASH, password)
             self._throttle.failed(key)
             log.warning("login_failed", user_id=user.id if user else None)
+            self.activity.record(
+                act.USER_SIGN_IN_FAILED, ActivityCategory.AUTH,
+                user_id=user.id if user else None, properties={"reason": "bad_password"},
+            )  # fmt: skip
             raise IdentityError(401, "bad_credentials", "That email and password do not match.")
         if user.status is not UserStatus.ACTIVE:
             raise IdentityError(403, "account_disabled", "This account is disabled.")
         self._throttle.succeeded(key)
         signed = self._open_session(user, ip=ip, user_agent=user_agent)
         log.info("login_succeeded", user_id=user.id)
+        self.activity.record(
+            act.USER_SIGNED_IN, ActivityCategory.AUTH, user_id=user.id,
+            properties={"method": "password"}, attribution=attribution,
+        )  # fmt: skip
         return signed
 
     def authenticate(
@@ -317,6 +335,21 @@ class IdentityService:
             if session is not None:
                 ids.sessions.revoke(session.id)
                 ids.commit()
+        if session is not None:
+            self.activity.record(
+                act.USER_SIGNED_OUT, ActivityCategory.AUTH, user_id=session.user_id
+            )
+
+    def set_marketing_preference(self, user_id: str, opt_in: bool) -> User:
+        """A person opts in to, or out of, marketing email."""
+        with self._identity() as ids:
+            user = ids.users.set_marketing_opt_in(user_id, opt_in)
+            ids.commit()
+        self.activity.record(
+            act.MARKETING_PREFERENCE_CHANGED, ActivityCategory.ACCOUNT, user_id=user_id,
+            properties={"opt_in": opt_in},
+        )  # fmt: skip
+        return user
 
     def logout_everywhere(self, current: CurrentUser) -> int:
         """Sign out every other browser; this one stays signed in."""
@@ -361,6 +394,10 @@ class IdentityService:
             )  # fmt: skip
             ids.commit()
         log.info("api_token_created", token_id=made.id)
+        self.activity.record(
+            act.MCP_TOKEN_CREATED, ActivityCategory.INTEGRATIONS, user_id=current.user.id,
+            properties={"read_only": read_only},
+        )  # fmt: skip
         return token, made
 
     def api_tokens(self, current: CurrentUser) -> list[ApiToken]:
@@ -375,6 +412,9 @@ class IdentityService:
                 target_id=token_id,
             )  # fmt: skip
             ids.commit()
+        self.activity.record(
+            act.MCP_TOKEN_REVOKED, ActivityCategory.INTEGRATIONS, user_id=current.user.id
+        )
 
     def authenticate_token(self, token: str | None) -> CurrentUser | None:
         """The person behind an MCP bearer token, with their memberships read now; None if the
@@ -432,6 +472,7 @@ class IdentityService:
             ids.tokens.revoke_open(AuthTokenPurpose.SIGN_IN, current.user.email)
             ids.audit.record("password_changed", actor_user_id=current.user.id)
             ids.commit()
+        self.activity.record(act.PASSWORD_CHANGED, ActivityCategory.AUTH, user_id=current.user.id)
         self._send(
             current.user.email,
             templates.password_changed(self._layout, current.user.email, utcnow()),
@@ -452,6 +493,7 @@ class IdentityService:
             ids.tokens.revoke_open(AuthTokenPurpose.RESET, user.email)
             ids.tokens.create(AuthTokenPurpose.RESET, user.email, token_hash, utcnow() + RESET_TTL)
             ids.commit()
+        self.activity.record(act.PASSWORD_RESET_REQUESTED, ActivityCategory.AUTH, user_id=user.id)
         link = f"{self._base_url}/reset-password?token={token}"
         self._send(
             user.email,
@@ -487,7 +529,12 @@ class IdentityService:
             )
 
     def sign_in_with_link(
-        self, token: str, *, ip: str | None = None, user_agent: str | None = None
+        self,
+        token: str,
+        *,
+        ip: str | None = None,
+        user_agent: str | None = None,
+        attribution: Mapping[str, Any] | None = None,
     ) -> SignedIn:
         """Sign in with an emailed link, once. The account is checked again now: it may have
         been disabled, or made platform staff's, since the link was sent."""
@@ -501,6 +548,10 @@ class IdentityService:
             ids.commit()
         signed = self._open_session(user, ip=ip, user_agent=user_agent)
         log.info("login_succeeded", user_id=user.id, method="email_link")
+        self.activity.record(
+            act.USER_SIGNED_IN, ActivityCategory.AUTH, user_id=user.id,
+            properties={"method": "email_link"}, attribution=attribution,
+        )  # fmt: skip
         return signed
 
     def request_data_removal(self, email: str) -> None:
@@ -547,6 +598,7 @@ class IdentityService:
             ids.tokens.revoke_open(AuthTokenPurpose.SIGN_IN, user.email)
             ids.audit.record("password_reset", actor_user_id=user.id)
             ids.commit()
+        self.activity.record(act.PASSWORD_RESET_COMPLETED, ActivityCategory.AUTH, user_id=user.id)
         return self._open_session(user)
 
     def _check_password(self, password: str, email: str) -> None:
@@ -659,6 +711,8 @@ class IdentityService:
         current: CurrentUser | None = None,
         ip: str | None = None,
         user_agent: str | None = None,
+        marketing_opt_in: bool = False,
+        attribution: Mapping[str, Any] | None = None,
     ) -> SignedIn | CurrentUser:
         """Join the workspace. A new person sets a password and accepts the Terms; someone with
         an account must already be signed in as the invited address."""
@@ -681,6 +735,8 @@ class IdentityService:
                 self._check_password(password, found.email)
                 user = ids.users.create(found.email, hash_password(password), name=name)
                 ids.users.accept_terms(user.id, self._terms_version)
+                if marketing_opt_in:
+                    user = ids.users.set_marketing_opt_in(user.id, True)
             if workspace_id is not None and role is not None:
                 if ids.memberships.get(workspace_id, user.id) is None:
                     ids.memberships.add(workspace_id, user.id, role)
@@ -695,6 +751,12 @@ class IdentityService:
                 )  # fmt: skip
             ids.tokens.use(found.id)
             ids.commit()
+        self.activity.record(
+            act.INVITATION_ACCEPTED, ActivityCategory.ACCOUNT, user_id=user.id,
+            workspace_id=workspace_id, actor_role=role.value if role else None,
+            properties={"has_workspace": workspace_id is not None, "role": role},
+            attribution=attribution,
+        )  # fmt: skip
         if current is not None:
             return self.authenticate_session(current)
         return self._open_session(user, ip=ip, user_agent=user_agent)
@@ -830,6 +892,7 @@ class IdentityService:
             self._check_can_leave(ids, user)  # nothing changed since the first look
             ids.tokens.delete_for_email(user.email)
             ids.users.delete(user_id)
+            ids.activity.anonymize_user(user_id)
             ids.audit.record(
                 "account_deleted" if by == user_id else "user_deleted",
                 actor_user_id=by, target_type="user", target_id=user_id,
@@ -837,6 +900,10 @@ class IdentityService:
             )  # fmt: skip
             ids.commit()
         log.info("account_deleted", user_id=user_id, by=by, mailboxes=len(owned))
+        self.activity.record(
+            act.ACCOUNT_DELETED, ActivityCategory.ACCOUNT,
+            properties={"self_service": by == user_id, "workspaces_suspended": len(suspended)},
+        )  # fmt: skip
         try:  # the account is already gone; a failed goodbye email must not report a failure
             self._send(user.email, templates.account_deleted(self._layout, user.email))
         except IdentityError:
@@ -1000,6 +1067,11 @@ class IdentityService:
                 target_type="workspace", target_id=created.id, data=_created_data(name, kind),
             )  # fmt: skip
             ids.commit()
+        self.activity.record(
+            act.WORKSPACE_CREATED, ActivityCategory.ACCOUNT, user_id=user_id,
+            workspace_id=created.id, workspace_kind=kind, actor_role=MembershipRole.ADMIN.value,
+            properties={"kind": kind},
+        )  # fmt: skip
         return created
 
     def lost_a_workspace(self, current: CurrentUser) -> bool:
@@ -1161,6 +1233,11 @@ class IdentityService:
                 data={"role": role.value} if approve else {},
             )  # fmt: skip
             ids.commit()
+        if approve:
+            self.activity.record(
+                act.WORKSPACE_JOINED, ActivityCategory.ACCOUNT, user_id=request.user_id,
+                workspace_id=workspace_id, actor_role=role.value, properties={"role": role},
+            )  # fmt: skip
         return decided
 
     def new_join_code(self, workspace_id: str, *, by: str | None) -> str:

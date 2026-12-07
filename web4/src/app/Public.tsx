@@ -1,7 +1,10 @@
+// Import useEffect and captureAttribution to record first-touch marketing attribution on public routes.
+import { useEffect } from "react";
 import { ForgotPassword, Invitation, RemoveMyData, ResetPassword, SignInLink } from "../pages/public/Account";
 import { ChatAppsHelp } from "../pages/public/ChatApps";
 import { ConnectApp, OAuthReturn } from "../pages/public/Connect";
 import { Landing } from "../pages/public/Landing";
+import { captureAttribution } from "./attribution";
 import { GetStartedApp, Home } from "./Home";
 
 /**
@@ -11,6 +14,10 @@ import { GetStartedApp, Home } from "./Home";
  */
 export function PublicApp() {
   const { pathname, search } = window.location;
+  // Record first-touch attribution on mount and route change.
+  useEffect(() => {
+    captureAttribution();
+  }, [pathname, search]);
   const params = new URLSearchParams(search);
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   if (path === "/welcome/job") return <Landing mode="job" />;

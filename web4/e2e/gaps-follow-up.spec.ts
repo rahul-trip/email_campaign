@@ -1,4 +1,3 @@
-// [hydrogen]
 /**
  * Follow-up gap coverage (TEST-GAPS 8, 10, 11, 12 + review rewrite/claim removal, DNC CSV upload,
  * job-seeker record extras, Accounts contact line, and Today auto-discovery waiting line).
@@ -29,7 +28,7 @@ import {
 
 const WRITE = { "X-Requested-With": "outbound" };
 
-// [hydrogen] Ignore any in-flight route.fetch() triggered by background query invalidations during teardown.
+// Ignore any in-flight route.fetch() triggered by background query invalidations during teardown.
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
@@ -84,7 +83,7 @@ function makeProofPage(state: "draft" | "published" | "withdrawn" = "published",
   };
 }
 
-// [hydrogen] ------------------------------------------------------------------ 1. Onboarding & gates (TEST-GAPS 8)
+// ------------------------------------------------------------------ 1. Onboarding & gates (TEST-GAPS 8)
 
 test("onboarding: reload keeps the step and locally typed draft without saving prematurely", async ({ page }) => {
   await track(page);
@@ -192,7 +191,7 @@ test("job campaign gate: saving search sends seeker preferences and campaign, th
   await expect(page.getByRole("heading", { level: 1, name: "What are you looking for?" })).toHaveCount(0);
 });
 
-// [hydrogen] ------------------------------------------------------------------ 2. Proof editor & take down (TEST-GAPS 10)
+// ------------------------------------------------------------------ 2. Proof editor & take down (TEST-GAPS 10)
 
 /** Stateful mock for a company's proof page endpoints (`/proof-page`, `/choices`, `/withdraw`). */
 async function mockProofEndpoints(page: Page, companyId: string, initialState: "draft" | "published" = "published") {
@@ -317,7 +316,7 @@ test("proof page take down asks for confirmation, sends withdraw, and shows take
   await expect(page.getByText("This page is taken down")).toBeVisible();
 });
 
-// [hydrogen] ------------------------------------------------------------------ 3. Out-of-credits & Resume (TEST-GAPS 12)
+// ------------------------------------------------------------------ 3. Out-of-credits & Resume (TEST-GAPS 12)
 
 test("low and zero credits banners and Plan tab waiting-for-credits breakdown", async ({ page }) => {
   await track(page);
@@ -356,7 +355,7 @@ test("low and zero credits banners and Plan tab waiting-for-credits breakdown", 
   await expect(page.getByText("You are out of AI credits. Searches pause until credits refill; drafts already written are safe.")).toBeVisible();
   await expect(page.getByText("All used", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Waiting for credits" })).toBeVisible();
-  // [hydrogen] Plan.tsx renders workspace record noun ("accounts") rather than "leads", with stage in <strong>.
+  // Plan.tsx renders workspace record noun ("accounts") rather than "leads", with stage in <strong>.
   await expect(page.locator("li").filter({ hasText: "2 accounts waiting at Research" })).toBeVisible();
   await expect(page.getByText("1 you added is waiting to be added")).toBeVisible();
 });
@@ -392,7 +391,7 @@ test("NeedsYou Credits tab shows waiting rows and Resume sends resume call", asy
 
   await page.goto("/w/default/attention?tab=credits", { waitUntil: "networkidle" });
   await expect(page.getByRole("tab", { name: "Credits · 2" })).toBeVisible();
-  // [hydrogen] NeedsYou.tsx renders "also waiting for credits." when added rows are queued.
+  // NeedsYou.tsx renders "also waiting for credits." when added rows are queued.
   await expect(page.getByText(/1 you added is also waiting for credits\./)).toBeVisible();
   await expect(page.getByText("Paused before research, waiting for AI credits.")).toBeVisible();
 
@@ -432,13 +431,13 @@ test("NeedsYou Resume at sends the chosen status on release-hold", async ({ page
   expect(bodies).toEqual([{ resume_to: "contacts_found" }]);
 });
 
-// [hydrogen] ------------------------------------------------------------------ 4. Admin gaps (TEST-GAPS 11)
+// ------------------------------------------------------------------ 4. Admin gaps (TEST-GAPS 11)
 
 test("platform-admin (non-superadmin) sees Plans read-only with Read-only badge and no edit controls", async ({ page, browser, baseURL }) => {
   await track(page);
   await signInStaff(page);
 
-  // [hydrogen] unique("admin") returns a domain, so form a valid email with @.
+  // unique("admin") returns a domain, so form a valid email with @.
   const email = `padmin@${unique("admin")}`;
   const invited = await page.request.post("/api/admin/invitations", { data: { email }, headers: WRITE });
   expect(invited.ok(), await invited.text()).toBe(true);
@@ -531,7 +530,7 @@ test("engine kill switch on Admin Overview requires typed confirmation", async (
   }
 });
 
-// [hydrogen] ------------------------------------------------------------------ 5. Review rewrite & remove-claim
+// ------------------------------------------------------------------ 5. Review rewrite & remove-claim
 
 test("review Ask for changes tone chip rewrites draft and Write it again sends rewrite", async ({ page }) => {
   await track(page);
@@ -600,7 +599,7 @@ test("review flagged claim: Remove strips the offending sentence, preserves layo
   expect(note).not.toContain("I led a team of 50 engineers at Acme");
 });
 
-// [hydrogen] ------------------------------------------------------------------ 6. Do-not-contact CSV upload
+// ------------------------------------------------------------------ 6. Do-not-contact CSV upload
 
 test("Compliance CSV upload parses entries, reports invalid tokens, and submits on confirm", async ({ page }) => {
   await track(page);
@@ -636,7 +635,7 @@ test("Compliance CSV upload parses entries, reports invalid tokens, and submits 
   expect((await api.read<Schemas["SuppressionOut"][]>("/api/settings/suppressions")).length).toBe(before + 2);
 });
 
-// [hydrogen] ------------------------------------------------------------------ 7. Job-seeker record, Accounts contact line, and Today waiting line
+// ------------------------------------------------------------------ 7. Job-seeker record, Accounts contact line, and Today waiting line
 
 test("job-seeker record: Open roles card and What came of it outcome saving", async ({ page }) => {
   await track(page);
@@ -686,7 +685,7 @@ test("job-seeker record: Open roles card and What came of it outcome saving", as
     return route.fulfill({ json: {} });
   });
 
-  // [hydrogen] Mark setup complete so JobGate does not cover the job-seeker record page.
+  // Mark setup complete so JobGate does not cover the job-seeker record page.
   await page.route("**/api/setup", async (route) => {
     const response = await route.fetch();
     const setup = (await response.json()) as Schemas["SetupOut"];

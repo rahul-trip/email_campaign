@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
-from outbound.api.deps import Services, require, services
+from outbound.api.deps import Services, record_activity, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     CampaignIn,
@@ -19,10 +19,11 @@ from outbound.api.schemas import (
     SuppressionOut,
     WorkspaceSettingsIn,
 )
+from outbound.domain import activity as act
 from outbound.domain.brief import Brief, contradictions
 from outbound.domain.brief import gaps as brief_gaps
 from outbound.domain.entities import Campaign
-from outbound.domain.enums import WorkspaceKind
+from outbound.domain.enums import ActivityCategory, WorkspaceKind
 from outbound.domain.permissions import Permission as P
 from outbound.domain.ranking import is_hiring_role, is_role
 from outbound.domain.words import say
@@ -94,7 +95,11 @@ def update_sender_profile(
     body: SenderProfileIn, svc: Annotated[Services, Depends(services)]
 ) -> dict[str, Any]:
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
-    return svc.settings.update_sender_profile(changes)
+    saved = svc.settings.update_sender_profile(changes)
+    record_activity(
+        svc, act.SENDER_PROFILE_SAVED, ActivityCategory.ONBOARDING, fields_count=len(changes)
+    )
+    return saved
 
 
 @router.patch("/seeker-preferences", dependencies=[Depends(require(P.PROFILE_WRITE))])
@@ -105,7 +110,9 @@ def update_seeker_preferences(
     if not svc.settings.is_job_seeker():
         raise ApiError(409, "not_job_seeker", "This is only for a job-seeker workspace.")
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
-    return svc.settings.update_seeker_preferences(changes)
+    saved = svc.settings.update_seeker_preferences(changes)
+    record_activity(svc, act.SEEKER_PREFERENCES_SAVED, ActivityCategory.ONBOARDING)
+    return saved
 
 
 @router.get("/workspace", dependencies=[Depends(require(P.SETTINGS_READ))])
@@ -154,10 +161,9 @@ def campaigns(svc: Annotated[Services, Depends(services)]) -> list[CampaignOut]:
 )
 def create_campaign(body: CampaignIn, svc: Annotated[Services, Depends(services)]) -> CampaignOut:
     fields = body.model_dump(exclude={"name", "target_titles"})
-    return _campaign(
-        svc.settings.create_campaign(body.name, body.target_titles, **fields),
-        svc.leads.workspace_kind(),
-    )
+    made = svc.settings.create_campaign(body.name, body.target_titles, **fields)
+    record_activity(svc, act.CAMPAIGN_CREATED, ActivityCategory.DISCOVERY)
+    return _campaign(made, svc.leads.workspace_kind())
 
 
 @router.patch(
@@ -169,7 +175,9 @@ def update_campaign(
     campaign_id: str, body: CampaignPatch, svc: Annotated[Services, Depends(services)]
 ) -> CampaignOut:
     changes = body.model_dump(exclude_unset=True)
-    return _campaign(svc.settings.update_campaign(campaign_id, changes), svc.leads.workspace_kind())
+    updated = svc.settings.update_campaign(campaign_id, changes)
+    record_activity(svc, act.CAMPAIGN_UPDATED, ActivityCategory.DISCOVERY, fields=sorted(changes))
+    return _campaign(updated, svc.leads.workspace_kind())
 
 
 @router.post(
@@ -199,7 +207,9 @@ def pause_campaign(campaign_id: str, svc: Annotated[Services, Depends(services)]
 def regenerate_campaign_brief(
     campaign_id: str, svc: Annotated[Services, Depends(services)]
 ) -> CampaignOut:
-    return _campaign(svc.settings.regenerate_brief(campaign_id), svc.leads.workspace_kind())
+    drafted = svc.settings.regenerate_brief(campaign_id)
+    record_activity(svc, act.CAMPAIGN_BRIEF_DRAFTED, ActivityCategory.DISCOVERY)
+    return _campaign(drafted, svc.leads.workspace_kind())
 
 
 @router.get(

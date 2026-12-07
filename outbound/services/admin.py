@@ -23,6 +23,18 @@ from outbound.db.repositories.reports import WritingStats
 from outbound.db.repositories.workspaces import MailboxView
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
+from outbound.domain.activity import (
+    CAMPAIGN_CREATED,
+    CANDIDATE_SOURCE_ADDED,
+    DRAFT_APPROVED,
+    INVITATION_ACCEPTED,
+    MCP_TOOL_CALLED,
+    ONBOARDING_COMPLETED,
+    PROFILE_DRAFTED,
+    PROOF_PAGE_PUBLISHED,
+    RUN_STARTED,
+    lifecycle_stage,
+)
 from outbound.domain.actors import STAFF
 from outbound.domain.entities import Membership, User, Workspace
 from outbound.domain.entitlements import (
@@ -38,6 +50,8 @@ from outbound.domain.entitlements import (
     period_bounds,
 )
 from outbound.domain.enums import (
+    ActivityCategory,
+    ActivityChannel,
     CountryRulesOverride,
     EngineStop,
     PlatformRole,
@@ -1026,6 +1040,234 @@ class AdminService:
                 ]
             )  # fmt: skip
         return out.getvalue()
+
+    # ------------------------------------------------------------------ user activity
+
+    def activity(
+        self,
+        *,
+        workspace_id: str | None = None,
+        user_id: str | None = None,
+        kind: WorkspaceKind | None = None,
+        category: ActivityCategory | None = None,
+        event: str | None = None,
+        channel: ActivityChannel | None = None,
+        q: str | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        exclude_staff: bool = True,
+        limit: int = 200,
+    ) -> list[dict[str, Any]]:
+        """What people did, newest first, across every workspace. ``q`` matches the person's
+        email or name, the workspace's name or the event."""
+        needle = (q or "").strip().lower()
+        with self._platform() as p:
+            rows = p.activity.recent(
+                workspace_id=workspace_id, user_id=user_id, kind=kind, category=category,
+                event=event, channel=channel, since=since, until=until,
+                exclude_staff=exclude_staff, limit=limit if not needle else 5000,
+            )  # fmt: skip
+        if needle:
+            fields = ("user_email", "user_name", "workspace_name", "event")
+            rows = [r for r in rows if any(needle in (r[f] or "").lower() for f in fields)]
+        return rows[:limit]
+
+    def activity_csv(self, *, marketing_only: bool = False, **filters: Any) -> str:
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(
+            ["time", "email", "name", "marketing_opt_in", "workspace", "workspace_kind",
+             "role", "category", "event", "channel", "utm_source", "utm_medium",
+             "utm_campaign", "properties"]
+        )  # fmt: skip
+        for r in self.activity(limit=5000, **filters):
+            if marketing_only and not r["marketing_opt_in"]:
+                continue
+            touch = r["attribution"] or {}
+            writer.writerow(
+                [
+                    r["occurred_at"].isoformat(), _csv_safe(r["user_email"] or ""),
+                    _csv_safe(r["user_name"] or ""), r["marketing_opt_in"],
+                    _csv_safe(r["workspace_name"] or ""), r["workspace_kind"] or "",
+                    r["actor_role"] or "", r["category"], r["event"], r["channel"],
+                    _csv_safe(touch.get("utm_source", "")), _csv_safe(touch.get("utm_medium", "")),
+                    _csv_safe(touch.get("utm_campaign", "")), _csv_safe(str(r["properties"])),
+                ]
+            )  # fmt: skip
+        return out.getvalue()
+
+    def marketing_audience_csv(
+        self,
+        *,
+        kind: WorkspaceKind | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        marketing_only: bool = True,
+    ) -> str:
+        """One row per customer person, with their first workspace, first-touch attribution,
+        activity counts and lifecycle stage. ``marketing_only`` keeps only active, non-staff
+        people who opted in to marketing."""
+        counted = (RUN_STARTED, DRAFT_APPROVED, PROOF_PAGE_PUBLISHED, MCP_TOOL_CALLED)
+        now = self._now()
+        with self._identity() as ids:
+            people = [
+                (u, ids.memberships.for_user(u.id))
+                for u in ids.users.all()
+                if not marketing_only
+                or (
+                    u.status is UserStatus.ACTIVE and u.platform_role is None and u.marketing_opt_in
+                )
+            ]
+        with self._platform() as p:
+            settings, _ = p.settings.get()
+            workspaces = {w.id: w for w in p.workspaces.all()}
+            stats = p.activity.per_user(counted, since=since, until=until)
+            credits: dict[str, int | None] = {}
+            for m in {m.workspace_id for _, ms in people for m in ms}:
+                if m in workspaces:
+                    quota = self._quota(p, settings, workspaces[m], now)
+                    credits[m] = quota.credits.remaining_milli
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(
+            ["email", "name", "marketing_opt_in", "signed_up_at", "workspace", "workspace_kind",
+             "role", "utm_source", "utm_medium", "utm_campaign", "referrer", "intent",
+             "runs_started", "drafts_approved", "proof_pages_published", "mcp_calls",
+             "onboarding_completed_at", "last_active_at", "lifecycle_stage"]
+        )  # fmt: skip
+        for user, memberships in people:
+            first = min(memberships, key=lambda m: m.created_at, default=None)
+            place = workspaces.get(first.workspace_id) if first else None
+            if kind is not None and (place is None or place.kind is not kind):
+                continue
+            seen = stats.get(user.id, {})
+            done_at, last_at = seen.get("onboarding_completed_at"), seen.get("last_active_at")
+            touch = user.attribution or {}
+            stage = lifecycle_stage(
+                onboarding_completed_at=done_at,
+                runs_started=seen.get(RUN_STARTED, 0),
+                drafts_approved=seen.get(DRAFT_APPROVED, 0),
+                proof_pages_published=seen.get(PROOF_PAGE_PUBLISHED, 0),
+                last_active_at=last_at,
+                remaining_credits_milli=credits.get(place.id) if place else None,
+                now=now,
+            )
+            writer.writerow(
+                [
+                    _csv_safe(user.email), _csv_safe(user.name), user.marketing_opt_in,
+                    user.created_at.isoformat(), _csv_safe(place.name if place else ""),
+                    place.kind if place else "", first.role if first else "",
+                    *(_csv_safe(touch.get(k, "")) for k in
+                      ("utm_source", "utm_medium", "utm_campaign", "referrer", "intent")),
+                    seen.get(RUN_STARTED, 0), seen.get(DRAFT_APPROVED, 0),
+                    seen.get(PROOF_PAGE_PUBLISHED, 0), seen.get(MCP_TOOL_CALLED, 0),
+                    done_at.isoformat() if done_at else "", last_at.isoformat() if last_at else "",
+                    stage,
+                ]
+            )  # fmt: skip
+        return out.getvalue()
+
+    def activity_summary(
+        self,
+        *,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        kind: WorkspaceKind | None = None,
+        marketing_only: bool = False,
+    ) -> dict[str, Any]:
+        """The console's activity overview for a window (default the last 30 days), with each
+        figure for the previous window of the same length. Staff are always left out."""
+        end = until or self._now()
+        start = since or end - timedelta(days=30)
+        before = start - (end - start)
+        counted = (RUN_STARTED, DRAFT_APPROVED, PROOF_PAGE_PUBLISHED, MCP_TOOL_CALLED)
+        with self._identity() as ids:
+            people = [
+                (u, ids.memberships.for_user(u.id))
+                for u in ids.users.all()
+                if u.platform_role is None and (u.marketing_opt_in or not marketing_only)
+            ]
+        with self._platform() as p:
+            kinds = {w.id: w.kind for w in p.workspaces.all()}
+            now_reach = p.activity.reach(start, end, kind=kind, marketing_only=marketing_only)
+            then_reach = p.activity.reach(before, start, kind=kind, marketing_only=marketing_only)
+            daily = p.activity.daily_active(start, end, kind=kind, marketing_only=marketing_only)
+            stats = p.activity.per_user(counted, since=start, until=end)
+
+        def kind_of(ms: list[Membership]) -> WorkspaceKind | None:
+            first = min(ms, key=lambda m: m.created_at, default=None)
+            return kinds.get(first.workspace_id) if first else None
+
+        people = [(u, ms) for u, ms in people if kind is None or kind_of(ms) is kind]
+
+        def signups(a: datetime, b: datetime) -> int:
+            return sum(1 for u, _ in people if a <= u.created_at < b)
+
+        def figure(reach: dict[str, dict[str, int]], event: str, unit: str) -> int:
+            return reach.get(event, {}).get(unit, 0)
+
+        def kpis(reach: dict[str, dict[str, int]], a: datetime, b: datetime) -> dict[str, int]:
+            return {
+                "active_people": figure(reach, "*", "people"),
+                "new_signups": signups(a, b),
+                "onboarding_finished": figure(reach, ONBOARDING_COMPLETED, "workspaces"),
+                "drafts_approved": figure(reach, DRAFT_APPROVED, "count"),
+                "mcp_calls": figure(reach, MCP_TOOL_CALLED, "count"),
+            }
+
+        joined = signups(start, end)
+        first_step = max(joined, figure(now_reach, INVITATION_ACCEPTED, "people"))
+        set_up = max(
+            figure(now_reach, CANDIDATE_SOURCE_ADDED, "workspaces"),
+            figure(now_reach, CAMPAIGN_CREATED, "workspaces"),
+        )
+        funnel = [
+            {"step": "signed_up", "count": first_step, "unit": "people"},
+            {"step": "profile_drafted", "count": figure(now_reach, PROFILE_DRAFTED, "workspaces"),
+             "unit": "workspaces"},
+            {"step": "source_or_campaign", "count": set_up, "unit": "workspaces"},
+            {"step": "onboarding_completed",
+             "count": figure(now_reach, ONBOARDING_COMPLETED, "workspaces"), "unit": "workspaces"},
+            {"step": "first_draft_approved",
+             "count": figure(now_reach, DRAFT_APPROVED, "workspaces"), "unit": "workspaces"},
+        ]  # fmt: skip
+        stages: dict[str, int] = {}
+        sources: dict[tuple[str, str, str], list[int]] = {}
+        for user, _ms in people:
+            seen = stats.get(user.id, {})
+            stage = lifecycle_stage(
+                onboarding_completed_at=seen.get("onboarding_completed_at"),
+                runs_started=seen.get(RUN_STARTED, 0),
+                drafts_approved=seen.get(DRAFT_APPROVED, 0),
+                proof_pages_published=seen.get(PROOF_PAGE_PUBLISHED, 0),
+                last_active_at=seen.get("last_active_at"),
+                remaining_credits_milli=None,
+                now=end,
+            )
+            stages[stage] = stages.get(stage, 0) + 1
+            if start <= user.created_at < end:
+                touch = user.attribution or {}
+                key = (
+                    touch.get("utm_source") or "direct",
+                    touch.get("utm_medium") or "",
+                    touch.get("utm_campaign") or "",
+                )
+                row = sources.setdefault(key, [0, 0])
+                row[0] += 1
+                row[1] += stage in ("activated", "power_user")
+        return {
+            "since": start,
+            "until": end,
+            "kpis": kpis(now_reach, start, end),
+            "previous": kpis(then_reach, before, start),
+            "daily": [{"day": d, "kind": k, "people": n} for d, k, n in sorted(daily, key=str)],
+            "funnel": funnel,
+            "lifecycle": [{"stage": s, "people": n} for s, n in sorted(stages.items())],
+            "sources": [
+                {"source": s, "medium": m, "campaign": c, "signups": n, "activated": a}
+                for (s, m, c), (n, a) in sorted(sources.items(), key=lambda i: -i[1][0])[:20]
+            ],
+        }
 
     # ------------------------------------------------------------------ building the rows
 

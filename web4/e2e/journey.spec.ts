@@ -1,4 +1,4 @@
-// [hydrogen] E2E specs for the record Journey section, stepper navigation, email waterfall, stage incidents, and job-seeker wording.
+// E2E specs for the record Journey section, stepper navigation, email waterfall, stage incidents, and job-seeker wording.
 /**
  * The Journey section on `/leads/$companyId`: headline, next step, credit tiles, 8 stages, origin,
  * `/leads/$companyId/journey` redirect, `RecordStepper` jump & open, email waterfall (`Found the
@@ -11,7 +11,7 @@ import { asJobSeeker, expect, leadOf, makeDrafts, signIn, test, track, unique, w
 const SELLER_STAGES = ["Intake", "Research", "Qualification", "People", "Email address", "Copy", "Review", "Draft and outreach"] as const;
 const SEEKER_STAGES = ["Added", "Research", "Fit check", "People", "Work address", "Note", "Your check", "Draft in your mailbox"] as const;
 
-// [hydrogen] Ignore any in-flight route.fetch() triggered by background query invalidations during teardown.
+// Ignore any in-flight route.fetch() triggered by background query invalidations during teardown.
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
@@ -39,7 +39,7 @@ async function openStage(page: Page, key: string) {
   return fold;
 }
 
-// [hydrogen] 1. Journey section on /leads/$companyId
+// 1. Journey section on /leads/$companyId
 test("Journey section shows headline, next step, 4 tiles, 8 numbered stages, and how it was added", async ({ page }) => {
   await track(page);
   const api: Session = await signIn(page);
@@ -73,7 +73,7 @@ test("Journey section shows headline, next step, 4 tiles, 8 numbered stages, and
   expect(await writes(page)).toEqual([]);
 });
 
-// [hydrogen] 2. /leads/$companyId/journey redirects to /leads/$companyId#journey
+// 2. /leads/$companyId/journey redirects to /leads/$companyId#journey
 test("/leads/$companyId/journey redirects to /leads/$companyId#journey", async ({ page }) => {
   await track(page);
   await signIn(page);
@@ -86,7 +86,7 @@ test("/leads/$companyId/journey redirects to /leads/$companyId#journey", async (
   await expect(journey.getByRole("heading", { level: 2, name: "Journey" })).toBeVisible();
 });
 
-// [hydrogen] 3. Clicking a step in RecordStepper opens & scrolls to that stage in Journey
+// 3. Clicking a step in RecordStepper opens & scrolls to that stage in Journey
 test("clicking a step in RecordStepper opens and scrolls to that stage in Journey", async ({ page }) => {
   await track(page);
   await signIn(page);
@@ -102,7 +102,7 @@ test("clicking a step in RecordStepper opens and scrolls to that stage in Journe
   await expect(researchFold.getByText("What happened", { exact: true })).toBeVisible();
 });
 
-// [hydrogen] 4. Email waterfall: ordered lookups, "Found the address" badge, and unmatched finder summary
+// 4. Email waterfall: ordered lookups, "Found the address" badge, and unmatched finder summary
 test("email waterfall renders lookups in order and marks the find lookup matching primary found_by", async ({ page }) => {
   await track(page);
   const api = await signIn(page);
@@ -180,7 +180,7 @@ test("email waterfall renders lookups in order and marks the find lookup matchin
   await expect(emailFold.getByText("3 tries, 2 credits in all.")).toBeVisible();
 });
 
-// [hydrogen] 4b. Unmatched finder summary when no find call matches found_by
+// 4b. Unmatched finder summary when no find call matches found_by
 test("email waterfall shows unmatched finder summary when no find lookup matches found_by", async ({ page }) => {
   await track(page);
   const api = await signIn(page);
@@ -232,7 +232,7 @@ test("email waterfall shows unmatched finder summary when no find lookup matches
   await expect(emailFold.getByText(`2 tries, 1 credit in all. ${who}'s address: found by site scrape.`)).toBeVisible();
 });
 
-// [hydrogen] 5. Hold/failure incidents inside opened stage and non-pending empty waterfall message
+// 5. Hold/failure incidents inside opened stage and non-pending empty waterfall message
 test("hold and failure incidents render inside opened stage and non-pending empty waterfall says No address lookups yet.", async ({ page }) => {
   await track(page);
   await signIn(page);
@@ -274,7 +274,7 @@ test("hold and failure incidents render inside opened stage and non-pending empt
   await expect(emailFold.getByText("No address lookups yet.", { exact: true })).toBeVisible();
 });
 
-// [hydrogen] 6. Job-seeker mode wording in Journey
+// 6. Job-seeker mode wording in Journey
 test("job-seeker mode shows company wording, job-seeker stage names, address heading, and Service and model calls", async ({ page }) => {
   await track(page);
   const api = await signIn(page);

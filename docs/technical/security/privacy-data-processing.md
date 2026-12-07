@@ -40,6 +40,8 @@ Column-level detail is in [schema](../data/schema.md). These are the places that
 | `candidate_sources`: `text`, `url`, `filename`, `facts` | What a job seeker gave about themselves (the file is not kept) | Removed by the person, or with the workspace |
 | `proof_pages`: `content` | The job seeker's public page for one company | Deleted with the lead or workspace; taken down when the recipient opts out or is erased |
 | `mailboxes`: `address` | The operator's mailbox | — |
+| `users`: `marketing_opt_in`, `attribution` | An account holder's own choice of marketing email (off by default) and first-touch UTM source, referrer and landing page, saved once | Deleted with the account |
+| `user_activity`: `user_id`, `event`, `properties` | What an account holder did in the product, for staff and marketing ([ADR 0052](../adr/0052-a-user-activity-log-separate-from-the-audit-log.md)). No addresses, names, message text, secrets, IP or user agent | `user_id` set to NULL when the account is deleted; no retention prune yet ([R-79](../tech-debt-and-risks.md#r-79--p2--privacy-user-activity-has-no-retention-prune--open)) |
 | **Outside the database** | Drafts and sent mail in the mailbox; vendors' own logs and caches; container logs (IPs, masked addresses); Supabase backups | See [data lifecycle](../data/data-lifecycle.md#outside-the-database) |
 
 **Data minimisation.** What is deliberately *not* collected:
