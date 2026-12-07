@@ -165,13 +165,15 @@ function Tile({ label, value }: { label: string; value: string }) {
 }
 
 function StageFold({ stage, number, open, onToggle, extra, calls, kind }: { stage: Stage; number: number; open: boolean; onToggle: (open: boolean) => void; extra: ReactNode; calls: Call[]; kind: ReturnType<typeof useKind> }) {
-  const look = LOOK[stage.state];
+  // [hydrogen] Fall back to pending styling if the server sends an unknown stage state.
+  const look = LOOK[stage.state] ?? LOOK.pending;
+  const mark = MARK[stage.state] ?? MARK.pending;
   const name = journeyStage(stage, kind);
   const when = stage.reached_at ? moment(stage.reached_at) : stage.state === "done" ? "Date not known" : null;
   return (
     <details id={stageAnchor(stage.key)} open={open} onToggle={(e) => onToggle((e.currentTarget as HTMLDetailsElement).open)} className="scroll-mt-24 rounded-lg border border-line bg-surface">
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:px-4 [&::-webkit-details-marker]:hidden">
-        <span aria-hidden className={`tnum flex size-8 shrink-0 items-center justify-center rounded-full border text-small font-semibold ${MARK[stage.state]}`}>
+        <span aria-hidden className={`tnum flex size-8 shrink-0 items-center justify-center rounded-full border text-small font-semibold ${mark}`}>
           {String(number).padStart(2, "0")}
         </span>
         <span className="min-w-0 flex-1">
@@ -275,8 +277,11 @@ function Waterfall({ stage, state, contacts }: { stage: Stage; state: { data?: S
   // For each person, the service that found their address, as the address itself records it.
   const finders = new Map<string, string>();
   for (const c of contacts) {
-    const found = c.emails.find((e) => e.is_primary && e.found_by) ?? c.emails.find((e) => e.found_by);
-    if (found?.found_by) finders.set(c.id, found.found_by);
+    // [hydrogen] Prefer the primary address's finder (don't fall back to a secondary address when primary has none).
+    const primary = c.emails.find((e) => e.is_primary);
+    const found = primary ?? c.emails.find((e) => e.found_by);
+    const finder = found?.found_by?.trim();
+    if (finder) finders.set(c.id, finder);
   }
   const winners = new Set<number>();
   for (const [contactId, finder] of finders) {
@@ -307,7 +312,8 @@ function Waterfall({ stage, state, contacts }: { stage: Stage; state: { data?: S
                 </div>
                 <div className="mt-0.5 text-small break-words text-ink-2">
                   {s.asked?.trim() || "What it asked: not recorded"}
-                  {who && <span className="text-muted"> · for {who.full_name ?? "a person with no name"}</span>}
+                  {/* [hydrogen] Treat whitespace-only full_name the same as missing */}
+                  {who && <span className="text-muted"> · for {who.full_name?.trim() || "a person with no name"}</span>}
                 </div>
                 <div className="text-label text-muted">{moment(s.at)}</div>
               </div>
@@ -321,7 +327,8 @@ function Waterfall({ stage, state, contacts }: { stage: Stage; state: { data?: S
       </ol>
       <p className="mt-2 text-small text-muted">
         {steps.length} {steps.length === 1 ? "try" : "tries"}, {credits(total)} in all.
-        {unmatched.map(([contactId, finder]) => ` ${person(contactId)?.full_name ?? "One person"}'s address: found by ${serviceName(finder)}.`).join("")}
+        {/* [hydrogen] Treat whitespace-only full_name the same as missing */}
+        {unmatched.map(([contactId, finder]) => ` ${person(contactId)?.full_name?.trim() || "One person"}'s address: found by ${serviceName(finder)}.`).join("")}
       </p>
     </div>
   );
