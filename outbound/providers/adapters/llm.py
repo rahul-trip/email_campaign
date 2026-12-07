@@ -44,6 +44,14 @@ PRESETS: dict[str, Preset] = {
 }
 
 
+def _with_version(preset: str, base_url: str) -> str:
+    """Anthropic's and OpenAI's endpoints live under ``/v1``: a bare host gets it, so
+    ``https://api.anthropic.com`` does not post to a path that does not exist."""
+    if preset in ("anthropic", "openai") and base_url and httpx.URL(base_url).path in ("", "/"):
+        return f"{base_url}/v1"
+    return base_url
+
+
 class OpenAiCompatibleLlm:
     def __init__(
         self,
@@ -63,13 +71,17 @@ class OpenAiCompatibleLlm:
             raise ProviderError(preset, f"unknown LLM provider; choose from {sorted(PRESETS)}")
         if not model:
             raise ProviderError(preset, "no model is set (LLM_MODEL)")
-        address = base_url or selected.base_url
+        address = _with_version(preset, base_url.strip().rstrip("/")) or selected.base_url
         if not address:
             raise ProviderError(preset, "this provider has no default address; set LLM_BASE_URL")
 
         headers = dict(selected.headers)
         if selected.needs_key:
-            headers["Authorization"] = f"Bearer {require_api_key(preset, api_key)}"
+            key = require_api_key(preset, api_key)
+            headers["Authorization"] = f"Bearer {key}"
+            if preset == "anthropic":  # its OpenAI-compatible layer also takes its own headers
+                headers["x-api-key"] = key
+                headers["anthropic-version"] = "2023-06-01"
 
         self.model = model
         self._json_mode = selected.json_mode

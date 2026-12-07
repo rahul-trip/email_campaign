@@ -670,13 +670,8 @@ class VendorService:
             if (writer or extractor) and not default:
                 raise InvalidInput("choose a default model before a writer or extraction model")
             chosen = current.models.get(default)
-            if (
-                chosen is not None
-                and PRESETS[chosen.provider].needs_key
-                and not p.vendor_keys.summaries().get(chosen.key_name)
-                and not self._fallback_key()
-            ):
-                raise InvalidInput(f"{chosen.label} has no API key: add one before choosing it")
+            if chosen is not None:
+                self._check_key(chosen, current, p.vendor_keys.summaries())
             for role, code in (("writer", writer), ("extraction", extractor)):
                 if code and default:
                     one, two = current.models[default], current.models[code]
@@ -706,6 +701,7 @@ class VendorService:
             if code not in current.models:
                 raise InvalidInput(f"there is no model {code!r}")
             keys = p.vendor_keys.current()
+            self._check_key(current.models[code], current, p.vendor_keys.summaries())
         trial = replace(current, default_model=code, writer_model="", extract_model="")
         update: dict[str, Any] = {**current.llm, **_model_update(trial, keys, {})}
         if "llm" in keys and "llm_api_key" not in update:
@@ -718,6 +714,25 @@ class VendorService:
             )  # fmt: skip
             p.commit()
         return result
+
+    def _check_key(
+        self, model: LlmModel, current: PlatformSettings, stored: dict[str, Any]
+    ) -> None:
+        """A model without its own key may only borrow a key meant for its provider: the shared
+        Language model key belongs to the environment's provider (sending it to another one is a
+        401), and the provider's own variable (ANTHROPIC_API_KEY, for example) also counts."""
+        if not PRESETS[model.provider].needs_key or stored.get(model.key_name):
+            return
+        own = _PROVIDER_KEY.get(model.provider)
+        if own and getattr(self._base, own).get_secret_value():
+            return
+        shared = str(current.llm.get("llm_provider") or self._base.llm_provider)
+        if model.provider == shared and self._fallback_key():
+            return
+        raise InvalidInput(
+            f"{model.label} has no API key of its own, and the shared key is for {shared}: "
+            "edit the model and add its key"
+        )
 
     def _fallback_key(self) -> bool:
         """Whether a model without its own key can use the Language model vendor's key."""
