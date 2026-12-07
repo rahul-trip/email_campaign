@@ -223,6 +223,35 @@ def is_test_file(path: str) -> bool:
     )
 
 
+# A change to one of these web4 files runs only the Playwright specs with these tags (and no
+# browser-pass crawl). A path not listed here, or shared code, runs the whole browser check. To map
+# a new page, tag its specs (``test("...", { tag: ["@area"] }, ...)``) and add a line here.
+_PAGES = r"^web4/src/pages/"
+BROWSER_TAGS: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = tuple(
+    (re.compile(p), tags)
+    for p, tags in (
+        (_PAGES + r"(Review\.tsx|review/)", ("@review",)),
+        (_PAGES + r"records/(Journey\.tsx|calls\.ts|Stepper\.tsx)$", ("@journey", "@records")),
+        (_PAGES + r"(Records|Record|Targets|Jobs)\.tsx$", ("@records",)),
+        (_PAGES + r"(records|jobs)/", ("@records",)),
+        (_PAGES + r"(NeedsYou\.tsx|needsyou/)", ("@holds", "@credits")),
+        (_PAGES + r"(Today\.tsx|today/)", ("@today",)),
+        (_PAGES + r"(Searches\.tsx|Search\.tsx|Brief\.tsx|finding/)", ("@engine", "@records")),
+        (_PAGES + r"(Onboarding\.tsx|onboarding/)", ("@onboarding",)),
+        (_PAGES + r"(ProofEditor\.tsx|proof/)", ("@proof",)),
+        (_PAGES + r"(Compliance\.tsx|compliance/)", ("@compliance",)),
+        (_PAGES + r"(public|getstarted)/", ("@public",)),
+        (_PAGES + r"settings/Plan\.tsx$", ("@credits",)),
+        (_PAGES + r"settings/(?!Plan\.tsx$)", ("@roles",)),
+        (r"^web4/src/admin/", ("@admin",)),
+        (r"^outbound/api/mcp/app\.html$", ("@mcp",)),
+    )
+)
+# A changed spec runs itself (helpers.ts is shared, so it runs everything).
+BROWSER_SPEC = re.compile(r"^web4/e2e/([A-Za-z0-9_.-]+)\.spec\.ts$")
+_TAG = re.compile(r"^@[a-z0-9-]+$")
+
+
 # --- selection --------------------------------------------------------------------------------
 
 
@@ -231,6 +260,7 @@ class Selection:
     full: bool = False
     reason: str = ""
     files: list[str] = field(default_factory=list)  # test files, or spec names for the browser
+    tags: list[str] = field(default_factory=list)  # browser only: Playwright tags (targeted run)
 
     @staticmethod
     def everything(reason: str) -> Selection:
@@ -348,10 +378,36 @@ def select_browser(changed: Sequence[str]) -> Selection:
     changed = _live(changed)
     if len(changed) > HUGE_DIFF:
         return Selection.everything(f"{len(changed)} files changed (over {HUGE_DIFF})")
-    for path in changed:
-        if not _matches(path, BROWSER_IGNORED):
+    relevant = [p for p in changed if not _matches(p, BROWSER_IGNORED)]
+    if not relevant:
+        return Selection(reason="nothing it can notice changed")
+    tags: set[str] = set()
+    specs: set[str] = set()
+    for path in relevant:
+        spec = BROWSER_SPEC.match(path)
+        if spec:
+            specs.add(path.removeprefix("web4/"))
+            continue
+        found = [t for pattern, ts in BROWSER_TAGS if pattern.search(path) for t in ts]
+        if not found:
             return Selection.everything(f"{path} can change what the browser check sees")
-    return Selection(reason="nothing it can notice changed")
+        tags.update(found)
+    return Selection(
+        full=True,
+        reason="only pages with tagged specs changed",
+        files=sorted(specs),
+        tags=sorted(tags),
+    )
+
+
+def browser_grep(browser: Selection) -> str:
+    """The ``--grep`` for a targeted browser run (empty: none), checked to safe characters."""
+    return "|".join(t for t in browser.tags if _TAG.match(t))
+
+
+def browser_pass(browser: Selection) -> bool:
+    """Whether the browser-pass crawl runs: on every full browser run, never on a targeted one."""
+    return browser.full and not (browser.tags or browser.files)
 
 
 # --- shards -----------------------------------------------------------------------------------
@@ -399,7 +455,7 @@ def make_plan(python: Selection, browser: Selection, py_weights: dict[str, float
 
 # --- lean pull requests (decision 76) ---------------------------------------------------------
 #
-# A pull request runs fewer, smaller jobs; the full matrix runs on a push to main, nightly, before a
+# A pull request or push to main runs fewer, smaller jobs; the full matrix runs nightly, before a
 # deploy and on a pull request labelled `full-tests`, so what a lean run skips is still caught
 # before anything ships.
 
@@ -452,7 +508,13 @@ def plan_json(plan: Plan) -> dict[str, object]:
             "shards": list(range(1, plan.py_shards + 1)),
             "shard_total": plan.py_shards,
         },
-        "browser": {"run": plan.browser.full, "reason": plan.browser.reason},
+        "browser": {
+            "run": plan.browser.full,
+            "reason": plan.browser.reason,
+            "grep": browser_grep(plan.browser),
+            "files": plan.browser.files,
+            "pass": browser_pass(plan.browser),
+        },
     }
 
 
@@ -471,6 +533,9 @@ def github_output(plan: Plan) -> str:
         "py_reason": plan.python.reason,
         "browser": str(plan.browser.full).lower(),
         "browser_reason": plan.browser.reason,
+        "browser_grep": browser_grep(plan.browser),
+        "browser_files": " ".join(f for f in plan.browser.files if _SAFE.match(f)),
+        "browser_pass": str(browser_pass(plan.browser)).lower(),
         "pg_targets": " ".join(t for t in plan.pg_targets if _SAFE.match(t)),
         "pg_shards": json.dumps(list(range(1, plan.pg_shards + 1))),
         "pg_total": str(plan.pg_shards),

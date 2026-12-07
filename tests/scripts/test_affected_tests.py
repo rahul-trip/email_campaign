@@ -411,3 +411,53 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_the_named_tests_exist() -> None:
     named = [*at.API_TESTS, *at.PROMPT_TESTS, *(t for ts in at.READERS.values() for t in ts)]
     assert [t for t in named if not (ROOT / t).exists()] == []
+
+
+# --- targeted browser runs --------------------------------------------------------------------
+
+
+def test_a_review_page_change_runs_only_review_specs_and_no_pass() -> None:
+    browser = select_browser(["web4/src/pages/review/Panel.tsx"])
+    assert browser.full and browser.tags == ["@review"]
+    assert at.browser_grep(browser) == "@review" and not at.browser_pass(browser)
+    out = at.github_output(at.make_plan(Selection(), browser, {}))
+    lines = dict(line.split("=", 1) for line in out.splitlines())
+    assert lines["browser_grep"] == "@review" and lines["browser_pass"] == "false"
+
+
+def test_a_spec_change_runs_that_spec_file() -> None:
+    browser = select_browser(["web4/e2e/journey.spec.ts"])
+    assert browser.files == ["e2e/journey.spec.ts"] and not browser.tags
+    assert not at.browser_pass(browser)
+    assert at.plan_json(at.make_plan(Selection(), browser, {}))["browser"] == {
+        "run": True,
+        "reason": browser.reason,
+        "grep": "",
+        "files": ["e2e/journey.spec.ts"],
+        "pass": False,
+    }
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        ["web4/src/app/Shell.tsx"],
+        ["web4/e2e/helpers.ts"],
+        ["web4/src/pages/review/Panel.tsx", "web4/src/ui/Button.tsx"],
+    ],
+)
+def test_shared_or_mixed_changes_run_the_whole_browser_check(changed: list[str]) -> None:
+    browser = select_browser(changed)
+    assert browser.full and not browser.tags and not browser.files
+    assert at.browser_pass(browser) and at.browser_grep(browser) == ""
+
+
+def test_a_full_run_ignores_the_tag_map() -> None:
+    plan = at.compute(["web4/src/pages/Review.tsx"], full=True)
+    assert plan.browser.full and at.browser_pass(plan.browser) and not plan.browser.tags
+
+
+def test_a_push_to_main_is_selected_against_the_previous_commit() -> None:
+    ci = (ROOT / ".github/workflows/ci.yml").read_text()
+    assert "github.event.before" in ci
+    assert "github.event_name != 'pull_request'" not in ci

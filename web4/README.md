@@ -49,6 +49,7 @@ sh web4/scripts/seed-e2e.sh && sleep 30
 cd web4 && WEB4_URL=http://127.0.0.1:8765 node scripts/browser-pass.mjs
 # stop that server, then: the specs start their own new one (playwright.config.ts)
 npm run test:e2e
+# one area only: npx playwright test --grep @review (tags: e2e/*.spec.ts, CI picks them from the diff)
 ```
 
 ## Design references
