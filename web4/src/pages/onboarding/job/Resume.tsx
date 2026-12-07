@@ -18,6 +18,8 @@ import { SaveError, StepFooter, StepTitle } from "../Frame";
 import { RowList } from "../Parts";
 import { MoreSources } from "../../settings/profile/Sources";
 import { fillFrom, type Seeker } from "./form";
+import { useDraft } from "../store";
+import { useCurrent } from "../../../app/session";
 import { parseAnswer, promptFor, type Profile } from "../../settings/profile/changes";
 
 type Kind = Schemas["CandidateSourceKind"];
@@ -70,7 +72,9 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
   const change = useChange();
   const save = useSaveProfile();
   const [tab, setTab] = useState<"upload" | "paste">("upload");
-  const [pasted, setPasted] = useState("");
+  const [pastedDraft, setPastedDraft] = useDraft<{ text: string }>(`ob.pasted.${useCurrent().workspace.id}`, { text: "" });
+  const pasted = pastedDraft.text;
+  const setPasted = (text: string) => setPastedDraft({ text });
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const resume = sources.data?.sources.find((s) => s.kind === "resume");

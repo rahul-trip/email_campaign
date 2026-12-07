@@ -8,7 +8,7 @@ import { isDone, itemsOf, useProfile } from "../api";
 import { AllSet, Welcome } from "../Bookends";
 import { OnboardingFrame, type StepDef } from "../Frame";
 import { PreviewStep } from "../Preview";
-import { DONE, hasLocalDraft, useDraft, useFinish, useRawStep, useStepParam } from "../store";
+import { DONE, hasLocalDraft, useDraft, useFinish, useRawStep, useReach, useStepParam } from "../store";
 import { seekerOf, type Seeker } from "./form";
 import { JobMailbox } from "./Mailbox";
 import { Proof } from "./Proof";
@@ -63,7 +63,7 @@ function Steps({ resume, initial }: { resume: number; initial: Seeker }) {
   const [rails, setRails] = useState<Record<number, React.ReactNode>>({});
   const rail = useCallback((node: React.ReactNode) => setRails((o) => ({ ...o, [step]: node })), [step]);
   const finish = useFinish();
-  const reach = Math.max(resume, step);
+  const reach = useReach(`ob.reach.job.${workspace.id}`, resume, step);
   return (
     <OnboardingFrame steps={STEPS} step={step} reach={reach} onGoto={go} rail={rails[step]}>
       {step === 1 && <Resume go={go} seeker={seeker} set={set} />}

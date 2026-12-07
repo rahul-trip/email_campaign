@@ -280,10 +280,10 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
         </Field>
         <Field label="Model name at the provider" hint="Exactly as the provider spells it.">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} className="font-mono" />}</Field>
         {takesBaseUrl && <Field label={preset?.needs_base_url ? "Base URL (required)" : "Base URL"} hint={preset?.needs_base_url ? "The OpenAI-compatible endpoint, ending before /chat/completions." : `Empty: ${preset?.default_base_url || "the provider's own address"}. Set it only for a proxy.`}>
-          {(p) => <Input {...p} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={preset?.default_base_url || ""} className="font-mono" />}
+          {(p) => <Input {...p} name="model-base-url" autoComplete="off" data-1p-ignore data-lpignore="true" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={preset?.default_base_url || ""} className="font-mono" />}
         </Field>}
         <Field label="API key" hint={preset?.needs_key === false ? "This provider needs no key." : model?.key ? "A key is saved and never shown. Leave empty to keep it, or type a new one to replace it." : "Stored encrypted and never shown again. Empty: the shared language model key, which works only for a model of the environment's provider."}>
-          {(p) => <Input {...p} type="password" autoComplete="off" value={key} disabled={removeKey} onChange={(e) => setKey(e.target.value)} className="font-mono" />}
+          {(p) => <Input {...p} name="model-api-key" type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" value={key} disabled={removeKey} onChange={(e) => setKey(e.target.value)} className="font-mono" />}
         </Field>
         {model?.key && (
           <label className="flex min-h-6 items-center gap-2 text-small">

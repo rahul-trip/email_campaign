@@ -36,8 +36,9 @@ export function Roles(props: Props) {
 
 function RolesForm({ go, rail, seeker, set: setSeeker, active }: Props & { active: ReturnType<typeof activeOf> }) {
   const { workspace } = useCurrent();
-  const [w, set] = useDraft<Want>(`ob.want.${workspace.id}`, { ...emptyWant(seeker.roles), ...(active?.target_titles.length ? { titles: active.target_titles } : {}) });
-  const [overlap, setOverlap] = useState(seeker.overlap);
+  const [w, set] = useDraft<Want>(`ob.want.${workspace.id}`, { ...emptyWant(seeker.roles.length ? seeker.roles : [seeker.title || ROLE_OPTIONS[0]]), ...(active?.target_titles.length ? { titles: active.target_titles } : {}) });
+  const overlap = seeker.overlap;
+  const setOverlap = (v: string) => setSeeker?.({ overlap: v });
   const save = useSaveSearch();
   const queryClient = useQueryClient();
   const prefs = useMutation({
