@@ -295,7 +295,7 @@ test("staff reveal a vendor key only when asked, and once", async ({ page }) => 
   await reveal.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("This view is recorded in the audit log.")).toBeVisible();
-  await expect(dialog.getByText("sk-stand-in-key-0001-abcd")).toBeVisible();
+  await expect(dialog.getByText("a stand-in, not a key")).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
   expect(revealed).toBe(1);

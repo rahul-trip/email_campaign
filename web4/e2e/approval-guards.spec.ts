@@ -167,7 +167,7 @@ for (const { name, open, panel } of [
     // The key does work once the page is in front again, so the check above meant something.
     await page.keyboard.press("Escape");
     await expect(panel(page)).toBeHidden();
-    await page.getByRole("heading", { level: 2, name: /Stand-in 1$/ }).click({ position: { x: 2, y: 2 } }); // focus back on the draft
+    await page.getByRole("heading", { level: 1, name: "To approve" }).click(); // focus back on the page (the draft heading is a link now)
     await page.keyboard.press("a");
     await expect.poll(() => approvals.length).toBe(1);
   });
