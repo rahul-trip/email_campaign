@@ -52,6 +52,11 @@ def _with_version(preset: str, base_url: str) -> str:
     return base_url
 
 
+def _refuses_temperature(error: ProviderError) -> bool:
+    """A 400 saying the model takes no temperature ("deprecated", "not supported")."""
+    return error.status_code == 400 and "temperature" in error.body.lower()
+
+
 class OpenAiCompatibleLlm:
     def __init__(
         self,
@@ -60,7 +65,7 @@ class OpenAiCompatibleLlm:
         api_key: str = "",
         *,
         base_url: str = "",
-        temperature: float = 0.7,
+        temperature: float | None = 0.7,
         max_tokens: int = 4_000,
         reasoning_effort: str = "",
         client: httpx.Client | None = None,
@@ -85,7 +90,11 @@ class OpenAiCompatibleLlm:
 
         self.model = model
         self._json_mode = selected.json_mode
+        # None: the model takes no temperature (Anthropic's newer models refuse one), so it is
+        # never sent, whatever a call asks for. Also set once the endpoint refuses it.
         self._temperature = temperature
+        self._no_temperature = temperature is None
+        self.drop_refused_temperature = True  # False: let the refusal through (save checks)
         self._max_tokens = max_tokens
         self._reasoning_effort = reasoning_effort.strip().lower()
         self._http = HttpClient(
@@ -111,14 +120,25 @@ class OpenAiCompatibleLlm:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            "temperature": self._temperature if temperature is None else temperature,
             "max_tokens": max_tokens or self._max_tokens,
         }
         if json_mode and self._json_mode:
             body["response_format"] = {"type": "json_object"}
         if self._reasoning_effort:
             body["reasoning"] = {"effort": self._reasoning_effort}
-        payload = self._http.post_object("/chat/completions", body)
+        if not self._no_temperature:
+            body["temperature"] = self._temperature if temperature is None else temperature
+        try:
+            payload = self._http.post_object("/chat/completions", body)
+        except ProviderError as error:
+            if not self.drop_refused_temperature or "temperature" not in body:
+                raise
+            if not _refuses_temperature(error):
+                raise
+            # The model does not take a temperature: ask once more without, and stop sending it.
+            self._no_temperature = True
+            del body["temperature"]
+            payload = self._http.post_object("/chat/completions", body)
         return self._parse(payload)
 
     def _parse(self, payload: Any) -> LlmResult:

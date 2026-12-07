@@ -21,6 +21,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import cast
 
+import httpx
 import uvicorn
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
@@ -112,6 +113,7 @@ def build() -> tuple[FastAPI, Worker]:
         email=outbox,
     )
     _serve_outbox(app, outbox)
+    app.state.vendors.llm_client = _stand_in_model_provider()
     with factory(workspace.id) as uow:  # a mailbox to look after in the browser (no real server)
         uow.mailboxes.create("sam@quantra-e2e.example", "quantra-e2e.example")
         uow.commit()
@@ -126,6 +128,22 @@ def build() -> tuple[FastAPI, Worker]:
         tick_every=None,
         notifier=notifier,
     )
+
+
+def _stand_in_model_provider() -> httpx.Client:
+    """The provider a model save is checked against: OK, except that a model whose name says
+    ``no-temperature`` refuses a temperature, as Anthropic's newer models do."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        if "no-temperature" in body.get("model", "") and "temperature" in body:
+            refusal = {"error": {"message": "`temperature` is deprecated for this model."}}
+            return httpx.Response(400, json=refusal)
+        reply = {"choices": [{"message": {"content": "OK"}, "finish_reason": "stop"}],
+                 "usage": {"prompt_tokens": 5, "completion_tokens": 1}}  # fmt: skip
+        return httpx.Response(200, json=reply)
+
+    return httpx.Client(transport=httpx.MockTransport(answer))
 
 
 def _serve_outbox(app: FastAPI, outbox: LogEmail) -> None:

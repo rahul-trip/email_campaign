@@ -90,7 +90,7 @@ class Settings(BaseSettings):
     llm_provider: str = "anthropic"
     llm_model: str = "claude-sonnet-5-5"
     llm_base_url: str = ""  # only for openai_compatible (Groq, Together, ...) or a proxy
-    llm_temperature: float = 0.7
+    llm_temperature: float | None = 0.7  # None sends no temperature
     llm_max_tokens: int = 4_000  # reasoning models need room to think before answering
     # Writer model for the first email; blank means LLM_MODEL (same provider, key and address).
     # Research can stay on a cheap model while the email is written by a stronger one.

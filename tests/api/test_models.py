@@ -31,6 +31,25 @@ DEEPSEEK = {
 }
 
 
+def provider(refuse: str = "") -> httpx.Client:
+    """A stand-in provider for the call that checks a save: it answers OK, or refuses any request
+    carrying ``refuse`` with a 400 saying so."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if refuse and refuse in request.content.decode():
+            return httpx.Response(400, json={"error": {"message": f"`{refuse}` is not valid"}})
+        reply = {"choices": [{"message": {"content": "OK"}, "finish_reason": "stop"}],
+                 "usage": {"prompt_tokens": 5, "completion_tokens": 1}}  # fmt: skip
+        return httpx.Response(200, json=reply)
+
+    return httpx.Client(transport=httpx.MockTransport(answer))
+
+
+@pytest.fixture(autouse=True)
+def stand_in_provider(app_and_services: tuple[FastAPI, Services]) -> None:
+    app_and_services[0].state.vendors.llm_client = provider()
+
+
 @pytest.fixture
 def staff(app_and_services: tuple[FastAPI, Services]) -> Api:
     app, _ = app_and_services
@@ -234,3 +253,49 @@ def test_an_anthropic_model_posts_to_v1_with_its_own_headers_even_from_a_bare_ho
     assert str(request.url) == "https://api.anthropic.com/v1/chat/completions"
     assert request.headers["x-api-key"] == KEY
     assert request.headers["anthropic-version"]
+
+
+def test_a_model_may_take_no_temperature(
+    staff: Api, app_and_services: tuple[FastAPI, Services]
+) -> None:
+    _, services = app_and_services
+    saved = staff.put("/api/admin/models/deepseek-v3", json={**DEEPSEEK, "temperature": None})
+    assert saved.status_code == 200 and saved.json()["models"][0]["temperature"] is None
+    staff.put(
+        "/api/admin/models/default",
+        json={"default_model": "deepseek-v3", "writer_model": "", "extract_model": ""},
+    )
+    live, _ = service(services).effective_settings()
+    assert live.llm_temperature is None
+
+
+def test_a_save_the_provider_refuses_names_the_field_to_change(
+    staff: Api, app_and_services: tuple[FastAPI, Services]
+) -> None:
+    app, _ = app_and_services
+    app.state.vendors.llm_client = provider("temperature")
+    refused = staff.put("/api/admin/models/claude", json=DEEPSEEK)
+    assert refused.status_code in (400, 422)
+    assert "leave Temperature empty" in refused.text
+    assert staff.put("/api/admin/models/claude", json={**DEEPSEEK, "temperature": None}).is_success
+
+
+def test_a_refusal_naming_no_field_of_ours_says_what_the_provider_said(
+    staff: Api, app_and_services: tuple[FastAPI, Services]
+) -> None:
+    app, _ = app_and_services
+    app.state.vendors.llm_client = provider("deepseek-ai/DeepSeek-V3")
+    refused = staff.put("/api/admin/models/x", json=DEEPSEEK)
+    assert "The provider refused these settings: `deepseek-ai/DeepSeek-V3` is not valid" in (
+        refused.text
+    )
+
+
+def test_a_key_or_connection_failure_does_not_block_a_save(
+    staff: Api, app_and_services: tuple[FastAPI, Services]
+) -> None:
+    app, _ = app_and_services
+    app.state.vendors.llm_client = httpx.Client(
+        transport=httpx.MockTransport(lambda _: httpx.Response(401))
+    )
+    assert staff.put("/api/admin/models/x", json=DEEPSEEK).is_success

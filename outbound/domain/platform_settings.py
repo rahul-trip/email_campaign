@@ -28,7 +28,7 @@ class LlmModel:
     provider: str  # one of LLM_PROVIDERS
     model: str  # the provider's own model name
     base_url: str = ""  # required for openai_compatible; else the provider's own address
-    temperature: float = 0.7
+    temperature: float | None = 0.7  # None: the model takes none, so none is sent
     max_tokens: int = 4_000
     reasoning_effort: str = ""  # one of REASONING_EFFORTS; "" sends none
     input_credits: float = 0.0  # AI credits per million input tokens

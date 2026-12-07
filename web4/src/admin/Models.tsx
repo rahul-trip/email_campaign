@@ -5,7 +5,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { client, ok, type Schemas } from "../api/client";
+import { ApiProblem, client, ok, type Schemas } from "../api/client";
 import { Button, PageHeader } from "../ui/core";
 import { Field, Input, Select } from "../ui/form";
 import { Notice } from "../ui/Notice";
@@ -135,7 +135,7 @@ function Body({ data }: { data: Listing }) {
                         {m.code === reader && <Pill tone="muted">Research</Pill>}
                       </div>
                       <div className="font-mono text-label text-muted">{m.model}</div>
-                      <div className="text-label text-muted">temperature {m.temperature} · max {m.max_tokens.toLocaleString()} tokens{m.reasoning_effort ? ` · reasoning ${m.reasoning_effort}` : ""}</div>
+                      <div className="text-label text-muted">{m.temperature == null ? "no temperature" : `temperature ${m.temperature}`} · max {m.max_tokens.toLocaleString()} tokens{m.reasoning_effort ? ` · reasoning ${m.reasoning_effort}` : ""}</div>
                       {tested[m.code] && (
                         <div role="status" className={`mt-1 text-label ${tested[m.code]!.ok ? "text-good" : "text-error"}`}>{tested[m.code]!.message}</div>
                       )}
@@ -211,12 +211,16 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
   const [key, setKey] = useState("");
   const [removeKey, setRemoveKey] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [temperature, setTemperature] = useState(String(from.temperature ?? 0.7));
+  const [temperature, setTemperature] = useState(from.temperature == null ? "" : String(from.temperature));
   const [maxTokens, setMaxTokens] = useState(String(from.max_tokens ?? 4000));
   const [effort, setEffort] = useState(from.reasoning_effort ?? "");
   const [input, setInput] = useState(String(from.input_credits ?? ""));
   const [output, setOutput] = useState(String(from.output_credits ?? ""));
   const preset = providers.find((p) => p.code === provider);
+  // Only the settings this provider type takes: reasoning effort goes only to OpenAI-style APIs,
+  // and Gemini's and Copilot's addresses are fixed.
+  const takesEffort = provider === "openai" || provider === "openai_compatible";
+  const takesBaseUrl = provider !== "gemini" && provider !== "github_copilot";
   const clash = !model && taken.includes(code.trim());
   const ready = code.trim() && label.trim() && name.trim() && !clash && (!preset?.needs_base_url || baseUrl.trim());
   const save = useMutation({
@@ -225,10 +229,10 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
         label: label.trim(),
         provider: provider as ModelIn["provider"],
         model: name.trim(),
-        base_url: baseUrl.trim(),
-        temperature: Number(temperature),
+        base_url: takesBaseUrl ? baseUrl.trim() : "",
+        temperature: temperature.trim() === "" ? null : Number(temperature),
         max_tokens: Math.round(Number(maxTokens)),
-        reasoning_effort: effort as ModelIn["reasoning_effort"],
+        reasoning_effort: (takesEffort ? effort : "") as ModelIn["reasoning_effort"],
         input_credits: Number(input || 0),
         output_credits: Number(output || 0),
         api_key: removeKey ? "" : key.trim() ? key.trim() : null,
@@ -237,6 +241,10 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
     },
     onSuccess: onDone,
   });
+  // A refusal that names one of the fields is shown next to it (the server names it by label).
+  const refused = save.error instanceof ApiProblem ? save.error.message : "";
+  const fieldError = (label: string) => (refused.includes(label) ? refused : null);
+  const named = ["Temperature", "Max tokens", "Reasoning effort"].some((l) => refused.includes(l));
   return (
     <>
       <Dialog
@@ -271,9 +279,9 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
           )}
         </Field>
         <Field label="Model name at the provider" hint="Exactly as the provider spells it.">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} className="font-mono" />}</Field>
-        <Field label={preset?.needs_base_url ? "Base URL (required)" : "Base URL"} hint={preset?.needs_base_url ? "The OpenAI-compatible endpoint, ending before /chat/completions." : `Empty: ${preset?.default_base_url || "the provider's own address"}. Set it only for a proxy.`}>
+        {takesBaseUrl && <Field label={preset?.needs_base_url ? "Base URL (required)" : "Base URL"} hint={preset?.needs_base_url ? "The OpenAI-compatible endpoint, ending before /chat/completions." : `Empty: ${preset?.default_base_url || "the provider's own address"}. Set it only for a proxy.`}>
           {(p) => <Input {...p} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={preset?.default_base_url || ""} className="font-mono" />}
-        </Field>
+        </Field>}
         <Field label="API key" hint={preset?.needs_key === false ? "This provider needs no key." : model?.key ? "A key is saved and never shown. Leave empty to keep it, or type a new one to replace it." : "Stored encrypted and never shown again. Empty: the shared language model key, which works only for a model of the environment's provider."}>
           {(p) => <Input {...p} type="password" autoComplete="off" value={key} disabled={removeKey} onChange={(e) => setKey(e.target.value)} className="font-mono" />}
         </Field>
@@ -284,9 +292,9 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
           </label>
         )}
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Temperature" hint="0 to 2">{(p) => <Input {...p} type="number" min={0} max={2} step="0.1" value={temperature} onChange={(e) => setTemperature(e.target.value)} />}</Field>
-          <Field label="Max tokens" hint="Reasoning models need room">{(p) => <Input {...p} type="number" min={16} max={200000} step="500" value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} />}</Field>
-          <Field label="Reasoning effort" hint="Only for models that think">
+          <Field label="Temperature" error={fieldError("Temperature")} hint="0 to 2; leave empty if the model does not take one">{(p) => <Input {...p} type="number" min={0} max={2} step="0.1" value={temperature} onChange={(e) => setTemperature(e.target.value)} />}</Field>
+          <Field label="Max tokens" error={fieldError("Max tokens")} hint="Reasoning models need room">{(p) => <Input {...p} type="number" min={16} max={200000} step="500" value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} />}</Field>
+          {takesEffort && <Field label="Reasoning effort" error={fieldError("Reasoning effort")} hint="Only for models that think">
             {(p) => (
               <Select {...p} value={effort} onChange={(e) => setEffort(e.target.value)}>
                 <option value="">None</option>
@@ -295,14 +303,14 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
                 <option value="high">High</option>
               </Select>
             )}
-          </Field>
+          </Field>}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Credits per million input tokens" hint="What it reads">{(p) => <Input {...p} type="number" min={0} step="1" value={input} onChange={(e) => setInput(e.target.value)} />}</Field>
           <Field label="Credits per million output tokens" hint="What it writes">{(p) => <Input {...p} type="number" min={0} step="1" value={output} onChange={(e) => setOutput(e.target.value)} />}</Field>
         </div>
         <p className="text-small text-muted">Kept for reference: customers pay per record, so model calls use no AI credits.</p>
-        <Problem error={save.error} />
+        {!named && <Problem error={save.error} />}
       </Dialog>
       <ConfirmDialog open={asking} title="Remove this model's own key?" confirmLabel="Remove the key" danger busy={save.isPending} onCancel={() => setAsking(false)} onConfirm={() => save.mutate()}>
         The model falls back to the shared language model key. The saved key is deleted.
