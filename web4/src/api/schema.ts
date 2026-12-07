@@ -7269,7 +7269,7 @@ export interface components {
             /** Pages */
             pages: string[];
             /** Reason */
-            reason: ("no_model" | "no_search" | "bad_website" | "site_unreadable" | "model_failed" | "daily_limit") | null;
+            reason: ("no_model" | "no_search" | "bad_website" | "site_unreadable" | "model_failed" | "daily_limit" | "nothing_readable" | "model_unavailable") | null;
         };
         /** PromoteIn */
         PromoteIn: {

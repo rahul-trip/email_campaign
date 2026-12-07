@@ -105,3 +105,12 @@ def test_the_prompt_asks_for_one_achievement_and_one_proof_per_line() -> None:
     ):
         assert phrase in text, phrase
     assert "One achievement per line" not in setup_prompts.PROFILE_SYSTEM_PROMPT
+
+
+def test_a_model_failure_says_the_sources_were_read(
+    factory: UnitOfWorkFactory, seeker: str
+) -> None:
+    add_full_sources(factory, seeker)
+    llm = SeekerLlm(replies={"seeker_profile": "no json here"})
+    found = drafts(factory, seeker, llm=llm).seeker_profile()
+    assert (found.drafted, found.reason) == (False, "model_unavailable")
