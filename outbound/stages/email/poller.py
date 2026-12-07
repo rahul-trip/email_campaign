@@ -90,7 +90,7 @@ class CatchAllPoller:
 
         with self._uow(self._workspace_id) as uow:
             company = uow.companies.get(company_id)
-            if company.status is not CompanyStatus.HELD:
+            if company.status is not CompanyStatus.HELD or company.archived_at is not None:
                 return False
             settled = False
             for email, result in answers:

@@ -284,7 +284,7 @@ class AdminQueries:
         """Leads parked for a credit, per workspace."""
         stmt = (
             select(CompanyRow.workspace_id, func.count())
-            .where(CompanyRow.credit_wait_step.is_not(None))
+            .where(CompanyRow.credit_wait_step.is_not(None), CompanyRow.archived_at.is_(None))
             .group_by(CompanyRow.workspace_id)
         )
         return {ws: int(n) for ws, n in self._session.execute(stmt)}

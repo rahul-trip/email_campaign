@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Outbound Dual-Mode — Components &amp; States</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-fixed": "#89f5e7",
+            "on-tertiary-fixed-variant": "#683d00",
+            "surface-container-low": "#f6f3ed",
+            "on-tertiary": "#ffffff",
+            "surface-bright": "#fcf9f3",
+            "tertiary-fixed": "#ffdcbc",
+            "inverse-primary": "#ecb1ff",
+            "tertiary-fixed-dim": "#ffb86a",
+            "on-primary-fixed-variant": "#633276",
+            "on-primary-fixed": "#320046",
+            "secondary-container": "#86f2e4",
+            "outline-variant": "#d0c3cf",
+            "outline": "#7e747f",
+            "surface-container-highest": "#e5e2dc",
+            "on-tertiary-fixed": "#2c1700",
+            "inverse-on-surface": "#f3f0ea",
+            "on-secondary-container": "#006f66",
+            "primary-fixed": "#f9d8ff",
+            "on-error-container": "#93000a",
+            "surface-tint": "#7d4a8f",
+            "secondary": "#006a61",
+            "error-container": "#ffdad6",
+            "primary-container": "#4e1e61",
+            "tertiary-container": "#4e2c00",
+            "surface-variant": "#e5e2dc",
+            "on-surface-variant": "#4d444e",
+            "on-secondary-fixed": "#00201d",
+            "on-primary-container": "#c088d2",
+            "surface-container": "#f0eee8",
+            "background": "#fcf9f3",
+            "on-surface": "#1c1c18",
+            "secondary-fixed-dim": "#6bd8cb",
+            "surface-dim": "#dcdad4",
+            "on-secondary": "#ffffff",
+            "error": "#ba1a1a",
+            "on-primary": "#ffffff",
+            "primary-fixed-dim": "#ecb1ff",
+            "inverse-surface": "#31312d",
+            "on-tertiary-container": "#d58d36",
+            "surface": "#fcf9f3",
+            "surface-container-lowest": "#ffffff",
+            "on-background": "#1c1c18",
+            "tertiary": "#301a00",
+            "on-error": "#ffffff",
+            "on-secondary-fixed-variant": "#005049",
+            "primary": "#36034a",
+            "surface-container-high": "#ebe8e2"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-md": "1rem",
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "gutter": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Inter"],
+            "label-md": ["Inter"],
+            "body-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "label-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "label-sm": ["Inter"]
+          },
+          "fontSize": {
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+      user-select: none;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-slow {
+      animation: spin 1s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface font-body-md text-body-md antialiased min-h-screen">
+<!-- 3px App-Bar Top Strip (Mode Accent) -->
+<div class="w-full h-1 bg-primary-container"></div>
+<!-- TopNavBar (Shared Component) -->
+<header class="w-full bg-surface-container-low dark:bg-inverse-surface sticky top-0 z-40">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-space-lg h-16">
+<div class="flex items-center gap-8">
+<span class="text-headline-sm font-headline-sm text-on-surface dark:text-inverse-on-surface font-bold tracking-tight">Outbound Dual-Mode</span>
+<nav aria-label="Primary" class="hidden md:flex items-center gap-6">
+<a class="text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg pb-1 hover:text-on-surface dark:hover:text-inverse-on-surface hover:bg-surface-container dark:hover:bg-surface-variant px-2 py-1 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" href="#tokens">Tokens</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg pb-1 hover:text-on-surface dark:hover:text-inverse-on-surface hover:bg-surface-container dark:hover:bg-surface-variant px-2 py-1 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" href="#primitives">Primitives</a>
+<a class="text-on-surface-variant dark:text-surface-variant font-label-lg text-label-lg pb-1 hover:text-on-surface dark:hover:text-inverse-on-surface hover:bg-surface-container dark:hover:bg-surface-variant px-2 py-1 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" href="#patterns">Patterns</a>
+<a class="text-primary dark:text-inverse-primary border-b-2 border-primary dark:border-inverse-primary pb-1 font-label-lg text-label-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" href="#states">States</a>
+</nav>
+</div>
+<div class="flex items-center gap-3">
+<span class="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md tabular-nums">v2.4</span>
+<button class="px-4 py-1.5 rounded-lg bg-primary text-on-primary font-label-lg text-label-lg hover:bg-primary-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" type="button">Export Tokens</button>
+</div>
+</div>
+</header>
+<!-- Main 1440px Reference Board -->
+<main class="max-w-[1360px] mx-auto px-6 py-8 space-y-6">
+<!-- Board Header -->
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2">
+<div>
+<p class="font-label-md text-label-md text-on-surface-variant mb-1">Design System Reference Sheet · Desktop 1440px · Light Theme</p>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Outbound Dual-Mode — Components &amp; States</h1>
+</div>
+<div class="flex items-center gap-2 text-body-sm font-body-sm text-on-surface-variant">
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span>8px Grid</span>
+</span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant tabular-nums">
+<span>Min target 24×24px</span>
+</span>
+</div>
+</div>
+<!-- 12-Column Grid -->
+<div class="grid grid-cols-12 gap-6">
+<!-- 1. Semantic tokens -->
+<section class="col-span-12 lg:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-xl p-6" id="tokens">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-label-md text-label-md text-on-surface-variant">1. Semantic tokens</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Role &amp; hex</span>
+</div>
+<div class="space-y-3">
+<div class="flex items-center justify-between py-1.5 border-b border-surface-container">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-low border border-outline-variant"></div>
+<span class="font-body-md text-body-md text-on-surface">--surface-page</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">#F7F4EE</span>
+</div>
+<div class="flex items-center justify-between py-1.5 border-b border-surface-container">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest border border-outline-variant"></div>
+<span class="font-body-md text-body-md text-on-surface">--surface-card</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">#FBF9F4</span>
+</div>
+<div class="flex items-center justify-between py-1.5 border-b border-surface-container">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-on-surface-variant"></div>
+<span class="font-body-md text-body-md text-on-surface">--text-secondary</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">#3A362F</span>
+</div>
+<div class="flex items-center justify-between py-1.5 border-b border-surface-container">
+<div class="flex items-center gap-3">
+<div class="flex items-center gap-1.5">
+<div class="w-8 h-8 rounded-lg bg-secondary" title="Job Search teal"></div>
+<div class="w-8 h-8 rounded-lg bg-primary-container" title="Customer Search aubergine"></div>
+</div>
+<span class="font-body-md text-body-md text-on-surface">--accent-mode</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">Job #0D9488 · Cust #4E1E61</span>
+</div>
+<div class="flex items-center justify-between py-1.5 border-b border-surface-container">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-secondary"></div>
+<span class="font-body-md text-body-md text-on-surface">--status-positive</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">#047857</span>
+</div>
+<div class="flex items-center justify-between py-1.5 border-b border-surface-container">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-tertiary-fixed-dim"></div>
+<span class="font-body-md text-body-md text-on-surface">--status-warning</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">#A16207</span>
+</div>
+<div class="flex items-center justify-between py-1.5 border-b border-surface-container">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-error"></div>
+<span class="font-body-md text-body-md text-on-surface">--status-danger</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">#BE123C</span>
+</div>
+<div class="flex items-center justify-between py-1.5 border-b border-surface-container">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-outline"></div>
+<span class="font-body-md text-body-md text-on-surface">--status-unknown</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">#57534E</span>
+</div>
+<div class="flex items-center justify-between py-1.5">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest ring-2 ring-primary ring-offset-2"></div>
+<span class="font-body-md text-body-md text-on-surface">--focus-ring</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">#4E1E61 (2px + 2px offset)</span>
+</div>
+</div>
+</section>
+<!-- 2. Type scale -->
+<section class="col-span-12 lg:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-label-md text-label-md text-on-surface-variant">2. Type scale</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Inter · tabular-nums</span>
+</div>
+<div class="space-y-5">
+<div class="flex items-baseline justify-between gap-4 pb-3 border-b border-surface-container">
+<div>
+<p class="font-label-md text-label-md text-on-surface-variant">Page title</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">28px / 600</p>
+</div>
+<span class="font-headline-lg text-headline-lg text-on-surface tabular-nums">Fit Score 82</span>
+</div>
+<div class="flex items-baseline justify-between gap-4 pb-3 border-b border-surface-container">
+<div>
+<p class="font-label-md text-label-md text-on-surface-variant">Card title</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">17px / 600</p>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface tabular-nums">Fit Score 82</span>
+</div>
+<div class="flex items-baseline justify-between gap-4 pb-3 border-b border-surface-container">
+<div>
+<p class="font-label-md text-label-md text-on-surface-variant">Body</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">15px / 400</p>
+</div>
+<span class="font-body-md text-body-md text-on-surface tabular-nums">Fit Score 82</span>
+</div>
+<div class="flex items-baseline justify-between gap-4 pb-3 border-b border-surface-container">
+<div>
+<p class="font-label-md text-label-md text-on-surface-variant">Metadata</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">13px / 400</p>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">Fit Score 82</span>
+</div>
+<div class="flex items-baseline justify-between gap-4">
+<div>
+<p class="font-label-md text-label-md text-on-surface-variant">Micro-label</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">12px / 600</p>
+</div>
+<span class="font-label-md text-label-md text-on-surface tabular-nums">Fit Score 82</span>
+</div>
+</div>
+</section>
+<!-- 3. Buttons -->
+<section class="col-span-12 bg-surface-container-lowest border border-outline-variant rounded-xl p-6" id="primitives">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-label-md text-label-md text-on-surface-variant">3. Buttons</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">8 states · 8px radius · min 24×24px</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant font-label-md text-label-md text-on-surface-variant">
+<th class="py-2 pr-4">Variant</th>
+<th class="py-2 px-2">Default</th>
+<th class="py-2 px-2">Hover</th>
+<th class="py-2 px-2">Focus</th>
+<th class="py-2 px-2">Active</th>
+<th class="py-2 px-2">Loading</th>
+<th class="py-2 px-2">Disabled</th>
+<th class="py-2 px-2">Empty</th>
+<th class="py-2 pl-2">Error</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container font-label-lg text-label-lg">
+<!-- Primary -->
+<tr>
+<td class="py-3 pr-4 font-body-sm text-body-sm text-on-surface-variant">Primary</td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg bg-primary text-on-primary" type="button">Save draft</button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg bg-primary-container text-on-primary" type="button">Save draft</button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg bg-primary text-on-primary ring-2 ring-primary ring-offset-2" type="button">Save draft</button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg bg-on-primary-fixed text-on-primary" type="button">Save draft</button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg bg-primary text-on-primary inline-flex items-center justify-center gap-2 min-w-[104px]" type="button"><span class="material-symbols-outlined text-base animate-spin-slow">progress_activity</span></button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg bg-surface-container-highest text-outline cursor-not-allowed" disabled="" type="button">Save draft</button></td>
+<td class="py-3 px-2"><span class="px-3.5 py-2 rounded-lg bg-surface-container text-outline inline-block">n/a</span></td>
+<td class="py-3 pl-2"><button class="px-3.5 py-2 rounded-lg bg-primary text-on-primary ring-2 ring-error ring-offset-2" type="button">Retry</button></td>
+</tr>
+<!-- Secondary -->
+<tr>
+<td class="py-3 pr-4 font-body-sm text-body-sm text-on-surface-variant">Secondary</td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface" type="button">Preview</button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg border border-outline bg-surface-container text-on-surface" type="button">Preview</button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface ring-2 ring-primary ring-offset-2" type="button">Preview</button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg border border-outline bg-surface-container-high text-on-surface" type="button">Preview</button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface inline-flex items-center justify-center min-w-[84px]" type="button"><span class="material-symbols-outlined text-base animate-spin-slow">progress_activity</span></button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg border border-surface-container-highest text-outline cursor-not-allowed" disabled="" type="button">Preview</button></td>
+<td class="py-3 px-2"><span class="px-3.5 py-2 rounded-lg bg-surface-container text-outline inline-block">n/a</span></td>
+<td class="py-3 pl-2"><button class="px-3.5 py-2 rounded-lg border border-error text-error bg-error-container/30" type="button">Retry</button></td>
+</tr>
+<!-- Tertiary -->
+<tr>
+<td class="py-3 pr-4 font-body-sm text-body-sm text-on-surface-variant">Tertiary</td>
+<td class="py-3 px-2"><button class="px-3 py-2 rounded-lg text-primary" type="button">Skip</button></td>
+<td class="py-3 px-2"><button class="px-3 py-2 rounded-lg text-primary bg-surface-container" type="button">Skip</button></td>
+<td class="py-3 px-2"><button class="px-3 py-2 rounded-lg text-primary ring-2 ring-primary ring-offset-2" type="button">Skip</button></td>
+<td class="py-3 px-2"><button class="px-3 py-2 rounded-lg text-primary bg-surface-container-high" type="button">Skip</button></td>
+<td class="py-3 px-2"><button class="px-3 py-2 rounded-lg text-primary inline-flex items-center justify-center min-w-[56px]" type="button"><span class="material-symbols-outlined text-base animate-spin-slow">progress_activity</span></button></td>
+<td class="py-3 px-2"><button class="px-3 py-2 rounded-lg text-outline cursor-not-allowed" disabled="" type="button">Skip</button></td>
+<td class="py-3 px-2"><span class="px-3 py-2 rounded-lg bg-surface-container text-outline inline-block">n/a</span></td>
+<td class="py-3 pl-2"><button class="px-3 py-2 rounded-lg text-error underline" type="button">Retry</button></td>
+</tr>
+<!-- Destructive -->
+<tr>
+<td class="py-3 pr-4 font-body-sm text-body-sm text-on-surface-variant">Destructive</td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg bg-error text-on-error" type="button">Delete</button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg bg-on-error-container text-on-error" type="button">Delete</button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg bg-error text-on-error ring-2 ring-primary ring-offset-2" type="button">Delete</button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg bg-on-error-container text-on-error" type="button">Delete</button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg bg-error text-on-error inline-flex items-center justify-center min-w-[76px]" type="button"><span class="material-symbols-outlined text-base animate-spin-slow">progress_activity</span></button></td>
+<td class="py-3 px-2"><button class="px-3.5 py-2 rounded-lg bg-surface-container-highest text-outline cursor-not-allowed" disabled="" type="button">Delete</button></td>
+<td class="py-3 px-2"><span class="px-3.5 py-2 rounded-lg bg-surface-container text-outline inline-block">n/a</span></td>
+<td class="py-3 pl-2"><button class="px-3.5 py-2 rounded-lg bg-error text-on-error ring-2 ring-error ring-offset-2" type="button">Retry</button></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- 4. Inputs -->
+<section class="col-span-12 lg:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-label-md text-label-md text-on-surface-variant">4. Inputs</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">8px radius · inline-editable chip</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1">Default</label>
+<input class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body-md text-body-md text-on-surface placeholder:text-outline" placeholder="northwind.dev" type="text"/>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1">Hover</label>
+<input class="w-full rounded-lg border border-outline bg-surface-container-lowest px-3 py-2 font-body-md text-body-md text-on-surface placeholder:text-outline" placeholder="northwind.dev" type="text"/>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1">Focus (2px + 2px offset)</label>
+<input class="w-full rounded-lg border border-primary bg-surface-container-lowest px-3 py-2 font-body-md text-body-md text-on-surface ring-2 ring-primary ring-offset-2" type="text" value="northwind.dev"/>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1">Filled</label>
+<input class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body-md text-body-md text-on-surface" type="text" value="larkspur.io"/>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1">Disabled</label>
+<input class="w-full rounded-lg border border-surface-container-highest bg-surface-container text-outline px-3 py-2 font-body-md text-body-md cursor-not-allowed" disabled="" type="text" value="locked-domain.com"/>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1">Loading skeleton</label>
+<div class="w-full h-[42px] rounded-lg bg-surface-container-high animate-pulse"></div>
+</div>
+<div class="sm:col-span-2">
+<label class="block font-label-md text-label-md text-error mb-1">Error</label>
+<input class="w-full rounded-lg border border-error bg-surface-container-lowest px-3 py-2 font-body-md text-body-md text-on-surface" type="text" value="not a url"/>
+<p class="mt-1 font-body-sm text-body-sm text-error">Enter a company website, like northwind.dev</p>
+</div>
+<div class="sm:col-span-2 pt-2 border-t border-surface-container">
+<span class="block font-label-md text-label-md text-on-surface-variant mb-2">Inline-editable chip (low confidence)</span>
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant border border-tertiary-fixed-dim">
+<span class="material-symbols-outlined text-base">warning</span>
+<span class="font-label-md text-label-md">Needs check</span>
+<span class="font-body-sm text-body-sm text-on-surface">Series B · $160k</span>
+<button aria-label="Edit" class="ml-1 text-on-tertiary-fixed-variant hover:text-on-tertiary-fixed focus:outline-none focus:ring-2 focus:ring-primary rounded" type="button">
+<span class="material-symbols-outlined text-base">edit</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<!-- 5. Filter pills & 6. Badges -->
+<div class="col-span-12 lg:col-span-6 space-y-6">
+<!-- 5. Filter pills -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-label-md text-label-md text-on-surface-variant">5. Filter pills</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Live counts · tabular-nums</span>
+</div>
+<div class="flex flex-wrap items-center gap-2.5">
+<button class="px-3.5 py-1.5 rounded-full bg-primary-fixed text-on-primary-fixed border border-primary font-label-lg text-label-lg tabular-nums" type="button">Remote · 42</button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container font-label-lg text-label-lg tabular-nums" type="button">Series A–B · 18</button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container font-label-lg text-label-lg tabular-nums" type="button">EU timezone · 9</button>
+<div class="relative group inline-block">
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container text-outline border border-surface-container-highest font-label-lg text-label-lg tabular-nums cursor-not-allowed" disabled="" type="button">Onsite · 0</button>
+<div class="hidden group-hover:block absolute left-0 top-full mt-1.5 z-10 w-max px-2.5 py-1 rounded-lg bg-inverse-surface text-inverse-on-surface font-body-sm text-body-sm shadow-sm">
+                Impossible combo with Remote
+              </div>
+</div>
+</div>
+</section>
+<!-- 6. Badges -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-label-md text-label-md text-on-surface-variant">6. Badges</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Colour + icon + word</span>
+</div>
+<div class="space-y-3">
+<div class="flex flex-wrap items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">work</span>
+<span>Job Search</span>
+</span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">apartment</span>
+<span>Customer Search</span>
+</span>
+</div>
+<div class="flex flex-wrap items-center gap-2 pt-2 border-t border-surface-container">
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">check</span>
+<span>Pass</span>
+</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-error-container text-on-error-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">close</span>
+<span>Fail</span>
+</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">help</span>
+<span>Unknown</span>
+</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">warning</span>
+<span>Needs check</span>
+</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">verified_user</span>
+<span>Verified email</span>
+</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-error-container text-on-error-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">block</span>
+<span>Suppressed</span>
+</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">check_circle</span>
+<span>Not suppressed</span>
+</span>
+</div>
+</div>
+</section>
+</div>
+<!-- 7. Polymorphic list card -->
+<section class="col-span-12 bg-surface-container-lowest border border-outline-variant rounded-xl p-6" id="patterns">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-label-md text-label-md text-on-surface-variant">7. Polymorphic list card</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Job Search · Customer Search · Skeleton · Error</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<!-- Job Search Card -->
+<div class="p-4 rounded-xl bg-surface-container-lowest border border-outline-variant flex flex-col justify-between gap-3">
+<div class="flex items-start justify-between gap-3">
+<div>
+<div class="flex items-center gap-2 mb-1">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-sm">work</span>
+<span>Job Search</span>
+</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Northwind Robotics · Senior Backend Engineer</h3>
+</div>
+<span class="px-2.5 py-1 rounded-lg bg-secondary-container text-on-secondary-container font-label-lg text-label-lg tabular-nums shrink-0">Fit Score 84</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Role focus: Platform/Go · Remote, 4h overlap · Series B, $160–190k · Hiring signal: posted 3d ago</p>
+</div>
+<!-- Customer Search Card -->
+<div class="p-4 rounded-xl bg-surface-container-lowest border border-outline-variant flex flex-col justify-between gap-3">
+<div class="flex items-start justify-between gap-3">
+<div>
+<div class="flex items-center gap-2 mb-1">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-md text-label-md">
+<span class="material-symbols-outlined text-sm">apartment</span>
+<span>Customer Search</span>
+</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Larkspur Logistics</h3>
+</div>
+<span class="px-2.5 py-1 rounded-lg bg-primary-fixed text-on-primary-fixed font-label-lg text-label-lg tabular-nums shrink-0">ICP fit 78</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">120–250 staff, Series B · Buying signal: hiring 3 RevOps roles · Email: Verified · ICP fit 78</p>
+</div>
+<!-- Skeleton Loading Card -->
+<div class="p-4 rounded-xl bg-surface-container-lowest border border-outline-variant space-y-3 animate-pulse">
+<div class="flex items-center justify-between">
+<div class="h-5 w-24 rounded-full bg-surface-container-high"></div>
+<div class="h-7 w-20 rounded-lg bg-surface-container-high"></div>
+</div>
+<div class="h-5 w-3/4 rounded bg-surface-container-high"></div>
+<div class="h-4 w-full rounded bg-surface-container"></div>
+</div>
+<!-- Error Card -->
+<div class="p-4 rounded-xl bg-error-container/30 border border-error flex items-center justify-between gap-4">
+<div class="flex items-start gap-3">
+<span class="material-symbols-outlined text-error mt-0.5">error</span>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Could not load enrichment</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Provider timed out after 10s.</p>
+</div>
+</div>
+<button class="px-3.5 py-2 rounded-lg border border-error text-error bg-surface-container-lowest font-label-lg text-label-lg hover:bg-error-container/20 shrink-0" type="button">Try again</button>
+</div>
+</div>
+</section>
+<!-- 8. Toasts -->
+<section class="col-span-12 lg:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-xl p-6" id="states">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-label-md text-label-md text-on-surface-variant">8. Toasts</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Success · Undo · Error</span>
+</div>
+<div class="space-y-3">
+<!-- Success -->
+<div class="flex items-center justify-between px-4 py-3 rounded-xl bg-secondary-container text-on-secondary-container border border-secondary/20">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-base">check_circle</span>
+<span class="font-label-lg text-label-lg">Draft saved</span>
+</div>
+<button aria-label="Close" class="text-on-secondary-container hover:opacity-75" type="button">
+<span class="material-symbols-outlined text-base">close</span>
+</button>
+</div>
+<!-- Undo Toast with countdown -->
+<div class="rounded-xl bg-inverse-surface text-inverse-on-surface overflow-hidden">
+<div class="flex items-center justify-between px-4 py-3">
+<span class="font-body-md text-body-md tabular-nums">Dismissed Larkspur Logistics — Undo (8s)</span>
+<button class="font-label-lg text-label-lg text-inverse-primary hover:underline" type="button">Undo</button>
+</div>
+<div class="w-full h-1 bg-outline/30">
+<div class="w-2/3 h-full bg-inverse-primary"></div>
+</div>
+</div>
+<!-- Error Toast -->
+<div class="flex items-center justify-between px-4 py-3 rounded-xl bg-error-container text-on-error-container border border-error/20">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-base">error</span>
+<span class="font-label-lg text-label-lg">Failed to sync mailbox draft</span>
+</div>
+<button class="font-label-lg text-label-lg underline" type="button">Retry</button>
+</div>
+</div>
+</section>
+<!-- 10. Empty & zero-result states -->
+<section class="col-span-12 lg:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col justify-between">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-label-md text-label-md text-on-surface-variant">10. Empty &amp; zero-result states</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Recoverable filter action</span>
+</div>
+<div class="flex-1 flex flex-col items-center justify-center text-center py-6 px-4 rounded-xl bg-surface-container-low border border-outline-variant">
+<span class="material-symbols-outlined text-3xl text-on-surface-variant mb-2">search_off</span>
+<p class="font-headline-sm text-headline-sm text-on-surface mb-1">No matches</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-4">Your current filter combination returned 0 results.</p>
+<button class="px-4 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg hover:bg-surface-container tabular-nums" type="button">
+            No matches — Remove 'Series A only' to see 14 matches
+          </button>
+</div>
+</section>
+<!-- 9. Pipeline stepper -->
+<section class="col-span-12 bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-label-md text-label-md text-on-surface-variant">9. Pipeline stepper</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Done · Current · Waiting · Failed</span>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<!-- Done -->
+<div class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">check</span>
+<span>Discovery</span>
+</div>
+<span class="material-symbols-outlined text-outline text-base">arrow_forward</span>
+<!-- Done -->
+<div class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">check</span>
+<span>Research</span>
+</div>
+<span class="material-symbols-outlined text-outline text-base">arrow_forward</span>
+<!-- Done -->
+<div class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">check</span>
+<span>Qualification</span>
+</div>
+<span class="material-symbols-outlined text-outline text-base">arrow_forward</span>
+<!-- Current -->
+<div class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-primary-fixed text-on-primary-fixed border border-primary font-label-md text-label-md">
+<span class="material-symbols-outlined text-base animate-spin-slow">progress_activity</span>
+<span>Contact lookup</span>
+</div>
+<span class="material-symbols-outlined text-outline text-base">arrow_forward</span>
+<!-- Waiting -->
+<div class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-container text-on-surface-variant font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">schedule</span>
+<span>Copy</span>
+</div>
+<span class="material-symbols-outlined text-outline text-base">arrow_forward</span>
+<!-- Waiting -->
+<div class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-container text-on-surface-variant font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">schedule</span>
+<span>Human review</span>
+</div>
+<span class="material-symbols-outlined text-outline text-base">arrow_forward</span>
+<!-- Failed -->
+<div class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-error-container text-on-error-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-base">close</span>
+<span>Mailbox draft</span>
+</div>
+</div>
+</section>
+</div>
+</main>
+</body></html>

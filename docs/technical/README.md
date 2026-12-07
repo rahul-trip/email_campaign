@@ -63,7 +63,7 @@ One page per module, all from the same [template](_templates/lld.md).
 | [lld/services.md](lld/services.md) | `outbound/services/` |
 | [lld/api.md](lld/api.md) | `outbound/api/` |
 | [lld/cli.md](lld/cli.md) | `outbound/cli/` |
-| [lld/web-frontend.md](lld/web-frontend.md) | `web2/` |
+| [lld/web-frontend.md](lld/web-frontend.md) | `web2/`, `web3/`, `web4/` |
 | [lld/configuration-and-bootstrap.md](lld/configuration-and-bootstrap.md) | `outbound/config.py`, `bootstrap.py`, `pipeline.py` |
 | [lld/logging.md](lld/logging.md) | `outbound/logging.py`, `outbound/api/request_log.py` |
 | [lld/tenancy-and-isolation.md](lld/tenancy-and-isolation.md) | `outbound/db/session.py`, `isolation.py`, `uow.py`, `platform.py`, migrations 0007–0009 |

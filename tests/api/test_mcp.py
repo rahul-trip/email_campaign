@@ -560,6 +560,7 @@ ROUTE_TOOLS: dict[str, str] = {
     "/api/integrations/mcp": "get_integrations",
 }
 NO_TOOL = {
+    "/api/companies/counts": "the counts beside the list's filters; search_leads gives a total",
     "/api/roles": "a job seeker's open roles in one list, shown on the Jobs page of the web app",
     "/api/reports/writing": "the writer's first-try and flagged figures, shown in the web app",
     "/api/settings/sender-profile/template": "an empty form to fill in, not workspace data",

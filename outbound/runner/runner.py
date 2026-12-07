@@ -337,8 +337,8 @@ class Runner:
         try:
             with self._uow(self._workspace_id) as uow:
                 company = uow.companies.get(company_id)
-                if company.status is not stage.input_status:
-                    return Outcome.SKIPPED  # someone moved it since the list was made
+                if company.status is not stage.input_status or company.archived_at is not None:
+                    return Outcome.SKIPPED  # someone moved or archived it since the list was made
                 refusal = self._guards.check(uow, company, stage)
                 campaign = uow.campaigns.get(company.campaign_id) if company.campaign_id else None
                 workspace = uow.workspace()
@@ -495,7 +495,7 @@ class Runner:
         try:
             with self._uow(self._workspace_id) as uow:
                 current = uow.companies.get(company.id)
-                if current.status is not stage.input_status:
+                if current.status is not stage.input_status or current.archived_at is not None:
                     return Outcome.SKIPPED
                 workspace = uow.workspace()
                 message = customer_text(

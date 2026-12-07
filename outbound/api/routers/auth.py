@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
 from outbound.api.auth import LoginThrottle, clear_session, session_token, set_session
@@ -22,6 +22,8 @@ from outbound.api.schemas import (
     RemovalConfirmIn,
     RemovalIn,
     ResetIn,
+    SignInLinkIn,
+    SignInLinkUseIn,
     UserOut,
 )
 from outbound.logging import bind
@@ -105,10 +107,34 @@ def me(user: User, ids: Ids) -> Me:
 
 
 @router.post("/password/forgot", status_code=202)
-async def forgot(body: ForgotIn, ids: Ids) -> dict[str, str]:
+async def forgot(body: ForgotIn, request: Request, ids: Ids) -> dict[str, str]:
     # Sending can take a moment; the answer is the same whether or not the account exists.
-    await run_in_threadpool(ids.forgot, body.email)
+    await run_in_threadpool(ids.forgot, body.email, client=_client(request))
     return {"detail": "If that address has an account, a reset link is on its way."}
+
+
+@router.post("/sign-in-link", status_code=202)
+def request_sign_in_link(
+    body: SignInLinkIn, request: Request, after: BackgroundTasks, ids: Ids
+) -> dict[str, str]:
+    """Public. Email a sign-in link. The answer is always the same, and is given before anything
+    is looked up or sent, so neither its words nor its time say whether an account exists."""
+    after.add_task(ids.request_sign_in_link, body.email, client=_client(request))
+    return {"detail": "If that address can sign in by email, a link is on its way."}
+
+
+@router.post("/sign-in-link/use", response_model=Me)
+def use_sign_in_link(body: SignInLinkUseIn, request: Request, response: Response, ids: Ids) -> Me:
+    """Public. Sign in with the link's token. Only this POST uses it up: a mail scanner that
+    opens the link's page does not."""
+    bind(client_ip=_client(request))
+    try:
+        signed = ids.sign_in_with_link(
+            body.token, ip=_client(request), user_agent=request.headers.get("user-agent")
+        )
+    except IdentityError as error:
+        raise _refuse(error) from None
+    return _signed_in(request, response, ids, signed)
 
 
 @router.post("/password/reset", response_model=Me)

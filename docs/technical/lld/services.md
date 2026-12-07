@@ -142,6 +142,8 @@ Every write goes through `LeadService` and writes events. Refusals raise `LeadEr
 | `release_policy_holds` | After switching the workspace's rules off, releases every lead held by a country rule | — |
 | `skip_email_verification(email_id, reason)` / `restore_email_verification` | Sets or clears `verification_skipped`; a lead failed at email or held on a catch-all goes back to the email step | No reason; a suppressed address; restore after approval |
 
+**Archive** ([ADR 0049](../adr/0049-archived-leads-are-hidden-not-moved.md)): `LeadService.set_archived(company_ids, archived)` sets or clears `companies.archived_at` in one transaction, skipping ids that are unknown or already so; `filter_counts` answers the counts beside the list's filters in one query. `ReviewService.approve` refuses an archived lead, and its queue leaves them out.
+
 ## Privacy
 
 Mailbox drafts are always deleted **after** the commit. Drafts that cannot be deleted are returned (`drafts_left`) and logged, never silently dropped.
@@ -161,6 +163,7 @@ Details: [data lifecycle](../data/data-lifecycle.md#the-three-ways-out).
 - **Country policies:**
   - `save_policy` creates or edits a rule (the version bumps on a real change) and writes `policy_changed`;
   - `delete_policy` writes `policy_deleted`.
+- **Rule-outs from a lead:** `add_rule_out` and `remove_rule_out` change the disqualifiers of the brief of the lead's campaign (`domain/brief.py::with_rule_out`), forget the discovery candidates still waiting (as any brief change does) and write `campaign_rule_out_added` or `_removed` with ids, not the words. Refusals are `RuleOutRefused` (`409` with its own code).
 - **Campaigns, suppressions, mailboxes:** create and update. `dns_check` checks SPF, DKIM and DMARC for the mailbox domain through an injectable lookup (tests use no network).
 
 ## Runs and reports
@@ -172,10 +175,10 @@ Details: [data lifecycle](../data/data-lifecycle.md#the-three-ways-out).
   - `status`: counts by status, the review queue, holds;
   - `quality`: unedited share of sent touch-1 emails against the 80 % target, flag rate, holds by reason, catch-all share;
   - `funnel(days)`: what discovery named (and how many the model scored), the screening verdicts, where the leads added in the period are now (`outcome`: `waiting`, `failed:<stage>`, `held:<reason>` or the status) and each vendor's calls and failures, cache hits not counted;
-  - `cost`: spend by vendor and per prospect over a window.
-  - `daily(days)`: per UTC day, leads added, emails approved, emails reviewed by a person, emails sent and spend; grouped in Python so SQLite and Postgres agree. `review_streak` (a pure function) counts consecutive reviewed days back from today;
+  - `cost`: AI credits used over a window, counted as `UsageRepository.credits_used` counts used: lead charges (`ReportRepository.lead_charges`, `CostReport.lead_charges`) plus per-call credits by vendor (`spend_by_provider`, only calls before ADR 0045 carry any); per prospect over the leads with either (`spend_by_company`); the part no run made (`credits_outside_runs`, calls and charges with no run). A lead charge cannot be put on a vendor, so it is its own line.
+  - `daily(days)`: per UTC day, leads added, emails approved, emails reviewed by a person, emails sent and AI credits used (lead charges on the day each was charged, plus per-call credits; the part no run made apart); grouped in Python so SQLite and Postgres agree. `review_streak` (a pure function) counts consecutive reviewed days back from today;
   - `fit()`: the active campaign's fit scores in bands of ten, plus the unscored count;
-  - `lead_summaries(ids)`: for a page of leads, the first-ranked person the engine works on, their main address status and the lead's vendor spend, in three queries;
+  - `lead_summaries(ids)`: for a page of leads, the first-ranked person the engine works on, their main address status and the AI credits the lead used (its lead charges plus old per-call credits), in four queries;
   - `discovery_plan()`: `domain.discovery.plan_sources` over every known source for the active brief, with each source's share and 90-day record and why an unsuited one is skipped. Nothing is searched.
 
 ## Webhook

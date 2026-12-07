@@ -59,6 +59,8 @@ The events that matter when you watch the system, grouped by area. Fields that c
 | `vendors_unreadable` | WARNING | `api/app.py` | `error_type` | Vendor keys could not be read from the database at start |
 | `login_succeeded` | INFO | `services/identity.py` | `user_id` | A person signed in |
 | `login_failed` | WARNING | `services/identity.py` | `user_id` (null for an unknown address) | Wrong password |
+| `reset_link_limited` | WARNING | `services/identity.py` | `client_ip` | A password reset link was asked for too often; nothing was sent |
+| `sign_in_link_limited` | WARNING | `services/identity.py` | `client_ip` | A sign-in link was asked for too often; nothing was sent |
 
 The login throttle (5 failures in 60 s from one address) answers 429 and logs no line of its own: see [runbook: login throttle](runbooks/login-throttle-or-cookie.md).
 

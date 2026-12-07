@@ -235,6 +235,20 @@ class AuthTokenRepository:
     def use(self, token_id: str) -> None:
         self._set(token_id, used_at=utcnow())
 
+    def claim(self, token_id: str) -> bool:
+        """Mark the link used only if it still is not, in one statement: of two requests that
+        arrive together, one gets True."""
+        result = self._session.execute(
+            update(AuthTokenRow)
+            .where(
+                AuthTokenRow.id == token_id,
+                AuthTokenRow.used_at.is_(None),
+                AuthTokenRow.revoked_at.is_(None),
+            )
+            .values(used_at=utcnow())
+        )
+        return bool(getattr(result, "rowcount", 0))
+
     def revoke(self, token_id: str) -> None:
         self._set(token_id, revoked_at=utcnow())
 

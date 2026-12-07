@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Northwind Robotics — Company detail | Alex's job search</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-primary": "#ecb1ff",
+            "surface-container-lowest": "#ffffff",
+            "primary": "#36034a",
+            "background": "#fcf9f3",
+            "on-tertiary": "#ffffff",
+            "on-error-container": "#93000a",
+            "surface-tint": "#7d4a8f",
+            "on-tertiary-container": "#d58d36",
+            "on-secondary": "#ffffff",
+            "error": "#ba1a1a",
+            "tertiary-container": "#4e2c00",
+            "on-primary-fixed-variant": "#633276",
+            "inverse-on-surface": "#f3f0ea",
+            "surface-container-low": "#f6f3ed",
+            "secondary": "#006a61",
+            "surface-dim": "#dcdad4",
+            "surface-bright": "#fcf9f3",
+            "on-background": "#1c1c18",
+            "surface-container": "#f0eee8",
+            "error-container": "#ffdad6",
+            "on-surface": "#1c1c18",
+            "on-secondary-container": "#006f66",
+            "surface": "#fcf9f3",
+            "on-secondary-fixed-variant": "#005049",
+            "on-secondary-fixed": "#00201d",
+            "surface-container-high": "#ebe8e2",
+            "surface-variant": "#e5e2dc",
+            "on-primary-fixed": "#320046",
+            "outline": "#7e747f",
+            "tertiary": "#301a00",
+            "primary-fixed": "#f9d8ff",
+            "on-primary": "#ffffff",
+            "secondary-fixed-dim": "#6bd8cb",
+            "tertiary-fixed-dim": "#ffb86a",
+            "outline-variant": "#d0c3cf",
+            "inverse-surface": "#31312d",
+            "on-surface-variant": "#4d444e",
+            "tertiary-fixed": "#ffdcbc",
+            "on-primary-container": "#c088d2",
+            "on-tertiary-fixed-variant": "#683d00",
+            "secondary-container": "#86f2e4",
+            "on-error": "#ffffff",
+            "primary-fixed-dim": "#ecb1ff",
+            "primary-container": "#4e1e61",
+            "secondary-fixed": "#89f5e7",
+            "on-tertiary-fixed": "#2c1700",
+            "surface-container-highest": "#e5e2dc"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "headline-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "label-md": ["Inter"],
+            "body-md": ["Inter"],
+            "label-lg": ["Inter"],
+            "headline-sm": ["Inter"]
+          },
+          "fontSize": {
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex">
+<!-- Left Sidebar Navigation -->
+<aside class="w-64 shrink-0 bg-surface-container-low border-r border-outline-variant/60 flex flex-col justify-between min-h-screen sticky top-0">
+<div>
+<!-- Mode Strip -->
+<div class="h-1 bg-secondary w-full"></div>
+<!-- Brand & Mode Badge -->
+<div class="px-space-lg pt-space-lg pb-space-md">
+<div class="flex items-center justify-between gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Alex's job search</span>
+</div>
+<div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="font-label-sm text-label-sm">Job Search</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="Primary Navigation" class="px-space-sm mt-space-sm space-y-1">
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="material-symbols-outlined text-[20px]">today</span>
+<span class="font-label-lg text-label-lg">Today</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">fact_check</span>
+<span class="font-label-lg text-label-lg">To approve</span>
+</div>
+<span class="font-label-sm text-label-sm tabular-nums px-1.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">4</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">person_alert</span>
+<span class="font-label-lg text-label-lg">Needs you</span>
+</div>
+<span class="font-label-sm text-label-sm tabular-nums px-1.5 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant">2</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded-lg bg-secondary-container/50 text-secondary border-l-2 border-secondary transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">apartment</span>
+<span class="font-label-lg text-label-lg">Companies</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="material-symbols-outlined text-[20px]">search</span>
+<span class="font-label-lg text-label-lg">Searches</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="material-symbols-outlined text-[20px]">target</span>
+<span class="font-label-lg text-label-lg">Target profile</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span class="font-label-lg text-label-lg">Settings</span>
+</a>
+</nav>
+</div>
+<!-- Sidebar Footer -->
+<div class="p-space-md border-t border-outline-variant/40">
+<div class="flex items-center gap-3 px-2 py-1.5">
+<div class="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center font-label-md text-label-md">
+          AM
+        </div>
+<div class="min-w-0">
+<p class="font-label-md text-label-md text-on-surface truncate">Alex Mercer</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">alex@mercer.dev</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 min-w-0">
+<div class="max-w-[1360px] mx-auto px-space-xl py-space-lg">
+<!-- Breadcrumb -->
+<nav aria-label="Breadcrumb" class="flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant mb-space-md">
+<a class="hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded" href="#">Companies</a>
+<span class="text-outline">/</span>
+<span class="text-on-surface font-medium">Northwind Robotics</span>
+</nav>
+<!-- Company Header -->
+<header class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-space-lg">
+<div>
+<div class="flex flex-wrap items-center gap-3">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Northwind Robotics</h1>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md border border-outline-variant/60">
+<span class="material-symbols-outlined text-[16px]">schedule</span>
+              Researched 2d ago
+            </span>
+</div>
+<p class="font-body-lg text-body-lg text-on-surface-variant mt-1">Senior Platform Engineer</p>
+<div class="flex flex-wrap items-center gap-2 mt-3">
+<span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/60 font-label-md text-label-md text-on-surface-variant">
+              Series B
+            </span>
+<span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/60 font-label-md text-label-md text-on-surface-variant tabular-nums">
+              180 staff
+            </span>
+<span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/60 font-label-md text-label-md text-on-surface-variant">
+              Remote (EU)
+            </span>
+</div>
+</div>
+</header>
+<!-- Unified Pipeline Stepper (Full Width) -->
+<section aria-label="Pipeline status" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg mb-space-lg">
+<div class="flex items-center justify-between mb-space-md">
+<h2 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Pipeline Progress</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">Step 4 of 7</span>
+</div>
+<!-- Stepper Track -->
+<div class="grid grid-cols-7 gap-2 items-start">
+<!-- Step 1: Discovery -->
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</span>
+<div class="h-0.5 flex-1 bg-secondary/40"></div>
+</div>
+<span class="font-label-md text-label-md text-on-surface mt-2">Discovery</span>
+<span class="font-body-sm text-body-sm text-secondary">Done</span>
+</div>
+<!-- Step 2: Research -->
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</span>
+<div class="h-0.5 flex-1 bg-secondary/40"></div>
+</div>
+<span class="font-label-md text-label-md text-on-surface mt-2">Research</span>
+<span class="font-body-sm text-body-sm text-secondary">Done</span>
+</div>
+<!-- Step 3: Qualification -->
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</span>
+<div class="h-0.5 flex-1 bg-outline-variant"></div>
+</div>
+<span class="font-label-md text-label-md text-on-surface mt-2">Qualification</span>
+<span class="font-body-sm text-body-sm text-secondary">Done</span>
+</div>
+<!-- Step 4: Contact lookup (Needs check, amber) -->
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center shrink-0 ring-2 ring-tertiary-fixed-dim">
+<span class="material-symbols-outlined text-[16px]">warning</span>
+</span>
+<div class="h-0.5 flex-1 bg-outline-variant/60"></div>
+</div>
+<span class="font-label-md text-label-md text-on-surface mt-2">Contact lookup</span>
+<span class="inline-flex items-center gap-1 font-label-sm text-label-sm text-on-tertiary-fixed-variant mt-0.5">
+              Needs check
+            </span>
+</div>
+<!-- Step 5: Copy (waiting) -->
+<div class="flex flex-col opacity-60">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+</span>
+<div class="h-0.5 flex-1 bg-outline-variant/60"></div>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant mt-2">Copy</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Waiting</span>
+</div>
+<!-- Step 6: Human review -->
+<div class="flex flex-col opacity-60">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+</span>
+<div class="h-0.5 flex-1 bg-outline-variant/60"></div>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant mt-2">Human review</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Pending</span>
+</div>
+<!-- Step 7: Mailbox draft -->
+<div class="flex flex-col opacity-60">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant mt-2">Mailbox draft</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Pending</span>
+</div>
+</div>
+<!-- Contact Lookup Callout -->
+<div class="mt-space-md pt-space-md border-t border-outline-variant/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-tertiary-fixed/25 -mx-space-lg -mb-space-lg px-space-lg py-space-md rounded-b-xl">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px] text-on-tertiary-fixed-variant">warning</span>
+<p class="font-body-md text-body-md text-on-surface">
+<span class="font-medium">Email not verified</span> — LinkedIn path ready
+            </p>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+              Use LinkedIn path
+            </button>
+<button class="px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+              Try again
+            </button>
+</div>
+</div>
+</section>
+<!-- 12-Column Grid Below Stepper -->
+<div class="grid grid-cols-12 gap-gutter items-start">
+<!-- Left Column (7 cols): Fit Score & Criteria Checklist -->
+<section class="col-span-12 lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<!-- Fit Score Header -->
+<div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-space-md border-b border-outline-variant/60">
+<div class="flex items-baseline gap-3">
+<span class="font-headline-md text-headline-md text-on-surface">Fit Score</span>
+<span class="font-headline-lg text-headline-lg text-primary tabular-nums">79</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">
+              Must-haves 64 of 80 · Good signs 15 of 20
+            </p>
+</div>
+<!-- Criteria Checklist -->
+<ul aria-label="Qualification criteria" class="divide-y divide-outline-variant/50 mt-2">
+<!-- Row 1: Pass -->
+<li class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div class="flex items-start gap-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[14px]">check</span>
+                  Pass
+                </span>
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Remote in EU</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">'Remote across EU timezones'</p>
+</div>
+</div>
+<div class="text-left sm:text-right shrink-0">
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">northwind.example/careers, 5d</span>
+</div>
+</li>
+<!-- Row 2: Pass -->
+<li class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div class="flex items-start gap-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[14px]">check</span>
+                  Pass
+                </span>
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Go in stack</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">GitHub org: 14 Go repos</p>
+</div>
+</div>
+</li>
+<!-- Row 3: Pass -->
+<li class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div class="flex items-start gap-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[14px]">check</span>
+                  Pass
+                </span>
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Series A–B</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Raised Series B, Feb</p>
+</div>
+</div>
+</li>
+<!-- Row 4: Unknown -->
+<li class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div class="flex items-start gap-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[14px]">help</span>
+                  Unknown
+                </span>
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Salary ≥ $150k</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Not public</p>
+</div>
+</div>
+</li>
+<!-- Row 5: Fail -->
+<li class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div class="flex items-start gap-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[14px]">close</span>
+                  Fail
+                </span>
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">No on-call &gt;1wk</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">'1-in-3 on-call rotation'</p>
+</div>
+</div>
+<div class="text-left sm:text-right shrink-0">
+<span class="font-body-sm text-body-sm text-on-surface-variant">job post</span>
+</div>
+</li>
+</ul>
+<!-- One-click feedback tertiary button -->
+<div class="mt-space-md pt-space-md border-t border-outline-variant/60">
+<button class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+              Not a fit → Add 'On-call 1-in-3' to deal-breakers
+            </button>
+</div>
+</section>
+<!-- Right Column (5 cols): People, What you'd cite, Primary Action -->
+<div class="col-span-12 lg:col-span-5 flex flex-col gap-gutter">
+<!-- 1. People Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-space-md">People</h2>
+<div class="space-y-4">
+<!-- Person 1 -->
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/60">
+<div class="flex items-start justify-between gap-2">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Ines Ward</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">VP Engineering</p>
+</div>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm shrink-0">
+<span class="material-symbols-outlined text-[14px]">warning</span>
+                    Email: Needs check
+                  </span>
+</div>
+<div class="mt-2.5 flex items-center gap-1.5 font-body-sm text-body-sm text-secondary">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+<span>LinkedIn found</span>
+</div>
+</div>
+<!-- Person 2 -->
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/60">
+<div class="flex items-start justify-between gap-2">
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Jon Ade</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Founder &amp; CTO</p>
+</div>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm shrink-0">
+<span class="material-symbols-outlined text-[14px]">check</span>
+                    Email: Verified
+                  </span>
+</div>
+</div>
+</div>
+</section>
+<!-- 2. What you'd cite Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-1">What you'd cite</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-space-md">Profile matches for this role</p>
+<div class="flex flex-wrap gap-2">
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container border border-outline-variant/60 font-label-md text-label-md text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-secondary">code</span>
+                Go
+              </span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container border border-outline-variant/60 font-label-md text-label-md text-on-surface tabular-nums">
+<span class="material-symbols-outlined text-[16px] text-secondary">bolt</span>
+                Kafka pipeline 20k msg/s
+              </span>
+</div>
+</section>
+<!-- 3. Primary Action Button (The ONE aubergine button) -->
+<button class="w-full py-3 px-space-lg rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="material-symbols-outlined text-[20px]">edit_note</span>
+            Write intro note
+          </button>
+</div>
+</div>
+</div>
+</main>
+</body></html>

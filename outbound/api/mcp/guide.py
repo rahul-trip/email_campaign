@@ -250,8 +250,11 @@ overview `blockers` (what stops anything reaching anyone, such as no mailbox: sa
 - funnel: `companies_found`, `judged_against_the_brief`, `became_leads` (and its share),
   `screening` (by decision), `where_the_leads_are_now` (plain states), `services_with_failures`.
 - cost: `period` (the last 30 days by default; usage counts this month only, so the totals
-  differ), `unit` (AI credits), `total`, `per_lead`, `leads`, `by_service` (web search, company
-  search, email finder, email checker, AI research and writing), `calls_by_service`.
+  differ), `unit` (AI credits), `total` (as usage counts used: lead charges plus earlier
+  per-call credits), `per_lead`, `leads`, `per_lead_charges` (the flat price of leads: 10 a lead
+  reached, 4 one researched), `by_service` (earlier per-call credits by web search, company
+  search, email finder, email checker, AI research and writing; work since per-lead pricing
+  carries none), `calls_by_service`.
 - sources: `columns` explains each column; items with `source`, `found`, `leads`, `qualified`
   (passed the fit check), `qualified_share`, `days`.
 - quality: `emails_written`, `emails_sent`, `sent_unedited` (and its share), `flagged_by_the_checker`,

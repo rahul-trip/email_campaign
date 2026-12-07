@@ -236,13 +236,14 @@ CREATE TABLE memberships (            -- a user's role in one workspace; platfor
   UNIQUE (workspace_id, user_id)
 );
 
--- A single-use link: an invitation to a workspace, a password reset, or the public
--- "remove my data" confirmation (directory, migration 0015). Platform table, no RLS.
+-- A single-use link: an invitation to a workspace, a password reset, the public
+-- "remove my data" confirmation (directory, migration 0015), or signing in by email
+-- (15 minutes; never for platform staff; migration 0054). Platform table, no RLS.
 CREATE TABLE auth_tokens (
   id            TEXT PRIMARY KEY,
-  purpose       TEXT NOT NULL CHECK (purpose IN ('invite','reset','remove_data')),
+  purpose       TEXT NOT NULL CHECK (purpose IN ('invite','reset','remove_data','sign_in')),
   email         TEXT NOT NULL,
-  workspace_id  TEXT REFERENCES workspaces(id),   -- set for an invite; NULL for reset/remove_data
+  workspace_id  TEXT REFERENCES workspaces(id),   -- set for an invite; NULL otherwise
   role          TEXT CHECK (role IN ('admin','member')),  -- the role an accepted invite grants
   token_hash    TEXT NOT NULL UNIQUE,              -- sha256 of the token; the token itself is never stored
   expires_at    TIMESTAMP NOT NULL,
@@ -418,6 +419,7 @@ CREATE TABLE companies (
   policy_skip_from  TEXT CHECK (policy_skip_from IN ('gate','contacts','email','copy','deliver')),
                                                    -- the operator skipped the country rule from this stage on (migration 0004)
   manual_fields     JSON NOT NULL DEFAULT '[]',
+  archived_at       TIMESTAMP,                     -- a person archived it (0053); null: not. Not a status
   row_version       INTEGER NOT NULL DEFAULT 1,
   UNIQUE (workspace_id, domain)
 );
@@ -845,6 +847,7 @@ Migrations 0006–0009 (Phase 6a) are described above: the run heartbeat and loc
 | Column | Convention |
 |---|---|
 | `companies.research` | Keys written by the research stage: `summary`, `products`, `news`, `hooks`, `hiring`, `tech`, `pages` (URLs read), `thin` (true when the site could not be read and search results stood in), `country_evidence`, `legal_evidence`, `workers`, and `site_emails` (addresses on the company's own domain found in its pages; the email stage tries a matching one first) |
+| `companies.archived_at` | Set and cleared only by `CompanyRepository.set_archived`, with an `archived` or `unarchived` event; the status, `next_action_at`, `credit_wait_step` and messages are left alone. Every query that lists, counts or picks leads to work on leaves rows with it out ([ADR 0049](../adr/0049-archived-leads-are-hidden-not-moved.md)) |
 | `companies.policy_decision` | `{outcome, rule, hold_reason, policy_version, reasons}` as written by the gate, or by the email stage when the chosen address's provenance changes the outcome |
 | `companies.attempts` | Failures at the stage the lead is stuck at, never more than its failure kind allows (5 for `error`, 3 for `no_person` and `no_email`); 0 once the lead moves on, and not counted while a vendor's own limit stops it (0038, R-58) |
 | `companies.next_action_at` | Also the retry back-off for `failed` leads (15 minutes times attempts for `error`; 24 hours for `no_person` and `no_email`) and the wake-up time for `catch_all_resolving` holds (six hours) |

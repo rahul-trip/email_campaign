@@ -277,6 +277,23 @@ A first customer's 12 leads failed at the copy step with "the sender profile nee
 
 **Done:** a domain's catch-all answer is a shared directory fact, read by other workspaces for 90 days so they skip the verifier call for that domain but never the resolver's proof of an address (73, no migration, R-75; `tests/db/test_directory.py`, `tests/stages/test_waterfall.py`); role-first discovery for job seekers, with the `role_search` source, the role-family table `domain/role_families.py`, roles matched by line of work with a reason (`job_roles.role_match`) and roles kept on the candidate (`discovery_candidates.roles`, migration 0052) and listed on Jobs as *No contact yet* (74); résumé-first onboarding: suggestions not fills (`domain/suggestions.py`, `GET /api/setup/suggestions`), a résumé alone is enough (`enough_sources`), the Suggest and Confirm screens (75). Suggestions now read the same role-family table as matching (`families_of`, `titles_in`, `related`), and a résumé's "Key: value" labels are no longer offered as titles. `web3/e2e/credits.spec.ts` uses its own customer, so it no longer shares state with other tests. A proposal for moving region: `docs/technical/operations/region-move-proposal.md`. **Open:** live checks of the role search and of the shared catch-all answer; the role-family table covers engineering only, so product, design and sales roles get no same-line suggestions.
 
+## Backend for the new web app (2026-12-07, branch `phase-6/web4-backend`, migrations 0053 and 0054, decisions 80 to 82)
+
+- A rule-out from a lead with undo; archive and restore leads; filter counts in one request; sign-in by an emailed link, and a limit on asking for reset and sign-in links.
+- Used only by web4 (below); web3 has no screens for them. The page the sign-in link opens (`/sign-in-link`) is web4's, so a link works only where web4 is served (`WEB_APP=web4`).
+- Open: not checked with a real mail relay; browser tests not run for this change.
+
+## Reports count per-lead charges (2026-12-07, no migration, R-78)
+
+- The cost and daily reports, a lead's credits on the leads list and its journey, and the MCP answers built on them now count lead charges plus earlier per-call credits, so they agree with Settings → Plan; they showed 0 for all work since ADR 0045. New API fields `CostOut.lead_charges` and `JourneyOut.lead_charges_milli` (thousandths); API clients regenerated.
+- web4's Reports shows credits for the chosen period and names the per-lead charges in the staff section; web3 shows the right totals without that line. Not checked on production data.
+
+## web4: the dual-mode web app (2026-12-07, branch `phase-6/web4-foundation`, served in production from this release)
+
+- A new React app in `web4/` beside web3, built from the Stitch dual-mode redesign (Job Search and Customer Search, one shared design system; screens in `web4/design-refs/`, handover in `web4/memory.md`). Every page is built, including the screens that restore features a first pass dropped: workspace create/join/switch, the bell, the command palette, banners and engine control, the full account page and its edit drawer, the proof page editor, LinkedIn messages, What to do next, Reports, Today's activity and plans, Needs you holds, Accounts views and filters, the job seeker's profile sources, Setup check, the campaign gate, country rules, onboarding welcome and finish, the guided tour and Not found.
+- `WEB_APP=web4` serves it; Production serves web4 from 2026-12-07 (compose sets it); web3 stays in the repo and image as the way back. CI job `web4` checks the generated API client, types, colour tokens and the build.
+- Open: no Playwright suite for web4 yet; not yet used with real data or a live mailbox; the User Manual's screen-by-screen text still describes web3 beyond its "new web app" section.
+
 ## After the alpha
 
 6e billing, 6f launch readiness, and the rest of Phase 4 and Phase 5.

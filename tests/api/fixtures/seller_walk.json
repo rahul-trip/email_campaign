@@ -1069,6 +1069,7 @@
   "json": {
    "company_id": "<id>",
    "headline": "In sequence",
+   "lead_charges_milli": 10000,
    "next_step": "The first email is out. Follow-ups are not automatic yet.",
    "origin": {
     "at": "<time>",
@@ -1410,7 +1411,7 @@
      "summary": "1 written."
     }
    ],
-   "total_credits_milli": 0
+   "total_credits_milli": 10000
   },
   "status": 200
  },
@@ -2085,7 +2086,7 @@
      "summary": {
       "contact_name": "Jane Doe",
       "contact_title": "CTO",
-      "credits_milli": 0,
+      "credits_milli": 4000,
       "email_status": "catch_all_unverified"
      },
      "updated_at": "<time>"
@@ -2210,7 +2211,7 @@
      "summary": {
       "contact_name": "Jane Doe",
       "contact_title": "CTO",
-      "credits_milli": 0,
+      "credits_milli": 10000,
       "email_status": "valid"
      },
      "updated_at": "<time>"
@@ -2335,7 +2336,7 @@
      "summary": {
       "contact_name": "Jane Doe",
       "contact_title": "CTO",
-      "credits_milli": 0,
+      "credits_milli": 10000,
       "email_status": "valid"
      },
      "updated_at": "<time>"
@@ -2459,7 +2460,7 @@
      "summary": {
       "contact_name": "Jane Doe",
       "contact_title": "CTO",
-      "credits_milli": 0,
+      "credits_milli": 10000,
       "email_status": "valid"
      },
      "updated_at": "<time>"
@@ -2575,7 +2576,7 @@
      "summary": {
       "contact_name": "Jane Doe",
       "contact_title": "CTO",
-      "credits_milli": 0,
+      "credits_milli": 4000,
       "email_status": null
      },
      "updated_at": "<time>"
@@ -2614,7 +2615,7 @@
      "summary": {
       "contact_name": "Jane Doe",
       "contact_title": "CTO",
-      "credits_milli": 0,
+      "credits_milli": 6000,
       "email_status": null
      },
      "updated_at": "<time>"
@@ -2736,7 +2737,7 @@
      "summary": {
       "contact_name": null,
       "contact_title": null,
-      "credits_milli": 0,
+      "credits_milli": 4000,
       "email_status": null
      },
      "updated_at": "<time>"
@@ -2860,7 +2861,7 @@
      "summary": {
       "contact_name": "Jane Doe",
       "contact_title": "CTO",
-      "credits_milli": 0,
+      "credits_milli": 4000,
       "email_status": null
      },
      "updated_at": "<time>"
@@ -2950,16 +2951,17 @@
     "verifier": 4,
     "yc_directory": 3
    },
+   "lead_charges": 52000,
    "outcomes": {
     "cache_hit": 6,
     "hit": 68,
     "miss": 18
    },
-   "outside_runs": 0,
+   "outside_runs": 6000,
    "paid_calls": 86,
-   "per_prospect": null,
-   "prospects": 0,
-   "total": 0
+   "per_prospect": 6500,
+   "prospects": 8,
+   "total": 52000
   },
   "status": 200
  },
@@ -3085,10 +3087,10 @@
     },
     {
      "approved": 1,
-     "credits_milli": 0,
+     "credits_milli": 52000,
      "day": "<date>",
      "leads": 8,
-     "outside_runs_milli": 0,
+     "outside_runs_milli": 6000,
      "reviewed": 1,
      "sent": 0
     }

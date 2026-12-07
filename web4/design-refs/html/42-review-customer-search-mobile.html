@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>To approve · 1 of 6 — Customer Search</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed": "#320046",
+            "tertiary-container": "#4e2c00",
+            "primary-container": "#4e1e61",
+            "outline-variant": "#d0c3cf",
+            "surface-container-low": "#f6f3ed",
+            "on-secondary-fixed": "#00201d",
+            "tertiary-fixed": "#ffdcbc",
+            "on-tertiary-container": "#d58d36",
+            "surface": "#fcf9f3",
+            "tertiary-fixed-dim": "#ffb86a",
+            "primary": "#36034a",
+            "error-container": "#ffdad6",
+            "on-surface": "#1c1c18",
+            "surface-variant": "#e5e2dc",
+            "tertiary": "#301a00",
+            "on-error": "#ffffff",
+            "on-primary": "#ffffff",
+            "primary-fixed": "#f9d8ff",
+            "on-background": "#1c1c18",
+            "on-error-container": "#93000a",
+            "on-secondary": "#ffffff",
+            "on-tertiary-fixed-variant": "#683d00",
+            "surface-container": "#f0eee8",
+            "secondary-container": "#86f2e4",
+            "surface-container-lowest": "#ffffff",
+            "inverse-surface": "#31312d",
+            "background": "#fcf9f3",
+            "surface-tint": "#7d4a8f",
+            "surface-container-highest": "#e5e2dc",
+            "secondary": "#006a61",
+            "on-primary-fixed-variant": "#633276",
+            "inverse-primary": "#ecb1ff",
+            "error": "#ba1a1a",
+            "on-tertiary": "#ffffff",
+            "outline": "#7e747f",
+            "secondary-fixed": "#89f5e7",
+            "on-primary-container": "#c088d2",
+            "on-tertiary-fixed": "#2c1700",
+            "inverse-on-surface": "#f3f0ea",
+            "surface-bright": "#fcf9f3",
+            "on-surface-variant": "#4d444e",
+            "primary-fixed-dim": "#ecb1ff",
+            "secondary-fixed-dim": "#6bd8cb",
+            "on-secondary-container": "#006f66",
+            "surface-container-high": "#ebe8e2",
+            "on-secondary-fixed-variant": "#005049",
+            "surface-dim": "#dcdad4"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-sm": "0.5rem",
+            "gutter": "1.5rem",
+            "margin": "1.5rem",
+            "space-md": "1rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "label-sm": ["Inter"],
+            "label-lg": ["Inter"],
+            "body-lg": ["Inter"]
+          },
+          "fontSize": {
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-low text-on-surface min-h-screen flex justify-center">
+<div class="w-full max-w-[390px] min-h-screen bg-surface-container-low flex flex-col relative">
+<!-- 3px aubergine top strip -->
+<div class="h-[3px] w-full bg-primary-container shrink-0"></div>
+<!-- Top bar -->
+<header class="px-space-md pt-space-sm pb-space-md flex items-center justify-between gap-space-sm shrink-0">
+<div class="flex items-center gap-space-xs min-w-0">
+<button aria-label="Back to queue" class="min-w-[44px] min-h-[44px] -ml-2 flex items-center justify-center rounded-lg text-on-surface hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<h1 class="font-headline-md text-headline-md text-on-surface tabular-nums truncate">To approve · 1 of 6</h1>
+</div>
+<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-primary-container/10 text-primary-container font-label-md text-label-md shrink-0">
+        Customer Search
+      </span>
+</header>
+<!-- Main scrollable content -->
+<main class="flex-1 px-space-md pb-44 space-y-space-md">
+<!-- Main Account & Draft Card -->
+<section class="bg-surface border border-outline-variant rounded-xl p-space-md space-y-space-md">
+<!-- Account Header -->
+<div class="space-y-1.5">
+<div class="flex items-start justify-between gap-space-sm">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Larkspur Logistics</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Dana Okafor, VP Operations</p>
+</div>
+<div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md tabular-nums shrink-0">
+<span>Qualification Score</span>
+<span class="text-primary-container font-bold">81</span>
+</div>
+</div>
+</div>
+<!-- Pre-flight badges -->
+<div class="flex flex-wrap gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary/10 text-secondary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[15px]">check_circle</span>
+<span>Email verified</span>
+</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary/10 text-secondary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[15px]">check_circle</span>
+<span>Not suppressed</span>
+</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary/10 text-secondary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[15px]">check_circle</span>
+<span>Opt-out line</span>
+</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md tabular-nums">
+<span class="material-symbols-outlined text-[15px]">token</span>
+<span>3 credits</span>
+</span>
+</div>
+<hr class="border-outline-variant/60"/>
+<!-- Draft section -->
+<div class="space-y-space-sm">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="pt-1.5">
+<p class="font-label-sm text-label-sm text-outline">Subject</p>
+<p class="font-headline-sm text-headline-sm text-on-surface mt-0.5">Reno &amp; Dallas inventory sync across NetSuite</p>
+</div>
+<button class="min-h-[44px] px-3 -mr-2 inline-flex items-center gap-1.5 rounded-lg text-primary-container font-label-lg text-label-lg hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150 shrink-0" id="edit-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+<span>Edit</span>
+</button>
+</div>
+<div class="font-body-lg text-body-lg text-on-surface space-y-3 pt-1" id="draft-body">
+<p class="tabular-nums">
+              Hi Dana — noticed Larkspur is scaling operations across both Reno and Dallas while bringing on a demand planner. Teams running NetSuite across multiple warehouses often hit a lag between regional stock counts and replenishment triggers. Fernhill Analytics cuts that reconciliation cycle from days to 15 minutes. Worth a 12-minute look next week?
+            </p>
+</div>
+<p class="font-body-sm text-body-sm text-outline pt-2">
+            Not relevant? Reply 'no' and I won't write again.
+          </p>
+</div>
+</section>
+<!-- Collapsed Accordion Section -->
+<section class="bg-surface border border-outline-variant rounded-xl overflow-hidden">
+<button aria-controls="accordion-content" aria-expanded="false" class="w-full min-h-[52px] px-space-md py-3 flex items-center justify-between gap-space-sm text-left hover:bg-surface-container/60 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary transition-colors duration-150" id="accordion-toggle" type="button">
+<span class="font-label-lg text-label-lg text-on-surface tabular-nums">
+            Why this account (4 Pass · 1 Unknown)
+          </span>
+<span class="material-symbols-outlined text-[22px] text-on-surface-variant transition-transform duration-150" id="accordion-icon">
+            expand_more
+          </span>
+</button>
+<div class="hidden px-space-md pb-space-md pt-1 border-t border-outline-variant/60 space-y-2.5" id="accordion-content">
+<div class="flex items-center justify-between gap-2">
+<span class="font-body-sm text-body-sm text-on-surface">Multi-warehouse footprint (Reno &amp; Dallas)</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+<span>Pass</span>
+</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<span class="font-body-sm text-body-sm text-on-surface">NetSuite ERP detected</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+<span>Pass</span>
+</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<span class="font-body-sm text-body-sm text-on-surface">Active demand planner hiring</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+<span>Pass</span>
+</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<span class="font-body-sm text-body-sm text-on-surface">VP Operations decision maker</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+<span>Pass</span>
+</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<span class="font-body-sm text-body-sm text-on-surface">Current WMS integration</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">help</span>
+<span>Needs check</span>
+</span>
+</div>
+</div>
+</section>
+</main>
+<!-- Sticky Bottom Action Bar -->
+<footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface-container-low/95 backdrop-blur-sm border-t border-outline-variant px-space-md pt-3 pb-space-md space-y-2.5 z-10">
+<div class="grid grid-cols-2 gap-space-sm">
+<button class="min-h-[44px] px-4 rounded-lg text-on-surface-variant font-label-lg text-label-lg hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" type="button">
+          Skip
+        </button>
+<button class="min-h-[44px] px-4 rounded-lg border border-outline-variant bg-surface text-on-surface font-label-lg text-label-lg hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" type="button">
+          Not a fit
+        </button>
+</div>
+<button class="w-full min-h-[48px] px-4 py-2.5 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg leading-snug text-center hover:bg-primary focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" type="button">
+        Approve &amp; save to maya@fernhill-analytics.example
+      </button>
+</footer>
+</div>
+<script>
+    const accordionToggle = document.getElementById('accordion-toggle');
+    const accordionContent = document.getElementById('accordion-content');
+    const accordionIcon = document.getElementById('accordion-icon');
+
+    accordionToggle.addEventListener('click', () => {
+      const isExpanded = accordionToggle.getAttribute('aria-expanded') === 'true';
+      accordionToggle.setAttribute('aria-expanded', String(!isExpanded));
+      accordionContent.classList.toggle('hidden');
+      accordionIcon.style.transform = isExpanded ? 'rotate(0deg)' : 'rotate(180deg)';
+    });
+  </script>
+</body></html>

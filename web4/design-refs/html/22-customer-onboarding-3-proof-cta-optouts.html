@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Outbound — Proof &amp; CTA + Suppression (Step 3 of 5)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-container": "#86f2e4",
+            "tertiary-fixed-dim": "#ffb86a",
+            "surface": "#fcf9f3",
+            "secondary": "#006a61",
+            "surface-tint": "#7d4a8f",
+            "tertiary-fixed": "#ffdcbc",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed-variant": "#633276",
+            "on-surface": "#1c1c18",
+            "on-surface-variant": "#4d444e",
+            "on-primary-fixed": "#320046",
+            "tertiary-container": "#4e2c00",
+            "on-secondary-fixed": "#00201d",
+            "primary-fixed": "#f9d8ff",
+            "inverse-surface": "#31312d",
+            "on-secondary-container": "#006f66",
+            "on-primary-container": "#c088d2",
+            "primary-container": "#4e1e61",
+            "secondary-fixed-dim": "#6bd8cb",
+            "on-tertiary-container": "#d58d36",
+            "error-container": "#ffdad6",
+            "background": "#fcf9f3",
+            "outline": "#7e747f",
+            "outline-variant": "#d0c3cf",
+            "surface-container-low": "#f6f3ed",
+            "surface-variant": "#e5e2dc",
+            "on-background": "#1c1c18",
+            "on-tertiary": "#ffffff",
+            "primary-fixed-dim": "#ecb1ff",
+            "on-tertiary-fixed": "#2c1700",
+            "primary": "#36034a",
+            "error": "#ba1a1a",
+            "inverse-primary": "#ecb1ff",
+            "on-error-container": "#93000a",
+            "on-error": "#ffffff",
+            "on-tertiary-fixed-variant": "#683d00",
+            "on-secondary-fixed-variant": "#005049",
+            "surface-dim": "#dcdad4",
+            "on-primary": "#ffffff",
+            "surface-container-high": "#ebe8e2",
+            "on-secondary": "#ffffff",
+            "surface-container": "#f0eee8",
+            "secondary-fixed": "#89f5e7",
+            "inverse-on-surface": "#f3f0ea",
+            "surface-bright": "#fcf9f3",
+            "surface-container-highest": "#e5e2dc",
+            "tertiary": "#301a00"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "space-xl": "2rem",
+            "gutter": "1.5rem",
+            "space-xs": "0.25rem",
+            "margin": "1.5rem",
+            "space-lg": "1.5rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-md": ["Inter"],
+            "label-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-lg": ["Inter"],
+            "label-lg": ["Inter"],
+            "label-sm": ["Inter"]
+          },
+          "fontSize": {
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface antialiased min-h-screen flex flex-col">
+<!-- 3px Aubergine Mode Accent Top Strip -->
+<div class="h-[3px] w-full bg-primary-container"></div>
+<!-- Onboarding Top Bar -->
+<header class="w-full bg-surface-container-low">
+<div class="max-w-[1360px] mx-auto px-space-lg h-16 flex items-center justify-between">
+<!-- Left: Logo + Mode Badge + Workspace -->
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded-lg bg-primary-container flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined text-[18px]">outbound</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Outbound</span>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-container text-on-primary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[14px]">manage_search</span>
+          Customer Search
+        </span>
+<span class="h-4 w-px bg-outline-variant hidden sm:inline-block"></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant hidden sm:inline-block">Fernhill Analytics</span>
+</div>
+<!-- Right: Save status + Finish later -->
+<div class="flex items-center gap-5">
+<span class="inline-flex items-center gap-1.5 font-body-sm text-body-sm text-secondary">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+          Saved automatically
+        </span>
+<button class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-lg text-label-lg text-on-surface hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" type="button">
+          Finish later
+        </button>
+</div>
+</div>
+</header>
+<!-- Stepper -->
+<nav aria-label="Onboarding progress" class="w-full bg-surface-container-low/60 border-b border-outline-variant">
+<div class="max-w-[1360px] mx-auto px-space-lg py-3">
+<ol class="flex flex-wrap items-center gap-2 sm:gap-3 font-body-sm text-body-sm">
+<li class="inline-flex items-center gap-1.5 text-secondary font-label-lg text-label-lg">
+<span class="w-5 h-5 rounded-full bg-secondary-container text-on-secondary-container inline-flex items-center justify-center text-[12px] tabular-nums">1</span>
+<span>Your company</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</li>
+<li class="text-outline-variant">·</li>
+<li class="inline-flex items-center gap-1.5 text-secondary font-label-lg text-label-lg">
+<span class="w-5 h-5 rounded-full bg-secondary-container text-on-secondary-container inline-flex items-center justify-center text-[12px] tabular-nums">2</span>
+<span>ICP brief</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</li>
+<li class="text-outline-variant">·</li>
+<li aria-current="step" class="inline-flex items-center gap-1.5 text-primary-container font-label-lg text-label-lg">
+<span class="w-5 h-5 rounded-full bg-primary-container text-on-primary inline-flex items-center justify-center text-[12px] tabular-nums">3</span>
+<span>Proof &amp; CTA</span>
+</li>
+<li class="text-outline-variant">·</li>
+<li class="inline-flex items-center gap-1.5 text-on-surface-variant">
+<span class="w-5 h-5 rounded-full bg-surface-container-high text-on-surface-variant inline-flex items-center justify-center text-[12px] tabular-nums">4</span>
+<span>Preview accounts</span>
+</li>
+<li class="text-outline-variant">·</li>
+<li class="inline-flex items-center gap-1.5 text-on-surface-variant">
+<span class="w-5 h-5 rounded-full bg-surface-container-high text-on-surface-variant inline-flex items-center justify-center text-[12px] tabular-nums">5</span>
+<span>Mailbox &amp; safety</span>
+</li>
+</ol>
+</div>
+</nav>
+<!-- Main Content -->
+<main class="flex-1 w-full max-w-[1360px] mx-auto px-space-lg py-space-xl">
+<!-- Page Title -->
+<div class="mb-space-lg">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Proof &amp; CTA + suppression</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">Choose what evidence to cite, what to ask for, and who to exclude before we preview accounts.</p>
+</div>
+<!-- 12-Column Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
+<!-- Left Column (7 cols) -->
+<div class="lg:col-span-7 space-y-6">
+<!-- 1. Proof Points -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-center justify-between mb-4">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Pick 1–2 proof points</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">We weave your selected proof into the second sentence.</p>
+</div>
+<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md tabular-nums" id="proof-counter">
+              1 of 2 picked
+            </span>
+</div>
+<div class="space-y-3" id="proof-list">
+<!-- Proof 1 (Selected) -->
+<button class="proof-card w-full text-left p-4 rounded-lg border-2 border-primary-container bg-surface-container-low/60 flex items-start gap-3 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" data-proof="case-study" data-selected="true" type="button">
+<span class="proof-check mt-0.5 w-5 h-5 rounded bg-primary-container text-on-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[15px]">check</span>
+</span>
+<div class="flex-1 min-w-0">
+<div class="font-body-md text-body-md font-medium text-on-surface">
+                  Case study: regional food distributor cut stock-outs 31%
+                </div>
+<div class="mt-2 flex items-center gap-2">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container border border-outline-variant font-label-sm text-label-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-[13px]">link</span>
+                    fernhill-analytics.example/customers
+                  </span>
+</div>
+</div>
+</button>
+<!-- Proof 2 (Unselected) -->
+<button class="proof-card w-full text-left p-4 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low flex items-start gap-3 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" data-proof="spreadsheets" data-selected="false" type="button">
+<span class="proof-check mt-0.5 w-5 h-5 rounded border border-outline-variant bg-surface-container-lowest flex items-center justify-center shrink-0 text-transparent">
+<span class="material-symbols-outlined text-[15px]">check</span>
+</span>
+<div class="flex-1 min-w-0">
+<div class="font-body-md text-body-md font-medium text-on-surface">
+                  Pain point: forecasts rebuilt in spreadsheets every month
+                </div>
+</div>
+</button>
+<!-- Proof 3 (Unselected) -->
+<button class="proof-card w-full text-left p-4 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low flex items-start gap-3 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" data-proof="overstock" data-selected="false" type="button">
+<span class="proof-check mt-0.5 w-5 h-5 rounded border border-outline-variant bg-surface-container-lowest flex items-center justify-center shrink-0 text-transparent">
+<span class="material-symbols-outlined text-[15px]">check</span>
+</span>
+<div class="flex-1 min-w-0">
+<div class="font-body-md text-body-md font-medium text-on-surface">
+                  Pain point: overstock tied up in slow SKUs
+                </div>
+</div>
+</button>
+</div>
+<div class="mt-3 pt-2">
+<button class="inline-flex items-center gap-1.5 font-label-lg text-label-lg text-primary-container hover:underline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+              Add your own
+            </button>
+</div>
+</section>
+<!-- 2. CTA Radio Cards -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-1">What do you ask for?</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-4">Single clear next step at the end of the email.</p>
+<div aria-label="Call to action" class="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup">
+<button aria-checked="true" class="cta-card text-left p-3.5 rounded-lg border-2 border-primary-container bg-surface-container-low/60 flex flex-col justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" data-cta="call" role="radio" type="button">
+<div class="flex items-center justify-between w-full">
+<span class="material-symbols-outlined text-[20px] text-primary-container">calendar_today</span>
+<span class="cta-dot w-4 h-4 rounded-full border-4 border-primary-container bg-surface-container-lowest"></span>
+</div>
+<span class="font-label-lg text-label-lg text-on-surface">A 15-minute call</span>
+</button>
+<button aria-checked="false" class="cta-card text-left p-3.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low flex flex-col justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" data-cta="referral" role="radio" type="button">
+<div class="flex items-center justify-between w-full">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">person_search</span>
+<span class="cta-dot w-4 h-4 rounded-full border border-outline-variant bg-surface-container-lowest"></span>
+</div>
+<span class="font-label-lg text-label-lg text-on-surface">Reply with the right person</span>
+</button>
+<button aria-checked="false" class="cta-card text-left p-3.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low flex flex-col justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" data-cta="video" role="radio" type="button">
+<div class="flex items-center justify-between w-full">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">play_circle</span>
+<span class="cta-dot w-4 h-4 rounded-full border border-outline-variant bg-surface-container-lowest"></span>
+</div>
+<span class="font-label-lg text-label-lg text-on-surface">A short demo video link</span>
+</button>
+</div>
+</section>
+<!-- 3. Tone Segmented Control -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Tone</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Sets phrasing and formality across all sequences.</p>
+</div>
+<div aria-label="Email tone" class="inline-flex p-1 rounded-lg bg-surface-container border border-outline-variant" role="tablist">
+<button aria-selected="true" class="tone-btn px-3.5 py-1.5 rounded-md bg-surface-container-lowest text-on-surface font-label-lg text-label-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-primary transition-colors" data-tone="direct" role="tab" type="button">
+                Plain &amp; direct
+              </button>
+<button aria-selected="false" class="tone-btn px-3.5 py-1.5 rounded-md text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary transition-colors" data-tone="warm" role="tab" type="button">
+                Warm
+              </button>
+<button aria-selected="false" class="tone-btn px-3.5 py-1.5 rounded-md text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary transition-colors" data-tone="formal" role="tab" type="button">
+                Formal
+              </button>
+</div>
+</div>
+</section>
+<!-- 4. Opt-outs & Suppression -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-5">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Opt-outs &amp; suppression</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Built-in compliance and domain exclusions.</p>
+</div>
+<!-- Toggle 1: Opt-out line -->
+<div class="flex items-start justify-between gap-4 pb-4 border-b border-outline-variant">
+<div class="space-y-1.5">
+<label class="font-label-lg text-label-lg text-on-surface block cursor-pointer" for="toggle-optout">
+                Add an opt-out line to every email
+              </label>
+<p class="font-body-sm text-body-sm text-on-surface-variant italic bg-surface-container-low px-3 py-1.5 rounded-lg border border-outline-variant">
+                "Not relevant? Reply 'no' and I won't write again."
+              </p>
+</div>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" id="toggle-optout" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-on-primary shadow transition"></span>
+</button>
+</div>
+<!-- Do not contact list -->
+<div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-outline-variant">
+<div>
+<div class="font-label-lg text-label-lg text-on-surface">Do not contact list</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+<span class="tabular-nums font-medium text-on-surface">142 domains suppressed</span>
+<span class="mx-1.5 text-outline-variant">·</span>
+<button class="text-primary-container hover:underline font-label-md text-label-md focus:outline-none focus:ring-2 focus:ring-primary rounded" type="button">
+                  View list
+                </button>
+</div>
+</div>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container font-label-lg text-label-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">upload_file</span>
+              Upload CSV
+            </button>
+</div>
+<!-- Toggle 2: Skip opted-out -->
+<div class="flex items-center justify-between gap-4">
+<label class="font-label-lg text-label-lg text-on-surface cursor-pointer" for="toggle-global-skip">
+              Skip anyone who opted out from any of your mailboxes
+            </label>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" id="toggle-global-skip" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-on-primary shadow transition"></span>
+</button>
+</div>
+</section>
+</div>
+<!-- Right Column (5 cols): Live Preview -->
+<aside class="lg:col-span-5 lg:sticky lg:top-6">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+<div class="px-space-lg py-4 bg-surface-container-low border-b border-outline-variant flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary-container">visibility</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">How an email will sound</h2>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[13px]">check_circle</span>
+              Pass
+            </span>
+</div>
+<div class="p-space-lg space-y-4">
+<!-- Recipient & Subject -->
+<div class="space-y-1.5 pb-3 border-b border-outline-variant">
+<div class="font-body-sm text-body-sm text-on-surface-variant">
+                To: <span class="text-on-surface font-medium">Dana, VP Operations</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">
+                Subject: <span class="text-on-surface font-medium" id="preview-subject">Stock-out reduction at regional distributors</span>
+</div>
+</div>
+<!-- Email Body -->
+<div class="font-body-md text-body-md text-on-surface space-y-3 leading-relaxed">
+<p id="preview-greeting">Hi Dana,</p>
+<p id="preview-opener">I noticed you lead operations at a multi-warehouse distributor.</p>
+<p class="bg-primary-fixed/40 px-2.5 py-1.5 rounded-lg border border-outline-variant/60" id="preview-proof">
+                We recently helped a regional food distributor cut stock-outs by 31% without replacing their ERP.
+              </p>
+<p class="bg-secondary-container/40 px-2.5 py-1.5 rounded-lg border border-outline-variant/60" id="preview-cta">
+                Would you be open to a 15-minute call next week to see if the same approach fits?
+              </p>
+<p class="pt-1">Best,<br/>Alex — Fernhill Analytics</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant pt-2 border-t border-outline-variant" id="preview-optout">
+                Not relevant? Reply 'no' and I won't write again.
+              </p>
+</div>
+</div>
+<!-- Preview Footer -->
+<div class="px-space-lg py-3 bg-surface-container-low border-t border-outline-variant flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant tabular-nums" id="preview-metrics">92 words · reading grade 7</span>
+<span class="font-label-sm text-label-sm text-outline">Preview only — nothing is sent</span>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<!-- Sticky/Bottom Action Footer -->
+<footer class="w-full bg-surface-container-low border-t border-outline-variant mt-auto">
+<div class="max-w-[1360px] mx-auto px-space-lg py-4 flex items-center justify-between">
+<button class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">arrow_back</span>
+        Back
+      </button>
+<button class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:bg-primary focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" type="button">
+        Show me qualified accounts
+        <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+</footer>
+<script>
+    (function () {
+      const proofCards = document.querySelectorAll('.proof-card');
+      const proofCounter = document.getElementById('proof-counter');
+      const ctaCards = document.querySelectorAll('.cta-card');
+      const toneBtns = document.querySelectorAll('.tone-btn');
+      const toggleOptout = document.getElementById('toggle-optout');
+      const toggleGlobalSkip = document.getElementById('toggle-global-skip');
+
+      const previewProof = document.getElementById('preview-proof');
+      const previewCta = document.getElementById('preview-cta');
+      const previewOptout = document.getElementById('preview-optout');
+      const previewGreeting = document.getElementById('preview-greeting');
+
+      const proofCopy = {
+        'case-study': 'We recently helped a regional food distributor cut stock-outs by 31% without replacing their ERP.',
+        'spreadsheets': 'Many ops teams we speak with still rebuild demand forecasts in spreadsheets every month.',
+        'overstock': 'We help distribution teams free up working capital tied up in slow-moving SKUs.'
+      };
+
+      const ctaCopy = {
+        'call': 'Would you be open to a 15-minute call next week to see if the same approach fits?',
+        'referral': 'If this sits with someone else on your team, could you point me to the right person?',
+        'video': 'Happy to send over a 2-minute video showing how it works—worth a look?'
+      };
+
+      const toneGreetings = {
+        'direct': 'Hi Dana,',
+        'warm': 'Hi Dana — hope your week is going well.',
+        'formal': 'Dear Dana,'
+      };
+
+      function updateProofUI() {
+        const selected = Array.from(proofCards).filter(c => c.dataset.selected === 'true');
+        proofCounter.textContent = `${selected.length} of 2 picked`;
+        if (selected.length > 0) {
+          const texts = selected.map(c => proofCopy[c.dataset.proof]);
+          previewProof.textContent = texts.join(' ');
+        } else {
+          previewProof.textContent = 'Select at least one proof point to preview.';
+        }
+      }
+
+      proofCards.forEach(card => {
+        card.addEventListener('click', () => {
+          const isSelected = card.dataset.selected === 'true';
+          const selectedCount = Array.from(proofCards).filter(c => c.dataset.selected === 'true').length;
+
+          if (!isSelected && selectedCount >= 2) return;
+          if (isSelected && selectedCount <= 1) return;
+
+          card.dataset.selected = isSelected ? 'false' : 'true';
+          const check = card.querySelector('.proof-check');
+
+          if (card.dataset.selected === 'true') {
+            card.classList.remove('border', 'border-outline-variant', 'bg-surface-container-lowest');
+            card.classList.add('border-2', 'border-primary-container', 'bg-surface-container-low/60');
+            check.classList.remove('border', 'border-outline-variant', 'bg-surface-container-lowest', 'text-transparent');
+            check.classList.add('bg-primary-container', 'text-on-primary');
+          } else {
+            card.classList.remove('border-2', 'border-primary-container', 'bg-surface-container-low/60');
+            card.classList.add('border', 'border-outline-variant', 'bg-surface-container-lowest');
+            check.classList.remove('bg-primary-container', 'text-on-primary');
+            check.classList.add('border', 'border-outline-variant', 'bg-surface-container-lowest', 'text-transparent');
+          }
+          updateProofUI();
+        });
+      });
+
+      ctaCards.forEach(card => {
+        card.addEventListener('click', () => {
+          ctaCards.forEach(c => {
+            c.setAttribute('aria-checked', 'false');
+            c.classList.remove('border-2', 'border-primary-container', 'bg-surface-container-low/60');
+            c.classList.add('border', 'border-outline-variant', 'bg-surface-container-lowest');
+            const dot = c.querySelector('.cta-dot');
+            dot.classList.remove('border-4', 'border-primary-container');
+            dot.classList.add('border', 'border-outline-variant');
+          });
+          card.setAttribute('aria-checked', 'true');
+          card.classList.remove('border', 'border-outline-variant', 'bg-surface-container-lowest');
+          card.classList.add('border-2', 'border-primary-container', 'bg-surface-container-low/60');
+          const dot = card.querySelector('.cta-dot');
+          dot.classList.remove('border', 'border-outline-variant');
+          dot.classList.add('border-4', 'border-primary-container');
+
+          previewCta.textContent = ctaCopy[card.dataset.cta];
+        });
+      });
+
+      toneBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          toneBtns.forEach(b => {
+            b.setAttribute('aria-selected', 'false');
+            b.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+            b.classList.add('text-on-surface-variant');
+          });
+          btn.setAttribute('aria-selected', 'true');
+          btn.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+          btn.classList.remove('text-on-surface-variant');
+
+          previewGreeting.textContent = toneGreetings[btn.dataset.tone];
+        });
+      });
+
+      function setupToggle(btn, onChange) {
+        btn.addEventListener('click', () => {
+          const checked = btn.getAttribute('aria-checked') === 'true';
+          const next = !checked;
+          btn.setAttribute('aria-checked', String(next));
+          const knob = btn.querySelector('span');
+          if (next) {
+            btn.classList.remove('bg-surface-variant');
+            btn.classList.add('bg-primary-container');
+            knob.classList.remove('translate-x-0');
+            knob.classList.add('translate-x-5');
+          } else {
+            btn.classList.remove('bg-primary-container');
+            btn.classList.add('bg-surface-variant');
+            knob.classList.remove('translate-x-5');
+            knob.classList.add('translate-x-0');
+          }
+          if (onChange) onChange(next);
+        });
+      }
+
+      setupToggle(toggleOptout, (isOn) => {
+        previewOptout.style.display = isOn ? 'block' : 'none';
+      });
+      setupToggle(toggleGlobalSkip);
+    })();
+  </script>
+</body></html>

@@ -1,0 +1,297 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { Ellipsis, Hourglass, LoaderCircle, Pause, Search, TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { client, ok } from "../api/client";
+import { cx } from "../lib/cx";
+import { useActiveRun, useEngine } from "../lib/engine";
+import { useUsage } from "../lib/usage";
+import { useMode } from "../mode/ModeContext";
+import { AccountMenu } from "./AccountMenu";
+import { Banner } from "./Banner";
+import { Bell } from "./Bell";
+import { CampaignGate } from "./gate/CampaignGate";
+import { useGate } from "./gate/useGate";
+import { initials, ModeTag, type MenuName } from "./menus";
+import { here, useNav, type NavItem } from "./nav";
+import { MOD, Palette, Shortcuts, typing } from "./Palette";
+import { useCurrent } from "./session";
+import { Switcher } from "./Switcher";
+import { Tour } from "../tour/Tour";
+
+/**
+ * One line, never wrapped: running with the next search's time, a search running, waiting its turn,
+ * stuck (queued with nothing picking it up), or stopped. Opens Searches.
+ */
+function EngineChip() {
+  const engine = useEngine();
+  const run = useActiveRun();
+  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 60_000 });
+  if (engine.loading) return <span aria-hidden className="shimmer h-9 w-52 rounded-full" />;
+  const chip = "inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-small font-medium whitespace-nowrap";
+  let body: ReactNode;
+  if (!engine.running)
+    body = (
+      <span className={cx(chip, "bg-surface-3 text-ink")}>
+        <Pause className="size-4 text-ink-2" aria-hidden />
+        Engine stopped
+      </span>
+    );
+  else if (run.stuck)
+    body = (
+      <span className={cx(chip, "bg-attention-soft text-attention")}>
+        <TriangleAlert className="size-4" aria-hidden />
+        Engine stuck — needs attention
+      </span>
+    );
+  else if (run.running)
+    body = (
+      <span className={cx(chip, "bg-working-soft text-working")}>
+        <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+        Search running
+      </span>
+    );
+  else if (run.queued)
+    body = (
+      <span className={cx(chip, "border border-line-strong bg-surface text-ink")}>
+        <Hourglass className="size-4 text-ink-2" aria-hidden />
+        Engine waiting its turn
+      </span>
+    );
+  else {
+    const next = auto.data?.next_search ? new Date(auto.data.next_search).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
+    body = (
+      <span className={cx(chip, "border border-line-strong bg-surface text-ink")}>
+        <span aria-hidden className="size-2 rounded-full bg-good-dot" />
+        Engine running{next && ` · next search ${next}`}
+      </span>
+    );
+  }
+  return (
+    <Link to="/runs" className="inline-flex min-h-6 items-center rounded-full hover:opacity-90">
+      {body}
+    </Link>
+  );
+}
+
+function Credits() {
+  const usage = useUsage();
+  const left = usage.data?.credits.remaining_milli;
+  if (left == null) return null;
+  return <span className="tnum text-body whitespace-nowrap text-ink-2">{Math.floor(left / 1000).toLocaleString()} credits</span>;
+}
+
+export function Shell({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Setup and the proof-page editor are full-screen flows of their own: no menu, no banner.
+  if (/\/onboarding\/?$/.test(pathname) || /\/leads\/[^/]+\/page\/?$/.test(pathname)) return <>{children}</>;
+  return <Frame>{children}</Frame>;
+}
+
+/** The top bar's search: opens the command palette, where Enter with nothing chosen searches the records list. */
+function TopSearch({ onOpen }: { onOpen: () => void }) {
+  const { words } = useMode();
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Meta+K Control+K"
+        className="mr-auto hidden min-h-10 w-full max-w-[420px] items-center gap-2.5 rounded-control border border-line-strong bg-surface px-3 text-left text-body text-faint hover:border-ink-2 md:flex"
+      >
+        <Search className="size-4.5 shrink-0 text-ink-2" aria-hidden />
+        <span className="flex-1 truncate">Search {words.records.toLowerCase()}, people…</span>
+        <kbd className="rounded-md border border-line bg-surface-2 px-1.5 font-sans text-label font-semibold text-ink-2">{MOD}K</kbd>
+      </button>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Search ${words.records.toLowerCase()}, people and pages`}
+        className="flex size-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2 md:hidden"
+      >
+        <Search className="size-5" aria-hidden />
+      </button>
+    </>
+  );
+}
+
+function NavLink({ item, current }: { item: NavItem; current: boolean }) {
+  return (
+    <Link
+      to={item.to}
+      aria-current={current ? "page" : undefined}
+      data-tour={item.tour}
+      className={cx(
+        "relative flex min-h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-body whitespace-nowrap transition-colors duration-150",
+        current ? "bg-surface-2 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-surface-2 hover:text-ink",
+      )}
+    >
+      {current && <span aria-hidden className="absolute inset-y-1.5 -left-4 w-[3px] rounded-r-full bg-accent-mode" />}
+      <item.icon className="size-4.5 shrink-0" aria-hidden />
+      <span className="flex-1">{item.label}</span>
+      {item.badge ? (
+        <span
+          className={cx(
+            "tnum min-w-6 rounded-full px-1.5 text-center text-label leading-6 font-semibold",
+            item.tone === "attention" ? "bg-attention-soft text-attention" : "bg-surface-3 text-ink-2",
+          )}
+        >
+          {item.badge}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  const { workspace, me } = useCurrent();
+  const { mode } = useMode();
+  const places = useNav();
+  const gate = useGate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const base = `/w/${encodeURIComponent(workspace.slug)}`;
+  // While the gate stands the menu counts nothing; Settings and the brief (and setup) stay open.
+  const nav = gate ? places.map((item) => ({ ...item, badge: undefined })) : places;
+  const gated = gate && !["/settings", "/campaigns", "/onboarding"].some((to) => here(pathname, base, to));
+  // Only one menu open at a time: the switcher (sidebar or phone top bar), the account menu or the bell.
+  const [menu, setMenu] = useState<MenuName | null>(null);
+  const [palette, setPalette] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  const opener = useCallback((name: MenuName) => (open: boolean) => setMenu((m) => (open ? name : m === name ? null : m)), []);
+  const switcher = useCallback((open: boolean) => opener("switcher")(open), [opener]);
+  // The phone's switcher sits in the top bar; it is a menu of its own so the hidden sidebar one never closes it.
+  const phoneSwitcher = useCallback((open: boolean) => opener("phone-switcher")(open), [opener]);
+  const account = useCallback((open: boolean) => opener("account")(open), [opener]);
+  const bell = useCallback((open: boolean) => opener("bell")(open), [opener]);
+  useEffect(() => setMenu(null), [pathname]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setMenu(null);
+        setShortcuts(false);
+        setPalette((p) => !p);
+      } else if (e.key === "?" && !typing(e.target) && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        setPalette(false);
+        setShortcuts(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const name = me.user.name || me.user.email;
+  return (
+    <div className="min-h-screen bg-bg">
+      <div aria-hidden className="fixed inset-x-0 top-0 z-50 h-[3px] bg-accent-mode" />
+      <div className="pt-[3px] lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+        <aside className="hidden border-r border-line bg-bg lg:sticky lg:top-[3px] lg:flex lg:h-[calc(100vh-3px)] lg:flex-col">
+          <div className="border-b border-line px-4 pt-4 pb-4">
+            <Switcher open={menu === "switcher"} onOpen={switcher} />
+            <ModeTag mode={mode} className="mt-2" />
+          </div>
+          <nav aria-label="Main" className="flex flex-1 flex-col gap-1 overflow-y-auto p-4">
+            {nav.map((item) => (
+              <NavLink key={item.to} item={item} current={here(pathname, base, item.to)} />
+            ))}
+          </nav>
+          <div className="flex items-center gap-3 border-t border-line p-4">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-small font-semibold text-primary-ink">{initials(name)}</span>
+            <div className="min-w-0">
+              <div className="truncate text-body font-semibold text-ink">{name}</div>
+              <div className="truncate text-small text-ink-2">{me.user.email}</div>
+            </div>
+          </div>
+        </aside>
+        <div className="min-w-0">
+          <header className="sticky top-[3px] z-30 flex h-16 items-center gap-3 border-b border-line bg-bg px-4 sm:px-6 lg:px-8">
+            <div className="mr-auto min-w-0 lg:hidden">
+              <Switcher open={menu === "phone-switcher"} onOpen={phoneSwitcher} compact />
+            </div>
+            <TopSearch
+              onOpen={() => {
+                setMenu(null);
+                setPalette(true);
+              }}
+            />
+            <div className="hidden md:block">
+              <EngineChip />
+            </div>
+            <div className="hidden xl:block">
+              <Credits />
+            </div>
+            <Bell open={menu === "bell"} onOpen={bell} />
+            <AccountMenu open={menu === "account"} onOpen={account} />
+          </header>
+          <main className="mx-auto w-full max-w-[1360px] px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-6">
+            <Banner gated={Boolean(gated)} />
+            {gated ? <CampaignGate data={gate} /> : children}
+          </main>
+        </div>
+      </div>
+      <TabBar items={nav} pathname={pathname} base={base} />
+      <Palette
+        open={palette}
+        onClose={() => setPalette(false)}
+        onShortcuts={() => {
+          setPalette(false);
+          setShortcuts(true);
+        }}
+      />
+      <Shortcuts open={shortcuts} onClose={() => setShortcuts(false)} />
+      <Tour blocked={Boolean(gate)} />
+    </div>
+  );
+}
+
+/**
+ * On a phone the menu is a bar at the bottom: the four places people use every day, and More for the
+ * rest. The badge counts are the same as the side menu's.
+ */
+function TabBar({ items, pathname, base }: { items: NavItem[]; pathname: string; base: string }) {
+  const main = items.slice(0, 4);
+  const more = items.slice(4);
+  const inMore = more.some((i) => here(pathname, base, i.to));
+  const tab = "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-label font-semibold";
+  return (
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-surface lg:hidden">
+      {main.map((item) => {
+        const current = here(pathname, base, item.to);
+        return (
+          <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined} data-tour={item.tour} className={cx(tab, current ? "text-ink" : "text-muted")}>
+            {current && <span aria-hidden className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-accent-mode" />}
+            <span className="relative">
+              <item.icon className="size-5" aria-hidden />
+              {item.badge ? (
+                <span
+                  className={cx(
+                    "tnum absolute -top-1.5 left-3 min-w-4 rounded-full px-1 text-center text-label leading-4",
+                    item.tone === "attention" ? "bg-attention-soft text-attention" : "bg-surface-3 text-ink-2",
+                  )}
+                >
+                  {item.badge}
+                </span>
+              ) : null}
+            </span>
+            {item.label}
+          </Link>
+        );
+      })}
+      <details className="group relative flex flex-1">
+        <summary data-tour="nav-more" className={cx(tab, "cursor-pointer list-none", inMore ? "text-ink" : "text-muted")}>
+          <Ellipsis className="size-5" aria-hidden />
+          More
+        </summary>
+        <div className="absolute right-2 bottom-full mb-2 w-48 rounded-xl border border-line bg-surface p-1 shadow-2">
+          {more.map((item) => (
+            <Link key={item.to} to={item.to} className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-body font-medium text-ink-2 hover:bg-surface-2">
+              <item.icon className="size-4.5" aria-hidden />
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      </details>
+    </nav>
+  );
+}

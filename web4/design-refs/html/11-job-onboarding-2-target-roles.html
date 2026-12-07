@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Job onboarding 2 — Target roles | Outbound</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-container": "#c088d2",
+            "tertiary": "#301a00",
+            "on-tertiary-container": "#d58d36",
+            "inverse-surface": "#31312d",
+            "surface-container-highest": "#e5e2dc",
+            "background": "#fcf9f3",
+            "inverse-on-surface": "#f3f0ea",
+            "surface-variant": "#e5e2dc",
+            "on-primary-fixed-variant": "#633276",
+            "primary": "#36034a",
+            "surface-tint": "#7d4a8f",
+            "on-secondary-fixed-variant": "#005049",
+            "on-secondary-fixed": "#00201d",
+            "surface-container-lowest": "#ffffff",
+            "on-surface-variant": "#4d444e",
+            "on-error-container": "#93000a",
+            "surface": "#fcf9f3",
+            "surface-dim": "#dcdad4",
+            "on-primary-fixed": "#320046",
+            "on-tertiary": "#ffffff",
+            "on-background": "#1c1c18",
+            "on-primary": "#ffffff",
+            "tertiary-fixed-dim": "#ffb86a",
+            "primary-fixed": "#f9d8ff",
+            "surface-bright": "#fcf9f3",
+            "secondary-fixed": "#89f5e7",
+            "on-secondary": "#ffffff",
+            "on-error": "#ffffff",
+            "primary-fixed-dim": "#ecb1ff",
+            "tertiary-fixed": "#ffdcbc",
+            "error": "#ba1a1a",
+            "outline-variant": "#d0c3cf",
+            "surface-container-high": "#ebe8e2",
+            "secondary": "#006a61",
+            "on-tertiary-fixed": "#2c1700",
+            "primary-container": "#4e1e61",
+            "surface-container-low": "#f6f3ed",
+            "secondary-fixed-dim": "#6bd8cb",
+            "secondary-container": "#86f2e4",
+            "error-container": "#ffdad6",
+            "inverse-primary": "#ecb1ff",
+            "on-tertiary-fixed-variant": "#683d00",
+            "on-surface": "#1c1c18",
+            "surface-container": "#f0eee8",
+            "tertiary-container": "#4e2c00",
+            "outline": "#7e747f",
+            "on-secondary-container": "#006f66"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Inter"],
+            "headline-sm": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "label-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-lg": ["Inter"],
+            "label-sm": ["Inter"]
+          },
+          "fontSize": {
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex flex-col antialiased">
+<!-- 3px Teal Top Strip -->
+<div class="h-1 w-full bg-secondary shrink-0"></div>
+<!-- Top Bar -->
+<header class="bg-surface-container-low w-full">
+<div class="max-w-7xl mx-auto px-gutter h-16 flex items-center justify-between">
+<!-- Left: Outbound Logo + Job Search Badge -->
+<div class="flex items-center gap-space-md">
+<a class="flex items-center gap-space-sm focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-lg" href="#">
+<div class="w-7 h-7 rounded-lg bg-primary-container flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined text-base">outbound</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Outbound</span>
+</a>
+<span class="inline-flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+          Job Search
+        </span>
+</div>
+<!-- Right: Saved automatically + Finish later -->
+<div class="flex items-center gap-space-lg">
+<div class="hidden sm:flex items-center gap-space-xs text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-secondary text-lg">cloud_done</span>
+<span>Saved automatically</span>
+</div>
+<button class="px-space-md py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors min-h-[36px]" type="button">
+          Finish later
+        </button>
+</div>
+</div>
+</header>
+<!-- 5-Step Stepper -->
+<nav aria-label="Onboarding progress" class="bg-surface-container-low border-b border-outline-variant/60">
+<div class="max-w-7xl mx-auto px-gutter py-space-md">
+<ol class="flex items-center justify-between max-w-4xl mx-auto gap-space-sm overflow-x-auto">
+<!-- Step 1: Completed -->
+<li class="flex items-center gap-space-sm shrink-0">
+<span class="w-6 h-6 rounded-full bg-secondary text-on-secondary flex items-center justify-center">
+<span class="material-symbols-outlined text-sm font-bold">check</span>
+</span>
+<span class="font-label-lg text-label-lg text-secondary">Résumé</span>
+</li>
+<li class="flex-1 h-px bg-secondary/40 min-w-[24px]"></li>
+<!-- Step 2: Current -->
+<li aria-current="step" class="flex items-center gap-space-sm shrink-0">
+<span class="w-6 h-6 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-label-md text-label-md tabular-nums ring-4 ring-secondary-container">
+            2
+          </span>
+<span class="font-label-lg text-label-lg text-on-surface">Target roles</span>
+</li>
+<li class="flex-1 h-px bg-outline-variant min-w-[24px]"></li>
+<!-- Step 3: Upcoming -->
+<li class="flex items-center gap-space-sm shrink-0">
+<span class="w-6 h-6 rounded-full bg-surface-container-highest text-on-surface-variant flex items-center justify-center font-label-md text-label-md tabular-nums">
+            3
+          </span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">Proof &amp; tone</span>
+</li>
+<li class="flex-1 h-px bg-outline-variant min-w-[24px]"></li>
+<!-- Step 4: Upcoming -->
+<li class="flex items-center gap-space-sm shrink-0">
+<span class="w-6 h-6 rounded-full bg-surface-container-highest text-on-surface-variant flex items-center justify-center font-label-md text-label-md tabular-nums">
+            4
+          </span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">Preview matches</span>
+</li>
+<li class="flex-1 h-px bg-outline-variant min-w-[24px]"></li>
+<!-- Step 5: Upcoming -->
+<li class="flex items-center gap-space-sm shrink-0">
+<span class="w-6 h-6 rounded-full bg-surface-container-highest text-on-surface-variant flex items-center justify-center font-label-md text-label-md tabular-nums">
+            5
+          </span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">Mailbox</span>
+</li>
+</ol>
+</div>
+</nav>
+<!-- Main Content -->
+<main class="flex-1 w-full max-w-7xl mx-auto px-gutter py-space-xl">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
+<!-- LEFT / MAIN (8 cols) -->
+<section class="lg:col-span-8 space-y-space-lg">
+<div>
+<p class="font-label-md text-label-md text-secondary uppercase tracking-wider mb-space-xs">Step 2 of 5</p>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">What would make a role worth it?</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-space-xs">Define your criteria so we only surface roles and companies that fit your actual bar.</p>
+</div>
+<!-- 1. Target titles -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between">
+<label class="font-headline-sm text-headline-sm text-on-surface">Target titles</label>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Select all that apply</span>
+</div>
+<div class="flex flex-wrap gap-space-sm" id="target-titles-group">
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-full bg-secondary-container text-on-secondary-container border border-secondary/30 font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors min-h-[36px]" data-chip="selected" type="button">
+<span>Senior Backend Engineer</span>
+<span class="material-symbols-outlined text-base">check</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-full bg-secondary-container text-on-secondary-container border border-secondary/30 font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors min-h-[36px]" data-chip="selected" type="button">
+<span>Staff Engineer</span>
+<span class="material-symbols-outlined text-base">check</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-full bg-surface-container-low text-on-surface-variant border border-outline-variant hover:bg-surface-container font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors min-h-[36px]" data-chip="unselected" type="button">
+<span>Platform Engineer</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-full bg-surface-container-lowest text-primary-container border border-dashed border-outline hover:bg-surface-container-low font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors min-h-[36px]" type="button">
+<span class="material-symbols-outlined text-base">add</span>
+<span>Add</span>
+</button>
+</div>
+</div>
+<!-- 2. Where -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-lg">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Where</h2>
+<!-- Segmented Control -->
+<div class="space-y-space-xs">
+<span class="block font-label-md text-label-md text-on-surface-variant">Work arrangement</span>
+<div aria-label="Work arrangement" class="inline-flex p-1 rounded-lg bg-surface-container-low border border-outline-variant" role="group">
+<button class="px-space-lg py-space-sm rounded-lg bg-surface-container-lowest text-on-surface shadow-sm font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 transition-all min-h-[36px]" data-segment="active" type="button">
+                Remote
+              </button>
+<button class="px-space-lg py-space-sm rounded-lg text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 transition-all min-h-[36px]" data-segment="inactive" type="button">
+                Hybrid
+              </button>
+<button class="px-space-lg py-space-sm rounded-lg text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 transition-all min-h-[36px]" data-segment="inactive" type="button">
+                Onsite
+              </button>
+</div>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg">
+<!-- Timezone overlap -->
+<div class="space-y-space-xs">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="timezone-overlap">Timezone overlap</label>
+<select class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md px-space-md py-space-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary min-h-[40px]" id="timezone-overlap">
+<option selected="">At least 4 hours with UTC±1</option>
+<option>At least 6 hours with UTC±1</option>
+<option>Full overlap with US Eastern</option>
+<option>Async / Any timezone</option>
+</select>
+</div>
+<!-- Locations -->
+<div class="space-y-space-xs">
+<span class="block font-label-md text-label-md text-on-surface-variant">Locations</span>
+<div class="flex flex-wrap gap-space-sm pt-1">
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-secondary-container text-on-secondary-container border border-secondary/30 font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[36px]" data-chip="selected" type="button">
+<span>EU</span>
+<span class="material-symbols-outlined text-base">check</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-secondary-container text-on-secondary-container border border-secondary/30 font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[36px]" data-chip="selected" type="button">
+<span>UK</span>
+<span class="material-symbols-outlined text-base">check</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- 3. Company stage & 4. Company size -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter">
+<!-- Company stage -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<label class="block font-headline-sm text-headline-sm text-on-surface">Company stage</label>
+<div class="flex flex-wrap gap-space-sm">
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-low text-on-surface-variant border border-outline-variant hover:bg-surface-container font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[36px]" data-chip="unselected" type="button">
+<span>Seed</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-secondary-container text-on-secondary-container border border-secondary/30 font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[36px]" data-chip="selected" type="button">
+<span>Series A</span>
+<span class="material-symbols-outlined text-base">check</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-secondary-container text-on-secondary-container border border-secondary/30 font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[36px]" data-chip="selected" type="button">
+<span>Series B</span>
+<span class="material-symbols-outlined text-base">check</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-low text-on-surface-variant border border-outline-variant hover:bg-surface-container font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[36px]" data-chip="unselected" type="button">
+<span>Series C+</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-low text-on-surface-variant border border-outline-variant hover:bg-surface-container font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[36px]" data-chip="unselected" type="button">
+<span>Public</span>
+</button>
+</div>
+</div>
+<!-- Company size -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<label class="block font-headline-sm text-headline-sm text-on-surface">Company size</label>
+<div class="flex flex-wrap gap-space-sm">
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-secondary-container text-on-secondary-container border border-secondary/30 font-label-lg text-label-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[36px]" data-chip="selected" type="button">
+<span>11–50</span>
+<span class="material-symbols-outlined text-base">check</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-secondary-container text-on-secondary-container border border-secondary/30 font-label-lg text-label-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[36px]" data-chip="selected" type="button">
+<span>51–200</span>
+<span class="material-symbols-outlined text-base">check</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-low text-on-surface-variant border border-outline-variant hover:bg-surface-container font-label-lg text-label-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[36px]" data-chip="unselected" type="button">
+<span>201–1000</span>
+</button>
+</div>
+</div>
+</div>
+<!-- 5. Salary floor -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
+<div>
+<label class="block font-headline-sm text-headline-sm text-on-surface" for="salary-floor">Salary floor</label>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Minimum base compensation (annualized USD equivalent).</p>
+</div>
+<div class="relative w-full sm:w-48">
+<input class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-headline-sm text-headline-sm tabular-nums px-space-md py-space-sm text-right focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary min-h-[40px]" id="salary-floor" type="text" value="$150,000"/>
+</div>
+</div>
+<!-- 6. Must-haves & 7. Good signs -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter">
+<!-- Must-haves -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Must-haves</h2>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">2 active</span>
+</div>
+<ul class="space-y-space-sm">
+<li class="flex items-center justify-between p-space-sm rounded-lg bg-surface-container-low border border-outline-variant/60">
+<span class="font-body-md text-body-md text-on-surface">Async-first engineering culture</span>
+<span class="material-symbols-outlined text-secondary text-lg">check_circle</span>
+</li>
+<li class="flex items-center justify-between p-space-sm rounded-lg bg-surface-container-low border border-outline-variant/60">
+<span class="font-body-md text-body-md text-on-surface">Clear architectural ownership</span>
+<span class="material-symbols-outlined text-secondary text-lg">check_circle</span>
+</li>
+</ul>
+</div>
+<!-- Good signs -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Good signs</h2>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Signals</span>
+</div>
+<ul class="space-y-space-sm">
+<li class="flex items-center gap-space-sm p-space-sm rounded-lg bg-surface-container-low border border-outline-variant/60">
+<span class="material-symbols-outlined text-secondary text-lg">trending_up</span>
+<span class="font-body-md text-body-md text-on-surface">Recently raised</span>
+</li>
+<li class="flex items-center gap-space-sm p-space-sm rounded-lg bg-surface-container-low border border-outline-variant/60">
+<span class="material-symbols-outlined text-secondary text-lg">code</span>
+<span class="font-body-md text-body-md text-on-surface">Go in stack</span>
+</li>
+</ul>
+</div>
+</div>
+<!-- 8. Deal-breakers -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Deal-breakers</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">We will automatically filter out companies matching these.</p>
+</div>
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-lg border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors min-h-[36px]" type="button">
+<span class="material-symbols-outlined text-base">add</span>
+<span>Add deal-breaker</span>
+</button>
+</div>
+<div class="bg-surface-container-low border border-outline-variant rounded-xl divide-y divide-outline-variant/60" id="deal-breakers-list">
+<div class="flex items-center justify-between px-space-md py-space-sm">
+<span class="font-body-md text-body-md text-on-surface">No agencies or consultancies</span>
+<button aria-label="Remove No agencies or consultancies" class="remove-deal-breaker p-1 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/40 focus:outline-none focus:ring-2 focus:ring-primary min-w-[28px] min-h-[28px] flex items-center justify-center" type="button">
+<span class="material-symbols-outlined text-lg">close</span>
+</button>
+</div>
+<div class="flex items-center justify-between px-space-md py-space-sm">
+<span class="font-body-md text-body-md text-on-surface">No crypto</span>
+<button aria-label="Remove No crypto" class="remove-deal-breaker p-1 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/40 focus:outline-none focus:ring-2 focus:ring-primary min-w-[28px] min-h-[28px] flex items-center justify-center" type="button">
+<span class="material-symbols-outlined text-lg">close</span>
+</button>
+</div>
+<div class="flex items-center justify-between px-space-md py-space-sm">
+<span class="font-body-md text-body-md text-on-surface tabular-nums">No on-call &gt;1 week/month</span>
+<button aria-label="Remove No on-call &gt;1 week/month" class="remove-deal-breaker p-1 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/40 focus:outline-none focus:ring-2 focus:ring-primary min-w-[28px] min-h-[28px] flex items-center justify-center" type="button">
+<span class="material-symbols-outlined text-lg">close</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<!-- RIGHT RAIL (4 cols, sticky card) -->
+<aside class="lg:col-span-4 lg:sticky lg:top-space-lg">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-lg">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">How specific is this?</h2>
+<span class="inline-flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-sm">check_circle</span>
+              Spot on
+            </span>
+</div>
+<!-- Live SPECIFICITY INDICATOR meter -->
+<div class="space-y-space-sm">
+<div class="relative pt-space-sm pb-space-xs">
+<!-- 3-zone bar -->
+<div class="h-2.5 w-full rounded-full overflow-hidden flex bg-surface-container-high">
+<div class="w-1/3 bg-tertiary-fixed-dim/70 border-r border-surface-container-lowest"></div>
+<div class="w-1/3 bg-secondary border-r border-surface-container-lowest"></div>
+<div class="w-1/3 bg-tertiary-fixed-dim/70"></div>
+</div>
+<!-- Needle / Marker positioned at "Spot on" (center) -->
+<div class="absolute top-0 left-1/2 -translate-x-1/2 flex flex-col items-center">
+<div class="w-4 h-4 rounded-full bg-surface-container-lowest border-2 border-secondary shadow-sm"></div>
+</div>
+</div>
+<div class="flex justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>Too broad</span>
+<span class="text-secondary font-semibold">Spot on</span>
+<span>Too narrow</span>
+</div>
+</div>
+<p class="font-body-md text-body-md text-on-surface tabular-nums">
+            About <strong class="font-semibold">120–180 companies</strong> match. Good range for weekly notes.
+          </p>
+<div class="pt-space-md border-t border-outline-variant/60 space-y-space-xs">
+<p class="font-label-md text-label-md text-on-surface-variant">What narrows it most:</p>
+<ul class="font-body-sm text-body-sm text-on-surface space-y-space-xs">
+<li class="flex items-center gap-space-xs">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span>Timezone overlap</span>
+</li>
+<li class="flex items-center gap-space-xs">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span>Series A–B</span>
+</li>
+</ul>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<!-- Sticky Footer Bar -->
+<footer class="sticky bottom-0 bg-surface-container-low border-t border-outline-variant/80 w-full mt-auto">
+<div class="max-w-7xl mx-auto px-gutter h-20 flex items-center justify-between">
+<button class="inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors min-h-[40px]" type="button">
+<span class="material-symbols-outlined text-lg">arrow_back</span>
+<span>Back</span>
+</button>
+<button class="inline-flex items-center gap-space-sm px-space-lg py-space-sm rounded-lg bg-primary-container text-on-primary hover:bg-primary font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors min-h-[44px]" type="button">
+<span>Continue to proof &amp; tone</span>
+<span class="material-symbols-outlined text-lg">arrow_forward</span>
+</button>
+</div>
+</footer>
+<script>
+    // Toggleable chips
+    document.querySelectorAll('[data-chip]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const isSelected = chip.getAttribute('data-chip') === 'selected';
+        if (isSelected) {
+          chip.setAttribute('data-chip', 'unselected');
+          chip.className = 'inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-full bg-surface-container-low text-on-surface-variant border border-outline-variant hover:bg-surface-container font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors min-h-[36px]';
+          const icon = chip.querySelector('.material-symbols-outlined');
+          if (icon) icon.remove();
+        } else {
+          chip.setAttribute('data-chip', 'selected');
+          chip.className = 'inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-full bg-secondary-container text-on-secondary-container border border-secondary/30 font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors min-h-[36px]';
+          const icon = document.createElement('span');
+          icon.className = 'material-symbols-outlined text-base';
+          icon.textContent = 'check';
+          chip.appendChild(icon);
+        }
+      });
+    });
+
+    // Segmented control
+    document.querySelectorAll('[data-segment]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const group = btn.parentElement;
+        group.querySelectorAll('[data-segment]').forEach((sibling) => {
+          sibling.setAttribute('data-segment', 'inactive');
+          sibling.className = 'px-space-lg py-space-sm rounded-lg text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 transition-all min-h-[36px]';
+        });
+        btn.setAttribute('data-segment', 'active');
+        btn.className = 'px-space-lg py-space-sm rounded-lg bg-surface-container-lowest text-on-surface shadow-sm font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 transition-all min-h-[36px]';
+      });
+    });
+
+    // Deal-breaker removal
+    document.querySelectorAll('.remove-deal-breaker').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        btn.closest('div').remove();
+      });
+    });
+  </script>
+</body></html>

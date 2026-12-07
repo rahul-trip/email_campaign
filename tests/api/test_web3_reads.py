@@ -12,6 +12,7 @@ from outbound.domain.enums import (
     ContactStatus,
     EmailStatus,
     EntityType,
+    LeadChargePart,
     Provenance,
 )
 from tests.api.conftest import Api
@@ -214,3 +215,31 @@ def test_a_run_started_for_places_keeps_them_and_one_without_keeps_its_params_as
     for bad in ([""], ["x" * 81], [f"P{n}" for n in range(9)]):
         response = api.post("/api/runs", json={"mode": "discovery", "places": bad})
         assert response.status_code == 422, bad
+
+
+def test_reports_and_a_leads_journey_count_its_lead_charges_as_usage_does(
+    api: Api, factory: UnitOfWorkFactory, ws: str
+) -> None:
+    """ADR 0045: calls carry no credits, so the reports add the leads' charges (it showed 0)."""
+    company_id = _lead(factory, ws, "acme.io")
+    with factory(ws) as uow:
+        uow.lead_charges.charge(company_id, LeadChargePart.RESEARCHED)
+        uow.lead_charges.charge(company_id, LeadChargePart.REACHED)
+        uow.calls.record(
+            provider="exa", operation="find", request_hash="x", outcome=CallOutcome.HIT,
+            cost_micro_usd=5_000, credits_milli=0, company_id=company_id,
+        )  # fmt: skip
+        uow.commit()
+
+    used = api.get("/api/usage").json()["credits"]["used_milli"]
+    cost = api.get("/api/reports/cost?days=30").json()
+    assert cost["total"] == used == 10_000
+    assert cost["lead_charges"] == 10_000 and cost["by_provider"] == {"exa": 0}
+    assert cost["prospects"] == 1 and cost["per_prospect"] == 10_000
+    assert cost["outside_runs"] == 10_000  # charged outside any run
+    today = api.get("/api/reports/daily?days=1").json()["days"][-1]
+    assert today["credits_milli"] == 10_000
+    journey = api.get(f"/api/companies/{company_id}/journey").json()
+    assert journey["total_credits_milli"] == journey["lead_charges_milli"] == 10_000
+    items = api.get("/api/companies?include=summary").json()["items"]
+    assert items[0]["summary"]["credits_milli"] == 10_000

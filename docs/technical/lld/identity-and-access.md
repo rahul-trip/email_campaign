@@ -16,7 +16,7 @@ Phase 3b had one operator, one password hash, one stateless signed session. Phas
 
 ## Responsibilities
 
-- Hold people (`users`), their workspace memberships and roles, time-limited email-link tokens (invite, password reset, remove-my-data), revocable sessions, and the audit log.
+- Hold people (`users`), their workspace memberships and roles, time-limited email-link tokens (invite, password reset, remove-my-data, sign-in), revocable sessions, and the audit log.
 - Let the API resolve a cookie to a signed-in person and, given a requested workspace, to a `Principal` with a fixed role ([permissions](#permissions-not-roles-you-can-edit)).
 - Give the platform's own staff (`PlatformRole`) a path into any workspace for support, read-only, and audited.
 
@@ -99,9 +99,11 @@ sequenceDiagram
 
 One permission, `MAILBOXES_OWN`, is owner-checked rather than role-checked: a `member` may manage *their own* connected mailbox (`owner_id == principal.user_id`) but not another member's, while an `admin` holds the broader `MAILBOXES_MANAGE` and can manage anyone's. This is the only permission in the table with that shape — everything else is role-only.
 
-### Tokens: invite, reset, remove-my-data
+### Tokens: invite, reset, remove-my-data, sign-in
 
-One table, `auth_tokens`, serves three `AuthTokenPurpose`s with the same shape: a purpose, the target email, a token **hash** (the email link carries the raw token; only the hash is stored), an expiry, and optional `workspace_id`/`role` (set only for an invite, so accepting it creates the right membership). `revoke_open(purpose, email)` retires every still-open token of that purpose for that address before a new one is issued, so a second "forgot password" email invalidates the first link rather than leaving two valid at once. Accepting consumes the token (`use`) rather than deleting the row, so the audit trail of "this address was invited/reset on this date" survives.
+One table, `auth_tokens`, serves four `AuthTokenPurpose`s with the same shape: a purpose, the target email, a token **hash** (the email link carries the raw token; only the hash is stored), an expiry, and optional `workspace_id`/`role` (set only for an invite, so accepting it creates the right membership). `revoke_open(purpose, email)` retires every still-open token of that purpose for that address before a new one is issued, so a second "forgot password" email invalidates the first link rather than leaving two valid at once. Accepting consumes the token (`use`) rather than deleting the row, so the audit trail of "this address was invited/reset on this date" survives.
+
+**Sign-in by emailed link** ([ADR 0050](../adr/0050-sign-in-by-an-emailed-link.md)). `request_sign_in_link` sends `{APP_BASE_URL}/sign-in-link?token=…` (15 minutes) to an active account with no platform role, and nothing to anyone else; the route answers first and does this afterwards, and a mail failure is only logged. `sign_in_with_link` checks the token and the account again, claims the token (`AuthTokenRepository.claim`, one conditional update), writes the `signed_in_by_link` audit row and opens an ordinary session. A password change or reset retires open links. `LinkRequestLimit` (in memory) allows 3 sends for an address and 10 from one client in 15 minutes, separately for sign-in links and reset links; a refused request is not counted and answers like any other.
 
 ### Bearer tokens for the MCP server
 

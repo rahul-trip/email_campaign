@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Outbound — Proof &amp; tone (Step 3 of 5)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#4e2c00",
+            "tertiary": "#301a00",
+            "on-background": "#1c1c18",
+            "on-surface": "#1c1c18",
+            "on-secondary": "#ffffff",
+            "surface-tint": "#7d4a8f",
+            "primary-container": "#4e1e61",
+            "surface-container-high": "#ebe8e2",
+            "on-secondary-container": "#006f66",
+            "on-tertiary-container": "#d58d36",
+            "inverse-primary": "#ecb1ff",
+            "on-primary-fixed-variant": "#633276",
+            "outline-variant": "#d0c3cf",
+            "surface": "#fcf9f3",
+            "on-surface-variant": "#4d444e",
+            "inverse-on-surface": "#f3f0ea",
+            "secondary": "#006a61",
+            "surface-container-low": "#f6f3ed",
+            "surface-bright": "#fcf9f3",
+            "on-tertiary": "#ffffff",
+            "secondary-fixed-dim": "#6bd8cb",
+            "on-secondary-fixed-variant": "#005049",
+            "secondary-fixed": "#89f5e7",
+            "primary": "#36034a",
+            "surface-dim": "#dcdad4",
+            "on-error-container": "#93000a",
+            "on-secondary-fixed": "#00201d",
+            "on-error": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-container": "#c088d2",
+            "primary-fixed-dim": "#ecb1ff",
+            "on-tertiary-fixed": "#2c1700",
+            "outline": "#7e747f",
+            "background": "#fcf9f3",
+            "on-tertiary-fixed-variant": "#683d00",
+            "inverse-surface": "#31312d",
+            "primary-fixed": "#f9d8ff",
+            "on-primary": "#ffffff",
+            "surface-variant": "#e5e2dc",
+            "error": "#ba1a1a",
+            "tertiary-fixed-dim": "#ffb86a",
+            "surface-container-highest": "#e5e2dc",
+            "on-primary-fixed": "#320046",
+            "secondary-container": "#86f2e4",
+            "surface-container": "#f0eee8",
+            "error-container": "#ffdad6",
+            "tertiary-fixed": "#ffdcbc"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "gutter": "1.5rem",
+            "margin": "1.5rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "label-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-lg": ["Inter"]
+          },
+          "fontSize": {
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen flex flex-col antialiased selection:bg-secondary-container selection:text-on-secondary-fixed">
+<!-- 3px Teal Top Strip -->
+<div class="h-[3px] w-full bg-secondary fixed top-0 left-0 z-50"></div>
+<!-- Onboarding Top Bar -->
+<header class="w-full bg-surface-container-low pt-[3px]">
+<div class="max-w-[1360px] mx-auto px-space-lg h-16 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="font-headline-sm text-headline-sm font-bold tracking-tight text-on-surface">Outbound</span>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-secondary/10 text-secondary font-label-md text-label-md">
+          Job Search
+        </span>
+</div>
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[18px] text-secondary">cloud_done</span>
+<span>Saved automatically</span>
+</div>
+<a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1 py-1" href="#">
+          Finish later
+        </a>
+</div>
+</div>
+</header>
+<!-- Stepper -->
+<nav aria-label="Onboarding progress" class="w-full bg-surface-container-low pb-4">
+<div class="max-w-[1360px] mx-auto px-space-lg">
+<ol class="flex items-center gap-2 sm:gap-4 overflow-x-auto py-1">
+<!-- Step 1: Completed -->
+<li class="flex items-center gap-2 shrink-0">
+<span class="w-6 h-6 rounded-full bg-secondary text-on-secondary flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px] font-bold">check</span>
+</span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">Résumé</span>
+</li>
+<li class="w-6 h-[1px] bg-secondary/40 shrink-0"></li>
+<!-- Step 2: Completed -->
+<li class="flex items-center gap-2 shrink-0">
+<span class="w-6 h-6 rounded-full bg-secondary text-on-secondary flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px] font-bold">check</span>
+</span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">Target roles</span>
+</li>
+<li class="w-6 h-[1px] bg-secondary shrink-0"></li>
+<!-- Step 3: Current -->
+<li aria-current="step" class="flex items-center gap-2 shrink-0">
+<span class="w-6 h-6 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-label-md text-label-md tabular-nums">
+            3
+          </span>
+<span class="font-label-lg text-label-lg text-secondary">Proof &amp; tone</span>
+</li>
+<li class="w-6 h-[1px] bg-outline-variant shrink-0"></li>
+<!-- Step 4: Upcoming -->
+<li class="flex items-center gap-2 shrink-0">
+<span class="w-6 h-6 rounded-full bg-surface-container-highest text-on-surface-variant flex items-center justify-center font-label-md text-label-md tabular-nums">
+            4
+          </span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">Preview matches</span>
+</li>
+<li class="w-6 h-[1px] bg-outline-variant shrink-0"></li>
+<!-- Step 5: Upcoming -->
+<li class="flex items-center gap-2 shrink-0">
+<span class="w-6 h-6 rounded-full bg-surface-container-highest text-on-surface-variant flex items-center justify-center font-label-md text-label-md tabular-nums">
+            5
+          </span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">Mailbox</span>
+</li>
+</ol>
+</div>
+</nav>
+<!-- Main Content -->
+<main class="flex-1 w-full max-w-[1360px] mx-auto px-space-lg py-space-xl">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
+<!-- Left Column (7 cols) -->
+<div class="lg:col-span-7 flex flex-col gap-space-lg">
+<div>
+<p class="font-label-sm text-label-sm text-secondary uppercase tracking-wider mb-1.5">
+            STEP 3 OF 5
+          </p>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">
+            Pick the 2–3 things you want every note to stand on
+          </h1>
+</div>
+<!-- Achievement Cards Section -->
+<section aria-labelledby="achievements-heading" class="flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<h2 class="font-label-lg text-label-lg text-on-surface-variant" id="achievements-heading">
+              Proof points from your background
+            </h2>
+<span class="font-label-md text-label-md text-secondary tabular-nums bg-secondary/10 px-2.5 py-0.5 rounded-full" id="picked-counter">
+              2 of 3 picked
+            </span>
+</div>
+<div class="flex flex-col gap-3" id="achievement-list">
+<!-- Card 1: Selected -->
+<button class="achievement-card group w-full text-left p-4 rounded-xl bg-surface-container-lowest border-2 border-secondary transition-all flex items-start gap-3.5 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-selected="true" data-short="Cut p95 checkout latency 40%" type="button">
+<span class="checkbox-box mt-0.5 w-5 h-5 rounded bg-secondary text-on-secondary flex items-center justify-center shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[15px] font-bold">check</span>
+</span>
+<div class="flex-1 flex flex-wrap items-center justify-between gap-2">
+<span class="font-body-md text-body-md font-medium text-on-surface">
+                  Cut p95 checkout latency 40% — Go, Postgres
+                </span>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+                  Résumé
+                </span>
+</div>
+</button>
+<!-- Card 2: Selected -->
+<button class="achievement-card group w-full text-left p-4 rounded-xl bg-surface-container-lowest border-2 border-secondary transition-all flex items-start gap-3.5 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-selected="true" data-short="Led the payments ledger rewrite" type="button">
+<span class="checkbox-box mt-0.5 w-5 h-5 rounded bg-secondary text-on-secondary flex items-center justify-center shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[15px] font-bold">check</span>
+</span>
+<div class="flex-1 flex flex-wrap items-center justify-between gap-2">
+<span class="font-body-md text-body-md font-medium text-on-surface">
+                  Led the payments ledger rewrite — open source on GitHub
+                </span>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+                  GitHub
+                </span>
+</div>
+</button>
+<!-- Card 3: Unselected -->
+<button class="achievement-card group w-full text-left p-4 rounded-xl bg-surface-container-lowest border border-outline-variant hover:border-outline transition-all flex items-start gap-3.5 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-selected="false" data-short="Mentored 4 engineers to senior" type="button">
+<span class="checkbox-box mt-0.5 w-5 h-5 rounded border border-outline bg-surface-container-lowest text-transparent flex items-center justify-center shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[15px] font-bold">check</span>
+</span>
+<div class="flex-1 flex flex-wrap items-center justify-between gap-2">
+<span class="font-body-md text-body-md text-on-surface">
+                  Mentored 4 engineers to senior
+                </span>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+                  Résumé
+                </span>
+</div>
+</button>
+<!-- Card 4: Unselected -->
+<button class="achievement-card group w-full text-left p-4 rounded-xl bg-surface-container-lowest border border-outline-variant hover:border-outline transition-all flex items-start gap-3.5 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-selected="false" data-short="Built a Kafka-based event pipeline handling 20k msg/s" type="button">
+<span class="checkbox-box mt-0.5 w-5 h-5 rounded border border-outline bg-surface-container-lowest text-transparent flex items-center justify-center shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[15px] font-bold">check</span>
+</span>
+<div class="flex-1 flex flex-wrap items-center justify-between gap-2">
+<span class="font-body-md text-body-md text-on-surface">
+                  Built a Kafka-based event pipeline handling 20k msg/s
+                </span>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+                  Résumé
+                </span>
+</div>
+</button>
+</div>
+<div>
+<button class="inline-flex items-center gap-1.5 font-label-lg text-label-lg text-secondary hover:text-on-secondary-container py-1.5 px-2 -ml-2 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>Add your own</span>
+</button>
+</div>
+</section>
+<!-- Tone & Length Controls -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg pt-2">
+<!-- Tone Section -->
+<section aria-labelledby="tone-heading" class="flex flex-col gap-2">
+<h2 class="font-label-lg text-label-lg text-on-surface" id="tone-heading">Tone</h2>
+<div aria-labelledby="tone-heading" class="inline-flex p-1 rounded-lg bg-surface-container border border-outline-variant" role="radiogroup">
+<button class="tone-btn flex-1 px-3 py-1.5 rounded-md font-label-lg text-label-lg bg-surface-container-lowest text-on-surface shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-primary" data-helper="Short, plain, like one engineer writing to another. No flattery." data-tone="peer" type="button">
+                Peer-to-peer
+              </button>
+<button class="tone-btn flex-1 px-3 py-1.5 rounded-md font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-all focus:outline-none focus:ring-2 focus:ring-primary" data-helper="Friendly and conversational, with a brief personal connection." data-tone="warm" type="button">
+                Warm
+              </button>
+<button class="tone-btn flex-1 px-3 py-1.5 rounded-md font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-all focus:outline-none focus:ring-2 focus:ring-primary" data-helper="Crisp and to the point. Leads immediately with relevant work." data-tone="direct" type="button">
+                Direct
+              </button>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant" id="tone-helper">
+              Short, plain, like one engineer writing to another. No flattery.
+            </p>
+</section>
+<!-- Length Section -->
+<section aria-labelledby="length-heading" class="flex flex-col gap-2">
+<h2 class="font-label-lg text-label-lg text-on-surface" id="length-heading">Length</h2>
+<div aria-labelledby="length-heading" class="flex items-center gap-2.5" role="radiogroup">
+<button class="length-chip px-4 py-2 rounded-lg font-label-lg text-label-lg border-2 border-secondary bg-secondary/10 text-secondary transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 tabular-nums" data-words="78" type="button">
+                ~80 words
+              </button>
+<button class="length-chip px-4 py-2 rounded-lg font-label-lg text-label-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:border-outline hover:text-on-surface transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 tabular-nums" data-words="116" type="button">
+                ~120 words
+              </button>
+</div>
+</section>
+</div>
+</div>
+<!-- Right Column (5 cols): Live Preview Card -->
+<aside class="lg:col-span-5 lg:sticky lg:top-8">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col gap-space-md">
+<div class="flex items-center justify-between border-b border-outline-variant/60 pb-3">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">How a note will sound</h2>
+<span class="inline-flex items-center gap-1 font-label-sm text-label-sm text-secondary">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+              Live preview
+            </span>
+</div>
+<div class="flex flex-col gap-3 font-body-md text-body-md text-on-surface leading-relaxed">
+<p class="text-on-surface-variant font-body-sm text-body-sm">
+              Subject: Payments infrastructure / backend role
+            </p>
+<p>Hi Maya,</p>
+<p>
+              Saw your note about scaling Acme’s billing pipeline this year. I’m a backend engineer focused on high-throughput Go and Postgres systems.
+            </p>
+<p id="preview-proof-paragraph">
+              In my last role, I
+              <span class="inline bg-secondary/10 text-on-surface font-medium px-1.5 py-0.5 rounded border-b-2 border-secondary" id="cite-1">Cut p95 checkout latency 40%</span>
+              and
+              <span class="inline bg-secondary/10 text-on-surface font-medium px-1.5 py-0.5 rounded border-b-2 border-secondary" id="cite-2">Led the payments ledger rewrite</span>.
+            </p>
+<p>
+              Worth a 15-minute chat next week to see if my background fits what you’re building?
+            </p>
+<p class="text-on-surface-variant">
+              Best,<br/>
+              Alex
+            </p>
+</div>
+<div class="pt-3 border-t border-outline-variant/60 flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface tabular-nums" id="word-count">
+              78 words
+            </span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">
+              Preview only — nothing is sent
+            </span>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<!-- Sticky Footer -->
+<footer class="w-full bg-surface-container-low border-t border-outline-variant/60 sticky bottom-0 z-40">
+<div class="max-w-[1360px] mx-auto px-space-lg h-20 flex items-center justify-between">
+<button class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="material-symbols-outlined text-[18px]">arrow_back</span>
+<span>Back</span>
+</button>
+<button class="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span>Show me matching companies</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+</footer>
+<script>
+    (function () {
+      const cards = document.querySelectorAll('.achievement-card');
+      const counter = document.getElementById('picked-counter');
+      const toneBtns = document.querySelectorAll('.tone-btn');
+      const toneHelper = document.getElementById('tone-helper');
+      const lengthChips = document.querySelectorAll('.length-chip');
+      const wordCountEl = document.getElementById('word-count');
+
+      function updateCounter() {
+        const selected = document.querySelectorAll('.achievement-card[data-selected="true"]');
+        counter.textContent = `${selected.length} of 3 picked`;
+      }
+
+      cards.forEach(card => {
+        card.addEventListener('click', () => {
+          const isSelected = card.getAttribute('data-selected') === 'true';
+          const selectedCount = document.querySelectorAll('.achievement-card[data-selected="true"]').length;
+
+          if (!isSelected && selectedCount >= 3) {
+            return;
+          }
+
+          const nextState = !isSelected;
+          card.setAttribute('data-selected', String(nextState));
+          const box = card.querySelector('.checkbox-box');
+
+          if (nextState) {
+            card.classList.remove('border', 'border-outline-variant', 'hover:border-outline');
+            card.classList.add('border-2', 'border-secondary');
+            box.classList.remove('border', 'border-outline', 'bg-surface-container-lowest', 'text-transparent');
+            box.classList.add('bg-secondary', 'text-on-secondary');
+          } else {
+            card.classList.remove('border-2', 'border-secondary');
+            card.classList.add('border', 'border-outline-variant', 'hover:border-outline');
+            box.classList.remove('bg-secondary', 'text-on-secondary');
+            box.classList.add('border', 'border-outline', 'bg-surface-container-lowest', 'text-transparent');
+          }
+
+          updateCounter();
+        });
+      });
+
+      toneBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          toneBtns.forEach(b => {
+            b.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+            b.classList.add('text-on-surface-variant');
+          });
+          btn.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+          btn.classList.remove('text-on-surface-variant');
+          toneHelper.textContent = btn.getAttribute('data-helper');
+        });
+      });
+
+      lengthChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+          lengthChips.forEach(c => {
+            c.classList.remove('border-2', 'border-secondary', 'bg-secondary/10', 'text-secondary');
+            c.classList.add('border', 'border-outline-variant', 'bg-surface-container-lowest', 'text-on-surface-variant');
+          });
+          chip.classList.remove('border', 'border-outline-variant', 'bg-surface-container-lowest', 'text-on-surface-variant');
+          chip.classList.add('border-2', 'border-secondary', 'bg-secondary/10', 'text-secondary');
+          wordCountEl.textContent = `${chip.getAttribute('data-words')} words`;
+        });
+      });
+    })();
+  </script>
+</body></html>

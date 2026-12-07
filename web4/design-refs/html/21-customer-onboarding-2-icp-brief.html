@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Outbound — Onboarding: ICP brief</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-variant": "#e5e2dc",
+            "on-secondary-container": "#006f66",
+            "error": "#ba1a1a",
+            "outline-variant": "#d0c3cf",
+            "on-tertiary": "#ffffff",
+            "on-primary-fixed": "#320046",
+            "on-tertiary-fixed-variant": "#683d00",
+            "primary-fixed-dim": "#ecb1ff",
+            "tertiary-fixed": "#ffdcbc",
+            "surface-container": "#f0eee8",
+            "on-tertiary-container": "#d58d36",
+            "on-surface-variant": "#4d444e",
+            "secondary-fixed": "#89f5e7",
+            "on-primary-fixed-variant": "#633276",
+            "secondary-fixed-dim": "#6bd8cb",
+            "secondary": "#006a61",
+            "surface-container-lowest": "#ffffff",
+            "inverse-surface": "#31312d",
+            "surface-container-low": "#f6f3ed",
+            "on-secondary": "#ffffff",
+            "secondary-container": "#86f2e4",
+            "inverse-on-surface": "#f3f0ea",
+            "on-error": "#ffffff",
+            "on-secondary-fixed-variant": "#005049",
+            "surface-container-high": "#ebe8e2",
+            "primary-container": "#4e1e61",
+            "on-surface": "#1c1c18",
+            "inverse-primary": "#ecb1ff",
+            "background": "#fcf9f3",
+            "surface-container-highest": "#e5e2dc",
+            "outline": "#7e747f",
+            "on-primary": "#ffffff",
+            "surface": "#fcf9f3",
+            "surface-dim": "#dcdad4",
+            "tertiary": "#301a00",
+            "on-primary-container": "#c088d2",
+            "on-background": "#1c1c18",
+            "on-secondary-fixed": "#00201d",
+            "tertiary-container": "#4e2c00",
+            "error-container": "#ffdad6",
+            "tertiary-fixed-dim": "#ffb86a",
+            "primary-fixed": "#f9d8ff",
+            "on-error-container": "#93000a",
+            "on-tertiary-fixed": "#2c1700",
+            "surface-bright": "#fcf9f3",
+            "primary": "#36034a",
+            "surface-tint": "#7d4a8f"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem",
+            "margin": "1.5rem",
+            "space-xl": "2rem",
+            "gutter": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "body-sm": [
+              "Inter"
+            ],
+            "label-lg": [
+              "Inter"
+            ],
+            "headline-sm": [
+              "Inter"
+            ],
+            "headline-lg": [
+              "Inter"
+            ],
+            "body-md": [
+              "Inter"
+            ],
+            "headline-md": [
+              "Inter"
+            ],
+            "label-md": [
+              "Inter"
+            ],
+            "body-lg": [
+              "Inter"
+            ],
+            "label-sm": [
+              "Inter"
+            ]
+          },
+          "fontSize": {
+            "body-sm": [
+              "13px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "400"
+              }
+            ],
+            "label-lg": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-sm": [
+              "17px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-lg": [
+              "28px",
+              {
+                "lineHeight": "36px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-md": [
+              "15px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-md": [
+              "22px",
+              {
+                "lineHeight": "28px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "label-md": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-lg": [
+              "16px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "400"
+              }
+            ],
+            "label-sm": [
+              "11px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0.02em",
+                "fontWeight": "600"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen flex flex-col">
+<!-- Top 3px Aubergine Mode Strip -->
+<div class="w-full h-[3px] bg-primary-container sticky top-0 z-50"></div>
+<!-- Onboarding Top Bar -->
+<header class="w-full bg-surface-container-low sticky top-[3px] z-40">
+<div class="max-w-[1360px] mx-auto px-space-lg h-16 flex items-center justify-between">
+<!-- Left: Logo + Mode Badge + Workspace -->
+<div class="flex items-center gap-space-md">
+<div class="flex items-center gap-space-sm">
+<div class="w-7 h-7 rounded-lg bg-primary-container flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined text-[18px]">outbound</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Outbound</span>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-container text-on-primary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[14px]">manage_search</span>
+          Customer Search
+        </span>
+<span class="h-4 w-px bg-outline-variant hidden sm:inline-block"></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant hidden sm:inline-block">
+          Fernhill Analytics
+        </span>
+</div>
+<!-- Right: Save status + Finish later -->
+<div class="flex items-center gap-space-lg">
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-secondary">cloud_done</span>
+<span>Saved automatically</span>
+</div>
+<button class="min-h-[24px] px-3 py-1.5 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+          Finish later
+        </button>
+</div>
+</div>
+</header>
+<!-- Stepper -->
+<nav aria-label="Onboarding progress" class="w-full bg-surface-container-low/60 border-b border-outline-variant/60">
+<div class="max-w-[1360px] mx-auto px-space-lg py-3">
+<ol class="flex flex-wrap items-center gap-x-space-md gap-y-2 font-body-sm text-body-sm tabular-nums">
+<li class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="w-5 h-5 rounded-full bg-secondary/15 text-secondary flex items-center justify-center font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">check</span>
+</span>
+<span>1 Your company</span>
+</li>
+<li aria-hidden="true" class="text-outline-variant">·</li>
+<li aria-current="step" class="flex items-center gap-1.5 text-primary-container font-label-lg text-label-lg">
+<span class="w-5 h-5 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-label-sm text-label-sm">2</span>
+<span>ICP brief</span>
+</li>
+<li aria-hidden="true" class="text-outline-variant">·</li>
+<li class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="w-5 h-5 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center font-label-sm text-label-sm">3</span>
+<span>Proof &amp; CTA</span>
+</li>
+<li aria-hidden="true" class="text-outline-variant">·</li>
+<li class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="w-5 h-5 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center font-label-sm text-label-sm">4</span>
+<span>Preview accounts</span>
+</li>
+<li aria-hidden="true" class="text-outline-variant">·</li>
+<li class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="w-5 h-5 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center font-label-sm text-label-sm">5</span>
+<span>Mailbox &amp; safety</span>
+</li>
+</ol>
+</div>
+</nav>
+<!-- Main Content: 12-Column Grid -->
+<main class="flex-1 w-full max-w-[1360px] mx-auto px-space-lg py-space-xl">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+<!-- Left Column (8 cols): Structured ICP Inputs -->
+<section class="lg:col-span-8 space-y-space-md">
+<div class="mb-space-lg">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Who should we look for?</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">
+            Define your ideal customer profile using structured criteria. We'll use these signals to score and prioritize matching accounts.
+          </p>
+</div>
+<!-- Industries Card -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-center justify-between mb-3">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Industries</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">3 selected</span>
+</div>
+<div class="flex flex-wrap gap-2">
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>Wholesale distribution</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>Food &amp; beverage</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>Industrial supply</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<button class="min-h-[32px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-dashed border-outline text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Add</span>
+</button>
+</div>
+</div>
+<!-- Two-Column Row: Company size & Stage -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+<!-- Company Size Card -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-3">Company size</h2>
+<div class="flex flex-wrap gap-2 tabular-nums">
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>50–200</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>201–500</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-low text-on-surface-variant hover:bg-surface-container font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="unselected" type="button">
+<span>501–1000</span>
+</button>
+</div>
+</div>
+<!-- Stage Card -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-3">Stage</h2>
+<div class="flex flex-wrap gap-2">
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-low text-on-surface-variant hover:bg-surface-container font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="unselected" type="button">
+<span>Bootstrapped</span>
+</button>
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>Series A</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>Series B</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>PE-backed</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Regions Card -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-3">Regions</h2>
+<div class="flex flex-wrap gap-2">
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>US</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>Canada</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+</div>
+</div>
+<!-- Must-haves Card (Weighted Rows) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-center justify-between mb-3">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Must-haves</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Weighted criteria</span>
+</div>
+<div class="divide-y divide-outline-variant/60">
+<!-- Row 1 -->
+<div class="py-3 first:pt-0 flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-primary-container">verified</span>
+<span class="font-body-md text-body-md text-on-surface tabular-nums">Holds inventory across 2+ warehouses</span>
+</div>
+<div class="relative">
+<select aria-label="Weight for Holds inventory across 2+ warehouses" class="min-h-[32px] pl-3 pr-8 py-1 rounded-lg border border-outline-variant bg-surface-container-low text-on-surface font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2">
+<option selected="" value="high">High</option>
+<option value="medium">Medium</option>
+</select>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="py-3 last:pb-0 flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-primary-container">verified</span>
+<span class="font-body-md text-body-md text-on-surface">Uses an ERP (NetSuite, Dynamics)</span>
+</div>
+<div class="relative">
+<select aria-label="Weight for Uses an ERP (NetSuite, Dynamics)" class="min-h-[32px] pl-3 pr-8 py-1 rounded-lg border border-outline-variant bg-surface-container-low text-on-surface font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2">
+<option value="high">High</option>
+<option selected="" value="medium">Medium</option>
+</select>
+</div>
+</div>
+</div>
+</div>
+<!-- Buying Signals Card -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-3">Buying signals</h2>
+<div class="space-y-2.5">
+<div class="flex items-center gap-2.5 p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/60">
+<span class="material-symbols-outlined text-[18px] text-secondary">bolt</span>
+<span class="font-body-md text-body-md text-on-surface">Hiring demand planner or supply chain analyst</span>
+</div>
+<div class="flex items-center gap-2.5 p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/60">
+<span class="material-symbols-outlined text-[18px] text-secondary">bolt</span>
+<span class="font-body-md text-body-md text-on-surface tabular-nums">Opened a new warehouse in the last 12 months</span>
+</div>
+</div>
+</div>
+<!-- Decision-maker Titles Card -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-3">Decision-maker titles</h2>
+<div class="flex flex-wrap gap-2">
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>VP Operations</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>Head of Supply Chain</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<button class="chip-btn min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-container bg-primary-fixed/40 text-primary font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" data-chip="selected" type="button">
+<span>COO</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+</div>
+</div>
+<!-- Rule-outs Bordered Card -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-3">Rule-outs</h2>
+<div class="space-y-2">
+<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-outline-variant/80 bg-surface-container-low">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-error">close</span>
+<span class="font-body-md text-body-md text-on-surface">Retailers selling direct to consumers</span>
+</div>
+<button aria-label="Remove rule-out" class="min-w-[24px] min-h-[24px] flex items-center justify-center rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-outline-variant/80 bg-surface-container-low">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-error">close</span>
+<span class="font-body-md text-body-md text-on-surface tabular-nums">Under 30 staff</span>
+</div>
+<button aria-label="Remove rule-out" class="min-w-[24px] min-h-[24px] flex items-center justify-center rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-outline-variant/80 bg-surface-container-low">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-error">close</span>
+<span class="font-body-md text-body-md text-on-surface">Existing customers (upload list)</span>
+</div>
+<button aria-label="Remove rule-out" class="min-w-[24px] min-h-[24px] flex items-center justify-center rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<!-- Right Column (4 cols): Sticky Specificity Rail -->
+<aside class="lg:col-span-4 lg:sticky lg:top-24">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-lg">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">How specific is this?</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+              Live estimate based on your current filters.
+            </p>
+</div>
+<!-- Specificity Meter -->
+<div class="space-y-2">
+<div class="relative h-2.5 w-full rounded-full bg-surface-container-high overflow-visible">
+<!-- Active sweet-spot zone -->
+<div class="absolute left-1/3 w-1/3 h-full bg-secondary/25 rounded-full"></div>
+<!-- Needle / Indicator at Spot on (center) -->
+<div class="absolute left-1/2 -translate-x-1/2 -top-1 w-4 h-4 rounded-full bg-primary-container border-2 border-surface-container-lowest shadow-sm"></div>
+</div>
+<div class="flex items-center justify-between font-label-md text-label-md pt-1">
+<span class="text-on-surface-variant">Too broad</span>
+<span class="text-primary-container">Spot on</span>
+<span class="text-on-surface-variant">Too narrow</span>
+</div>
+</div>
+<!-- Match Summary -->
+<div class="p-space-md rounded-lg bg-surface-container-low border border-outline-variant/60 space-y-2">
+<p class="font-body-md text-body-md text-on-surface tabular-nums">
+              About <strong class="font-semibold">900</strong> companies match; we'll qualify the top ones each week.
+            </p>
+<div class="pt-2 border-t border-outline-variant/60 flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Estimated cost per qualified account:</span>
+<span class="font-label-lg text-label-lg text-on-surface tabular-nums">3 credits</span>
+</div>
+</div>
+<!-- Narrowing Insight -->
+<div class="flex items-start gap-2.5 text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[18px] text-primary-container shrink-0 mt-0.5">info</span>
+<p>
+<span class="font-label-lg text-label-lg text-on-surface">What narrows it most:</span>
+              Must-have 'Uses an ERP'
+            </p>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<!-- Footer -->
+<footer class="w-full bg-surface-container-low border-t border-outline-variant/60 mt-auto">
+<div class="max-w-[1360px] mx-auto px-space-lg py-space-md flex items-center justify-between">
+<button class="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="material-symbols-outlined text-[18px]">arrow_back</span>
+<span>Back</span>
+</button>
+<!-- ONE Primary Aubergine Button -->
+<button class="min-h-[40px] inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:opacity-95 transition-opacity focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span>Continue to proof &amp; CTA</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+</footer>
+<script>
+    // Subtle micro-interaction for toggling selectable chips
+    document.querySelectorAll('.chip-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const isSelected = btn.getAttribute('data-chip') === 'selected';
+        if (isSelected) {
+          btn.setAttribute('data-chip', 'unselected');
+          btn.classList.remove('border-primary-container', 'bg-primary-fixed/40', 'text-primary');
+          btn.classList.add('border-outline-variant', 'bg-surface-container-low', 'text-on-surface-variant');
+          const icon = btn.querySelector('.material-symbols-outlined');
+          if (icon) icon.remove();
+        } else {
+          btn.setAttribute('data-chip', 'selected');
+          btn.classList.remove('border-outline-variant', 'bg-surface-container-low', 'text-on-surface-variant');
+          btn.classList.add('border-primary-container', 'bg-primary-fixed/40', 'text-primary');
+          const icon = document.createElement('span');
+          icon.className = 'material-symbols-outlined text-[16px]';
+          icon.textContent = 'check';
+          btn.appendChild(icon);
+        }
+      });
+    });
+  </script>
+</body></html>

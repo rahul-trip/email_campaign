@@ -15,6 +15,7 @@ from outbound.db.models import (
     ContactRow,
     DiscoveryCandidateRow,
     EventRow,
+    LeadChargeRow,
     MessageRow,
     ProviderCallRow,
 )
@@ -107,7 +108,7 @@ class DayRow:
     approved: int = 0  # emails approved, by a person or automatically
     reviewed: int = 0  # emails a person approved or rejected
     sent: int = 0  # emails seen in a Sent folder
-    credits_milli: int = 0  # AI credits used, in thousandths
+    credits_milli: int = 0  # AI credits used (lead charges + old per-call credits), thousandths
     outside_runs_milli: int = (
         0  # of those, the part no run made (LinkedIn writing, finding people, …)
     )
@@ -127,6 +128,7 @@ class LeadSummary:
 # People the engine works on; the others (unconfirmed, not here, gone) are not "the contact".
 _WORKED_ON = (ContactStatus.ACTIVE, ContactStatus.CANDIDATE)
 _DECIDED = (MessageState.APPROVED.value, MessageState.REJECTED.value)
+_CHARGED = func.coalesce(func.sum(LeadChargeRow.credits_milli), 0)  # lead charges (ADR 0045)
 
 
 class ReportRepository(ScopedRepository):
@@ -233,17 +235,18 @@ class ReportRepository(ScopedRepository):
         return tally_writing(self._session.scalars(stmt))
 
     def company_counts(self) -> tuple[int, dict[HoldReason, int]]:
-        """Total companies, and how many are held for each reason."""
+        """Total companies, and how many are held for each reason; archived ones left out."""
         total = self._session.scalar(
             select(func.count())
             .select_from(CompanyRow)
-            .where(CompanyRow.workspace_id == self._workspace_id)
+            .where(CompanyRow.workspace_id == self._workspace_id, CompanyRow.archived_at.is_(None))
         )
         stmt = (
             select(CompanyRow.hold_reason, func.count())
             .where(
                 CompanyRow.workspace_id == self._workspace_id,
                 CompanyRow.status == CompanyStatus.HELD,
+                CompanyRow.archived_at.is_(None),
             )
             .group_by(CompanyRow.hold_reason)
         )
@@ -264,6 +267,8 @@ class ReportRepository(ScopedRepository):
         return [SpendRow(p, int(cost), int(n)) for p, cost, n in self._session.execute(stmt)]
 
     def spend_by_company(self, since: datetime, until: datetime) -> list[SpendRow]:
+        """Each lead's AI credits in the window: its lead charges (ADR 0045) plus the per-call
+        credits of calls made before them; ``calls`` counts its vendor calls only."""
         stmt = (
             select(
                 ProviderCallRow.company_id,
@@ -273,15 +278,35 @@ class ReportRepository(ScopedRepository):
             .where(*self._window(since, until), ProviderCallRow.company_id.is_not(None))
             .group_by(ProviderCallRow.company_id)
         )
-        return [SpendRow(str(c), int(cost), int(n)) for c, cost, n in self._session.execute(stmt)]
+        found = {str(c): [int(cost), int(n)] for c, cost, n in self._session.execute(stmt)}
+        charged = (
+            select(LeadChargeRow.company_id, _CHARGED)
+            .where(*self._charge_window(since, until))
+            .group_by(LeadChargeRow.company_id)
+        )
+        for company_id, credits in self._session.execute(charged):
+            found.setdefault(str(company_id), [0, 0])[0] += int(credits)
+        return [SpendRow(c, cost, n) for c, (cost, n) in found.items()]
 
-    def credits_outside_runs(self, since: datetime, until: datetime) -> int:
-        """AI credits (thousandths) spent by work that belongs to no run: writing a LinkedIn
-        message, finding people for a lead, drafting a brief, rewriting an email."""
-        stmt = select(func.coalesce(func.sum(ProviderCallRow.credits_milli), 0)).where(
-            *self._window(since, until), ProviderCallRow.run_id.is_(None)
+    def lead_charges(self, since: datetime, until: datetime) -> int:
+        """AI credits (thousandths) charged per lead in the window (ADR 0045): the flat price of
+        leads researched or reached, which no vendor call carries."""
+        stmt = select(func.coalesce(func.sum(LeadChargeRow.credits_milli), 0)).where(
+            *self._charge_window(since, until)
         )
         return int(self._session.scalar(stmt) or 0)
+
+    def credits_outside_runs(self, since: datetime, until: datetime) -> int:
+        """AI credits (thousandths) used by work that belongs to no run: writing a LinkedIn
+        message (its lead charge when it is the first), finding people for a lead, drafting a
+        brief, rewriting an email."""
+        calls = select(func.coalesce(func.sum(ProviderCallRow.credits_milli), 0)).where(
+            *self._window(since, until), ProviderCallRow.run_id.is_(None)
+        )
+        charged = select(func.coalesce(func.sum(LeadChargeRow.credits_milli), 0)).where(
+            *self._charge_window(since, until), LeadChargeRow.run_id.is_(None)
+        )
+        return int(self._session.scalar(calls) or 0) + int(self._session.scalar(charged) or 0)
 
     def call_outcomes(self, since: datetime, until: datetime) -> dict[CallOutcome, int]:
         stmt = (
@@ -296,6 +321,13 @@ class ReportRepository(ScopedRepository):
             ProviderCallRow.workspace_id == self._workspace_id,
             ProviderCallRow.created_at >= since,
             ProviderCallRow.created_at < until,
+        )
+
+    def _charge_window(self, since: datetime, until: datetime) -> tuple[ColumnElement[bool], ...]:
+        return (
+            LeadChargeRow.workspace_id == self._workspace_id,
+            LeadChargeRow.created_at >= since,
+            LeadChargeRow.created_at < until,
         )
 
     # ------------------------------------------------------------------ web3 read models
@@ -358,12 +390,21 @@ class ReportRepository(ScopedRepository):
             )
         ):
             bump(created, "outside_runs_milli", int(cost))
+        # Since ADR 0045 the credits are lead charges, each on the day it was charged.
+        for created, cost, run_id in self._session.execute(
+            select(
+                LeadChargeRow.created_at, LeadChargeRow.credits_milli, LeadChargeRow.run_id
+            ).where(*self._charge_window(since, until))
+        ):
+            bump(created, "credits_milli", int(cost))
+            if run_id is None:
+                bump(created, "outside_runs_milli", int(cost))
         return list(days.values())
 
     def fit_scores(self, campaign_id: str | None) -> tuple[dict[int, int], int]:
         """How many companies have each fit score, and how many have none yet, for one campaign
         (or every company when ``campaign_id`` is None)."""
-        where = [CompanyRow.workspace_id == self._workspace_id]
+        where = [CompanyRow.workspace_id == self._workspace_id, CompanyRow.archived_at.is_(None)]
         if campaign_id is not None:
             where.append(CompanyRow.campaign_id == campaign_id)
         stmt = select(CompanyRow.fit_score, func.count()).where(*where)
@@ -378,7 +419,8 @@ class ReportRepository(ScopedRepository):
 
     def lead_summaries(self, company_ids: Collection[str]) -> dict[str, LeadSummary]:
         """For each company: its first-ranked person the engine works on, that person's main
-        address status, and what its vendor calls cost. Three queries for a whole page."""
+        address status, and the AI credits it used (its lead charges plus the credits of calls
+        made before ADR 0045). Four queries for a whole page."""
         ids = list(company_ids)
         if not ids:
             return {}
@@ -421,6 +463,16 @@ class ReportRepository(ScopedRepository):
                 .group_by(ProviderCallRow.company_id)
             )
         }
+        # The lead's own price (ADR 0045); calls made since then carry no credits.
+        for company_id, charged in self._session.execute(
+            select(LeadChargeRow.company_id, _CHARGED)
+            .where(
+                LeadChargeRow.workspace_id == self._workspace_id,
+                LeadChargeRow.company_id.in_(ids),
+            )
+            .group_by(LeadChargeRow.company_id)
+        ):
+            costs[company_id] = costs.get(company_id, 0) + int(charged)
         out: dict[str, LeadSummary] = {}
         for company_id in ids:
             person = people.get(company_id)

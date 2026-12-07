@@ -70,15 +70,18 @@ class QualityReport:
 class CostReport:
     since: datetime
     until: datetime
-    by_provider: dict[str, int] = field(default_factory=dict)  # AI credits, in thousandths
+    # Per-call AI credits by provider, in thousandths: only calls before ADR 0045 carry any.
+    by_provider: dict[str, int] = field(default_factory=dict)
     calls_by_provider: dict[str, int] = field(default_factory=dict)
     prospects: int = 0
     outcomes: dict[CallOutcome, int] = field(default_factory=dict)
     outside_runs: int = 0  # of the total, credits no run made (thousandths)
+    lead_charges: int = 0  # credits charged per lead (ADR 0045), which no provider carries
 
     @property
     def total(self) -> int:
-        return sum(self.by_provider.values())
+        """Credits used in the period, as ``UsageRepository.credits_used`` counts them."""
+        return sum(self.by_provider.values()) + self.lead_charges
 
     @property
     def paid_calls(self) -> int:
@@ -269,6 +272,7 @@ class ReportService:
             ]
             outcomes = uow.reports.call_outcomes(since, until)
             outside = uow.reports.credits_outside_runs(since, until)
+            charged = uow.reports.lead_charges(since, until)
         return CostReport(
             since,
             until,
@@ -277,6 +281,7 @@ class ReportService:
             len(prospects),
             outcomes,
             outside,
+            charged,
         )
 
     # ------------------------------------------------------------------ web3 read models

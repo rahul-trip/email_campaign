@@ -1123,9 +1123,14 @@ def report(kind: str, raw: dict[str, Any]) -> dict[str, Any]:
             "of_which_outside_runs": credits_of(raw.get("outside_runs") or 0),
             "outside_runs_means": "LinkedIn writing, finding people, brief drafting and email "
             "rewrites: work that belongs to no run, so run totals plus this equal the total",
+            "per_lead_charges": credits_of(raw.get("lead_charges") or 0),
+            "per_lead_charges_means": "the flat price of leads: 10 credits a lead reached, 4 one "
+            "researched but not reached; by_service plus this equal the total",
             "by_service": {
                 k: credits_of(v) for k, v in _merge(raw.get("by_provider") or {}, provider).items()
             },
+            "by_service_means": "per-call credits, which only work from before per-lead pricing "
+            "carries",
             "calls_by_service": _merge(raw.get("calls_by_provider") or {}, provider),
             "paid_calls": raw.get("paid_calls"),
         }

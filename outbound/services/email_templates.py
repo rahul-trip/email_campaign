@@ -140,6 +140,20 @@ def password_reset(email: str, link: str, ttl: timedelta, expires_at: datetime) 
     )
 
 
+def sign_in_link(email: str, link: str, ttl: timedelta, expires_at: datetime) -> EmailContent:
+    return EmailContent(
+        subject="Your Outbound sign-in link",
+        preheader=f"This link works once and expires in {duration(ttl)}.",
+        paragraphs=(f"Someone asked for a link to sign in as {email}.",),
+        action=Action("Sign in", link),
+        expiry=f"This link works once and expires in {duration(ttl)}, at {expires_at:%H:%M} UTC.",
+        security="Didn't ask for this? You can ignore this email. Nobody is signed in unless "
+        "the link is used, so do not forward it.",
+        why="You're getting this because someone entered this address on the Outbound "
+        "sign-in page.",
+    )
+
+
 def password_changed(layout: EmailLayout, email: str, when: datetime) -> EmailContent:
     route = layout.help_route("contact the team that set up your account")
     return EmailContent(
@@ -276,5 +290,6 @@ __all__ = [
     "password_reset",
     "platform_invitation",
     "seeker_ready",
+    "sign_in_link",
     "workspace_ready",
 ]

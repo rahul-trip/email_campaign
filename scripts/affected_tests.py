@@ -32,7 +32,9 @@ page-to-route table, ``PAGE_ROUTES``, plus the import graph of ``web3/src`` for 
 helpers); the shared shell, ``ui/``, ``app/``, ``api/`` and ``styles.css`` select every spec. A
 change to the API (``outbound/api``, ``web3/openapi.json``) or to what the browser server runs on
 (``scripts/e2e_server.py``, fakes, models, config) selects every spec; other backend code the
-server imports selects one end-to-end smoke spec; docs and tests selects none.
+server imports selects one end-to-end smoke spec; docs and tests selects none. ``web4`` has no
+browser tests yet and no Python test reads it, so it selects nothing here (its contract,
+``web4/openapi.json``, selects the API staleness tests as web3's does); its CI job always runs.
 
 CI (``.github/workflows/ci.yml``) runs this with ``--github-output`` to size its test jobs. On a
 pull request it adds ``--lean`` (decision 76): Python on at most two shards, the browser specs in
@@ -93,6 +95,7 @@ IGNORED = tuple(
         r"^docs/",
         r"^web2/",
         r"^web3/",
+        r"^web4/",  # its own CI job checks it (types, tokens, build, client)
         r"^deploy/",
         r"^\.claude/",
         r"^\.codegraph/",
@@ -131,6 +134,8 @@ EXTRA_TESTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("outbound/prompts/", PROMPT_TESTS),
     ("web3/src/api/", API_TESTS),
     ("web3/openapi.json", API_TESTS),
+    ("web4/src/api/", API_TESTS),
+    ("web4/openapi.json", API_TESTS),
 )
 
 # --- rules: browser ---------------------------------------------------------------------------
@@ -160,6 +165,7 @@ E2E_IGNORED = tuple(
     for p in (
         r"^docs/",
         r"^web2/",
+        r"^web4/",  # no browser tests yet; the browser tests run web3
         r"^deploy/",
         r"^\.claude/",
         r"^\.codegraph/",
@@ -668,17 +674,25 @@ LEAN_E2E_SMOKE = (  # one browser job; when every spec would run, these stand in
 # Postgres runs on a pull request only when the database layer or row-level security changes.
 LEAN_PG_PATHS = tuple(re.compile(p) for p in (r"^outbound/db/", r"^tests/db/test_rls[^/]*\.py$"))
 LEAN_PG_TARGETS = ("tests/db", "tests/api")
-# The dependency audits run on a pull request only when the dependencies change.
-LEAN_AUDIT_PATHS = tuple(
-    re.compile(p) for p in (r"^pyproject\.toml$", r"^uv\.lock$", r"^web3/package(-lock)?\.json$")
+# The dependencies the Docker image installs.
+IMAGE_DEPENDENCIES = (
+    r"^pyproject\.toml$",
+    r"^uv\.lock$",
+    r"^web3/package(-lock)?\.json$",
+    r"^web4/package(-lock)?\.json$",
 )
+# The dependency audits run on a pull request only when the dependencies change.
+LEAN_AUDIT_PATHS = tuple(re.compile(p) for p in IMAGE_DEPENDENCIES)
 # The Docker image builds on a pull request only when what goes into it (beyond the code) changes.
-LEAN_IMAGE_PATHS = (
-    *LEAN_AUDIT_PATHS,
-    *(
-        re.compile(p)
-        for p in (r"^Dockerfile$", r"^\.dockerignore$", r"^deploy/", r"^\.python-version$")
-    ),
+LEAN_IMAGE_PATHS = tuple(
+    re.compile(p)
+    for p in (
+        *IMAGE_DEPENDENCIES,
+        r"^Dockerfile$",
+        r"^\.dockerignore$",
+        r"^deploy/",
+        r"^\.python-version$",
+    )
 )
 
 

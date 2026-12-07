@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Outbound — Job onboarding 5 — Connect mailbox on approve</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary": "#ffffff",
+            "primary": "#36034a",
+            "surface-bright": "#fcf9f3",
+            "on-background": "#1c1c18",
+            "inverse-on-surface": "#f3f0ea",
+            "on-error-container": "#93000a",
+            "secondary": "#006a61",
+            "on-error": "#ffffff",
+            "tertiary-fixed": "#ffdcbc",
+            "inverse-surface": "#31312d",
+            "on-primary-container": "#c088d2",
+            "on-primary-fixed": "#320046",
+            "surface-dim": "#dcdad4",
+            "on-secondary-container": "#006f66",
+            "on-primary-fixed-variant": "#633276",
+            "outline-variant": "#d0c3cf",
+            "background": "#fcf9f3",
+            "secondary-fixed-dim": "#6bd8cb",
+            "primary-fixed-dim": "#ecb1ff",
+            "surface-variant": "#e5e2dc",
+            "on-surface-variant": "#4d444e",
+            "tertiary": "#301a00",
+            "on-tertiary-container": "#d58d36",
+            "on-secondary-fixed-variant": "#005049",
+            "tertiary-container": "#4e2c00",
+            "error-container": "#ffdad6",
+            "primary-container": "#4e1e61",
+            "tertiary-fixed-dim": "#ffb86a",
+            "primary-fixed": "#f9d8ff",
+            "surface-tint": "#7d4a8f",
+            "outline": "#7e747f",
+            "surface-container-low": "#f6f3ed",
+            "on-tertiary-fixed": "#2c1700",
+            "surface-container-high": "#ebe8e2",
+            "secondary-container": "#86f2e4",
+            "error": "#ba1a1a",
+            "on-primary": "#ffffff",
+            "on-tertiary-fixed-variant": "#683d00",
+            "on-surface": "#1c1c18",
+            "surface-container": "#f0eee8",
+            "secondary-fixed": "#89f5e7",
+            "on-secondary-fixed": "#00201d",
+            "surface-container-highest": "#e5e2dc",
+            "surface": "#fcf9f3",
+            "surface-container-lowest": "#ffffff",
+            "inverse-primary": "#ecb1ff",
+            "on-secondary": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "gutter": "1.5rem",
+            "space-md": "1rem",
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "label-lg": ["Inter"],
+            "headline-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-sm": ["Inter"]
+          },
+          "fontSize": {
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Background Onboarding Shell (Dimmed by Scrim) -->
+<div aria-hidden="true" class="min-h-screen flex flex-col">
+<!-- Top Onboarding Bar -->
+<header class="bg-surface-container-low border-b border-outline-variant/60 h-16 px-space-lg flex items-center justify-between">
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded-lg bg-primary-container flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined text-[18px]">send</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Outbound</span>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container/50 text-secondary border border-secondary/20 font-label-md text-label-md">
+<span class="material-symbols-outlined text-[14px]">work_outline</span>
+          Job Search
+        </span>
+</div>
+<!-- 5-Step Progress Indicator -->
+<nav class="hidden lg:flex items-center gap-2">
+<div class="flex items-center gap-1.5 text-secondary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span>1 Résumé</span>
+</div>
+<span class="w-4 h-px bg-outline-variant"></span>
+<div class="flex items-center gap-1.5 text-secondary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span>2 Target roles</span>
+</div>
+<span class="w-4 h-px bg-outline-variant"></span>
+<div class="flex items-center gap-1.5 text-secondary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span>3 Proof &amp; tone</span>
+</div>
+<span class="w-4 h-px bg-outline-variant"></span>
+<div class="flex items-center gap-1.5 text-secondary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span>4 Preview matches</span>
+</div>
+<span class="w-4 h-px bg-secondary"></span>
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary/10 text-secondary font-label-md text-label-md border border-secondary/30">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span>5 Mailbox</span>
+</div>
+</nav>
+<!-- Right Status & Exit -->
+<div class="flex items-center gap-4">
+<span class="hidden sm:inline-flex items-center gap-1.5 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-secondary">cloud_done</span>
+          Saved automatically
+        </span>
+<button class="font-label-lg text-label-lg text-on-surface-variant px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest" type="button">
+          Finish later
+        </button>
+</div>
+</header>
+<!-- Background Step-4 Sample Draft Card -->
+<main class="flex-1 max-w-[1360px] w-full mx-auto px-space-lg py-space-xl flex flex-col items-center justify-center">
+<div class="w-full max-w-2xl bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-center justify-between pb-4 border-b border-outline-variant/60">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Sample draft for Kestrel Data</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">To: Priya N. (Founder)</p>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md border border-outline-variant">
+<span class="material-symbols-outlined text-[14px]">edit_note</span>
+            Draft — never auto-sent
+          </span>
+</div>
+<div class="py-5 space-y-3 font-body-md text-body-md text-on-surface-variant">
+<p class="font-label-lg text-label-lg text-on-surface">Subject: Data infrastructure &amp; Kestrel’s next stage</p>
+<p>Hi Priya,</p>
+<p>I’ve been following Kestrel Data’s work on streaming ingestion pipelines. In my last role leading analytics engineering, we cut warehouse latency by 40% while keeping schema governance intact.</p>
+<p>Would love to share a few notes if you’re exploring senior product-minded data hires this quarter.</p>
+</div>
+<div class="pt-4 border-t border-outline-variant/60 flex items-center justify-end gap-3">
+<button class="px-4 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant border border-outline-variant" type="button">
+            Regenerate
+          </button>
+<button class="px-4 py-2 rounded-lg font-label-lg text-label-lg bg-primary-container text-on-primary" type="button">
+            Approve &amp; save to drafts
+          </button>
+</div>
+</div>
+</main>
+</div>
+<!-- Scrim Overlay + Centered Modal + Floating Toast -->
+<div class="fixed inset-0 bg-on-surface/35 z-40 flex items-center justify-center p-6">
+<div class="relative flex items-start justify-center w-full max-w-[1280px]">
+<!-- Centered Modal (560px wide) -->
+<div aria-labelledby="modal-title" aria-modal="true" class="w-full max-w-[560px] bg-surface-container-lowest border border-outline-variant rounded-xl p-space-xl shadow-lg" role="dialog">
+<h1 class="font-headline-md text-headline-md text-on-surface" id="modal-title">
+          Where should we save this note?
+        </h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-2">
+          Connect your personal mailbox. We only create drafts — we never send for you. You can disconnect any time.
+        </p>
+<!-- Selectable Mailbox Provider Rows -->
+<div aria-label="Mailbox provider" class="mt-6 space-y-2.5" role="radiogroup">
+<!-- Option 1: Gmail (Selected) -->
+<button aria-checked="true" class="w-full min-h-[56px] px-4 py-3 rounded-lg border-2 border-primary bg-primary-fixed/20 flex items-center justify-between text-left focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" role="radio" type="button">
+<div class="flex items-center gap-3.5">
+<div class="w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">mail</span>
+</div>
+<div>
+<div class="font-label-lg text-label-lg text-on-surface">Gmail</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Connect with Google</div>
+</div>
+</div>
+<span class="material-symbols-outlined text-[22px] text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</button>
+<!-- Option 2: Outlook / Microsoft 365 -->
+<button aria-checked="false" class="w-full min-h-[56px] px-4 py-3 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low flex items-center justify-between text-left focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" role="radio" type="button">
+<div class="flex items-center gap-3.5">
+<div class="w-9 h-9 rounded-lg bg-surface-container-low border border-outline-variant/70 flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined text-[20px]">alternate_email</span>
+</div>
+<div class="font-label-lg text-label-lg text-on-surface">Outlook / Microsoft 365</div>
+</div>
+<span class="w-5 h-5 rounded-full border border-outline"></span>
+</button>
+<!-- Option 3: Other (IMAP with app password) -->
+<button aria-checked="false" class="w-full min-h-[56px] px-4 py-3 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low flex items-center justify-between text-left focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" role="radio" type="button">
+<div class="flex items-center gap-3.5">
+<div class="w-9 h-9 rounded-lg bg-surface-container-low border border-outline-variant/70 flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined text-[20px]">dns</span>
+</div>
+<div class="font-label-lg text-label-lg text-on-surface">Other (IMAP with app password)</div>
+</div>
+<span class="w-5 h-5 rounded-full border border-outline"></span>
+</button>
+</div>
+<!-- Permissions Summary List -->
+<div class="mt-5 bg-surface-container-low border border-outline-variant/70 rounded-lg p-4 space-y-2.5">
+<div class="flex items-center gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-[18px] text-secondary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span>Create drafts in your mailbox</span>
+</div>
+<div class="flex items-center gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-[18px] text-secondary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span>Read sent mail to avoid duplicates</span>
+</div>
+<div class="flex items-center gap-2.5 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">cancel</span>
+<span>Never sends email on its own</span>
+</div>
+</div>
+<!-- Modal Actions -->
+<div class="mt-6 flex flex-col gap-2.5">
+<button class="w-full h-11 px-5 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:bg-primary focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors flex items-center justify-center" type="button">
+            Connect Gmail and save draft
+          </button>
+<button class="w-full h-11 px-4 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors flex items-center justify-center" type="button">
+            Not now — keep it in Outbound
+          </button>
+</div>
+<!-- Footer Note -->
+<p class="mt-4 text-center font-body-sm text-body-sm text-on-surface-variant">
+          Your choice of Job Search is kept through sign-in; you won't be asked again.
+        </p>
+</div>
+<!-- Floating Success Toast Mock (Right of Modal) -->
+<div class="hidden xl:flex items-start gap-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg px-4 py-3 shadow-md max-w-[300px] ml-6 mt-4">
+<span class="material-symbols-outlined text-[18px] text-secondary shrink-0 mt-0.5" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<p class="font-body-sm text-body-sm text-on-surface leading-snug">
+          Draft saved to <span class="font-label-md text-label-md">alex.rivera@mailbox.example</span> — <a class="text-secondary font-label-md text-label-md underline underline-offset-2 hover:text-on-secondary-fixed-variant" href="#">Open in Gmail</a>
+</p>
+</div>
+</div>
+</div>
+</body></html>

@@ -132,7 +132,8 @@ class Journey:
     next_step: str
     origin: Origin
     stages: list[StageView]
-    total_credits_milli: int
+    total_credits_milli: int  # its lead charges plus the credits of calls made before them
+    lead_charges_milli: int = 0  # of the total, the lead's flat price (ADR 0045)
 
 
 @dataclass(frozen=True)
@@ -145,6 +146,7 @@ class JourneyData:
     events: Sequence[Event]
     calls: Sequence[ProviderCall]
     kind: WorkspaceKind | None = None
+    lead_charges_milli: int = 0  # what the lead was charged (ADR 0045); calls carry no credits
 
 
 def build_journey(data: JourneyData) -> Journey:
@@ -181,7 +183,7 @@ def build_journey(data: JourneyData) -> Journey:
             window_start = reached
 
     stages = [_describe(stage, data, window_start_of(stages, i)) for i, stage in enumerate(stages)]
-    total = sum(c.credits_milli for c in data.calls)
+    total = sum(c.credits_milli for c in data.calls) + data.lead_charges_milli
     return Journey(
         company_id=company.id,
         headline=_headline(company, data.kind),
@@ -189,6 +191,7 @@ def build_journey(data: JourneyData) -> Journey:
         origin=_origin(data),
         stages=stages,
         total_credits_milli=total,
+        lead_charges_milli=data.lead_charges_milli,
     )
 
 

@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Outbound — Onboarding Step 1: Your company</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-container": "#c088d2",
+            "inverse-surface": "#31312d",
+            "on-tertiary-fixed-variant": "#683d00",
+            "surface-container": "#f0eee8",
+            "primary-fixed-dim": "#ecb1ff",
+            "primary": "#36034a",
+            "inverse-on-surface": "#f3f0ea",
+            "secondary-container": "#86f2e4",
+            "on-secondary-container": "#006f66",
+            "primary-fixed": "#f9d8ff",
+            "secondary-fixed": "#89f5e7",
+            "tertiary-fixed-dim": "#ffb86a",
+            "on-error-container": "#93000a",
+            "outline-variant": "#d0c3cf",
+            "tertiary-container": "#4e2c00",
+            "on-secondary-fixed": "#00201d",
+            "on-background": "#1c1c18",
+            "on-tertiary": "#ffffff",
+            "outline": "#7e747f",
+            "surface-variant": "#e5e2dc",
+            "surface-tint": "#7d4a8f",
+            "tertiary-fixed": "#ffdcbc",
+            "secondary-fixed-dim": "#6bd8cb",
+            "surface": "#fcf9f3",
+            "error": "#ba1a1a",
+            "on-surface-variant": "#4d444e",
+            "primary-container": "#4e1e61",
+            "error-container": "#ffdad6",
+            "surface-container-highest": "#e5e2dc",
+            "surface-bright": "#fcf9f3",
+            "tertiary": "#301a00",
+            "on-primary-fixed": "#320046",
+            "on-tertiary-container": "#d58d36",
+            "surface-dim": "#dcdad4",
+            "background": "#fcf9f3",
+            "on-surface": "#1c1c18",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-fixed-variant": "#005049",
+            "surface-container-high": "#ebe8e2",
+            "on-secondary": "#ffffff",
+            "surface-container-low": "#f6f3ed",
+            "on-primary-fixed-variant": "#633276",
+            "on-error": "#ffffff",
+            "inverse-primary": "#ecb1ff",
+            "on-tertiary-fixed": "#2c1700",
+            "on-primary": "#ffffff",
+            "secondary": "#006a61"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "gutter": "1.5rem",
+            "space-xl": "2rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "label-lg": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-sm": ["Inter"]
+          },
+          "fontSize": {
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen flex flex-col">
+<!-- 3px Aubergine Top Strip -->
+<div class="h-[3px] w-full bg-primary-container shrink-0"></div>
+<!-- Top Bar -->
+<header class="bg-surface-container-low border-b border-outline-variant/60 shrink-0">
+<div class="max-w-[1360px] mx-auto px-space-lg h-16 flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md">
+<span class="font-headline-sm text-headline-sm text-on-surface tracking-tight font-bold">Outbound</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed text-primary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px]">corporate_fare</span>
+          Customer Search
+        </span>
+<span class="h-4 w-px bg-outline-variant hidden sm:inline-block"></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant hidden sm:inline-block">
+          Workspace: <strong class="font-semibold text-on-surface">Fernhill Analytics</strong>
+</span>
+</div>
+<div class="flex items-center gap-space-lg">
+<div class="hidden md:flex items-center gap-1.5 font-body-sm text-body-sm text-outline">
+<span class="material-symbols-outlined text-[16px] text-secondary">cloud_done</span>
+<span>Saved automatically · just now</span>
+</div>
+<button class="min-h-[24px] px-3 py-1.5 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+          Finish later
+        </button>
+</div>
+</div>
+</header>
+<!-- Progress Stepper -->
+<nav aria-label="Onboarding progress" class="bg-surface border-b border-outline-variant/50 shrink-0">
+<div class="max-w-[1360px] mx-auto px-space-lg py-3">
+<ol class="flex flex-wrap items-center gap-x-space-md gap-y-2 tabular-nums">
+<li class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center">1</span>
+<span class="font-label-lg text-label-lg text-primary-container">Your company</span>
+</li>
+<li class="text-outline-variant font-body-sm text-body-sm select-none">·</li>
+<li class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-surface-container-high text-on-surface-variant font-label-md text-label-md flex items-center justify-center">2</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">ICP brief</span>
+</li>
+<li class="text-outline-variant font-body-sm text-body-sm select-none">·</li>
+<li class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-surface-container-high text-on-surface-variant font-label-md text-label-md flex items-center justify-center">3</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Proof &amp; CTA</span>
+</li>
+<li class="text-outline-variant font-body-sm text-body-sm select-none">·</li>
+<li class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-surface-container-high text-on-surface-variant font-label-md text-label-md flex items-center justify-center">4</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Preview accounts</span>
+</li>
+<li class="text-outline-variant font-body-sm text-body-sm select-none">·</li>
+<li class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-surface-container-high text-on-surface-variant font-label-md text-label-md flex items-center justify-center">5</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Mailbox &amp; safety</span>
+</li>
+</ol>
+</div>
+</nav>
+<!-- Main Content (12-column grid) -->
+<main class="flex-1 w-full max-w-[1360px] mx-auto px-space-lg py-space-xl">
+<div class="grid grid-cols-12 gap-gutter items-start">
+<!-- LEFT (5 columns) -->
+<section class="col-span-12 lg:col-span-5 space-y-space-lg">
+<div class="space-y-space-sm">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Start with your website</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">
+            We read your site and draft what you sell and who buys it. You correct anything we got wrong.
+          </p>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<div>
+<label class="block font-label-md text-label-md text-on-surface mb-1.5" for="company-url">
+              Company website
+            </label>
+<div class="flex items-center gap-2">
+<div class="relative flex-1">
+<input class="w-full min-h-[40px] px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" id="company-url" type="text" value="fernhill-analytics.example"/>
+</div>
+<button class="min-h-[40px] px-3.5 py-2 rounded-lg border border-secondary/30 bg-secondary-container/40 text-on-secondary-container font-label-lg text-label-lg inline-flex items-center gap-1.5 shrink-0 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+                Read site
+              </button>
+</div>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface mb-1.5" for="one-line-pitch">
+              One line about what you sell <span class="font-body-sm text-body-sm text-outline font-normal">(optional)</span>
+</label>
+<input class="w-full min-h-[40px] px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" id="one-line-pitch" placeholder="e.g. Automated demand planning for regional food distributors" type="text"/>
+</div>
+</div>
+</section>
+<!-- RIGHT (7 columns) -->
+<section class="col-span-12 lg:col-span-7 space-y-space-md">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-lg">
+<div class="flex items-center justify-between gap-space-md border-b border-outline-variant/60 pb-space-md">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary-container">auto_awesome</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">What we read from your site</h2>
+</div>
+<span class="font-body-sm text-body-sm text-outline">Click any field to edit</span>
+</div>
+<!-- Product -->
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="product-summary">Product</label>
+<div class="group relative">
+<input class="w-full min-h-[40px] px-3 py-2 rounded-lg border border-outline-variant/80 bg-surface-container-low/60 hover:bg-surface-container-lowest focus:bg-surface-container-lowest font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors" id="product-summary" type="text" value="Demand forecasting for mid-market distributors"/>
+</div>
+</div>
+<!-- Value props (3 short editable blocks) -->
+<div class="space-y-2">
+<span class="block font-label-md text-label-md text-on-surface-variant">Value props</span>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+<div class="rounded-lg border border-outline-variant/80 bg-surface-container-low/60 px-3 py-2 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:bg-surface-container-lowest">
+<input aria-label="Value proposition 1" class="w-full bg-transparent border-0 p-0 font-body-sm text-body-sm text-on-surface focus:ring-0" type="text" value="Cut stock-outs"/>
+</div>
+<div class="rounded-lg border border-outline-variant/80 bg-surface-container-low/60 px-3 py-2 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:bg-surface-container-lowest">
+<input aria-label="Value proposition 2" class="w-full bg-transparent border-0 p-0 font-body-sm text-body-sm text-on-surface focus:ring-0" type="text" value="Forecasts in a week, not a quarter"/>
+</div>
+<div class="rounded-lg border border-outline-variant/80 bg-surface-container-low/60 px-3 py-2 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:bg-surface-container-lowest">
+<input aria-label="Value proposition 3" class="w-full bg-transparent border-0 p-0 font-body-sm text-body-sm text-on-surface focus:ring-0" type="text" value="Works with your ERP"/>
+</div>
+</div>
+</div>
+<!-- Target verticals & Company size served -->
+<div class="grid grid-cols-1 sm:grid-cols-12 gap-space-md pt-1">
+<div class="sm:col-span-8 space-y-2">
+<span class="block font-label-md text-label-md text-on-surface-variant">Target verticals</span>
+<div class="flex flex-wrap items-center gap-2" id="verticals-container">
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-body-sm text-body-sm text-on-surface">
+                  Wholesale distribution
+                  <button aria-label="Remove Wholesale distribution" class="text-outline hover:text-on-surface focus:outline-none" onclick="this.parentElement.remove()" type="button">
+<span class="material-symbols-outlined text-[15px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-body-sm text-body-sm text-on-surface">
+                  Food &amp; beverage
+                  <button aria-label="Remove Food and beverage" class="text-outline hover:text-on-surface focus:outline-none" onclick="this.parentElement.remove()" type="button">
+<span class="material-symbols-outlined text-[15px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-body-sm text-body-sm text-on-surface">
+                  Industrial supply
+                  <button aria-label="Remove Industrial supply" class="text-outline hover:text-on-surface focus:outline-none" onclick="this.parentElement.remove()" type="button">
+<span class="material-symbols-outlined text-[15px]">close</span>
+</button>
+</span>
+<button class="min-h-[28px] inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-outline text-on-surface-variant hover:text-on-surface hover:border-on-surface font-label-md text-label-md focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" id="add-vertical-btn" type="button">
+                  + Add
+                </button>
+</div>
+</div>
+<div class="sm:col-span-4 space-y-2">
+<span class="block font-label-md text-label-md text-on-surface-variant">Company size served</span>
+<div>
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-body-sm text-body-sm text-on-surface tabular-nums">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">group</span>
+                  50–500 staff
+                </span>
+</div>
+</div>
+</div>
+<!-- AMBER "Needs check" -->
+<div class="rounded-lg bg-tertiary-fixed/50 border border-tertiary-fixed-dim p-space-md space-y-3">
+<div class="flex items-center gap-2 text-on-tertiary-fixed-variant">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">warning</span>
+<span class="font-label-lg text-label-lg">Needs check</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+<div class="space-y-1">
+<label class="block font-body-sm text-body-sm text-on-tertiary-fixed-variant font-medium" for="pricing-model">
+                  Pricing model — not found on site
+                </label>
+<input class="w-full min-h-[36px] px-3 py-1.5 rounded-lg border border-tertiary-fixed-dim bg-surface-container-lowest font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" id="pricing-model" placeholder="e.g. Annual ACV, $18k–$45k" type="text"/>
+</div>
+<div class="space-y-1">
+<label class="block font-body-sm text-body-sm text-on-tertiary-fixed-variant font-medium" for="region-scope">
+                  Region — US only or global?
+                </label>
+<input class="w-full min-h-[36px] px-3 py-1.5 rounded-lg border border-tertiary-fixed-dim bg-surface-container-lowest font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" id="region-scope" placeholder="e.g. US &amp; Canada" type="text"/>
+</div>
+</div>
+</div>
+<!-- Small source line -->
+<div class="pt-1 flex items-center gap-1.5 font-body-sm text-body-sm text-outline tabular-nums">
+<span class="material-symbols-outlined text-[16px]">link</span>
+<span>From 6 pages · fernhill-analytics.example/about, /product …</span>
+</div>
+</div>
+</section>
+</div>
+</main>
+<!-- Footer -->
+<footer class="bg-surface-container-low border-t border-outline-variant/60 shrink-0">
+<div class="max-w-[1360px] mx-auto px-space-lg py-space-md flex flex-col sm:flex-row items-center justify-between gap-space-md">
+<button class="min-h-[40px] px-4 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+        Back
+      </button>
+<div class="flex flex-col sm:flex-row items-center gap-space-md">
+<span class="font-body-sm text-body-sm text-outline">No mailbox needed yet. Nothing is sent.</span>
+<button class="min-h-[40px] px-5 py-2.5 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:bg-primary transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+          Continue to ICP brief
+        </button>
+</div>
+</div>
+</footer>
+<script>
+    document.getElementById('add-vertical-btn').addEventListener('click', function () {
+      const container = document.getElementById('verticals-container');
+      const btn = this;
+      const chip = document.createElement('span');
+      chip.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-body-sm text-body-sm text-on-surface';
+      chip.innerHTML = 'Cold chain logistics <button type="button" onclick="this.parentElement.remove()" aria-label="Remove Cold chain logistics" class="text-outline hover:text-on-surface focus:outline-none"><span class="material-symbols-outlined text-[15px]">close</span></button>';
+      container.insertBefore(chip, btn);
+    });
+  </script>
+</body></html>

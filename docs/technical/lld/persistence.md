@@ -77,7 +77,7 @@ Code outside `outbound/db` may not import `outbound.db.models`; a ruff `banned-a
 | `RunRepository` (`runs`) | `runs` | `queue`, `claim_next` (`FOR UPDATE SKIP LOCKED`), `mark_running`, `start`, `cancel`, `finish`, `fail_stale`, `cost_of` |
 | `ProviderCallRepository` (`calls`) | `provider_calls` | `record`, `cached_response`, `spend_since`, `spend_on_company`, `for_company` |
 | `ErasureRepository` (`erasure`) | Personal data in every table | `scrub_contact`, `delete_company`, `delete_contact` ([data lifecycle](../data/data-lifecycle.md)) |
-| `ReportRepository` (`reports`) | Read-only aggregates | `touch_one`, `company_counts`, `spend_by_provider`, `spend_by_company`, `call_outcomes` |
+| `ReportRepository` (`reports`) | Read-only aggregates | `touch_one`, `company_counts`, `spend_by_provider` (per-call credits), `lead_charges`, `spend_by_company` and `credits_outside_runs` (both add lead charges), `call_outcomes`, `daily` |
 | `EventRepository` (`events`) | `events` | `append`, `for_entity`, `for_entities`. One instance is shared by every repository in a unit of work |
 
 **Platform (through `PlatformUnitOfWork`), cross-workspace, no `workspace_id` filter:**
@@ -146,6 +146,10 @@ with container.identity() as identity:                # no workspace_id at all
 | engine | yes | **Not applied**; `field_changed` with `applied: false` and the engine's value |
 
 Only `companies` and `contacts` have `manual_fields`.
+
+### Archived leads
+
+`CompanyRepository`, `MessageRepository` (`in_state`, `count_in_state`, `count_waiting_hot`), `LinkedInRepository.page` and the report counts leave out leads with `archived_at` set ([ADR 0049](../adr/0049-archived-leads-are-hidden-not-moved.md)); `get`, `get_many`, `by_domain` and `known_domains` do not. A new query that lists, counts or picks leads must decide which it is.
 
 ### Optimistic locking
 

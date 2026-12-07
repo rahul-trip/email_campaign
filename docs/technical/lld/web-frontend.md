@@ -6,10 +6,12 @@ last_verified: 2026-10-21 (6deda34)
 applies_to: Phase 3b
 ---
 
-# Web frontend (web2, and its successor web3)
+# Web frontend (web2, its successor web3, and the web4 redesign)
 
 > **web3 (2026-11-17, branch `phase-6/web3-redesign`).** A redesigned app in `web3/`, beside web2, over the same API and database. It keeps web2's paths, so links still open. `web3/FEATURE_MAP.md` gives every feature its home and `web3/VERIFICATION.md` checks each mockup element against the API; `npm --prefix web3 run check:parity` (in CI) fails while web3 does not call a route web2 calls. Design system: tokens on `:root` with a warm dark theme (`web3/src/styles.css`), components in `web3/src/ui/` (`core`, `sections` — every section folds, the first open — `overlay`, `viz`, `lead`), and `ui/compat.tsx`, web2's component API drawn with web3's tokens, so ported screens keep their exact behaviour. Rebuilt screens: shell with ⌘K palette and credits meter, day-zero campaign gate, Today, Review (Emails ready), Attention (Failed leads), Leads, Lead detail tabs (journey is a tab), full-screen onboarding, and the start-run drawer (uses `GET /api/runs/plan`). It is the app `outbound serve` hands out and the Docker image builds (`WEB_APP` defaults to `web3`); web2 stays in the repo, unused. The tour (`web3/src/tour/`) is nine short steps.
 >
+> **web4 serving and CI (2026-12-07, branch `phase-6/web4-foundation`).** `web4/` is the dual-mode redesign (Job Search and Customer Search), not switched on: `WEB_APP=web4` makes `outbound serve` hand out `web4/dist` instead of `web3/dist` (`outbound/api/app.py::web_dist_for`). The server needs nothing new for it: every path but `/api/…`, `/assets/…`, `/mcp`, the MCP sign-in routes and `/p/…` loads the built `index.html`, and `web4/src/main.tsx` picks the workspace app (`/w/{slug}/…`), sign-in, the staff console (`/admin…`) or `app/Public.tsx` (`/sign-in-link`, `/reset-password`, `/invite/{token}`, `/remove-my-data`, `/connect`, `/workspaces…`, `/welcome/…`) from the address (`tests/api/test_web_app.py`). The Docker image builds both web3 and web4; production serves web4 since 2026-12-07 (`deploy/compose.yml`), and the setting alone goes back. CI's **web4** job checks the generated client, types, design tokens and the build ([CI/CD](../quality/ci-cd.md)).
+
 > **web3 polish (2026-11-18, branch `phase-6/web3-polish`).** Hairline 1px cards in place of shadows; semantic token names (`--surface-base`, `--surface-elevated`, `--border-subtle`, `--text-primary`, `--text-muted`) that point at the base tokens; secondary text raised to WCAG AA (at least 4.5:1 in both themes); tabular figures in tables and times, running text capped at 75ch. On touch screens every control is at least 44 px (`@media (pointer: coarse)` in `styles.css`). `Skeleton`/`QueryState` take a `shape` (`lines`, `table`, `cards`, `stat`) so loading looks like what arrives. Leads hides hold, source, fit and country behind **Filters**; empty states name the next step. `e2e/mobile.spec.ts` checks, on a 390 px touch phone, that no control is under 44 px and nothing runs off the screen.
 >
 > **One theme file (2026-12-04, branch `phase-6/theme-config`, decision 70).** Colours are written only in `theme/theme.toml`; `scripts/theme.py` generates `web3/src/theme.generated.css` (imported by `styles.css`, which keeps the Tailwind `@theme` mapping), the favicon and its PNGs, and the proof page preview's colours. `scripts/theme.py --check` (CI) fails on a stale output or a colour written outside the theme; `check-tokens.mjs` reads the palette from the generated CSS. New tokens: `on-fill` (text on a saturated fill, replacing `text-white`/`bg-white`), `spotlight` (the tour), `shadow-inset`. See `docs/design.md` "How to change the theme".
@@ -22,6 +24,26 @@ applies_to: Phase 3b
 > - **Company logos** (`ui/lead.tsx::LeadIcon`): the website's icon from `icons.duckduckgo.com` (the one extra host the content security policy allows for images), asked for only when `domain` is a plain domain. With no domain, or an icon that does not load, it shows the initials. Size `lg` marks a page's own heading (the lead page); `md` marks rows and cards (Leads, Emails ready queue and reader, LinkedIn ready, Today).
 > - **Today's emails row is slim and limited.** It asks `GET /api/review` for `limit=10&best=true&slim=true` (the ten best emails, hot first then by fit, without each lead's research) instead of the whole queue, shows three placeholder cards while they load, and takes the hot count from the status answer. The Emails ready page reads the whole queue. The server reads the queue in six queries however long it is.
 
+
+## web4: the dual-mode redesign (2026-12-07)
+
+`web4/` is a new React app beside web3 for both kinds of workspace: Customer Search (`seller`) and Job Search (`job_seeker`) ([ADR 0051](../adr/0051-web4-one-app-for-both-kinds-of-workspace.md), decision 83). Same API, data and paths as web3, same stack (React 19, TanStack Router with lazy routes, TanStack Query, `openapi-fetch`, Tailwind 4). It is not served unless `WEB_APP=web4` (see the note above). The mode is the workspace's kind: shared screens take their words from a mode dictionary, and one accent colour (`--accent-mode`) marks only the mode badge's icon, the 3px strip over the top bar and the selected menu item. The Stitch screens in `web4/design-refs/` are the spec; a page never claims what the server does not hold or do. `web4/README.md` says how to run and check it; `web4/memory.md` holds the status of each screen.
+
+| Path (under `web4/src/`) | What it holds |
+|---|---|
+| `mode/dictionary.ts`, `mode/ModeContext.tsx` | `modeOf(kind)`, `DICTIONARY` (words per mode), `useMode()`; `ModeProvider` sets `<html data-mode>` |
+| `styles.css`, `theme.generated.css` | Tailwind token map and `--accent-mode`; the generated tokens (`scripts/theme.py`, never edited) |
+| `main.tsx`, `router.tsx` | Entry: picks the workspace app (`/w/{slug}/…`), sign-in, the staff console or the public app from the address; the workspace routes (web3's paths, lazy-loaded) |
+| `app/` | `Shell.tsx` (menu, mode badge, engine chip, credits), `Switcher`, `AccountMenu`, `Bell`, `Palette` (⌘K), `Banner`, `Home`, `SignIn` (password or emailed link), `Public.tsx` (pages outside a workspace), `NotFound` |
+| `app/gate/` | The campaign gate for each mode (`SellerGate`, `JobGate`); `Shell` uses `useGate` |
+| `tour/` | The guided tour (`steps.ts`, `Tour.tsx`, `start.ts`): one step per menu place, opened once per browser per mode (`localStorage` only), again from ⌘K or the account menu |
+| `ui/` | Shared components: `core`, `badges` (`StatusBadge`, `ModeBadge`, `ScoreChip`), `DecisionCard`, `Stepper`, `overlay` (toasts with undo, confirm), `form`, `nav`, `Meter`, `Notice`, `Criteria` |
+| `lib/` | `cards.ts` (card slots from real API fields, else "Not known"), `criteria.ts`, `pipeline.ts`, `usage.ts`, `engine.ts`, `setup.ts`, `notices.ts` (the one wording of notifications, for the bell and Today), and `format`, `status`, `outcome`, `words`, `theme` |
+| `pages/` | One file per page (`Today`, `Review`, `NeedsYou`, `Records`, `Record`, `Searches`, `Search`, `Brief`, `Targets`, `LinkedIn`, `Triage`, `Jobs`, `Reports`, `Compliance`, `Settings`, `Onboarding`, `ProofEditor`), each with a subfolder for its parts: `today/`, `review/`, `needsyou/`, `records/`, `finding/`, `linkedin/`, `jobs/`, `reports/`, `compliance/`, `settings/` (with `profile/`), `onboarding/`, `proof/`, `getstarted/`, `public/` |
+| `admin/` | The staff console (`AdminApp.tsx` and one file per page) |
+| `api/client.ts`, `api/schema.ts` | The typed client; `schema.ts` is generated (`npm run gen:api`, CI fails on a stale one) |
+
+Checks: `npx tsc --noEmit`, `node scripts/check-tokens.mjs` (colours and font sizes are tokens only), `uv run python -m scripts.theme --check`, `npm run build`; CI's **web4** job runs them. web4 has no browser tests yet.
 
 **Code:** `web2/` · **Layer:** client (talks only to the API) · **Tests:** `web2/e2e/*.spec.ts` (Playwright), `npm run typecheck`
 

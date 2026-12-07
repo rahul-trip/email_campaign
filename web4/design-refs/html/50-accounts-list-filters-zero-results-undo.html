@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Accounts — Fernhill Analytics · Customer Search</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary": "#301a00",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed-variant": "#633276",
+            "on-error": "#ffffff",
+            "surface-variant": "#e5e2dc",
+            "inverse-primary": "#ecb1ff",
+            "on-primary": "#ffffff",
+            "on-secondary-container": "#006f66",
+            "outline": "#7e747f",
+            "on-secondary-fixed-variant": "#005049",
+            "surface-container": "#f0eee8",
+            "tertiary-container": "#4e2c00",
+            "outline-variant": "#d0c3cf",
+            "secondary-fixed": "#89f5e7",
+            "secondary-fixed-dim": "#6bd8cb",
+            "primary": "#36034a",
+            "on-tertiary-container": "#d58d36",
+            "surface-tint": "#7d4a8f",
+            "on-primary-container": "#c088d2",
+            "inverse-surface": "#31312d",
+            "on-background": "#1c1c18",
+            "surface-dim": "#dcdad4",
+            "error-container": "#ffdad6",
+            "on-error-container": "#93000a",
+            "on-surface": "#1c1c18",
+            "primary-fixed-dim": "#ecb1ff",
+            "surface-bright": "#fcf9f3",
+            "surface-container-high": "#ebe8e2",
+            "tertiary-fixed-dim": "#ffb86a",
+            "surface-container-highest": "#e5e2dc",
+            "primary-fixed": "#f9d8ff",
+            "on-secondary": "#ffffff",
+            "primary-container": "#4e1e61",
+            "background": "#fcf9f3",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-fixed": "#2c1700",
+            "on-primary-fixed": "#320046",
+            "surface-container-low": "#f6f3ed",
+            "on-tertiary-fixed-variant": "#683d00",
+            "on-secondary-fixed": "#00201d",
+            "error": "#ba1a1a",
+            "secondary": "#006a61",
+            "secondary-container": "#86f2e4",
+            "surface": "#fcf9f3",
+            "tertiary-fixed": "#ffdcbc",
+            "inverse-on-surface": "#f3f0ea",
+            "on-surface-variant": "#4d444e"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "gutter": "1.5rem",
+            "margin": "1.5rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "label-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-lg": ["Inter"]
+          },
+          "fontSize": {
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface antialiased min-h-screen flex">
+<!-- Left Sidebar -->
+<aside class="w-64 shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col justify-between min-h-screen sticky top-0 h-screen">
+<div>
+<!-- Brand Header -->
+<div class="px-space-lg pt-space-lg pb-space-md">
+<div class="flex items-center gap-space-sm">
+<div class="w-7 h-7 rounded-lg bg-primary-container flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined text-[18px]">radar</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Fernhill Analytics</span>
+</div>
+<div class="mt-space-sm">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-fixed"></span>
+            Customer Search
+          </span>
+</div>
+</div>
+<!-- Navigation -->
+<nav aria-label="Main navigation" class="px-space-md py-space-sm space-y-1">
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">today</span>
+            Today
+          </span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">fact_check</span>
+            To approve
+          </span>
+<span class="font-label-sm text-label-sm text-on-surface-variant tabular-nums">14</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">person_alert</span>
+            Needs you
+          </span>
+<span class="font-label-sm text-label-sm text-on-tertiary-fixed-variant bg-tertiary-fixed px-2 py-0.5 rounded-full tabular-nums">9</span>
+</a>
+<a aria-current="page" class="flex items-center justify-between px-3 py-2 rounded-lg bg-primary-fixed text-primary font-label-lg text-label-lg border-l-4 border-primary-container transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">domain</span>
+            Accounts
+          </span>
+<span class="font-label-sm text-label-sm text-primary tabular-nums">412</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">manage_search</span>
+            Searches
+          </span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px]">description</span>
+            ICP brief
+          </span>
+</a>
+</nav>
+</div>
+<!-- Bottom Sidebar -->
+<div class="px-space-md py-space-md border-t border-outline-variant">
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+        Settings
+      </a>
+</div>
+</aside>
+<!-- Main Workspace -->
+<div class="flex-1 flex flex-col min-w-0">
+<!-- Top Bar -->
+<header class="h-16 bg-surface-container-low px-space-xl flex items-center justify-between sticky top-0 z-20">
+<!-- Search Input -->
+<div class="w-full max-w-md relative">
+<span class="material-symbols-outlined text-[18px] text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full pl-9 pr-4 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" placeholder="Search accounts, people..." type="search"/>
+</div>
+<!-- Right Status Cluster -->
+<div class="flex items-center gap-space-md">
+<!-- Engine Running Chip -->
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+          Engine running
+        </div>
+<!-- Credits Chip -->
+<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant text-on-surface font-label-md text-label-md tabular-nums">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">toll</span>
+          1,820 credits
+        </div>
+<!-- User Avatar -->
+<button class="w-8 h-8 rounded-full bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" title="Claire Vance" type="button">
+          CV
+        </button>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 max-w-[1360px] w-full mx-auto px-space-xl py-space-lg space-y-space-lg">
+<!-- 1. Page Header & Status Tabs -->
+<section class="space-y-space-md">
+<div class="flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Accounts</h1>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container border border-outline-variant text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">link</span>
+              Filters saved in the link
+            </span>
+</div>
+<!-- Single Primary Button -->
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:bg-primary transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+            Add accounts
+          </button>
+</div>
+<!-- Status Filter Row (One status model as tabs with tabular counts) -->
+<div aria-label="Account status" class="flex items-center gap-1 border-b border-outline-variant overflow-x-auto" role="tablist">
+<button aria-selected="true" class="px-3 py-2.5 border-b-2 border-primary-container text-primary font-label-lg text-label-lg inline-flex items-center gap-2 whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" role="tab" type="button">
+            All
+            <span class="tabular-nums font-label-md text-label-md bg-primary-fixed text-primary px-2 py-0.5 rounded-full">412</span>
+</button>
+<button aria-selected="false" class="px-3 py-2.5 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg inline-flex items-center gap-2 whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" role="tab" type="button">
+            Working
+            <span class="tabular-nums font-label-md text-label-md text-outline">96</span>
+</button>
+<button aria-selected="false" class="px-3 py-2.5 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg inline-flex items-center gap-2 whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" role="tab" type="button">
+            Waiting for you
+            <span class="tabular-nums font-label-md text-label-md text-outline">9</span>
+</button>
+<button aria-selected="false" class="px-3 py-2.5 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg inline-flex items-center gap-2 whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" role="tab" type="button">
+            Held
+            <span class="tabular-nums font-label-md text-label-md text-outline">4</span>
+</button>
+<button aria-selected="false" class="px-3 py-2.5 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg inline-flex items-center gap-2 whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" role="tab" type="button">
+            Stopped
+            <span class="tabular-nums font-label-md text-label-md text-outline">31</span>
+</button>
+<button aria-selected="false" class="px-3 py-2.5 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg inline-flex items-center gap-2 whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" role="tab" type="button">
+            Done
+            <span class="tabular-nums font-label-md text-label-md text-outline">272</span>
+</button>
+</div>
+</section>
+<!-- 2. Filter Bar with Live Counts & Impossible Pill -->
+<section aria-label="Active filters" class="flex flex-wrap items-center gap-space-sm pt-1">
+<!-- Selected Pill: Series A only -->
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-fixed border border-primary-container text-primary font-label-md text-label-md tabular-nums focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="material-symbols-outlined text-[16px]">check</span>
+          Series A only · 0 with others
+        </button>
+<!-- Pill: Size 50-200 -->
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container font-label-md text-label-md tabular-nums transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+          Size 50–200 · 141
+        </button>
+<!-- Selected Pill: Region: Canada -->
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-fixed border border-primary-container text-primary font-label-md text-label-md tabular-nums focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="material-symbols-outlined text-[16px]">check</span>
+          Region: Canada · 22
+        </button>
+<!-- Selected Pill: Email verified -->
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-fixed border border-primary-container text-primary font-label-md text-label-md tabular-nums focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+<span class="material-symbols-outlined text-[16px]">check</span>
+          Email verified · 188
+        </button>
+<!-- Impossible Pill (Disabled) with Visible Tooltip -->
+<div class="relative inline-flex items-center">
+<button aria-describedby="bootstrapped-tooltip" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container border border-outline-variant text-outline opacity-60 cursor-not-allowed font-label-md text-label-md" disabled="" type="button">
+<span class="material-symbols-outlined text-[15px]">block</span>
+            Bootstrapped
+          </button>
+<div class="absolute left-0 top-full mt-2 z-10 whitespace-nowrap px-2.5 py-1 rounded-lg bg-inverse-surface text-inverse-on-surface font-label-sm text-label-sm shadow-sm" id="bootstrapped-tooltip" role="tooltip">
+            No accounts match with 'Series A only'
+          </div>
+</div>
+<!-- Reset filters text button -->
+<button class="ml-auto px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-md text-label-md transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+          Reset filters
+        </button>
+</section>
+<!-- 3. Zero-Result Recovery State (Illustration-free card) -->
+<section aria-label="Zero-result recovery" class="pt-4">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col md:flex-row md:items-center md:justify-between gap-space-md">
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">filter_alt_off</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">No accounts match all 3 filters.</h2>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+              Adjusting one constraint restores matching accounts without losing your current search context.
+            </p>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm">
+<!-- Secondary Button -->
+<button class="px-3.5 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container font-label-lg text-label-lg tabular-nums transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+              Remove 'Series A only' to see 14 matches
+            </button>
+<!-- Tertiary Button -->
+<button class="px-3.5 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-lg text-label-lg tabular-nums transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+              Remove 'Region: Canada' to see 6 matches
+            </button>
+<!-- Link -->
+<a class="px-2 py-2 text-primary hover:underline font-label-lg text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-lg" href="#">
+              Widen ICP brief
+            </a>
+</div>
+</div>
+</section>
+<!-- 4. Second Half of Board: Normal List State -->
+<section aria-label="Accounts list normal state" class="space-y-space-sm pt-2">
+<div class="flex items-center justify-between">
+<h2 class="font-label-md text-label-md uppercase tracking-wider text-outline">
+            Normal list state preview · 14 matching accounts
+          </h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">Showing 1–4 of 14</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low">
+<th class="py-3 px-space-md font-label-md text-label-md text-on-surface-variant">Account</th>
+<th class="py-3 px-space-md font-label-md text-label-md text-on-surface-variant">Company size / stage</th>
+<th class="py-3 px-space-md font-label-md text-label-md text-on-surface-variant">Buying signal</th>
+<th class="py-3 px-space-md font-label-md text-label-md text-on-surface-variant">Email verification</th>
+<th class="py-3 px-space-md font-label-md text-label-md text-on-surface-variant">ICP fit</th>
+<th class="py-3 px-space-md font-label-md text-label-md text-on-surface-variant">Status</th>
+<th class="py-3 px-space-md font-label-md text-label-md text-on-surface-variant text-right">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant">
+<!-- Row 1: Larkspur Logistics -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3.5 px-space-md">
+<div class="font-label-lg text-label-lg text-on-surface">Larkspur Logistics</div>
+<div class="font-body-sm text-body-sm text-outline">Vancouver, BC · larkspur.ca</div>
+</td>
+<td class="py-3.5 px-space-md font-body-sm text-body-sm text-on-surface tabular-nums">140 · Series B</td>
+<td class="py-3.5 px-space-md font-body-sm text-body-sm text-on-surface-variant">VP Ops hired 18d ago</td>
+<td class="py-3.5 px-space-md">
+<span class="inline-flex items-center gap-1.5 font-label-md text-label-md text-secondary">
+<span class="material-symbols-outlined text-[16px]">verified</span>
+                    Verified
+                  </span>
+</td>
+<td class="py-3.5 px-space-md font-label-lg text-label-lg text-on-surface tabular-nums">94%</td>
+<td class="py-3.5 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-[15px]">play_circle</span>
+                    Working
+                  </span>
+</td>
+<td class="py-3.5 px-space-md text-right">
+<button class="text-on-surface-variant hover:text-on-surface font-label-md text-label-md px-2 py-1 rounded-lg hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+                    View
+                  </button>
+</td>
+</tr>
+<!-- Row 2: Bramble Foods Supply (Amber status badge + Use LinkedIn path) -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3.5 px-space-md">
+<div class="font-label-lg text-label-lg text-on-surface">Bramble Foods Supply</div>
+<div class="font-body-sm text-body-sm text-outline">Toronto, ON · bramblefoods.com</div>
+</td>
+<td class="py-3.5 px-space-md font-body-sm text-body-sm text-on-surface tabular-nums">85 · Series A</td>
+<td class="py-3.5 px-space-md font-body-sm text-body-sm text-on-surface-variant">Warehouse expansion</td>
+<td class="py-3.5 px-space-md">
+<span class="inline-flex items-center gap-1.5 font-label-md text-label-md text-on-tertiary-fixed-variant">
+<span class="material-symbols-outlined text-[16px]">help</span>
+                    Catch-all
+                  </span>
+</td>
+<td class="py-3.5 px-space-md font-label-lg text-label-lg text-on-surface tabular-nums">89%</td>
+<td class="py-3.5 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-md text-label-md">
+<span class="material-symbols-outlined text-[15px]">warning</span>
+                    Needs check · email catch-all
+                  </span>
+</td>
+<td class="py-3.5 px-space-md text-right">
+<button class="text-primary hover:underline font-label-md text-label-md px-2 py-1 rounded-lg hover:bg-primary-fixed focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+                    Use LinkedIn path
+                  </button>
+</td>
+</tr>
+<!-- Row 3: Ironleaf Industrial -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3.5 px-space-md">
+<div class="font-label-lg text-label-lg text-on-surface">Ironleaf Industrial</div>
+<div class="font-body-sm text-body-sm text-outline">Calgary, AB · ironleaf.io</div>
+</td>
+<td class="py-3.5 px-space-md font-body-sm text-body-sm text-on-surface tabular-nums">190 · Private</td>
+<td class="py-3.5 px-space-md font-body-sm text-body-sm text-on-surface-variant">ERP migration RFP</td>
+<td class="py-3.5 px-space-md">
+<span class="inline-flex items-center gap-1.5 font-label-md text-label-md text-secondary">
+<span class="material-symbols-outlined text-[16px]">verified</span>
+                    Verified
+                  </span>
+</td>
+<td class="py-3.5 px-space-md font-label-lg text-label-lg text-on-surface tabular-nums">91%</td>
+<td class="py-3.5 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md">
+<span class="material-symbols-outlined text-[15px]">hourglass_top</span>
+                    Waiting for you
+                  </span>
+</td>
+<td class="py-3.5 px-space-md text-right">
+<button class="text-on-surface-variant hover:text-on-surface font-label-md text-label-md px-2 py-1 rounded-lg hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+                    View
+                  </button>
+</td>
+</tr>
+<!-- Row 4: Coastline Beverage Co. -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3.5 px-space-md">
+<div class="font-label-lg text-label-lg text-on-surface">Coastline Beverage Co.</div>
+<div class="font-body-sm text-body-sm text-outline">Halifax, NS · coastlinebev.ca</div>
+</td>
+<td class="py-3.5 px-space-md font-body-sm text-body-sm text-on-surface tabular-nums">62 · Seed</td>
+<td class="py-3.5 px-space-md font-body-sm text-body-sm text-on-surface-variant">New retail distribution</td>
+<td class="py-3.5 px-space-md">
+<span class="inline-flex items-center gap-1.5 font-label-md text-label-md text-secondary">
+<span class="material-symbols-outlined text-[16px]">verified</span>
+                    Verified
+                  </span>
+</td>
+<td class="py-3.5 px-space-md font-label-lg text-label-lg text-on-surface tabular-nums">86%</td>
+<td class="py-3.5 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-label-md text-label-md">
+<span class="material-symbols-outlined text-[15px]">check_circle</span>
+                    Done
+                  </span>
+</td>
+<td class="py-3.5 px-space-md text-right">
+<button class="text-on-surface-variant hover:text-on-surface font-label-md text-label-md px-2 py-1 rounded-lg hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" type="button">
+                    View
+                  </button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+<!-- 5. Bottom-Left Stacked Undo Toasts -->
+<div aria-live="polite" class="fixed bottom-6 left-6 z-30 flex flex-col gap-2.5 w-80">
+<!-- Toast 2 (Stacked) -->
+<div class="bg-inverse-surface text-inverse-on-surface rounded-xl px-4 py-3 flex items-center justify-between shadow-md">
+<span class="font-body-sm text-body-sm">Filters reset</span>
+<button class="font-label-md text-label-md text-inverse-primary hover:underline focus:outline-none focus:ring-2 focus:ring-inverse-primary rounded px-1" type="button">
+        Undo
+      </button>
+</div>
+<!-- Toast 1 with 8-second countdown progress bar -->
+<div class="bg-inverse-surface text-inverse-on-surface rounded-xl overflow-hidden shadow-md">
+<div class="px-4 py-3 flex items-center justify-between">
+<span class="font-body-sm text-body-sm">Dismissed Pinecrest Wholesale</span>
+<button class="font-label-md text-label-md text-inverse-primary hover:underline focus:outline-none focus:ring-2 focus:ring-inverse-primary rounded px-1" type="button">
+          Undo
+        </button>
+</div>
+<div class="h-1 w-full bg-on-surface-variant/30">
+<div class="h-full bg-inverse-primary transition-all duration-100" id="toast-progress" style="width: 68%;"></div>
+</div>
+</div>
+</div>
+<script>
+    // Subtle 8-second countdown simulation for Toast 1 progress bar
+    (function () {
+      const bar = document.getElementById('toast-progress');
+      if (!bar) return;
+      let width = 68;
+      const interval = setInterval(() => {
+        width -= 1.25;
+        if (width <= 0) {
+          width = 0;
+          clearInterval(interval);
+        }
+        bar.style.width = width + '%';
+      }, 100);
+    })();
+  </script>
+</body></html>

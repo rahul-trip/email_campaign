@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+
+<html class="scroll-smooth" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Outbound — Customer Search</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline": "#7e747f",
+            "tertiary-fixed": "#ffdcbc",
+            "inverse-primary": "#ecb1ff",
+            "surface-variant": "#e5e2dc",
+            "surface-container": "#f0eee8",
+            "surface-dim": "#dcdad4",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-container": "#006f66",
+            "on-primary-fixed-variant": "#633276",
+            "primary-fixed": "#f9d8ff",
+            "on-secondary": "#ffffff",
+            "on-tertiary-container": "#d58d36",
+            "secondary-fixed-dim": "#6bd8cb",
+            "inverse-surface": "#31312d",
+            "on-error-container": "#93000a",
+            "error-container": "#ffdad6",
+            "outline-variant": "#d0c3cf",
+            "tertiary-container": "#4e2c00",
+            "on-primary": "#ffffff",
+            "on-error": "#ffffff",
+            "primary": "#36034a",
+            "surface-bright": "#fcf9f3",
+            "tertiary": "#301a00",
+            "secondary-fixed": "#89f5e7",
+            "on-tertiary-fixed-variant": "#683d00",
+            "tertiary-fixed-dim": "#ffb86a",
+            "on-tertiary": "#ffffff",
+            "background": "#fcf9f3",
+            "on-secondary-fixed-variant": "#005049",
+            "surface-container-high": "#ebe8e2",
+            "on-tertiary-fixed": "#2c1700",
+            "surface-tint": "#7d4a8f",
+            "secondary": "#006a61",
+            "on-surface": "#1c1c18",
+            "surface": "#fcf9f3",
+            "on-surface-variant": "#4d444e",
+            "primary-fixed-dim": "#ecb1ff",
+            "inverse-on-surface": "#f3f0ea",
+            "surface-container-low": "#f6f3ed",
+            "on-primary-fixed": "#320046",
+            "primary-container": "#4e1e61",
+            "surface-container-highest": "#e5e2dc",
+            "on-primary-container": "#c088d2",
+            "error": "#ba1a1a",
+            "on-background": "#1c1c18",
+            "secondary-container": "#86f2e4",
+            "on-secondary-fixed": "#00201d"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "gutter": "1.5rem",
+            "space-md": "1rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "label-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-sm": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "body-md": ["Inter"]
+          },
+          "fontSize": {
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Top Navigation Bar (No bottom border, tonal surface separation) -->
+<header class="sticky top-0 z-40 bg-surface-container-low/95 backdrop-blur-sm">
+<div class="max-w-[1360px] mx-auto px-space-lg h-16 flex items-center justify-between gap-space-md">
+<!-- Left: Logo + Customer Search Mode Badge -->
+<div class="flex items-center gap-space-md">
+<a class="flex items-center gap-space-sm text-headline-sm font-headline-sm font-bold tracking-tight text-on-surface focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-lg px-1" href="#">
+<span class="w-7 h-7 rounded-lg bg-primary-container text-on-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]">outbound</span>
+</span>
+<span>Outbound</span>
+</a>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed/60 text-primary-container text-label-md font-label-md border border-primary-container/20">
+<span class="material-symbols-outlined text-[15px]">domain</span>
+<span>Customer Search</span>
+</span>
+</div>
+<!-- Center/Right Nav Links -->
+<nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-space-lg">
+<a class="text-label-lg font-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1 py-0.5" href="#how-it-works">How it works</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1 py-0.5" href="#safety">Safety</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1 py-0.5" href="#pricing">Pricing</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1 py-0.5" href="#sign-in">Sign in</a>
+</nav>
+<!-- Right: Quiet Switch Link + Primary CTA -->
+<div class="flex items-center gap-space-md">
+<a class="hidden xl:inline-block text-body-sm font-body-sm text-on-surface-variant hover:text-on-surface underline decoration-outline-variant underline-offset-4 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1" href="#job-search">
+          Looking for your next role? Switch to Job Search
+        </a>
+<a class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-primary-container text-on-primary text-label-lg font-label-lg hover:bg-primary transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[40px]" href="#start">
+          Start with your website
+        </a>
+</div>
+</div>
+</header>
+<main>
+<!-- 1. HERO SECTION (Warm tinted surface, 12-column grid, 2-column split) -->
+<section class="bg-surface-container-low py-16 lg:py-20">
+<div class="max-w-[1360px] mx-auto px-space-lg">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-xl items-center">
+<!-- Left Column (6 cols) -->
+<div class="lg:col-span-6 space-y-space-lg">
+<h1 class="text-[40px] leading-[48px] tracking-[-0.02em] font-semibold text-on-surface">
+              Find accounts that fit, and reach the person who decides.
+            </h1>
+<p class="text-body-lg font-body-lg text-on-surface-variant max-w-xl">
+              Outbound researches each company against your ICP brief, verifies a decision-maker's email, and drafts a short email for your approval.
+            </p>
+<div class="flex flex-wrap items-center gap-space-md pt-space-xs">
+<a class="inline-flex items-center justify-center px-5 py-3 rounded-lg bg-primary-container text-on-primary text-label-lg font-label-lg hover:bg-primary transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[44px]" href="#start">
+                Start with your website
+              </a>
+<a class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-label-lg font-label-lg text-on-surface hover:bg-surface-container transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[44px]" href="#live-preview">
+<span>See a sample account</span>
+<span class="material-symbols-outlined text-[18px]">arrow_downward</span>
+</a>
+</div>
+</div>
+<!-- Right Column: LIVE PREVIEW Card (6 cols) -->
+<div class="lg:col-span-6" id="live-preview">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<!-- Card Header -->
+<div class="flex flex-wrap items-start justify-between gap-space-sm pb-space-md border-b border-surface-variant">
+<div>
+<div class="flex items-center gap-2 mb-1">
+<span class="text-label-sm font-label-sm uppercase tracking-wider text-on-surface-variant">Live Preview</span>
+</div>
+<h2 class="text-headline-sm font-headline-sm text-on-surface">
+                    Larkspur Logistics · 120–250 staff · Series B
+                  </h2>
+</div>
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container text-on-surface border border-outline-variant/60">
+<span class="text-label-md font-label-md text-on-surface-variant">Qualification Score</span>
+<span class="text-headline-sm font-headline-sm tabular-nums text-primary-container">81</span>
+</div>
+</div>
+<!-- ICP Checklist -->
+<div class="space-y-2.5">
+<p class="text-label-md font-label-md text-on-surface-variant">ICP Brief Checklist</p>
+<ul class="space-y-2">
+<li class="flex items-center justify-between py-1.5 px-3 rounded-lg bg-surface-container-low">
+<span class="text-body-md font-body-md text-on-surface">Mid-market logistics</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container/40 text-secondary text-label-md font-label-md">
+<span class="material-symbols-outlined text-[15px]">check</span>
+<span>Pass</span>
+</span>
+</li>
+<li class="flex items-center justify-between py-1.5 px-3 rounded-lg bg-surface-container-low">
+<span class="text-body-md font-body-md text-on-surface">Uses a TMS</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container/40 text-secondary text-label-md font-label-md">
+<span class="material-symbols-outlined text-[15px]">check</span>
+<span>Pass</span>
+</span>
+</li>
+<li class="flex items-center justify-between py-1.5 px-3 rounded-lg bg-surface-container-low">
+<span class="text-body-md font-body-md text-on-surface">Hiring RevOps</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container/40 text-secondary text-label-md font-label-md">
+<span class="material-symbols-outlined text-[15px]">check</span>
+<span>Pass</span>
+</span>
+</li>
+<li class="flex items-center justify-between py-1.5 px-3 rounded-lg bg-surface-container-low">
+<span class="text-body-md font-body-md text-on-surface">Outside EU</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-label-md font-label-md">
+<span class="material-symbols-outlined text-[15px]">help</span>
+<span>Unknown</span>
+</span>
+</li>
+</ul>
+</div>
+<!-- Decision-maker Row -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm p-3 rounded-lg bg-surface-container-low border border-outline-variant/60">
+<div>
+<p class="text-label-lg font-label-lg text-on-surface">Dana Okafor, VP Operations</p>
+<p class="text-body-sm font-body-sm text-on-surface-variant">dana@larkspur.example</p>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container/40 text-secondary text-label-md font-label-md">
+<span class="material-symbols-outlined text-[16px]">verified_user</span>
+<span>Verified</span>
+</span>
+</div>
+<!-- Mini Approval Queue -->
+<div class="pt-space-xs">
+<div class="flex items-center justify-between mb-2">
+<span class="text-label-md font-label-md text-on-surface-variant tabular-nums">3 drafts waiting for approval</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Preview only</span>
+</div>
+<div class="space-y-2">
+<div class="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/50">
+<div class="min-w-0">
+<p class="text-body-sm font-body-sm font-medium text-on-surface truncate">Re: RevOps &amp; TMS handoff at Larkspur</p>
+<p class="text-label-sm font-label-sm text-on-surface-variant truncate">To: Dana Okafor · 84 words</p>
+</div>
+<button class="shrink-0 px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface-variant text-label-md font-label-md opacity-60 cursor-not-allowed" disabled="" type="button">
+                      Approve
+                    </button>
+</div>
+<div class="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/50">
+<div class="min-w-0">
+<p class="text-body-sm font-body-sm font-medium text-on-surface truncate">Quick question on carrier onboarding</p>
+<p class="text-label-sm font-label-sm text-on-surface-variant truncate">To: Samira Patel · 76 words</p>
+</div>
+<button class="shrink-0 px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface-variant text-label-md font-label-md opacity-60 cursor-not-allowed" disabled="" type="button">
+                      Approve
+                    </button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 2. GUARDRAILS SECTION (4-column card grid on #FCF9F3) -->
+<section class="py-16 lg:py-20 bg-surface" id="safety">
+<div class="max-w-[1360px] mx-auto px-space-lg">
+<div class="mb-space-xl max-w-2xl">
+<h2 class="text-headline-md font-headline-md text-on-surface mb-2">Built with guardrails from day one</h2>
+<p class="text-body-md font-body-md text-on-surface-variant">Every run respects your sending reputation, suppression lists, and credit budget.</p>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-lg">
+<!-- Card 1 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-sm">
+<div class="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[20px]">shield</span>
+</div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">Your domain stays safe</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Daily caps and warm-up aware pacing protect your sender reputation automatically.</p>
+</div>
+<!-- Card 2 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-sm">
+<div class="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[20px]">block</span>
+</div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">No spam: opt-outs and suppression checked before every draft</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Global and workspace suppression lists are verified before any message is queued.</p>
+</div>
+<!-- Card 3 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-sm">
+<div class="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[20px]">verified_user</span>
+</div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">Verified emails only, or we say why</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Catch-all or unverified addresses are flagged clearly so you never guess.</p>
+</div>
+<!-- Card 4 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-sm">
+<div class="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[20px]">receipt_long</span>
+</div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">Spend you can see: credits previewed before every run</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Know the exact credit cost before researching accounts or verifying contacts.</p>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. 3-STEP PIPELINE VISUAL ("How Outbound works") -->
+<section class="py-16 lg:py-20 bg-surface-container-low" id="how-it-works">
+<div class="max-w-[1360px] mx-auto px-space-lg">
+<div class="mb-space-xl max-w-2xl">
+<h2 class="text-headline-md font-headline-md text-on-surface mb-2">How Outbound works</h2>
+<p class="text-body-md font-body-md text-on-surface-variant">Three transparent steps from your website URL to approved drafts in your mailbox.</p>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-lg">
+<!-- Step 1 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between">
+<span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-primary-fixed text-primary-container text-label-lg font-label-lg tabular-nums">1</span>
+<span class="material-symbols-outlined text-on-surface-variant text-[20px]">link</span>
+</div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">1 Paste your website</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Outbound reads your product positioning and builds an editable ICP brief with clear qualification criteria.</p>
+</div>
+<!-- Step 2 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between">
+<span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-primary-fixed text-primary-container text-label-lg font-label-lg tabular-nums">2</span>
+<span class="material-symbols-outlined text-on-surface-variant text-[20px]">fact_check</span>
+</div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">2 Check qualified accounts with evidence</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Review each company's pass/fail/unknown checklist alongside verified decision-maker contact details.</p>
+</div>
+<!-- Step 3 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between">
+<span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-primary-fixed text-primary-container text-label-lg font-label-lg tabular-nums">3</span>
+<span class="material-symbols-outlined text-on-surface-variant text-[20px]">mark_email_read</span>
+</div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">3 Approve drafts into your mailbox</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Nothing sends without your explicit approval. Edit or approve short, grounded drafts directly to your outbox.</p>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. FINAL CTA BAND -->
+<section class="py-16 lg:py-20 bg-surface" id="start">
+<div class="max-w-[1360px] mx-auto px-space-lg text-center">
+<a class="inline-flex items-center justify-center px-6 py-3.5 rounded-lg bg-primary-container text-on-primary text-label-lg font-label-lg hover:bg-primary transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 min-h-[44px]" href="#">
+          Start with your website
+        </a>
+</div>
+</section>
+</main>
+<!-- FOOTER -->
+<footer class="bg-surface-container-low py-space-lg">
+<div class="max-w-[1360px] mx-auto px-space-lg flex flex-col sm:flex-row items-center justify-between gap-space-md">
+<a class="text-body-sm font-body-sm text-on-surface-variant hover:text-on-surface underline decoration-outline-variant underline-offset-4 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1" href="#job-search">
+        Looking for your next role? Switch to Job Search
+      </a>
+<div class="flex items-center gap-space-lg">
+<a class="text-body-sm font-body-sm text-on-surface-variant hover:text-on-surface transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1" href="#privacy">Privacy</a>
+<a class="text-body-sm font-body-sm text-on-surface-variant hover:text-on-surface transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1" href="#remove-data">Remove my data</a>
+</div>
+</div>
+</footer>
+</body></html>

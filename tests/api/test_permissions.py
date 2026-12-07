@@ -36,6 +36,8 @@ OPEN = {
     "/api/auth/logout-others",
     "/api/auth/me",
     "/api/auth/password/forgot",
+    "/api/auth/sign-in-link",  # public: asks for an emailed link; the same answer for anyone
+    "/api/auth/sign-in-link/use",  # public: the link's single-use token is the proof
     "/api/auth/password/reset",
     "/api/auth/password/change",
     "/api/auth/account/delete",  # a person deleting themselves, with their password

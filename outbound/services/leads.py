@@ -18,6 +18,7 @@ from outbound.domain.entities import (
     Contact,
     ContactEmail,
     Event,
+    FilterCounts,
     LeadOutcomeRecord,
     LeadPlan,
     Message,
@@ -251,6 +252,7 @@ class LeadService:
         plan_due: bool | None = None,
         matching_roles: bool | None = None,
         outcome: str | None = None,
+        archived: bool = False,
         sort: str = "newest",
         direction: str | None = None,
         limit: int = 50,
@@ -272,11 +274,70 @@ class LeadService:
                 plan_due=plan_due,
                 matching_roles=matching_roles,
                 outcome=outcome,
+                archived=archived,
                 sort=sort,
                 direction=direction,
                 limit=limit,
                 offset=offset,
             )
+
+    def filter_counts(
+        self,
+        *,
+        status: CompanyStatus | None = None,
+        hold_reason: HoldReason | None = None,
+        campaign_id: str | None = None,
+        text: str | None = None,
+        waiting_for_credits: bool | None = None,
+        min_fit: int | None = None,
+        hot: bool | None = None,
+        source: CompanySource | None = None,
+        country: str | None = None,
+        bucket: Bucket | None = None,
+        plan: str | None = None,
+        plan_due: bool | None = None,
+        matching_roles: bool | None = None,
+        outcome: str | None = None,
+        archived: bool = False,
+    ) -> FilterCounts:
+        """The counts beside the list's filters (``CompanyRepository.filter_counts``)."""
+        with self._uow(self._workspace_id) as uow:
+            return uow.companies.filter_counts(
+                status=status,
+                hold_reason=hold_reason,
+                campaign_id=campaign_id,
+                text=text,
+                waiting_for_credits=waiting_for_credits,
+                min_fit=min_fit,
+                hot=hot,
+                source=source,
+                country=country,
+                bucket=bucket,
+                plan=plan,
+                plan_due=plan_due,
+                matching_roles=matching_roles,
+                outcome=outcome,
+                archived=archived,
+            )
+
+    def set_archived(
+        self, company_ids: list[str], archived: bool, *, actor: str | None = None
+    ) -> tuple[int, int]:
+        """Archive or restore each lead, in one transaction. One that is not there, or already
+        that way, is skipped, so a stale row on a screen does not stop the rest. Returns
+        (changed, skipped)."""
+        actor = actor or self._actor
+        changed = skipped = 0
+        with self._uow(self._workspace_id) as uow:
+            for company_id in dict.fromkeys(company_ids):
+                try:
+                    done = uow.companies.set_archived(company_id, archived, actor=actor)
+                except NotFound:
+                    done = False
+                changed += done
+                skipped += not done
+            uow.commit()
+        return changed, skipped
 
     def detail(self, company_id: str) -> LeadDetail:
         with self._uow(self._workspace_id) as uow:
@@ -411,6 +472,7 @@ class LeadService:
                     events=uow.events.for_entities(entities),
                     calls=uow.calls.for_company(company_id),
                     kind=workspace.kind if (workspace := uow.workspace()) else None,
+                    lead_charges_milli=uow.lead_charges.charged(company_id),
                 )
             )
 

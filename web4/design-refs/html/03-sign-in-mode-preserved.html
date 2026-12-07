@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Sign in — mode preserved (both modes)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-on-surface": "#f3f0ea",
+            "on-surface": "#1c1c18",
+            "surface-bright": "#fcf9f3",
+            "surface-tint": "#7d4a8f",
+            "on-primary": "#ffffff",
+            "tertiary-fixed": "#ffdcbc",
+            "surface": "#fcf9f3",
+            "on-tertiary": "#ffffff",
+            "tertiary-container": "#4e2c00",
+            "primary": "#36034a",
+            "surface-container-highest": "#e5e2dc",
+            "background": "#fcf9f3",
+            "surface-container-high": "#ebe8e2",
+            "surface-variant": "#e5e2dc",
+            "secondary-fixed-dim": "#6bd8cb",
+            "on-error-container": "#93000a",
+            "on-primary-container": "#c088d2",
+            "secondary": "#006a61",
+            "on-tertiary-fixed": "#2c1700",
+            "on-tertiary-container": "#d58d36",
+            "on-primary-fixed-variant": "#633276",
+            "primary-container": "#4e1e61",
+            "on-background": "#1c1c18",
+            "on-tertiary-fixed-variant": "#683d00",
+            "inverse-surface": "#31312d",
+            "tertiary-fixed-dim": "#ffb86a",
+            "on-secondary-fixed-variant": "#005049",
+            "surface-container": "#f0eee8",
+            "on-error": "#ffffff",
+            "surface-container-low": "#f6f3ed",
+            "outline": "#7e747f",
+            "surface-dim": "#dcdad4",
+            "inverse-primary": "#ecb1ff",
+            "error": "#ba1a1a",
+            "on-secondary-container": "#006f66",
+            "tertiary": "#301a00",
+            "secondary-fixed": "#89f5e7",
+            "surface-container-lowest": "#ffffff",
+            "error-container": "#ffdad6",
+            "on-surface-variant": "#4d444e",
+            "on-primary-fixed": "#320046",
+            "primary-fixed-dim": "#ecb1ff",
+            "on-secondary-fixed": "#00201d",
+            "on-secondary": "#ffffff",
+            "primary-fixed": "#f9d8ff",
+            "secondary-container": "#86f2e4",
+            "outline-variant": "#d0c3cf"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-md": "1rem",
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "gutter": "1.5rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "body-sm": ["Inter"],
+            "headline-sm": ["Inter"],
+            "label-lg": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "label-md": ["Inter"]
+          },
+          "fontSize": {
+            "body-sm": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["17px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["15px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<main class="max-w-[1360px] mx-auto px-space-lg py-space-xl">
+<header class="mb-space-xl flex flex-col gap-space-xs">
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Authentication State Specification</p>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Sign in — mode preserved (both modes)</h1>
+</header>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
+<!-- LEFT PANEL: Job Search Landing Auth -->
+<section aria-label="Job Search Sign In" class="bg-surface-container-low rounded-xl p-space-xl flex flex-col items-center justify-start border border-outline-variant/60">
+<div class="w-full max-w-[440px] flex flex-col gap-space-lg">
+<!-- Main Auth Card -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-xl flex flex-col gap-space-lg">
+<!-- Card Header -->
+<div class="flex flex-col items-start gap-space-sm">
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px]">work</span>
+                Job Search
+              </span>
+<h2 class="font-headline-md text-headline-md text-on-surface">You're setting up a job search</h2>
+</div>
+<!-- SSO Secondary Buttons -->
+<div class="flex flex-col gap-space-sm">
+<button class="w-full h-11 px-space-md rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg flex items-center justify-center gap-2.5 hover:bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">account_circle</span>
+                Continue with Google
+              </button>
+<button class="w-full h-11 px-space-md rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg flex items-center justify-center gap-2.5 hover:bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">grid_view</span>
+                Continue with Microsoft
+              </button>
+</div>
+<!-- Divider -->
+<div class="relative flex items-center">
+<div class="flex-grow border-t border-outline-variant"></div>
+<span class="px-space-md font-body-sm text-body-sm text-on-surface-variant">or</span>
+<div class="flex-grow border-t border-outline-variant"></div>
+</div>
+<!-- Email Form -->
+<form class="flex flex-col gap-space-md" onsubmit="event.preventDefault();">
+<div class="flex flex-col gap-1.5">
+<label class="font-label-lg text-label-lg text-on-surface" for="job-email">Work or personal email</label>
+<input class="w-full h-11 px-3.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:border-primary transition-colors duration-150" id="job-email" placeholder="name@company.com" type="email"/>
+</div>
+<!-- ONLY ONE PRIMARY BUTTON -->
+<button class="w-full h-11 px-space-md rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center hover:bg-primary focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" type="submit">
+                Email me a sign-in link
+              </button>
+</form>
+<!-- Footer Links & Note -->
+<div class="flex flex-col gap-space-sm pt-space-xs border-t border-outline-variant/60">
+<a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded transition-colors duration-150 w-fit" href="#">
+                Not looking for a job? <span class="underline underline-offset-2 font-medium text-on-surface">Switch to Customer Search</span>
+</a>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+                No password needed. We'll bring you straight back to your résumé step.
+              </p>
+</div>
+</div>
+<!-- Inline Validation Example -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Inline Validation State</span>
+<span class="font-label-sm text-label-sm text-error">Error + Focus</span>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-lg text-label-lg text-on-surface" for="job-email-error">Work or personal email</label>
+<input aria-describedby="job-email-error-msg" aria-invalid="true" class="w-full h-11 px-3.5 rounded-lg border border-error bg-surface-container-lowest text-error font-body-md text-body-md ring-2 ring-primary ring-offset-2 focus:outline-none" id="job-email-error" type="email" value="alex.mercer.dev"/>
+<div class="flex items-start gap-1.5 text-error font-body-sm text-body-sm mt-1" id="job-email-error-msg">
+<span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5">error</span>
+<span>That address is missing an '@' — check and try again</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- RIGHT PANEL: Customer Search "Check your email" State -->
+<section aria-label="Customer Search Check Email" class="bg-surface-container-low rounded-xl p-space-xl flex flex-col items-center justify-start border border-outline-variant/60">
+<div class="w-full max-w-[440px] flex flex-col gap-space-lg">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-xl flex flex-col gap-space-lg">
+<!-- Card Header -->
+<div class="flex flex-col items-start gap-space-sm">
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px]">storefront</span>
+                Customer Search
+              </span>
+<h2 class="font-headline-md text-headline-md text-on-surface">Check your email</h2>
+</div>
+<!-- Body Text -->
+<p class="font-body-md text-body-md text-on-surface-variant">
+              We sent a link to <span class="font-medium text-on-surface">maya@fernhill-analytics.example</span>. It opens your ICP setup where you left off (step 2 of 5).
+            </p>
+<!-- Actions -->
+<div class="flex flex-col gap-space-sm pt-space-xs">
+<button class="w-full h-11 px-space-md rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg flex items-center justify-center tabular-nums hover:bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" type="button">
+                Resend link (in 30s)
+              </button>
+<button class="w-full h-10 px-space-md rounded-lg text-on-surface-variant font-label-lg text-label-lg flex items-center justify-center hover:text-on-surface hover:bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-150" type="button">
+                Use a different email
+              </button>
+</div>
+</div>
+</div>
+</section>
+</div>
+</main>
+</body></html>

@@ -175,6 +175,12 @@ def test_web_only_selects_no_python_tests() -> None:
     assert selected_tests("web3/src/pages/Review.tsx", "web3/e2e/loop.spec.ts") == []
 
 
+def test_web4_selects_no_python_tests_but_its_contract_selects_the_api_tests() -> None:
+    assert selected_tests("web4/src/pages/Review.tsx", "web4/package.json", "web4/memory.md") == []
+    assert selected_tests("web4/openapi.json") == selected_tests("web3/openapi.json")
+    assert selected_tests("web4/src/api/schema.ts") == selected_tests("web3/src/api/schema.ts")
+
+
 def test_a_changed_api_contract_selects_the_api_walk_and_staleness_tests() -> None:
     expected = [
         "tests/api/test_auth_and_errors.py",
@@ -391,6 +397,11 @@ def test_docs_only_selects_no_specs() -> None:
     )
 
 
+def test_web4_selects_no_specs() -> None:
+    # No browser tests for web4 yet; its own CI job checks it.
+    assert specs_for("web4/src/main.tsx", "web4/package.json", "web4/openapi.json") == []
+
+
 def test_a_changed_spec_selects_itself_and_a_helper_selects_its_users() -> None:
     assert specs_for("web3/e2e/loop.spec.ts") == ["loop.spec.ts"]
     assert specs_for("web3/e2e/seeker-helpers.ts") == [
@@ -487,6 +498,7 @@ def test_a_lean_run_adds_one_postgres_job_for_the_database_layer(path: str) -> N
         ("deploy/compose.yml", True, False),
         ("uv.lock", True, True),
         ("web3/package-lock.json", True, True),
+        ("web4/package-lock.json", True, True),
         ("outbound/domain/brief.py", False, False),
         ("tests/db/test_other.py", False, False),
     ],

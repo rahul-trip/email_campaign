@@ -71,7 +71,7 @@ class SetupService:
             mailboxes = uow.mailboxes.all()
             campaigns = uow.campaigns.all()
             policies = uow.policies.all()
-            leads = uow.companies.search()[1]
+            leads = uow.companies.search(archived=None)[1]
             rules_on = country_rules(uow) is not CountryRules.OFF_BY_PLATFORM
             kind = workspace.kind if workspace else None
             seeker = kind is WorkspaceKind.JOB_SEEKER

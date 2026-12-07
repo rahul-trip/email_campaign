@@ -1,9 +1,9 @@
 name: ci
 
 # Lean pull requests, full runs on main (decision 76; docs/technical/quality/ci-cd.md).
-# Pull request: lint, types, layers, the web build and checks, gitleaks over the pull request's
-# commits, and only the affected tests (scripts/affected_tests.py --lean): Python on SQLite in at
-# most two shards (the whole suite when the selector says FULL, still on SQLite only), the affected
+# Pull request: lint, types, layers, the web builds and checks (web3 and web4), gitleaks over the
+# pull request's commits, and only the affected tests (scripts/affected_tests.py --lean): Python on
+# SQLite in at most two shards (the whole suite when the selector says FULL, still on SQLite only), the affected
 # browser specs in one job (a smoke set when it says FULL), Postgres in one job only when outbound/db
 # or tests/db/test_rls* change, the Docker image and dependency audits only when their files change.
 # FULL matrix (Python on SQLite and Postgres in four shards each, every browser shard, the image,
@@ -216,6 +216,42 @@ jobs:
         working-directory: web3
         run: npm run lint:hooks
 
+  # web4, the dual-mode redesign, beside web3 (not yet served by default; WEB_APP=web4). It runs on
+  # every change like web3's job: any API change can make its generated client stale. No browser
+  # tests yet. Its colours are also covered by `scripts.theme --check` in the checks job.
+  web4:
+    name: Web4 types, design tokens, build and API client
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web4/package-lock.json
+      - run: uv sync --frozen
+      - run: npm ci
+        working-directory: web4
+      - name: Generated client matches the API
+        working-directory: web4
+        run: |
+          npm run gen:api
+          git diff --exit-code openapi.json src/api/schema.ts
+      - name: Types
+        working-directory: web4
+        run: npx tsc --noEmit
+      - name: Every colour and font size comes from the design system
+        working-directory: web4
+        run: node scripts/check-tokens.mjs
+      - run: npm run build
+        working-directory: web4
+
   # The browser tests take about 3.5 minutes in one piece. Each shard is a separate runner with its
   # own server and database (scripts/e2e_server.py), so they cannot disturb each other, and the
   # slowest one sets the time. Four shards bring a full run to about two minutes; a lean pull
@@ -314,6 +350,11 @@ jobs:
         continue-on-error: true
         working-directory: web3
         run: npm audit --audit-level=high
+      - name: Known vulnerabilities in web4 dependencies
+        if: needs.select.outputs.audit == 'true'
+        continue-on-error: true
+        working-directory: web4
+        run: npm audit --audit-level=high
 
   # The one check to require in branch protection: the test jobs above change in number and name
   # with the selection, and a job skipped by design (nothing selected; Postgres or the image not
@@ -322,7 +363,7 @@ jobs:
   ci-result:
     name: CI result
     if: always()
-    needs: [select, checks, tests-sqlite, tests-postgres, web3, web3-browser, image, security]
+    needs: [select, checks, tests-sqlite, tests-postgres, web3, web4, web3-browser, image, security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

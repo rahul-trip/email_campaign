@@ -475,6 +475,8 @@ class CompanyRow(Mutable, Base):
     # A job seeker's open roles that match what they look for; NULL: never read (a seller's).
     matching_roles: Mapped[int | None] = mapped_column(Integer)
     manual_fields: Mapped[list[str]] = mapped_column(Json, default=list)
+    # When a person archived the lead (0053); NULL: not archived. Not part of its status.
+    archived_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     row_version: Mapped[int] = mapped_column(Integer, default=1)
 
     __mapper_args__ = {"version_id_col": row_version}  # noqa: RUF012  (SQLAlchemy idiom)

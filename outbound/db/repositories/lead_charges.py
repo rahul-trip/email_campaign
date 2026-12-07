@@ -50,6 +50,14 @@ class LeadChargeRepository(ScopedRepository):
         )
         return set(self._session.scalars(stmt))
 
+    def charged(self, company_id: str) -> int:
+        """The AI credits (thousandths) this lead has been charged, all parts together."""
+        stmt = select(func.coalesce(func.sum(LeadChargeRow.credits_milli), 0)).where(
+            LeadChargeRow.workspace_id == self._workspace_id,
+            LeadChargeRow.company_id == company_id,
+        )
+        return int(self._session.scalar(stmt) or 0)
+
     def for_run(self, run_id: str) -> RunCharges:
         """The charges made while this run worked its leads."""
         stmt = (

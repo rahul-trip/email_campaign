@@ -1,0 +1,288 @@
+/** Settings → Sender profile: who the writer is, in every message. Saving confirms it. */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { client, ok } from "../../api/client";
+import { useCurrent } from "../../app/session";
+import { lines, when } from "../../lib/format";
+import { useSay } from "../../lib/words";
+import { Block, Button, ErrorState } from "../../ui/core";
+import { Field, Input, Select, Textarea } from "../../ui/form";
+import { Notice } from "../../ui/Notice";
+import { useToast } from "../../ui/overlay";
+import { Details, Panel, Problem, ReadOnly, useAdmin, useViewing } from "./parts";
+import { JobProfile } from "./profile/JobProfile";
+
+type Draft = { [key: string]: unknown };
+
+const SELLER_LISTS = [
+  ["value_propositions", "What you offer", "One per line."],
+  ["case_studies", "Proof points", "One per line, and only what you can show. The writer may quote them."],
+  ["technologies", "Technologies", "One per line."],
+  ["target_verticals", "Target industries", "One per line."],
+] as const;
+const SEEKER_LISTS = [
+  ["roles_sought", "Roles you want", "One per line."],
+  ["technologies", "Skills and tools", "One per line."],
+  ["case_studies", "Work you can show", "One per line, and only what you can show. The writer may quote them."],
+  ["target_verticals", "Industries you like", "One per line."],
+] as const;
+
+/** Why a privacy link cannot be saved, or null. Blank is fine; otherwise an https address. */
+function privacyProblem(value: unknown): string | null {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  if (text.length > 300) return "Keep the privacy link to 300 characters or fewer.";
+  try {
+    const url = new URL(text);
+    if (url.protocol === "https:" && url.hostname.includes(".")) return null;
+  } catch {
+    // not an address at all: the message below says what is wanted
+  }
+  return "Enter the full https address, such as https://example.com/privacy.";
+}
+
+/** Customer Search: the form as it is. Job Search: sources and drafting first, the same form under them. */
+export function ProfileTab() {
+  const seeker = useCurrent().workspace.kind === "job_seeker";
+  const admin = useAdmin();
+  const viewing = useViewing();
+  if (!seeker) return <ProfileForm />;
+  return <JobProfile can={admin && !viewing} form={<ProfileForm embedded />} />;
+}
+
+/** `embedded`: inside Job Search's page, which says read-only once and owns the one primary button. */
+function ProfileForm({ embedded = false }: { embedded?: boolean }) {
+  const seeker = useCurrent().workspace.kind === "job_seeker";
+  const say = useSay();
+  const admin = useAdmin();
+  const viewing = useViewing();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: ["sender"], queryFn: () => ok(client.GET("/api/settings/sender-profile")) });
+  const lists = seeker ? SEEKER_LISTS : SELLER_LISTS;
+  const [draft, setDraft] = useState<Draft>({});
+  const [typed, setTyped] = useState<{ [key: string]: string }>({});
+  const [examples, setExamples] = useState<string[]>(["", "", "", ""]);
+  useEffect(() => {
+    const loaded = query.data as Draft | undefined;
+    if (!loaded) return;
+    setDraft(loaded);
+    const sent = (loaded.style_examples as string[] | undefined) ?? [];
+    setExamples([0, 1, 2, 3].map((i) => sent[i] ?? ""));
+    setTyped(Object.fromEntries([...SELLER_LISTS, ...SEEKER_LISTS].map(([key]) => [key, ((loaded[key] as string[] | undefined) ?? []).join("\n")])));
+  }, [query.data]);
+  const text = (key: string) => String(draft[key] ?? "");
+  const set = (key: string) => (e: { target: { value: string } }) => setDraft((old) => ({ ...old, [key]: e.target.value }));
+  const privacy = privacyProblem(draft.privacy_url);
+
+  const save = useMutation({
+    mutationFn: () => {
+      if (privacy) return Promise.reject(new Error(privacy));
+      const listed = Object.fromEntries(lists.map(([key]) => [key, lines(typed[key] ?? "")]));
+      const years = text("years").trim() === "" ? null : Number(text("years"));
+      const body = {
+        ...draft,
+        ...listed,
+        ...(seeker ? { years: Number.isNaN(years) ? null : years } : {}),
+        style_examples: examples.map((e) => e.trim()).filter(Boolean),
+        ...("privacy_url" in draft ? { privacy_url: text("privacy_url").trim() } : {}),
+      };
+      return ok(client.PUT("/api/settings/sender-profile", { body: body as never }));
+    },
+    onSuccess: () => {
+      for (const key of ["sender", "status", "setup"]) void queryClient.invalidateQueries({ queryKey: [key] });
+      toast({ message: "Saved and confirmed." });
+    },
+  });
+
+  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
+  if (!query.data) return <Block className="h-96" />;
+  const reviewed = (query.data as Draft).reviewed_at as string | undefined;
+  const can = admin && !viewing;
+  const off = !can;
+  return (
+    <>
+      {!can && !embedded && <ReadOnly what="change the profile" />}
+      {reviewed ? (
+        <Notice tone="good" title={`Confirmed ${when(reviewed)}`}>
+          Saving again confirms it again.
+        </Notice>
+      ) : (
+        <Notice tone="warn" title="Not confirmed yet">
+          {say("Emails", "Notes")} are not written until the profile is read and saved. Every statement here ends up in {say("emails", "notes")} under your name, so keep only what is true and can be shown.
+        </Notice>
+      )}
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <fieldset disabled={off || save.isPending} className="min-w-0 space-y-4">
+          <Panel title={seeker ? "You" : "Who signs"} subtitle={seeker ? "Ends every note." : "Ends every email, and names the company."}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Your name">{(p) => <Input {...p} value={text("signature_name")} onChange={set("signature_name")} />}</Field>
+              <Field label={seeker ? "Your headline" : "Your title"}>{(p) => <Input {...p} value={text("signature_title")} onChange={set("signature_title")} />}</Field>
+              {!seeker && (
+                <>
+                  <Field label="Company name">{(p) => <Input {...p} value={text("company_name")} onChange={set("company_name")} />}</Field>
+                  <Field label="Website">{(p) => <Input {...p} value={text("domain")} onChange={set("domain")} />}</Field>
+                  <Field label="Industry">{(p) => <Input {...p} value={text("industry")} onChange={set("industry")} />}</Field>
+                  <Field label="Where you sell">{(p) => <Input {...p} value={text("geographic_focus")} onChange={set("geographic_focus")} />}</Field>
+                </>
+              )}
+              {seeker && (
+                <>
+                  <Field label="Where you live">{(p) => <Input {...p} value={text("location")} onChange={set("location")} />}</Field>
+                  <Field label="Years of experience">{(p) => <Input {...p} type="number" min={0} value={text("years")} onChange={set("years")} />}</Field>
+                  <Field label="Notice period">{(p) => <Input {...p} value={text("notice_period")} onChange={set("notice_period")} />}</Field>
+                  <Field label="Timezone overlap you offer">{(p) => <Input {...p} value={text("overlap_hours")} onChange={set("overlap_hours")} />}</Field>
+                </>
+              )}
+            </div>
+          </Panel>
+
+          <Panel title="What the writer may use" subtitle="The writer draws only on these. Only true statements.">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {!seeker && (
+                <Field label="Mission" className="sm:col-span-2">
+                  {(p) => <Input {...p} value={text("mission")} onChange={set("mission")} />}
+                </Field>
+              )}
+              {lists.map(([key, label, hint]) => (
+                <Field key={key} label={label} hint={hint}>
+                  {(p) => <Textarea {...p} rows={4} value={typed[key] ?? ""} onChange={(e) => setTyped({ ...typed, [key]: e.target.value })} />}
+                </Field>
+              ))}
+              <Field label={seeker ? "About you" : "About you and the company"} hint="Background, voice and what sets you apart. The writer reads all of it." className="sm:col-span-2">
+                {(p) => <Textarea {...p} rows={5} value={text("narrative")} onChange={set("narrative")} />}
+              </Field>
+            </div>
+          </Panel>
+
+          <Panel title="How you write" subtitle={`How the ${say("emails", "notes")} sound and what you want from them.`}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Greeting" hint="Added by code, so every message opens the same way.">
+                {(p) => (
+                  <Select {...p} value={text("greeting") || "Hi"} onChange={set("greeting")}>
+                    <option value="Hi">Hi Jane,</option>
+                    <option value="Hello">Hello Jane,</option>
+                    <option value="Dear">Dear Jane,</option>
+                  </Select>
+                )}
+              </Field>
+              <Field label={`What you want from these ${say("emails", "notes")}`} hint="For example: a short call to explore working together. The closing ask follows it.">
+                {(p) => <Textarea {...p} rows={2} value={text("outreach_goal")} onChange={set("outreach_goal")} />}
+              </Field>
+            </div>
+            <Details summary={`${say("Emails", "Notes")} you have written before (optional, up to four)`} className="mt-4">
+              <p className="text-small text-muted">The writer reads these for what you offer and how direct you are. They are a reference, not a template. Corrections you make while approving teach it more.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {examples.map((example, i) => (
+                  <Textarea key={i} rows={5} aria-label={`Past message ${i + 1}`} value={example} placeholder={`Past message ${i + 1}`} onChange={(e) => setExamples(examples.map((old, j) => (j === i ? e.target.value : old)))} />
+                ))}
+              </div>
+            </Details>
+          </Panel>
+
+          {!seeker && (
+            <Panel title="Legal footer" subtitle="Printed at the bottom of every email, where the law of a country asks for it.">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Legal name" hint="Your company name is used when this is blank.">
+                  {(p) => <Input {...p} value={text("legal_name")} onChange={set("legal_name")} />}
+                </Field>
+                <Field label="Contact details" hint="A way to reach you.">
+                  {(p) => <Input {...p} value={text("contact_info")} onChange={set("contact_info")} />}
+                </Field>
+                <Field label="Postal address" hint="Optional. The US, EU and Canada expect one in cold email.">
+                  {(p) => <Textarea {...p} rows={2} value={text("postal_address")} onChange={set("postal_address")} />}
+                </Field>
+                <Field label="Registration details" hint="Company number and where registered, for the UK footer.">
+                  {(p) => <Textarea {...p} rows={2} value={text("registration_details")} onChange={set("registration_details")} />}
+                </Field>
+                <Field label="Privacy policy link" hint="Optional. Shown in the footer." error={privacy} className="sm:col-span-2">
+                  {(p) => <Input {...p} type="url" inputMode="url" maxLength={300} placeholder="https://example.com/privacy" value={text("privacy_url")} onChange={set("privacy_url")} />}
+                </Field>
+              </div>
+            </Panel>
+          )}
+        </fieldset>
+        <Problem error={save.error} />
+        {can && (
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface/95 px-4 py-3 backdrop-blur">
+            <Button type="submit" variant={embedded ? "secondary" : "primary"} busy={save.isPending} disabled={Boolean(privacy)}>
+              Confirm and save
+            </Button>
+            <span className="text-small text-muted">Saving confirms that everything above is true.</span>
+          </div>
+        )}
+      </form>
+      {can && <ProfileFile />}
+    </>
+  );
+}
+
+/** Fill the whole profile from a file: download the template, fill it in, upload it back. */
+function ProfileFile() {
+  const input = useRef<HTMLInputElement>(null);
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const download = useMutation({
+    mutationFn: async (current: boolean) => {
+      const body = await ok(client.GET("/api/settings/sender-profile/template", { params: { query: { current } } }));
+      const blob = new Blob([JSON.stringify(body, null, 2) + "\n"], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = current ? "sender-profile.json" : "sender-profile-template.json";
+      link.click();
+      URL.revokeObjectURL(link.href);
+    },
+  });
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(await file.text());
+      } catch {
+        throw new Error("That file is not valid JSON. Start from the downloaded template and keep its quotes and commas.");
+      }
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("The file must be one JSON object, like the template.");
+      return ok(client.PUT("/api/settings/sender-profile", { body: parsed as never }));
+    },
+    onSuccess: () => {
+      for (const key of ["sender", "status", "setup"]) void queryClient.invalidateQueries({ queryKey: [key] });
+      toast({ message: "Profile filled in from the file and confirmed. Check each part above." });
+    },
+  });
+  return (
+    <Details summary="Fill the profile in from a file">
+      <p className="text-small text-muted">Download the file, fill in every value in any editor, and upload it back. Keep the keys exactly as they are. Uploading replaces what is saved and counts as confirming the profile.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" busy={download.isPending && download.variables === false} onClick={() => download.mutate(false)}>
+          <Download className="size-4" aria-hidden /> Empty file
+        </Button>
+        <Button variant="secondary" busy={download.isPending && download.variables === true} onClick={() => download.mutate(true)}>
+          <Download className="size-4" aria-hidden /> My current profile
+        </Button>
+        <Button variant="secondary" busy={upload.isPending} onClick={() => input.current?.click()}>
+          <Upload className="size-4" aria-hidden /> Upload a file
+        </Button>
+        <input
+          ref={input}
+          type="file"
+          accept="application/json,.json"
+          aria-label="Profile file"
+          className="sr-only"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) upload.mutate(file);
+          }}
+        />
+      </div>
+      <Problem error={download.error ?? upload.error} />
+    </Details>
+  );
+}

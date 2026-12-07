@@ -21,6 +21,9 @@ x-app: &app
     ENVIRONMENT: production
     DATABASE_BACKEND: postgres  # POSTGRES_URL (Supabase) comes from Doppler
     LOG_FORMAT: json
+    # The web app served: web4, the dual-mode redesign (ADR 0051). web3 is still in the image:
+    # WEB_APP=web3 in Doppler overrides this (doppler run wins); recreate the api to apply it.
+    WEB_APP: web4
     API_HOST: 0.0.0.0
     API_PORT: "8000"
     COOKIE_SECURE: "true"

@@ -1,0 +1,253 @@
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { a } from "../mode/dictionary";
+import { Link } from "@tanstack/react-router";
+import { FilterX, SlidersHorizontal } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { client, ok } from "../api/client";
+import { isViewing, useCurrent } from "../app/session";
+import { cx } from "../lib/cx";
+import { useMode } from "../mode/ModeContext";
+import { Button, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
+import { Segmented, Select } from "../ui/form";
+import { FilterPill } from "../ui/nav";
+import { countryLabel, groupByCompany, PAGE, STATES, type State } from "./linkedin/data";
+import { flag, ResetFilters, SCORE_MIN, SearchField, str, useUrlState, type Bag } from "./linkedin/filters";
+import { GRID, Queue, Skeleton } from "./linkedin/Queue";
+import { Reader } from "./linkedin/Reader";
+import { useWide } from "./review/local";
+
+type Sort = "fit" | "newest" | "company";
+const SORTS: { value: Sort; label: string }[] = [
+  { value: "fit", label: "Best score" },
+  { value: "newest", label: "Newest" },
+  { value: "company", label: "Name A to Z" },
+];
+const COUNTRY_PILLS = 3; // the busiest countries get a pill; the rest are in "More filters"
+const TAB_LABEL: Record<State, string> = { drafted: "Drafted", sent: "Sent", skipped: "Skipped" };
+type FilterKey = "q" | "hot" | "fit" | "noemail" | "country";
+
+/** The list route's query for the link's filters; `omit` leaves one out (to count what removing it would show). */
+const filtersOf = (s: Bag, omit?: FilterKey) => ({
+  q: omit === "q" ? undefined : str(s.q),
+  hot: omit !== "hot" && flag(s.hot) ? true : undefined,
+  min_fit: omit !== "fit" && Number(s.fit) === SCORE_MIN ? SCORE_MIN : undefined,
+  no_email: omit !== "noemail" && flag(s.noemail) ? true : undefined,
+  country: omit !== "country" && str(s.country)?.length === 2 ? str(s.country)!.toUpperCase() : undefined,
+});
+const countOf = (state: State, f: ReturnType<typeof filtersOf>) => ok(client.GET("/api/linkedin", { params: { query: { state, ...f, limit: 1 } } })).then((r) => r.total);
+
+/**
+ * LinkedIn messages. On the left everyone written to, grouped by company; on the right the chosen
+ * person's message. Nothing is sent from here: a person pastes it into LinkedIn. The state, filters
+ * and the chosen message are all in the link (`?company=` from a record opens its first person).
+ */
+export function LinkedInPage() {
+  const { mode, words } = useMode();
+  const { workspace } = useCurrent();
+  const queryClient = useQueryClient();
+  const wide = useWide();
+  const { search, set } = useUrlState();
+  const [limit, setLimit] = useState(PAGE);
+  const state: State = STATES.includes(search.state as State) ? (search.state as State) : "drafted";
+  const sort: Sort = SORTS.some((o) => o.value === search.sort) ? (search.sort as Sort) : state === "drafted" ? "fit" : "newest";
+  const direction = sort === "company" ? "asc" : "desc";
+  const f = filtersOf(search);
+  const hotWord = mode === "job" ? "Best matches" : "Hot";
+
+  const list = useQuery({
+    queryKey: ["linkedin", "page", state, f, sort, limit],
+    queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state, ...f, sort, direction, limit } } })),
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
+  });
+  const tabCounts = useQueries({ queries: STATES.map((s) => ({ queryKey: ["linkedin", "count", s, f], queryFn: () => countOf(s, f), staleTime: 15_000 })) });
+  const pillOf = (extra: Partial<ReturnType<typeof filtersOf>>) => ({ queryKey: ["linkedin", "pill", state, f, extra], queryFn: () => countOf(state, { ...f, ...extra }), staleTime: 15_000 });
+  const [hotCount, fitCount, noEmailCount] = useQueries({ queries: [pillOf({ hot: true }), pillOf({ min_fit: SCORE_MIN }), pillOf({ no_email: true })] });
+
+  // Which countries are in this list, and how many each: read without the country filter.
+  const noCountry = filtersOf(search, "country");
+  const facet = useQuery({ queryKey: ["linkedin", "facet", state, noCountry], queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state, ...noCountry, limit: PAGE } } })), staleTime: 15_000, placeholderData: keepPreviousData });
+  const found = new Map<string, number>();
+  for (const row of facet.data?.items ?? []) {
+    const code = row.country_code?.toUpperCase();
+    if (code?.length === 2) found.set(code, (found.get(code) ?? 0) + 1);
+  }
+  if (f.country && !found.has(f.country)) found.set(f.country, 0);
+  const codes = [...found.keys()].sort((x, y) => found.get(y)! - found.get(x)!);
+  const partial = (facet.data?.total ?? 0) > PAGE; // too many to count from one read: ask for each
+  const exact = useQueries({ queries: codes.map((code) => ({ queryKey: ["linkedin", "pill", state, noCountry, code], queryFn: () => countOf(state, { ...noCountry, country: code }), enabled: partial, staleTime: 15_000 })) });
+  const countries = codes.map((code, i) => ({ code, count: (partial ? exact[i]?.data : undefined) ?? found.get(code)! }));
+  const shownCountries = countries.filter((c, i) => i < COUNTRY_PILLS || c.code === f.country);
+  const otherCountries = countries.filter((c) => !shownCountries.includes(c));
+
+  const rows = list.data?.items ?? [];
+  const total = list.data?.total ?? 0;
+  const groups = groupByCompany(rows);
+  const ordered = groups.flatMap((g) => g.rows);
+  const picked = str(search.draft);
+  const company = str(search.company);
+  const at = ordered.findIndex((r) => (picked ? r.item.id === picked : r.item.company_id === company));
+  // A row that left the list (skipped, sent) hands its place to the one that moved up into it.
+  const last = useRef(0);
+  const index = at >= 0 ? at : picked ? Math.min(last.current, Math.max(0, ordered.length - 1)) : 0;
+  const current = ordered[index];
+  useEffect(() => {
+    if (at >= 0) last.current = at;
+  }, [at]);
+  const filtered = Boolean(f.q || f.hot || f.min_fit || f.no_email || f.country);
+  const readOnly = isViewing(workspace);
+
+  const detail = useRef<HTMLDivElement>(null);
+  const pick = useCallback((id: string) => set({ draft: id, company: undefined }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = (id: string) => {
+    pick(id);
+    // Stacked on a narrow screen: bring the message into view.
+    if (!wide) detail.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+  const step = useCallback(
+    (by: number) => {
+      if (ordered.length) pick(ordered[(index + by + ordered.length) % ordered.length]!.item.id);
+    },
+    [ordered, index, pick],
+  );
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable], dialog")) return;
+      if (e.key === "j") step(1);
+      if (e.key === "k") step(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step]);
+
+  const refresh = () => {
+    for (const key of ["linkedin", "companies", "status", "lead", "review", "triage"]) void queryClient.invalidateQueries({ queryKey: [key] });
+  };
+
+  type Pill = { key: FilterKey; label: string; on: boolean; patch: Bag; off: Bag; count: number | undefined; reason: string };
+  const hotPill: Pill = { key: "hot", label: `${hotWord} only`, on: Boolean(f.hot), patch: { hot: true }, off: { hot: undefined }, count: hotCount?.data, reason: "None is a strong match right now" };
+  const morePills: Pill[] = [
+    { key: "fit", label: `Score ${SCORE_MIN}+`, on: Boolean(f.min_fit), patch: { fit: SCORE_MIN }, off: { fit: undefined }, count: fitCount?.data, reason: `None scores ${SCORE_MIN} or more here` },
+    { key: "noemail", label: mode === "job" ? "No address" : "No email", on: Boolean(f.no_email), patch: { noemail: true }, off: { noemail: undefined }, count: noEmailCount?.data, reason: "Every one has an address" },
+  ];
+  const countryPill = (code: string, count: number): Pill => ({ key: "country", label: countryLabel(code), on: f.country === code, patch: { country: code }, off: { country: undefined }, count, reason: "None there right now" });
+  const pillButton = (p: Pill) => (
+    <FilterPill key={p.label} label={p.label} selected={p.on} count={p.on ? total : (p.count ?? 0)} onToggle={() => set({ ...(p.on ? p.off : p.patch), draft: undefined, company: undefined })} disabledReason={p.reason} />
+  );
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreUsed = Boolean(f.q || f.min_fit || f.no_email || str(search.sort));
+  const more = moreOpen || moreUsed;
+  const active = [
+    ...(f.q ? [{ key: "q" as FilterKey, label: `“${f.q}”`, off: { q: undefined } as Bag }] : []),
+    ...[hotPill, ...morePills, ...(f.country ? [countryPill(f.country, 0)] : [])].filter((p) => p.on),
+  ];
+  const blockerCounts = useQueries({ queries: active.map((a) => ({ queryKey: ["linkedin", "without", state, f, a.key], queryFn: () => countOf(state, filtersOf(search, a.key)), enabled: list.isSuccess && total === 0 })) });
+
+  // Skipped has no place on the screen until there is something in it.
+  const states = STATES.map((s, i) => ({ value: s, count: tabCounts[i]?.data })).filter((s) => s.value !== "skipped" || state === "skipped" || (s.count ?? 0) > 0);
+
+  return (
+    <>
+      <PageHeader title="LinkedIn messages" subtitle="Copy the message, send it on LinkedIn yourself, then mark it sent." />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          label="State"
+          value={state}
+          onChange={(v) => set({ state: v === "drafted" ? undefined : v, draft: undefined, company: undefined, sort: undefined })}
+          options={states.map((s) => ({ value: s.value, label: s.count === undefined ? TAB_LABEL[s.value] : `${TAB_LABEL[s.value]} ${s.count}` }))}
+        />
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters" data-tour="linkedin-filter">
+          {pillButton(hotPill)}
+          {shownCountries.map((c) => pillButton(countryPill(c.code, c.count)))}
+          <Button variant="tertiary" size="sm" aria-expanded={more} aria-controls="linkedin-more" disabled={moreUsed} onClick={() => setMoreOpen(!moreOpen)}>
+            <SlidersHorizontal className="size-4" aria-hidden /> More filters
+          </Button>
+          {filtered && <ResetFilters keep={["state", "sort"]} />}
+        </div>
+      </div>
+      {more && (
+        <div id="linkedin-more" className="mb-4 flex flex-wrap items-center gap-2">
+          <SearchField label={`Search ${words.records.toLowerCase()} or people`} placeholder={`Search ${words.records.toLowerCase()} or people`} />
+          <div className="w-48">
+            <Select aria-label="Sort by" value={sort} onChange={(e) => set({ sort: e.target.value, draft: undefined, company: undefined })}>
+              {SORTS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  Sort: {o.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          {morePills.map(pillButton)}
+          {otherCountries.length > 0 && (
+            <div className="w-52">
+              <Select aria-label="Other countries" value="" onChange={(e) => set({ country: e.target.value, draft: undefined, company: undefined })}>
+                <option value="">Other countries</option>
+                {otherCountries.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {countryLabel(c.code)} · {c.count}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+        </div>
+      )}
+
+      {list.isError ? (
+        <ErrorState onRetry={() => void list.refetch()} />
+      ) : !list.data ? (
+        <Skeleton />
+      ) : groups.length === 0 ? (
+        filtered ? (
+          <div className="card flex flex-wrap items-start gap-x-8 gap-y-4 p-6">
+            <div className="min-w-64 flex-1">
+              <div className="flex items-center gap-2 text-heading font-semibold text-ink">
+                <FilterX className="size-5" aria-hidden /> No messages match {active.length === 1 ? "this filter" : `all ${active.length} filters`}.
+              </div>
+              <p className="mt-1 text-body text-muted">Take one away to see what is left.</p>
+            </div>
+            <div className="flex min-w-64 flex-1 flex-col items-start gap-2">
+              {active.map((a, i) => {
+                const n = blockerCounts[i]?.data;
+                return (
+                  <Button key={a.key} variant="secondary" disabled={!n} onClick={() => set({ ...a.off, draft: undefined, company: undefined })}>
+                    Remove {a.label} to see {n ?? "…"} {n === 1 ? "message" : "messages"}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+        ) : state === "drafted" ? (
+          <Empty
+            title="No LinkedIn messages yet"
+            action={
+              <Link to="/runs" className={buttonClass("secondary")}>
+                See {words.searches.toLowerCase()}
+              </Link>
+            }
+          >
+            A message is written when research finds {a(words.contact.toLowerCase())} with a LinkedIn profile at {a(words.record.toLowerCase())}. It appears here by itself; you approve nothing first. Start a search or add {words.records.toLowerCase()} to get some.
+          </Empty>
+        ) : (
+          <Empty title={state === "sent" ? "Nothing marked as sent yet" : "Nothing skipped"}>{state === "sent" ? "When you paste a message into LinkedIn and mark it as sent, it is listed here." : "A message you skip is kept here, and you can use it again."}</Empty>
+        )
+      ) : (
+        <div className={cx(GRID, list.isPlaceholderData && "opacity-60")}>
+          <div className="min-w-0">
+            <Queue groups={groups} current={current?.item.id} onPick={open} />
+            {total > rows.length && (
+              <div className="mt-3 flex justify-center">
+                <Button variant="secondary" busy={list.isFetching} onClick={() => setLimit(limit + PAGE)}>
+                  Show more ({total - rows.length} messages left)
+                </Button>
+              </div>
+            )}
+          </div>
+          <div ref={detail} className="min-w-0 scroll-mt-20">
+            {current && <Reader row={current} people={rows.filter((r) => r.item.company_id === current.item.company_id).length} readOnly={readOnly} onChanged={refresh} onRestored={pick} />}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

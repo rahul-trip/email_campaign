@@ -39,6 +39,7 @@ def test_one_changed_value_reaches_every_output(tmp_path: Path) -> None:
     old, new = theme.outputs(before), theme.outputs(after)
     assert {path for path in old if old[path] != new[path]} == {
         theme.WEB_CSS,
+        theme.WEB4_CSS,
         theme.TOKENS_PY,
         theme.PROOF_CSS,
         theme.MCP_APP,

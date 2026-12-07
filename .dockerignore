@@ -37,3 +37,10 @@ web3/node_modules
 web3/test-results
 web3/playwright-report
 web2/
+# web4 is built in the image; its local output, design references and notes stay out.
+web4/dist
+web4/node_modules
+web4/test-results
+web4/design-refs
+web4/audit
+web4/memory.md

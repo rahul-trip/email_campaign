@@ -105,6 +105,7 @@ class RolesList:
             buckets = uow.companies.buckets()
             nobody = uow.companies.without_a_person()
             yc_pages = uow.candidates.yc_jobs()
+            archived = uow.companies.archived()
         needle = (text or "").strip().casefold()
         found: list[RoleItem] = []
         read: list[str] = []
@@ -117,7 +118,10 @@ class RolesList:
             if isinstance(research.get("open_roles_read_at"), str):
                 read.append(research["open_roles_read_at"])
             sources.append((company_id, name or domain, domain, roles))
+        hidden = set(archived.values())
         for candidate in found_by_discovery:  # a company that is a lead is listed as the lead
+            if candidate.company_id in archived or (candidate.domain or "") in hidden:
+                continue  # archived: its roles are not listed either
             lead = candidate.company_id if candidate.company_id in buckets else None
             sources.append((lead, candidate.name, candidate.domain or "", list(candidate.roles)))
         for lead_id, shown, domain, roles in sources:

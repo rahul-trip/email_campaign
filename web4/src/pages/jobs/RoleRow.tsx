@@ -1,0 +1,76 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowUpRight, CircleCheck, RefreshCw } from "lucide-react";
+import type { components } from "../../api/schema";
+import { shortDay } from "../../lib/format";
+import { buttonClass } from "../../ui/core";
+
+export type Role = components["schemas"]["OpenRoleItemOut"];
+
+/** "posted 5 Dec" for a date; a posting that gives only words keeps them; nothing when unknown. */
+function posted(published: string): string {
+  if (!published) return "";
+  const day = /^\d{4}-\d{2}-\d{2}/.test(published) ? shortDay(published) : "";
+  return `posted ${day || published}`;
+}
+
+/** Where the role was read: an applicant-tracking board, or the company's own careers page. */
+const SOURCE: Record<Role["source"], string> = { board: "from their job board", page: "from their careers page" };
+const REMOTE: Record<Role["remote"], string> = { yes: "Remote", no: "On site", unknown: "" };
+
+/**
+ * One open role: title and company, where and when, why it suits the person, and on the right whom
+ * there is to write to and the posting itself. "Review note" (the page's only primary) shows only
+ * when an intro note for the company waits in To approve.
+ */
+export function RoleRow({ role, draft }: { role: Role; draft: string | undefined }) {
+  const facts = [role.place, REMOTE[role.remote], posted(role.published), SOURCE[role.source]].filter(Boolean).join(" · ");
+  return (
+    <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-6">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <span className="text-title font-semibold text-ink">{role.title}</span>
+          {role.company_id ? (
+            <Link to="/leads/$companyId" params={{ companyId: role.company_id }} className="text-body text-ink-2 hover:text-ink hover:underline">
+              {role.company_name}
+            </Link>
+          ) : (
+            <span className="text-body text-ink-2">{role.company_name}</span>
+          )}
+        </div>
+        {facts && <div className="mt-1 text-small text-ink-2">{facts}</div>}
+        {role.why && <div className="mt-1 text-small text-muted">{role.why}</div>}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
+        <Contact contact={role.contact} draft={draft} />
+        {role.url && (
+          <a href={role.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-small font-medium text-ink-2 hover:text-ink hover:underline">
+            Open the role <ArrowUpRight className="size-3.5" aria-hidden />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function Contact({ contact, draft }: { contact: Role["contact"]; draft: string | undefined }) {
+  if (draft)
+    return (
+      <span className="inline-flex flex-wrap items-center gap-3">
+        <span className="inline-flex items-center gap-1.5 text-small font-medium text-good">
+          <CircleCheck className="size-4" aria-hidden /> Note ready
+        </span>
+        <Link to="/review" search={{ message: draft } as never} className={buttonClass("primary", "sm")}>
+          Review note
+        </Link>
+      </span>
+    );
+  if (contact === "searching")
+    return (
+      <span className="inline-flex items-center gap-1.5 text-small font-medium text-working">
+        <RefreshCw className="size-4" aria-hidden /> Finding a contact
+      </span>
+    );
+  if (contact === "ready") return <span className="text-small font-medium text-ink-2">Someone to write to</span>;
+  return <span className="text-small text-muted">No contact yet — apply on their page</span>;
+}

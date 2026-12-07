@@ -31,12 +31,13 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "theme/theme.toml"
 WEB_CSS = ROOT / "web3/src/theme.generated.css"
+WEB4_CSS = ROOT / "web4/src/theme.generated.css"
 TOKENS_PY = ROOT / "outbound/domain/theme_tokens.py"
 PROOF_CSS = ROOT / "web3/src/components/proof-page.css"
 MCP_APP = ROOT / "outbound/api/mcp/app.html"
 FAVICON = ROOT / "web3/public/favicon.svg"
 PNGS = (ROOT / "web3/public/favicon-32.png", ROOT / "web3/public/apple-touch-icon.png")
-GENERATED = (WEB_CSS, TOKENS_PY, PROOF_CSS, FAVICON)
+GENERATED = (WEB_CSS, WEB4_CSS, TOKENS_PY, PROOF_CSS, FAVICON)
 
 MADE = "Made by scripts/theme.py from theme/theme.toml. Do not edit"
 BEGIN = "/* theme: made by scripts/theme.py from theme/theme.toml; do not edit */"
@@ -285,6 +286,7 @@ def outputs(theme: Theme) -> dict[Path, str]:
     """Every text output as it should be."""
     return {
         WEB_CSS: web_css(theme),
+        WEB4_CSS: web_css(theme),
         TOKENS_PY: tokens_py(theme),
         PROOF_CSS: proof_css(theme),
         MCP_APP: mcp_app(theme, MCP_APP.read_text(encoding="utf-8")),
@@ -294,10 +296,18 @@ def outputs(theme: Theme) -> dict[Path, str]:
 
 # ------------------------------------------------------------------ stray colours
 
-SCANNED = ("outbound", "scripts", "web3/src", "web3/public", "web3/index.html")
+SCANNED = (
+    "outbound",
+    "scripts",
+    "web3/src",
+    "web3/public",
+    "web3/index.html",
+    "web4/src",
+    "web4/index.html",
+)
 TEXT = (".py", ".html", ".css", ".svg", ".ts", ".tsx", ".js", ".mjs")
 # The generated API client (OpenAPI text, not styles), and this file (it names what it looks for).
-SKIPPED = {"web3/src/api/schema.ts", "scripts/theme.py"}
+SKIPPED = {"web3/src/api/schema.ts", "web4/src/api/schema.ts", "scripts/theme.py"}
 # A deliberate exception: (path, the text found) and the reason.
 ALLOWED: dict[tuple[str, str], str] = {}
 NAMED = (

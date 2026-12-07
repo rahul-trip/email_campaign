@@ -145,6 +145,7 @@ class LinkedInRepository(ScopedRepository):
         where = [
             LinkedInMessageRow.workspace_id == self._workspace_id,
             LinkedInMessageRow.state == state,
+            CompanyRow.archived_at.is_(None),
         ]
         if hot is not None:
             is_hot = CompanyRow.fit_score > HOT_ABOVE
