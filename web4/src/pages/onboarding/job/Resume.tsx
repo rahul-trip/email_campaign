@@ -90,6 +90,7 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
   }, [profile.data]);
 
   // Once there is enough to read, ask for the draft (the server keeps one; a new one is made when none is).
+  const queryClient = useQueryClient();
   const draft = useMutation({
     mutationFn: async () => {
       const kept = await ok(client.GET("/api/setup/profile-draft")).catch(() => null);
@@ -99,7 +100,10 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
       if (!made.drafted) throw new DraftFailed(made.reason ?? null);
       return made.fields as Record<string, unknown>;
     },
-    onSuccess: (fields) => set(fillFrom(seeker, fields)),
+    onSuccess: (fields) => {
+      set(fillFrom(seeker, fields));
+      void queryClient.invalidateQueries({ queryKey: ["setup-suggestions"] }); // the track comes with the draft
+    },
   });
   const asked = useRef(false);
   const signature = sources.data?.sources.map((s) => `${s.id}:${s.read_at}`).join();

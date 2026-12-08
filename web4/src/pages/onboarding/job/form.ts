@@ -4,6 +4,7 @@
  * it, so the lead pages, Searches and the engine all read the same thing.
  */
 import { client, ok } from "../../../api/client";
+import { TRACK_WORDS } from "../../../lib/words";
 import { mergeBrief, readBrief, str, strs, type Brief, type Campaign, type Must, type Profile } from "../api";
 
 export type Seeker = {
@@ -72,9 +73,7 @@ export type Want = {
   signs: string[];
   breakers: string[];
 };
-export const WRITE_TO = ["CTO", "VP Engineering", "Head of Engineering", "Founder"];
-export const QUESTIONS = ["Are they hiring engineers now? For which roles?", "What is their technical stack?"];
-export const emptyWant = (roles: string[]): Want => ({ roles, titles: WRITE_TO, arrangement: "remote", places: [], stages: [], sizes: [], salary: "", must: [], signs: [], breakers: [] });
+export const emptyWant = (roles: string[], titles: string[] = TRACK_WORDS.engineering.writeTo): Want => ({ roles, titles, arrangement: "remote", places: [], stages: [], sizes: [], salary: "", must: [], signs: [], breakers: [] });
 
 /** The brief this want describes, as far as it goes (the meter and the saved brief both use it). */
 export const briefOf = (w: Want): Brief => ({
