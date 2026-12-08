@@ -21,6 +21,7 @@ from outbound.domain.job_roles import Wish
 from outbound.domain.names import display_name, same_person
 from outbound.domain.placement import Placement
 from outbound.domain.policies import OPERATOR_CHOSEN
+from outbound.domain.private_terms import scrubbed, terms_of
 from outbound.logging import get_logger
 from outbound.stages.base import StageContext, StageResult
 from outbound.stages.contribute import share_company
@@ -75,8 +76,11 @@ class ResearchStage:
             else None
         )
         campaign = ctx.campaign
-        icp = (campaign.icp_description if campaign else None) or str(
-            ctx.workspace.sender_profile.get("narrative") or ""
+        private = terms_of(ctx.workspace.sender_profile)
+        icp = scrubbed(
+            (campaign.icp_description if campaign else None)
+            or str(ctx.workspace.sender_profile.get("narrative") or ""),
+            private,
         )
         output = run_research(
             self._graph,
@@ -86,10 +90,10 @@ class ResearchStage:
                 country_code=company.country_code,
                 notes="\n".join(n.body for n in notes),
                 icp=icp,
-                questions=campaign.research_questions if campaign else (),
+                questions=scrubbed(campaign.research_questions, private) if campaign else (),
                 target_titles=campaign.target_titles if campaign else (),
                 has_operator_contact=any(c.source is ContactSource.OPERATOR for c in contacts),
-                brief=Brief.from_json(campaign.icp_brief)
+                brief=Brief.from_json(scrubbed(campaign.icp_brief, private))
                 if campaign and campaign.icp_brief
                 else None,
                 operator_chosen=company.source in OPERATOR_CHOSEN,

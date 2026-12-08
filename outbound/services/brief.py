@@ -16,6 +16,7 @@ from outbound.domain.brief import Brief, for_seeker
 from outbound.domain.discovery import regions
 from outbound.domain.entities import Campaign
 from outbound.domain.enums import WorkspaceKind
+from outbound.domain.private_terms import for_prompt, scrubbed, terms_of
 from outbound.domain.track import track_of
 from outbound.logging import get_logger
 from outbound.prompts.brief import SYSTEM_PROMPT, user_prompt
@@ -40,6 +41,10 @@ def draft(
     profile: Mapping[str, Any],
     kind: WorkspaceKind = WorkspaceKind.SELLER,
 ) -> Drafted:
+    private = terms_of(profile)
+    profile = for_prompt(profile)
+    if private:
+        campaign = replace(campaign, icp_description=scrubbed(campaign.icp_description, private))
     if llm is not None:
         try:
             seeker = kind is WorkspaceKind.JOB_SEEKER
@@ -61,6 +66,8 @@ def draft(
                     location=str(profile.get("location") or ""),
                     name=str(profile.get("signature_name") or ""),
                 )
+            if private:  # its words are searched for
+                brief = Brief.from_json(scrubbed(brief.to_json(), private))
             if not brief.is_empty:
                 return Drafted(brief, fell_back=False)
         except ProviderError as error:

@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 
 from outbound.domain.domains import registrable_domain
 from outbound.domain.enums import Track
+from outbound.domain.private_terms import for_prompt, scrubbed, terms_of
 from outbound.domain.ranking import is_commercial, is_hiring_role, normalise_title
 from outbound.domain.resume_glance import HeldRole, held_roles
 from outbound.domain.role_families import (
@@ -152,6 +153,9 @@ class Wish:
                 return ()
             return tuple(t for p in parts if (t := " ".join(str(p).split())))[:30]
 
+        terms = terms_of(profile)  # a person's private words never reach a search
+        profile = for_prompt(profile)
+        resume = scrubbed(resume, terms)
         track = track_of(profile)
         return cls(
             track=track,

@@ -6,10 +6,16 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from dataclasses import replace as _with
+from typing import Any
 
+from outbound.domain.entities import CandidateSource
 from outbound.domain.findings import quote_in
+
+PRIVATE_TERMS_KEY = "private_terms"  # in the sender profile
+AVOID_COMPANIES_KEY = "avoid_companies"  # there too: employers never to contact
 
 MAX_TERMS = 50
 MIN_TERM_CHARS = 2
@@ -90,3 +96,57 @@ def found_in(text: str, terms: Sequence[PrivateTerm]) -> list[str]:
 
     Each is looked for by itself, so a term inside a longer one is reported too."""
     return list(dict.fromkeys(t.term for t in terms if _pattern([t.term]).search(text)))
+
+
+def terms_of(profile: Mapping[str, Any]) -> list[PrivateTerm]:
+    return parse_terms(profile.get(PRIVATE_TERMS_KEY))
+
+
+def scrubbed(value: Any, terms: Sequence[PrivateTerm]) -> Any:
+    """``value`` with every string in it passed through ``replace`` (keys are ours: kept)."""
+    if not terms:
+        return value
+    if isinstance(value, str):
+        return replace(value, terms)
+    if isinstance(value, Mapping):
+        return {k: scrubbed(v, terms) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return type(value)(scrubbed(v, terms) for v in value)
+    return value
+
+
+def for_prompt(profile: Mapping[str, Any]) -> dict[str, Any]:
+    """A profile as a prompt or a search may see it: the terms replaced, and neither the list
+    of terms nor the list of employers to avoid."""
+    terms = terms_of(profile)
+    hidden = (PRIVATE_TERMS_KEY, AVOID_COMPANIES_KEY)
+    return {k: scrubbed(v, terms) for k, v in profile.items() if k not in hidden}
+
+
+def scrubbed_sources(
+    sources: Iterable[CandidateSource], terms: Sequence[PrivateTerm]
+) -> tuple[CandidateSource, ...]:
+    """The person's sources with the terms replaced in their text and facts."""
+    if not terms:
+        return tuple(sources)
+    return tuple(
+        _with(
+            s,
+            text=scrubbed(s.text, terms),
+            facts=scrubbed(s.facts, terms),
+            filename=scrubbed(s.filename, terms),
+        )
+        for s in sources
+    )
+
+
+def strings_of(value: Any) -> Iterator[str]:
+    """Every string in a piece of JSON."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, Mapping):
+        for item in value.values():
+            yield from strings_of(item)
+    elif isinstance(value, list | tuple):
+        for item in value:
+            yield from strings_of(item)

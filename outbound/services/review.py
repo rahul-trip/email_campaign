@@ -39,6 +39,7 @@ from outbound.domain.enums import (
 )
 from outbound.domain.footer import split_footer
 from outbound.domain.policies import CountryRules
+from outbound.domain.private_terms import found_in, strings_of, terms_of
 from outbound.domain.proof_edit import (
     Choice,
     ClaimWarning,
@@ -137,6 +138,19 @@ def flag_texts(message: Message) -> list[str]:
     """What the copy checker said about a draft, one phrase per issue."""
     issues = (message.lint_report or {}).get("issues") or []
     return [str(i.get("message")) for i in issues if i.get("message")] or ["see the flag"]
+
+
+def _refuse_private(uow: UnitOfWork, content: Mapping[str, Any]) -> None:
+    """A page that says one of the person's private terms is not published."""
+    workspace = uow.workspace()
+    terms = terms_of(workspace.sender_profile) if workspace else []
+    shown = ProofPageContent.from_json(content).to_json()
+    if found := found_in("\n".join(strings_of(shown)), terms):
+        raise ProofPageError(
+            f"This page still says \u201c{found[0]}\u201d, which you asked to keep private. "
+            "Change it on the page, then try again. Nothing was published.",
+            "private_term",
+        )
 
 
 class ReviewService:
@@ -426,6 +440,7 @@ class ReviewService:
             return
         body = edited_body if edited_body is not None else message.generated_body
         if page.token in body:
+            _refuse_private(uow, page.content)
             uow.proof_pages.publish(message.company_id, actor=actor)
         else:
             uow.proof_pages.withdraw(
@@ -508,6 +523,8 @@ class ReviewService:
             content, warnings = apply_edit(current, edit, profile)  # ProofPageError: 422
             parts = tuple(p for p in content.edited if p not in current.edited) or content.edited
             stored = stored_after_edit(page.content, content)
+        if page.state is ProofPageState.PUBLISHED:  # a published page changes at once
+            _refuse_private(uow, stored)
         if (
             uow.proof_pages.edit(
                 company_id, stored, expected_version=expected_version, actor=actor, parts=parts

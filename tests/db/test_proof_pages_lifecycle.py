@@ -28,6 +28,7 @@ from outbound.domain.enums import (
     WorkspaceKind,
     WorkspaceStatus,
 )
+from outbound.domain.proof_page import ProofPageError
 from outbound.domain.state_machines import PROOF_PAGE, IllegalTransition
 from outbound.services.autoapprove import AutoApprover
 from outbound.services.privacy import PrivacyService
@@ -126,6 +127,25 @@ def test_a_refused_approval_publishes_nothing(
         publish(factory, seeker.id, message_id)
     assert state_of(factory, seeker.id, company_id) is ProofPageState.DRAFT
     assert not live(pages, seeker)
+
+
+def test_a_page_that_says_a_private_term_is_not_published(
+    factory: UnitOfWorkFactory, seeker: Workspace, pages: PublicProofPages
+) -> None:
+    company_id, message_id = draft_page(factory, seeker.id)
+    with factory(seeker.id) as uow:
+        content = uow.proof_pages.get(company_id)
+        assert content is not None
+        word = content.content["noticed"].split()[0]  # a word the page says
+        term = {"term": word, "safe_phrase": "an internal tool"}
+        uow.own_workspace.set_sender_profile({**PROFILE, "private_terms": [term]})
+        uow.commit()
+    with pytest.raises(ProofPageError, match="keep private"):
+        publish(factory, seeker.id, message_id)
+    assert state_of(factory, seeker.id, company_id) is ProofPageState.DRAFT
+    assert not live(pages, seeker)
+    with factory(seeker.id) as uow:
+        assert uow.messages.get(message_id).state is not MessageState.APPROVED
 
 
 def test_a_note_without_the_pages_address_withdraws_the_page_on_approval(

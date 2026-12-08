@@ -18,6 +18,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
 
@@ -38,6 +39,13 @@ from outbound.domain.enums import WorkspaceKind
 from outbound.domain.footer import FOOTER_MARK, signature_block, split_footer
 from outbound.domain.job_roles import role_issues, roles_for_note
 from outbound.domain.opener import borrowed_names, opening_sentence, retells, tells_own_news
+from outbound.domain.private_terms import (
+    PrivateTerm,
+    for_prompt,
+    scrubbed,
+    scrubbed_sources,
+    terms_of,
+)
 from outbound.domain.proof_page import (
     ProofPageContent,
     ProofPageError,
@@ -496,7 +504,24 @@ def _known_text(inp: CopyInput) -> str:
     )
 
 
+def _without_private(inp: CopyInput, terms: Sequence[PrivateTerm]) -> CopyInput:
+    """The input as the model may see it: the person's private terms replaced everywhere their
+    own words come from, and the lists of terms and employers gone."""
+    proof = inp.proof
+    if proof:
+        proof = dataclasses.replace(proof, sources=scrubbed_sources(proof.sources, terms))
+    return dataclasses.replace(
+        inp,
+        sender=for_prompt(inp.sender),
+        notes=scrubbed(inp.notes, terms),
+        examples=scrubbed(inp.examples, terms),
+        proof=proof,
+    )
+
+
 def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped-def]
+    private = terms_of(inp.sender)
+    inp = _without_private(inp, private)
     low, high = inp.rules.first_touch_words
     known = _known_text(inp)
     rules = dataclasses.replace(
@@ -536,6 +561,12 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             else prompts.actor_system_prompt(low, high)
         )
         written = ask(llm, system, user, Draft)
+        written = written.model_copy(  # checked on the way out too
+            update={
+                "subject": scrubbed(written.subject, private),
+                "body": scrubbed(written.body, private),
+            }
+        )
         return {"attempt": state.get("attempt", 0) + 1, "draft": written}
 
     def assemble(state: CopyState) -> CopyState:
@@ -700,6 +731,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             ),
             _ProofDraft,
         )
+        if private:
+            written = _ProofDraft.model_validate(scrubbed(written.model_dump(), private))
         noticed = written.noticed
         items = [(i.title, i.text, i.source) for i in written.done]
         if not noticed.strip() or not items:  # nothing the research supports: no page
@@ -897,7 +930,11 @@ def revise_email(
     The operator's instructions win over the usual style rules, so the result is checked (and the
     report shown) but never rewritten again by the engine.
     """
+    private = terms_of(sender)
+    sender = for_prompt(sender)
+    instructions = scrubbed(instructions, private)
     main, mark, footer = split_footer(email)
+    main = scrubbed(main, private)
     if keep_line:  # the page's address is code's: the model never sees it, and it comes back
         main = drop_link_line(main, keep_line).strip()
     seeker = kind is WorkspaceKind.JOB_SEEKER
@@ -936,6 +973,8 @@ def revise_email(
                 if cut is not None:
                     revised = _Revision(body=cut)
             leftover = claim_issues(revised.body, sender, stated=instructions)
+    if private:
+        revised = _Revision(body=scrubbed(revised.body, private))
     text = put_link_line(revised.body, keep_line) if keep_line else revised.body
     body = f"{text}{mark}{footer}" if mark else text
     report = lint(body=body, subject=subject, step=0, footer=footer.strip() or None, rules=rules)

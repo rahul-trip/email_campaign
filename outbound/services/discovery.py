@@ -65,6 +65,7 @@ from outbound.domain.enums import (
     Track,
     WorkspaceKind,
 )
+from outbound.domain.private_terms import scrubbed, terms_of
 from outbound.domain.track import track_of
 from outbound.logging import get_logger
 from outbound.prompts.discovery import (
@@ -618,6 +619,9 @@ class Discoverer:
         brief = for_places(self._brief(campaign, profile, kind), places)
         if seeker:  # a city in India is searched as India too
             brief = replace(brief, regions=with_india(brief.regions))
+        private = terms_of(profile)
+        if private:  # a brief a person wrote is searched for too
+            brief = Brief.from_json(scrubbed(brief.to_json(), private))
         with self.uow(self.workspace_id) as uow:
             known_domains = uow.companies.known_domains()
             known_keys = uow.candidates.known_keys(campaign.id)

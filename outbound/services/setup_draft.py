@@ -28,6 +28,7 @@ from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind, EntityType, WorkspaceKind
 from outbound.domain.errors import InvalidInput
 from outbound.domain.findings import Origin, build_findings, label_of
+from outbound.domain.private_terms import for_prompt, scrubbed, scrubbed_sources, terms_of
 from outbound.domain.sender_claims import remove_claims
 from outbound.domain.suggestions import build_suggestions
 from outbound.domain.track import assign_track, track_of
@@ -267,8 +268,11 @@ class SetupDrafts:
         if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
             raise InvalidInput("This is only for a job-seeker workspace.")
         usable = [s for s in sources if s.usable]
-        material = [(_source_label(s), s.text or _github_text(s.facts)) for s in usable]
-        origins = _origins(usable, [text for _, text in material])
+        # The terms already saved never reach the model again.
+        private = terms_of(workspace.sender_profile)
+        shown = scrubbed_sources(usable, private)
+        material = [(_source_label(s), s.text or _github_text(s.facts)) for s in shown]
+        origins = _origins(list(shown), [text for _, text in material])
         if not any(s.counted for s in usable):  # a document alone is not a source to start from
             raise InvalidInput(
                 "Add your résumé, website or GitHub first: there is nothing to read yet."
@@ -437,6 +441,8 @@ class SetupDrafts:
             return CampaignDraft(False, "profile_empty")
         if self._llm is None:
             return CampaignDraft(False, "no_model")
+        private = terms_of(profile)
+        profile = for_prompt(profile)
         seeker_prompts = seeker_for(track_of(profile))
         try:
             reply = ask_json(
@@ -454,9 +460,9 @@ class SetupDrafts:
         return CampaignDraft(
             True,
             None,
-            tuple(_items(reply.target_titles, 6)),
-            reply.icp_description.strip()[:1000],
-            tuple(_items(reply.research_questions, 3)),
+            tuple(scrubbed(_items(reply.target_titles, 6), private)),
+            scrubbed(reply.icp_description.strip(), private)[:1000],
+            tuple(scrubbed(_items(reply.research_questions, 3), private)),
         )
 
 

@@ -9,7 +9,7 @@ breaks one is kept with its issues, so the operator sees them and edits it.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from outbound.domain.copy_lint import is_peer_title
 from outbound.domain.enums import WorkspaceKind
 from outbound.domain.linkedin import lint_linkedin, shorten_note, without_name
+from outbound.domain.private_terms import for_prompt, scrubbed, terms_of
 from outbound.domain.sender_claims import claim_issues, remove_claims
 from outbound.domain.track import track_of
 from outbound.prompts import linkedin as prompts
@@ -118,6 +119,8 @@ def write_linkedin_many(
     """
     if not recipients:
         return []
+    private = terms_of(lead.sender)
+    lead = replace(lead, sender=for_prompt(lead.sender), notes=scrubbed(lead.notes, private))
     out: list[LinkedInDraft | None] = [None] * len(recipients)
     rewrites: dict[int, tuple[str, str, str]] = {}
     seeker = lead.kind is WorkspaceKind.JOB_SEEKER
@@ -149,7 +152,7 @@ def write_linkedin_many(
         for item in reply.drafts:
             if item.n not in asked:
                 continue
-            note, message = _clean(item.note), _clean(item.message)
+            note, message = scrubbed((_clean(item.note), _clean(item.message)), private)
             if attempt == 1:  # the last try: a note still too long loses its last sentences
                 note = shorten_note(note)
             peer = seeker and is_peer_title(recipients[item.n - 1][1], track_of(lead.sender))
