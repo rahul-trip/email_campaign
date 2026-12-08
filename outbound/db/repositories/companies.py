@@ -14,6 +14,7 @@ from outbound.db.models import (
     LeadOutcomeRow,
     LeadPlanRow,
     LinkedInMessageRow,
+    WorkspaceRow,
 )
 from outbound.db.repositories.base import ScopedRepository, snapshot
 from outbound.db.repositories.outcomes_lead import contacted
@@ -30,6 +31,7 @@ from outbound.domain.enums import (
     FailureKind,
     HoldReason,
     LinkedInState,
+    Track,
     UsageStep,
 )
 from outbound.domain.outcomes import (
@@ -42,6 +44,7 @@ from outbound.domain.outcomes import (
 )
 from outbound.domain.qualification import HOT_ABOVE
 from outbound.domain.state_machines import COMPANY, STAGE_INPUT_STATUS
+from outbound.domain.track import TRACK_KEY
 
 
 class Unset:
@@ -71,6 +74,14 @@ EDITABLE_FIELDS = frozenset(
 )
 
 
+def linkedin_first() -> ColumnElement[bool]:
+    """Whether the company's workspace is a corporate job seeker's (``domain.track``)."""
+    return exists().where(
+        WorkspaceRow.id == CompanyRow.workspace_id,
+        WorkspaceRow.sender_profile[TRACK_KEY].as_string() == Track.CORPORATE.value,
+    )
+
+
 # What the leads list may be sorted by, and each column's natural direction.
 def _bucket_filter(bucket: Bucket) -> ColumnElement[bool]:
     """The rows ``domain.outcomes.bucket_of`` puts in ``bucket`` (a test keeps the two equal)."""
@@ -80,15 +91,20 @@ def _bucket_filter(bucket: Bucket) -> ColumnElement[bool]:
     gave_up = and_(failed, ~parked, outcome, CompanyRow.attempts >= OUTCOME_TRIES)
     hot = CompanyRow.fit_score > HOT_ABOVE
     # A LinkedIn message is written (or sent) for someone here: a way in, so not a failure.
-    reachable = and_(
-        failed,
-        ~parked,
-        exists().where(
-            LinkedInMessageRow.company_id == CompanyRow.id,
-            LinkedInMessageRow.state.in_((LinkedInState.DRAFTED, LinkedInState.SENT)),
-        ),
+    messaged = exists().where(
+        LinkedInMessageRow.company_id == CompanyRow.id,
+        LinkedInMessageRow.state.in_((LinkedInState.DRAFTED, LinkedInState.SENT)),
     )
-    ready = or_(CompanyRow.status == CompanyStatus.COPY_READY, reachable, and_(gave_up, hot))
+    reachable = and_(failed, ~parked, messaged)
+    unproven = and_(  # LinkedIn first: the address could not be proven, the message is written
+        CompanyRow.status == CompanyStatus.HELD,
+        func.coalesce(CompanyRow.hold_reason, "") == HoldReason.CATCH_ALL_UNVERIFIED.value,
+        messaged,
+        linkedin_first(),
+    )
+    ready = or_(
+        CompanyRow.status == CompanyStatus.COPY_READY, reachable, and_(gave_up, hot), unproven
+    )
     done = CompanyRow.status.in_(
         (
             CompanyStatus.APPROVED,
@@ -594,6 +610,7 @@ class CompanyRepository(ScopedRepository):
             CompanyRow.attempts,
             CompanyRow.fit_score,
             CompanyRow.credit_wait_step,
+            linkedin_first(),
         ).where(CompanyRow.workspace_id == self._workspace_id, _NOT_ARCHIVED)
         reachable = self.with_linkedin_messages(None)
         return {
@@ -605,8 +622,11 @@ class CompanyRepository(ScopedRepository):
                 fit_score=fit,
                 waiting_for_credit=parked is not None,
                 has_linkedin=company_id in reachable,
+                linkedin_first=first,
             )
-            for company_id, status, hold, kind, attempts, fit, parked in self._session.execute(stmt)
+            for company_id, status, hold, kind, attempts, fit, parked, first in (
+                self._session.execute(stmt)
+            )
         }
 
     def with_linkedin_messages(self, company_ids: Collection[str] | None) -> set[str]:

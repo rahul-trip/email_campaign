@@ -4555,6 +4555,26 @@ export interface components {
             waiting_for_review: number;
         };
         /**
+         * AvoidCompanyIn
+         * @description An employer; ticked (``avoid``), its domain is on the do-not-contact list.
+         */
+        AvoidCompanyIn: {
+            /** Avoid */
+            avoid: boolean;
+            /**
+             * Domain
+             * @default
+             */
+            domain?: string;
+            /** Name */
+            name: string;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "current" | "former";
+        };
+        /**
          * BestRoleOut
          * @description The open role that best matches the person, for the line above a note.
          */
@@ -7250,6 +7270,22 @@ export interface components {
             /** Messages Cancelled */
             messages_cancelled: number;
         };
+        /**
+         * PrivateTermIn
+         * @description A word from an employer that must not be written, and what to write instead. The limits
+         *     are checked on save, with a message that names the row.
+         */
+        PrivateTermIn: {
+            /**
+             * Quote
+             * @default
+             */
+            quote?: string;
+            /** Safe Phrase */
+            safe_phrase: string;
+            /** Term */
+            term: string;
+        };
         /** ProfileDraftIn */
         ProfileDraftIn: {
             /**
@@ -8066,6 +8102,8 @@ export interface components {
          * @description The sender profile. ``reviewed_at`` is accepted and ignored: only the server sets it.
          */
         SenderProfileIn: {
+            /** Avoid Companies */
+            avoid_companies?: components["schemas"]["AvoidCompanyIn"][] | null;
             /** Case Studies */
             case_studies?: string[] | null;
             /** Company Name */
@@ -8098,6 +8136,8 @@ export interface components {
             postal_address?: string | null;
             /** Privacy Url */
             privacy_url?: string | null;
+            /** Private Terms */
+            private_terms?: components["schemas"]["PrivateTermIn"][] | null;
             /** Registration Details */
             registration_details?: string | null;
             /** Reviewed At */
@@ -8142,6 +8182,7 @@ export interface components {
             /** Items */
             items: components["schemas"]["SetupItemOut"][];
             next: components["schemas"]["SetupItemOut"] | null;
+            track?: components["schemas"]["Track"] | null;
         };
         /** SignInAnswerIn */
         SignInAnswerIn: {
@@ -8377,6 +8418,7 @@ export interface components {
             sources: components["schemas"]["FoundSourceOut"][];
             /** Sources Signature */
             sources_signature: string;
+            track: components["schemas"]["Track"];
         };
         /** SuppressionIn */
         SuppressionIn: {
@@ -8484,6 +8526,13 @@ export interface components {
             /** Type */
             type: string;
         };
+        /**
+         * Track
+         * @description A job seeker's line of work, which decides role families, matching and who is written
+         *     to. Kept in the profile JSON (``domain.track``), not a column.
+         * @enum {string}
+         */
+        Track: "engineering" | "corporate";
         /** TriageOut */
         TriageOut: {
             /** Counts */

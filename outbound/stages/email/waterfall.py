@@ -121,8 +121,25 @@ class Target:
     # True for an address that must never be contacted (the do-not-contact list). Checked
     # before an address is verified, so no money is spent on it and it is never chosen.
     is_blocked: Callable[[str], bool] = lambda address: False
+    # Send an address held as an unproven catch-all to the resolver again: set when the person
+    # asked, where the first search did not use the resolver at all (corporate job seekers).
+    resolve_held: bool = False
     # The workspace's kind, for the words of what the person reads (a company page, not a lead's).
     kind: WorkspaceKind | None = None
+
+
+def _again(held: ContactEmail, contact: Contact, out: Outcome) -> Callable[..., Record]:
+    """Records what the resolver says about an address already held."""
+
+    def record(status: EmailStatus, ref: str | None = None, by: str | None = None) -> Record:
+        made = Record(
+            held.email or "", held.provenance, status, held.found_by, by or held.verified_by,
+            ref, existing_id=held.id, contact_id=contact.id,
+        )  # fmt: skip
+        out.records.append(made)
+        return made
+
+    return record
 
 
 class Waterfall:
@@ -135,6 +152,10 @@ class Waterfall:
         self._finders = tuple(finders)
         self._verifier = verifier
         self._resolver = resolver
+
+    def without_resolver(self) -> Waterfall:
+        """The same finders and verifier; a catch-all address stays unproven."""
+        return Waterfall(self._finders, self._verifier)
 
     def run(self, contact: Contact, emails: Sequence[ContactEmail], target: Target) -> Outcome:
         outcome = Outcome()
@@ -322,6 +343,8 @@ class Waterfall:
                     )
                 )  # fmt: skip
                 return False
+            if target.resolve_held and self._resolver is not None:
+                return self._resolve(held.email, _again(held, contact, out), out)
             out.catch_all_unverified = True
             return False
         if held.status is EmailStatus.UNVERIFIED:  # given by the operator, never checked

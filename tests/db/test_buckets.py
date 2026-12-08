@@ -111,3 +111,32 @@ def bucket_of_company(c: object, has_linkedin: bool = False) -> Bucket:
         waiting_for_credit=c.credit_wait_step is not None,  # type: ignore[attr-defined]
         has_linkedin=has_linkedin,
     )
+
+
+def test_an_unproven_address_with_a_message_is_ready_for_a_corporate_job_seeker(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    held = [*FORWARD[:-1], S.HELD]
+    with factory(ws) as uow:
+        written, bare = lead(uow, "written.com"), lead(uow, "nomessage.com")
+        for company_id in (written, bare):
+            move(uow, company_id, *held, hold_reason=HoldReason.CATCH_ALL_UNVERIFIED)
+        write_linkedin(uow, written, LinkedInState.DRAFTED)
+        uow.commit()
+
+    def ready() -> set[str]:
+        with factory(ws) as uow:
+            found = {c.id for c in uow.companies.search(bucket=Bucket.READY)[0]}
+            by_rule = uow.companies.buckets()
+            assert found == {cid for cid, b in by_rule.items() if b is Bucket.READY}
+            decision = {c.id for c in uow.companies.search(bucket=Bucket.DECISION)[0]}
+            assert decision == {written, bare} - found
+            listed = uow.linkedin.page(LinkedInState.DRAFTED, limit=10, offset=0)[0]
+            assert [r.company_bucket for r in listed] == [by_rule[written]]
+            return found
+
+    assert ready() == set()  # a seller, or an engineer
+    with factory(ws) as uow:
+        uow.own_workspace.set_sender_profile({"track": "corporate"})
+        uow.commit()
+    assert ready() == {written}
