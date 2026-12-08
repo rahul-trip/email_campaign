@@ -119,4 +119,11 @@ export const PRIVACY_WORDS = {
   termsHint: "Names from inside an employer. The words beside each are used instead.",
   safeLabel: (term: string) => `Words to use instead of ${term}`,
   remove: (term: string) => `Remove ${term} from Keep private`,
+  addName: "Company name",
+  addSite: "Company website",
+  addRelation: "Is it a current or former employer",
+  addCompany: "Add company",
+  addTermLabel: "Word or name",
+  addPhrase: "Write this instead",
+  addTerm: "Add word",
 };

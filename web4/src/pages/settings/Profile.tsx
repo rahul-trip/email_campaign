@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { client, ok } from "../../api/client";
 import { useCurrent } from "../../app/session";
 import { lines, when } from "../../lib/format";
-import { avoidOf, termsOf } from "../../lib/track";
+import { avoidOf, termsOf, useTrack } from "../../lib/track";
 import { useSay } from "../../lib/words";
 import { Block, Button, ErrorState } from "../../ui/core";
 import { Field, Input, Select, Textarea } from "../../ui/form";
@@ -101,6 +101,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
   const set = (key: string) => (e: { target: { value: string } }) => keep({ ...edits, fields: { ...edits?.fields, [key]: e.target.value } });
   const privacy = privacyProblem(draft.privacy_url);
   const setList = (key: string, value: unknown) => keep({ ...edits, fields: { ...edits?.fields, [key]: value } });
+  const { corporate } = useTrack();
   const avoid = avoidOf(draft.avoid_companies);
   const terms = termsOf(draft.private_terms);
   // Kept on screen while the last term is removed and not yet saved.
@@ -218,11 +219,11 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
             </div>
           </Panel>
 
-          {seeker && (avoid.length > 0 || hasTerms) && (
+          {seeker && (corporate || avoid.length > 0 || hasTerms) && (
             <Panel title="Private" subtitle="Who not to write to, and what not to name.">
               <div className="space-y-4">
-                {avoid.length > 0 && <DontContact values={avoid} onChange={(v) => setList("avoid_companies", v)} />}
-                {hasTerms && <KeepPrivate values={terms} onChange={(v) => setList("private_terms", v)} />}
+                {(corporate || avoid.length > 0) && <DontContact values={avoid} onChange={(v) => setList("avoid_companies", v)} />}
+                {(corporate || hasTerms) && <KeepPrivate values={terms} onChange={(v) => setList("private_terms", v)} />}
               </div>
             </Panel>
           )}

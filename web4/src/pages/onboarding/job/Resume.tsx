@@ -69,7 +69,7 @@ function useChange() {
 
 export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: Seeker; set: (p: Partial<Seeker>) => void }) {
   const sources = useSources();
-  const { words } = useTrack();
+  const { words, corporate } = useTrack();
   const profile = useProfile();
   const setup = useSetup();
   const change = useChange();
@@ -227,8 +227,8 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
             {!need("name") && (
               <Field label="Your name">{(p) => <Input {...p} value={seeker.name} autoComplete="name" onChange={(e) => set({ name: e.target.value })} />}</Field>
             )}
-            {!!seeker.avoid?.length && <DontContact values={seeker.avoid} onChange={(avoid) => set({ avoid })} />}
-            {!!seeker.terms?.length && <KeepPrivate values={seeker.terms} onChange={(terms) => set({ terms })} />}
+            {(corporate || !!seeker.avoid?.length) && <DontContact values={seeker.avoid ?? []} onChange={(avoid) => set({ avoid })} />}
+            {(corporate || !!seeker.terms?.length) && <KeepPrivate values={seeker.terms ?? []} onChange={(terms) => set({ terms })} />}
             <p className="text-small text-muted">
               Source: {sources.data?.sources.filter((s) => s.counted).length ?? 0} source(s) read
               {sources.data?.sources.some((s) => s.kind === "resume") ? " including your résumé" : ""}.

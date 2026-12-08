@@ -1,12 +1,68 @@
 /**
  * A corporate job seeker's two lists: employers not to write to (tick boxes) and names internal to an
- * employer, each with the general words used in its place. Only edits; the page around it saves.
+ * employer, each with the general words used in its place. Rows can be added by hand, for what the
+ * proposals missed. Only edits; the page around it saves.
  */
 import { X } from "lucide-react";
-import { useId } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import type { AvoidCompany, PrivateTerm } from "../lib/track";
 import { PRIVACY_WORDS as W } from "../lib/words";
-import { Input } from "./form";
+import { Button } from "./core";
+import { Input, Select } from "./form";
+
+/** Enter in an add box adds the row, and never submits the page around it. */
+const onEnter = (add: () => void) => (e: KeyboardEvent) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  add();
+};
+
+function AddCompany({ values, onChange }: { values: AvoidCompany[]; onChange: (v: AvoidCompany[]) => void }) {
+  const [name, setName] = useState("");
+  const [domain, setDomain] = useState("");
+  const [relation, setRelation] = useState<AvoidCompany["relation"]>("current");
+  const ready = Boolean(name.trim() && domain.trim());
+  const add = () => {
+    if (!ready || values.some((c) => c.domain.toLowerCase() === domain.trim().toLowerCase())) return;
+    onChange([...values, { name: name.trim(), domain: domain.trim(), relation, avoid: true }]);
+    setName("");
+    setDomain("");
+  };
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2" onKeyDown={onEnter(add)}>
+      <Input className="min-w-0 flex-1 basis-40" aria-label={W.addName} placeholder={W.addName} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+      <Input className="min-w-0 flex-1 basis-40" aria-label={W.addSite} placeholder="example.com" value={domain} maxLength={200} onChange={(e) => setDomain(e.target.value)} />
+      <Select className="basis-44" aria-label={W.addRelation} value={relation} onChange={(e) => setRelation(e.target.value as AvoidCompany["relation"])}>
+        <option value="current">{W.relation.current}</option>
+        <option value="former">{W.relation.former}</option>
+      </Select>
+      <Button type="button" variant="secondary" disabled={!ready} onClick={add}>
+        {W.addCompany}
+      </Button>
+    </div>
+  );
+}
+
+function AddTerm({ values, onChange }: { values: PrivateTerm[]; onChange: (v: PrivateTerm[]) => void }) {
+  const [term, setTerm] = useState("");
+  const [phrase, setPhrase] = useState("");
+  const ready = Boolean(term.trim() && phrase.trim());
+  const add = () => {
+    if (!ready || values.some((t) => t.term.toLowerCase() === term.trim().toLowerCase())) return;
+    onChange([...values, { term: term.trim(), safe_phrase: phrase.trim(), quote: "" }]);
+    setTerm("");
+    setPhrase("");
+  };
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2" onKeyDown={onEnter(add)}>
+      <Input className="min-w-0 basis-32" aria-label={W.addTermLabel} placeholder={W.addTermLabel} value={term} maxLength={80} onChange={(e) => setTerm(e.target.value)} />
+      <Input className="min-w-0 flex-1 basis-48" aria-label={W.addPhrase} placeholder={W.addPhrase} value={phrase} maxLength={200} onChange={(e) => setPhrase(e.target.value)} />
+      <Button type="button" variant="secondary" disabled={!ready} onClick={add}>
+        {W.addTerm}
+      </Button>
+    </div>
+  );
+}
 
 export function DontContact({ values, onChange }: { values: AvoidCompany[]; onChange: (v: AvoidCompany[]) => void }) {
   const id = useId();
@@ -25,6 +81,7 @@ export function DontContact({ values, onChange }: { values: AvoidCompany[]; onCh
           </li>
         ))}
       </ul>
+      <AddCompany values={values} onChange={onChange} />
     </fieldset>
   );
 }
@@ -45,6 +102,7 @@ export function KeepPrivate({ values, onChange }: { values: PrivateTerm[]; onCha
           </li>
         ))}
       </ul>
+      <AddTerm values={values} onChange={onChange} />
     </fieldset>
   );
 }
