@@ -1,10 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, ExternalLink, Flame } from "lucide-react";
 import type { ReactNode } from "react";
 import { client, ok, type Schemas } from "../../api/client";
 import { ago, shortDay } from "../../lib/format";
 import { isSafeToSend } from "../../lib/status";
+import { useTrack } from "../../lib/track";
 import { A } from "../../mode/dictionary";
 import { useMode } from "../../mode/ModeContext";
 import { StatusBadge } from "../../ui/badges";
@@ -16,8 +17,14 @@ import { PersonDraft } from "./Draft";
 type Lead = Schemas["LeadOut"];
 
 /** Why this person is on LinkedIn: what the record really holds about an email address for them. */
-function EmailReason({ lead, row }: { lead: Lead; row: Row }) {
+function EmailReason({ lead, row, readOnly }: { lead: Lead; row: Row; readOnly: boolean }) {
   const { words } = useMode();
+  const { corporate } = useTrack();
+  const queryClient = useQueryClient();
+  const again = useMutation({
+    mutationFn: () => ok(client.POST("/api/contacts/{contact_id}/retry-email", { params: { path: { contact_id: row.item.contact_id } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["lead", row.item.company_id] }),
+  });
   const emails = lead.contacts.find((c) => c.id === row.item.contact_id)?.emails ?? [];
   const first = row.person?.trim().split(/\s+/)[0] ?? `this ${words.contact.toLowerCase()}`;
   const [badge, text] = emails.some((e) => e.email && isSafeToSend(e.status, e.verification_skipped))
@@ -31,6 +38,15 @@ function EmailReason({ lead, row }: { lead: Lead; row: Row }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {badge}
       <p className="text-small text-ink-2">{text}</p>
+      {corporate && !readOnly && emails.some((e) => e.status === "catch_all_unverified") && !emails.some((e) => e.email && isSafeToSend(e.status, e.verification_skipped)) &&
+        (again.isSuccess ? (
+          <p role="status" className="text-small text-ink-2">Looking for the address again.</p>
+        ) : (
+          <Button size="sm" variant="tertiary" busy={again.isPending} onClick={() => again.mutate()}>
+            Find address again
+          </Button>
+        ))}
+      {again.isError && <p role="alert" className="text-small text-error">That did not start. Try again.</p>}
     </div>
   );
 }
@@ -238,7 +254,7 @@ export function Reader({ row, people, readOnly, onChanged, onRestored, at, of, o
         ) : (
           <>
             <Placement lead={lead.data} row={row} />
-            <EmailReason lead={lead.data} row={row} />
+            <EmailReason lead={lead.data} row={row} readOnly={readOnly} />
             <EmailNote lead={lead.data} />
           </>
         )}

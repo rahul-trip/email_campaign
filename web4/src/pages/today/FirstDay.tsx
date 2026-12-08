@@ -6,6 +6,7 @@
  * promised (the server gives none) and nothing is emailed when drafts are ready: the bell says so.
  */
 import { Link } from "@tanstack/react-router";
+import { useTrack } from "../../lib/track";
 import { Bell, Check, CircleDashed, CodeXml, FileUp, Loader2, Plus, UserPlus, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
@@ -246,21 +247,22 @@ function WhileYouWait() {
   const admin = useAdmin();
   const job = mode === "job";
   const sources = useSources();
-  const hasGithub = job && (sources.data?.sources ?? []).some((s) => s.kind === "github");
+  const task = useTrack().words.profileTask;
+  const hasSource = job && (sources.data?.sources ?? []).some((s) => s.kind === task.source);
   const tasks: ReactNode[] = job
     ? [
-        !hasGithub && (
+        !hasSource && (
           <Task
             key="github"
             icon={CodeXml}
-            title="Add your GitHub"
+            title={task.title}
             action={
               <Link to="/settings" search={{ tab: "sender" }} className={buttonClass("secondary")}>
-                Add GitHub
+                {task.action}
               </Link>
             }
           >
-            Notes can point to your public work.
+            {task.body}
           </Task>
         ),
         <Task

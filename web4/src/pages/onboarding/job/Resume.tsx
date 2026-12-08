@@ -17,9 +17,11 @@ import { isDone, itemsOf, useProfile, useSaveProfile } from "../api";
 import { SaveError, StepFooter, StepTitle } from "../Frame";
 import { RowList } from "../Parts";
 import { MoreSources } from "../../settings/profile/Sources";
-import { fillFrom, type Seeker } from "./form";
+import { fillFrom, listsOf, type Seeker } from "./form";
+import { DontContact, KeepPrivate } from "../../../ui/PrivacyLists";
 import { useDraft } from "../store";
 import { useCurrent } from "../../../app/session";
+import { useTrack } from "../../../lib/track";
 import { parseAnswer, promptFor, type Profile } from "../../settings/profile/changes";
 
 type Kind = Schemas["CandidateSourceKind"];
@@ -67,6 +69,7 @@ function useChange() {
 
 export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: Seeker; set: (p: Partial<Seeker>) => void }) {
   const sources = useSources();
+  const { words } = useTrack();
   const profile = useProfile();
   const setup = useSetup();
   const change = useChange();
@@ -90,6 +93,7 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
   }, [profile.data]);
 
   // Once there is enough to read, ask for the draft (the server keeps one; a new one is made when none is).
+  const queryClient = useQueryClient();
   const draft = useMutation({
     mutationFn: async () => {
       const kept = await ok(client.GET("/api/setup/profile-draft")).catch(() => null);
@@ -99,7 +103,10 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
       if (!made.drafted) throw new DraftFailed(made.reason ?? null);
       return made.fields as Record<string, unknown>;
     },
-    onSuccess: (fields) => set(fillFrom(seeker, fields)),
+    onSuccess: (fields) => {
+      set(fillFrom(seeker, fields));
+      void queryClient.invalidateQueries({ queryKey: ["setup-suggestions"] }); // the track comes with the draft
+    },
   });
   const asked = useRef(false);
   const signature = sources.data?.sources.map((s) => `${s.id}:${s.read_at}`).join();
@@ -138,6 +145,7 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
       ...(seeker.title.trim() && { signature_title: seeker.title.trim() }),
       ...(seeker.years.trim() && Number.isFinite(n) && { years: n }),
       ...(seeker.skills.length && { technologies: seeker.skills }),
+      ...listsOf(seeker),
     };
     if (Object.keys(typed).length) save.mutate(typed);
     go(2);
@@ -202,8 +210,8 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
               <Field label="Years">{(p) => <Input {...p} inputMode="numeric" value={seeker.years} onChange={(e) => set({ years: e.target.value.replace(/\D/g, "").slice(0, 2) })} />}</Field>
             </div>
             <div>
-              <div className={label}>Stack</div>
-              <ChipEditor label="Stack" values={seeker.skills} onChange={(v) => set({ skills: v })} placeholder="Add a skill" />
+              <div className={label}>{words.skills}</div>
+              <ChipEditor label={words.skills} values={seeker.skills} onChange={(v) => set({ skills: v })} placeholder="Add a skill" />
             </div>
             <div>
               <div className={label}>Achievements</div>
@@ -213,12 +221,14 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
               <div className="space-y-2" role="group" aria-label="Needs check">
                 {need("name") && <Row label="Your name" why="Not found. It ends every note.">{(p) => <Input {...p} value={seeker.name} autoComplete="name" onChange={(e) => set({ name: e.target.value })} />}</Row>}
                 {need("location") && <Row label="Location" why="Not found. Where do you live?">{(p) => <Input {...p} value={seeker.location} placeholder="e.g. Lisbon, Portugal" onChange={(e) => set({ location: e.target.value })} />}</Row>}
-                {need("overlap") && <Row label="Timezone" why="Not found.">{(p) => <Input {...p} value={seeker.overlap} placeholder="e.g. UTC+0 / Europe/Lisbon" onChange={(e) => set({ overlap: e.target.value })} />}</Row>}
+                {need("overlap") && <Row label={words.overlapRow} why="Not found.">{(p) => <Input {...p} value={seeker.overlap} placeholder={words.overlapExample} onChange={(e) => set({ overlap: e.target.value })} />}</Row>}
               </div>
             )}
             {!need("name") && (
               <Field label="Your name">{(p) => <Input {...p} value={seeker.name} autoComplete="name" onChange={(e) => set({ name: e.target.value })} />}</Field>
             )}
+            {!!seeker.avoid?.length && <DontContact values={seeker.avoid} onChange={(avoid) => set({ avoid })} />}
+            {!!seeker.terms?.length && <KeepPrivate values={seeker.terms} onChange={(terms) => set({ terms })} />}
             <p className="text-small text-muted">
               Source: {sources.data?.sources.filter((s) => s.counted).length ?? 0} source(s) read
               {sources.data?.sources.some((s) => s.kind === "resume") ? " including your résumé" : ""}.

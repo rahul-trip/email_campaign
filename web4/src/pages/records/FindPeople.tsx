@@ -4,6 +4,7 @@
  * fails is reported on its own line and the rest go on.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTrack } from "../../lib/track";
 import { useEffect, useId, useRef, useState } from "react";
 import { client, ok, type Schemas } from "../../api/client";
 import { useMode } from "../../mode/ModeContext";
@@ -15,11 +16,11 @@ type Reach = NonNullable<Schemas["FindPeopleIn"]["reach"]>;
 export const MAX_FIND = 20; // the most the server searches at once
 const MAX_ROLES = 4;
 const SELLER_ROLES = ["Founder", "CEO", "CTO", "Head of Engineering", "Head of Sales", "Recruiter", "Head of Talent"];
-const SEEKER_ROLES = ["Founder", "CEO", "CTO", "Head of Engineering", "Engineering Manager", "Recruiter", "Head of Talent"];
 
 export function FindPeopleDialog({ targets, onClose }: { targets: { id: string; name: string }[]; onClose: () => void }) {
   const { mode, words } = useMode();
   const job = mode === "job";
+  const trackWords = useTrack().words;
   const queryClient = useQueryClient();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -35,7 +36,7 @@ export function FindPeopleDialog({ targets, onClose }: { targets: { id: string; 
       for (const key of ["lead", "companies", "linkedin", "status", "runs"]) void queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
-  const presets = job ? SEEKER_ROLES : SELLER_ROLES;
+  const presets = job ? trackWords.findRoles : SELLER_ROLES;
   const toggle = (r: string) => setRoles((all) => (all.includes(r) ? all.filter((x) => x !== r) : all.length < MAX_ROLES ? [...all, r] : all));
   const addCustom = () => {
     const r = custom.trim();
