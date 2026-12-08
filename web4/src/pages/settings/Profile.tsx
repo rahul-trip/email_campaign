@@ -1,7 +1,7 @@
 /** Settings → Sender profile: who the writer is, in every message. Saving confirms it. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { client, ok } from "../../api/client";
 import { useCurrent } from "../../app/session";
 import { lines, when } from "../../lib/format";
@@ -15,6 +15,16 @@ import { Details, Panel, Problem, ReadOnly, useAdmin, useViewing } from "./parts
 import { JobProfile } from "./profile/JobProfile";
 
 type Draft = { [key: string]: unknown };
+type Edits = { fields?: Draft; lists?: { [key: string]: string }; examples?: string[] };
+
+function readEdits(key: string): Edits | null {
+  try {
+    const found: unknown = JSON.parse(window.localStorage.getItem(key) ?? "null");
+    return found && typeof found === "object" ? (found as Edits) : null;
+  } catch {
+    return null;
+  }
+}
 
 const SELLER_LISTS = [
   ["value_propositions", "What you offer", "One per line."],
@@ -63,19 +73,30 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["sender"], queryFn: () => ok(client.GET("/api/settings/sender-profile")) });
   const lists = seeker ? SEEKER_LISTS : SELLER_LISTS;
-  const [draft, setDraft] = useState<Draft>({});
-  const [typed, setTyped] = useState<{ [key: string]: string }>({});
-  const [examples, setExamples] = useState<string[]>(["", "", "", ""]);
-  useEffect(() => {
-    const loaded = query.data as Draft | undefined;
-    if (!loaded) return;
-    setDraft(loaded);
-    const sent = (loaded.style_examples as string[] | undefined) ?? [];
-    setExamples([0, 1, 2, 3].map((i) => sent[i] ?? ""));
-    setTyped(Object.fromEntries([...SELLER_LISTS, ...SEEKER_LISTS].map(([key]) => [key, ((loaded[key] as string[] | undefined) ?? []).join("\n")])));
-  }, [query.data]);
+  // What the person typed and has not saved, kept in this browser (only the parts they changed).
+  const storeKey = `web4.profile.draft.${useCurrent().workspace.id}`;
+  const [edits, setEdits] = useState<Edits | null>(() => readEdits(storeKey));
+  const keep = (next: Edits | null) => {
+    setEdits(next);
+    try {
+      if (next) window.localStorage.setItem(storeKey, JSON.stringify(next));
+      else window.localStorage.removeItem(storeKey);
+    } catch {
+      // private windows may refuse storage: the form still works, it is just not kept
+    }
+  };
+  const loaded = (query.data ?? {}) as Draft;
+  const draft: Draft = { ...loaded, ...edits?.fields };
+  const typed: { [key: string]: string } = {
+    ...Object.fromEntries([...SELLER_LISTS, ...SEEKER_LISTS].map(([k]) => [k, ((loaded[k] as string[] | undefined) ?? []).join("\n")])),
+    ...edits?.lists,
+  };
+  const sent = (loaded.style_examples as string[] | undefined) ?? [];
+  const examples = edits?.examples ?? [0, 1, 2, 3].map((i) => sent[i] ?? "");
+  const setTyped = (k: string, value: string) => keep({ ...edits, lists: { ...edits?.lists, [k]: value } });
+  const setExamples = (next: string[]) => keep({ ...edits, examples: next });
   const text = (key: string) => String(draft[key] ?? "");
-  const set = (key: string) => (e: { target: { value: string } }) => setDraft((old) => ({ ...old, [key]: e.target.value }));
+  const set = (key: string) => (e: { target: { value: string } }) => keep({ ...edits, fields: { ...edits?.fields, [key]: e.target.value } });
   const privacy = privacyProblem(draft.privacy_url);
   // A job seeker ticks that it is all true before a save confirms it.
   const [sure, setSure] = useState(false);
@@ -97,8 +118,11 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
       };
       return ok(client.PUT("/api/settings/sender-profile", { body: body as never }));
     },
-    onSuccess: () => {
-      for (const key of ["sender", "status", "setup"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    onSuccess: async () => {
+      // the saved profile is read again first, so the old values never flash back
+      await queryClient.invalidateQueries({ queryKey: ["sender"] });
+      keep(null);
+      for (const key of ["status", "setup"]) void queryClient.invalidateQueries({ queryKey: [key] });
       setSure(false);
       toast({ message: "Saved and confirmed." });
     },
@@ -119,6 +143,14 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
       ) : (
         <Notice tone="warn" title="Not confirmed yet">
           {say("Emails", "Notes")} are not written until the profile is read and saved. Every statement here ends up in {say("emails", "notes")} under your name, so keep only what is true and can be shown.
+        </Notice>
+      )}
+      {can && edits && (
+        <Notice tone="warn" title="Not saved yet">
+          What you typed is kept in this browser until you save it.{" "}
+          <Button size="sm" variant="tertiary" onClick={() => keep(null)}>
+            Discard changes
+          </Button>
         </Notice>
       )}
       <form
@@ -170,7 +202,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
               )}
               {lists.map(([key, label, hint]) => (
                 <Field key={key} label={label} hint={hint}>
-                  {(p) => <Textarea {...p} rows={4} value={typed[key] ?? ""} onChange={(e) => setTyped({ ...typed, [key]: e.target.value })} />}
+                  {(p) => <Textarea {...p} rows={4} value={typed[key] ?? ""} onChange={(e) => setTyped(key, e.target.value)} />}
                 </Field>
               ))}
               <Field label={seeker ? "About you" : "About you and the company"} hint="Background, voice and what sets you apart. The writer reads all of it." className="sm:col-span-2">

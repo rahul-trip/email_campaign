@@ -31,7 +31,7 @@ import { inSentence } from "./finding/common";
 export function Today() {
   const { words, mode } = useMode();
   const job = mode === "job";
-  const { status, review, needsYou } = useCounts();
+  const { status, review, needsYou, ready } = useCounts();
   const top = useQuery({
     queryKey: ["review", "top3"],
     queryFn: () =>
@@ -50,7 +50,7 @@ export function Today() {
 
   const subtitle = firstDay
     ? firstDaySubtitle(runs.data?.find(isLive), job)
-    : status.data
+    : ready
     ? `${count(review, words.message.toLowerCase(), words.messages.toLowerCase())} ready ${job ? "to approve" : "for approval"} · ${count(needsYou, words.record.toLowerCase(), words.records.toLowerCase())} ${needsYou === 1 ? "needs" : "need"} you`
     : undefined;
 
@@ -147,14 +147,13 @@ function Pipeline() {
 
 /** How many were looked at, and where they went: each number opens that part of the list. */
 function Buckets({ buckets }: { buckets?: Record<string, number> }) {
-  const { words } = useMode();
   if (!buckets) return null;
   const total = Object.values(buckets).reduce((n, v) => n + v, 0);
   if (!total) return null;
   const links: [string, string, number][] = [
     ["Reached you", "done", buckets.done ?? 0],
     ["Being worked on", "working", buckets.working ?? 0],
-    [`Failed ${words.records.toLowerCase()}`, "held", buckets.decision ?? 0],
+    ["Needs a decision", "held", buckets.decision ?? 0],
     ["Screened out", "stopped", buckets.screened_out ?? 0],
   ];
   return (

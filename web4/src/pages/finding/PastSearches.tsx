@@ -1,3 +1,4 @@
+import { count } from "../../mode/dictionary";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { RotateCw, Square } from "lucide-react";
@@ -76,7 +77,7 @@ export function PastSearches({ runs, busy }: { runs: Run[]; busy: boolean }) {
             } else {
               // How long it took, once it has finished (c-engine: counts and duration on each row).
               const took = run.started_at && run.finished_at ? `took ${span(new Date(run.finished_at).getTime() - new Date(run.started_at).getTime())}` : null;
-              const facts = [f ? `${f.found} found, ${f.fit} fit` : null, drafts ? `${drafts} ${words.messages.toLowerCase()}` : null, run.credits_milli ? credits(run.credits_milli) : null, took].filter(Boolean);
+              const facts = [f ? `${f.found} found, ${f.fit} fit` : null, drafts ? count(drafts, words.message.toLowerCase(), words.messages.toLowerCase()) : null, run.credits_milli ? credits(run.credits_milli) : null, took].filter(Boolean);
               line = [clockOrDay(start, true), facts.join(", ")].filter(Boolean).join(" · ");
             }
             return (

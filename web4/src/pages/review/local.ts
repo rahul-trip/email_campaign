@@ -65,11 +65,24 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  */
 export const shortName = (title: string) => title.split(/\s*(?::|\s[—–-]\s|\()\s*/)[0]!.trim();
 
-/** Whether the note names this profile item: its full title or short name, any case, as whole words. */
+/** First words of a title that name nothing on their own. */
+const PLAIN_WORDS = new Set("added automated built building contributed created data designed developed first improved internal launched maintained migrated open personal project real reduced safe scaled shipped simple source system team their this with wrote your".split(" "));
+
+/**
+ * The names a note may use for an item: its title, its short name, and the product word that leads a
+ * longer name ("Pebblo" for "Pebblo Safe Loader" or "PebbloSafeLoader").
+ */
+export function namesFor(title: string): string[] {
+  const short = shortName(title);
+  const first = short.split(/\s+/)[0]!;
+  const hump = first.match(/^\p{Lu}\p{Ll}{3,}(?=\p{Lu})/u)?.[0];
+  const lead = [first, hump].filter((w): w is string => !!w && w.length >= 4 && /^\p{Lu}/u.test(w) && !PLAIN_WORDS.has(w.toLowerCase()));
+  return [...new Set([title.trim(), short, ...lead])].filter((n) => n.length >= 3);
+}
+
+/** Whether the note names this profile item by any of its names, any case, as whole words. */
 export function namedIn(text: string, title: string): boolean {
-  return [title.trim(), shortName(title)]
-    .filter((n) => n.length >= 3)
-    .some((n) => new RegExp(`(^|[^\\p{L}\\p{N}])${esc(n)}($|[^\\p{L}\\p{N}])`, "iu").test(text));
+  return namesFor(title).some((n) => new RegExp(`(^|[^\\p{L}\\p{N}])${esc(n)}($|[^\\p{L}\\p{N}])`, "iu").test(text));
 }
 
 /** The note split so cited terms (from the profile) and unsupported claims can be marked. */

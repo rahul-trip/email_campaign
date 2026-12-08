@@ -79,13 +79,15 @@ export function NeedsYouPage() {
   const asked = String(search.tab);
   const first = (Object.keys(counts) as Tab[]).find((t) => counts[t] > 0) ?? "held";
   const tab: Tab = asked in counts ? (asked as Tab) : (OLD_TAB[asked] ?? first);
+  // No number until every list has arrived: a 0 would read as "none".
+  const named = (label: string, n: number) => (loading || failedRead ? label : `${label} · ${n}`);
   // Held and Failed are always there; the other two only while they hold something.
   const tabs = (
     [
-      { value: "held", label: `Held · ${counts.held}` },
-      { value: "failed", label: `Failed · ${counts.failed}` },
-      { value: "credits", label: `Credits · ${counts.credits}` },
-      { value: "website", label: `Websites · ${counts.website}` },
+      { value: "held", label: named("Held", counts.held) },
+      { value: "failed", label: named("Failed", counts.failed) },
+      { value: "credits", label: named("Credits", counts.credits) },
+      { value: "website", label: named("Websites", counts.website) },
     ] as const
   ).filter((t) => t.value === "held" || t.value === "failed" || counts[t.value] > 0 || tab === t.value);
 
