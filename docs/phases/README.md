@@ -53,7 +53,7 @@ The order follows the plan: **schema, then relationships, then backend engine, t
 | 6 | SaaS alpha track 6a–6g: code complete and merged to `main` (2026-10-27); open gates are live-key/live-mailbox checks and a production deploy rehearsal | |
 | 6j | Code complete (2026-12-03). Run twice with one real profile and live vendors, without a mailbox; the gate waits on ten live notes and a real draft | |
 | 6k | **Planned, not started** (2026-12-04): design and research written; where the filling runs is still to be confirmed | |
-| 6l | **In progress** (2026-12-08): local branches only; gate not run | |
+| 6l | **Built on a branch** (2026-12-08): not merged or deployed; gate not run | |
 | 6a | **Code complete**, merged to `main` (2026-10-23); the Postgres suite passes as `outbound_app`; the gate waits on the database roles in Supabase, a rehearsal on a production copy and a deploy | |
 | 6b | **Code complete**, merged to `main` (2026-10-23); every route is tested against every role, and the invite, reset and superadmin flows pass in the browser. The gate waits on a transactional email provider and a deploy | |
 | 6c | **Code complete**, merged to `main` (2026-10-24); the suite passes on SQLite and on Postgres as `outbound_app`. The gate waits on live checks with real Microsoft 365, Google and IMAP mailboxes | |

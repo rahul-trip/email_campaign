@@ -98,6 +98,8 @@ Services are the operator's use cases: add targets, review an email, edit a lead
 
 **Beat, cancel, credits.** `Discoverer` takes three optional callables, wired by `pipeline.py::discover_companies` for a stored run: `beat(phase)` (`RunRepository.set_phase` in its own short transaction, which also touches `heartbeat_at`, so `Worker.recover_stale` does not fail a long discovery), `should_stop` (the run is `cancelled`, the same check as `Runner._cancelled`) and `has_credits` (`metering.quota.quota_in(...).has_credits()`). `_paused` asks them between sources and batches: on cancel `Discovery.stopped` is `cancelled` and `execute_run` closes the run `cancelled` with the discovery counts without starting `run_pipeline` (which would mark it running again); with no credits, or when the metered model raises `BudgetExceeded` (a spend or vendor limit; `_judge` lets it through), it is `credits` and the rest of the group is left unsaved for a later run.
 
+**Corporate job seekers (6l).** The run takes the profile's track: sources and searches by track, and ticked `avoid_companies` dropped before screening (`discovery.py::Avoided`). Private terms are scrubbed from the brief first ([domain](domain.md)).
+
 `candidates.py::CandidateService` lists a run's candidates and promotes one: it goes through intake as a **manual** lead chosen by the operator, and the verdict becomes `accepted`.
 
 ## Review

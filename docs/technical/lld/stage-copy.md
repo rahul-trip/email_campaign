@@ -106,6 +106,8 @@ At most one live message per company, contact and step is enforced by `ux_messag
 
 The same loop with the prompts in `outbound/prompts/seeker.py`: 50 to 125 words, one link, and a last paragraph that says which role is wanted. Code also checks the note: `domain/sender_claims.py::claim_issues` (nothing about where the person lives, their languages or permits unless the profile says so), `job_roles.py::role_issues` (no open role outside the list) and `copy_lint.py` (`role_wanted`). After the note passes, the page node writes the proof-of-work page with `outbound/prompts/proof.py`; a part that fails its check is dropped, and without a real observation and one piece of work there is no page and no link ([ADR 0048](../adr/0048-public-proof-of-work-page.md)).
 
+**Corporate track (6l).** The note, critic, revision, LinkedIn and page prompts come from `outbound/prompts/tracks.py`. `stages/copy/graph.py::_without_private` scrubs the input and the output is scrubbed again, as in `stages/linkedin.py::write_linkedin_many` ([domain](domain.md)). Publishing a page that says a private term is refused (`services/review.py::_refuse_private`).
+
 ## Invariants
 
 - No model is called until the profile is reviewed and the footer can be rendered.

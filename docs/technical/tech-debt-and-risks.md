@@ -370,8 +370,8 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 
 ### R-81 · P1 · Privacy: a job seeker's hidden search can leak to their employer — open
 
-- **Risk:** the domains in `providers/data/corporate_groups.json` are unverified and the list is short; a missed company of the employer's group could be written to. Private terms catch only listed words.
-- **Mitigation:** the person confirms the list; both lists are left out of the MCP profile tools and the profile file. Being built: terms scrubbed from inputs and checked in outputs.
+- **Risk:** the domains in `providers/data/corporate_groups.json` are partly unverified and the list is short; a missed company of the employer's group could be written to. Private terms catch only listed words.
+- **Mitigation:** the person confirms the list; both lists are left out of the MCP profile tools and the profile file; terms are scrubbed from model inputs and outputs and a page saying one is not published; ticked companies are dropped before screening. Built, not deployed. An email a person edits by hand is not checked.
 - **Next:** verify each domain before release.
 
 ### R-82 · P2 · Cost: resolving catch-all addresses is slow and paid — open

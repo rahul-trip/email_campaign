@@ -104,7 +104,7 @@ A seller's workspace gets `409` or `404` here.
 | `POST /api/companies/{company_id}/open-roles` | login + CSRF | `LEADS_WRITE` | Reads the job board again; `409` with a plain reason when it cannot |
 | `GET /api/companies/{company_id}/proof-page` | login | `REVIEW_READ` | The company's page: `content`, `state`, `live`, `address`, `views`, `can_restore`, `limits` |
 | `GET /api/companies/{company_id}/proof-page/choices` | login | `REVIEW_READ` | The person's confirmed achievements to add, cut to the limits |
-| `PUT /api/companies/{company_id}/proof-page` | login + CSRF | `REVIEW_WRITE` | Edits, adds, removes and reorders parts, or `{restore: true}`; a live page changes at once. `422 {code: invalid_page, field, detail}`, `409` for a stale `row_version`; `warnings[]` name statements the profile does not give |
+| `PUT /api/companies/{company_id}/proof-page` | login + CSRF | `REVIEW_WRITE` | Edits, adds, removes and reorders parts, or `{restore: true}`; a live page changes at once. `422 {code: invalid_page, field, detail}` (`field: private_term` when a live page would say a private term), `409` for a stale `row_version`; `warnings[]` name statements the profile does not give |
 | `GET /p/{workspace_slug}/{token}` | none | — | The public page as HTML, or the same `404` for everything else |
 
 `GET /api/companies` takes `matching_roles=true`; `CompanyOut.matching_roles` and `ReviewItemOut.best_role` are left out when there is nothing to say. It also takes `outcome=replied|interview|not_here|no|any|none` (`none`: contacted, nothing recorded); `outcome` on a company and `outcomes {contacted, waiting, replied, interview, not_here, no}` on `GET /api/reports/quality` are left out when there are none, and always for a seller.
@@ -191,7 +191,7 @@ Behind `require_platform`, never a workspace permission — see [identity and ac
 |---|---|---|---|---|---|
 | `GET /api/review` | login | query `limit` (1 to 100, default 100), `best` (best-fitting lead first instead of oldest first), `slim` (leave out each lead's research record) | 200 `list[ReviewItemOut]` (message, company, contact, `flagged`, `skips`) | 422 for a `limit` outside 1 to 100 | `ReviewService.queue` |
 | `GET /api/review/{message_id}` | login | — | 200 `ReviewDetailOut` (item, notes) | — | `ReviewService.show` |
-| `POST /api/review/{message_id}/approve` | login + CSRF | `ApproveIn {edited_body?, row_version?, acknowledge_skips}` | 200 `MessageOut` | 409 `version_conflict`; 409 `action_not_allowed` (skips not acknowledged, address suppressed, footer removed, already reviewed) | `ReviewService.approve` |
+| `POST /api/review/{message_id}/approve` | login + CSRF | `ApproveIn {edited_body?, row_version?, acknowledge_skips}` | 200 `MessageOut` | 409 `version_conflict`; 409 `action_not_allowed` (skips not acknowledged, address suppressed, footer removed, already reviewed); 422 `invalid_page`, field `private_term`, when the page to be published says a private term | `ReviewService.approve` |
 | `POST /api/review/{message_id}/reject` | login + CSRF | `RejectIn {reason}` | 200 `MessageOut` | 409 `action_not_allowed` (no reason, already reviewed) | `ReviewService.reject` |
 
 ## Leads, people and addresses

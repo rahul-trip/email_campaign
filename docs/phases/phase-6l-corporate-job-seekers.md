@@ -1,6 +1,6 @@
 # Phase 6l: corporate job seekers
 
-**Status:** in progress, local branches only (2026-12-08). Nothing here is finished, deployed or checked with live keys.
+**Status:** steps 1 to 5 built on a branch (2026-12-08), with the gaps under *Open*. Not merged to `main`, not deployed, not checked with live keys. Step 6 not run.
 
 **Goal:** a Job Search workspace also works for an Indian corporate employee, not only for engineers. First persona: a Total Rewards manager in Delhi NCR. HR and Total Rewards, HR operations, process excellence and training roles are searched together, with the smallest UI change. [ADR 0053](../technical/adr/0053-role-families-decide-a-job-seekers-voice.md), PLAN decision 86.
 
@@ -8,14 +8,12 @@
 
 ## Part A: steps
 
-Each step is merged separately.
-
 | Step | What |
 |---|---|
 | 1 | Engineer prompt golden; stored `track` and `family`; corporate role families, matching, ranking and a hirer matrix (`outbound/domain/track.py::assign_track`, `outbound/domain/role_families.py::HIRERS`) |
 | 2 | **Don't contact** (the employer's group, proposed and then confirmed by the person) and **Keep private** (employer terms, scrubbed from prompt inputs and checked in outputs); LinkedIn first on catch-all domains |
-| 3 | web4: role, people and research-question lists by track; Delhi NCR and Indian metros; the two lists in setup and Settings; wording; optional **Find email again** |
-| 4 | Corporate prompts beside the engineer ones (`outbound/prompts/seeker_corporate.py`); the note's voice follows the family of the lead's best-matching open role, else the profile's |
+| 3 | web4: role, people and research-question lists by track; Delhi NCR and Indian metros; the two lists in setup and Settings; wording; optional **Find address again** |
+| 4 | Corporate prompts beside the engineer ones (`outbound/prompts/seeker_corporate.py`), chosen by track (`outbound/prompts/tracks.py::seeker_for`). Not built: the note's voice following the family of the lead's best-matching open role |
 | 5 | Discovery by track: searches and boards that suit corporate roles |
 | 6 | Live gate |
 
@@ -31,7 +29,17 @@ Roles come from web search and the job boards already permitted. TheirStack (its
 
 ### LinkedIn first (corporate track only)
 
-On a catch-all domain nothing is resolved by itself. A lead with a LinkedIn message belongs in **LinkedIn ready**, not Failed. **Find email again** is optional and on demand. Finders and the verifier still run, so other domains get emails as before. Assumption to confirm: this means catch-all domains, not every corporate lead.
+On a catch-all domain nothing is resolved by itself. A lead with a LinkedIn message belongs in **LinkedIn ready**, not Failed. **Find address again** is optional and on demand. Finders and the verifier still run, so other domains get emails as before. Assumption to confirm: this means catch-all domains, not every corporate lead.
+
+## Open
+
+- A note's voice does not follow the family of the lead's best-matching open role; the track alone picks the prompts.
+- No Workday or SmartRecruiters adapter (the `robots.txt` and terms checks above).
+- The employer-group domains (`outbound/providers/data/corporate_groups.json`) are partly unverified.
+- web4 does not show the server's quick answers for years, kind of company and what to avoid.
+- Production has not been checked for companies saved as `bank.in` before it became a suffix.
+- No Postgres test run.
+- The live gate.
 
 ## Gate
 
