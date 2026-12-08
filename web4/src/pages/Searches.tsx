@@ -1,3 +1,4 @@
+import { count } from "../mode/dictionary";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { client, ok, type Schemas } from "../api/client";
@@ -102,7 +103,7 @@ function WhileItRuns({ run }: { run: Schemas["RunOut"] }) {
       <span>
         AI credits so far: <span className="tnum font-semibold text-ink">{credits(run.credits_milli, false)}</span>
       </span>
-      <span className="flex-1">{review > 0 ? `${review} ${words.messages.toLowerCase()} waiting for you.` : "Nothing is waiting for you yet."}</span>
+      <span className="flex-1">{review > 0 ? `${count(review, words.message.toLowerCase(), words.messages.toLowerCase())} waiting for you.` : "Nothing is waiting for you yet."}</span>
       {review > 0 && (
         <Link to="/review" className={buttonClass("primary", "sm")}>
           Start reviewing

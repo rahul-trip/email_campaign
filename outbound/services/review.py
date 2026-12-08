@@ -52,7 +52,7 @@ from outbound.domain.proof_page import (
     ProofPageError,
     proof_address,
 )
-from outbound.domain.words import say
+from outbound.domain.words import say, seeker
 from outbound.metering.metered import call_scope
 from outbound.providers.ports import LlmClient
 from outbound.services.voice import kind_in, say_in
@@ -81,6 +81,7 @@ class QueueItem:
     skips: tuple[Skip, ...] = ()
     proof_page: ProofPage | None = None  # a job seeker's page for this company, if one exists
     proof_address: str | None = None  # where it is (or will be) public; None without https
+    seeker: bool = False  # a job seeker's note: its flag reasons are worded for them
 
     @property
     def flagged(self) -> bool:
@@ -170,6 +171,7 @@ class ReviewService:
             confirmed = _confirmed_by_hand(uow, list(contacts))
             pages = uow.proof_pages.for_companies(set(companies))
             slug = self._slug(uow) if pages else ""
+            job_seeker = seeker(kind_in(uow))
             try:
                 return [
                     QueueItem(
@@ -185,6 +187,7 @@ class ReviewService:
                         ),
                         pages.get(m.company_id),
                         self._address(slug, pages.get(m.company_id)),
+                        job_seeker,
                     )
                     for m in messages
                 ]
@@ -615,6 +618,7 @@ class ReviewService:
             skips,
             page,
             self._address(self._slug(uow), page) if page else None,
+            seeker(kind_in(uow)),
         )
 
 

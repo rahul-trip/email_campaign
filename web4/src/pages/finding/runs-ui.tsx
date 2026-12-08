@@ -128,9 +128,17 @@ export function RunningSearch({ run }: { run: Run }) {
   const queued = run.status === "queued";
   const looking = discovering(run.phase);
   const withDiscovery = totals.hasDiscovery || looking || (run.params as { mode?: unknown } | null)?.mode === "mixed" || run.phase === "researching";
-  const f = foundFit(run);
+  // Discovery's counts are stored only when the run ends: while the leads are researched, count what it kept.
+  const discovered = totals.hasDiscovery || (run.phase === "researching" && (run.params as { mode?: unknown } | null)?.mode !== "manual");
+  const kept = useQuery({
+    queryKey: ["run-candidates", run.id],
+    queryFn: () => ok(client.GET("/api/runs/{run_id}/candidates", { params: { path: { run_id: run.id } } })),
+    enabled: discovered && !totals.hasDiscovery,
+    refetchInterval: 3000,
+  });
+  const f = foundFit(run) ?? (discovered && kept.data ? { found: kept.data.length, fit: kept.data.filter((c) => c.verdict === "accepted").length } : null);
   const steps = (withDiscovery ? 1 : 0) + STAGES.length;
-  const finished = done + (totals.hasDiscovery ? 1 : 0);
+  const finished = done + (discovered ? 1 : 0);
   const pct = Math.round((finished / steps) * 100);
   const working = queued || looking ? -1 : STAGES.findIndex((s) => !(s in reported));
   const start = run.started_at ?? run.created_at;
@@ -155,7 +163,7 @@ export function RunningSearch({ run }: { run: Run }) {
         {withDiscovery && (
           <StepTile
             label={STAGE_LABEL.discovery!}
-            state={totals.hasDiscovery ? "done" : looking ? "working" : "waiting"}
+            state={discovered ? "done" : looking ? "working" : "waiting"}
             detail={f ? `${f.found} found, ${f.fit} fit` : looking ? (phaseLabel(run.phase!, kind) ?? "Looking") : undefined}
           />
         )}

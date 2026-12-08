@@ -28,6 +28,7 @@ from outbound.domain import activity as act
 from outbound.domain.enums import ActivityCategory, ProofPageState
 from outbound.domain.job_roles import best_role
 from outbound.domain.permissions import Permission as P
+from outbound.domain.vendor_words import plain_report
 from outbound.logging import get_logger
 from outbound.services.review import QueueItem
 
@@ -54,8 +55,11 @@ def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
     company = CompanyOut.model_validate(item.company)
     if slim:  # the lead's whole research record is most of an item's size
         company = company.model_copy(update={"research": None, "research_answers": None})
+    message = MessageOut.model_validate(item.message)
+    if item.seeker:
+        message.lint_report = plain_report(message.lint_report)
     return ReviewItemOut(
-        message=MessageOut.model_validate(item.message),
+        message=message,
         company=company,
         contact=contact,
         flagged=item.flagged,
@@ -143,7 +147,10 @@ def revise(
     """Rewrite the email as the operator asks. Nothing is saved until they approve it."""
     revision = svc.review.revise(message_id, body.instructions, current=body.current_body)
     record_activity(svc, act.DRAFT_REVISED, ActivityCategory.REVIEW)
-    return RevisionOut(body=revision.body, lint_report=revision.report.to_json())
+    report = revision.report.to_json()
+    if svc.seeker.job_seeker():
+        report = plain_report(report) or report
+    return RevisionOut(body=revision.body, lint_report=report)
 
 
 @router.post(

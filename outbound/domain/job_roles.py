@@ -186,6 +186,10 @@ class Wish:
 # engineer. Each with the family that makes it the person's own work.
 _OTHER_JOBS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:product|program|programme|project|delivery) (?:manager|owner|lead)\b"), ""),
+    (
+        re.compile(r"\b(?:success|account|community|marketing|sales) (?:manager|lead|executive)\b"),
+        "",
+    ),
     (re.compile(r"\banalyst\b"), "analytics"),
     (re.compile(r"\b(?:qa|quality assurance|tester|sdet)\b"), "qa"),
 )
@@ -204,6 +208,20 @@ def _another_job(title: str, wish: Wish) -> bool:
     )
 
 
+# Pages that list or sell jobs, read as if each headline were a role.
+_NOT_A_ROLE = re.compile(
+    r"\bjobs (?:in|near)\b|\bjobs$|\bvacancies\b|\bsalar(?:y|ies)\b|\binterview questions\b"
+    r"|\bjob description\b|\b(?:resume|cv) (?:builder|examples?|templates?|samples?)\b"
+    r"|^(?:build|create|write) (?:a|an|your)\b|^how to\b",
+    re.IGNORECASE,
+)
+
+
+def is_listing_title(title: str) -> bool:
+    """An aggregator's or advice page's headline, not a role anyone can apply to."""
+    return bool(_NOT_A_ROLE.search(" ".join(title.split())))
+
+
 @dataclass(frozen=True)
 class RoleMatch:
     strength: int  # 0 none, 1 a skill, 2 related, 3 same line of work
@@ -216,7 +234,11 @@ def role_match(title: str, wish: Wish, team: str = "") -> RoleMatch:
     Engineer" and "Forward Deployed Engineer" for a GenAI engineer), 2 a related family or one
     they have worked in, or a theme they want, 1 a skill of theirs in the title or team, 0
     unrelated, customer-side or not engineering. Seniority words never matter."""
-    if is_hiring_role(normalise_title(title)) or _another_job(title, wish):
+    if (
+        is_listing_title(title)
+        or is_hiring_role(normalise_title(title))
+        or _another_job(title, wish)
+    ):
         return RoleMatch(0)
     families = families_of(title)
     if is_commercial(title) and not {"ai_apps", "fde"} & set(families):
@@ -318,7 +340,7 @@ def build_roles(
         title = _clean(posting.title, 200)
         place = _clean(posting.place, 120)
         key = (title.casefold(), place.casefold())
-        if not title or key in seen:
+        if not title or key in seen or is_listing_title(title):
             continue
         seen.add(key)
         matched = role_match(title, wish, _clean(posting.team, 100))

@@ -71,5 +71,28 @@ export const lines = (text: string): string[] =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-/** A stored failure message as a person should read it: a stage's own words, without the program's class name that older rows carry. */
-export const plainError = (text: string | null | undefined): string => (text ?? "").replace(/^StageFailure:\s*/, "");
+/** The server's codes that can turn up inside a stored reason, in a person's words. */
+const CODES: { [code: string]: string } = {
+  catch_all_resolving: "address being checked",
+  catch_all_resolved: "proven after a catch-all check",
+  catch_all_pending: "address being checked",
+  catch_all_unverified: "address not proven",
+  reading_level: "hard to read",
+  sentence_length: "long sentences",
+  grounded: "a fact we could not confirm",
+  human: "does not sound natural",
+};
+const code = (c: string) => CODES[c] ?? c.replaceAll("_", " ");
+
+/**
+ * A stored reason or failure as a person should read it: no program class names, no codes (an
+ * unknown one becomes plain words) and no "(s)". Addresses and links are left as they are.
+ */
+export const plainError = (text: string | null | undefined): string =>
+  (text ?? "")
+    .replace(/^StageFailure:\s*/, "")
+    // the writer's list of failed checks: ", flagged: grounded, human"
+    .replace(/(flagged: )([a-z_]+(?:, [a-z_]+)*)/g, (_, head: string, list: string) => head + list.split(", ").map(code).join(", "))
+    .replace(/(\d+) ([a-z]+)\(s\)/gi, (_, n: string, word: string) => `${n} ${word}${n === "1" ? "" : "s"}`)
+    .replace(/\(s\)/g, "s")
+    .replace(/(?<![\w./@=?&#-])[a-z]+(?:_[a-z]+)+(?![\w@/=-]|\.\w)/g, code);

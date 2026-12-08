@@ -148,11 +148,11 @@ def test_a_careers_search_hit_for_another_company_is_not_read() -> None:
     assert "open_roles_board" not in out.research
 
 
-def test_a_careers_hit_that_is_theirs_is_read() -> None:
+def test_a_board_only_a_search_hit_names_is_not_read() -> None:
     board = Board(FEED)
     hits = [SearchHit(url="https://jobs.ashbyhq.com/acme-energy/5", title="Acme jobs")]
     go(FakeLlm(), board, search(hits=hits))
-    assert board.asked == [BoardRef("ashby", "acme-energy")]
+    assert board.asked == []  # a namesake's board looks the same
 
 
 def test_no_board_takes_the_titles_read_off_the_careers_text() -> None:

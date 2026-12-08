@@ -10,7 +10,7 @@ from typing import Any
 from outbound.db.errors import NotFound
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
-from outbound.domain.actors import OPERATOR
+from outbound.domain.actors import OPERATOR, SYSTEM
 from outbound.domain.directory import CONTRIBUTABLE
 from outbound.domain.entities import (
     Company,
@@ -58,6 +58,7 @@ from outbound.domain.state_machines import (
     resume_status_for,
     retry_status_for,
 )
+from outbound.domain.vendor_words import plain_call
 from outbound.logging import get_logger
 from outbound.metering.metered import call_scope
 from outbound.providers.errors import ProviderError
@@ -437,7 +438,7 @@ class LeadService:
     def timeline(self, company_id: str) -> list[TimelineEntry]:
         """Everything that happened to the lead, its people, addresses and messages."""
         with self._uow(self._workspace_id) as uow:
-            uow.companies.get(company_id)  # NotFound for another workspace's lead
+            company = uow.companies.get(company_id)  # NotFound for another workspace's lead
             entities: list[tuple[EntityType, str]] = [(EntityType.COMPANY, company_id)]
             for contact in uow.contacts.for_company(company_id):
                 entities.append((EntityType.CONTACT, contact.id))
@@ -445,7 +446,15 @@ class LeadService:
                     (EntityType.CONTACT_EMAIL, e.id) for e in uow.emails.for_contact(contact.id)
                 ]
             entities += [(EntityType.MESSAGE, m.id) for m in uow.messages.for_company(company_id)]
-            return [_entry(row) for row in uow.events.for_entities(entities)]
+            found = [_entry(row) for row in uow.events.for_entities(entities)]
+            seeker = kind_in(uow) is WorkspaceKind.JOB_SEEKER
+        if seeker and company.source is CompanySource.DISCOVERY:
+            # Searches once added leads in the operator's name; nobody did.
+            found = [
+                replace(e, actor=SYSTEM) if e.type == "created" and e.actor == OPERATOR else e
+                for e in found
+            ]
+        return found
 
     def journey(self, company_id: str) -> Journey:
         """How the lead arrived and what happened at each stage."""
@@ -479,7 +488,8 @@ class LeadService:
     def waterfall(self, company_id: str) -> list[WaterfallStep]:
         with self._uow(self._workspace_id) as uow:
             uow.companies.get(company_id)
-            return [_step(row) for row in uow.calls.for_company(company_id)]
+            plain = kind_in(uow) is WorkspaceKind.JOB_SEEKER
+            return [_step(row, plain) for row in uow.calls.for_company(company_id)]
 
     def update(
         self,
@@ -1609,7 +1619,11 @@ def _entry(row: Event) -> TimelineEntry:
     )
 
 
-def _step(row: ProviderCall) -> WaterfallStep:
+def _step(row: ProviderCall, plain: bool) -> WaterfallStep:
+    detail = row.detail or {}
+    asked, got = detail.get("asked", ""), detail.get("got", "")
+    if plain:
+        asked, got = plain_call(row.provider, row.operation, asked, got)
     return WaterfallStep(
         row.created_at,
         row.provider,
@@ -1618,6 +1632,6 @@ def _step(row: ProviderCall) -> WaterfallStep:
         row.credits_milli,
         row.latency_ms,
         row.contact_id,
-        (row.detail or {}).get("asked", ""),
-        (row.detail or {}).get("got", ""),
+        asked,
+        got,
     )

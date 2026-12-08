@@ -283,7 +283,7 @@ For each confirmed decision-maker who has a LinkedIn profile, the engine writes 
 
 ### 5.5 Leads (Accounts / Companies)
 
-Every account (Customer Search) or company (Job Search), 25 to a page, each with its website's icon. Search by name or domain; filter by status tab (*All*, *Ready for you*, *Working on it*, *Needs you*, *Approved & sent*, *Screened out*, *Archived*), hold reason, fit, country, source, outcome (in Job Search), or saved view. Sort by newest, best fit first, last changed, name, status, country, source or priority, and reverse the order with the arrow button. The filters are part of the page address, so a filtered view can be bookmarked or shared. Each row shows the company logo, name (with a flame when hot / best match), matched role in Job Search, website and country, the current contact name and email status, status badge (or error / *Use LinkedIn path*), fit score, your plan note, outcome (in Job Search), AI credits used, and **Archive** / **Restore**. Ticking rows lets you **Archive**/**Restore**, **Try again**, or **Find more people** (up to 20 selected records at once).
+Every account (Customer Search) or company (Job Search), 25 to a page, each with its website's icon. Search by name or domain; filter by status tab (*All*, *Working*, *Waiting for you*, *Needs a decision*, *Screened out*, *Done*, *Archived*), hold reason, fit, country, source, outcome (in Job Search), or saved view. Sort by newest, best fit first, last changed, name, status, country, source or priority, and reverse the order with the arrow button. The filters are part of the page address, so a filtered view can be bookmarked or shared. Each row shows the company logo, name (with a flame when hot / best match), matched role in Job Search, website and country, the current contact name and email status, status badge (or error / *Use LinkedIn path*), fit score, your plan note, outcome (in Job Search), AI credits used, and **Archive** / **Restore**. Ticking rows lets you **Archive**/**Restore**, **Try again**, or **Find more people** (up to 20 selected records at once).
 
 **An account or company's page** (click its name) shows:
 
@@ -484,6 +484,12 @@ sections of this manual still mention older screen names (`Emails ready`, `Faile
   your account menu.
 - **Plan & credits** (Settings) is open to members too, who may ask for more AI credits.
 - **Setup check** (Settings) lists what is still missing, with one button to fix each.
+- **One word, one set:** *Needs a decision* (a tab on Accounts/Companies, and a number on Today)
+  is what only you can unblock. *Screened out* is what dropped out. The status filter *Not
+  finished* is every one whose last step did not complete, including those still being retried or
+  ready to message on LinkedIn. *Held* on Needs you also lists addresses still being checked.
+- **Your profile** (Settings) keeps what you type in this browser until you save it. After a
+  reload it says *Not saved yet*, with **Discard changes**.
 
 ---
 

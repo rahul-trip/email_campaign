@@ -245,3 +245,10 @@ grep -n "^class \|^    def [a-z]\|^def [a-z]" outbound/services/*.py
 grep -rn "raise LeadError\|raise ReviewError\|raise SettingsError" outbound/services | wc -l
 uv run pytest tests/db -q -k "intake or review or leads or privacy or forget or seed"
 ```
+
+## What a job seeker reads on a company (2026-12-08)
+
+- Calls, timeline and journey are shaped on read (`outbound/domain/vendor_words.py::plain_call`): no model names, query syntax or codes. A search-found company is added by the engine. Stored rows keep the detail for staff. A seller's answers are unchanged.
+- A draft's flag reasons are shortened and addressed to the person (`vendor_words.py::plain_note`).
+- The Jobs list drops listing and advice headlines (`outbound/domain/job_roles.py::is_listing_title`, every workspace that reads roles) and shows a company's title and place once.
+

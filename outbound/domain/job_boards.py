@@ -1,16 +1,15 @@
 """Which public job board a company uses, found from a link and never guessed (no I/O).
 
 Five applicant-tracking systems publish a company's open roles as a public, key-free feed:
-Ashby, Greenhouse, Lever, Workable and Keka. A company's own site (or a careers search result)
+Ashby, Greenhouse, Lever, Workable and Keka. A company's own site
 links to its board at one of a few exact addresses. Only such a link names a board:
 
 - the host must be exactly one of ``BOARD_HOSTS`` (a look-alike such as ``jobs.lever.co.evil.com``
   or ``notjobs.lever.co`` is not one), the scheme https (or http), no user name and no odd port;
 - the board's name is the first part of the path (Greenhouse's embed form names it in ``for=``),
   decoded once, and must be 1 to 80 letters, digits, dots, dashes or underscores;
-- a link on the company's own pages always counts; a link in a search result counts only when
-  the board's name plausibly is this company's (``plausibly_theirs``), because a search for
-  "Acme careers" also returns another company's board;
+- only a link on the company's own pages counts (or the curated list's row for its domain): a
+  search result for "Acme careers" also returns a namesake's board;
 - the feed is then asked at a fixed address of ours (``api_url``), never at the link.
 """
 
@@ -168,26 +167,16 @@ def curated_board(domain: str, curated: Mapping[str, BoardRef] | None) -> BoardR
 
 
 def find_board(
-    company: str,
     domain: str,
     *,
     page_links: Iterable[str],
-    hit_urls: Iterable[str],
     curated: Mapping[str, BoardRef] | None = None,
 ) -> BoardRef | None:
-    """The company's board: the first link on its own pages that names one, else the first
-    careers search result whose board plausibly is theirs; None when neither does. Workable and
-    Keka count only from the company's own pages: both have empty or look-alike accounts under
-    well-known names, so a search hit never names one. Only when neither names one, the curated
-    list is asked by the company's registrable domain (``curated``: domain -> board)."""
+    """The company's board: the first link on its own pages that names one, else the curated
+    list's row for its registrable domain (``curated``: domain -> board). A search result never
+    names one: two companies share a name far more often than a website."""
     for url in page_links:
         if (ref := board_of(url)) is not None:
-            return ref
-    for url in hit_urls:
-        ref = board_of(url)
-        if ref is None or ref.vendor in ("workable", "keka"):
-            continue
-        if plausibly_theirs(ref.name, company, domain):
             return ref
     return curated_board(domain, curated)
 

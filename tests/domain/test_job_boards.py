@@ -113,35 +113,15 @@ def test_a_search_hit_counts_only_when_the_board_could_be_this_company(
 
 def test_a_link_on_the_companys_own_pages_always_counts() -> None:
     found = find_board(
-        "Acme Grid",
         "acmegrid.io",
         page_links=["https://acmegrid.io/about", "https://jobs.lever.co/some-agency"],
-        hit_urls=[],
     )
     assert found == BoardRef("lever", "some-agency")  # their own site says so
 
 
-def test_another_companys_board_in_search_hits_is_not_read() -> None:
-    hits = ["https://jobs.lever.co/rival-systems/123", "https://boards.greenhouse.io/unrelated"]
-    assert find_board("Acme Grid", "acmegrid.io", page_links=[], hit_urls=hits) is None
-
-
-def test_the_first_plausible_search_hit_is_used() -> None:
-    hits = [
-        "https://jobs.lever.co/rival-systems",
-        "https://jobs.ashbyhq.com/acmegrid",
-        "https://boards.greenhouse.io/acme-grid",
-    ]
-    assert find_board("Acme Grid", "acmegrid.io", page_links=[], hit_urls=hits) == BoardRef(
-        "ashby", "acmegrid"
-    )
-
-
 def test_nothing_is_guessed_from_the_name() -> None:
-    assert (
-        find_board("Acme Grid", "acmegrid.io", page_links=["https://acmegrid.io/jobs"], hit_urls=[])
-        is None
-    )
+    # A namesake's board looks the same, so only their pages (or the curated list) name one.
+    assert find_board("acmegrid.io", page_links=["https://acmegrid.io/jobs"]) is None
 
 
 @pytest.mark.parametrize(
@@ -217,28 +197,12 @@ def test_a_stored_workable_or_keka_board_is_checked_again_and_has_no_eu_form() -
     assert BoardRef.from_json({"vendor": "keka", "name": "a_b"}) is None
 
 
-def test_workable_and_keka_search_hits_never_name_a_board_even_when_the_name_fits() -> None:
-    hits = [
-        "https://apply.workable.com/acmegrid",
-        "https://acmegrid.keka.com/careers/",
-    ]
-    assert find_board("Acme Grid", "acmegrid.io", page_links=[], hit_urls=hits) is None
-    # an old vendor after them in the hits is still found
-    found = find_board(
-        "Acme Grid",
-        "acmegrid.io",
-        page_links=[],
-        hit_urls=[*hits, "https://jobs.lever.co/acmegrid"],
-    )
-    assert found == BoardRef("lever", "acmegrid")
-
-
 def test_workable_and_keka_links_on_the_companys_own_pages_count() -> None:
     for link, board in (
         ("https://apply.workable.com/rival", BoardRef("workable", "rival")),
         ("https://rival.keka.com/careers/", BoardRef("keka", "rival")),
     ):
-        assert find_board("Acme", "acme.io", page_links=["/x", link], hit_urls=[]) == board
+        assert find_board("acme.io", page_links=["/x", link]) == board
 
 
 # ----------------------------------------------------------------- the curated list
@@ -247,32 +211,15 @@ def test_workable_and_keka_links_on_the_companys_own_pages_count() -> None:
 def test_the_curated_list_is_the_last_resort_by_registrable_domain() -> None:
     mine = BoardRef("greenhouse", "adyen")
     curated = {"adyen.com": mine}
-    assert (
-        find_board("Adyen", "careers.adyen.com", page_links=[], hit_urls=[], curated=curated)
-        == mine
-    )
-    assert find_board("Other", "other.com", page_links=[], hit_urls=[], curated=curated) is None
-    assert find_board("Adyen", "adyen.com", page_links=[], hit_urls=[]) is None
+    assert find_board("careers.adyen.com", page_links=[], curated=curated) == mine
+    assert find_board("other.com", page_links=[], curated=curated) is None
+    assert find_board("adyen.com", page_links=[]) is None
 
 
-def test_a_link_on_their_pages_or_a_careers_hit_wins_over_the_curated_list() -> None:
+def test_a_link_on_their_pages_wins_over_the_curated_list() -> None:
     curated = {"acme.com": BoardRef("greenhouse", "acme-old")}
-    page = find_board(
-        "Acme",
-        "acme.com",
-        page_links=["https://jobs.lever.co/acme"],
-        hit_urls=[],
-        curated=curated,
-    )
+    page = find_board("acme.com", page_links=["https://jobs.lever.co/acme"], curated=curated)
     assert page == BoardRef("lever", "acme")
-    hit = find_board(
-        "Acme",
-        "acme.com",
-        page_links=[],
-        hit_urls=["https://jobs.ashbyhq.com/acme"],
-        curated=curated,
-    )
-    assert hit == BoardRef("ashby", "acme")
 
 
 def test_a_yc_directory_page_gives_its_jobs_page_and_nothing_else_does() -> None:

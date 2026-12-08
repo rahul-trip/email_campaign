@@ -82,9 +82,9 @@ export function JobsPage() {
           value={closeness}
           onChange={setCloseness}
           options={[
-            { value: "close", label: `Close match · ${first?.close ?? 0}` },
-            { value: "related", label: `Related · ${first?.related ?? 0}` },
-            { value: "all", label: `All · ${(first?.close ?? 0) + (first?.related ?? 0)}` },
+            { value: "close", label: first ? `Close match · ${first.close}` : "Close match" },
+            { value: "related", label: first ? `Related · ${first.related}` : "Related" },
+            { value: "all", label: first ? `All · ${first.close + first.related}` : "All" },
           ]}
         />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search roles or companies" aria-label="Search roles or companies" className="w-full sm:ml-auto sm:max-w-64" />
