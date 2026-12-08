@@ -66,18 +66,35 @@ function AddTerm({ values, onChange }: { values: PrivateTerm[]; onChange: (v: Pr
 
 export function DontContact({ values, onChange }: { values: AvoidCompany[]; onChange: (v: AvoidCompany[]) => void }) {
   const id = useId();
+  // Rows being given their website here keep the box while it is typed in.
+  const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
+  const set = (i: number, change: Partial<AvoidCompany>) => onChange(values.map((x, j) => (j === i ? { ...x, ...change } : x)));
   return (
     <fieldset className="min-w-0">
       <legend className="text-small font-semibold text-ink-2">{W.avoid}</legend>
       <p className="mb-1 text-small text-muted">{W.avoidHint}</p>
       <ul>
         {values.map((c, i) => (
-          <li key={`${c.name}:${c.domain}`}>
+          <li key={`${i}:${c.name}`} className="flex flex-wrap items-center gap-2">
             <label htmlFor={`${id}-${i}`} className="flex min-h-8 cursor-pointer flex-wrap items-center gap-2 text-body text-ink pointer-coarse:min-h-11">
-              <input id={`${id}-${i}`} type="checkbox" className="size-4 accent-primary" checked={c.avoid} onChange={(e) => onChange(values.map((x, j) => (j === i ? { ...x, avoid: e.target.checked } : x)))} />
+              <input id={`${id}-${i}`} type="checkbox" className="size-4 accent-primary" checked={c.avoid} onChange={(e) => set(i, { avoid: e.target.checked })} />
               {c.name}
               <span className="text-small text-muted">{[c.domain, W.relation[c.relation]].filter(Boolean).join(" · ")}</span>
             </label>
+            {c.avoid && (!c.domain || typed.has(c.name)) && (
+              <Input
+                className="min-w-0 flex-1 basis-40"
+                aria-label={W.siteFor(c.name)}
+                placeholder={W.addSite}
+                value={c.domain}
+                maxLength={200}
+                onKeyDown={onEnter(() => {})}
+                onChange={(e) => {
+                  setTyped((t) => new Set(t).add(c.name));
+                  set(i, { domain: e.target.value.trim() });
+                }}
+              />
+            )}
           </li>
         ))}
       </ul>
