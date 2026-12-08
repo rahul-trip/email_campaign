@@ -289,8 +289,8 @@ class RoleSearch:
             description=" … ".join(company.said)[:MAX_SAID],
             source=ROLE_SEARCH,
             source_url=company.page,
-            evidence=f"{len(roles)} open role{'s' if len(roles) != 1 else ''} that suit the "
-            f"person, confirmed on the company's own {'job board' if company.board else 'page'}"
+            evidence=f"{len(roles)} matching open role{'s' if len(roles) != 1 else ''}, "
+            f"confirmed on the company's own {'job board' if company.board else 'page'}"
             f", e.g. {shown}",
             roles=tuple(
                 {**r, "board": company.board.to_json() if company.board else None} for r in roles
