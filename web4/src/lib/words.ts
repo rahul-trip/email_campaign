@@ -109,3 +109,14 @@ export const TRACK_WORDS: Record<Track, typeof ENGINEERING> = {
     profileTask: { source: "linkedin", title: "Add your LinkedIn", action: "Add LinkedIn", body: "Notes can draw on your experience." },
   },
 };
+
+/** The two lists a corporate job seeker checks, so no note reaches or reveals the wrong thing. */
+export const PRIVACY_WORDS = {
+  avoid: "Don't contact",
+  avoidHint: "Ticked companies are never written to.",
+  relation: { current: "current employer", former: "former employer" },
+  terms: "Keep private",
+  termsHint: "Names from inside an employer. The words beside each are used instead.",
+  safeLabel: (term: string) => `Words to use instead of ${term}`,
+  remove: (term: string) => `Remove ${term} from Keep private`,
+};

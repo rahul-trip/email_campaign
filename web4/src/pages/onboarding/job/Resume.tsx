@@ -17,7 +17,8 @@ import { isDone, itemsOf, useProfile, useSaveProfile } from "../api";
 import { SaveError, StepFooter, StepTitle } from "../Frame";
 import { RowList } from "../Parts";
 import { MoreSources } from "../../settings/profile/Sources";
-import { fillFrom, type Seeker } from "./form";
+import { fillFrom, listsOf, type Seeker } from "./form";
+import { DontContact, KeepPrivate } from "../../../ui/PrivacyLists";
 import { useDraft } from "../store";
 import { useCurrent } from "../../../app/session";
 import { parseAnswer, promptFor, type Profile } from "../../settings/profile/changes";
@@ -142,6 +143,7 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
       ...(seeker.title.trim() && { signature_title: seeker.title.trim() }),
       ...(seeker.years.trim() && Number.isFinite(n) && { years: n }),
       ...(seeker.skills.length && { technologies: seeker.skills }),
+      ...listsOf(seeker),
     };
     if (Object.keys(typed).length) save.mutate(typed);
     go(2);
@@ -223,6 +225,8 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
             {!need("name") && (
               <Field label="Your name">{(p) => <Input {...p} value={seeker.name} autoComplete="name" onChange={(e) => set({ name: e.target.value })} />}</Field>
             )}
+            {!!seeker.avoid?.length && <DontContact values={seeker.avoid} onChange={(avoid) => set({ avoid })} />}
+            {!!seeker.terms?.length && <KeepPrivate values={seeker.terms} onChange={(terms) => set({ terms })} />}
             <p className="text-small text-muted">
               Source: {sources.data?.sources.filter((s) => s.counted).length ?? 0} source(s) read
               {sources.data?.sources.some((s) => s.kind === "resume") ? " including your résumé" : ""}.

@@ -4,6 +4,7 @@
  * it, so the lead pages, Searches and the engine all read the same thing.
  */
 import { client, ok } from "../../../api/client";
+import { avoidOf, termsOf, type AvoidCompany, type PrivateTerm } from "../../../lib/track";
 import { TRACK_WORDS } from "../../../lib/words";
 import { mergeBrief, readBrief, str, strs, type Brief, type Campaign, type Must, type Profile } from "../api";
 
@@ -18,6 +19,9 @@ export type Seeker = {
   proof: string[];
   roles: string[];
   narrative: string;
+  /** Corporate seekers only; absent in a draft kept before these existed. */
+  avoid?: AvoidCompany[];
+  terms?: PrivateTerm[];
   /** What each box was filled from, so "From your résumé. Check it." can say so. */
   drafted: string[];
 };
@@ -33,7 +37,15 @@ export const seekerOf = (p: Profile): Seeker => ({
   proof: strs(p.case_studies),
   roles: strs(p.roles_sought),
   narrative: str(p.narrative),
+  avoid: avoidOf(p.avoid_companies),
+  terms: termsOf(p.private_terms),
   drafted: [],
+});
+
+/** The two private lists as the profile takes them; nothing when there are none and never were. */
+export const listsOf = (s: Seeker) => ({
+  ...((s.avoid?.length || s.drafted.includes("avoid")) && { avoid_companies: s.avoid ?? [] }),
+  ...((s.terms?.length || s.drafted.includes("terms")) && { private_terms: s.terms ?? [] }),
 });
 
 /** A draft fills only what is blank; what the person typed stays. */
@@ -56,6 +68,9 @@ export function fillFrom(old: Seeker, fields: Record<string, unknown>): Partial<
   list("skills", "technologies");
   list("proof", "case_studies");
   list("roles", "roles_sought");
+  // Once filled they are the person's: an emptied list is not filled again.
+  if (!old.avoid?.length && !old.drafted.includes("avoid") && avoidOf(fields.avoid_companies).length) ((patch.avoid = avoidOf(fields.avoid_companies)), drafted.push("avoid"));
+  if (!old.terms?.length && !old.drafted.includes("terms") && termsOf(fields.private_terms).length) ((patch.terms = termsOf(fields.private_terms)), drafted.push("terms"));
   return { ...patch, drafted: [...new Set([...old.drafted, ...drafted])] };
 }
 

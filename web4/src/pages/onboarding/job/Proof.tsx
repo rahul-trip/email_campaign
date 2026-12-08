@@ -15,7 +15,7 @@ import { activeOf, useCampaigns, useProfile, useSaveProfile } from "../api";
 import { SaveError, StepFooter, StepTitle } from "../Frame";
 import { NotePreview, ProofPicker, TrueCheck } from "../Parts";
 import { useDraft } from "../store";
-import { emptyWant, writeBrief, type Seeker, type Want } from "./form";
+import { emptyWant, listsOf, writeBrief, type Seeker, type Want } from "./form";
 
 const TONES = [
   { value: "peer", label: "Peer-to-peer", greeting: "Hi", help: "Short, plain, like one engineer writing to another. No flattery." },
@@ -87,6 +87,7 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
         location: seeker.location.trim(),
         notice_period: seeker.notice.trim(),
         overlap_hours: seeker.overlap.trim(),
+        ...listsOf(seeker),
         greeting: tone.greeting,
         outreach_goal: "a short chat about whether my background fits",
       },
