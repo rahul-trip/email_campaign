@@ -381,7 +381,7 @@ def _origin(data: JourneyData) -> Origin:
             found += f"; website {row.resolved_domain}{confidence}"
         facts.append(Fact("Matching", found))
         if row.reason:
-            facts.append(Fact("Note", row.reason))
+            facts.append(Fact("Note", customer_error(row.reason) or row.reason))
     return Origin(
         how=how,
         at=created.created_at if created else company.created_at,

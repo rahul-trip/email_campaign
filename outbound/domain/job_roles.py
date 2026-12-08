@@ -20,6 +20,7 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from functools import cached_property
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -151,6 +152,11 @@ class Wish:
         )
 
     def families(self) -> tuple[set[str], dict[str, str]]:
+        """``_families``, worked out once: a list of roles asks for it once a title."""
+        return self._families
+
+    @cached_property
+    def _families(self) -> tuple[set[str], dict[str, str]]:
         """(their main line of work, the other families they have worked in, each with why).
         The roles they chose win; else their latest jobs on the résumé; else their own title.
         Earlier jobs, their headline and their signature skills are history."""
@@ -175,6 +181,29 @@ class Wish:
         return main, {f: why for f, why in history.items() if not any(close(f, m) for m in main)}
 
 
+# Jobs that sit beside engineers without being engineering: product, programme and project
+# management, analysis and testing. "Forward Deployed Product Manager" is not a forward deployed
+# engineer. Each with the family that makes it the person's own work.
+_OTHER_JOBS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\b(?:product|program|programme|project|delivery) (?:manager|owner|lead)\b"), ""),
+    (re.compile(r"\banalyst\b"), "analytics"),
+    (re.compile(r"\b(?:qa|quality assurance|tester|sdet)\b"), "qa"),
+)
+
+
+def _another_job(title: str, wish: Wish) -> bool:
+    """The title is a job of another kind than the person looks for (or does now)."""
+    canon = _canon(title)
+    wanted = wish.roles or (*(j.title for j in wish.held[:1]), *wish.about[:1])
+    main = wish.families()[0]
+    return any(
+        pattern.search(canon)
+        and family not in main
+        and not any(pattern.search(_canon(w)) for w in wanted)
+        for pattern, family in _OTHER_JOBS
+    )
+
+
 @dataclass(frozen=True)
 class RoleMatch:
     strength: int  # 0 none, 1 a skill, 2 related, 3 same line of work
@@ -187,7 +216,7 @@ def role_match(title: str, wish: Wish, team: str = "") -> RoleMatch:
     Engineer" and "Forward Deployed Engineer" for a GenAI engineer), 2 a related family or one
     they have worked in, or a theme they want, 1 a skill of theirs in the title or team, 0
     unrelated, customer-side or not engineering. Seniority words never matter."""
-    if is_hiring_role(normalise_title(title)):
+    if is_hiring_role(normalise_title(title)) or _another_job(title, wish):
         return RoleMatch(0)
     families = families_of(title)
     if is_commercial(title) and not {"ai_apps", "fde"} & set(families):

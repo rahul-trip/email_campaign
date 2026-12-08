@@ -412,6 +412,7 @@ class AdminService:
                 data={"from": before.plan_code if before else None, "to": code},
             )  # fmt: skip
             p.commit()
+        self.resume(workspace_id, by=by, quietly=True)  # a larger plan: waiting work goes on
 
     def extend_access(
         self,
@@ -444,6 +445,7 @@ class AdminService:
                       "to": until.isoformat()},
             )  # fmt: skip
             p.commit()
+        self.resume(workspace_id, by=by, quietly=True)
         return until
 
     def set_engine(self, workspace_id: str, *, running: bool, by: str, note: str = "") -> None:

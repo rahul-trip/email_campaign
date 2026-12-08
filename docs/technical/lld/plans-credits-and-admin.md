@@ -84,7 +84,7 @@ A grant adds its credits to every period while it is active, so the console defa
 
 ### Resuming
 
-`services/resume.py::ResumeService` releases every waiting lead and row, oldest first, once credits exist (a grant, a larger plan or override, a new period, extended access). A lead released while credits are short simply waits again before its next paying stage.
+`services/resume.py::ResumeService` releases every waiting lead and row, oldest first, once credits exist (a grant, a larger plan or override, a new period, extended access). A lead released while credits are short simply waits again before its next paying stage. A grant, a plan change and an extension release at once (`services/admin.py`); the worker's two-minute check also releases when nothing else is due (`worker.py::Worker._resume_parked`). A stopped engine releases nothing.
 
 ### Activity counts are not credits
 

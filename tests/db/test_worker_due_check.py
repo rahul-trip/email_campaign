@@ -12,6 +12,7 @@ from outbound.bootstrap import Container, container_for
 from outbound.config import Settings
 from outbound.db.models import RunRow
 from outbound.db.uow import UnitOfWorkFactory
+from outbound.domain.enums import UsageStep
 from outbound.worker import Job, Task, Worker
 from tests.db.test_pipeline_e2e import ROWS, build
 from tests.db.test_scheduler import Clock, no_pipeline, queue
@@ -147,3 +148,21 @@ def test_the_worker_reports_what_waits_and_who_is_late_and_records_that_it_is_al
     with worker_container.platform() as platform:
         beat = platform.settings.worker_beat()
     assert beat is not None and beat[0]["queued"] == 1 and beat[0]["threads"] == 4
+
+
+def test_a_lead_waiting_for_credits_goes_on_at_the_light_check_once_there_are_some(
+    worker_container: Container,
+    engine: Engine,
+    factory: UnitOfWorkFactory,
+    ws: str,
+) -> None:
+    pipeline, _ = build(engine, factory, ws, World())
+    pipeline.intake.run(ROWS)
+    with factory(ws) as uow:
+        for company in uow.companies.search(limit=50)[0]:
+            uow.companies.wait_for_credit(company.id, UsageStep.RESEARCH)
+        uow.commit()
+    worker = timed(worker_container, lambda _ws: pipeline, Clock())
+    assert worker.execute(Job(ws, Task.PIPELINE)) is True
+    with factory(ws) as uow:
+        assert uow.companies.waiting_for_credits() == []

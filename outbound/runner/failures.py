@@ -13,6 +13,7 @@ from typing import Any
 
 from outbound.domain.enums import WorkspaceKind
 from outbound.domain.errors import ConfigurationError, InvalidInput, UnknownCampaign
+from outbound.domain.vendor_words import without_vendors
 from outbound.providers.errors import ProviderError
 from outbound.stages.base import StageFailure
 from outbound.stages.mailboxes import MailboxUnavailable
@@ -72,16 +73,17 @@ _RAW = re.compile(r"^([A-Z][A-Za-z0-9_]*(?:Error|Exception)): ")
 
 
 def customer_error(stored: str | None) -> str | None:
-    """A stored failure text, safe to show. Rows written before ``customer_text`` hold
+    """A stored failure text, safe to show: no vendor, request or status code.
+    Rows written before ``customer_text`` hold
     ``ValueError: ...`` or an IntegrityError with its SQL: a name ending in Error or Exception
     that is not one of the worded types, then ``: ``, is replaced by a plain line. Anything else
-    is returned as it is."""
+    loses only what names a vendor (``domain/vendor_words.py``)."""
     if not stored:
         return stored
     found = _RAW.match(stored)
     if found and found.group(1) not in _worded_names():
         return NEUTRAL_LINE
-    return stored
+    return without_vendors(stored)
 
 
 def readable_event_data(data: dict[str, Any]) -> dict[str, Any]:

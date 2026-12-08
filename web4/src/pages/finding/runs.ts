@@ -26,7 +26,7 @@ export const stoppedWhile = (stage: string | null | undefined) => `Stopped while
 export const OUTCOME_LABEL: Record<string, string> = {
   advanced: "moved on",
   held: "held",
-  failed: "failed",
+  failed: "could not continue",
   suppressed: "suppressed",
   deferred: "will retry",
   waiting: "waiting for credits",

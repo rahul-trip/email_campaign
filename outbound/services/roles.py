@@ -100,7 +100,7 @@ class RolesList:
             if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
                 raise NotFound("Roles")
             wish = Wish.from_profile(workspace.sender_profile, uow.candidate_sources.resume_text())
-            rows = uow.companies.with_research()
+            rows = uow.companies.with_open_roles()
             found_by_discovery = uow.candidates.with_roles()
             buckets = uow.companies.buckets()
             nobody = uow.companies.without_a_person()
@@ -111,12 +111,11 @@ class RolesList:
         read: list[str] = []
         seen: set[tuple[str, str]] = set()
         sources: list[tuple[str | None, str, str, list[Any]]] = []
-        for company_id, name, domain, research in rows:
-            roles = research.get("open_roles")
+        for company_id, name, domain, roles, read_at in rows:
             if not isinstance(roles, list) or not roles:
                 continue
-            if isinstance(research.get("open_roles_read_at"), str):
-                read.append(research["open_roles_read_at"])
+            if isinstance(read_at, str):
+                read.append(read_at)
             sources.append((company_id, name or domain, domain, roles))
         hidden = set(archived.values())
         for candidate in found_by_discovery:  # a company that is a lead is listed as the lead
@@ -172,7 +171,7 @@ class RolesList:
         found.sort(key=lambda r: r.closeness != "close")
         # (stable sorts: the last key is the strongest)
         kept = found if closeness == "all" else [r for r in found if r.closeness == closeness]
-        names = {company_id: name or domain for company_id, name, domain, _ in rows}
+        names = {company_id: name or domain for company_id, name, domain, _, _ in rows}
         yc_jobs = sorted(
             (
                 YcJobs(lead, names.get(lead) or name, domain, url)

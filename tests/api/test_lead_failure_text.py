@@ -151,7 +151,6 @@ def test_an_old_raw_text_is_recognised_and_a_worded_one_is_not() -> None:
         "the sender profile needs: legal_name",
         "ConfigurationError: Set a sender profile first.",
         "ProviderAuthError: key refused",
-        "VendorLimitReached: exa: the plan is used up",
         "BudgetExceeded: monthly cap",
         "InvalidInput: Add at least one target.",
         "no decision-maker was found",
@@ -160,6 +159,8 @@ def test_an_old_raw_text_is_recognised_and_a_worded_one_is_not() -> None:
     ):
         assert customer_error(kept) == kept
     assert customer_error(None) is None
+    # a worded text that names a vendor is worded again, without it
+    assert "exa" not in str(customer_error("VendorLimitReached: exa: the plan is used up"))
 
 
 # ------------------------------------------------------------ every customer answer

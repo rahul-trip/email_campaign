@@ -40,7 +40,8 @@ from outbound.runner.failures import WORDED, customer_text
 from outbound.runner.runner import Outcome, RunReport
 from outbound.services.activity_notices import ActivityNotifier
 from outbound.services.autodiscovery import REVIEW_FULL, AutoDiscovery
-from outbound.services.resume import NoCredits
+from outbound.services.intake import IntakeService
+from outbound.services.resume import NoCredits, ResumeService
 from outbound.services.runs import RunRequest
 from outbound.services.staff_alerts import StaffAlerts
 
@@ -286,6 +287,9 @@ class Worker:
             if workspace is not None and workspace.engine_stop is not None:
                 return False  # stopped: only runs a person starts move leads
             due = uow.companies.any_due(list(STAGE_INPUT_STATUS.values()), self._now())
+            parked = not due and bool(uow.companies.waiting_for_credits(limit=1))
+        if parked:  # credits may have appeared since the last tick: do not wait for the next one
+            due = self._resume_parked(workspace_id)
         if not due:
             return False
         try:
@@ -303,6 +307,19 @@ class Worker:
             )
             self._alert("a pipeline pass", error, f"Workspace {workspace_id}.")
         return True
+
+    def _resume_parked(self, workspace_id: str) -> bool:
+        """Release what waits for AI credits, if there are some now. True when anything was."""
+        uow = self._container.uow
+        try:
+            intake = IntakeService(uow, workspace_id, None)
+            released = ResumeService(uow, workspace_id, intake, now=self._now).run()
+        except Exception as error:  # the tick tries again
+            log.exception(
+                "resume_failed", workspace_id=workspace_id, error_type=type(error).__name__
+            )
+            return False
+        return bool(released["leads"] or released["rows"])
 
     def _continue(self, workspace_id: str, report: RunReport) -> None:
         """After a pass that moved leads, look again at once: a batch has a limit, so more may be

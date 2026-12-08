@@ -538,7 +538,7 @@ class IntakeService:
             log.warning(
                 "intake_search_failed", error_type=type(error).__name__, reason=str(error)[:200]
             )
-            return Resolution(None, note=f"search failed: {error}")
+            return Resolution(None, note="search failed: we could not search the web just now")
 
     # ------------------------------------------------------------------ deciding (writes)
 

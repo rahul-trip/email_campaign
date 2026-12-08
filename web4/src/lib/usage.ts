@@ -4,6 +4,14 @@ import { client, ok } from "../api/client";
 /** The plan, the credits left and whether the engine may work. Read again every minute. */
 export const useUsage = () => useQuery({ queryKey: ["usage"], queryFn: () => ok(client.GET("/api/usage")), refetchInterval: 60_000 });
 
+/** The addresses still being checked: counted in Needs you (below) and listed by Today's card, in one request. */
+export const checkingQuery = {
+  queryKey: ["companies", "needs", "checking"],
+  queryFn: () => ok(client.GET("/api/companies", { params: { query: { status: "held", hold_reason: "catch_all_resolving", limit: 3 } } })),
+  refetchInterval: 20_000,
+  refetchIntervalInBackground: false,
+} as const;
+
 /**
  * What a person can act on right now: drafts to approve, and what Needs you holds: companies that need a
  * decision, added websites to confirm, and work waiting for credits (leads and added rows).
@@ -25,7 +33,7 @@ export function useCounts() {
     refetchInterval: 20_000,
     refetchIntervalInBackground: false,
   });
-  const checking = useQuery(total({ status: "held", hold_reason: "catch_all_resolving" }));
+  const checking = useQuery({ ...checkingQuery, select: (p) => p.total });
   const parked = useQuery(total({ waiting_for_credits: true }));
   const credits = (parked.data ?? 0) + (usage.data?.waiting_rows ?? 0);
   const decision = (status.data?.buckets?.decision ?? 0) + (checking.data ?? 0);

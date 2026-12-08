@@ -311,7 +311,7 @@ export function RecordPage() {
           </Card>
           <CountryRuleCard key={company.id} company={company} events={events} locked={locked} />
           {notes.length > 0 && <NotesCard title={job ? "Also known" : "Notes"} notes={notes} />}
-          <PlanCard companyId={company.id} plan={lead.data.plan} readOnly={readOnly} />
+          <PlanCard key={`plan-${company.id}`} companyId={company.id} plan={lead.data.plan} readOnly={readOnly} />
           <DirectoryCard companyId={company.id} contacts={contacts} readOnly={locked} />
         </div>
       </div>

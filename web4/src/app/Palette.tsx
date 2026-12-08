@@ -8,7 +8,7 @@ import { describe, leadStatus } from "../lib/status";
 import { useTheme } from "../lib/theme";
 import { useMode } from "../mode/ModeContext";
 import { LeadIcon } from "../ui/LeadIcon";
-import { MORE_PAGES, useNav } from "./nav";
+import { useNav } from "./nav";
 import { useCurrent } from "./session";
 import { startTour } from "../tour/start";
 
@@ -105,7 +105,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
 
   const rows = useMemo<Row[]>(() => {
     const match = (label: string) => !q || label.toLowerCase().includes(q);
-    const pages = [...nav, ...MORE_PAGES, { to: "/compliance", label: "Do not contact", icon: Ban }].filter((p) => match(p.label)).map<Row>((p) => ({ id: `page:${p.to}`, group: "pages", label: p.label, icon: p.icon, run: () => go(p.to) }));
+    const pages = [...nav, { to: "/compliance", label: "Do not contact", icon: Ban }].filter((p) => match(p.label)).map<Row>((p) => ({ id: `page:${p.to}`, group: "pages", label: p.label, icon: p.icon, run: () => go(p.to) }));
     const records = term.length >= 2 && term === query.trim()
       ? (found.data?.items ?? []).map<Row>((c) => ({
           id: `record:${c.id}`,

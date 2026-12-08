@@ -19,6 +19,7 @@ from typing import Any
 
 from outbound.domain.enums import WorkspaceKind
 from outbound.domain.ranking import is_hiring_role
+from outbound.domain.vendor_words import LLM_CODES, MAILBOX_CODES
 from outbound.domain.words import say
 
 # The step a lead stopped at, as the Failed leads page names it.
@@ -167,7 +168,8 @@ def _vendor_limit(raw: str) -> bool:
     return any(
         words in text
         for words in ("vendorlimitreached", "budgetexceeded", "limit reached", "limit is reached",
-                      "pay-as-you-go", "out of credits", "platform's monthly limit")
+                      "usage limit was reached", "pay-as-you-go", "out of credits",
+                      "platform's monthly limit")
     )  # fmt: skip
 
 
@@ -1042,8 +1044,11 @@ PROVIDERS = {
     "hiring_boards": "Company job boards",
     "directory": "Verified lead directory (free)",
     "zerobounce": "Email finder and checker",
-    "openai_compatible": "AI research and writing",
-    "llm": "AI research and writing",
+    **dict.fromkeys(LLM_CODES, "AI research and writing"),
+    "job_boards": "Company job boards",
+    "github": "GitHub",
+    "client_metadata": "Chat app sign-in",
+    **dict.fromkeys(MAILBOX_CODES, "Your mailbox"),
     **dict.fromkeys(
         ("hunter", "icypeas", "anymailfinder", "enrichley", "generect", "prospeo"),
         "Email finder",
@@ -1056,7 +1061,7 @@ PROVIDERS = {
 
 
 def provider(code: str) -> str:
-    return PROVIDERS.get(code, code.replace("_", " ").capitalize())
+    return PROVIDERS.get(code, "Other service")  # never an unknown vendor code
 
 
 def _merge(counts: dict[str, int], label: Any) -> dict[str, int]:

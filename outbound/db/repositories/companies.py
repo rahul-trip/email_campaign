@@ -520,6 +520,25 @@ class CompanyRepository(ScopedRepository):
             if isinstance(research, dict)
         ]
 
+    def with_open_roles(self) -> list[tuple[str, str | None, str, Any, Any]]:
+        """``(id, name, domain, open roles, when read)`` of every company here that has
+        research, newest first. Only those two parts of the research are fetched: it is large,
+        and the database is a network away."""
+        research = CompanyRow.research
+        stmt = (
+            select(
+                CompanyRow.id, CompanyRow.name, CompanyRow.domain,
+                research["open_roles"], research["open_roles_read_at"],
+            )
+            .where(
+                CompanyRow.workspace_id == self._workspace_id,
+                research.is_not(None),
+                _NOT_ARCHIVED,
+            )
+            .order_by(CompanyRow.created_at.desc(), CompanyRow.id.desc())
+        )  # fmt: skip
+        return [tuple(row) for row in self._session.execute(stmt)]
+
     def due_held(
         self, reason: HoldReason, limit: int, now: datetime | None = None
     ) -> list[Company]:

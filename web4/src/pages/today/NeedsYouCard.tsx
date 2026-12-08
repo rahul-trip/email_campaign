@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { client, ok } from "../../api/client";
-import { useCounts } from "../../lib/usage";
+import { checkingQuery, useCounts } from "../../lib/usage";
 import { count } from "../../mode/dictionary";
 import { useMode } from "../../mode/ModeContext";
 import { ErrorState } from "../../ui/core";
@@ -27,27 +27,31 @@ export function NeedsYouCard() {
       ),
     refetchInterval: 30_000,
   });
+  // Needs you also counts addresses still being checked (lib/usage.ts), which the "decision" bucket leaves out.
+  const checking = useQuery(checkingQuery);
+  const rows = waiting.data && checking.data ? [...waiting.data.items, ...checking.data.items].slice(0, 3) : undefined;
+  const failed = (waiting.isError && !waiting.data) || (checking.isError && !checking.data);
   return (
     <Panel
       id="needs-you"
       title={words.needsYou}
       aside={
-        decision > 3 && (
+        decision > 3 && rows && (
           <span className="tnum text-small text-muted">3 of {decision}</span>
         )
       }
     >
-      {waiting.isError && !waiting.data ? (
-        <ErrorState onRetry={() => void waiting.refetch()} />
-      ) : !waiting.data ? (
+      {failed ? (
+        <ErrorState onRetry={() => void Promise.all([waiting.refetch(), checking.refetch()])} />
+      ) : !rows ? (
         <Rows label="Loading what needs you" />
-      ) : waiting.data.items.length === 0 && others.length === 0 ? (
+      ) : rows.length === 0 && others.length === 0 ? (
         <p className="py-3 text-body text-muted">
           Nothing is waiting for you. Everything is moving or done.
         </p>
       ) : (
         <ul>
-          {waiting.data.items.map((row) => {
+          {rows.map((row) => {
             const name = row.name ?? row.domain;
             return (
               <li
