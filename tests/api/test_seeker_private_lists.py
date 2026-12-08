@@ -148,3 +148,14 @@ def test_a_seller_cannot_set_them(seller: Api) -> None:  # noqa: F811
         got = seller.put(PATH, json={field: []})
         assert got.status_code == 422
         assert "unknown sender profile field" in got.json()["detail"]
+
+
+def test_the_setup_answer_says_a_seekers_track_and_nothing_to_a_seller(
+    ready: Api,
+    seller: Api,  # noqa: F811
+) -> None:
+    assert ready.get("/api/setup").json()["track"] == "engineering"
+    assert "track" not in seller.get("/api/setup").json()
+    save(ready, roles_sought=["Total Rewards Manager"])
+    assert ready.get("/api/setup").json()["track"] == "corporate"
+    assert "track" not in ready.get(PATH).json()

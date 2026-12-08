@@ -46,6 +46,7 @@ def setup(svc: Annotated[Services, Depends(services)]) -> SetupOut:
         next=SetupItemOut.model_validate(report.next, from_attributes=True)
         if report.next
         else None,
+        track=report.track,
     )
 
 
@@ -158,7 +159,7 @@ def suggestions(svc: Annotated[Services, Depends(services)]) -> SuggestionsOut |
     found = svc.drafts.suggestions()
     if found is None:
         return Response(status_code=204)
-    return SuggestionsOut(**found)
+    return SuggestionsOut(**found, track=svc.settings.track())
 
 
 @router.get(

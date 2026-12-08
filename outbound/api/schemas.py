@@ -33,6 +33,7 @@ from outbound.domain.enums import (
     RunPhase,
     SuppressionKind,
     SuppressionReason,
+    Track,
     WorkspaceKind,
 )
 from outbound.domain.outcomes import Bucket, bucket_of, tries_allowed
@@ -1549,6 +1550,8 @@ class SetupOut(Out):
     items: list[SetupItemOut]
     done: bool  # nothing is missing: the engine can draft
     next: SetupItemOut | None
+    # A job seeker's track, for the lists and words the web app shows. Left out for a seller.
+    track: Track | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ProfileDraftIn(In):
@@ -1695,6 +1698,7 @@ class SuggestionsOut(Out):
     sections: list[SuggestionSectionOut]
     drafted_at: datetime
     sources_signature: str
+    track: Track  # which role options, people and research questions to offer
 
 
 class RegionsForOut(Out):
