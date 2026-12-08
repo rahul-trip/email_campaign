@@ -63,7 +63,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** This week's searches in five numbers, read from the runs list. Shown once there is a run. */
 function WeekTiles({ runs }: { runs: Schemas["RunOut"][] }) {
-  const { mode, words } = useMode();
+  const { mode } = useMode();
   const since = Date.now() - WEEK_MS;
   const week = runs.filter((r) => new Date(r.created_at).getTime() >= since);
   if (runs.length === 0) return null;
@@ -77,7 +77,7 @@ function WeekTiles({ runs }: { runs: Schemas["RunOut"][] }) {
     ["Runs this week", String(week.length), failedRuns ? `${failedRuns} failed` : "none failed"],
     ["Steps completed", String(moved), ""],
     [mode === "job" ? "Companies added" : "New leads found", String(sum("newLeads")), sum("alreadyLeads") ? `${sum("alreadyLeads")} were already yours` : ""],
-    ["Held or stopped", String(stuck), stuck ? `see Failed ${words.records.toLowerCase()}` : "nothing stuck"],
+    ["Held or stopped", String(stuck), stuck ? "open a search to see why" : "nothing stuck"],
     ["AI credits this week", credits(milli, false), milli && moved ? `${credits(Math.round(milli / moved), false)} per step` : "no paid calls"],
   ];
   return (

@@ -29,7 +29,7 @@ export const leadStatus: Vocabulary = {
   disqualified: s("Disqualified", "stopped"),
   rejected: s("Rejected", "stopped"),
   suppressed: s("Suppressed", "stopped"),
-  failed: s("Failed", "error"),
+  failed: s("Stopped", "error"),
 };
 
 export const emailStatus: Vocabulary = {
