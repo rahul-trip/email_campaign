@@ -14,6 +14,7 @@ from enum import StrEnum
 from typing import Any
 
 from outbound.db.repositories.imports import ImportOrigin
+from outbound.domain.actors import OPERATOR
 from outbound.domain.entities import (
     Campaign,
     Company,
@@ -26,10 +27,13 @@ from outbound.domain.entities import (
 from outbound.domain.enums import (
     CompanySource,
     CompanyStatus,
+    ContactSource,
+    ContactStatus,
     EntityType,
     ImportSource,
     WorkspaceKind,
 )
+from outbound.domain.vendor_words import plain_call, plain_note
 from outbound.domain.words import hold_words, say
 from outbound.runner.failures import customer_error, readable_event_data
 
@@ -167,7 +171,9 @@ def build_journey(data: JourneyData) -> Journey:
         else:
             state = StageState.PENDING
         window_end = reached if state is StageState.DONE else None
-        calls = _calls_between(data.calls, window_start, window_end, state)
+        calls = _calls_between(
+            data.calls, window_start, window_end, state, data.kind is WorkspaceKind.JOB_SEEKER
+        )
         stages.append(
             StageView(
                 key=key,
@@ -259,6 +265,7 @@ def _calls_between(
     start: datetime | None,
     end: datetime | None,
     state: StageState,
+    plain: bool,
 ) -> list[CallView]:
     """Calls made after ``start`` and, for a finished stage, up to ``end``."""
     if state is StageState.PENDING:
@@ -268,18 +275,23 @@ def _calls_between(
         for c in calls
         if (start is None or c.created_at > start) and (end is None or c.created_at <= end)
     ]
-    return [
-        CallView(
-            c.created_at,
-            c.provider,
-            c.operation,
-            c.outcome.value,
-            c.credits_milli,
-            (c.detail or {}).get("asked", ""),
-            (c.detail or {}).get("got", ""),
-        )
-        for c in chosen
-    ]
+    return [_call_view(c, plain) for c in chosen]
+
+
+def _call_view(call: ProviderCall, plain: bool) -> CallView:
+    detail = call.detail or {}
+    asked, got = detail.get("asked", ""), detail.get("got", "")
+    if plain:
+        asked, got = plain_call(call.provider, call.operation, asked, got)
+    return CallView(
+        call.created_at,
+        call.provider,
+        call.operation,
+        call.outcome.value,
+        call.credits_milli,
+        asked,
+        got,
+    )
 
 
 # ------------------------------------------------------------------ wording
@@ -340,6 +352,12 @@ _VIA = {
 }
 
 
+def _who(actor: str) -> str:
+    if actor.startswith("user:"):
+        return "a person on your team"
+    return "you" if actor == OPERATOR else "the engine"
+
+
 def _origin(data: JourneyData) -> Origin:
     company = data.company
     created = next(
@@ -349,7 +367,10 @@ def _origin(data: JourneyData) -> Origin:
     how = _HOW[company.source]
     if data.kind is WorkspaceKind.JOB_SEEKER and company.source is CompanySource.MANUAL:
         how = "Added by you"
-    if data.origins:
+    seeker = data.kind is WorkspaceKind.JOB_SEEKER
+    # A search added it: no person, file or channel.
+    searched = seeker and company.source is CompanySource.DISCOVERY
+    if data.origins and not searched:
         how += f" via {_VIA[data.origins[0].source]}"
     facts = [Fact("Source", company.source.value)]
     if data.campaign:
@@ -367,7 +388,8 @@ def _origin(data: JourneyData) -> Origin:
         # Only a file has meaningful row numbers; a quick-add always reads "row 2".
         in_file = origin.source in {ImportSource.CSV, ImportSource.XLSX, ImportSource.LEGACY_XLSX}
         where = f"{place}, row {row.row_number}" if row.row_number and in_file else place
-        facts.append(Fact("Input", where))
+        if not searched:
+            facts.append(Fact("Input", where))
         supplied = ", ".join(f"{k}: {v}" for k, v in row.raw.items() if v not in (None, ""))
         if supplied:
             facts.append(Fact("As supplied", supplied))
@@ -385,7 +407,11 @@ def _origin(data: JourneyData) -> Origin:
     return Origin(
         how=how,
         at=created.created_at if created else company.created_at,
-        by=created.actor if created else None,
+        by="the engine"
+        if searched
+        else (_who(created.actor) if seeker else created.actor)
+        if created
+        else None,
         facts=facts,
     )
 
@@ -461,7 +487,14 @@ def _incidents(
         extra = shown.get("hold_reason") or shown.get("error") or shown.get("reason")
         if extra:
             text += f": {hold_words(str(extra), kind)}"
-        found.append(Incident(event.created_at, f"{text} ({event.actor})"))
+        found.append(
+            Incident(
+                event.created_at,
+                f"{text} (by {_who(event.actor)})"
+                if kind is WorkspaceKind.JOB_SEEKER
+                else f"{text} ({event.actor})",
+            )
+        )
     return found
 
 
@@ -540,13 +573,31 @@ def _qualification(data: JourneyData, stage: StageView) -> tuple[list[Fact], str
     return facts, f"Fit {company.fit_score}."
 
 
+_PERSON_FROM = {
+    ContactSource.OPERATOR: "added by you",
+    ContactSource.SITE: "from their website",
+    ContactSource.SEARCH: "found by search",
+    ContactSource.DATABASE: "from a database",
+    ContactSource.REFERRAL: "from a referral",
+    ContactSource.OOO_ALTERNATE: "from an out-of-office reply",
+}
+
+
+def _person_state(status: ContactStatus) -> str:
+    return "works elsewhere" if status is ContactStatus.NOT_HERE else _words(status.value)
+
+
 def _people(data: JourneyData, stage: StageView) -> tuple[list[Fact], str]:
     facts = [
         Fact(
             f"#{contact.rank}",
             f"{contact.full_name or '(no name)'}"
             + (f", {contact.title}" if contact.title else "")
-            + f" ({contact.source.value.replace('_', ' ')}, {contact.status.value})",
+            + (
+                f" ({_PERSON_FROM[contact.source]}, {_person_state(contact.status)})"
+                if data.kind is WorkspaceKind.JOB_SEEKER
+                else f" ({contact.source.value.replace('_', ' ')}, {contact.status.value})"
+            ),
         )
         for contact, _ in data.people
     ]
@@ -563,10 +614,11 @@ def _email(data: JourneyData, stage: StageView) -> tuple[list[Fact], str]:
         who = contact.full_name or "(no name)"
         for email in emails:
             how = email.provenance.value.replace("_", " ")
-            if email.found_by:
+            seeker = data.kind is WorkspaceKind.JOB_SEEKER
+            if email.found_by and not seeker:
                 how += f", found by {email.found_by}"
             if email.verified_by:
-                how += f", checked by {email.verified_by}"
+                how += ", checked" if seeker else f", checked by {email.verified_by}"
             marker = " (primary)" if email.is_primary else ""
             facts.append(
                 Fact(
@@ -590,6 +642,8 @@ def _copy(data: JourneyData, stage: StageView) -> tuple[list[Fact], str]:
         report = message.lint_report or {}
         if report:
             issues = [str(i.get("message")) for i in report.get("issues") or []]
+            if data.kind is WorkspaceKind.JOB_SEEKER:
+                issues = [plain_note(i) for i in issues]
             checks = (
                 f"{report.get('word_count')} words, reading grade {report.get('reading_grade')}"
             )

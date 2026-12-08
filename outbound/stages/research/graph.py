@@ -652,12 +652,10 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                 answers=picked.answers, hiring=picked.hiring, tech=picked.tech, roles=picked.roles
             )
         if seeker:
-            update.update(open_roles_of(state, careers_hits, picked))
+            update.update(open_roles_of(state, picked))
         return update
 
-    def open_roles_of(
-        state: ResearchState, hits: Sequence[SearchHit], picked: NewsFacts
-    ) -> ResearchState:
+    def open_roles_of(state: ResearchState, picked: NewsFacts) -> ResearchState:
         """A job seeker's open roles: the company's own job board when a link names it, else the
         titles read off its careers text. Never a board that is only guessed from the name; the
         curated list (``hiring_boards.json``, ownership proven) is the last resort.
@@ -665,13 +663,10 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         and none on the page) there is no ``open_roles`` at all, so that nobody reads "no open
         roles" where the roles were never seen; only a board that was found is kept."""
         inp = state["inp"]
-        name = _company(state)
         board = find_board(
-            name,
             inp.domain,
             page_links=state.get("page_links") or [],
-            hit_urls=[h.url for h in hits],
-            curated=curated_boards(),  # last: a link on their pages or a careers hit wins
+            curated=curated_boards(),  # last: a link on their pages wins
         )
         if board is None and inp.directory_board is not None:
             board = inp.directory_board  # one a run for another customer found and proved

@@ -40,7 +40,7 @@ When no board is found, the titles the model reads off the careers page are kept
 
 ## Rules
 
-- The board comes from a link on the company's own pages, or from a careers search result whose board name plausibly is this company's (Ashby, Greenhouse and Lever only: a Workable or Keka board counts only from the company's own pages, because both have empty or look-alike accounts under well-known names). It is never guessed (`outbound/domain/job_boards.py::find_board`).
+- The board comes only from a link on the company's own pages, else the curated list's row for its domain. A search result, or the board discovery saw a role on, is never attached: a namesake's board looks the same (a company's website is often found by name alone).
 - Only those hosts are called, and a redirect is an error. Only title, place, team, date and link are kept (HTML entities unescaped for Workable and Keka); the posting's text is not read. Keka gives no remote flag, so remote is unknown unless the place says so.
 - Without a board, roles come from the careers page, and only titles that really stand on the page are kept (`outbound/domain/job_roles.py::page_roles`).
 

@@ -61,6 +61,7 @@ from outbound.domain import activity as act
 from outbound.domain.enums import ActivityCategory, CompanySource, CompanyStatus, HoldReason
 from outbound.domain.outcomes import Bucket
 from outbound.domain.permissions import Permission as P
+from outbound.domain.vendor_words import plain_report
 from outbound.services.leads import LeadDetail, LeadError
 from outbound.services.people import Reach
 from outbound.services.runs import RunRequest
@@ -68,7 +69,14 @@ from outbound.services.runs import RunRequest
 router = APIRouter(prefix="/api", tags=["leads"])
 
 
-def _lead(detail: LeadDetail, *, has_linkedin: bool = False) -> LeadOut:
+def _message(message: object, seeker: bool) -> MessageOut:
+    out = MessageOut.model_validate(message)
+    if seeker:
+        out.lint_report = plain_report(out.lint_report)
+    return out
+
+
+def _lead(detail: LeadDetail, *, has_linkedin: bool = False, seeker: bool = False) -> LeadOut:
     company = CompanyOut.model_validate(detail.company)
     company.has_linkedin = has_linkedin
     return LeadOut(
@@ -79,7 +87,7 @@ def _lead(detail: LeadDetail, *, has_linkedin: bool = False) -> LeadOut:
             )
             for c in detail.contacts
         ],
-        messages=[MessageOut.model_validate(m) for m in detail.messages],
+        messages=[_message(m, seeker) for m in detail.messages],
         notes=[NoteOut.model_validate(n) for n in detail.notes],
         plan=PlanOut.model_validate(detail.plan) if detail.plan else None,
         outcome=OutcomeOut.model_validate(detail.outcome) if detail.outcome else None,
@@ -291,7 +299,11 @@ def set_plan(company_id: str, body: PlanIn, svc: Annotated[Services, Depends(ser
 )
 def company(company_id: str, svc: Annotated[Services, Depends(services)]) -> LeadOut:
     detail = svc.leads.detail(company_id)
-    return _lead(detail, has_linkedin=company_id in svc.leads.with_linkedin([company_id]))
+    return _lead(
+        detail,
+        has_linkedin=company_id in svc.leads.with_linkedin([company_id]),
+        seeker=svc.seeker.job_seeker(),
+    )
 
 
 @router.get(

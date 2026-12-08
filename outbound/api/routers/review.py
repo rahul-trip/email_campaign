@@ -28,6 +28,7 @@ from outbound.domain import activity as act
 from outbound.domain.enums import ActivityCategory, ProofPageState
 from outbound.domain.job_roles import best_role
 from outbound.domain.permissions import Permission as P
+from outbound.domain.vendor_words import plain_report
 from outbound.logging import get_logger
 from outbound.services.review import QueueItem
 
@@ -47,15 +48,18 @@ def _page_reason(item: QueueItem) -> str | None:
     return said if said in _PAGE_REASONS else None
 
 
-def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
+def _item(item: QueueItem, *, slim: bool = False, seeker: bool = False) -> ReviewItemOut:
     contact = ContactOut.model_validate(
         {**item.contact.__dict__, "emails": [EmailOut.model_validate(item.address)]}
     )
     company = CompanyOut.model_validate(item.company)
     if slim:  # the lead's whole research record is most of an item's size
         company = company.model_copy(update={"research": None, "research_answers": None})
+    message = MessageOut.model_validate(item.message)
+    if seeker:
+        message.lint_report = plain_report(message.lint_report)
     return ReviewItemOut(
-        message=MessageOut.model_validate(item.message),
+        message=message,
         company=company,
         contact=contact,
         flagged=item.flagged,
@@ -76,7 +80,9 @@ def queue(
     """The emails waiting for review. ``best`` puts the best-fitting lead's first instead of the
     oldest; ``limit`` keeps only the first few; ``slim`` leaves out each lead's research record
     (for a page that only shows who and what, such as Today)."""
-    return [_item(i, slim=slim) for i in svc.review.queue(limit, best_first=best)]
+    seeker = svc.seeker.job_seeker()
+    found = svc.review.queue(limit, best_first=best)
+    return [_item(i, slim=slim, seeker=seeker) for i in found]
 
 
 @router.get(
@@ -85,7 +91,7 @@ def queue(
 def show(message_id: str, svc: Annotated[Services, Depends(services)]) -> ReviewDetailOut:
     detail = svc.review.show(message_id)
     return ReviewDetailOut(
-        item=_item(detail.item),
+        item=_item(detail.item, seeker=svc.seeker.job_seeker()),
         notes=detail.notes,
         history=[HistoryOut.model_validate(h) for h in detail.history],
     )
@@ -143,7 +149,10 @@ def revise(
     """Rewrite the email as the operator asks. Nothing is saved until they approve it."""
     revision = svc.review.revise(message_id, body.instructions, current=body.current_body)
     record_activity(svc, act.DRAFT_REVISED, ActivityCategory.REVIEW)
-    return RevisionOut(body=revision.body, lint_report=revision.report.to_json())
+    report = revision.report.to_json()
+    if svc.seeker.job_seeker():
+        report = plain_report(report) or report
+    return RevisionOut(body=revision.body, lint_report=report)
 
 
 @router.post(
@@ -174,7 +183,7 @@ def edit_page(
         message_id, edit_of(body), restore=body.restore, expected_version=body.row_version
     )
     record_activity(svc, act.PROOF_PAGE_EDITED, ActivityCategory.REVIEW, restore=body.restore)
-    out = _item(item)
+    out = _item(item, seeker=svc.seeker.job_seeker())
     if out.proof_page is not None:
         out.proof_page.warnings = [ProofWarningOut(field=w.field, text=w.text) for w in warnings]
     return out
