@@ -29,16 +29,19 @@ from outbound.domain.candidate import (
     not_a_personal_site,
 )
 from outbound.domain.company_size import LABELS, SizeClass
+from outbound.domain.enums import Track
 from outbound.domain.findings import MAX_OPTIONS, Origin, cut, norm, quote_in, title_key
 from outbound.domain.resume_glance import glance
 from outbound.domain.role_families import (
-    FAMILIES,
+    HIRERS,
     close,
+    families_for,
     families_in_text,
     families_of,
     related,
     titles_in,
 )
+from outbound.domain.track import assign_track
 
 # The places the job search offers, in the order it shows them (web4 ``app/gate/want.ts``).
 PLACES = (
@@ -125,6 +128,20 @@ AVOID_ANSWERS = (
     "Staffing and recruitment agencies", "Gambling", "Crypto",
 )  # fmt: skip
 
+# The corporate track's: longer careers, other employers.
+CORPORATE_YEARS_ANSWERS = (*YEARS_ANSWERS, 20, 25)
+CORPORATE_KIND_ANSWERS = (
+    "Large multinationals", "Global capability centres", "Product companies with their own product",
+    "Companies with employee stock plans", "Companies that hire remotely",
+)  # fmt: skip
+CORPORATE_AVOID_ANSWERS = (
+    "Staffing and recruitment agencies", "BPO and call centres", "Agencies and consultancies",
+    "Gambling", "Crypto",
+)  # fmt: skip
+_CORPORATE_ROLE_NOUNS = {"executive", "coordinator", "generalist", "trainer", "facilitator",
+                         "adviser", "advisor", "associate", "assistant", "chro", "hrbp",
+                         "controller", "supervisor", "expert", "leader"}  # fmt: skip
+
 _ROLE_NOUNS = {
     "engineer", "developer", "architect", "lead", "manager", "scientist", "head", "director",
     "founder", "cofounder", "co-founder", "cto", "ceo", "coo", "cpo", "cio", "ciso", "vp",
@@ -167,7 +184,9 @@ _LEAD_NOUNS = {"head", "vp", "director", "chief"}
 _TITLE_TAIL = re.compile(r"\s+(?:[-\u2013\u2014|@]|at)\s+.*$|[,(]\s.*$|\s+\(.*$|\s+\d{4}.*$", re.I)
 
 
-def resume_titles(text: str, current: str = "") -> list[tuple[str, str]]:
+def resume_titles(
+    text: str, current: str = "", track: Track = Track.ENGINEERING
+) -> list[tuple[str, str]]:
     """The job titles a résumé's lines hold, as ``(title, the line it is on)``: the current one
     first, then the others in the order written ("Data Engineer - Contoso 2019-2022"), each once.
     A label before the value is not part of it ("Headline: Data Engineer" holds Data Engineer),
@@ -176,7 +195,7 @@ def resume_titles(text: str, current: str = "") -> list[tuple[str, str]]:
     for raw in text.splitlines():
         line = " ".join(raw.split())
         title = _TITLE_TAIL.sub("", _LABEL.sub("", line)).strip(" -\u2013\u2014|,")
-        if title and len(line) <= 160 and names_role(title):
+        if title and len(line) <= 160 and names_role(title, track):
             found.append((title, line))
     if current:
         found.sort(key=lambda pair: title_key(pair[0]) != title_key(current))
@@ -186,17 +205,17 @@ def resume_titles(text: str, current: str = "") -> list[tuple[str, str]]:
     return list(once.values())
 
 
-def same_line(title: str) -> list[str]:
+def same_line(title: str, track: Track = Track.ENGINEERING) -> list[str]:
     """Job titles in the same line of work as ``title``: its families and the ones counted as
     the same (``role_families.CLOSE``), from the shared role-family table."""
-    return same_line_of(families_of(title))
+    return same_line_of(families_of(title, track), track)
 
 
-def same_line_of(families: Sequence[str]) -> list[str]:
+def same_line_of(families: Sequence[str], track: Track = Track.ENGINEERING) -> list[str]:
     """Job titles in these families and the ones counted as the same."""
     near = [
         f.code
-        for f in FAMILIES
+        for f in families_for(track)
         if f.code not in families and any(close(f.code, c) for c in families)
     ]
     return [t for code in (*families, *near) for t in titles_in(code)]
@@ -217,21 +236,28 @@ def related_lines_of(families: Sequence[str]) -> list[tuple[str, str]]:
     return list(out.items())
 
 
-def looks_like_job_title(text: str) -> bool:
+def looks_like_job_title(text: str, track: Track = Track.ENGINEERING) -> bool:
     """Whether a phrase reads as a job title rather than a service ("Backend Engineer", not
     "Architecture reviews and advisory"); the same small rule as the web app's ``jobTitle.ts``."""
     words = [w for w in re.split(r"[\s/,()]+", text.strip().lower()) if w]
+    if track is Track.CORPORATE:  # "Learning and Development Manager" is a job, not a service
+        nouns = _ROLE_NOUNS | _CORPORATE_ROLE_NOUNS
+        if not words or len(words) > 8:
+            return False
+        return bool(families_of(text, track)) or words[-1] in nouns or words[0] in _LEAD_NOUNS
     if not words or len(words) > 6 or any(w in _SERVICE_WORDS for w in words):
         return False
     return any(w in _ROLE_NOUNS or w.removesuffix("s") in _ROLE_NOUNS for w in words)
 
 
-def names_role(text: str) -> bool:
+def names_role(text: str, track: Track = Track.ENGINEERING) -> bool:
     """Whether a phrase names a role someone holds, not just a word from one: it reads as a job
     title and either has a line of work in the role-family table or ends in its role ("Product
     Manager") or starts with one ("Head of Product"). "Developer tools companies" does not."""
-    if not looks_like_job_title(text):
+    if not looks_like_job_title(text, track):
         return False
+    if track is Track.CORPORATE:
+        return True
     if families_of(text):
         return True
     words = [w for w in re.split(r"[\s/,()]+", text.strip().lower()) if w]
@@ -267,25 +293,40 @@ _FUNCTION_GRADE = re.compile(
 SuggestionGroup = Literal["current", "same", "related", "resume"]
 
 
-def is_grade_title(title: str) -> bool:
+# Words that are only a corporate grade or its level: a title made of nothing else is a grade
+# ("Senior Associate", "Assistant Manager"); with a function beside them it is a role.
+_CORPORATE_GRADE_WORDS = frozenset(
+    """senior sr junior jr associate assistant deputy general principal lead team manager
+    analyst consultant officer executive specialist coordinator vice president avp vp grade band
+    level i ii iii iv member of the technical staff""".split()  # noqa: SIM905
+)
+
+
+def is_grade_title(title: str, track: Track = Track.ENGINEERING) -> bool:
     """Whether a held title is an employer's grade or rank rather than a role people search
     for: a grade noun (manager, associate, analyst, consultant, member of technical staff ...)
     with no noun of a line of work ("Engineer", "Architect", "Head of") and no function right
-    before it ("Product Manager", "Data Analyst" are roles)."""
+    before it ("Product Manager", "Data Analyst" are roles). On the corporate track any function
+    makes it a role ("Total Rewards Manager")."""
+    if track is Track.CORPORATE:
+        words = re.findall(r"[a-z]+", title.lower())
+        return bool(words) and all(w in _CORPORATE_GRADE_WORDS for w in words)
     if _SEARCHED.search(title) or _FUNCTION_GRADE.search(title):
         return False
     return _GRADE.search(title) is not None
 
 
-def line_of_work(title: str, skills: Iterable[str] = ()) -> tuple[str, ...]:
+def line_of_work(
+    title: str, skills: Iterable[str] = (), track: Track = Track.ENGINEERING
+) -> tuple[str, ...]:
     """The role families a held title's work is in: the title's own ("Associate Manager GenAI"
     is AI application engineering), else the families the skills name (at most two, in the
     table's order)."""
-    found = families_of(title)
+    found = families_of(title, track)
     if found:
         return found
-    named = families_in_text(", ".join(skills))
-    return tuple(f.code for f in FAMILIES if f.code in named)[:2]
+    named = families_in_text(", ".join(skills), track)
+    return tuple(f.code for f in families_for(track) if f.code in named)[:2]
 
 
 def own_link(url: str, text: str = "", orgs: Iterable[str] = ()) -> str | None:
@@ -359,10 +400,24 @@ def places_in(text: str) -> list[str]:
     return [p for p in PLACES if re.search(rf"\b{re.escape(p.lower())}\b", words)]
 
 
-def titles_to_write_to(roles: Sequence[str]) -> list[str]:
+def _corporate_hirers(roles: Sequence[str]) -> list[str]:
+    """For each family of the roles wanted: the functional heads, the India or site head, then
+    corporate talent acquisition (``role_families.HIRERS``)."""
+    families = list(dict.fromkeys(f for r in roles for f in families_of(r, Track.CORPORATE)))
+    hirers = [HIRERS[f] for f in families or ["hr_ops_hris"]]
+    heads = 4 if len(hirers) == 1 else 2
+    out = [t for h in hirers for t in h.functional_head[:heads]]
+    out = list(dict.fromkeys(out))[:5]
+    out += [t for h in hirers for t in h.india_head]
+    return list(dict.fromkeys([*list(dict.fromkeys(out))[:7], *hirers[0].talent]))
+
+
+def titles_to_write_to(roles: Sequence[str], track: Track = Track.ENGINEERING) -> list[str]:
     """The usual people to write to for the roles wanted: engineering leaders for an engineering
     role (or when no role is known), the heads of a data, product, design or sales function when
-    the role is one, then founders and recruiters."""
+    the role is one, then founders and recruiters. The corporate track has its own list."""
+    if track is Track.CORPORATE:
+        return _corporate_hirers(roles)
     joined = " ".join(roles)
     families = {f for role in roles for f in families_of(role)}
     out: list[str] = list(_DATA_HEADS) if families & _DATA_FAMILIES else []
@@ -481,8 +536,9 @@ def _dedupe(found: list[dict[str, Any]], key: Any = norm) -> list[dict[str, Any]
     return out
 
 
-def quick_years() -> list[dict[str, Any]]:
-    return [{"value": n, "label": f"{n} year" if n == 1 else f"{n} years"} for n in YEARS_ANSWERS]
+def quick_years(track: Track = Track.ENGINEERING) -> list[dict[str, Any]]:
+    answers = CORPORATE_YEARS_ANSWERS if track is Track.CORPORATE else YEARS_ANSWERS
+    return [{"value": n, "label": f"{n} year" if n == 1 else f"{n} years"} for n in answers]
 
 
 def quick_overlap() -> list[dict[str, Any]]:
@@ -525,7 +581,8 @@ def build_suggestions(
     facts: Mapping[str, Any] = findings.get("fields", {})
     resumes = [o for o in origins if o.kind == "resume"]
     texts = [o for o in origins if o.kind != "github"]
-    seen = glance(resumes[0].text, year) if resumes else None
+    track, _ = assign_track(profile, resumes[0].text if resumes else None, year)
+    seen = glance(resumes[0].text, year, track=track) if resumes else None
     saved = parse_search(search.get("icp_description"))
     sizes_now = [str(c) for c in (search.get("size_classes") or [])]
     current: dict[str, Any] = {
@@ -595,14 +652,19 @@ def build_suggestions(
     roles = [
         {**s, "group": "resume"}
         for s in _found(facts.get("roles_sought"), one_of=False)
-        if looks_like_job_title(str(s["value"])) and not is_grade_title(str(s["value"]))
+        if looks_like_job_title(str(s["value"]), track)
+        and not is_grade_title(str(s["value"]), track)
     ]
-    held = resume_titles(resumes[0].text, seen.role if seen else "") if resumes else []
+    held = resume_titles(resumes[0].text, seen.role if seen else "", track) if resumes else []
     skills = [str(s["value"]) for s in tech]
     # A grade with no line of work of its own ("Senior Associate") takes the skills' one.
-    now = line_of_work(held[0][0], skills if is_grade_title(held[0][0]) else ()) if held else ()
+    now = (
+        line_of_work(held[0][0], skills if is_grade_title(held[0][0], track) else (), track)
+        if held
+        else ()
+    )
     for n, (held_title, line) in enumerate(held):
-        if not is_grade_title(held_title):
+        if not is_grade_title(held_title, track):
             quote = cut(line)
             refs = [_ref(resumes[0], quote)] if quote_in(quote, resumes[0].text) else []
             roles.append(
@@ -613,12 +675,12 @@ def build_suggestions(
         if n == 0:
             roles += [
                 _sug(t, reason="Same line of work as your current role", group="same")
-                for t in same_line_of(now)
+                for t in same_line_of(now, track)
             ]
     for earlier, _ in held[1:]:
         roles += [
             _sug(t, reason="Same line of work as an earlier role", group="same")
-            for t in same_line(earlier)
+            for t in same_line(earlier, track)
         ]
     roles += [
         _sug(t, reason=f"Related to your current role: {why}", group="related")
@@ -628,7 +690,7 @@ def build_suggestions(
     suggestions["roles_sought"] = roles
     want_roles = [str(s["value"]) for s in roles] or list(current["roles_sought"] or [])
     suggestions["target_titles"] = [
-        _sug(t, reason=USUAL_MANAGERS) for t in titles_to_write_to(want_roles)
+        _sug(t, reason=USUAL_MANAGERS) for t in titles_to_write_to(want_roles, track)
     ]
 
     places: list[dict[str, Any]] = []
@@ -705,7 +767,7 @@ def build_suggestions(
                 field["options"] = _options_places()
             elif key == "company_sizes":
                 field["options"] = _options_sizes()
-            quick = _quick_answers(key) if missing else []
+            quick = _quick_answers(key, track) if missing else []
             if quick:
                 field["quick_answers"] = quick
                 field["allow_other"] = key in ("notice_period", "overlap_hours", "kind", "avoid")
@@ -714,17 +776,18 @@ def build_suggestions(
     return out
 
 
-def _quick_answers(key: str) -> list[dict[str, Any]]:
+def _quick_answers(key: str, track: Track) -> list[dict[str, Any]]:
+    corporate = track is Track.CORPORATE
     if key == "notice_period":
         return _quick(NOTICE_ANSWERS)
     if key == "overlap_hours":
         return quick_overlap()
     if key == "years":
-        return quick_years()
+        return quick_years(track)
     if key == "kind":
-        return _quick(KIND_ANSWERS)
+        return _quick(CORPORATE_KIND_ANSWERS if corporate else KIND_ANSWERS)
     if key == "avoid":
-        return _quick(AVOID_ANSWERS)
+        return _quick(CORPORATE_AVOID_ANSWERS if corporate else AVOID_ANSWERS)
     if key == "regions":
         return [{"value": o["value"], "label": o["label"]} for o in _options_places()[:5]]
     if key == "company_sizes":

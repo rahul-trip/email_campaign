@@ -80,6 +80,7 @@ from outbound.domain.proof_page import (
     safe_url,
 )
 from outbound.domain.sender_claims import claim_issues
+from outbound.domain.track import public_profile
 
 
 @dataclass(frozen=True)
@@ -207,7 +208,11 @@ def own_texts(ev: Evidence) -> list[str]:
 
 def _all_text(ev: Evidence) -> str:
     return "\n".join(
-        [*_flat(list(ev.profile.values())), *own_texts(ev), research_text(ev.research)]
+        [
+            *_flat(list(public_profile(ev.profile).values())),
+            *own_texts(ev),
+            research_text(ev.research),
+        ]
     )
 
 

@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from outbound.domain.enums import WorkspaceKind
+from outbound.domain.enums import Track, WorkspaceKind
 from outbound.domain.footer import split_footer
 
 # Phrases that mark a message as written by a model, a mass mailer or a nervous seller (the
@@ -574,10 +574,21 @@ _DECIDER = re.compile(
 )
 
 
-def is_peer_title(title: str) -> bool:
+# On the corporate track "HR" or "people" names the function, not who decides: an "HR Analyst"
+# is a peer; a manager, lead, business partner or recruiter is not.
+_CORPORATE_DECIDER = re.compile(
+    r"\b(?:manager|managers|lead|leader|head|director|directors|vp|vice president|founder|"
+    r"co-?founder|ceo|coo|chro|cpo|chief|president|owner|partner|hrbp|recruit\w*|"
+    r"talent acquisition|hiring|sourc(?:er|ing))\b",
+    re.IGNORECASE,
+)
+
+
+def is_peer_title(title: str, track: Track = Track.ENGINEERING) -> bool:
     """Whether a recipient with this title is an individual contributor: titled, and not a
     manager, head, director, VP, founder, CTO, recruiter or talent role."""
-    return bool(title.strip()) and not _DECIDER.search(title)
+    decider = _CORPORATE_DECIDER if track is Track.CORPORATE else _DECIDER
+    return bool(title.strip()) and not decider.search(title)
 
 
 _ASKS_HIRING = re.compile(

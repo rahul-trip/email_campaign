@@ -6,7 +6,8 @@ plain code with tests:
 
 - ``matches`` decides whether one title suits the person: by the words of the roles they look
   for, else the words of what they want, else a skill in the title; a sales, marketing,
-  recruiting or customer-side title never suits an engineer;
+  recruiting or customer-side title never suits an engineer. A corporate-track wish is matched
+  by that track's families, and HR and talent titles are its own work;
 - ``build_roles`` turns what a feed gave into the stored list: matches first, at most
   ``MAX_ROLES``, links only on https and on the board's host or the company's own domain;
 - ``page_roles`` keeps a model's reading of a careers page only for titles the page really has,
@@ -25,9 +26,19 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from outbound.domain.domains import registrable_domain
+from outbound.domain.enums import Track
 from outbound.domain.ranking import is_commercial, is_hiring_role, normalise_title
 from outbound.domain.resume_glance import HeldRole, held_roles
-from outbound.domain.role_families import close, families_in_text, families_of, label, related
+from outbound.domain.role_families import (
+    close,
+    families_in_text,
+    families_of,
+    is_false_friend,
+    is_work_title,
+    label,
+    related,
+)
+from outbound.domain.track import track_of
 
 MAX_ROLES = 50
 MAX_NOTE_ROLES = 3  # what the note's writer is shown
@@ -126,6 +137,7 @@ class Wish:
     skills: tuple[str, ...] = ()
     about: tuple[str, ...] = ()
     held: tuple[HeldRole, ...] = ()  # the jobs their résumé lists, newest first
+    track: Track = Track.ENGINEERING  # which families their history and the titles are read in
 
     @classmethod
     def from_profile(
@@ -140,7 +152,9 @@ class Wish:
                 return ()
             return tuple(t for p in parts if (t := " ".join(str(p).split())))[:30]
 
+        track = track_of(profile)
         return cls(
+            track=track,
             roles=items(profile.get("roles_sought")),
             themes=items(profile.get("mission")),
             skills=items(profile.get("technologies")),
@@ -148,7 +162,7 @@ class Wish:
                 *items(profile.get("signature_title")),
                 *([narrative] if isinstance(narrative := profile.get("narrative"), str) else []),
             ),
-            held=tuple(held_roles(resume, year or date.today().year)),
+            held=tuple(held_roles(resume, year or date.today().year, track)),
         )
 
     def families(self) -> tuple[set[str], dict[str, str]]:
@@ -162,21 +176,21 @@ class Wish:
         Earlier jobs, their headline and their signature skills are history."""
         main: set[str] = set()
         for role in self.roles:  # what they chose to look for wins
-            main |= set(families_of(role))
+            main |= set(families_of(role, self.track))
         if not main and self.held:  # else their current line of work: the latest jobs
             latest = self.held[0].end
             for job in self.held:
                 if job.end >= latest - 1:
-                    main |= set(families_of(job.title))
+                    main |= set(families_of(job.title, self.track))
         if not main:  # no résumé: what they call themselves
             for text in self.about[:1]:
-                main |= set(families_of(text))
+                main |= set(families_of(text, self.track))
         history: dict[str, str] = {}
         for job in self.held:  # earlier lines of work
-            for family in families_of(job.title):
+            for family in families_of(job.title, self.track):
                 history.setdefault(family, f"you have worked in {label(family)}")
         for text in (*self.about, *self.skills):
-            for family in sorted(families_in_text(text)):
+            for family in sorted(families_in_text(text, self.track)):
                 history.setdefault(family, f"your experience includes {label(family)}")
         return main, {f: why for f, why in history.items() if not any(close(f, m) for m in main)}
 
@@ -228,12 +242,66 @@ class RoleMatch:
     why: str = ""  # one line a person reads
 
 
+# Words of what someone wants that name no kind of corporate work.
+_CORPORATE_THEME_NOISE = frozenset(
+    """manager management lead leader head senior director specialist analyst associate executive
+    partner team work working role job global company companies business india want with that
+    this from more people""".split()  # noqa: SIM905 - a word list reads better as text
+)
+
+
+def _corporate_match(title: str, wish: Wish, team: str) -> RoleMatch:
+    """``role_match`` for the corporate track: its families, with HR, talent and analyst titles
+    counting as work; selling, recruiting and engineering titles never do, unless the person
+    asked for that role by name."""
+    words = _words(title)
+    for role in wish.roles:
+        distinct = _distinct(role)
+        if distinct and distinct <= words:
+            if is_false_friend(title, wish.track) and not is_false_friend(role, wish.track):
+                continue
+            return RoleMatch(3, f"A role you look for: {role}")
+    if is_false_friend(title, wish.track):
+        return RoleMatch(0)
+    families = families_of(title, wish.track)
+    main, history = wish.families()
+    for family in families:
+        if family in main:
+            return RoleMatch(3, f"Same line of work: {label(family)}")
+    for family in families:
+        for m in sorted(main):
+            if why := related(m).get(family):
+                return RoleMatch(2, f"Related to your {label(m)} work: {why}")
+    for family in families:
+        if family in history:
+            return RoleMatch(2, f"Related: {history[family]}")
+    if not is_work_title(title, wish.track):
+        return RoleMatch(0)
+    themed = {
+        w
+        for text in wish.themes
+        for w in _distinct(text)
+        if len(w) >= 4 and w not in _CORPORATE_THEME_NOISE
+    }
+    if themed & words:
+        return RoleMatch(2, f"Close to what you want: {', '.join(sorted(themed & words))}")
+    canon = f" {_canon(f'{title} {team}')} "
+    for skill in wish.skills:
+        tool = _canon(skill)
+        if len(tool) >= 2 and f" {tool} " in canon:
+            return RoleMatch(1, f"Mentions {skill}, a skill of yours")
+    return RoleMatch(0)
+
+
 def role_match(title: str, wish: Wish, team: str = "") -> RoleMatch:
     """How close a title is to the person's line of work, by code and never a model:
     3 the same role or family as the roles they look for (``role_families``: "Agentic AI
     Engineer" and "Forward Deployed Engineer" for a GenAI engineer), 2 a related family or one
     they have worked in, or a theme they want, 1 a skill of theirs in the title or team, 0
-    unrelated, customer-side or not engineering. Seniority words never matter."""
+    unrelated, customer-side or not engineering. Seniority words never matter. A corporate-track
+    wish is judged by ``_corporate_match``."""
+    if wish.track is Track.CORPORATE:
+        return RoleMatch(0) if is_listing_title(title) else _corporate_match(title, wish, team)
     if (
         is_listing_title(title)
         or is_hiring_role(normalise_title(title))

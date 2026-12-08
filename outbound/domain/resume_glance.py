@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from outbound.domain.enums import Track
+
 # Skills recognised by name, as they are usually written. Matched as whole words, case-insensitive.
 SKILLS = (
     "Python", "Go", "Golang", "Java", "Kotlin", "Scala", "Rust", "C++", "C#", "C", "Ruby", "PHP",
@@ -25,6 +27,27 @@ _ROLE_WORDS = re.compile(
     r"director|head of|consultant|intern|founder|cto|sre|devops|administrator|researcher)\b",
     re.IGNORECASE,
 )
+# The corporate track's skills and the nouns that make a line name a role. Its role words are
+# the engineering ones and more, so a résumé that moved between the two is still read.
+CORPORATE_SKILLS = (
+    "Total Rewards", "Compensation", "Benefits", "Global Equity", "Equity Administration",
+    "Salary Benchmarking", "Payroll", "HRIS", "Workday", "SuccessFactors", "Oracle HCM",
+    "Darwinbox", "SAP", "HR Operations", "Shared Services", "Process Improvement", "Six Sigma",
+    "Lean", "Kaizen", "Change Management", "Stakeholder Management", "Learning and Development",
+    "Instructional Design", "Facilitation", "Power BI", "Tableau", "Excel",
+)  # fmt: skip
+_CORPORATE_ROLE_WORDS = re.compile(
+    _ROLE_WORDS.pattern[:-3]
+    + r"|specialist|partner|executive|officer|coordinator|generalist|associate|trainer|"
+    r"facilitator|advisor|adviser|chro|hrbp)\b",
+    re.IGNORECASE,
+)
+
+
+def _role_words(track: Track) -> re.Pattern[str]:
+    return _CORPORATE_ROLE_WORDS if track is Track.CORPORATE else _ROLE_WORDS
+
+
 _DASH = "\u2013\u2014"  # en and em dash, as résumés write ranges and separators
 _YEARS_SAID = re.compile(r"\b(\d{1,2})\s*\+?\s*(?:years|yrs)\b", re.IGNORECASE)
 _RANGE = re.compile(
@@ -71,7 +94,7 @@ def _lines(text: str) -> list[str]:
     return [re.sub(r"\s+", " ", line).strip(edges) for line in text.splitlines() if line.strip()]
 
 
-def _name(lines: list[str]) -> str:
+def _name(lines: list[str], track: Track) -> str:
     """The first of the top lines that reads as a name: two to four capitalised words, nothing
     else. A line like "Jo Onboard, backend engineer" gives the part before the comma."""
     for line in lines[:6]:
@@ -79,26 +102,27 @@ def _name(lines: list[str]) -> str:
         words = head.split()
         if head.lower() in _HEADINGS or not 2 <= len(words) <= 4 or len(head) > 40:
             continue
-        if all(_NAME_WORD.match(w) for w in words) and not _ROLE_WORDS.search(head):
+        if all(_NAME_WORD.match(w) for w in words) and not _role_words(track).search(head):
             return head
     return ""
 
 
-def employer_name(text: str) -> str:
+def employer_name(text: str, track: Track = Track.ENGINEERING) -> str:
     """An employer as it is shown: no legal form ("Gridco Technologies LLC" is "Gridco
     Technologies"), or empty when the words do not read as an employer."""
     name = text.strip(f" ,.|{_DASH}-")
     while (cut := _LEGAL.sub("", name)) != name:
         name = cut.strip(" ,.")
-    known = {s.lower() for s in SKILLS}
+    skills = CORPORATE_SKILLS if track is Track.CORPORATE else SKILLS
+    known = {s.lower() for s in skills}
     if not 2 <= len(name) <= 60 or not name[0].isupper() or name.lower() in known:
         return ""
-    if _ROLE_WORDS.search(name) or _NOT_EMPLOYER.search(name):
+    if _role_words(track).search(name) or _NOT_EMPLOYER.search(name):
         return ""
     return name
 
 
-def _role(lines: list[str], name: str) -> tuple[str, str]:
+def _role(lines: list[str], name: str, track: Track) -> tuple[str, str]:
     """The first short line (or the part after the name) that names a role, and the employer
     written beside it: "Role - Employer", "Role | Employer" or "Role at Employer"."""
     for line in lines[:40]:
@@ -110,12 +134,12 @@ def _role(lines: list[str], name: str) -> tuple[str, str]:
             halves = re.split(r"\s+(?:with|at|for|in|since|@)\s+", whole.strip(" ,."), maxsplit=1)
             piece = halves[0]
             dated = re.search(r"\d{4}", piece)
-            if 3 <= len(piece) <= 60 and _ROLE_WORDS.search(piece) and not dated:
+            if 3 <= len(piece) <= 60 and _role_words(track).search(piece) and not dated:
                 held = re.search(r"\s+(?:at|@)\s+", whole)
                 beside = halves[1] if held and len(halves) > 1 else ""
                 if not beside and len(halves) == 1 and at + 1 < len(pieces):
                     beside = pieces[at + 1]
-                return piece[0].upper() + piece[1:], employer_name(beside)
+                return piece[0].upper() + piece[1:], employer_name(beside, track)
     return "", ""
 
 
@@ -148,9 +172,9 @@ def _years(text: str, year: int) -> int | None:
     return found[0] if found else None
 
 
-def _skills(text: str, most: int) -> list[str]:
+def _skills(text: str, most: int, track: Track) -> list[str]:
     found: list[tuple[int, int, str]] = []
-    for order, skill in enumerate(SKILLS):
+    for order, skill in enumerate(CORPORATE_SKILLS if track is Track.CORPORATE else SKILLS):
         word = re.escape(skill)
         if skill in _AMBIGUOUS:
             pattern = rf"(?:^|[,:;(/]\s*){word}(?=\s*(?:[,;)/]|$))"
@@ -166,18 +190,20 @@ def _skills(text: str, most: int) -> list[str]:
     return out[:most]
 
 
-def glance(text: str | None, year: int, *, most_skills: int = 5) -> Glance:
+def glance(
+    text: str | None, year: int, *, most_skills: int = 5, track: Track = Track.ENGINEERING
+) -> Glance:
     """What code can read from a résumé's text with fair confidence. Any part may be empty."""
     if not text or not text.strip():
         return Glance()
     lines = _lines(text)
-    name = _name(lines)
-    role, employer = _role(lines, name)
+    name = _name(lines, track)
+    role, employer = _role(lines, name, track)
     return Glance(
         name=name,
         role=role,
         years=_years(text, year),
-        skills=_skills(text, most_skills),
+        skills=_skills(text, most_skills, track),
         employer=employer,
     )
 
@@ -209,16 +235,20 @@ class HeldRole:
         return max(1, self.end - self.start)
 
 
-def _title_in(line: str) -> str:
+def _title_in(line: str, track: Track) -> str:
     """The role title written on a line, without the dates or the employer beside it."""
     for piece in re.split(rf"\s*[|•·,]\s*|\s+[-{_DASH}]\s+|\s+(?:at|@)\s+|\(", line):
         piece = _RANGE.sub("", piece).strip(f" ,.|{_DASH}-)")
-        if 3 <= len(piece) <= 70 and _ROLE_WORDS.search(piece) and not re.search(r"\d{4}", piece):
+        if (
+            3 <= len(piece) <= 70
+            and _role_words(track).search(piece)
+            and not re.search(r"\d{4}", piece)
+        ):
             return piece
     return ""
 
 
-def held_roles(text: str | None, year: int) -> list[HeldRole]:
+def held_roles(text: str | None, year: int, track: Track = Track.ENGINEERING) -> list[HeldRole]:
     """Every job the résumé dates, newest first: a line with a date range gives the years, and
     the title is on that line or the line just above or below. Read by code, never a model; a
     job it cannot read is left out, not guessed."""
@@ -235,7 +265,7 @@ def held_roles(text: str | None, year: int) -> list[HeldRole]:
         if not start <= end <= year:
             continue
         near = [line, *(lines[i] for i in (at - 1, at + 1) if 0 <= i < len(lines))]
-        title = next((t for part in near if (t := _title_in(part))), "")
+        title = next((t for part in near if (t := _title_in(part, track))), "")
         if title and HeldRole(title, start, end) not in found:
             found.append(HeldRole(title, start, end))
     return sorted(found, key=lambda r: (-r.end, -r.start))

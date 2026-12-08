@@ -9,6 +9,11 @@ False friends ("Sales Engineer", "Security Guard", "Data Entry") never count. ``
 two families with a reason a person can read; it is never chained. ``CLOSE`` pairs count as the
 same family (FDE and AI application engineering; full-stack with backend and with frontend).
 
+A job seeker on the corporate track (``Track.CORPORATE``) has families of their own
+(``CORPORATE_FAMILIES``: total rewards, HR operations, process excellence, learning), read with
+their own levels, work words and false friends, and who hires for each (``HIRERS``). Every
+function takes ``track``; the default is engineering.
+
 The API other code uses: ``families_of(title)``, ``families_in_text(text)`` (a résumé line or
 skills), ``related(family)``, ``titles_in(family)``, ``label(family)`` and ``unplaced()``, the
 titles that named engineering work but no family (for extending the table; titles only, never
@@ -21,6 +26,8 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from functools import cache
+
+from outbound.domain.enums import Track
 
 
 @dataclass(frozen=True)
@@ -164,7 +171,103 @@ FAMILIES: tuple[Family, ...] = (
          "head of platform"),
     ),
 )  # fmt: skip
-BY_CODE = {f.code: f for f in FAMILIES}
+CORPORATE_FAMILIES: tuple[Family, ...] = (
+    Family(
+        "hr_total_rewards", "total rewards and equity",
+        ("Total Rewards Manager", "Compensation and Benefits Manager", "Global Equity Manager",
+         "Compensation Analyst", "Total Rewards Specialist"),
+        ("total rewards", "compensation", "global equity", "equity compensation",
+         "equity administration", "equity plan", "stock plan", "share plan", "rewards manager",
+         "rewards lead", "rewards specialist", "rewards analyst", "benefits manager",
+         "benefits lead", "benefits specialist", "benefits analyst"),
+        ("total rewards", "compensation benchmarking", "salary benchmarking",
+         "equity administration", "job evaluation"),
+    ),
+    Family(
+        "hr_ops_hris", "HR operations and HR systems",
+        ("HR Operations Manager", "HRIS Manager", "HRIS Analyst", "People Operations Manager",
+         "HR Shared Services Manager"),
+        ("hr operations", "human resources operations", "people operations", "hris", "hrms",
+         "hr systems", "hr technology", "hr shared services", "hr services", "people services",
+         "hr transformation", "hr analytics", "people analytics", "employee services",
+         "payroll operations", "successfactors", "workday hcm"),
+        ("workday", "successfactors", "oracle hcm", "darwinbox", "hris"),
+    ),
+    Family(
+        "ops_process_gbs", "operations, process excellence and shared services",
+        ("Process Excellence Manager", "Operational Excellence Manager",
+         "Global Business Services Manager", "Shared Services Manager",
+         "Business Transformation Manager"),
+        ("process excellence", "operational excellence", "operations excellence",
+         "business excellence", "process improvement", "continuous improvement",
+         "process transformation", "business transformation", "business process",
+         "six sigma", "global business services", "shared services", "process manager",
+         "process lead", "transition manager"),
+        ("lean six sigma", "six sigma", "kaizen", "process mapping"),
+    ),
+    Family(
+        "learning_dev", "learning and development",
+        ("Learning and Development Manager", "Training Manager", "Instructional Designer",
+         "Talent Development Manager", "Capability Development Lead"),
+        ("learning and development", "training and development", "learning manager",
+         "learning lead", "learning specialist", "head of learning", "learning experience",
+         "training manager", "training lead", "training specialist", "process trainer",
+         "soft skills trainer", "instructional design", "instructional designer",
+         "talent development", "capability development", "capability building",
+         "organisational development", "organization development", "organizational development",
+         "leadership development"),
+        ("instructional design", "training needs analysis", "learning management system",
+         "facilitation"),
+    ),
+)  # fmt: skip
+BY_CODE = {f.code: f for f in (*FAMILIES, *CORPORATE_FAMILIES)}
+
+
+def families_for(track: Track) -> tuple[Family, ...]:
+    return CORPORATE_FAMILIES if track is Track.CORPORATE else FAMILIES
+
+
+@dataclass(frozen=True)
+class Hirers:
+    """Who hires for a corporate family, best first. ``never_target`` is words of titles that
+    never hire for it (``domain.ranking.never_target`` applies them)."""
+
+    functional_head: tuple[str, ...]
+    india_head: tuple[str, ...]
+    talent: tuple[str, ...]
+    never_target: tuple[str, ...]
+
+
+_HR_INDIA = ("Head of HR India", "Chief Human Resources Officer")
+_TALENT = ("Talent Acquisition Manager", "Head of Talent Acquisition")
+NEVER_TARGET = (
+    "chief executive officer", "chief technology officer", "chief financial officer",
+    "chief marketing officer", "chief information officer", "chief revenue officer",
+    "sales", "marketing", "software", "engineering", "engineer", "developer", "legal", "counsel",
+    "intern", "trainee", "student",
+)  # fmt: skip
+HIRERS: dict[str, Hirers] = {
+    "hr_total_rewards": Hirers(
+        ("Head of Total Rewards", "Director Total Rewards", "Head of Compensation and Benefits",
+         "Total Rewards Manager"),
+        _HR_INDIA, _TALENT, NEVER_TARGET,
+    ),
+    "hr_ops_hris": Hirers(
+        ("Head of HR Operations", "Director HR Operations", "Head of HRIS",
+         "Head of HR Shared Services"),
+        _HR_INDIA, _TALENT, NEVER_TARGET,
+    ),
+    "ops_process_gbs": Hirers(
+        ("Head of Global Business Services", "Head of Process Excellence",
+         "Director Operational Excellence", "Head of Operations"),
+        ("India Site Head", "Managing Director India"), _TALENT, NEVER_TARGET,
+    ),
+    "learning_dev": Hirers(
+        ("Head of Learning and Development", "Director Learning and Development",
+         "Head of Talent Development", "Learning and Development Manager"),
+        _HR_INDIA, _TALENT, NEVER_TARGET,
+    ),
+}  # fmt: skip
 # Counted as the same family.
 CLOSE = frozenset(
     {frozenset({"ai_apps", "fde"}), frozenset({"backend", "fullstack"}),
@@ -190,6 +293,10 @@ RELATED: dict[frozenset[str], str] = {
     frozenset({"platform", "security"}): "cloud and DevSecOps",
     frozenset({"qa", "backend"}): "test engineers write code against the same stack",
     frozenset({"qa", "frontend"}): "test engineers write code against the same stack",
+    frozenset({"hr_total_rewards", "hr_ops_hris"}): "HR work run on the same systems and data",
+    frozenset({"hr_ops_hris", "ops_process_gbs"}): "shared services and process work",
+    frozenset({"hr_ops_hris", "learning_dev"}): "both run people programmes",
+    frozenset({"ops_process_gbs", "learning_dev"}): "process change includes training teams",
 }
 
 _GENDER = re.compile(
@@ -245,20 +352,52 @@ _WORK = re.compile(
     r"|chief technology officer|head of|director|vice president|manager|devops|devsecops"
     r"|red team|researcher)\b"
 )
+# The corporate track's own rules. "Lead", "associate", "partner" and "executive" are part of
+# the job there, not only a level.
+_CORPORATE_SPELLED = (
+    (r"\bl ?& ?d\b", "learning and development"),
+    (r"\bc ?& ?b\b|\bcomp ?& ?ben\b", "compensation and benefits"),
+    (r"\bhrbp\b", "hr business partner"),
+    (r"\bhr ops\b", "hr operations"),
+    (r"\bgbs\b", "global business services"),
+    (r"\bchro\b", "chief human resources officer"),
+    (r"\bcpo\b", "chief people officer"),
+    (r"\bvp\b", "vice president"),
+    (r"&", " and "),
+)  # fmt: skip
+_CORPORATE_LEVELS = re.compile(
+    r"\b(?:senior|sr|junior|jr|entry|mid|level|intern|trainee|graduate|fresher|principal"
+    r"|i|ii|iii|iv|v|[1-4]|l[1-9]|grade|band)\b"
+)
+_CORPORATE_FALSE_FRIENDS = re.compile(
+    r"\b(?:sales|pre ?sales|marketing|customer success|field service|account manager"
+    r"|account executive|business development|recruit\w*|talent acquisition|sourcer"
+    r"|data entry|security (?:guard|officer)|machine operator|personal trainer|fitness"
+    r"|ai (?:trainer|tutor|annotator|content|writer)|annotat\w*|content writer"
+    # Engineering work belongs to the other track.
+    r"|engineer|engineering|developer|programmer|architect|scientist|devops|sdet|tester)\b"
+)
+_CORPORATE_WORK = re.compile(
+    r"\b(?:manager|lead|leader|specialist|partner|executive|analyst|head|director|vice president"
+    r"|president|consultant|officer|coordinator|administrator|advisor|adviser|generalist"
+    r"|associate|assistant|trainer|facilitator|designer|professional|chief|expert|controller"
+    r"|supervisor|owner|management)\b"
+)
 _UNPLACED: Counter[str] = Counter()
 _MAX_UNPLACED = 500
 
 
-def normalise(title: str) -> str:
+def normalise(title: str, track: Track = Track.ENGINEERING) -> str:
     """A title as the table reads it: lower case, gender markers and seniority gone,
     abbreviations spelled out, developer and its kin one noun "engineer"."""
+    corporate = track is Track.CORPORATE
     text = _GENDER.sub(" ", title)
     text = text.lower()
-    for pattern, spelled in _SPELLED:
+    for pattern, spelled in _CORPORATE_SPELLED if corporate else _SPELLED:
         text = re.sub(pattern, f" {spelled} ", text)
     text = _NOUNS.sub("engineer", text)
     text = re.sub(r"[^\w+#&]+", " ", text)
-    text = _LEVELS.sub(" ", text)
+    text = (_CORPORATE_LEVELS if corporate else _LEVELS).sub(" ", text)
     return " ".join(text.split())
 
 
@@ -271,27 +410,40 @@ def _has(text: str, phrase: str) -> bool:
     return _phrase(phrase).search(text) is not None
 
 
-def families_of(title: str) -> tuple[str, ...]:
-    """The families a job title belongs to, in the table's order; empty for a title that is
-    not engineering work or is a false friend. A title that names engineering work but no
-    family is counted in ``unplaced``."""
-    text = normalise(title)
-    if not text or _FALSE_FRIENDS.search(text) or not _WORK.search(text):
+def is_false_friend(title: str, track: Track = Track.ENGINEERING) -> bool:
+    """A title that is never this track's work, whatever other words it shares."""
+    pattern = _CORPORATE_FALSE_FRIENDS if track is Track.CORPORATE else _FALSE_FRIENDS
+    return bool(pattern.search(normalise(title, track)))
+
+
+def is_work_title(title: str, track: Track = Track.ENGINEERING) -> bool:
+    """Whether a title has a noun that names a job of this track."""
+    pattern = _CORPORATE_WORK if track is Track.CORPORATE else _WORK
+    return bool(pattern.search(normalise(title, track)))
+
+
+def families_of(title: str, track: Track = Track.ENGINEERING) -> tuple[str, ...]:
+    """The families of the track a job title belongs to, in the table's order; empty for a title
+    that is not its work or is a false friend. An engineering title that names engineering work
+    but no family is counted in ``unplaced``."""
+    corporate = track is Track.CORPORATE
+    text = normalise(title, track)
+    if not text or is_false_friend(title, track) or not is_work_title(title, track):
         return ()
-    found = tuple(f.code for f in FAMILIES if any(_has(text, p) for p in f.phrases))
+    found = tuple(f.code for f in families_for(track) if any(_has(text, p) for p in f.phrases))
     if "ai_apps" in found and "software" in found:  # "Software Engineer, Applied AI"
         found = tuple(f for f in found if f != "software")
-    if not found and len(_UNPLACED) < _MAX_UNPLACED:
+    if not found and not corporate and len(_UNPLACED) < _MAX_UNPLACED:
         _UNPLACED[text] += 1
     return found
 
 
-def families_in_text(text: str) -> set[str]:
-    """Families a free text names (a résumé line, a headline, a list of skills): its titles'
-    families and each family's signature skills. Generic skills place nothing."""
-    plain = " " + " ".join(re.sub(r"[^\w+#&]+", " ", normalise(text)).split()) + " "
-    found = set(families_of(text))
-    for family in FAMILIES:
+def families_in_text(text: str, track: Track = Track.ENGINEERING) -> set[str]:
+    """Families of the track a free text names (a résumé line, a headline, a list of skills): its
+    titles' families and each family's signature skills. Generic skills place nothing."""
+    plain = " " + " ".join(re.sub(r"[^\w+#&]+", " ", normalise(text, track)).split()) + " "
+    found = set(families_of(text, track))
+    for family in families_for(track):
         if any(_has(plain, s) for s in family.skills):
             found.add(family.code)
     return found
