@@ -40,6 +40,7 @@ from outbound.domain.enums import (
     PlanChoice,
     PolicyStage,
     Provenance,
+    Track,
     UsageStep,
     WorkspaceKind,
 )
@@ -58,6 +59,7 @@ from outbound.domain.state_machines import (
     resume_status_for,
     retry_status_for,
 )
+from outbound.domain.track import track_of
 from outbound.domain.vendor_words import plain_call
 from outbound.logging import get_logger
 from outbound.metering.metered import call_scope
@@ -569,10 +571,11 @@ class LeadService:
             asked_roles or [*(campaign.target_titles if campaign else ())] or list(_FOUNDER_TITLES)
         )
         seeker = bool(workspace and workspace.kind is WorkspaceKind.JOB_SEEKER)
+        track = track_of(workspace.sender_profile) if workspace else Track.ENGINEERING
         held = [
             Person(d.full_name, d.title or "", d.linkedin_url, "directory")
             for d in known
-            if wanted_index(d.title, titles, seeker=seeker) < len(titles)
+            if wanted_index(d.title, titles, seeker=seeker, track=track) < len(titles)
         ]
         if self._search is None and not held:
             raise LeadError("searching is not set up (no Tavily key), so people cannot be found")
@@ -583,7 +586,9 @@ class LeadService:
             people = (
                 held
                 if held or self._search is None
-                else search_people(self._search, name, company.domain, titles, site_text)
+                else search_people(
+                    self._search, name, company.domain, titles, site_text, track=track
+                )
             )
             if held:
                 log.info("people_from_directory", company_id=company_id, people=len(held))

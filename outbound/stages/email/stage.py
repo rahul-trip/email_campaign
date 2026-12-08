@@ -28,6 +28,7 @@ from outbound.domain.enums import (
 from outbound.domain.names import display_name
 from outbound.domain.policies import PolicyOutcome
 from outbound.domain.ranking import can_be_written_to
+from outbound.domain.track import track_of
 from outbound.domain.words import say
 from outbound.metering.metered import call_scope
 from outbound.providers.ports import CatchAllResolver, EmailFinder, EmailVerifier
@@ -122,7 +123,12 @@ class EmailStage:
                 (c, e)
                 for c, e in people
                 if can_be_written_to(
-                    c, wanted, picked, first_counts=True, seeker=kind is WorkspaceKind.JOB_SEEKER
+                    c,
+                    wanted,
+                    picked,
+                    first_counts=True,
+                    seeker=kind is WorkspaceKind.JOB_SEEKER,
+                    track=track_of(ctx.workspace.sender_profile),
                 )
             ]
         if not (asked or people):

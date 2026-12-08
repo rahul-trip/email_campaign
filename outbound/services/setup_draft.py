@@ -30,6 +30,7 @@ from outbound.domain.errors import InvalidInput
 from outbound.domain.findings import Origin, build_findings, label_of
 from outbound.domain.sender_claims import remove_claims
 from outbound.domain.suggestions import build_suggestions
+from outbound.domain.track import assign_track
 from outbound.logging import get_logger
 from outbound.prompts.seeker import SEEKER_CAMPAIGN_SYSTEM_PROMPT, seeker_campaign_user_prompt
 from outbound.prompts.setup import (
@@ -306,12 +307,15 @@ class SetupDrafts:
             fields["years"] = years
         _without_guesses(fields, "\n".join(text for _, text in material))
         # The drafted headline leads where sources also give a job title: the person picks.
+        resume = next((s.text for s in usable if s.kind is CandidateSourceKind.RESUME), None)
+        track, _ = assign_track(fields, resume, utcnow().year)
         findings = build_findings(
             reply.candidates,
             origins,
             accept=_accept,
             prefer={"signature_title": fields.get("signature_title")},
             year=utcnow().year,
+            track=track,
         )
         used = sorted(s.kind.value for s in usable)
         with self._uow(self._workspace_id) as uow:

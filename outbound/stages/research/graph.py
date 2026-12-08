@@ -35,7 +35,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from outbound.domain.brief import Brief
 from outbound.domain.directory import DirectoryPerson
 from outbound.domain.domains import registrable_domain
-from outbound.domain.enums import LegalEntityType, WorkspaceKind
+from outbound.domain.enums import LegalEntityType, Track, WorkspaceKind
 from outbound.domain.job_boards import BoardRef, find_board
 from outbound.domain.job_roles import (
     MAX_CAREERS_PAGES,
@@ -734,7 +734,8 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
 
         def decides(candidates: Sequence[Person]) -> bool:
             return any(
-                is_decision_maker(p.title, inp.target_titles, seeker=seeker) for p in candidates
+                is_decision_maker(p.title, inp.target_titles, seeker=seeker, track=inp.wish.track)
+                for p in candidates
             )
 
         site_decides = decides(people)
@@ -753,6 +754,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                     inp.domain,
                     inp.target_titles,
                     "" if state.get("thin") else _joined(state["page_text"]),
+                    track=inp.wish.track,
                 ),
             ]
         found = _judge(_unique(people)[:MAX_PEOPLE], deps.llm, name, inp.domain, state)
@@ -925,6 +927,8 @@ def search_people(
     domain: str,
     target_titles: Sequence[str],
     site_text: str = "",
+    *,
+    track: Track = Track.ENGINEERING,
 ) -> list[Person]:
     """People found by a public search on LinkedIn profile titles; profiles are never fetched.
 
@@ -932,7 +936,7 @@ def search_people(
     only shares the company's name, or one word of it ("Grid", "Energy", "Golf"), is not placed
     at the company. Nobody is dropped, so a rerun does not find them again as new.
     """
-    roles = [t for t in target_titles if is_role(t)][:4]  # "BESS integrators" finds nobody
+    roles = [t for t in target_titles if is_role(t, track)][:4]  # "BESS integrators" finds nobody
     queries = []  # two searches at most, two titles each
     for start in range(0, len(roles), 2):
         titles = " OR ".join(f'"{t}"' for t in roles[start : start + 2])

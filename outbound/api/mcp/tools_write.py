@@ -587,6 +587,7 @@ def register(server: MCPServer, access: Access) -> None:
                     given.get("icp_brief", current.get("icp_brief")),
                     list(given.get("target_titles", current.get("target_titles") or [])),
                     opened.svc.leads.workspace_kind(),
+                    opened.svc.settings.track(),
                 )
                 return {
                     **answer, "changes": found, "saved": False,
@@ -643,7 +644,10 @@ def register(server: MCPServer, access: Access) -> None:
             if check_only:
                 planned = {**body.model_dump(), "icp_brief": brief_json}
                 gaps, titles = settings_routes.campaign_warnings(
-                    brief_json, list(target_titles), opened.svc.leads.workspace_kind()
+                    brief_json,
+                    list(target_titles),
+                    opened.svc.leads.workspace_kind(),
+                    opened.svc.settings.track(),
                 )
                 return {
                     "campaign": planned, "starts": starts, "saved": False,

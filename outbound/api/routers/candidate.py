@@ -27,6 +27,7 @@ from outbound.domain.enums import ActivityCategory, CandidateSourceKind
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import Permission as P
 from outbound.domain.resume_glance import glance, site_glance
+from outbound.domain.track import assign_track
 from outbound.services.candidate import SourcesView, suggest_links
 from outbound.services.documents import MAX_UPLOAD_BYTES
 
@@ -43,7 +44,9 @@ def _glance(source: CandidateSource) -> ResumeGlanceOut | None:
     """A read résumé's name, role, years and skills, read by code from its text (no model)."""
     if source.kind is not CandidateSourceKind.RESUME or source.error or not source.text:
         return None
-    seen = glance(source.text, datetime.now(UTC).year)
+    year = datetime.now(UTC).year
+    track, _ = assign_track({}, source.text, year)
+    seen = glance(source.text, year, track=track)
     return None if seen.empty else ResumeGlanceOut(**seen.as_dict())
 
 

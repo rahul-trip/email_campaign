@@ -18,6 +18,7 @@ from outbound.domain.copy_lint import is_peer_title
 from outbound.domain.enums import WorkspaceKind
 from outbound.domain.linkedin import lint_linkedin, shorten_note, without_name
 from outbound.domain.sender_claims import claim_issues, remove_claims
+from outbound.domain.track import track_of
 from outbound.prompts import linkedin as prompts
 from outbound.prompts import seeker as seeker_prompts
 from outbound.providers.errors import ProviderError
@@ -150,7 +151,7 @@ def write_linkedin_many(
             note, message = _clean(item.note), _clean(item.message)
             if attempt == 1:  # the last try: a note still too long loses its last sentences
                 note = shorten_note(note)
-            peer = seeker and is_peer_title(recipients[item.n - 1][1])
+            peer = seeker and is_peer_title(recipients[item.n - 1][1], track_of(lead.sender))
             issues = lint_linkedin(
                 note, message, first_name=recipients[item.n - 1][0], seeker=seeker, peer=peer
             )

@@ -58,6 +58,7 @@ from outbound.domain.proof_rich import (
     evidence_from,
 )
 from outbound.domain.sender_claims import claim_issues, remove_claims
+from outbound.domain.track import public_profile, track_of
 from outbound.prompts import copy as prompts
 from outbound.prompts import proof as proof_prompts
 from outbound.prompts import seeker as seeker_prompts
@@ -481,7 +482,14 @@ def _known_text(inp: CopyInput) -> str:
     """Everything the writer may take a number or a name from: the sender's profile, the research,
     the answers and the notes about the lead."""
     return json.dumps(
-        [inp.sender, inp.research, inp.answers, inp.notes, inp.company_name, inp.title],
+        [
+            public_profile(inp.sender),
+            inp.research,
+            inp.answers,
+            inp.notes,
+            inp.company_name,
+            inp.title,
+        ],
         default=str,
         ensure_ascii=False,
     )
@@ -494,7 +502,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
         inp.rules,
         known_text=known,
         recent_asks=inp.recent_asks,
-        peer_recipient=inp.kind is WorkspaceKind.JOB_SEEKER and is_peer_title(inp.title),
+        peer_recipient=inp.kind is WorkspaceKind.JOB_SEEKER
+        and is_peer_title(inp.title, track_of(inp.sender)),
         extra_caps=inp.rules.extra_caps | frozenset(re.findall(r"\b[A-Z][A-Z0-9]{2,}\b", known)),
     )
 

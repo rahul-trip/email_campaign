@@ -23,7 +23,7 @@ from outbound.domain import activity as act
 from outbound.domain.brief import Brief, contradictions
 from outbound.domain.brief import gaps as brief_gaps
 from outbound.domain.entities import Campaign
-from outbound.domain.enums import ActivityCategory, WorkspaceKind
+from outbound.domain.enums import ActivityCategory, Track, WorkspaceKind
 from outbound.domain.permissions import Permission as P
 from outbound.domain.ranking import is_hiring_role, is_role
 from outbound.domain.words import say
@@ -33,7 +33,10 @@ router = APIRouter(prefix="/api/settings", tags=["settings"])
 
 
 def campaign_warnings(
-    icp_brief: object, target_titles: list[str], kind: WorkspaceKind | None = None
+    icp_brief: object,
+    target_titles: list[str],
+    kind: WorkspaceKind | None = None,
+    track: Track = Track.ENGINEERING,
 ) -> tuple[list[str], list[str]]:
     """What is weak in a campaign: gaps and contradictions in its brief, and wanted job titles
     that are not jobs or that find recruiting staff. Also used to preview a change."""
@@ -41,12 +44,12 @@ def campaign_warnings(
     gaps = [*brief_gaps(brief, kind), *contradictions(brief, target_titles, kind)]
     titles: list[str] = []
     for t in target_titles:
-        if not is_role(t):
+        if not is_role(t, track):
             titles.append(
                 f'"{t}" is not a job title, so a search for it finds nobody: use a role such '
                 'as "Head of Operations".'
             )
-        elif is_hiring_role(t):
+        elif is_hiring_role(t) and track is not Track.CORPORATE:  # HR does hire there
             titles.append(
                 say(
                     kind,
@@ -61,14 +64,25 @@ def campaign_warnings(
     return gaps, titles
 
 
-def _campaign(campaign: Campaign, kind: WorkspaceKind | None = None) -> CampaignOut:
+def _campaign(
+    campaign: Campaign, kind: WorkspaceKind | None = None, track: Track = Track.ENGINEERING
+) -> CampaignOut:
     """The campaign with what is weak in it: gaps in its brief, entries in its job titles
     that are not job titles or that find recruiting staff."""
     out = CampaignOut.model_validate(campaign)
     out.brief_gaps, out.title_warnings = campaign_warnings(
-        campaign.icp_brief, list(campaign.target_titles), kind
+        campaign.icp_brief, list(campaign.target_titles), kind, track
     )
     return out
+
+
+def _track(svc: Services, kind: WorkspaceKind | None) -> Track:
+    return svc.settings.track() if kind is WorkspaceKind.JOB_SEEKER else Track.ENGINEERING
+
+
+def _shown(svc: Services, campaign: Campaign) -> CampaignOut:
+    kind = svc.leads.workspace_kind()
+    return _campaign(campaign, kind, _track(svc, kind))
 
 
 @router.get("/sender-profile", dependencies=[Depends(require(P.SETTINGS_READ))])
@@ -149,8 +163,8 @@ def update_workspace_settings(
     "/campaigns", response_model=list[CampaignOut], dependencies=[Depends(require(P.SETTINGS_READ))]
 )
 def campaigns(svc: Annotated[Services, Depends(services)]) -> list[CampaignOut]:
-    found, kind = svc.settings.campaigns_with_kind()
-    return [_campaign(c, kind) for c in found]
+    found, kind, track = svc.settings.campaigns_with_kind()
+    return [_campaign(c, kind, track) for c in found]
 
 
 @router.post(
@@ -163,7 +177,7 @@ def create_campaign(body: CampaignIn, svc: Annotated[Services, Depends(services)
     fields = body.model_dump(exclude={"name", "target_titles"})
     made = svc.settings.create_campaign(body.name, body.target_titles, **fields)
     record_activity(svc, act.CAMPAIGN_CREATED, ActivityCategory.DISCOVERY)
-    return _campaign(made, svc.leads.workspace_kind())
+    return _shown(svc, made)
 
 
 @router.patch(
@@ -177,7 +191,7 @@ def update_campaign(
     changes = body.model_dump(exclude_unset=True)
     updated = svc.settings.update_campaign(campaign_id, changes)
     record_activity(svc, act.CAMPAIGN_UPDATED, ActivityCategory.DISCOVERY, fields=sorted(changes))
-    return _campaign(updated, svc.leads.workspace_kind())
+    return _shown(svc, updated)
 
 
 @router.post(
@@ -187,7 +201,7 @@ def update_campaign(
 )
 def activate_campaign(campaign_id: str, svc: Annotated[Services, Depends(services)]) -> CampaignOut:
     """Switch this campaign on; the active one is paused and its leads wait."""
-    return _campaign(svc.settings.activate_campaign(campaign_id), svc.leads.workspace_kind())
+    return _shown(svc, svc.settings.activate_campaign(campaign_id))
 
 
 @router.post(
@@ -196,7 +210,7 @@ def activate_campaign(campaign_id: str, svc: Annotated[Services, Depends(service
     dependencies=[Depends(require(P.CAMPAIGNS_WRITE))],
 )
 def pause_campaign(campaign_id: str, svc: Annotated[Services, Depends(services)]) -> CampaignOut:
-    return _campaign(svc.settings.pause_campaign(campaign_id), svc.leads.workspace_kind())
+    return _shown(svc, svc.settings.pause_campaign(campaign_id))
 
 
 @router.post(
@@ -209,7 +223,7 @@ def regenerate_campaign_brief(
 ) -> CampaignOut:
     drafted = svc.settings.regenerate_brief(campaign_id)
     record_activity(svc, act.CAMPAIGN_BRIEF_DRAFTED, ActivityCategory.DISCOVERY)
-    return _campaign(drafted, svc.leads.workspace_kind())
+    return _shown(svc, drafted)
 
 
 @router.get(

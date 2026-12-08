@@ -27,8 +27,10 @@ from outbound.domain.enums import (
     Provenance,
     SuppressionKind,
     SuppressionReason,
+    Track,
     WorkspaceKind,
 )
+from outbound.domain.track import public_profile, track_of, with_track
 from outbound.domain.words import say
 from outbound.providers.ports import LlmClient
 from outbound.services.brief import draft
@@ -158,7 +160,7 @@ class SettingsService:
     def sender_profile(self) -> dict[str, Any]:
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
-        return dict(workspace.sender_profile) if workspace else {}
+        return public_profile(workspace.sender_profile) if workspace else {}
 
     def kind(self) -> WorkspaceKind | None:
         with self._uow(self._workspace_id) as uow:
@@ -194,13 +196,15 @@ class SettingsService:
                 **changes,
                 REVIEWED_KEY: datetime.now(UTC).isoformat(),
             }
+            if seeker:
+                merged = with_track(merged, uow.candidate_sources.resume_text())
             uow.own_workspace.set_sender_profile(merged)
             self._record_change(uow, "sender_profile_reviewed", {"fields": sorted(changes)})
             if any(workspace.sender_profile.get(k) != v for k, v in changes.items()):
                 # Companies waiting to be added were judged for the sender as it was.
                 uow.candidates.discard_stale()
             uow.commit()
-        return merged
+        return public_profile(merged)
 
     def update_seeker_preferences(self, changes: dict[str, Any]) -> dict[str, Any]:
         """Save what a job seeker typed on the search step: roles, notice, overlap, where.
@@ -226,13 +230,15 @@ class SettingsService:
             workspace = self._workspace(uow)
             if workspace.kind is not WorkspaceKind.JOB_SEEKER:
                 raise SettingsError("Search preferences are only for a job-seeker workspace.")
-            merged = {**workspace.sender_profile, **changes}
+            merged = with_track(
+                {**workspace.sender_profile, **changes}, uow.candidate_sources.resume_text()
+            )
             uow.own_workspace.set_sender_profile(merged)
             self._record_change(uow, "seeker_preferences_saved", {"fields": sorted(changes)})
             if any(workspace.sender_profile.get(k) != v for k, v in changes.items()):
                 uow.candidates.discard_stale()
             uow.commit()
-        return merged
+        return public_profile(merged)
 
     def workspace_settings(self) -> dict[str, Any]:
         """The saved settings, and ``country_rules``: whether the rules apply now (read-only;
@@ -299,11 +305,19 @@ class SettingsService:
         with self._uow(self._workspace_id) as uow:
             return uow.campaigns.all()
 
-    def campaigns_with_kind(self) -> tuple[list[Campaign], WorkspaceKind | None]:
-        """The campaigns and the workspace's kind (for the words they are shown in), one read."""
+    def campaigns_with_kind(self) -> tuple[list[Campaign], WorkspaceKind | None, Track]:
+        """The campaigns, the workspace's kind (for the words they are shown in) and a job
+        seeker's track (for what is weak in their job titles), one read."""
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
-            return uow.campaigns.all(), workspace.kind if workspace else None
+            if workspace is None:
+                return uow.campaigns.all(), None, Track.ENGINEERING
+            return uow.campaigns.all(), workspace.kind, track_of(workspace.sender_profile)
+
+    def track(self) -> Track:
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+        return track_of(workspace.sender_profile) if workspace else Track.ENGINEERING
 
     def create_campaign(self, name: str, target_titles: list[str], **fields: Any) -> Campaign:
         with self._uow(self._workspace_id) as uow:

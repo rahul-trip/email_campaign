@@ -21,6 +21,7 @@ from outbound.domain.enums import (
 )
 from outbound.domain.ranking import RankedContact, can_be_written_to, rank_contacts
 from outbound.domain.sender import sender_for
+from outbound.domain.track import track_of
 from outbound.domain.words import say
 from outbound.logging import get_logger
 from outbound.providers.errors import BudgetExceeded, ProviderError
@@ -85,7 +86,10 @@ class ContactsStage:
             )
         wanted = ctx.campaign.target_titles if ctx.campaign else ()
         chosen = ctx.read(lambda uow: operator_chosen(uow, usable))
-        if not any(can_be_written_to(c, wanted, chosen, seeker=seeker) for c in usable):
+        track = track_of(ctx.workspace.sender_profile)
+        if not any(
+            can_be_written_to(c, wanted, chosen, seeker=seeker, track=track) for c in usable
+        ):
             raise StageFailure(
                 say(
                     kind,
@@ -98,7 +102,7 @@ class ContactsStage:
                 ),
                 FailureKind.NO_PERSON,
             )
-        ranked = rank_contacts(usable, wanted, chosen, seeker=seeker)
+        ranked = rank_contacts(usable, wanted, chosen, seeker=seeker, track=track)
         written = self._drafts(ctx, [r.contact for r in ranked], wanted, chosen)
         return StageResult(
             CompanyStatus.CONTACTS_FOUND,
@@ -130,6 +134,7 @@ class ContactsStage:
                     chosen,
                     first_counts=True,
                     seeker=ctx.workspace.kind is WorkspaceKind.JOB_SEEKER,
+                    track=track_of(ctx.workspace.sender_profile),
                 )
                 and uow.linkedin.for_contact(c.id) is None
             ][:LINKEDIN_PEOPLE]
