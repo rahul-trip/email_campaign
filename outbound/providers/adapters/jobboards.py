@@ -23,7 +23,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 import httpx
 
 from outbound.domain.domains import registrable_domain
-from outbound.domain.job_boards import BoardRef, valid_name
+from outbound.domain.job_boards import BoardRef, link_only_host, valid_name
 from outbound.providers.errors import ProviderError
 from outbound.providers.http import HttpClient
 from outbound.providers.netguard import Resolve, public_address, system_resolve
@@ -97,6 +97,10 @@ class JobBoards:
             host = parts.hostname or ""
             if parts.scheme != "https" or not host or parts.username or parts.password:
                 raise ProviderError(self.name, "a careers page must be https", retryable=False)
+            if link_only_host(url):  # also after a redirect
+                raise ProviderError(
+                    self.name, "this job site is linked, never read", retryable=False
+                )
             if not site or registrable_domain(host) != site:
                 raise ProviderError(self.name, "the careers page left the site", retryable=False)
             address = public_address(

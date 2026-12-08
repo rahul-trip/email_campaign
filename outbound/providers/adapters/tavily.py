@@ -17,6 +17,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from outbound.domain.job_boards import link_only_host
 from outbound.providers.errors import ProviderError, VendorLimitReached
 from outbound.providers.http import HttpClient, require_api_key
 from outbound.providers.ports import PageLink, PageText, SearchHit
@@ -106,6 +107,7 @@ class TavilySearch:
 
     def extract(self, urls: list[str], *, links: bool = False) -> list[PageText]:
         pages: list[PageText] = []
+        urls = [u for u in urls if not link_only_host(u)]  # never read, not even by the vendor
         for start in range(0, len(urls), _MAX_EXTRACT_URLS):
             batch = urls[start : start + _MAX_EXTRACT_URLS]
             # Plain text has no links; markdown keeps them, and only asking for it costs the

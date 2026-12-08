@@ -6793,7 +6793,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "board" | "page";
+            source: "board" | "page" | "search_link";
             /** Team */
             team: string;
             /** Title */

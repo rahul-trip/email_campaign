@@ -454,7 +454,7 @@ class OpenRoleItemOut(Out):
     team: str
     published: str
     url: str
-    source: Literal["board", "page"]
+    source: Literal["board", "page", "search_link"]
     closeness: Literal["close", "related"]
     # Someone to write to at the company: found, still being looked for, or nobody.
     contact: Literal["ready", "searching", "none"] = "none"

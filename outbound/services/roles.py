@@ -70,6 +70,12 @@ class RolesPage:
     yc_jobs: list[YcJobs] = field(default_factory=list)
 
 
+def _source(value: object) -> Literal["board", "page", "search_link"]:
+    if value == "page":
+        return "page"
+    return "search_link" if value == "search_link" else "board"
+
+
 def _text(value: Any) -> str:
     return value.strip() if isinstance(value, str) else ""
 
@@ -160,7 +166,7 @@ class RolesList:
                         team=_text(role.get("team")),
                         published=_text(role.get("published")),
                         url=url,
-                        source="page" if role.get("source") == "page" else "board",
+                        source=_source(role.get("source")),
                         closeness="close" if strength == 3 else "related",
                         contact=contact,
                         why=matched.why,

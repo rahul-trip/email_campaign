@@ -7839,7 +7839,8 @@
           "source": {
             "enum": [
               "board",
-              "page"
+              "page",
+              "search_link"
             ],
             "title": "Source",
             "type": "string"
