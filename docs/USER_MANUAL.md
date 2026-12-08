@@ -795,7 +795,7 @@ Each note links one page written for that company: what you noticed, what you ha
 - It also comes down by itself when the note is rejected, when the reader opts out, or when the company is removed.
 - **Views** count mail scanners as well as people.
 
-### Corporate roles (not yet released)
+### Corporate roles
 
 Job Search also covers corporate work, not only engineering: HR and Total Rewards, HR operations, process excellence and training, searched together. The app reads which kind you are from the job titles you look for and have held.
 

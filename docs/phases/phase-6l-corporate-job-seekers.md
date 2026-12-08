@@ -2,7 +2,7 @@
 
 Manual test flows: [corporate seeker test flows](../technical/quality/corporate-seeker-test-flows.md).
 
-**Status:** steps 1 to 5 built on a branch (2026-12-08), with the gaps under *Open*. Not merged to `main`, not deployed, not checked with live keys. Step 6 not run.
+**Status:** steps 1 to 5 built, merged (PR #188) and deployed 2026-12-08, with the gaps under *Open*. Not checked with live keys. Step 6 (the live gate) not run.
 
 **Goal:** a Job Search workspace also works for an Indian corporate employee, not only for engineers. First persona: a Total Rewards manager in Delhi NCR. HR and Total Rewards, HR operations, process excellence and training roles are searched together, with the smallest UI change. [ADR 0053](../technical/adr/0053-role-families-decide-a-job-seekers-voice.md), PLAN decision 86.
 

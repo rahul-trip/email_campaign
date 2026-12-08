@@ -377,7 +377,7 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 ### R-82 · P2 · Cost: resolving catch-all addresses is slow and paid — open
 
 - **Risk:** corporate domains are often catch-all; a resolver such as Scrubby costs per use and can take a day or more.
-- **Mitigation (built, not deployed):** LinkedIn first on the corporate track; the resolver is used only when the person asks for the address again.
+- **Mitigation (released 2026-12-08):** LinkedIn first on the corporate track; the resolver is used only when the person asks for the address again.
 
 ### R-83 · P2 · Privacy: India's DPDP Act is not provided for — open
 

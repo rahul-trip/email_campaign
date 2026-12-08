@@ -144,7 +144,7 @@ A report with any issue is *flagged*. The copy stage still hands the draft to th
 
 The operator can add, edit and remove rules; every change writes `policy_changed` or `policy_deleted` and bumps the policy `version`.
 
-## Corporate job seekers (phase 6l, not released)
+## Corporate job seekers (phase 6l)
 
 This section is the page on the track; the stages' job-seeker sections are in [stage-research](stage-research.md) and [stage-copy](stage-copy.md).
 

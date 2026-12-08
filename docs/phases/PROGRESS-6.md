@@ -296,7 +296,7 @@ A first customer's 12 leads failed at the copy step with "the sender profile nee
 
 ## 6l — corporate job seekers (2026-12-08)
 
-Built on a branch; **not merged or deployed**.
+Merged (PR #188) and **deployed 2026-12-08**; public health check only. Live gate not run.
 
 **Done:** stored track and role family; Don't contact and Keep private (proposed by the profile draft, checked on save, scrubbed from prompts and outputs, publish refused); corporate prompts chosen by track; discovery by track with the employer excluded before screening; LinkedIn first, held catch-all leads counting as LinkedIn ready; web4 lists, including a website box for a proposed employer with none.
 
