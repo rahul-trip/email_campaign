@@ -53,7 +53,13 @@ from outbound.domain.discovery import (
     with_india,
     with_required_regional,
 )
-from outbound.domain.domains import is_free_mail, is_platform, is_reserved, registrable_domain
+from outbound.domain.domains import (
+    is_country_site,
+    is_free_mail,
+    is_platform,
+    is_reserved,
+    registrable_domain,
+)
 from outbound.domain.entities import Campaign
 from outbound.domain.enums import (
     CandidateVerdict,
@@ -1008,7 +1014,9 @@ class Discoverer:
 
     def _website(self, item: Found) -> str | None:
         """The company's own website: the search result whose domain is its name; else the one
-        a model picks from the likeliest results by reading them (it may pick none)."""
+        a model picks from the likeliest results by reading them (it may pick none). A name on
+        a country's address may be a namesake there ("scaleai.ca" is not Scale AI), so the
+        model reads that one too."""
         if self.resolve is None:
             return None
         try:
@@ -1016,7 +1024,8 @@ class Discoverer:
         except ProviderError as error:
             log.warning("discovery_website_failed", reason=str(error)[:200])
             return None
-        if found and found[0].confidence >= MIN_CONFIDENCE:
+        sure = bool(found) and found[0].confidence >= MIN_CONFIDENCE
+        if sure and (self.llm is None or not is_country_site(found[0].domain)):
             return found[0].domain
         return self._picked(item, found[:WEBSITE_CHOICES])
 

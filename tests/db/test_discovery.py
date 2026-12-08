@@ -884,3 +884,28 @@ def test_a_run_without_places_asks_for_the_briefs_own(
     assert world.directory.queries[0].regions == tuple(
         (campaign.icp_brief or {}).get("regions", [])
     )
+
+
+@pytest.mark.parametrize(("pick", "taken"), [({"n": 2}, "scale.com"), ({"n": 0}, None)])
+def test_a_name_on_a_countrys_address_is_taken_only_when_the_model_confirms_it(
+    engine: Engine,
+    factory: UnitOfWorkFactory,
+    platform: PlatformUnitOfWorkFactory,
+    pick: object,
+    taken: str | None,
+) -> None:
+    # Live: "scaleai.ca" matched "Scale AI" letter for letter and beat the real scale.com.
+    ws, pipeline, world, container = setup(engine, factory, platform)
+    world.directory.mentions = []
+    world.llm.replies["website"] = pick
+    world.search.hits = [
+        SearchHit(url="https://scaleai.ca", title="SCALE AI Canada", snippet="A supercluster."),
+        SearchHit(url="https://scale.com", title="Scale AI", snippet="Data for AI. Scale AI."),
+    ]
+    world.llm.replies["extract"] = {
+        "companies": [{"name": "Scale AI", "website": "", "what_it_says": "Data for AI."}]
+    }
+    run(pipeline, container, ws, 5, "run-1")
+    with factory(ws) as uow:
+        [company] = uow.candidates.for_run("run-1")
+    assert company.domain == taken

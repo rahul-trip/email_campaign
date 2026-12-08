@@ -71,7 +71,7 @@ SOURCE_ORDER = (ROLE_SEARCH, YC, HN_HIRING, HIRING_BOARDS, TECHEU, CH, EXA, ARTI
 # A source as a person reads it ("Found in the Y Combinator directory"), for a job seeker's notes.
 SOURCE_NAMES = {
     YC: "the Y Combinator directory",
-    ROLE_SEARCH: "an open role found by web search",
+    ROLE_SEARCH: "a search of open roles",
     HN_HIRING: "Hacker News Who is hiring",
     HIRING_BOARDS: "a company job board",
     TECHEU: "the Tech.eu funding explorer",

@@ -133,6 +133,16 @@ def board_for_domain(domain: str) -> BoardRef | None:
     return curated_boards().get(root)
 
 
+def domain_for_board(ref: BoardRef) -> str | None:
+    """The website of the company whose board this is, when the curated list holds it."""
+    return _board_domains().get((ref.vendor, ref.name.lower()))
+
+
+@lru_cache(maxsize=1)
+def _board_domains() -> Mapping[tuple[str, str], str]:
+    return {(b.ref.vendor, b.ref.name.lower()): b.domain for b in load_boards()}
+
+
 class HiringBoards:
     name = HIRING_BOARDS
 
