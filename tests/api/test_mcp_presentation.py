@@ -96,7 +96,8 @@ def test_the_raw_record_is_still_there_when_asked_for_in_detail(
     stopped_lead(app, ws, "greptile.com", LIMIT)
     token = token_for(app, ADMIN, ws)
     [row] = call(client, token, "search_leads", response_format="detailed")["items"]
-    assert row["last_error"] == LIMIT and row["attempts"] == 5  # never past the limit
+    assert "usage limit" in row["last_error"] and "tavily" not in row["last_error"]
+    assert row["attempts"] == 5  # never past the limit
     activity = call(
         client, token, "get_lead_activity", company="greptile.com", response_format="detailed"
     )

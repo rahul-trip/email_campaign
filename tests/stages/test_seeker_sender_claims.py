@@ -371,3 +371,10 @@ def test_a_drafted_profile_keeps_what_a_source_states() -> None:
     fields: dict[str, Any] = {"location": "Pune, India", "narrative": "Mira builds queues."}
     _without_guesses(fields, "Mira Test. Based in Pune, India. Backend engineer.")
     assert fields["location"] == "Pune, India"
+
+
+def test_a_generic_opening_is_a_matter_of_style_not_of_grounding() -> None:
+    from outbound.prompts.seeker import SEEKER_CRITIC_SYSTEM_PROMPT
+
+    opening = SEEKER_CRITIC_SYSTEM_PROMPT.split("opening: does")[1].split("wants_role:")[0]
+    assert "human is false" in opening and "does not make grounded false" in opening

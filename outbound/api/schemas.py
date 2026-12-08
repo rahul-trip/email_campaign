@@ -10,6 +10,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    ValidationInfo,
     computed_field,
     field_validator,
 )
@@ -243,6 +244,13 @@ class NotificationOut(Out):
     data: dict[str, Any]
     read: bool
     created_at: datetime
+
+    @field_validator("data")
+    @classmethod
+    def _readable(cls, value: dict[str, Any], info: ValidationInfo) -> dict[str, Any]:
+        if info.data.get("kind") == "platform_alert":  # for staff, who need the detail
+            return value
+        return readable_event_data(value)
 
 
 class NotificationsOut(Out):
@@ -691,6 +699,11 @@ class RowOut(Out):
     reason: str | None
     row_id: str | None
 
+    @field_validator("reason")
+    @classmethod
+    def _readable(cls, value: str | None) -> str | None:
+        return customer_error(value)
+
 
 class IntakeOut(Out):
     batch_id: str | None
@@ -705,6 +718,11 @@ class WaitingRowOut(Out):
     resolved_domain: str | None
     resolution_confidence: float | None
     reason: str | None
+
+    @field_validator("reason")
+    @classmethod
+    def _readable(cls, value: str | None) -> str | None:
+        return customer_error(value)
 
 
 class ConfirmIn(In):
@@ -1087,6 +1105,11 @@ class RunOut(Out):
     # each, less what they paid before), and leads it researched without reaching (4 each).
     leads_reached: int = 0
     leads_researched: int = 0
+
+    @field_validator("counts")
+    @classmethod
+    def _readable(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        return None if value is None else readable_event_data(value)
 
 
 class EngineOut(Out):

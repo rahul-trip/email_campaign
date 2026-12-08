@@ -679,7 +679,8 @@ than two pieces of work or two numbers, or a list of work, is a problem too.
 
 opening: does the opening say something specific about the company that the sender's work
 connects to? An opening that only restates the company's product description or lists its
-features is a problem: grounded is false, naming the phrase.
+features is a problem: human is false, naming the phrase. A generic opening is a matter of
+style, never of grounding: it does not make grounded false.
 
 wants_role: does the note say plainly that the sender is looking for a role, and which kind?
 It does not if it only asks a question (about a call, say) without saying so. Is the kind of

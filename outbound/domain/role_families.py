@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass
+from functools import cache
 
 
 @dataclass(frozen=True)
@@ -261,8 +262,13 @@ def normalise(title: str) -> str:
     return " ".join(text.split())
 
 
+@cache  # the table has more phrases than ``re`` keeps compiled: without this each is rebuilt
+def _phrase(phrase: str) -> re.Pattern[str]:
+    return re.compile(rf"(?<![\w+#]){re.escape(phrase)}(?![\w+#])")
+
+
 def _has(text: str, phrase: str) -> bool:
-    return re.search(rf"(?<![\w+#]){re.escape(phrase)}(?![\w+#])", text) is not None
+    return _phrase(phrase).search(text) is not None
 
 
 def families_of(title: str) -> tuple[str, ...]:

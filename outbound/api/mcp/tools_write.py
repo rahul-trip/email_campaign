@@ -18,7 +18,7 @@ from urllib.parse import quote
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from outbound.api.mcp import present
 from outbound.api.mcp.access import Access, dump, tool
@@ -35,6 +35,7 @@ from outbound.api.routers import settings as settings_routes
 from outbound.api.routers.targets import intake_out
 from outbound.api.schemas import CampaignIn, CampaignPatch, SenderProfileIn
 from outbound.domain.brief import Brief
+from outbound.domain.company_size import SizeClass
 from outbound.domain.enums import ImportSource, PlanChoice
 from outbound.domain.permissions import Permission
 from outbound.domain.permissions import Permission as P
@@ -93,7 +94,23 @@ class NewTarget(BaseModel):
 REPLACES = " The whole new list: it replaces the old one (read it first to add to it)."
 
 
-class ProfileChanges(BaseModel):
+class Changes(BaseModel):
+    """Changes by field name. A name it does not know is refused, never silently dropped."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _known(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            unknown = sorted(set(data) - set(cls.model_fields))
+            if unknown:
+                raise ValueError(
+                    f"unknown field(s): {', '.join(unknown)}. "
+                    f"Allowed: {', '.join(cls.model_fields)}."
+                )
+        return data
+
+
+class ProfileChanges(Changes):
     """The sender profile fields to change; leave out the ones that stay. The engine writes
     every email from this profile."""
 
@@ -156,6 +173,27 @@ class ProfileChanges(BaseModel):
         Field(max_length=30, description="Results for customers that emails may cite; only "
               "true ones." + REPLACES),
     ] = None  # fmt: skip
+    privacy_url: Annotated[
+        str | None,
+        Field(max_length=300, description="Sellers only: your privacy policy page (https)."),
+    ] = None
+    years: Annotated[
+        int | None, Field(ge=0, le=60, description="Job seekers only: years of experience.")
+    ] = None
+    notice_period: Annotated[
+        str | None, Field(max_length=200, description="Job seekers only: your notice period.")
+    ] = None
+    overlap_hours: Annotated[
+        str | None,
+        Field(max_length=200, description="Job seekers only: hours you can overlap with."),
+    ] = None
+    location: Annotated[
+        str | None, Field(max_length=200, description="Job seekers only: where you live now.")
+    ] = None
+    roles_sought: Annotated[
+        list[Annotated[str, Field(max_length=120)]] | None,
+        Field(max_length=10, description="Job seekers only: the roles you look for." + REPLACES),
+    ] = None
     greeting: Annotated[
         Literal["Hi", "Hello", "Dear"] | None, Field(description="How emails open.")
     ] = None
@@ -175,7 +213,7 @@ class MustHave(BaseModel):
     weight: Annotated[int, Field(ge=1, le=3, description="How much it counts, 1 to 3.")] = 1
 
 
-class BriefChanges(BaseModel):
+class BriefChanges(Changes):
     """The ideal-customer brief fields to change; leave out the ones that stay. Discovery
     searches by it, screens what it finds against it, and each lead's fit score is judged
     against it."""
@@ -234,6 +272,13 @@ class BriefChanges(BaseModel):
     source_hints: Annotated[
         list[Annotated[str, Field(max_length=300)]] | None,
         Field(max_length=30, description="Kinds of page that list such companies." + REPLACES),
+    ] = None
+    size_classes: Annotated[
+        list[SizeClass] | None,
+        Field(max_length=3, description="Job seekers only: company sizes wanted." + REPLACES),
+    ] = None
+    remote: Annotated[
+        bool | None, Field(description="Job seekers only: whether remote roles are wanted.")
     ] = None
     seed_companies: Annotated[
         list[Annotated[str, Field(max_length=300)]] | None,
@@ -529,7 +574,7 @@ def register(server: MCPServer, access: Access) -> None:
             if brief_given:
                 old = Brief.from_json(current.get("icp_brief")).to_json()
                 new = Brief.from_json({**old, **brief_given}).to_json()
-                found += _changes(old, {k: new[k] for k in brief_given}, "brief.")
+                found += _changes(old, {k: new.get(k) for k in brief_given}, "brief.")
                 given["icp_brief"] = new
             url = opened.link("/campaigns")
             answer: dict[str, Any] = {"campaign_id": current["id"], "name": current["name"]}

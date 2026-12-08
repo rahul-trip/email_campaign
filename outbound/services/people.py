@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from outbound.db.errors import NotFound
 from outbound.domain.enums import WORKABLE_CONTACT_STATUSES
 from outbound.providers.errors import ProviderError
+from outbound.runner.failures import customer_error
 from outbound.services.leads import FreshPerson, LeadError, LeadService
 from outbound.services.linkedin import LinkedInService
 
@@ -74,7 +75,7 @@ class PeopleSearch:
             except IntegrityError:  # another lead, searched at the same moment, took that profile
                 found = self._leads.find_people_again(company_id, roles=roles)
         except (LeadError, ProviderError, NotFound) as error:
-            return FoundForLead(company_id, error=str(error)[:300])
+            return FoundForLead(company_id, error=_plain(error)[:300])
         people = tuple(self._reach(p, reach) for p in found.people)
         return FoundForLead(
             company_id,
@@ -119,7 +120,7 @@ class PeopleSearch:
         try:
             self._leads.retry_email(person.contact_id)
         except (LeadError, NotFound) as error:
-            return str(error)[:200]
+            return _plain(error)[:200]
         return "asked"
 
     def _write_linkedin(self, person: FreshPerson) -> str:
@@ -128,5 +129,12 @@ class PeopleSearch:
         try:
             self._linkedin.write(person.contact_id)
         except (LeadError, ProviderError, NotFound) as error:
-            return str(error)[:200]
+            return _plain(error)[:200]
         return "written"
+
+
+def _plain(error: Exception) -> str:
+    """An error's words for the customer; a vendor's failure never names the vendor."""
+    if isinstance(error, ProviderError):
+        return customer_error(f"{type(error).__name__}: {error}") or ""
+    return str(error)

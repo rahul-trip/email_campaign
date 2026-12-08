@@ -144,3 +144,17 @@ def test_every_match_says_why() -> None:
     assert role_match("Agentic AI Engineer", GENAI).why.startswith("Same line of work")
     assert "Related" in role_match("Data Engineer", GENAI).why
     assert role_match("Account Executive", GENAI).why == ""
+
+
+def test_a_job_beside_engineering_is_not_a_match_unless_it_is_asked_for() -> None:
+    architect = Wish(roles=("GenAI Architect",))
+    for title in (
+        "Forward Deployed Product Manager",
+        "AI Product Manager",
+        "QA Data Analyst, GenAI",
+        "Technical Program Manager, AI",
+        "QA Engineer, AI",
+    ):
+        assert role_match(title, architect).strength == 0, title
+    assert role_match("Forward Deployed Engineer", architect).strength == 3
+    assert role_match("AI Product Manager", Wish(roles=("AI Product Manager",))).strength == 3
