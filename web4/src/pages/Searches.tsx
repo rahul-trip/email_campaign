@@ -32,7 +32,8 @@ export function SearchesPage() {
   const busy = (runs.data ?? []).some(isLive);
   const stopped = !engine.loading && !engine.running;
   const perDay = auto.data?.per_day;
-  const often = perDay ? ` Runs on its own ${TIMES[perDay] ?? `${perDay} times`} a day, or start one now.` : " Start one now.";
+  // The same state the cards below report: no "runs on its own" while setup holds it back.
+  const often = auto.data?.reason === "setup_not_done" ? " Automatic searches start once setup is finished; you can start one now." : perDay ? ` Runs on its own ${TIMES[perDay] ?? `${perDay} times`} a day, or start one now.` : " Start one now.";
 
   return (
     <>

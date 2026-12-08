@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
 import { ago, shortDay } from "../lib/format";
-import { useActiveRun, useEngine } from "../lib/engine";
+import { useActiveRun, useEngine, nextSearchAt } from "../lib/engine";
 import { useUsage } from "../lib/usage";
 import { useMode } from "../mode/ModeContext";
 import { AccountMenu } from "./AccountMenu";
@@ -32,7 +32,8 @@ function EngineChip({ compact = false }: { compact?: boolean }) {
   const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 60_000 });
   if (engine.loading) return compact ? null : <span aria-hidden className="shimmer h-9 w-52 rounded-full" />;
   const chip = "inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-small font-medium whitespace-nowrap";
-  const next = auto.data?.next_search ? new Date(auto.data.next_search).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
+  const at = nextSearchAt(auto.data);
+  const next = at ? new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
   const since = run.active?.started_at ?? run.active?.created_at;
   const state: { text: string; look: string; icon: ReactNode } = !engine.running
     ? { text: "Engine stopped", look: "bg-surface-3 text-ink", icon: <Pause className="size-4 text-ink-2" aria-hidden /> }
@@ -116,13 +117,13 @@ function TopSearch({ onOpen }: { onOpen: () => void }) {
         className="mr-auto hidden min-h-10 w-full max-w-[420px] items-center gap-2.5 rounded-control border border-line-strong bg-surface px-3 text-left text-body text-faint hover:border-ink-2 md:flex"
       >
         <Search className="size-4.5 shrink-0 text-ink-2" aria-hidden />
-        <span className="flex-1 truncate">Search {words.records.toLowerCase()}, people…</span>
+        <span className="flex-1 truncate">Search {words.records.toLowerCase()} and pages…</span>
         <kbd className="rounded-md border border-line bg-surface-2 px-1.5 font-sans text-label font-semibold text-ink-2">{MOD}K</kbd>
       </button>
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Search ${words.records.toLowerCase()}, people and pages`}
+        aria-label={`Search ${words.records.toLowerCase()} and pages`}
         className="flex size-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2 md:hidden"
       >
         <Search className="size-5" aria-hidden />

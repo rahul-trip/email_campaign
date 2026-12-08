@@ -14,6 +14,7 @@ import { Block, Button, buttonClass, Card, ErrorState } from "../../ui/core";
 import { ChipToggle, Field, Input, Segmented, Textarea } from "../../ui/form";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
 import { ago, when } from "../../lib/format";
+import { serviceName } from "../../lib/status";
 import { RULE_OUT_EFFECT, RULE_OUT_MAX, ruleOutProblem, useRuleOut, useRuleOutWords } from "../records/ruleOut";
 import { diffCount, namedIn, readDraft, removeSentence, scoreParts, shortName, splitFooter, splitTerms, wordDiff, writeDraft, type Term } from "./local";
 import { EmailBadge, emailOf } from "./Queue";
@@ -264,8 +265,8 @@ export function DraftPanel({
   const provenance = !job && address && (
     <p className="mt-0.5 text-label text-muted">
       {PROVENANCE[address.provenance]}
-      {address.found_by && `, found by ${address.found_by}`}
-      {address.verified_by && `, checked by ${address.verified_by}`}
+      {address.found_by && `, found by: ${serviceName(address.found_by)}`}
+      {address.verified_by && `, checked by: ${serviceName(address.verified_by)}`}
       {address.verified_at && ` ${ago(address.verified_at)}`}
     </p>
   );
@@ -744,8 +745,8 @@ export function DraftPanel({
   const primary = (className: string, lead: string) =>
     sender ? (
       <Button variant="primary" className={className} busy={approve.isPending} disabled={!canApprove} {...ro} onClick={approveNow}>
-        <span className="text-center">
-          {lead} <span className="whitespace-nowrap">{sender}</span>
+        <span className="min-w-0 text-center">
+          {lead} <span className="[overflow-wrap:anywhere]">{sender}</span>
         </span>
       </Button>
     ) : mailboxes.pending ? (
@@ -767,7 +768,7 @@ export function DraftPanel({
     );
 
   const bar = (
-    <div className={compact ? "sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface px-4 py-3" : "sticky bottom-0 z-10 -mx-1 border-t border-line bg-bg/95 px-1 pt-3 pb-1 backdrop-blur"}>
+    <div className={compact ? "sticky bottom-14 z-10 -mx-4 border-t border-line bg-surface px-4 py-3 lg:bottom-0" : "sticky bottom-0 z-10 -mx-1 border-t border-line bg-bg/95 px-1 pt-3 pb-1 backdrop-blur"}>
       {!compact && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button variant="tertiary" size="sm" disabled={readOnly} {...ro} onClick={() => setNotFit(true)}>
