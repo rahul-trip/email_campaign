@@ -1073,7 +1073,7 @@
    "next_step": "The first email is out. Follow-ups are not automatic yet.",
    "origin": {
     "at": "<time>",
-    "by": "operator",
+    "by": "the engine",
     "facts": [
      {
       "label": "As supplied",
@@ -1084,10 +1084,6 @@
       "value": "default"
      },
      {
-      "label": "Input",
-      "value": "the command line"
-     },
-     {
       "label": "Matching",
       "value": "matched on domain; website payco.io, 100% sure"
      },
@@ -1096,7 +1092,7 @@
       "value": "discovery"
      }
     ],
-    "how": "Found by the engine's search for companies via the command line"
+    "how": "Found by the engine's search for companies"
    },
    "stages": [
     {
@@ -1222,82 +1218,7 @@
     {
      "calls": [
       {
-       "asked": "Jane Doe at payco.io",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "address found",
-       "operation": "find",
-       "outcome": "hit",
-       "provider": "finder"
-      },
-      {
-       "asked": "Jane Doe at payco.io",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "nothing found",
-       "operation": "find",
-       "outcome": "miss",
-       "provider": "directory"
-      },
-      {
-       "asked": "jane.doe@payco.io",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "valid",
-       "operation": "verify",
-       "outcome": "hit",
-       "provider": "verifier"
-      }
-     ],
-     "credits_milli": 0,
-     "facts": [
-      {
-       "label": "Address pattern",
-       "value": "{first}.{last}"
-      },
-      {
-       "label": "Jane Doe",
-       "value": "jane.doe@payco.io is valid (primary); api database, found by finder, checked by verifier"
-      }
-     ],
-     "incidents": [],
-     "key": "email",
-     "label": "Email address",
-     "reached_at": "<time>",
-     "state": "done",
-     "summary": "Using an address that is valid."
-    },
-    {
-     "calls": [
-      {
-       "asked": "\"Payco\"",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "no match",
-       "operation": "lookup",
-       "outcome": "miss",
-       "provider": "fake-registry"
-      },
-      {
-       "asked": "\"\"Payco\"\", news, last 180 days",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "0 results",
-       "operation": "search",
-       "outcome": "miss",
-       "provider": "fake-search"
-      },
-      {
-       "asked": "\"grid forecasting software (regulation OR tender OR market OR funding OR acquisition)\", news, last 90 days",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "0 results",
-       "operation": "search",
-       "outcome": "miss",
-       "provider": "fake-search"
-      },
-      {
-       "asked": "\"site:linkedin.com/in \"Jane Doe\" \"Payco\"\"",
+       "asked": "A search of LinkedIn: Jane Doe Payco",
        "at": "<time>",
        "credits_milli": 0,
        "got": "1 result",
@@ -1306,22 +1227,49 @@
        "provider": "fake-search"
       },
       {
-       "asked": "fake-model: \"You check one company against each criterion of a seller's ideal-customer brief,\u2026\"",
+       "asked": "A search of the web: Payco, news, last 180 days",
        "at": "<time>",
        "credits_milli": 0,
-       "got": "1000 tokens in, 200 out",
+       "got": "0 results",
+       "operation": "search",
+       "outcome": "miss",
+       "provider": "fake-search"
+      },
+      {
+       "asked": "A search of the web: grid forecasting software regulation tender market funding acquisition, news, last 90 days",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "0 results",
+       "operation": "search",
+       "outcome": "miss",
+       "provider": "fake-search"
+      },
+      {
+       "asked": "Reading and writing with AI",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "",
        "operation": "complete",
        "outcome": "hit",
        "provider": "fake-llm"
       },
       {
-       "asked": "fake-model: \"You read a company's own web pages and report what a salesperson needs before wr\u2026\"",
+       "asked": "Reading and writing with AI",
        "at": "<time>",
        "credits_milli": 0,
-       "got": "1000 tokens in, 200 out",
+       "got": "",
        "operation": "complete",
        "outcome": "hit",
        "provider": "fake-llm"
+      },
+      {
+       "asked": "\"Payco\"",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "no match",
+       "operation": "lookup",
+       "outcome": "miss",
+       "provider": "fake-registry"
       },
       {
        "asked": "https://payco.io, https://payco.io/about, https://payco.io/contact +2 more",
@@ -1374,19 +1322,67 @@
     {
      "calls": [
       {
-       "asked": "fake-model: \"You check a cold email before it goes to a person. Answer two questions. grounde\u2026\"",
+       "asked": "Jane Doe at payco.io",
        "at": "<time>",
        "credits_milli": 0,
-       "got": "1000 tokens in, 200 out",
+       "got": "address found",
+       "operation": "find",
+       "outcome": "hit",
+       "provider": "finder"
+      },
+      {
+       "asked": "Jane Doe at payco.io",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "nothing found",
+       "operation": "find",
+       "outcome": "miss",
+       "provider": "directory"
+      },
+      {
+       "asked": "jane.doe@payco.io",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "valid",
+       "operation": "verify",
+       "outcome": "hit",
+       "provider": "verifier"
+      }
+     ],
+     "credits_milli": 0,
+     "facts": [
+      {
+       "label": "Address pattern",
+       "value": "{first}.{last}"
+      },
+      {
+       "label": "Jane Doe",
+       "value": "jane.doe@payco.io is valid (primary); api database, checked"
+      }
+     ],
+     "incidents": [],
+     "key": "email",
+     "label": "Email address",
+     "reached_at": "<time>",
+     "state": "done",
+     "summary": "Using an address that is valid."
+    },
+    {
+     "calls": [
+      {
+       "asked": "Reading and writing with AI",
+       "at": "<time>",
+       "credits_milli": 0,
+       "got": "",
        "operation": "complete",
        "outcome": "hit",
        "provider": "fake-llm"
       },
       {
-       "asked": "fake-model: \"You write the first email from one person at a company to one named person at an\u2026\"",
+       "asked": "Reading and writing with AI",
        "at": "<time>",
        "credits_milli": 0,
-       "got": "1000 tokens in, 200 out",
+       "got": "",
        "operation": "complete",
        "outcome": "hit",
        "provider": "fake-llm"
@@ -1830,6 +1826,39 @@
  "/api/companies/<id>/waterfall": {
   "json": [
    {
+    "asked": "A search of LinkedIn: Jane Doe Payco",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "1 result",
+    "latency_ms": "<varies>",
+    "operation": "search",
+    "outcome": "hit",
+    "provider": "fake-search"
+   },
+   {
+    "asked": "A search of the web: Payco, news, last 180 days",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "0 results",
+    "latency_ms": "<varies>",
+    "operation": "search",
+    "outcome": "miss",
+    "provider": "fake-search"
+   },
+   {
+    "asked": "A search of the web: grid forecasting software regulation tender market funding acquisition, news, last 90 days",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "0 results",
+    "latency_ms": "<varies>",
+    "operation": "search",
+    "outcome": "miss",
+    "provider": "fake-search"
+   },
+   {
     "asked": "Jane Doe at payco.io",
     "at": "<time>",
     "contact_id": "<id>",
@@ -1852,6 +1881,50 @@
     "provider": "directory"
    },
    {
+    "asked": "Reading and writing with AI",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "",
+    "latency_ms": "<varies>",
+    "operation": "complete",
+    "outcome": "hit",
+    "provider": "fake-llm"
+   },
+   {
+    "asked": "Reading and writing with AI",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "",
+    "latency_ms": "<varies>",
+    "operation": "complete",
+    "outcome": "hit",
+    "provider": "fake-llm"
+   },
+   {
+    "asked": "Reading and writing with AI",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "",
+    "latency_ms": "<varies>",
+    "operation": "complete",
+    "outcome": "hit",
+    "provider": "fake-llm"
+   },
+   {
+    "asked": "Reading and writing with AI",
+    "at": "<time>",
+    "contact_id": null,
+    "credits_milli": 0,
+    "got": "",
+    "latency_ms": "<varies>",
+    "operation": "complete",
+    "outcome": "hit",
+    "provider": "fake-llm"
+   },
+   {
     "asked": "\"Payco\"",
     "at": "<time>",
     "contact_id": null,
@@ -1861,83 +1934,6 @@
     "operation": "lookup",
     "outcome": "miss",
     "provider": "fake-registry"
-   },
-   {
-    "asked": "\"\"Payco\"\", news, last 180 days",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "0 results",
-    "latency_ms": "<varies>",
-    "operation": "search",
-    "outcome": "miss",
-    "provider": "fake-search"
-   },
-   {
-    "asked": "\"grid forecasting software (regulation OR tender OR market OR funding OR acquisition)\", news, last 90 days",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "0 results",
-    "latency_ms": "<varies>",
-    "operation": "search",
-    "outcome": "miss",
-    "provider": "fake-search"
-   },
-   {
-    "asked": "\"site:linkedin.com/in \"Jane Doe\" \"Payco\"\"",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "1 result",
-    "latency_ms": "<varies>",
-    "operation": "search",
-    "outcome": "hit",
-    "provider": "fake-search"
-   },
-   {
-    "asked": "fake-model: \"You check a cold email before it goes to a person. Answer two questions. grounde\u2026\"",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "1000 tokens in, 200 out",
-    "latency_ms": "<varies>",
-    "operation": "complete",
-    "outcome": "hit",
-    "provider": "fake-llm"
-   },
-   {
-    "asked": "fake-model: \"You check one company against each criterion of a seller's ideal-customer brief,\u2026\"",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "1000 tokens in, 200 out",
-    "latency_ms": "<varies>",
-    "operation": "complete",
-    "outcome": "hit",
-    "provider": "fake-llm"
-   },
-   {
-    "asked": "fake-model: \"You read a company's own web pages and report what a salesperson needs before wr\u2026\"",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "1000 tokens in, 200 out",
-    "latency_ms": "<varies>",
-    "operation": "complete",
-    "outcome": "hit",
-    "provider": "fake-llm"
-   },
-   {
-    "asked": "fake-model: \"You write the first email from one person at a company to one named person at an\u2026\"",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "1000 tokens in, 200 out",
-    "latency_ms": "<varies>",
-    "operation": "complete",
-    "outcome": "hit",
-    "provider": "fake-llm"
    },
    {
     "asked": "https://payco.io, https://payco.io/about, https://payco.io/contact +2 more",
@@ -3599,7 +3595,7 @@
         "rule": "structure"
        },
        {
-        "message": "Do not open about the sender (I, my, we, our). Open with a fact about THEIR company.",
+        "message": "Do not open about yourself (I, my, we, our). Open with a fact about THEIR company.",
         "rule": "opener"
        },
        {

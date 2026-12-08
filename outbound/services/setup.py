@@ -43,6 +43,13 @@ class SetupReport:
         return all(i.status != "missing" for i in self.items)
 
     @property
+    def ready(self) -> bool:
+        """Set up enough to search and write: everything but the mailbox, which is asked for only
+        when the first message is approved. Automatic search and the activity log's "finished
+        onboarding" go by this, not by ``done``."""
+        return all(i.status != "missing" or i.key == "mailbox" for i in self.items)
+
+    @property
     def next(self) -> SetupItem | None:
         return next((i for i in self.items if i.status == "missing"), None)
 

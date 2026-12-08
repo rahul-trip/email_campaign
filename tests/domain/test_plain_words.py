@@ -14,7 +14,10 @@ def test_a_call_shows_no_model_query_syntax_or_code() -> None:
 
 def test_a_checkers_reason_is_short_and_addressed_to_the_person() -> None:
     said = plain_note("The sender has no work like P2's list (P11). It also goes on.")
-    assert said == "You have no work like the list."
+    assert said == "You have no work like the list. It also goes on."
+    long = plain_note("The opening is generic. " + "Name one thing they shipped. " * 12)
+    assert long.startswith("The opening is generic. Name one thing they shipped.")
+    assert len(long) <= 180 and long.endswith(".")
 
 
 def test_headlines_and_other_jobs_are_not_matches() -> None:

@@ -155,6 +155,9 @@ def test_a_sellers_first_screen_costs(
     platform: PlatformUnitOfWorkFactory,
 ) -> None:
     seeded = seed(WorkspaceKind.SELLER, engine, factory, platform)
+    # The first load after setup also records "finished onboarding", once per workspace: the
+    # ceiling is for every load after that.
+    seeded.client.get("/api/setup")
     counter = watch(engine, platform_engine)
     rows = measure(seeded.client, counter, TODAY)
     _write("seller with data", rows)

@@ -214,7 +214,7 @@ class _SetupDone:
         pass
 
     def report(self) -> object:
-        return type("Report", (), {"done": True})()
+        return type("Report", (), {"done": True, "ready": True})()
 
 
 @pytest.fixture

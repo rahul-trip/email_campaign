@@ -56,8 +56,7 @@ def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
     if slim:  # the lead's whole research record is most of an item's size
         company = company.model_copy(update={"research": None, "research_answers": None})
     message = MessageOut.model_validate(item.message)
-    if item.seeker:
-        message.lint_report = plain_report(message.lint_report)
+    message.lint_report = plain_report(message.lint_report)
     return ReviewItemOut(
         message=message,
         company=company,
@@ -148,9 +147,7 @@ def revise(
     revision = svc.review.revise(message_id, body.instructions, current=body.current_body)
     record_activity(svc, act.DRAFT_REVISED, ActivityCategory.REVIEW)
     report = revision.report.to_json()
-    if svc.seeker.job_seeker():
-        report = plain_report(report) or report
-    return RevisionOut(body=revision.body, lint_report=report)
+    return RevisionOut(body=revision.body, lint_report=plain_report(report) or report)
 
 
 @router.post(

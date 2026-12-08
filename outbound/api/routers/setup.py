@@ -37,7 +37,7 @@ router = APIRouter(prefix="/api/setup", tags=["setup"])
 def setup(svc: Annotated[Services, Depends(services)]) -> SetupOut:
     report = svc.setup.report()
     svc.activity.record_onboarding_if_complete(
-        done=report.done, workspace_id=svc.workspace_id, user_id=svc.user_id,
+        done=report.ready, workspace_id=svc.workspace_id, user_id=svc.user_id,
         workspace_kind=svc.workspace_kind, actor_role=svc.actor_role, channel=svc.channel,
     )  # fmt: skip
     return SetupOut(
