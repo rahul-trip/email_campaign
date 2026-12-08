@@ -42,3 +42,9 @@ def test_the_list_has_no_clashes() -> None:
     for g in groups:
         for n in (g.name, *g.aliases):
             assert owner.setdefault(normalise_name(n), g.name) == g.name
+
+
+def test_indian_bank_endings_keep_banks_apart() -> None:
+    assert registrable_domain("www.hdfc.bank.in") == "hdfc.bank.in"
+    assert registrable_domain("icici.bank.in") == "icici.bank.in"
+    assert registrable_domain("example.fin.in") == "example.fin.in"
