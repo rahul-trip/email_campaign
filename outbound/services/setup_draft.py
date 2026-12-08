@@ -24,20 +24,18 @@ from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
 from outbound.domain.candidate import cut_clean, sources_signature, split_line
 from outbound.domain.company_size import SizeClass
-from outbound.domain.domains import registrable_domain
+from outbound.domain.domains import is_free_mail, is_platform, registrable_domain
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind, EntityType, Track, WorkspaceKind
 from outbound.domain.errors import InvalidInput
 from outbound.domain.findings import Origin, build_findings, label_of
-from outbound.domain.private_terms import (
-    AVOID_COMPANIES_KEY,
-    PRIVATE_TERMS_KEY,
+from outbound.domain.private_terms import parse_terms, scrubbed, scrubbed_sources, verified_terms
+from outbound.domain.profile_lists import (
+    AVOID_COMPANIES,
+    MAX_NAME_CHARS,
+    PRIVATE_TERMS,
     for_prompt,
-    parse_terms,
-    scrubbed,
-    scrubbed_sources,
     terms_of,
-    verified_terms,
 )
 from outbound.domain.resume_glance import glance
 from outbound.domain.sender_claims import remove_claims
@@ -331,8 +329,8 @@ class SetupDrafts:
             found = verified_terms(reply.private_terms, raw)
             terms = parse_terms([asdict(t) for t in (*private, *found)])
             fields = scrubbed(fields, terms)
-            fields[PRIVATE_TERMS_KEY] = [asdict(t) for t in terms]
-            fields[AVOID_COMPANIES_KEY] = _avoid_proposals(reply.employers, raw)
+            fields[PRIVATE_TERMS] = [asdict(t) for t in terms]
+            fields[AVOID_COMPANIES] = _avoid_proposals(reply.employers, raw)
         # The drafted headline leads where sources also give a job title: the person picks.
         resume = _resume_of(usable)
         track, _ = assign_track(fields, resume, utcnow().year)
@@ -498,7 +496,7 @@ def _avoid_proposals(employers: Any, resume: str) -> list[dict[str, Any]]:
     for row in employers if isinstance(employers, list) else []:
         if not isinstance(row, dict):
             continue
-        name = " ".join(str(row.get("name") or "").split())[:200]
+        name = " ".join(str(row.get("name") or "").split())[:MAX_NAME_CHARS]
         if name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", said, re.IGNORECASE):
             named[name] = named.get(name, False) or row.get("current") is True
     if not any(named.values()):  # the model named none as current: the résumé's latest
@@ -507,7 +505,10 @@ def _avoid_proposals(employers: Any, resume: str) -> list[dict[str, Any]]:
             named[latest] = True
     out: dict[str, dict[str, Any]] = {}
     for name, current in sorted(named.items(), key=lambda item: not item[1]):
-        group = group_for(name)
+        # A shared service (github.com) is refused when the list is saved: never proposed.
+        group = [
+            p for p in group_for(name) if not (is_platform(p.domain) or is_free_mail(p.domain))
+        ]
         if current and group:
             rows = [(p.group, p.domain) for p in group]
         else:

@@ -17,7 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from outbound.domain.copy_lint import is_peer_title
 from outbound.domain.enums import WorkspaceKind
 from outbound.domain.linkedin import lint_linkedin, shorten_note, without_name
-from outbound.domain.private_terms import for_prompt, scrubbed, terms_of
+from outbound.domain.private_terms import scrubbed
+from outbound.domain.profile_lists import for_prompt, terms_of
 from outbound.domain.sender_claims import claim_issues, remove_claims
 from outbound.domain.track import track_of
 from outbound.prompts import linkedin as prompts

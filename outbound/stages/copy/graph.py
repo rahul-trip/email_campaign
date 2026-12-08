@@ -39,13 +39,8 @@ from outbound.domain.enums import WorkspaceKind
 from outbound.domain.footer import FOOTER_MARK, signature_block, split_footer
 from outbound.domain.job_roles import role_issues, roles_for_note
 from outbound.domain.opener import borrowed_names, opening_sentence, retells, tells_own_news
-from outbound.domain.private_terms import (
-    PrivateTerm,
-    for_prompt,
-    scrubbed,
-    scrubbed_sources,
-    terms_of,
-)
+from outbound.domain.private_terms import PrivateTerm, scrubbed, scrubbed_sources
+from outbound.domain.profile_lists import for_prompt, terms_of, without_sensitive
 from outbound.domain.proof_page import (
     ProofPageContent,
     ProofPageError,
@@ -492,7 +487,7 @@ def _known_text(inp: CopyInput) -> str:
     the answers and the notes about the lead."""
     return json.dumps(
         [
-            public_profile(inp.sender),
+            public_profile(without_sensitive(inp.sender)),
             inp.research,
             inp.answers,
             inp.notes,

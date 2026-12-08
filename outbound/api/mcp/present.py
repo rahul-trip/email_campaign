@@ -267,6 +267,12 @@ def outcome(
             "why": "The workspace has no AI credits left this month.",
             "next_step": "It goes on by itself when credits renew or more are added.",
         }
+    if status == "held" and bucket == "ready":  # a corporate seeker's unproven catch-all
+        return {
+            "state": "LinkedIn message ready",
+            "why": "The address could not be proven, so write on LinkedIn first.",
+            "next_step": "Send the LinkedIn message yourself, then mark it sent.",
+        }
     if status == "held":
         reason = row.get("hold_reason") or ""
         label, why, fix = (HOLDS_SEEKER.get(reason) if seeker else None) or HOLDS.get(

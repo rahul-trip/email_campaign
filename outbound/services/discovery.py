@@ -65,7 +65,8 @@ from outbound.domain.enums import (
     Track,
     WorkspaceKind,
 )
-from outbound.domain.private_terms import AVOID_COMPANIES_KEY, scrubbed, terms_of
+from outbound.domain.private_terms import scrubbed
+from outbound.domain.profile_lists import AVOID_COMPANIES, terms_of
 from outbound.domain.track import track_of
 from outbound.logging import get_logger
 from outbound.prompts.discovery import (
@@ -161,7 +162,7 @@ class Avoided:
 
     @classmethod
     def from_profile(cls, profile: Mapping[str, Any]) -> Avoided:
-        stored = profile.get(AVOID_COMPANIES_KEY)
+        stored = profile.get(AVOID_COMPANIES)
         rows = [
             r
             for r in (stored if isinstance(stored, list) else [])

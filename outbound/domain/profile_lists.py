@@ -18,6 +18,8 @@ from outbound.domain.private_terms import (
     MIN_TERM_CHARS,
     PrivateTerm,
     found_in,
+    parse_terms,
+    scrubbed,
 )
 from outbound.domain.track import public_profile
 
@@ -120,3 +122,13 @@ def shown_profile(profile: Mapping[str, Any]) -> dict[str, Any]:
 def without_sensitive(profile: Mapping[str, Any]) -> dict[str, Any]:
     """The profile without the two lists."""
     return {k: v for k, v in profile.items() if k not in SENSITIVE_KEYS}
+
+
+def terms_of(profile: Mapping[str, Any]) -> list[PrivateTerm]:
+    return parse_terms(profile.get(PRIVATE_TERMS))
+
+
+def for_prompt(profile: Mapping[str, Any]) -> dict[str, Any]:
+    """A profile as a model, a search or a claim check may see it: without the two lists, and
+    then with the private terms replaced in everything else."""
+    return dict(scrubbed(without_sensitive(profile), terms_of(profile)))

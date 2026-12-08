@@ -14,9 +14,6 @@ from typing import Any
 from outbound.domain.entities import CandidateSource
 from outbound.domain.findings import quote_in
 
-PRIVATE_TERMS_KEY = "private_terms"  # in the sender profile
-AVOID_COMPANIES_KEY = "avoid_companies"  # there too: employers never to contact
-
 MAX_TERMS = 50
 MIN_TERM_CHARS = 2
 MAX_TERM_CHARS = 80
@@ -98,10 +95,6 @@ def found_in(text: str, terms: Sequence[PrivateTerm]) -> list[str]:
     return list(dict.fromkeys(t.term for t in terms if _pattern([t.term]).search(text)))
 
 
-def terms_of(profile: Mapping[str, Any]) -> list[PrivateTerm]:
-    return parse_terms(profile.get(PRIVATE_TERMS_KEY))
-
-
 def scrubbed(value: Any, terms: Sequence[PrivateTerm]) -> Any:
     """``value`` with every string in it passed through ``replace`` (keys are ours: kept)."""
     if not terms:
@@ -113,14 +106,6 @@ def scrubbed(value: Any, terms: Sequence[PrivateTerm]) -> Any:
     if isinstance(value, list | tuple):
         return type(value)(scrubbed(v, terms) for v in value)
     return value
-
-
-def for_prompt(profile: Mapping[str, Any]) -> dict[str, Any]:
-    """A profile as a prompt or a search may see it: the terms replaced, and neither the list
-    of terms nor the list of employers to avoid."""
-    terms = terms_of(profile)
-    hidden = (PRIVATE_TERMS_KEY, AVOID_COMPANIES_KEY)
-    return {k: scrubbed(v, terms) for k, v in profile.items() if k not in hidden}
 
 
 def scrubbed_sources(

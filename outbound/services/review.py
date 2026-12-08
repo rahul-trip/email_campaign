@@ -39,7 +39,8 @@ from outbound.domain.enums import (
 )
 from outbound.domain.footer import split_footer
 from outbound.domain.policies import CountryRules
-from outbound.domain.private_terms import found_in, strings_of, terms_of
+from outbound.domain.private_terms import found_in, strings_of
+from outbound.domain.profile_lists import for_prompt, terms_of, without_sensitive
 from outbound.domain.proof_edit import (
     Choice,
     ClaimWarning,
@@ -520,7 +521,9 @@ class ReviewService:
             workspace = uow.workspace()
             profile = dict(workspace.sender_profile) if workspace else {}
             current = ProofPageContent.from_json(page.content)
-            content, warnings = apply_edit(current, edit, profile)  # ProofPageError: 422
+            content, warnings = apply_edit(
+                current, edit, without_sensitive(profile)
+            )  # ProofPageError: 422
             parts = tuple(p for p in content.edited if p not in current.edited) or content.edited
             stored = stored_after_edit(page.content, content)
         if page.state is ProofPageState.PUBLISHED:  # a published page changes at once
@@ -539,7 +542,7 @@ class ReviewService:
         with self._uow(self._workspace_id) as uow:
             uow.companies.get(company_id)
             workspace = uow.workspace()
-            return choices(dict(workspace.sender_profile) if workspace else {})
+            return choices(for_prompt(workspace.sender_profile) if workspace else {})
 
     def proof_page(self, company_id: str) -> tuple[ProofPage | None, str | None]:
         """A company's page and its address (None without a page, or without https)."""

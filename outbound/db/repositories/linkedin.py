@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, not_, or_, select
 
 from outbound.db.models import CompanyRow, ContactRow, LinkedInMessageRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
@@ -12,7 +12,13 @@ from outbound.db.repositories.companies import linkedin_first
 from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
 from outbound.domain.entities import LinkedInMessage
-from outbound.domain.enums import CompanyStatus, EntityType, FailureKind, LinkedInState
+from outbound.domain.enums import (
+    CompanyStatus,
+    EntityType,
+    FailureKind,
+    HoldReason,
+    LinkedInState,
+)
 from outbound.domain.outcomes import Bucket, bucket_of
 from outbound.domain.qualification import HOT_ABOVE
 from outbound.domain.state_machines import LINKEDIN
@@ -156,11 +162,19 @@ class LinkedInRepository(ScopedRepository):
         if country:
             where.append(func.upper(CompanyRow.country_code) == country.strip().upper())
         if no_email is not None:
-            nobody = and_(
-                CompanyRow.status == CompanyStatus.FAILED,
-                CompanyRow.failure_kind.in_((FailureKind.NO_PERSON, FailureKind.NO_EMAIL)),
+            nobody = or_(
+                and_(
+                    CompanyRow.status == CompanyStatus.FAILED,
+                    CompanyRow.failure_kind.in_((FailureKind.NO_PERSON, FailureKind.NO_EMAIL)),
+                ),
+                and_(  # a corporate job seeker's unproven catch-all: nothing provable either
+                    CompanyRow.status == CompanyStatus.HELD,
+                    CompanyRow.hold_reason == HoldReason.CATCH_ALL_UNVERIFIED,
+                    linkedin_first(),
+                ),
             )
-            where.append(nobody if no_email else ~nobody)
+            # A null column must not drop a row from the "others".
+            where.append(nobody if no_email else not_(func.coalesce(nobody, False)))
         if text:
             like = f"%{text.strip().lower()}%"
             where.append(

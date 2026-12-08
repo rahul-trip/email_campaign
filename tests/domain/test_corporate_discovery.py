@@ -3,6 +3,9 @@ the wording checks. Synthetic data only."""
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
+from outbound.api.mcp.present import outcome
 from outbound.domain.brief import Brief
 from outbound.domain.copy_lint import peer_ask_problem
 from outbound.domain.discovery import (
@@ -73,3 +76,9 @@ def test_a_nationality_before_a_corporate_noun_is_a_claim_on_that_track() -> Non
     said = "I write as an Indian manager."
     assert claim_issues(said, {"track": "corporate"})
     assert claim_issues("I write as an Indian engineer.", {})
+
+
+def test_a_held_corporate_lead_with_a_message_reads_as_ready() -> None:
+    row = {"status": "held", "bucket": "ready", "hold_reason": "catch_all_unverified"}
+    said = outcome(row, now=datetime(2026, 1, 1, tzinfo=UTC))
+    assert said["state"] == "LinkedIn message ready"

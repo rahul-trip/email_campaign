@@ -16,7 +16,8 @@ from outbound.domain.brief import Brief, for_seeker
 from outbound.domain.discovery import regions
 from outbound.domain.entities import Campaign
 from outbound.domain.enums import WorkspaceKind
-from outbound.domain.private_terms import for_prompt, scrubbed, terms_of
+from outbound.domain.private_terms import scrubbed
+from outbound.domain.profile_lists import for_prompt, terms_of
 from outbound.domain.track import track_of
 from outbound.logging import get_logger
 from outbound.prompts.brief import SYSTEM_PROMPT, user_prompt

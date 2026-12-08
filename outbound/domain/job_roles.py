@@ -27,7 +27,8 @@ from urllib.parse import urlsplit
 
 from outbound.domain.domains import registrable_domain
 from outbound.domain.enums import Track
-from outbound.domain.private_terms import for_prompt, scrubbed, terms_of
+from outbound.domain.private_terms import scrubbed
+from outbound.domain.profile_lists import for_prompt, terms_of
 from outbound.domain.ranking import is_commercial, is_hiring_role, normalise_title
 from outbound.domain.resume_glance import HeldRole, held_roles
 from outbound.domain.role_families import (

@@ -21,7 +21,8 @@ from outbound.domain.job_roles import Wish
 from outbound.domain.names import display_name, same_person
 from outbound.domain.placement import Placement
 from outbound.domain.policies import OPERATOR_CHOSEN
-from outbound.domain.private_terms import scrubbed, terms_of
+from outbound.domain.private_terms import scrubbed
+from outbound.domain.profile_lists import terms_of
 from outbound.logging import get_logger
 from outbound.stages.base import StageContext, StageResult
 from outbound.stages.contribute import share_company
