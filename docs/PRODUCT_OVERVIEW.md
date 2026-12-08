@@ -31,6 +31,61 @@ Every account belongs to one or more workspaces, and each workspace is one of tw
 | Platform admin (staff) | Admin console: customers, plans, credits, vendor keys, AI models, activity. No access to lead content |
 | Platform superadmin (alpha only) | The above, plus read-only access to any workspace |
 
+## Indexes and data sources
+
+These are the indexes Outbound searches to find companies, roles and people. "Free" means no key and no per-call charge to us.
+
+### Finding companies
+
+| Index | What it holds | Used for | Access and cost | Limits to know |
+|---|---|---|---|---|
+| Open-role search | Roles on public job boards and careers pages, found by web search and confirmed on the page itself | Job seekers (asked first) | Paid web search | A role is kept only if the board or page lists it |
+| Y Combinator directory | YC's companies, from the public yc-oss mirror, rebuilt daily | Both, when start-ups are wanted | Free | Y Combinator companies only |
+| Hacker News "Who is hiring?" | The monthly hiring thread | Job seekers | Free | Newest month only; English, tech-heavy |
+| Curated company job boards | 247 companies' public boards, kept in our code | Job seekers | Free | Hand-picked list, last checked 4 December 2026 |
+| Tech.eu Funding Explorer | European start-ups by recent funding round | Both, for European searches | Free, licensed CC BY 4.0 (must be cited) | Europe only |
+| Companies House | The UK company register, searched by industry code | Sellers, UK searches | Needs a key | Lists companies, not who is hiring; not checked with live use |
+| Exa | AI company search and "companies like these" | Both | Paid key | Only when a key is set; not checked with live use |
+| Web list pages | Rankings and round-ups found by web search (Tavily), read by an AI model | Both | Paid search and model | Quality depends on the page |
+
+How they are chosen: only sources that suit the brief and are set up are asked. Those whose leads passed the fit check most often in the last 90 days are asked first. Reports shows this as "Where good leads come from".
+
+In this week's live job-seeker searches, the Y Combinator directory, open-role search and job boards were seen at work. Which paid sources are switched on in production should be confirmed in the admin console.
+
+### The curated job board list
+
+| Board system | Companies | | Company size | Companies |
+|---|---|---|---|---|
+| Greenhouse | 128 | | Scale-up | 112 |
+| Ashby | 69 | | Large | 71 |
+| Lever | 42 | | Start-up | 64 |
+| Keka | 7 | | | |
+| Workable | 1 | | | |
+
+97 of the 247 are marked as offering remote roles.
+
+### Reading open roles
+
+Open roles are read from the public feeds of Ashby, Greenhouse, Lever, Workable and Keka, and from companies' own careers pages. Workable and Keka are used only when the company's own pages point to them; Keka's feed is undocumented.
+
+### Finding people and email addresses
+
+| Step | Services |
+|---|---|
+| Research a company | Web search and page reading (Tavily), the company's own website, an AI model |
+| First place to look for an address | Outbound's shared directory of verified addresses (free) |
+| Find an address | Hunter, then Icypeas (default order; staff can change it) |
+| Check an address | MyEmailVerifier, with other checkers available |
+| Catch-all mail servers | A separate resolver service (Scrubby by default; Enrichley and OrbiSearch also built) |
+| A job seeker's own work | Résumé, GitHub, websites, LinkedIn PDF export (their LinkedIn address is never opened) |
+
+### Gaps
+
+- No index of Indian job boards, and no Indian company register.
+- No index of US company registers; US coverage comes from the sources above.
+- No LinkedIn company or job index. A person's LinkedIn address is found by public web search; profile pages are never opened.
+- People Data Labs is not integrated.
+
 ## For job seekers
 
 A job seeker uploads a résumé and gets a list of fitting employers, a person to write to at each, and a note backed by their own work.
@@ -46,8 +101,6 @@ A job seeker uploads a résumé and gets a list of fitting employers, a person t
 | Reach the right person | Prefers recruiters and engineering managers; otherwise the note asks who the right person is |
 | Stand out | A private web page per company showing relevant work. Editable, and public only after approval |
 | Track results | Records Replied, Interview, Not hiring in my country or No, and counts them in Reports |
-
-Known gap: there is no index of Indian job boards.
 
 ## For sellers
 
