@@ -348,6 +348,7 @@ class LintRules:
     # The reader is a peer, not someone who hires (a job seeker's note asks who the right person
     # is, never "are you hiring?").
     peer_recipient: bool = False
+    peer_track: Track = Track.ENGINEERING  # how that reader is spoken of
 
     @classmethod
     def with_length(
@@ -603,17 +604,18 @@ _ASKS_WHO = re.compile(
 )
 
 
-def peer_ask_problem(ask: str) -> str | None:
+def peer_ask_problem(ask: str, track: Track = Track.ENGINEERING) -> str | None:
     """What is wrong with a closing question put to a peer: it asks them whether THEY are
     hiring, or it does not ask who the right person is (or whether their team is hiring)."""
+    reader = "a colleague in this line of work" if track is Track.CORPORATE else "an engineer"
     if _ASKS_HIRING.search(ask):
         return (
-            "The reader is an engineer, not the person who hires: do not ask whether they are"
+            f"The reader is {reader}, not the person who hires: do not ask whether they are"
             " hiring. Ask who the right person is to talk to, or whether their team is hiring."
         )
     if not _ASKS_WHO.search(ask):
         return (
-            "The reader is an engineer, not the person who hires: ask who the right person is"
+            f"The reader is {reader}, not the person who hires: ask who the right person is"
             " to talk to about this kind of work, or whether their team is hiring."
         )
     return None
@@ -757,7 +759,10 @@ def lint(
                     " another way, about the fact you opened with.",
                 )
             )
-        if rules.peer_recipient and (problem := peer_ask_problem(sentences[-1])) is not None:
+        if (
+            rules.peer_recipient
+            and (problem := peer_ask_problem(sentences[-1], rules.peer_track)) is not None
+        ):
             issues.append(LintIssue("ask_target", problem))
 
     if step == 0 and rules.says_role_wanted and not _WANTS_A_ROLE.search(main):

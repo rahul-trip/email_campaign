@@ -24,6 +24,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from outbound.domain.enums import Track
 from outbound.domain.places import (
     COUNTRIES,
     DEMONYMS,
@@ -32,6 +33,7 @@ from outbound.domain.places import (
     locative_before,
     mentions,
 )
+from outbound.domain.track import track_of
 
 _P = r"['\u2019]"
 _PLACE = (
@@ -66,11 +68,6 @@ _THIRD = re.compile(
 _BASED = re.compile(
     rf"\b(?:[Bb]ased|[Ll]ocated)\s+(?:in|out of)\s+({_PLACE})"
     rf"|\b[Ww]orking\s+(?:from|out of)\s+({_PLACE})|\b[Ll]iving\s+in\s+({_PLACE})"
-)
-_BASED_ADJ = re.compile(
-    rf"\b{_I}\s+(?:an?\s+)?({_PLACE})-based\b"
-    rf"|\b({_PLACE})-based\s+(?:[a-z-]+\s+){{0,3}}"
-    r"(?:engineer|developer|dev|freelancer|contractor|candidate|programmer)\b"
 )
 # A sentence about the sender with no "I": a participle fragment ("Based in Pune, ...").
 _FRAGMENT = re.compile(
@@ -113,12 +110,6 @@ _HOURS_AFTER = re.compile(
 _SELF_BEFORE = re.compile(
     rf"(?:[Ii]{_P}m|[Ii] am|\bam|\bas an?|\bmy|\ban?|\bbeing|\bborn)\s+(?:an?\s+)?$", re.I
 )
-_SELF_AFTER = re.compile(
-    r"^\s+(?:citizens?|nationals?|passport|native|background|heritage|origin|roots|engineer|"
-    r"developer|dev|programmer|speaker)\b",
-    re.IGNORECASE,
-)
-_ROLE_AFTER = re.compile(r"^\s+(?:[a-z-]+\s+){0,2}(?:engineer|developer|dev|programmer)\b", re.I)
 _FIRST = re.compile(rf"\b(?:I|I{_P}m|I{_P}ve|I{_P}d|I{_P}ll|my|me|myself)\b", re.IGNORECASE)
 _THEIRS = re.compile(
     r"\b(?:you|your|you're|they|their|company|startup|start-up|team|teams|client|clients|"
@@ -283,10 +274,46 @@ _NATIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Argentinian", ("argentina",)),
 )
 _NATION_ADJ = "|".join(sorted((a for a, _ in _NATIONS), key=len, reverse=True))
-_NATIONAL = re.compile(
-    rf"\b{_I}\s+(?:an?\s+)?({_NATION_ADJ})\b(?!\s+(?:company|team|business|startup))"
-    rf"|\b(?i:as)\s+an?\s+({_NATION_ADJ})\s+(?:engineer|developer|citizen|national)\b"
-    rf"|\b({_NATION_ADJ})\s+(?:citizen|national|passport)\b|\bmy\s+({_NATION_ADJ})\s+passport\b"
+
+
+@dataclass(frozen=True)
+class _JobWords:
+    """The patterns that name the sender's job, for one track."""
+
+    based_adj: re.Pattern[str]  # "Pune-based engineer"
+    self_after: re.Pattern[str]  # "an Indian engineer"
+    role_after: re.Pattern[str]  # in a subject: a demonym before a job
+    national: re.Pattern[str]
+
+
+def _job_words(more: str = "") -> _JobWords:
+    """``more``: further job nouns, as ``|noun|noun``."""
+    return _JobWords(
+        re.compile(
+            rf"\b{_I}\s+(?:an?\s+)?({_PLACE})-based\b"
+            rf"|\b({_PLACE})-based\s+(?:[a-z-]+\s+){{0,3}}"
+            rf"(?:engineer|developer|dev|freelancer|contractor|candidate|programmer{more})\b"
+        ),
+        re.compile(
+            r"^\s+(?:citizens?|nationals?|passport|native|background|heritage|origin|roots|engineer|"
+            rf"developer|dev|programmer|speaker{more})\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            rf"^\s+(?:[a-z-]+\s+){{0,2}}(?:engineer|developer|dev|programmer{more})\b", re.I
+        ),
+        re.compile(
+            rf"\b{_I}\s+(?:an?\s+)?({_NATION_ADJ})\b(?!\s+(?:company|team|business|startup))"
+            rf"|\b(?i:as)\s+an?\s+({_NATION_ADJ})\s+(?:engineer|developer|citizen|national{more})\b"
+            rf"|\b({_NATION_ADJ})\s+(?:citizen|national|passport)\b|\bmy\s+({_NATION_ADJ})\s+passport\b"
+        ),
+    )
+
+
+_ENGINEERING_JOBS = _job_words()
+_CORPORATE_JOBS = _job_words(
+    "|professional|manager|specialist|executive|analyst|consultant|associate|partner|lead"
+    "|generalist"
 )
 
 # Names for one place, so "the UK" is supported by "Leeds, United Kingdom".
@@ -379,7 +406,7 @@ def _spans(text: str) -> list[tuple[int, int]]:
     return out
 
 
-def _place_claims(sentence: str, third: bool) -> Iterable[tuple[str, str]]:
+def _place_claims(sentence: str, third: bool, jobs: _JobWords) -> Iterable[tuple[str, str]]:
     """(place, the words) for each statement of where the sender is, by a verb of living or being
     based (so an unknown capitalised word is a place) in one sentence."""
     first = _FIRST.search(sentence)
@@ -393,7 +420,7 @@ def _place_claims(sentence: str, third: bool) -> Iterable[tuple[str, str]]:
         )
         if about_sender and not _THEIRS.search(before) and not _reported(sentence, m.start()):
             yield next(g for g in m.groups() if g), m.group(0)
-    for m in _BASED_ADJ.finditer(sentence):
+    for m in jobs.based_adj.finditer(sentence):
         yield (m.group(1) or m.group(2)), m.group(0)
 
 
@@ -408,7 +435,7 @@ def _reported(sentence: str, position: int) -> bool:
     )
 
 
-def _belongs_to_them(sentence: str, m: Mention, subject: bool = False) -> bool:
+def _belongs_to_them(sentence: str, m: Mention, subject: bool, jobs: _JobWords) -> bool:
     """A listed place or demonym that is the company's, a project's or a wish ("your Berlin
     office", "a client in Norway", "teams in Oslo", "roles in Dublin", "Indian start-ups")."""
     if _reported(sentence, m.start):
@@ -422,12 +449,12 @@ def _belongs_to_them(sentence: str, m: Mention, subject: bool = False) -> bool:
     if m.kind == "demonym":
         if subject:  # a subject has no frame; a job after it is what ``_mention_claims`` asks
             return bool(_COMPANY_AFTER.match(after))
-        framed = _SELF_BEFORE.search(sentence[: m.start]) or _SELF_AFTER.match(after)
+        framed = _SELF_BEFORE.search(sentence[: m.start]) or jobs.self_after.match(after)
         return not framed or bool(_COMPANY_AFTER.match(after))
     return bool(_HOURS_AFTER.match(after))
 
 
-def _mention_claims(sentence: str, subject: bool) -> list[tuple[str, str, str]]:
+def _mention_claims(sentence: str, subject: bool, jobs: _JobWords) -> list[tuple[str, str, str]]:
     """The second net: every listed place or demonym in a sentence about the sender (a first
     person, a participle fragment or "here in"), that is not the company's. In a subject line
     only a locative phrase, "X-based" or "X native" counts, and a demonym only before a job."""
@@ -438,12 +465,12 @@ def _mention_claims(sentence: str, subject: bool) -> list[tuple[str, str, str]]:
         return []
     out: list[tuple[str, str, str]] = []
     for m in mentions(sentence, any_case=subject):
-        if _belongs_to_them(sentence, m, subject):
+        if _belongs_to_them(sentence, m, subject, jobs):
             continue
         after = sentence[m.end :]
         if subject:
             ok = (
-                bool(_ROLE_AFTER.match(after))
+                bool(jobs.role_after.match(after))
                 if m.kind == "demonym"
                 else locative_before(sentence, m.start)
                 or bool(re.match(r"-based|\s+native", after))
@@ -456,13 +483,15 @@ def _mention_claims(sentence: str, subject: bool) -> list[tuple[str, str, str]]:
     return out
 
 
-def _claims_in(sentence: str, third: bool, subject: bool = False) -> list[tuple[str, str, str]]:
+def _claims_in(
+    sentence: str, third: bool, subject: bool = False, jobs: _JobWords = _ENGINEERING_JOBS
+) -> list[tuple[str, str, str]]:
     """(kind, detail, the words) for every statement about the sender in one sentence."""
     found: list[tuple[str, str, str]] = []
-    for place, words in _place_claims(sentence, third):
+    for place, words in _place_claims(sentence, third, jobs):
         if _words(place).split()[-1] not in _NOT_PLACES:
             found.append(("place", place, words))
-    found += _mention_claims(sentence, subject)
+    found += _mention_claims(sentence, subject, jobs)
     if _FIRST.search(sentence):  # the rest is about the sender only where they speak of "I"
         found += [("time zone", m.group(1), m.group(0)) for m in _ZONES.finditer(sentence)]
         found += [("permit", m.group(1).lower(), m.group(0)) for m in _PERMIT.finditer(sentence)]
@@ -477,7 +506,7 @@ def _claims_in(sentence: str, third: bool, subject: bool = False) -> list[tuple[
         ]
         found += [
             ("nationality", next(g for g in m.groups() if g), m.group(0))
-            for m in _NATIONAL.finditer(sentence)
+            for m in jobs.national.finditer(sentence)
         ]
     found += [("overlap", m.group(0), m.group(0)) for m in _OVERLAP.finditer(sentence)]
     found += [("notice", m.group(0), m.group(0)) for m in _NOTICE.finditer(sentence)]
@@ -551,8 +580,9 @@ def unsupported_claims(
     or nationality, never a place or a time zone, which only the profile's fields give.
     ``third_person`` also reads "Mira lives in Pune", as a drafted profile says it."""
     out: list[Claim] = []
+    jobs = _CORPORATE_JOBS if track_of(profile) is Track.CORPORATE else _ENGINEERING_JOBS
     for start, end in _spans(text):
-        for kind, detail, words in _claims_in(text[start:end], third_person, subject):
+        for kind, detail, words in _claims_in(text[start:end], third_person, subject, jobs):
             if not _supported(kind, detail, profile, stated, sources):
                 out.append(Claim(kind, " ".join(words.split()), start, end))
                 break  # one claim is enough to name the sentence

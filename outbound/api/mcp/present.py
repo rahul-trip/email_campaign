@@ -17,7 +17,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-from outbound.domain.enums import WorkspaceKind
+from outbound.domain.enums import Track, WorkspaceKind
 from outbound.domain.ranking import is_hiring_role
 from outbound.domain.vendor_words import LLM_CODES, MAILBOX_CODES
 from outbound.domain.words import say
@@ -1866,18 +1866,34 @@ def hiring_role(title: str | None) -> bool:
     return bool(title and is_hiring_role(title))
 
 
+_RECRUITER = re.compile(
+    r"\b(?:recruit\w*|talent (?:acquisition|sourc\w*)|sourcer|staffing)\b", re.I
+)
+
+
 def better_contact(
-    current: dict[str, Any] | None, other: dict[str, Any], theirs: str | None
+    current: dict[str, Any] | None,
+    other: dict[str, Any],
+    theirs: str | None,
+    track: Track = Track.ENGINEERING,
 ) -> bool:
     """Whether ``other`` (a LinkedIn row) is a better person to write to than ``current``: the
-    lead's own contact first, then anyone not in a hiring role."""
+    lead's own contact first, then anyone not in a hiring role. For a corporate job seeker HR
+    and people titles are their own function, so only a recruiter gives way."""
     if current is None:
         return True
     if theirs and other.get("person") == theirs and current.get("person") != theirs:
         return True
     if current.get("person") == theirs:
         return False
-    return hiring_role(current.get("title")) and not hiring_role(other.get("title"))
+    if track is Track.CORPORATE:
+
+        def gives_way(title: str | None) -> bool:
+            return bool(title and _RECRUITER.search(title))
+
+    else:
+        gives_way = hiring_role
+    return gives_way(current.get("title")) and not gives_way(other.get("title"))
 
 
 SETTING_WORDS = {

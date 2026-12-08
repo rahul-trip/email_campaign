@@ -104,7 +104,12 @@ def _without_claims(
         cut_note, cut_message = remove_claims(note, sender), remove_claims(message, sender)
         if cut_note is not None and cut_message is not None:
             again = lint_linkedin(
-                cut_note, cut_message, first_name=first_name, seeker=True, peer=peer
+                cut_note,
+                cut_message,
+                first_name=first_name,
+                seeker=True,
+                peer=peer,
+                track=track_of(sender),
             )
             if len(again) <= len(issues):
                 return cut_note, cut_message, again
@@ -157,7 +162,12 @@ def write_linkedin_many(
                 note = shorten_note(note)
             peer = seeker and is_peer_title(recipients[item.n - 1][1], track_of(lead.sender))
             issues = lint_linkedin(
-                note, message, first_name=recipients[item.n - 1][0], seeker=seeker, peer=peer
+                note,
+                message,
+                first_name=recipients[item.n - 1][0],
+                seeker=seeker,
+                peer=peer,
+                track=track_of(lead.sender),
             )
             if seeker:  # nothing about the sender that the profile does not give
                 note, message, issues = _without_claims(

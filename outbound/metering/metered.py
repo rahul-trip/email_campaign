@@ -22,7 +22,7 @@ from typing import Any
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.discovery import HIRING_BOARDS, HN_HIRING
-from outbound.domain.enums import CallOutcome
+from outbound.domain.enums import CallOutcome, Track
 from outbound.domain.job_boards import BoardRef
 from outbound.logging import get_logger
 from outbound.metering.budget import PLATFORM_CAP, BudgetPolicy, check_budget, next_month
@@ -547,6 +547,8 @@ class MeteredLeadSource:
             del asked["sizes"]
         if not query.remote:
             del asked["remote"]
+        if query.track is Track.ENGINEERING:
+            del asked["track"]
         return self._meter.call(
             provider=self.name,
             operation="find",

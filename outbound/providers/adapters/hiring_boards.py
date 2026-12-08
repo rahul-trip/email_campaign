@@ -26,7 +26,9 @@ import httpx
 from outbound.domain.company_size import DESCRIPTIONS, LABELS, SizeClass
 from outbound.domain.discovery import HIRING_BOARDS
 from outbound.domain.domains import registrable_domain
+from outbound.domain.enums import Track
 from outbound.domain.job_boards import BoardRef, valid_name
+from outbound.domain.role_families import families_of
 from outbound.logging import get_logger
 from outbound.providers.adapters.hn_hiring import suits_regions
 from outbound.providers.adapters.jobboards import JobBoards
@@ -176,10 +178,14 @@ class HiringBoards:
                     reason=str(error)[:200],
                 )
                 continue
-            titles = [p.title for p in postings if _counts(p, terms, query.regions, query.remote)]
+            titles = [
+                p.title
+                for p in postings
+                if _counts(p, terms, query.regions, query.remote, query.track)
+            ]
             titles.sort(key=lambda t: _example_rank(t, terms))  # stable: the feed's order last
             if titles:
-                counted.append((-len(titles), rank, _mention(board, titles)))
+                counted.append((-len(titles), rank, _mention(board, titles, query.track)))
         counted.sort(key=lambda item: item[:2])  # most roles first, then the rank
         return [mention for *_, mention in counted[:limit]]
 
@@ -223,7 +229,9 @@ def _example_rank(title: str, terms: Sequence[str]) -> tuple[bool, bool]:
     return (not any(t in stems for t in terms), bool(SENIOR.search(title)))
 
 
-def _wanted(title: str, terms: Sequence[str]) -> bool:
+def _wanted(title: str, terms: Sequence[str], track: Track = Track.ENGINEERING) -> bool:
+    if track is Track.CORPORATE:  # the titles of a corporate family, whatever the query says
+        return bool(families_of(title, track))
     if NOT_ENGINEERING.search(title):
         return False
     if NOT_ENGINEERING_UNLESS_ASKED.search(title) and not any(t in _stems(title) for t in terms):
@@ -236,12 +244,16 @@ def _wanted(title: str, terms: Sequence[str]) -> bool:
 
 
 def _counts(
-    posting: JobPosting, terms: Sequence[str], regions: Sequence[str], remote: bool = False
+    posting: JobPosting,
+    terms: Sequence[str],
+    regions: Sequence[str],
+    remote: bool = False,
+    track: Track = Track.ENGINEERING,
 ) -> bool:
     """An engineering (or keyword) role whose place suits the regions: a remote role counts
     when its place names a region, or says worldwide, global or anywhere. A remote search with
     no regions counts only remote roles; with regions the rule is the same as without ``remote``."""
-    if not _wanted(posting.title, terms):
+    if not _wanted(posting.title, terms, track):
         return False
     if not regions:
         return not remote or posting.remote == "yes" or "remote" in posting.place.lower()
@@ -249,7 +261,8 @@ def _counts(
     return suits_regions(regions, place, remote_anywhere=True)
 
 
-def _mention(board: Board, titles: list[str]) -> CompanyMention:
+def _mention(board: Board, titles: list[str], track: Track = Track.ENGINEERING) -> CompanyMention:
+    kind = "HR, operations or learning" if track is Track.CORPORATE else "engineering"
     shown = "; ".join(titles[:MAX_TITLES])
     ref = board.ref
     return CompanyMention(
@@ -262,5 +275,5 @@ def _mention(board: Board, titles: list[str]) -> CompanyMention:
         country=board.regions[0] if board.regions else "",
         source=HIRING_BOARDS,
         source_url=ref.page_url,
-        evidence=f"{len(titles)} open engineering roles on their job board, e.g. {shown}",
+        evidence=f"{len(titles)} open {kind} roles on their job board, e.g. {shown}",
     )

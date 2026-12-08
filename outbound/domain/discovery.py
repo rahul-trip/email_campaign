@@ -19,7 +19,7 @@ from typing import Any
 
 from outbound.domain.brief import Brief, CompanyType
 from outbound.domain.domains import is_free_mail, is_platform, registrable_domain
-from outbound.domain.enums import CompanyStatus, WorkspaceKind
+from outbound.domain.enums import CompanyStatus, Track, WorkspaceKind
 from outbound.domain.names import company_tokens, domain_label
 
 MAX_QUERY_WORDS = 30
@@ -88,6 +88,8 @@ def sources_found_in(sources: Sequence[str]) -> str:
 
 
 STARTUP_SOURCES = frozenset({YC, TECHEU})
+# Never asked on the corporate track: indexes of start-ups and of engineering jobs.
+NOT_CORPORATE_SOURCES = STARTUP_SOURCES | {HN_HIRING}
 # Sources of companies that are hiring: asked for a job seeker only, whatever the brief says.
 SEEKER_SOURCES = frozenset({ROLE_SEARCH, HN_HIRING, HIRING_BOARDS})
 # Asked first for a job seeker and in full, whatever its record: role-first discovery is the
@@ -203,6 +205,7 @@ def plan_sources(
     available: Iterable[str],
     yields: Mapping[str, SourceYield] | None = None,
     kind: WorkspaceKind = WorkspaceKind.SELLER,
+    track: Track = Track.ENGINEERING,
 ) -> list[str]:
     """Where to look this run: the sources that suit the brief, of those that are set up, the
     ones whose leads have qualified most often first. A source with too little history counts
@@ -213,6 +216,8 @@ def plan_sources(
         usable.discard(CH)
     else:
         usable -= SEEKER_SOURCES
+    if track is Track.CORPORATE:
+        usable -= NOT_CORPORATE_SOURCES
     if brief.company_type not in {CompanyType.STARTUP, CompanyType.ANY}:
         usable -= STARTUP_SOURCES
     if not (brief.industry_codes and is_uk(brief.regions)):
@@ -386,16 +391,35 @@ _INDIA_QUERIES = {
     "hiring": "Indian product companies hiring software engineers YourStory",
 }
 _EUROPE_QUERY = "Tech.eu European startup funding round-up raised this week"
+# The corporate track's lists for India: where large employers set up and grow their teams.
+_INDIA_CENTRES = re.compile(r"\b(?:capability|shared services?)\s+cent(?:re|er)s?\b", re.I)
+_INDIA_EMPLOYERS = re.compile(r"\b(?:listed|large|largest|top|best)\b", re.I)
+_CORPORATE_INDIA_QUERIES = {
+    "centres": "global capability centres opening or expanding in India this year",
+    "employers": "large listed employers in India expanding their teams",
+}
 
 
-def required_regional(brief: Brief, queries: Iterable[str]) -> list[str]:
+def required_regional(
+    brief: Brief, queries: Iterable[str], track: Track = Track.ENGINEERING
+) -> list[str]:
     """The searches a job seeker's brief still lacks among ``queries``: where its regions take
     in India, one for recent funding round-ups of Indian start-ups and one for Indian product
     companies hiring engineers; where they take in Europe, one for Tech.eu's funding news. Pure
-    code, so a model that proposes none of them does not leave a region without its best lists."""
+    code, so a model that proposes none of them does not leave a region without its best lists.
+    On the corporate track India's are capability centre news and large listed employers, and
+    Europe has none."""
     planned = list(queries)
     missing: list[str] = []
     places = brief.regions
+    if track is Track.CORPORATE:
+        if any(_place_key(r) == "india" for r in places):
+            india = [q for q in planned if aims_at(q, "India")]
+            if not any(_INDIA_CENTRES.search(q) for q in india):
+                missing.append(_CORPORATE_INDIA_QUERIES["centres"])
+            if not any(_INDIA_EMPLOYERS.search(q) for q in india):
+                missing.append(_CORPORATE_INDIA_QUERIES["employers"])
+        return missing
     if any(_place_key(r) == "india" for r in places):
         india = [q for q in planned if aims_at(q, "India")]
         if not any(_INDIA_FUNDING.search(q) for q in india):
@@ -408,13 +432,18 @@ def required_regional(brief: Brief, queries: Iterable[str]) -> list[str]:
 
 
 def with_required_regional(
-    brief: Brief, queries: Iterable[str], *, used: Iterable[str], limit: int
+    brief: Brief,
+    queries: Iterable[str],
+    *,
+    used: Iterable[str],
+    limit: int,
+    track: Track = Track.ENGINEERING,
 ) -> list[str]:
     """``queries`` with ``required_regional`` ones added while there is room, each taking the
     place of the last search that is not alone in aiming at a region of its own (as
     ``cover_regions`` does). A search already run is not repeated."""
     planned = list(queries)
-    missing = clean(required_regional(brief, planned), used=[*used, *planned], limit=limit)
+    missing = clean(required_regional(brief, planned, track), used=[*used, *planned], limit=limit)
     if not missing:
         return planned[:limit]
     kept = list(planned)

@@ -12,6 +12,7 @@ from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.brief import Brief, CompanyType
 from outbound.domain.discovery import (
     CH,
+    NOT_CORPORATE_SOURCES,
     SEEKER_SOURCES,
     SOURCE_ORDER,
     STARTUP_SOURCES,
@@ -31,9 +32,11 @@ from outbound.domain.enums import (
     FailureKind,
     HoldReason,
     MessageState,
+    Track,
     WorkspaceKind,
 )
 from outbound.domain.outcomes import Bucket
+from outbound.domain.track import track_of
 
 CATCH_ALL_HOLDS = (HoldReason.CATCH_ALL_RESOLVING, HoldReason.CATCH_ALL_UNVERIFIED)
 QUALITY_TARGET = 0.8  # the Phase 2 gate: 8 of the first 10 sent without edits
@@ -326,7 +329,9 @@ class ReportService:
         kind = workspace.kind if workspace else WorkspaceKind.SELLER
         if kind is WorkspaceKind.JOB_SEEKER:
             brief = replace(brief, regions=with_india(brief.regions))
-        order = plan_sources(brief, available=SOURCE_ORDER, yields=yields, kind=kind)
+        seeker = kind is WorkspaceKind.JOB_SEEKER
+        track = track_of(workspace.sender_profile) if workspace and seeker else Track.ENGINEERING
+        order = plan_sources(brief, available=SOURCE_ORDER, yields=yields, kind=kind, track=track)
         planned = [
             PlannedSource(name, True, None, round(share(name, yields), 2), yields.get(name))
             for name in order
@@ -336,7 +341,9 @@ class ReportService:
                 continue  # a seller's plan never mentions them
             if name not in order:
                 why = (
-                    "only for a brief whose regions include Europe or a European country"
+                    "left out for your kind of role: it lists mostly start-ups and engineering jobs"
+                    if track is Track.CORPORATE and name in NOT_CORPORATE_SOURCES
+                    else "only for a brief whose regions include Europe or a European country"
                     if name == TECHEU
                     and brief.company_type in {CompanyType.STARTUP, CompanyType.ANY}
                     else "only for a brief that looks for start-ups"

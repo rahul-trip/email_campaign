@@ -530,6 +530,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
         recent_asks=inp.recent_asks,
         peer_recipient=inp.kind is WorkspaceKind.JOB_SEEKER
         and is_peer_title(inp.title, track_of(inp.sender)),
+        peer_track=track_of(inp.sender),
         extra_caps=inp.rules.extra_caps | frozenset(re.findall(r"\b[A-Z][A-Z0-9]{2,}\b", known)),
     )
 

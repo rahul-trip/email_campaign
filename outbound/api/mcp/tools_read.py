@@ -871,13 +871,14 @@ def register(server: MCPServer, access: Access) -> None:
                     include="summary", limit=MAX_LISTED, offset=0,
                 ).items
             }  # fmt: skip
+            track = svc.settings.track()
             best: dict[str, dict[str, Any]] = {}
             for row in shown:
                 key = row.get("company_id") or row.get("company") or ""
                 current = best.get(key)
                 if current is None:
                     best[key] = row
-                elif present.better_contact(current, row, contacts.get(key)):
+                elif present.better_contact(current, row, contacts.get(key), track):
                     best[key] = {**row, "others_here": current.get("others_here", 0) + 1}
                 else:
                     current["others_here"] = current.get("others_here", 0) + 1

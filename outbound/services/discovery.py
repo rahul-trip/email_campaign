@@ -65,7 +65,7 @@ from outbound.domain.enums import (
     Track,
     WorkspaceKind,
 )
-from outbound.domain.private_terms import scrubbed, terms_of
+from outbound.domain.private_terms import AVOID_COMPANIES_KEY, scrubbed, terms_of
 from outbound.domain.track import track_of
 from outbound.logging import get_logger
 from outbound.prompts.discovery import (
@@ -79,6 +79,7 @@ from outbound.prompts.discovery import (
     website_user_prompt,
 )
 from outbound.prompts.tracks import seeker_for
+from outbound.providers.corporate_groups import group_for, normalise_name
 from outbound.providers.errors import BudgetExceeded, ProviderError
 from outbound.providers.llm_json import ask_object
 from outbound.providers.ports import (
@@ -148,6 +149,38 @@ class Screening:
 
 
 UNJUDGED = Screening(None, "the model could not judge it; it will be screened again", False, False)
+
+
+@dataclass(frozen=True)
+class Avoided:
+    """Companies a job seeker said never to contact (``avoid_companies``, ticked): left out
+    before anything is screened or paid for."""
+
+    domains: frozenset[str] = frozenset()
+    names: frozenset[str] = frozenset()
+
+    @classmethod
+    def from_profile(cls, profile: Mapping[str, Any]) -> Avoided:
+        stored = profile.get(AVOID_COMPANIES_KEY)
+        rows = [
+            r
+            for r in (stored if isinstance(stored, list) else [])
+            if isinstance(r, Mapping) and r.get("avoid") is True
+        ]
+        domains = (registrable_domain(str(r.get("domain") or "")) for r in rows)
+        names = (normalise_name(str(r.get("name") or "")) for r in rows)
+        return cls(frozenset(d for d in domains if d), frozenset(n for n in names if n))
+
+    def has(self, name: str, domain: str | None) -> bool:
+        if not (self.domains or self.names):
+            return False
+        site = registrable_domain(domain or "")
+        if site and site in self.domains:
+            return True
+        if normalise_name(name) in self.names:
+            return True
+        # another company of a group they named ("Walmart Global Tech" with no website)
+        return not site and any(p.domain in self.domains for p in group_for(name))
 
 
 @dataclass
@@ -247,7 +280,7 @@ def plan_queries(
     angles = {p.q: p.angle for p in planned}
     covered = cover_regions(brief, [p.q for p in planned], used=used, limit=count)
     if kind is WorkspaceKind.JOB_SEEKER:  # and the lists India and Europe publish for engineers
-        covered = with_required_regional(brief, covered, used=used, limit=count)
+        covered = with_required_regional(brief, covered, used=used, limit=count, track=track)
     return [
         PlannedQuery(q, angles.get(q, "a list for one of the brief's regions")) for q in covered
     ]
@@ -271,6 +304,7 @@ def source_query(
     examples: Sequence[str] = (),
     known: Iterable[str] = (),
     hiring_only: bool = False,
+    track: Track = Track.ENGINEERING,
 ) -> SourceQuery:
     """What a directory is asked, from the brief; ``examples`` are the websites of leads that
     qualified, which lookalike sources find more like, after the brief's own examples, and
@@ -288,6 +322,7 @@ def source_query(
         hiring_only=hiring_only,
         sizes=tuple(size_classes(brief)) if hiring_only else (),
         remote=brief.remote and hiring_only,
+        track=track,
     )
 
 
@@ -602,6 +637,7 @@ class Discoverer:
     beat: Callable[[RunPhase], None] | None = None
     should_stop: Callable[[], bool] | None = None
     has_credits: Callable[[], bool] | None = None
+    avoided: Avoided = Avoided()  # set by ``run`` from the person's profile
 
     def run(
         self,
@@ -631,8 +667,9 @@ class Discoverer:
             earlier = uow.events.latest(
                 EntityType.WORKSPACE, self.workspace_id, "discovery_query", HISTORY * 4
             )
+        self.avoided = Avoided.from_profile(profile)
         # Websites seen before, as leads or as candidates (a key with a dot is a website).
-        known_sites = known_domains | {k for k in known_keys if "." in k}
+        known_sites = known_domains | {k for k in known_keys if "." in k} | self.avoided.domains
         mine = [e.data for e in reversed(earlier) if e.data.get("campaign") == campaign.name]
         # Article searches already run, oldest first, and every page they read.
         used = [str(d.get("query", "")) for d in mine if d.get("source", ARTICLES) == ARTICLES]
@@ -653,7 +690,11 @@ class Discoverer:
             """Settle what a source has just returned, now: merged, less what is known or this
             run has settled already (by website or by name)."""
             group = [
-                f for f in merge(mentions) if f.key not in known_keys and f.key not in tally.settled
+                f
+                for f in merge(mentions)
+                if f.key not in known_keys
+                and f.key not in tally.settled
+                and not self.avoided.has(f.name, f.domain)
             ]
             tally.found += len(group)
             settle(group)
@@ -664,7 +705,7 @@ class Discoverer:
 
         # Then the companies an earlier run found but the model could not judge: screening
         # them costs a few model calls, where searching for new ones costs searches as well.
-        carried = self._carried(campaign)
+        carried = [f for f in self._carried(campaign) if not self.avoided.has(f.name, f.domain)]
         if carried:
             settle(carried)
 
@@ -672,7 +713,7 @@ class Discoverer:
         # Sources whose leads qualified most often go first and are asked for more. Each one's
         # companies are screened and saved before the next is asked, and the run stops asking
         # once it has enough: the first good fits, not the best of everything (ADR 0031).
-        for name in plan_sources(brief, available=available, yields=yields, kind=kind):
+        for name in plan_sources(brief, available=available, yields=yields, kind=kind, track=track):
             if done():
                 break
             weight = share(name, yields)
@@ -684,7 +725,9 @@ class Discoverer:
                 )  # fmt: skip
                 continue
             source = next(s for s in self.sources if s.name == name)
-            query = source_query(brief, examples=examples, known=known_sites, hiring_only=seeker)
+            query = source_query(
+                brief, examples=examples, known=known_sites, hiring_only=seeker, track=track
+            )
             try:
                 got = source.find(query, limit=max(1, int(PER_SOURCE * weight)))
             except ProviderError as error:
@@ -944,6 +987,8 @@ class Discoverer:
             item.domain = self._website(item)
         if not item.domain:
             return CandidateVerdict.UNRESOLVED, "fits, but its website could not be confirmed", None
+        if self.avoided.has(item.name, item.domain):  # a website only now found, or a fit kept
+            return CandidateVerdict.REJECTED, "on your do-not-contact list", None
         if item.domain in known_domains:
             return (
                 CandidateVerdict.ALREADY_LEAD,
