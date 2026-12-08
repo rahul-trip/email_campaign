@@ -7,6 +7,7 @@ is shaped on read (``runner/failures.py::customer_error``), so rows written earl
 from __future__ import annotations
 
 import re
+from typing import Any
 
 LLM_CODES = (
     "anthropic",
@@ -90,3 +91,68 @@ def without_vendors(text: str) -> str:
         when = f" {resets.group(0)}" if resets else ""
         return f"{line}: a usage limit was reached. We'll try again.{when}"
     return f"{line}. We'll try again."
+
+
+_OPERATOR = re.compile(r"(?<!\S)(?:-?(?:site|inurl|intitle|filetype):\S+|OR|AND|-\w+)(?!\S)")
+_ENUM = re.compile(r"\b[a-z]+(?:_[a-z]+)+\b")
+
+
+def plain_call(provider: str, operation: str, asked: str, got: str) -> tuple[str, str]:
+    """What a stored call asked and got, for a customer: no model, vendor, query syntax or code.
+
+    The stored row keeps the detail for staff; this shapes it on read, so older rows are
+    covered too."""
+    broke = bool(_VENDOR.search(got) or _REQUEST.search(got))
+    if operation == "complete" or provider in LLM_CODES:
+        failed = broke or got == "failed"
+        return ("Reading and writing with AI" if asked else ""), (
+            "The AI service did not answer" if failed else ""
+        )
+    if operation == "search" and asked:
+        bare = re.sub(r'["()]', "", asked)
+        words = " ".join(_OPERATOR.sub(" ", bare).split()).replace(" ,", ",")
+        where = "LinkedIn" if "site:linkedin" in asked else "the web"
+        asked = f"A search of {where}: {words}" if words else f"A search of {where}"
+    elif provider == "job_boards" and asked:
+        asked = "Their jobs board"
+    if broke:
+        got = without_vendors(got)
+    else:
+        got = re.sub(r"^(\w+) \([\w .:-]+\)$", r"\1", got)  # a checker's own raw status
+        got = _ENUM.sub(lambda m: m.group(0).replace("_", " "), got)
+    return asked, got
+
+
+# The critic cites the lists it was shown ("[P11]", "S2's") and talks about "the sender".
+_REFS = re.compile(r"\s*[(\[]\s*[PSHN]\d{1,3}(?:\s*(?:,|and|&|-|/)\s*[PSHN]?\d{1,3})*\s*[)\]]")
+_OWNED_REF = re.compile(r"\b[PSHN]\d{1,3}(?:'|\u2019)s")
+_BARE_REF = re.compile(r"\b[PSHN]\d{1,3}\b")
+_SENDER = (
+    (r"\b(?:the )?sender(?:'|\u2019)s", "your"),
+    (r"\b(?:the )?sender (?:is|was)\b", "you are"),
+    (r"\b(?:the )?sender has\b", "you have"),
+    (r"\b(?:the )?sender does\b", "you do"),
+    (r"\bthe sender\b", "you"),
+)
+_NOTE_SIZE = 180
+
+
+def plain_note(text: str) -> str:
+    """A checker's reason for a job seeker: short, "your", and no internal list ids."""
+    out = _REFS.sub("", text)
+    out = _OWNED_REF.sub("the", out)
+    out = _BARE_REF.sub("that item", out)
+    for pattern, words in _SENDER:
+        out = re.sub(pattern, words, out, flags=re.IGNORECASE)
+    out = re.split(r"(?<=[.!?]) (?=[A-Z])", " ".join(out.split()))[0]
+    if len(out) > _NOTE_SIZE:
+        out = out[:_NOTE_SIZE].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return out[:1].upper() + out[1:]
+
+
+def plain_report(report: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A draft's lint report with each reason made plain (``plain_note``)."""
+    if not report or not report.get("issues"):
+        return report
+    issues = [{**i, "message": plain_note(str(i.get("message") or ""))} for i in report["issues"]]
+    return {**report, "issues": issues}

@@ -74,10 +74,6 @@ class ResearchStage:
             if facts and facts.board_vendor
             else None
         )
-        seeded = company.research or {}
-        if board is None and set(seeded) == {"open_roles_board"}:
-            # Not yet researched: the board discovery confirmed an open role on (role-first).
-            board = BoardRef.from_json(seeded["open_roles_board"])
         campaign = ctx.campaign
         icp = (campaign.icp_description if campaign else None) or str(
             ctx.workspace.sender_profile.get("narrative") or ""

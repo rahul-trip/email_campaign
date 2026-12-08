@@ -15,7 +15,7 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -191,12 +191,12 @@ class Runner:
                 flowing = list(itertools.takewhile(lambda s: getattr(s, "parallel", True), active))
                 rest = active[len(flowing) :]
                 report.counts.update({stage.name: Counter() for stage in flowing})
-                self._run_flow(flowing, run_id, limit, report.counts)
+                self._run_flow(flowing, run_id, limit, report)
                 if self._cancelled(run_id):
                     status = RunStatus.CANCELLED
                     rest = []
             for stage in rest:
-                report.counts[stage.name] = self._run_stage(stage, run_id, limit)
+                self._run_stage(stage, run_id, limit, report)
                 if self._cancelled(run_id):
                     status = RunStatus.CANCELLED
                     break
@@ -226,8 +226,14 @@ class Runner:
             "outcomes": report.to_json(),
         }
 
-    def _run_stage(self, stage: Stage, run_id: str, limit: int) -> Counter[str]:
-        counts: Counter[str] = Counter()
+    def _progress(self, run_id: str, report: RunReport) -> None:
+        """Show what is done so far: one short write after each lead's step."""
+        with self._uow(self._workspace_id) as uow:
+            uow.runs.set_progress(run_id, report.to_json())
+            uow.commit()
+
+    def _run_stage(self, stage: Stage, run_id: str, limit: int, report: RunReport) -> None:
+        counts = report.counts[stage.name] = Counter[str]()
         with self._uow(self._workspace_id) as uow:
             waiting = uow.companies.due(stage.input_status, limit, self._now())
         # A stage that shares one outside connection (delivery) says ``parallel = False``.
@@ -237,7 +243,8 @@ class Runner:
                 if self._cancelled(run_id):
                     break
                 counts[self._process(stage, company.id, run_id).value] += 1
-            return counts
+                self._progress(run_id, report)
+            return
 
         # Several leads at once: each is slow (a site, a search, a model), and they are
         # independent. Each task has its own copy of the logging and call context, so a lead's
@@ -254,18 +261,18 @@ class Runner:
             futures = [
                 pool.submit(contextvars.copy_context().run, one, company.id) for company in waiting
             ]
-            for future in futures:
+            for future in as_completed(futures):
                 outcome = future.result()
                 if outcome is not None:
                     counts[outcome.value] += 1
-        return counts
+                    self._progress(run_id, report)
 
     def _run_flow(
         self,
         stages: Sequence[Stage],
         run_id: str,
         limit: int,
-        counts: dict[str, Counter[str]],
+        report: RunReport,
     ) -> None:
         """Take every due lead through the stages one after another, several leads at a time.
 
@@ -295,7 +302,8 @@ class Runner:
                 if index > start and outcome is Outcome.SKIPPED:
                     return  # no stage waits for it here: nothing was tried, so nothing is counted
                 with lock:
-                    counts[stage.name][outcome.value] += 1
+                    report.counts[stage.name][outcome.value] += 1
+                    self._progress(run_id, report)
                 if outcome is not Outcome.ADVANCED:
                     return
                 index += 1

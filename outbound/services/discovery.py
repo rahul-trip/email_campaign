@@ -990,20 +990,15 @@ class Discoverer:
             source=ImportSource.CLI,
             company_source=CompanySource.DISCOVERY,
             campaign_id=campaign.id,
+            actor=SYSTEM if seeker else None,
         )
         [row] = report.rows
         if row.status is not ImportRowStatus.ACCEPTED:
             return None, row.reason or row.status.value
-        board = next((r["board"] for r in item.roles if r.get("board")), None)
+        # No board is carried over: the website was often found by name alone, so only research
+        # may attach one, from the company's own pages (a namesake's board looks the same).
         with self.uow(self.workspace_id) as uow:
             company = uow.companies.by_domain(item.domain or "")
-            if company is not None and board and not (company.research or {}):
-                # The board the open role was confirmed on: research reads it, not re-finds it.
-                uow.companies.update_fields(
-                    company.id, {"research": {"open_roles_board": board}},
-                    actor=SYSTEM, expected_version=company.row_version,
-                )  # fmt: skip
-                uow.commit()
         return (company.id if company else None), ""
 
     def _keep(

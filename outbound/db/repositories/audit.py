@@ -105,6 +105,16 @@ class RunRepository(ScopedRepository):
         row.heartbeat_at = utcnow()
         self._session.flush()
 
+    def set_progress(self, run_id: str, counts: dict[str, Any]) -> None:
+        """A running run's counts so far, keeping its phase; also a heartbeat."""
+        row = self._row(RunRow, run_id)
+        if row.status is not RunStatus.RUNNING:
+            return
+        phase = (row.counts or {}).get(PHASE)
+        row.counts = {**counts, PHASE: phase} if phase else dict(counts)
+        row.heartbeat_at = utcnow()
+        self._session.flush()
+
     def fail_stale(self, cutoff: datetime) -> list[str]:
         """Fail running runs with no heartbeat since ``cutoff``: their worker stopped.
 

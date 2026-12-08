@@ -3,7 +3,7 @@
 The roles are the ones research stored on each company (``research.open_roles``) and the ones
 discovery confirmed on a company's board or careers page (``discovery_candidates.roles``), kept
 whether or not the company became a lead: a posting is worth applying to even with nobody to
-write to. One list, each role once (by company and posting link). How close a title is gets
+write to. One list, each role once (by company, title and place). How close a title is gets
 worked out here, now, from the workspace's current profile and résumé, so editing the profile
 re-sorts the list without reading anything again. ``contact`` says whether there is someone to
 write to at the company: ``ready``, ``searching`` (a lead still at work) or ``none``.
@@ -11,7 +11,7 @@ write to at the company: ``ready``, ``searching`` (a lead still at work) or ``no
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal
 
@@ -109,7 +109,7 @@ class RolesList:
         needle = (text or "").strip().casefold()
         found: list[RoleItem] = []
         read: list[str] = []
-        seen: set[tuple[str, str]] = set()
+        seen: dict[tuple[str, str, str], int] = {}  # company, title, place -> where it is
         sources: list[tuple[str | None, str, str, list[Any]]] = []
         for company_id, name, domain, roles, read_at in rows:
             if not isinstance(roles, list) or not roles:
@@ -124,7 +124,7 @@ class RolesList:
             lead = candidate.company_id if candidate.company_id in buckets else None
             sources.append((lead, candidate.name, candidate.domain or "", list(candidate.roles)))
         for lead_id, shown, domain, roles in sources:
-            company_key = lead_id or (domain or shown).casefold()
+            company_key = (domain or shown).casefold()
             contact: Contact = "none"
             if lead_id in buckets:  # a lead that found nobody yet says so, even between tries
                 bucket = buckets[lead_id]
@@ -135,8 +135,11 @@ class RolesList:
                     continue
                 title = _text(role.get("title"))
                 url = _text(role.get("url"))
-                key = (company_key, url or f"{title.casefold()}|{_text(role.get('place'))}")
-                if key in seen:
+                key = (company_key, title.casefold(), _text(role.get("place")).casefold())
+                if key in seen:  # once; a copy with a link gives it to one without
+                    at = seen[key]
+                    if url and not found[at].url:
+                        found[at] = replace(found[at], url=url)
                     continue
                 matched = role_match(title, wish, _text(role.get("team"))) if title else None
                 strength = matched.strength if matched else 0
@@ -144,7 +147,7 @@ class RolesList:
                     continue
                 if needle and needle not in title.casefold() and needle not in shown.casefold():
                     continue
-                seen.add(key)
+                seen[key] = len(found)
                 remote = role.get("remote")
                 found.append(
                     RoleItem(
