@@ -401,6 +401,17 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Risk:** `outbound/providers/adapters/tavily.py::TavilySearch` drops blocked addresses before extraction, but not one the vendor is redirected to. Our own reader checks after a redirect (`outbound/providers/adapters/jobboards.py::JobBoards`).
 - **Next:** none known short of not sending outside addresses to extraction.
 
+### R-87 · P2 · Sources: the Mojeek backup search is unproven — open
+
+- **Risk:** `outbound/providers/adapters/mojeek.py::MojeekSearch` has never been called live, and whether its `q` takes OR and parentheses with `site:` is unconfirmed. Its price is a conversion from GBP. The key test (`outbound/providers/keycheck.py::check_key`) cannot check the plan, so a key without storage rights is accepted.
+- **Next:** open a Business account, run the role queries live and check the price.
+
+### R-88 · P2 · Privacy: the GLEIF group lookup is barely tried and may be incomplete — open
+
+- **Risk:** `outbound/providers/adapters/gleif.py::GleifGroups` was tried with one name only. A group over 20 companies is cut off silently. Matching of non-Latin legal names is untested. The current employer's name is sent to GLEIF.
+- **Mitigation:** exact single match only; proposals are unticked.
+- **Next:** try more employers in the 6l gate.
+
 ## Closed entries
 
 ### R-78 · P2 · Reports: AI credits showed 0 for all work since per-lead pricing — closed 2026-12-07

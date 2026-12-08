@@ -60,6 +60,7 @@ Three roles, three URLs — see [tenancy and isolation](../lld/tenancy-and-isola
 | Variable | Type | Default | Secret | Where | Needed for |
 |---|---|---|---|---|---|
 | `TAVILY_API_KEY` | str | — | yes | D | Research, discovery, name-only intake (the worker refuses to start without it) |
+| `MOJEEK_API_KEY` | str | — | yes | D | Optional backup search for open roles; vendor key `mojeek` in the console. Business plan or higher (storage rights). [mojeek](../integrations/mojeek.md) |
 | `HUNTER_API_KEY` | str | — | yes | D | `hunter` in the chain |
 | `ZEROBOUNCE_API_KEY` | str | — | yes | D | `zerobounce` in the chain |
 | `ANYMAILFINDER_API_KEY`, `PROSPEO_API_KEY`, `ICYPEAS_API_KEY`, `GENERECT_API_KEY` | str | — | yes | D | The pay-as-you-go finders (charged only for an address found); name them in `FINDER_CHAIN` (`anymailfinder`, `prospeo`, `icypeas`, `generect`) once the bake-off has chosen. Also manageable in the admin console |

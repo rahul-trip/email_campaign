@@ -38,6 +38,13 @@ Built, not released ([ADR 0054](../technical/adr/0054-blocked-job-sites-are-link
 - Only employers in `outbound/providers/data/career_hosts.json` count. Check their websites by hand: `uv run python -m scripts.check_career_hosts`.
 - Engineering searches drop hits on these hosts.
 
+### Backup search and legal groups
+
+Built, not released (PLAN decision 87).
+
+- [Mojeek](../technical/integrations/mojeek.md) backs up role search (`outbound/providers/adapters/role_search.py::RoleSearch._hits`) when its key is set. Business plan or higher.
+- [GLEIF](../technical/integrations/gleif.md) adds the current employer's legal group to **Don't contact**, unticked (`outbound/services/setup_draft.py::_add_registered`).
+
 ### LinkedIn first (corporate track only)
 
 On a catch-all domain nothing is resolved by itself. A lead with a LinkedIn message belongs in **LinkedIn ready**, not Failed. **Find address again** is optional and on demand. Finders and the verifier still run, so other domains get emails as before. Assumption to confirm: this means catch-all domains, not every corporate lead.
