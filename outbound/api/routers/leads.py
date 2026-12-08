@@ -69,14 +69,13 @@ from outbound.services.runs import RunRequest
 router = APIRouter(prefix="/api", tags=["leads"])
 
 
-def _message(message: object, seeker: bool) -> MessageOut:
+def _message(message: object) -> MessageOut:
     out = MessageOut.model_validate(message)
-    if seeker:
-        out.lint_report = plain_report(out.lint_report)
+    out.lint_report = plain_report(out.lint_report)
     return out
 
 
-def _lead(detail: LeadDetail, *, has_linkedin: bool = False, seeker: bool = False) -> LeadOut:
+def _lead(detail: LeadDetail, *, has_linkedin: bool = False) -> LeadOut:
     company = CompanyOut.model_validate(detail.company)
     company.has_linkedin = has_linkedin
     return LeadOut(
@@ -87,7 +86,7 @@ def _lead(detail: LeadDetail, *, has_linkedin: bool = False, seeker: bool = Fals
             )
             for c in detail.contacts
         ],
-        messages=[_message(m, seeker) for m in detail.messages],
+        messages=[_message(m) for m in detail.messages],
         notes=[NoteOut.model_validate(n) for n in detail.notes],
         plan=PlanOut.model_validate(detail.plan) if detail.plan else None,
         outcome=OutcomeOut.model_validate(detail.outcome) if detail.outcome else None,
@@ -302,7 +301,6 @@ def company(company_id: str, svc: Annotated[Services, Depends(services)]) -> Lea
     return _lead(
         detail,
         has_linkedin=company_id in svc.leads.with_linkedin([company_id]),
-        seeker=svc.seeker.job_seeker(),
     )
 
 

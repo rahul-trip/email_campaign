@@ -128,6 +128,7 @@ _REFS = re.compile(r"\s*[(\[]\s*[PSHN]\d{1,3}(?:\s*(?:,|and|&|-|/)\s*[PSHN]?\d{1
 _OWNED_REF = re.compile(r"\b[PSHN]\d{1,3}(?:'|\u2019)s")
 _BARE_REF = re.compile(r"\b[PSHN]\d{1,3}\b")
 _SENDER = (
+    (r"\babout (?:the )?sender\b", "about yourself"),
     (r"\b(?:the )?sender(?:'|\u2019)s", "your"),
     (r"\b(?:the )?sender (?:is|was)\b", "you are"),
     (r"\b(?:the )?sender has\b", "you have"),
@@ -138,13 +139,20 @@ _NOTE_SIZE = 180
 
 
 def plain_note(text: str) -> str:
-    """A checker's reason for a job seeker: short, "your", and no internal list ids."""
+    """A checker's reason for a customer: short, "your", and no internal list ids."""
     out = _REFS.sub("", text)
     out = _OWNED_REF.sub("the", out)
     out = _BARE_REF.sub("that item", out)
     for pattern, words in _SENDER:
         out = re.sub(pattern, words, out, flags=re.IGNORECASE)
-    out = re.split(r"(?<=[.!?]) (?=[A-Z])", " ".join(out.split()))[0]
+    out = " ".join(out.split())
+    if len(out) > _NOTE_SIZE:  # whole sentences while they fit, so the advice is not lost
+        kept = ""
+        for sentence in re.split(r"(?<=[.!?]) (?=[A-Z])", out):
+            if kept and len(kept) + 1 + len(sentence) > _NOTE_SIZE:
+                break
+            kept = f"{kept} {sentence}".strip()
+        out = kept
     if len(out) > _NOTE_SIZE:
         out = out[:_NOTE_SIZE].rsplit(" ", 1)[0].rstrip(",;:") + "…"
     return out[:1].upper() + out[1:]

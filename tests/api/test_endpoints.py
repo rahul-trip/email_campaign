@@ -797,7 +797,7 @@ def test_the_journey_says_how_an_imported_lead_arrived(api: Api) -> None:
     labels = {f["label"]: f["value"] for f in origin["facts"]}
     assert origin["how"].startswith("Added by an operator via")
     assert "website" in labels["As supplied"] and "acme.com" in labels["Matching"]
-    assert origin["by"] == "operator"
+    assert origin["by"] == "you"
 
 
 def test_a_lead_in_review_shows_each_finished_stage_and_what_it_cost(

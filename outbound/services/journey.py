@@ -171,9 +171,7 @@ def build_journey(data: JourneyData) -> Journey:
         else:
             state = StageState.PENDING
         window_end = reached if state is StageState.DONE else None
-        calls = _calls_between(
-            data.calls, window_start, window_end, state, data.kind is WorkspaceKind.JOB_SEEKER
-        )
+        calls = _calls_between(data.calls, window_start, window_end, state)
         stages.append(
             StageView(
                 key=key,
@@ -265,7 +263,6 @@ def _calls_between(
     start: datetime | None,
     end: datetime | None,
     state: StageState,
-    plain: bool,
 ) -> list[CallView]:
     """Calls made after ``start`` and, for a finished stage, up to ``end``."""
     if state is StageState.PENDING:
@@ -275,14 +272,13 @@ def _calls_between(
         for c in calls
         if (start is None or c.created_at > start) and (end is None or c.created_at <= end)
     ]
-    return [_call_view(c, plain) for c in chosen]
+    return [_call_view(c) for c in chosen]
 
 
-def _call_view(call: ProviderCall, plain: bool) -> CallView:
+def _call_view(call: ProviderCall) -> CallView:
     detail = call.detail or {}
     asked, got = detail.get("asked", ""), detail.get("got", "")
-    if plain:
-        asked, got = plain_call(call.provider, call.operation, asked, got)
+    asked, got = plain_call(call.provider, call.operation, asked, got)
     return CallView(
         call.created_at,
         call.provider,
@@ -367,9 +363,8 @@ def _origin(data: JourneyData) -> Origin:
     how = _HOW[company.source]
     if data.kind is WorkspaceKind.JOB_SEEKER and company.source is CompanySource.MANUAL:
         how = "Added by you"
-    seeker = data.kind is WorkspaceKind.JOB_SEEKER
     # A search added it: no person, file or channel.
-    searched = seeker and company.source is CompanySource.DISCOVERY
+    searched = company.source is CompanySource.DISCOVERY
     if data.origins and not searched:
         how += f" via {_VIA[data.origins[0].source]}"
     facts = [Fact("Source", company.source.value)]
@@ -407,11 +402,7 @@ def _origin(data: JourneyData) -> Origin:
     return Origin(
         how=how,
         at=created.created_at if created else company.created_at,
-        by="the engine"
-        if searched
-        else (_who(created.actor) if seeker else created.actor)
-        if created
-        else None,
+        by="the engine" if searched else _who(created.actor) if created else None,
         facts=facts,
     )
 
@@ -614,11 +605,8 @@ def _email(data: JourneyData, stage: StageView) -> tuple[list[Fact], str]:
         who = contact.full_name or "(no name)"
         for email in emails:
             how = email.provenance.value.replace("_", " ")
-            seeker = data.kind is WorkspaceKind.JOB_SEEKER
-            if email.found_by and not seeker:
-                how += f", found by {email.found_by}"
             if email.verified_by:
-                how += ", checked" if seeker else f", checked by {email.verified_by}"
+                how += ", checked"
             marker = " (primary)" if email.is_primary else ""
             facts.append(
                 Fact(
@@ -642,8 +630,7 @@ def _copy(data: JourneyData, stage: StageView) -> tuple[list[Fact], str]:
         report = message.lint_report or {}
         if report:
             issues = [str(i.get("message")) for i in report.get("issues") or []]
-            if data.kind is WorkspaceKind.JOB_SEEKER:
-                issues = [plain_note(i) for i in issues]
+            issues = [plain_note(i) for i in issues]
             checks = (
                 f"{report.get('word_count')} words, reading grade {report.get('reading_grade')}"
             )

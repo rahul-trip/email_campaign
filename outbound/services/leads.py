@@ -488,8 +488,7 @@ class LeadService:
     def waterfall(self, company_id: str) -> list[WaterfallStep]:
         with self._uow(self._workspace_id) as uow:
             uow.companies.get(company_id)
-            plain = kind_in(uow) is WorkspaceKind.JOB_SEEKER
-            return [_step(row, plain) for row in uow.calls.for_company(company_id)]
+            return [_step(row) for row in uow.calls.for_company(company_id)]
 
     def update(
         self,
@@ -1619,11 +1618,10 @@ def _entry(row: Event) -> TimelineEntry:
     )
 
 
-def _step(row: ProviderCall, plain: bool) -> WaterfallStep:
+def _step(row: ProviderCall) -> WaterfallStep:
     detail = row.detail or {}
     asked, got = detail.get("asked", ""), detail.get("got", "")
-    if plain:
-        asked, got = plain_call(row.provider, row.operation, asked, got)
+    asked, got = plain_call(row.provider, row.operation, asked, got)
     return WaterfallStep(
         row.created_at,
         row.provider,
