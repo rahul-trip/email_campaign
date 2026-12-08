@@ -8758,6 +8758,11 @@ export interface components {
             keys: components["schemas"]["VendorKeyOut"][];
             /** Name */
             name: string;
+            /**
+             * Note
+             * @default
+             */
+            note?: string;
             /** Paused */
             paused: boolean;
             /**

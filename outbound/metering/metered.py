@@ -36,6 +36,8 @@ from outbound.providers.ports import (
     EmailFinder,
     EmailVerifier,
     FinderResult,
+    GroupMember,
+    GroupRegistry,
     JobBoard,
     JobPosting,
     LeadSource,
@@ -526,6 +528,32 @@ class MeteredSearch:
             asked=", ".join(sorted(urls)[:3])
             + (f" +{len(urls) - 3} more" if len(urls) > 3 else ""),
             got=lambda pages: f"{len(pages)} of {len(urls)} pages read",
+        )
+
+
+class MeteredGroups:
+    """A legal group register. The employer's name is not written on the ledger row."""
+
+    def __init__(
+        self, inner: GroupRegistry, meter: Meter, *, ttl: timedelta = timedelta(days=30)
+    ) -> None:
+        self._inner = inner
+        self._meter = meter
+        self._ttl = ttl
+        self.name = inner.name
+
+    def members(self, legal_name: str) -> list[GroupMember]:
+        return self._meter.call(
+            provider=self.name,
+            operation="group",
+            request={"name": legal_name},
+            run=lambda: self._inner.members(legal_name),
+            encode=lambda found: {"items": [m.model_dump(mode="json") for m in found]},
+            decode=lambda stored: [GroupMember.model_validate(i) for i in stored["items"]],
+            found=bool,
+            ttl=self._ttl,
+            asked="the current employer's group",
+            got=lambda found: f"{len(found)} companies",
         )
 
 

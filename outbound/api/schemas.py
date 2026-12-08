@@ -2213,6 +2213,7 @@ class VendorOut(Out):
     balance_unit: str = ""  # "searches" or "credits"
     balance_note: str = ""  # for example "resets 2026-12-16"
     paused_for_credit: bool = False  # paused by itself: it ran out, and resumes when it has more
+    note: str = ""  # what to know before adding a key
 
 
 class LlmChargeOut(Out):

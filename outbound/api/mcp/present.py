@@ -1041,6 +1041,8 @@ def run_lead_row(row: dict[str, Any]) -> dict[str, Any]:
 # What each vendor does for the workspace; reports name the job, not the company behind it.
 PROVIDERS = {
     "tavily": "Web search and page reading",
+    "mojeek": "Web search",
+    "gleif": "Company register",
     "exa": "Company search",
     "companies_house": "Companies House",
     "yc_directory": "Y Combinator directory",

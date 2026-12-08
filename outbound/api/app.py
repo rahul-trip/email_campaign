@@ -278,13 +278,15 @@ def create_app_from_container(container: Container) -> FastAPI:
     """Build the app for a real run. Search and the writer model use the keys and model
     settings an admin manages in the console, as the worker does (the environment's when the
     console has none), checked for a change at most every 30 seconds."""
-    from outbound.pipeline import api_vendors
+    from outbound.pipeline import api_vendors, group_registry
 
     config = container.settings
     container.require_database()
     live = LiveProviders(VendorService(container.platform, config), api_vendors)
     factory = ServicesFactory(
-        container, live=checked_every(30, live.get, lambda: api_vendors(config))
+        container,
+        live=checked_every(30, live.get, lambda: api_vendors(config)),
+        groups=group_registry(),
     )
     # WEB_APP chose the app until web3 was retired. A value left in Doppler or .env is not an
     # error (settings ignore unknown names); say once that it does nothing.

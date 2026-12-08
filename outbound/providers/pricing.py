@@ -40,6 +40,8 @@ DEFAULT_PRICES: dict[str, int | None] = {
     "scrubby:resolve": None,  # pricing is not public
     "tavily:search": 8_000,  # $0.008 a credit, 1 credit for a basic search
     "tavily:extract": 8_000,  # 1 credit per 5 URLs; charged as one credit per call here
+    "mojeek:search": 4_000,  # Business plan, GBP 3 per 1,000 requests, taken as about $0.004
+    "gleif:group": 0,  # the public LEI register (CC0): free, no key
     "companies_house:lookup": 0,  # free, rate-limited
     "yc_directory:find": 0,  # the public yc-oss mirror: free, filtered locally
     "techeu:find": 0,  # Tech.eu Funding Explorer: free, no key, rate-limited per IP

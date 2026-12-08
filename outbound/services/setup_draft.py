@@ -52,7 +52,7 @@ from outbound.prompts.tracks import profile_for, seeker_for
 from outbound.providers.corporate_groups import group_for, normalise_name
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_json
-from outbound.providers.ports import LlmClient, SearchProvider
+from outbound.providers.ports import GroupRegistry, LlmClient, SearchProvider
 
 log = get_logger(__name__)
 
@@ -61,6 +61,7 @@ DAILY_LIMIT = 5
 EVENT = "profile_drafted"
 ITEM_CHARS = 200
 MAX_AVOID = 40  # companies proposed to avoid
+MAX_GROUP_LOOKUPS = 2  # current employers looked up in the legal-group register
 STORED_HOURS = 24  # a job seeker's draft is kept this long for the screen to show again
 MAX_STORED_CHARS = 30_000
 # The same limits as ``SenderProfileIn``.
@@ -196,6 +197,7 @@ class SetupDrafts:
         *,
         search: SearchProvider | None,
         llm: LlmClient | None,
+        groups: GroupRegistry | None = None,
         actor: str = OPERATOR,
         now: Callable[[], datetime] = utcnow,
     ) -> None:
@@ -203,6 +205,7 @@ class SetupDrafts:
         self._workspace_id = workspace_id
         self._search = search
         self._llm = llm
+        self._groups = groups
         self._actor = actor
         self._now = now
 
@@ -330,7 +333,7 @@ class SetupDrafts:
             terms = parse_terms([asdict(t) for t in (*private, *found)])
             fields = scrubbed(fields, terms)
             fields[PRIVATE_TERMS] = [asdict(t) for t in terms]
-            fields[AVOID_COMPANIES] = _avoid_proposals(reply.employers, raw)
+            fields[AVOID_COMPANIES] = _avoid_proposals(reply.employers, raw, self._groups)
         # The drafted headline leads where sources also give a job title: the person picks.
         resume = _resume_of(usable)
         track, _ = assign_track(fields, resume, utcnow().year)
@@ -494,10 +497,13 @@ class SetupDrafts:
         )
 
 
-def _avoid_proposals(employers: Any, resume: str) -> list[dict[str, Any]]:
+def _avoid_proposals(
+    employers: Any, resume: str, registry: GroupRegistry | None = None
+) -> list[dict[str, Any]]:
     """The companies to propose never contacting: the current employer and its whole group,
     ticked; each former employer, unticked. Only names the résumé really says. A domain is ours
-    (the curated groups) or empty, never the model's."""
+    (the curated groups) or empty, never the model's. Last, the legal group the ``registry`` gives
+    for a current employer: unticked and with no domain."""
     said = " ".join(resume.split())
     named: dict[str, bool] = {}  # name -> current
     for row in employers if isinstance(employers, list) else []:
@@ -533,7 +539,32 @@ def _avoid_proposals(employers: Any, resume: str) -> list[dict[str, Any]]:
                     "avoid": current,
                 },
             )
+    if registry is not None:
+        _add_registered(out, [n for n, current in named.items() if current], registry)
     return list(out.values())[:MAX_AVOID]
+
+
+def _add_registered(
+    out: dict[str, dict[str, Any]], current: list[str], registry: GroupRegistry
+) -> None:
+    """Add the current employers' registered group companies not proposed already. Unticked:
+    the register gives no website, and a ticked row needs one. A failed lookup adds nothing."""
+    known = {normalise_name(row["name"]) for row in out.values()}
+    known |= {normalise_name(name) for name in current}
+    for employer in current[:MAX_GROUP_LOOKUPS]:
+        try:
+            members = registry.members(employer)
+        except ProviderError as error:
+            log.warning("group_lookup_failed", reason=str(error)[:200])
+            continue
+        for member in members:
+            name = member.name[:MAX_NAME_CHARS].strip()
+            key = normalise_name(name)
+            if key and key not in known:
+                known.add(key)
+                out.setdefault(
+                    key, {"name": name, "domain": "", "relation": "current", "avoid": False}
+                )
 
 
 def _resume_of(sources: list[CandidateSource]) -> str | None:

@@ -13748,6 +13748,11 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
           "paused": {
             "title": "Paused",
             "type": "boolean"

@@ -15,6 +15,7 @@ from outbound.config import Settings
 from outbound.providers.errors import ProviderAuthError, ProviderError
 from outbound.providers.ports import PersonQuery
 from outbound.providers.registry import (
+    build_backup_search,
     build_company_registry,
     build_finder_named,
     build_llm,
@@ -29,6 +30,7 @@ FINDERS = ("anymailfinder", "prospeo", "icypeas", "generect")
 WHAT = {
     "llm": "one very short model reply",
     "tavily": "one search for one result",
+    "mojeek": "one search for one result",
     "companies_house": "one company-name search",
     **dict.fromkeys(VERIFIERS, "one email address checked"),
     **dict.fromkeys(FINDERS, "one lookup that finds nothing, which is free"),
@@ -55,6 +57,11 @@ def check_key(vendor: str, settings: Settings, client: httpx.Client | None = Non
             build_llm(settings, client).complete("Reply with the single word OK.", "ping")
         elif vendor == "tavily":
             build_search(settings, client).search("outbound key test", max_results=1)
+        elif vendor == "mojeek":
+            backup = build_backup_search(settings, client)
+            if backup is None:
+                return KeyCheck(False, "There is no key to test.")
+            backup.search("outbound key test", max_results=1)
         elif vendor == "companies_house":
             registry = build_company_registry(settings, client)
             if registry is None:

@@ -36,6 +36,7 @@ from outbound.metering.metered import (
     Meter,
     MeteredCodeHost,
     MeteredFinder,
+    MeteredGroups,
     MeteredJobBoard,
     MeteredLeadSource,
     MeteredLlm,
@@ -53,6 +54,7 @@ from outbound.providers.ports import (
     CompanyRegistry,
     EmailFinder,
     EmailVerifier,
+    GroupRegistry,
     JobBoard,
     LeadSource,
     LlmClient,
@@ -61,10 +63,12 @@ from outbound.providers.ports import (
 )
 from outbound.providers.pricing import DEFAULT_LLM_PRICES, DEFAULT_PRICES
 from outbound.providers.registry import (
+    build_backup_search,
     build_code_host,
     build_company_registry,
     build_company_sources,
     build_finder_chain,
+    build_group_registry,
     build_job_board,
     build_llm,
     build_oauth_apps,
@@ -129,6 +133,8 @@ class Providers:
     # Role-first discovery for job seekers (web search, confirmed on the board). On for real
     # runs; tests and the fake world turn it on only where they mean to.
     role_search: bool = False
+    # Asked by role search alone, when ``search`` fails or finds too few; None without a key.
+    backup_search: SearchProvider | None = None
 
 
 @dataclass(frozen=True)
@@ -188,6 +194,7 @@ def real_providers(settings: Settings) -> Providers:
             company_sources=build_company_sources(settings),
             job_board=build_job_board(),
             role_search=True,
+            backup_search=build_backup_search(settings),
         )
     except ProviderError as error:
         raise NotConfigured(str(error)) from None
@@ -307,14 +314,28 @@ def assemble(
         search=search,
         llm=llm,
         company_sources=[MeteredLeadSource(s, meter) for s in providers.company_sources]
-        + (_role_search(uow, workspace_id, search, job_board) if providers.role_search else []),
+        + (
+            _role_search(
+                uow,
+                workspace_id,
+                search,
+                job_board,
+                MeteredSearch(providers.backup_search, meter) if providers.backup_search else None,
+            )
+            if providers.role_search
+            else []
+        ),
         stage_names=[stage.name for stage in stages],
         has_mailbox=has_mailbox,
     )
 
 
 def _role_search(
-    uow: UnitOfWorkFactory, workspace_id: str, search: SearchProvider, job_board: JobBoard | None
+    uow: UnitOfWorkFactory,
+    workspace_id: str,
+    search: SearchProvider,
+    job_board: JobBoard | None,
+    backup: SearchProvider | None = None,
 ) -> list[LeadSource]:
     """Role-first discovery for a job seeker (discovery never asks it for a seller): searches
     and board reads arrive already metered, so it is not wrapped again. Without a job board
@@ -328,7 +349,7 @@ def _role_search(
             resume = u.candidate_sources.resume_text()
         return Wish.from_profile(workspace.sender_profile if workspace else {}, resume)
 
-    return [RoleSearch(search, job_board, wish)]
+    return [RoleSearch(search, job_board, wish, backup=backup)]
 
 
 def mailboxes_for(
@@ -589,6 +610,21 @@ def meter_job_board(
 ) -> JobBoard:
     """Job boards behind this workspace's meter (a job seeker's open roles)."""
     return MeteredJobBoard(job_board(), meter or build_meter(container, workspace_id))
+
+
+def group_registry() -> GroupRegistry:
+    """The public legal-group register (no key, no cost)."""
+    return build_group_registry()
+
+
+def meter_groups(
+    container: Container,
+    workspace_id: str,
+    groups: GroupRegistry,
+    *,
+    meter: Meter | None = None,
+) -> GroupRegistry:
+    return MeteredGroups(groups, meter or build_meter(container, workspace_id))
 
 
 _code_hosts: dict[str, CodeHost] = {}

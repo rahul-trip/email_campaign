@@ -109,6 +109,7 @@ class VendorStatus:
     balance_unit: str = ""
     balance_note: str = ""
     paused_for_credit: bool = False  # paused by itself because the account ran out
+    note: str = ""  # what to know before adding a key
 
 
 def _key_state(checks: list[KeyBalance], slot: int) -> tuple[str, str]:
@@ -350,6 +351,7 @@ class VendorService:
                     seen.unit if seen else "",
                     seen.note if seen else "",
                     vendor.code in settings.paused_for_credit,
+                    note=vendor.note,
                 )
             )  # fmt: skip
         return out
