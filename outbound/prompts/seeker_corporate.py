@@ -116,8 +116,11 @@ teams in the person's function and would hire someone like them, such as listed 
 employers, multinationals and their capability or shared services centres in India, and growing
 companies big enough to have the function. A staffing or recruitment agency, a firm that only
 supplies people to other companies, and a company too small to have the function are not
-employers for this person: list them under disqualifiers. So is an outsourcing provider or a
-consultancy, unless the text says the person wants one.
+employers for this person: list them under disqualifiers.
+An outsourcing, business process (BPO) or consulting firm IS an employer for process, operations
+and learning and development work: when the person's experience or wanted roles take in any of
+those, never list such a firm under disqualifiers or write a must-have that shuts it out. Only
+for other work is it a disqualifier, unless the text says the person wants one.
 
 Return one JSON object and nothing else:
 {{"summary": "<two or three sentences: which employers suit this person and why>",
@@ -220,9 +223,12 @@ Rules:
 - "role" says what the company is to the person. The reply keeps one fixed set of words, so a
   possible employer is answered "buyer". "buyer": a company or public body that runs its own
   operations with its own staff, of the kind the brief describes, including the capability centre
-  of a global group. "vendor": a firm that supplies people or runs other companies' work as its
-  service (outsourcing, consultancy), unless the brief asks for such firms, which are then
-  "buyer". "competitor": never use it here. "investor": a fund or asset manager that owns but
+  of a global group. An outsourcing, business process (BPO) or consulting firm is also "buyer"
+  when the brief takes in process, operations or learning and development work: it employs its
+  own staff to do it, and is never screened out or marked down for serving clients. "vendor": a
+  firm that only supplies people to other companies; or, where the brief takes in none of that
+  work, an outsourcing firm or consultancy the brief does not ask for. "competitor": never use
+  it here. "investor": a fund or asset manager that owns but
   does not operate. "adviser_or_media": a recruiter, staffing agency, job board, publisher,
   association or event. "unclear": the text does not say.
 - "core" says whether the description shows what the company does. "shown": it says what the

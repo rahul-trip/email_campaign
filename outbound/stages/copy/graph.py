@@ -61,7 +61,7 @@ from outbound.domain.sender_claims import claim_issues, remove_claims
 from outbound.domain.track import public_profile, track_of
 from outbound.prompts import copy as prompts
 from outbound.prompts import proof as proof_prompts
-from outbound.prompts import seeker as seeker_prompts
+from outbound.prompts.tracks import proof_for, seeker_for
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
 
@@ -434,6 +434,7 @@ class _ProofVerdict(BaseModel):
 def _verdict(llm: LlmClient, draft: Draft, inp: CopyInput) -> _Verdict:
     """The critic model's answer, in the words of the workspace's kind."""
     seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+    seeker_prompts = seeker_for(track_of(inp.sender))
     verdict = ask(
         llm,
         seeker_prompts.SEEKER_CRITIC_SYSTEM_PROMPT if seeker else prompts.CRITIC_SYSTEM_PROMPT,
@@ -510,6 +511,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
     def actor(state: CopyState) -> CopyState:
         previous = state.get("draft")
         seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+        seeker_prompts = seeker_for(track_of(inp.sender))
         build_user = (
             seeker_prompts.build_seeker_actor_user_prompt
             if seeker
@@ -656,6 +658,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
         inp.sender, proof_options, inp.proof.sources if inp.proof else (), inp.research
     )
     person = str(inp.sender.get("signature_name") or "")
+    page_prompts = proof_for(track_of(inp.sender))
     proof_possible = (
         inp.kind is WorkspaceKind.JOB_SEEKER
         and inp.proof is not None
@@ -684,8 +687,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
         last = state.get("proof_last")
         written = ask(
             llm,
-            proof_prompts.PROOF_WRITER_SYSTEM_PROMPT,
-            proof_prompts.build_proof_writer_user_prompt(
+            page_prompts.PROOF_WRITER_SYSTEM_PROMPT,
+            page_prompts.build_proof_writer_user_prompt(
                 profile=inp.sender,
                 options=proof_options,
                 company=inp.company_name,
@@ -750,8 +753,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
         last = state["proof_last"]
         verdict = ask(
             llm,
-            proof_prompts.PROOF_CRITIC_SYSTEM_PROMPT,
-            proof_prompts.build_proof_critic_user_prompt(
+            page_prompts.PROOF_CRITIC_SYSTEM_PROMPT,
+            page_prompts.build_proof_critic_user_prompt(
                 profile=inp.sender,
                 options=proof_options,
                 company=inp.company_name,
@@ -898,6 +901,7 @@ def revise_email(
     if keep_line:  # the page's address is code's: the model never sees it, and it comes back
         main = drop_link_line(main, keep_line).strip()
     seeker = kind is WorkspaceKind.JOB_SEEKER
+    seeker_prompts = seeker_for(track_of(sender))
     revised = ask(
         llm,
         seeker_prompts.SEEKER_REVISE_SYSTEM_PROMPT if seeker else prompts.REVISE_SYSTEM_PROMPT,

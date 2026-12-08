@@ -20,7 +20,7 @@ from outbound.domain.linkedin import lint_linkedin, shorten_note, without_name
 from outbound.domain.sender_claims import claim_issues, remove_claims
 from outbound.domain.track import track_of
 from outbound.prompts import linkedin as prompts
-from outbound.prompts import seeker as seeker_prompts
+from outbound.prompts.tracks import seeker_for
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
@@ -121,6 +121,7 @@ def write_linkedin_many(
     out: list[LinkedInDraft | None] = [None] * len(recipients)
     rewrites: dict[int, tuple[str, str, str]] = {}
     seeker = lead.kind is WorkspaceKind.JOB_SEEKER
+    seeker_prompts = seeker_for(track_of(lead.sender))
     system = (
         seeker_prompts.SEEKER_LINKEDIN_SYSTEM_PROMPT if seeker else prompts.LINKEDIN_SYSTEM_PROMPT
     )

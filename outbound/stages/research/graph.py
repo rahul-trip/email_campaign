@@ -66,7 +66,7 @@ from outbound.domain.qualification import Check, checks, denies, qualify
 from outbound.domain.ranking import is_decision_maker, is_role
 from outbound.logging import get_logger
 from outbound.prompts import research as prompts
-from outbound.prompts import seeker as seeker_prompts
+from outbound.prompts.tracks import seeker_for
 from outbound.providers.adapters.hiring_boards import curated_boards
 from outbound.providers.errors import BudgetExceeded, ProviderError
 from outbound.providers.llm_json import ask_json as ask
@@ -268,7 +268,11 @@ class QualifyFacts(_Reply):
 
 
 def confirm_rule_outs(
-    llm: LlmClient, company: str, summary: str, rules: Sequence[tuple[str, str, str]]
+    llm: LlmClient,
+    company: str,
+    summary: str,
+    rules: Sequence[tuple[str, str, str]],
+    track: Track = Track.ENGINEERING,
 ) -> set[str]:
     """The ids among ``rules`` (id, rule, evidence) that the model confirms the company really
     is, from one short call for all of them. Anything but a clear "yes" is not confirmed, and a
@@ -276,6 +280,7 @@ def confirm_rule_outs(
     company. No rules, no call."""
     if not rules:
         return set()
+    seeker_prompts = seeker_for(track)
     user = seeker_prompts.build_seeker_rule_check_user_prompt(company, summary, rules)
     try:
         reply = ask(
@@ -465,7 +470,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         )
         team = team if len(team) > MIN_TEAM_TEXT else ""
         site_builder = (
-            seeker_prompts.build_seeker_site_user_prompt
+            seeker_for(inp.wish.track).build_seeker_site_user_prompt
             if inp.kind is WorkspaceKind.JOB_SEEKER
             else prompts.build_site_user_prompt
         )
@@ -479,7 +484,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         site = ask(
             deps.llm,
             (
-                seeker_prompts.SEEKER_SITE_SYSTEM_PROMPT
+                seeker_for(inp.wish.track).SEEKER_SITE_SYSTEM_PROMPT
                 if inp.kind is WorkspaceKind.JOB_SEEKER
                 else prompts.SITE_SYSTEM_PROMPT
             ),
@@ -496,6 +501,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                 site.company_name.strip() or inp.company_name,
                 site.summary,
                 [(i, texts[i], a["evidence"]) for i, a in met.items()],
+                inp.wish.track,
             )
             site = site.model_copy(
                 update={"ruled_out": [r for r in site.ruled_out if r.id in sure]}
@@ -592,12 +598,12 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             picked = ask(
                 deps.llm,
                 (
-                    seeker_prompts.SEEKER_NEWS_SIGNALS_SYSTEM_PROMPT
+                    seeker_for(inp.wish.track).SEEKER_NEWS_SIGNALS_SYSTEM_PROMPT
                     if seeker
                     else prompts.NEWS_SIGNALS_SYSTEM_PROMPT
                 ),
                 (
-                    seeker_prompts.build_seeker_news_signals_user_prompt
+                    seeker_for(inp.wish.track).build_seeker_news_signals_user_prompt
                     if seeker
                     else prompts.build_news_signals_user_prompt
                 )(
@@ -786,7 +792,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         else:
             signals = state.get("signal_facts") or SignalFacts()
             build_qualify = (
-                seeker_prompts.build_seeker_qualify_user_prompt
+                seeker_for(inp.wish.track).build_seeker_qualify_user_prompt
                 if inp.kind is WorkspaceKind.JOB_SEEKER
                 else prompts.build_qualify_user_prompt
             )
@@ -805,7 +811,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             reply = ask(
                 deps.llm,
                 (
-                    seeker_prompts.SEEKER_QUALIFY_SYSTEM_PROMPT
+                    seeker_for(inp.wish.track).SEEKER_QUALIFY_SYSTEM_PROMPT
                     if inp.kind is WorkspaceKind.JOB_SEEKER
                     else prompts.QUALIFY_SYSTEM_PROMPT
                 ),
@@ -844,7 +850,8 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             and not denies(texts[i], str(a.get("evidence", "")))
         ]
         site = state.get("site_facts") or SiteFacts()
-        sure = confirm_rule_outs(deps.llm, _company(state), site.summary, met)
+        track = state["inp"].wish.track
+        sure = confirm_rule_outs(deps.llm, _company(state), site.summary, met, track)
         unsure = {i for i, _, _ in met} - sure
         return {i: {**a, "verdict": "unknown"} if i in unsure else a for i, a in answers.items()}
 
@@ -860,7 +867,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         answers = "\n".join(f"{q}: {a}" for q, a in signals.answers.items() if a)
         seeker = inp.kind is WorkspaceKind.JOB_SEEKER
         if seeker:  # the open roles are evidence here too, as in the qualification
-            user = seeker_prompts.build_seeker_fit_user_prompt(
+            user = seeker_for(inp.wish.track).build_seeker_fit_user_prompt(
                 inp.icp, _company(state), site.summary, site.products, inp.notes, answers,
                 roles_evidence(state.get("open_roles")),
             )  # fmt: skip
@@ -871,7 +878,9 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         return {
             "fit_facts": ask(
                 deps.llm,
-                seeker_prompts.SEEKER_FIT_SYSTEM_PROMPT if seeker else prompts.FIT_SYSTEM_PROMPT,
+                seeker_for(inp.wish.track).SEEKER_FIT_SYSTEM_PROMPT
+                if seeker
+                else prompts.FIT_SYSTEM_PROMPT,
                 user,
                 FitFacts,
                 temperature=EXTRACTION_TEMPERATURE,

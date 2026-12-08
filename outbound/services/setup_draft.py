@@ -30,17 +30,15 @@ from outbound.domain.errors import InvalidInput
 from outbound.domain.findings import Origin, build_findings, label_of
 from outbound.domain.sender_claims import remove_claims
 from outbound.domain.suggestions import build_suggestions
-from outbound.domain.track import assign_track
+from outbound.domain.track import assign_track, track_of
 from outbound.logging import get_logger
-from outbound.prompts.seeker import SEEKER_CAMPAIGN_SYSTEM_PROMPT, seeker_campaign_user_prompt
 from outbound.prompts.setup import (
     CAMPAIGN_SYSTEM_PROMPT,
     PROFILE_SYSTEM_PROMPT,
-    SEEKER_PROFILE_SYSTEM_PROMPT,
     campaign_user_prompt,
     profile_user_prompt,
-    seeker_profile_user_prompt,
 )
+from outbound.prompts.tracks import profile_for, seeker_for
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_json
 from outbound.providers.ports import LlmClient, SearchProvider
@@ -281,11 +279,13 @@ class SetupDrafts:
             return no("no_model")
         if len(recent) >= DAILY_LIMIT and self._now() - recent[0].created_at < timedelta(hours=24):
             return no("daily_limit")
+        saved = workspace.sender_profile
+        drafting = profile_for(assign_track(saved, _resume_of(usable), utcnow().year)[0])
         try:  # no transaction is open while the model is asked
             reply = ask_json(
                 self._llm,
-                SEEKER_PROFILE_SYSTEM_PROMPT,
-                seeker_profile_user_prompt(material),
+                drafting.SEEKER_PROFILE_SYSTEM_PROMPT,
+                drafting.seeker_profile_user_prompt(material),
                 SeekerReply,
                 temperature=0.2,
             )
@@ -307,7 +307,7 @@ class SetupDrafts:
             fields["years"] = years
         _without_guesses(fields, "\n".join(text for _, text in material))
         # The drafted headline leads where sources also give a job title: the person picks.
-        resume = next((s.text for s in usable if s.kind is CandidateSourceKind.RESUME), None)
+        resume = _resume_of(usable)
         track, _ = assign_track(fields, resume, utcnow().year)
         findings = build_findings(
             reply.candidates,
@@ -437,11 +437,14 @@ class SetupDrafts:
             return CampaignDraft(False, "profile_empty")
         if self._llm is None:
             return CampaignDraft(False, "no_model")
+        seeker_prompts = seeker_for(track_of(profile))
         try:
             reply = ask_json(
                 self._llm,
-                SEEKER_CAMPAIGN_SYSTEM_PROMPT if seeker else CAMPAIGN_SYSTEM_PROMPT,
-                (seeker_campaign_user_prompt if seeker else campaign_user_prompt)(profile),
+                seeker_prompts.SEEKER_CAMPAIGN_SYSTEM_PROMPT if seeker else CAMPAIGN_SYSTEM_PROMPT,
+                (seeker_prompts.seeker_campaign_user_prompt if seeker else campaign_user_prompt)(
+                    profile
+                ),
                 CampaignReply,
                 temperature=0.2,
             )
@@ -455,6 +458,10 @@ class SetupDrafts:
             reply.icp_description.strip()[:1000],
             tuple(_items(reply.research_questions, 3)),
         )
+
+
+def _resume_of(sources: list[CandidateSource]) -> str | None:
+    return next((s.text for s in sources if s.kind is CandidateSourceKind.RESUME), None)
 
 
 def _origins(usable: list[CandidateSource], texts: list[str]) -> list[Origin]:
