@@ -30,6 +30,8 @@ CHECKER_CODES = (
 MAILBOX_CODES = ("gmail", "graph", "imap", "smtp")
 SEARCH_CODES = (
     "tavily",
+    "mojeek",
+    "gleif",
     "exa",
     "companies_house",
     "yc_directory",

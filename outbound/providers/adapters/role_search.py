@@ -44,7 +44,7 @@ from outbound.domain.job_roles import (
 )
 from outbound.logging import get_logger
 from outbound.providers.adapters.hiring_boards import domain_for_board
-from outbound.providers.errors import BudgetExceeded, ProviderError
+from outbound.providers.errors import BudgetExceeded, ProviderError, VendorLimitReached
 from outbound.providers.ports import (
     CompanyMention,
     JobBoard,
@@ -60,6 +60,7 @@ MAX_SEARCHES = 6  # web searches per run
 MAX_ROLES_WANTED = 2  # wanted roles searched for
 MAX_PLACES = 2  # places searched for (and "Remote" when wanted)
 HITS_PER_SEARCH = 10
+FEW_HITS = 3  # fewer than this from a search and the backup search is asked too
 MAX_COMPANIES = 25  # companies whose board or page is read per run
 MAX_KEPT_ROLES = 8  # roles kept per company
 BOARD_SITES = (
@@ -207,8 +208,16 @@ class RoleSearch:
 
     name = ROLE_SEARCH
 
-    def __init__(self, search: SearchProvider, boards: JobBoard, wish: Callable[[], Wish]) -> None:
+    def __init__(
+        self,
+        search: SearchProvider,
+        boards: JobBoard,
+        wish: Callable[[], Wish],
+        *,
+        backup: SearchProvider | None = None,
+    ) -> None:
         self._search = search
+        self._backup = backup
         self._boards = boards
         self._wish = wish
         self._feeds: dict[str, list[JobPosting]] = {}
@@ -219,12 +228,7 @@ class RoleSearch:
         skip = {d.lower() for d in query.exclude_domains}
         hits: list[SearchHit] = []
         for text in queries(wish, query.regions, query.remote):
-            try:
-                hits += self._search.search(text, max_results=HITS_PER_SEARCH)
-            except BudgetExceeded:
-                raise
-            except ProviderError as error:
-                log.warning("role_search_failed", reason=str(error)[:200])
+            hits += self._hits(text)
         companies: dict[str, _Company] = {}
         seen: set[str] = set()
         for hit in hits:
@@ -249,6 +253,32 @@ class RoleSearch:
         found = [c for c in companies.values() if c.roles and (c.domain or "") not in skip]
         found.sort(key=lambda c: -len(c.roles))
         return [self._mention(c) for c in found[:limit]]
+
+    def _hits(self, text: str) -> list[SearchHit]:
+        """The search's hits, and the backup's when the search fails or finds too few."""
+        found: list[SearchHit] = []
+        try:
+            found = self._search.search(text, max_results=HITS_PER_SEARCH)
+        except VendorLimitReached:  # the search's account is used up: the run waits, unless
+            if not (spare := self._backup_hits(text)):  # the backup answers
+                raise
+            return spare
+        except BudgetExceeded:
+            raise
+        except ProviderError as error:
+            log.warning("role_search_failed", reason=str(error)[:200])
+        if len(found) >= FEW_HITS:
+            return found
+        return [*found, *self._backup_hits(text)]
+
+    def _backup_hits(self, text: str) -> list[SearchHit]:
+        if self._backup is None:
+            return []
+        try:  # an extra: its own failure or cap never stops a run
+            return self._backup.search(text, max_results=HITS_PER_SEARCH)
+        except ProviderError as error:
+            log.warning("role_search_backup_failed", reason=str(error)[:200])
+            return []
 
     # ----------------------------------------------------------------------- a board posting
 

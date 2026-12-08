@@ -34,7 +34,7 @@ from outbound.domain.enums import (
 from outbound.domain.permissions import READ, Permission, Principal, can
 from outbound.logging import bind, get_logger
 from outbound.metering.quota import access_in
-from outbound.providers.ports import CodeHost, JobBoard, LlmClient, SearchProvider
+from outbound.providers.ports import CodeHost, GroupRegistry, JobBoard, LlmClient, SearchProvider
 from outbound.providers.registry import build_oauth_apps
 from outbound.services.activity import ActivityRecorder
 from outbound.services.autodiscovery import AutoDiscovery
@@ -123,6 +123,7 @@ def build_services(
     writer: LlmClient | None = None,
     code_host: CodeHost | None = None,
     job_board: JobBoard | None = None,
+    groups: GroupRegistry | None = None,
     settings_service: SettingsService | None = None,
     actor: str = OPERATOR,
     read_only: bool = False,
@@ -154,7 +155,9 @@ def build_services(
         webhook=WebhookService(uow, workspace_id, intake),
         privacy=PrivacyService(uow, workspace_id, mailboxes, actor=actor),
         setup=SetupService(uow, workspace_id),
-        drafts=SetupDrafts(uow, workspace_id, search=search, llm=writer, actor=actor),
+        drafts=SetupDrafts(
+            uow, workspace_id, search=search, llm=writer, groups=groups, actor=actor
+        ),
         seeker=CandidateProfile(uow, workspace_id, search=search, code_host=code_host, actor=actor),
         quota=quota,
         resume=resume,
@@ -187,12 +190,15 @@ class ServicesFactory:
     """Builds a request's services: shared vendor clients, this workspace's meters.
 
     ``live`` gives the clients built from the keys an admin manages in the console (the ones the
-    worker uses), rebuilt when they change; without it, the fixed ``search`` and ``writer``."""
+    worker uses), rebuilt when they change; without it, the fixed ``search`` and ``writer``.
+
+    ``groups`` is the legal-group register, set for a real run only, so a test never calls it."""
 
     container: Container
     search: SearchProvider | None = None  # raw; metered per workspace
     writer: LlmClient | None = None  # raw; metered per workspace
     live: LiveVendors | None = None
+    groups: GroupRegistry | None = None  # raw; metered per workspace
 
     def for_tenant(
         self, workspace_id: str, *, actor: str = OPERATOR, read_only: bool = False
@@ -201,6 +207,7 @@ class ServicesFactory:
             build_meter,
             mailboxes_for,
             meter_code_host,
+            meter_groups,
             meter_job_board,
             meter_search,
             meter_writer,
@@ -220,6 +227,9 @@ class ServicesFactory:
             writer=meter_writer(container, workspace_id, writer, meter=meter) if writer else None,
             code_host=meter_code_host(container, workspace_id, meter=meter),
             job_board=meter_job_board(container, workspace_id, meter=meter),
+            groups=meter_groups(container, workspace_id, self.groups, meter=meter)
+            if self.groups
+            else None,
             actor=actor,
             read_only=read_only,
         )

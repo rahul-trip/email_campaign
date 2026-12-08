@@ -351,6 +351,7 @@ def test_free_services_are_never_the_language_models_refusals_or_spend(
         "hn_hiring",
         "hiring_boards",
         "directory",
+        "gleif",
     }
     assert free["job_boards"]["calls_24h"] == 4 and free["job_boards"]["errors_24h"] == 4
     assert free["github"] == {"name": "github", "calls_24h": 0, "errors_24h": 0}
