@@ -26,13 +26,6 @@ export function useNav(): NavItem[] {
   return items;
 }
 
-/** Pages the menu does not list but the command palette reaches. */
-export const MORE_PAGES: NavItem[] = [
-  { to: "/linkedin", label: "LinkedIn messages", icon: MessageSquare },
-  { to: "/triage", label: "What to do next", icon: ListChecks },
-  { to: "/reports", label: "Reports", icon: BarChart3 },
-];
-
 /** Whether `to` is the page at `pathname` (the router's path, with the workspace base). */
 export const here = (pathname: string, base: string, to: string) => {
   const path = pathname.startsWith(base) ? pathname.slice(base.length) || "/" : pathname;

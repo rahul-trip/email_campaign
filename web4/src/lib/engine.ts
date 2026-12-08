@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { client, ok } from "../api/client";
+import { client, ok, type Schemas } from "../api/client";
 import { useUsage } from "./usage";
 
 /**
@@ -22,6 +22,13 @@ export function useEngine(): EngineState {
   if (!usage.data.engine || !engine.data.running) return { loading: false, running: false, by: "access", at };
   return { loading: false, running: true };
 }
+
+/**
+ * When the next automatic search is, or null when the server says something holds it back: its
+ * `next_search` is then only the clock's turn, not a promise.
+ */
+export const nextSearchAt = (auto: Schemas["AutoDiscoveryOut"] | undefined): string | null =>
+  auto && (auto.reason == null || auto.reason === "not_yet" || auto.reason === "recent_run") ? (auto.next_search ?? null) : null;
 
 /** A run still queued after this long means no worker is picking runs up. */
 export const WORKER_SILENT_MS = 45_000;

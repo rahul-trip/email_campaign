@@ -5,7 +5,7 @@ import { useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
 import { ago, credits, duration, plainError, words as plain } from "../lib/format";
-import { candidateVerdict, describe, discoverySource, leadStatus, runStatus } from "../lib/status";
+import { candidateVerdict, describe, discoverySource, leadStatus, runStatus, serviceName } from "../lib/status";
 import { useKind, useWhen, type Kind } from "../lib/words";
 import { useMode } from "../mode/ModeContext";
 import { Block, Button, Card, Empty, ErrorState, PageHeader } from "../ui/core";
@@ -243,7 +243,7 @@ export function SearchPage() {
                   <tbody>
                     {calls.data!.map((c) => (
                       <tr key={`${c.provider}:${c.operation}`}>
-                        <Td>{c.provider}</Td><Td>{plain(c.operation)}</Td><Td right>{c.calls}</Td><Td right>{c.reused}</Td><Td right>{c.errors}</Td><Td right>{credits(c.credits_milli, false)}</Td>
+                        <Td>{serviceName(c.provider)}</Td><Td>{plain(c.operation)}</Td><Td right>{c.calls}</Td><Td right>{c.reused}</Td><Td right>{c.errors}</Td><Td right>{credits(c.credits_milli, false)}</Td>
                       </tr>
                     ))}
                     <tr className="font-semibold">

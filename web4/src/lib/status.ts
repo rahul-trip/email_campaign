@@ -90,12 +90,25 @@ export const discoverySource: Record<string, string> = {
   hn_hiring: "HN Who is hiring",
   hiring_boards: "Company job boards",
   companies_house: "Companies House",
-  exa: "Exa company search",
+  exa: "Company search",
   articles: "Lists and articles",
 };
 
-/** A service's code as a name: a source by the name above, another without its underscores. */
-export const serviceName = (code: string): string => discoverySource[code] ?? code.replaceAll("_", " ");
+const jobs = (name: string, ...codes: string[]) => Object.fromEntries(codes.map((c) => [c, name]));
+
+/** What each service does for the workspace (as outbound/api/mcp/present.py PROVIDERS): customers see the job, never the vendor. */
+const SERVICE_JOB: Record<string, string> = {
+  tavily: "Web search and page reading",
+  directory: "Verified lead directory (free)",
+  reply: "Their reply",
+  zerobounce: "Email finder and checker",
+  ...jobs("AI research and writing", "llm", "openai_compatible", "anthropic", "openai"),
+  ...jobs("Email finder", "hunter", "icypeas", "anymailfinder", "enrichley", "generect", "prospeo"),
+  ...jobs("Email checker", "myemailverifier", "orbisearch", "millionverifier", "bounceban", "scrubby"),
+};
+
+/** A service's code in a customer's words: a public source by its name, a vendor by its job. */
+export const serviceName = (code: string): string => discoverySource[code] ?? SERVICE_JOB[code] ?? "Other service";
 
 export const callOutcome: Vocabulary = {
   hit: s("Hit", "good"),

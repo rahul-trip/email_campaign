@@ -4,7 +4,7 @@ import { Pause, Play } from "lucide-react";
 import { useState } from "react";
 import { client, ok } from "../../api/client";
 import { useIsAdmin } from "../../app/session";
-import { useEngine } from "../../lib/engine";
+import { useEngine, nextSearchAt } from "../../lib/engine";
 import { useMode } from "../../mode/ModeContext";
 import { Block, Button, Card } from "../../ui/core";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
@@ -45,7 +45,9 @@ export function EngineCard({ runs }: { runs: Run[] | undefined }) {
   if (engine.running) {
     const d = auto.data;
     const parts: string[] = [];
-    if (d?.next_search && (d.reason == null || d.reason === "not_yet" || d.reason === "recent_run")) parts.push(`Next search ${clockOrDay(d.next_search)}`);
+    const next = nextSearchAt(d);
+    if (next) parts.push(`Next search ${clockOrDay(next)}`);
+    else if (d?.reason === "setup_not_done") parts.push("Automatic searches start once setup is finished");
     else if (d?.reason === "off") parts.push("Automatic searches are off");
     else if (d?.reason === "no_credits") parts.push("Searches wait for credits");
     else if (d?.reason === "no_campaign") parts.push(`Searches wait for an active ${inSentence(words.criteria)}`);

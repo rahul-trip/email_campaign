@@ -166,15 +166,15 @@ test("email waterfall renders lookups in order and marks the find lookup matchin
   const lookups = emailFold.locator("ol > li");
   await expect(lookups).toHaveCount(3);
   await expect(lookups.nth(0)).toContainText("1.");
-  await expect(lookups.nth(0)).toContainText("hunter");
+  await expect(lookups.nth(0)).toContainText("Email finder");
   await expect(lookups.nth(0).getByText("Found the address")).toHaveCount(0);
 
   await expect(lookups.nth(1)).toContainText("2.");
-  await expect(lookups.nth(1)).toContainText("apollo");
+  await expect(lookups.nth(1)).toContainText("Other service");
   await expect(lookups.nth(1).getByText("Found the address", { exact: true })).toBeVisible();
 
   await expect(lookups.nth(2)).toContainText("3.");
-  await expect(lookups.nth(2)).toContainText("zerobounce");
+  await expect(lookups.nth(2)).toContainText("Email finder and checker");
   await expect(lookups.nth(2).getByText("Found the address")).toHaveCount(0);
 
   await expect(emailFold.getByText("3 tries, 2 credits in all.")).toBeVisible();
@@ -229,7 +229,7 @@ test("email waterfall shows unmatched finder summary when no find lookup matches
   await openRecord(page, `/w/default/leads/${id}`);
   const emailFold = await openStage(page, "email");
   await expect(emailFold.getByText("Found the address")).toHaveCount(0);
-  await expect(emailFold.getByText(`2 tries, 1 credit in all. ${who}'s address: found by site scrape.`)).toBeVisible();
+  await expect(emailFold.getByText(`2 tries, 1 credit in all. ${who}'s address: found by Other service.`)).toBeVisible();
 });
 
 // 5. Hold/failure incidents inside opened stage and non-pending empty waterfall message
