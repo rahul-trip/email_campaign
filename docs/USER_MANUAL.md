@@ -799,10 +799,12 @@ Each note links one page written for that company: what you noticed, what you ha
 
 Job Search is being extended from engineers to corporate work: HR and Total Rewards, HR operations, process excellence and training, searched together. The app reads which kind you are from the job titles you look for and have held.
 
-- **Don't contact:** companies the search must never approach. Your current employer and its group are proposed from your résumé; check the list, since it may be incomplete or wrong, and nothing applies until you confirm. Those companies are put on your do-not-contact list. Removing an entry here lifts only a block this list made.
-- **Keep private:** your employer's internal names (systems, projects and the like), each with a plain phrase to say instead. They are kept out of searches, notes and your page. Read each note and page before you approve it: only the words on the list are caught.
-- Both lists are in setup under *What we found* and in Settings → your profile.
-- **LinkedIn first:** where a company's mail server accepts any address (a *catch-all*), the app does not try to prove the email by itself. The company appears in **LinkedIn ready** with a message to paste. **Find email again**, there and on the company's page, is optional if you want the email as well.
+- **Don't contact:** companies the search must never approach. Your current employer and its group are proposed from your résumé; check the list, since it may be incomplete or wrong, and nothing applies until you confirm. Ticked companies are put on your do-not-contact list. Unticking one here lifts only a block this list made. To add one yourself, give its name, website and whether it is a current or former employer, then **Add company**.
+- **Keep private:** your employer's internal names (systems, projects and the like), each with a plain phrase to say instead. To add one, fill **Word or name** and **Write this instead**, then **Add word**. They are kept out of searches, notes and your page. Read each note and page before you approve it: only the words on the list are caught.
+- Both lists are in setup under *What we found* and in Settings → your profile. Save to apply. Neither is in the downloaded profile file or shown to a chat app.
+- If a list cannot be saved, the message says which one and what to change: for example a ticked company with no website, a shared service such as a free-mail domain, the same entry twice, or a replacement that still says a private word. Each list holds up to 50.
+- **Places:** Delhi NCR, Bengaluru, Mumbai, Hyderabad, Pune and Chennai are offered as places to look.
+- **LinkedIn first:** where a company's mail server accepts any address (a *catch-all*), the app does not try to prove the email by itself. The company appears in **LinkedIn ready** with a message to paste. **Find address again**, there and on the company's page, is optional if you want the email as well.
 
 ### The tour
 

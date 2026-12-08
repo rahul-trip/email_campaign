@@ -371,13 +371,13 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 ### R-81 · P1 · Privacy: a job seeker's hidden search can leak to their employer — open
 
 - **Risk:** the domains in `providers/data/corporate_groups.json` are unverified and the list is short; a missed company of the employer's group could be written to. Private terms catch only listed words.
-- **Mitigation (being built):** the person confirms the list; terms are scrubbed from inputs and checked in outputs; the employer list is left out of MCP reads and the profile download.
+- **Mitigation:** the person confirms the list; both lists are left out of the MCP profile tools and the profile file. Being built: terms scrubbed from inputs and checked in outputs.
 - **Next:** verify each domain before release.
 
 ### R-82 · P2 · Cost: resolving catch-all addresses is slow and paid — open
 
 - **Risk:** corporate domains are often catch-all; a resolver such as Scrubby costs per use and can take a day or more.
-- **Mitigation (being built):** LinkedIn first on the corporate track; the address is looked for again only on demand.
+- **Mitigation (built, not deployed):** LinkedIn first on the corporate track; the resolver is used only when the person asks for the address again.
 
 ### R-83 · P2 · Privacy: India's DPDP Act is not provided for — open
 

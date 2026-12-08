@@ -32,7 +32,7 @@ The domain holds the business rules as plain functions over plain data: lifecycl
 
 - **No I/O, no upward imports.** The import-linter contract "The domain does no I/O" forbids importing `outbound.db`, `providers`, `metering`, `stages`, `runner`, `services`, `api`, `cli`, `sqlalchemy`, `httpx` and `requests` (`pyproject.toml`).
 - **mypy strict** applies to `outbound.domain.*`.
-- **Deterministic.** `domains.py` uses the public-suffix snapshot bundled with `tldextract` and never fetches it, so results do not change between runs.
+- **Deterministic.** `domains.py` uses the public-suffix snapshot bundled with `tldextract` and never fetches it, so results do not change between runs. `bank.in` and `fin.in` are added as suffixes (`outbound/domain/domains.py::_EXTRACT`), so each bank under them is its own company.
 
 ## Public interface
 
@@ -154,7 +154,10 @@ This section is the page on the track; the stages' job-seeker sections are in [s
 - **Private terms:** `private_terms.py::verified_terms` keeps a proposal only if its quote is in the résumé; `replace` scrubs input text; `found_in` is the publish check.
 - **Employer's group:** `outbound/providers/corporate_groups.py::group_for` matches whole names against `providers/data/corporate_groups.json`. **Its domains are unverified.**
 - **Prompts:** `outbound/prompts/seeker_corporate.py`.
-- **Not yet wired when this was written:** the corporate prompts, private terms, the employer group, LinkedIn first and discovery by track.
+- **Privacy lists:** `outbound/domain/profile_lists.py::private_terms` and `avoid_companies` check what is saved ([shapes and limits](../data/schema.md)).
+- **LinkedIn first:** `outcomes.py::bucket_of(linkedin_first=...)`; see [stage-email](stage-email.md).
+- **Places:** `outbound/domain/suggestions.py::CORPORATE_CITIES` (Delhi NCR, Bengaluru, Mumbai, Hyderabad, Pune, Chennai, with other spellings) are offered and recognised on the corporate track only (`suggestions.py::places_in`).
+- **Not yet wired when this was written:** the corporate prompts, scrubbing private terms from prompts and outputs, the employer group and discovery by track.
 
 ## Invariants
 
