@@ -49,6 +49,24 @@ def test_a_filled_in_workspace_with_a_working_mailbox_is_done(
     assert statuses(factory, ws)["mailbox"] == "ok" and statuses(factory, ws)["dns"] == "ok"
 
 
+def test_a_missing_mailbox_does_not_stop_search_or_count_as_unfinished_onboarding(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    ws = create_workspace(factory, platform, "Globex Ltd").id
+    with factory(ws) as uow:
+        uow.own_workspace.set_sender_profile(
+            {**PROFILE, "reviewed_at": "2026-10-24T00:00:00+00:00"}
+        )
+        [campaign] = uow.campaigns.all()
+        uow.campaigns.update(
+            campaign.id, {"target_titles": ["CTO"], "icp_description": "Utilities"}
+        )
+        uow.commit()
+    report = SetupService(factory, ws).report()
+    assert report.ready and not report.done  # the list still asks for the mailbox
+    assert report.next is not None and report.next.key == "mailbox"
+
+
 def test_the_signature_can_come_from_the_default_mailbox(
     factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
 ) -> None:

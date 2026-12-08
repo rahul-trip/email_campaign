@@ -167,7 +167,7 @@ class AutoDiscovery:
         # and written for a profile the person has not confirmed yet.
         if (reason is None or reason in (NOT_YET, BACKLOG_FULL)) and not SetupService(
             self.uow_factory, self.workspace_id
-        ).report().done:
+        ).report().ready:
             reason = SETUP_NOT_DONE
         return DiscoveryState(
             reason,

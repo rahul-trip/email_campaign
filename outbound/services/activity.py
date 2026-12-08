@@ -68,17 +68,17 @@ class ActivityRecorder:
         if not done or workspace_id in self._onboarded:
             return
         try:
-            with self._identity() as ids:
-                if ids.activity.has_event(workspace_id, ONBOARDING_COMPLETED):
-                    self._onboarded.add(workspace_id)
-                    return
-        except Exception:
+            with self._identity() as ids:  # one transaction: the setup screen pays for it
+                if not ids.activity.has_event(workspace_id, ONBOARDING_COMPLETED):
+                    ids.activity.record(
+                        ActivityCategory.ONBOARDING, ONBOARDING_COMPLETED, user_id=user_id,
+                        workspace_id=workspace_id,
+                        workspace_kind=workspace_kind or ids.workspace_kind(workspace_id),
+                        actor_role=actor_role, channel=channel, properties=None,
+                    )  # fmt: skip
+                    ids.commit()
+            self._onboarded.add(workspace_id)
+        except Exception:  # telemetry must never break the action it describes
             log.warning(
                 "user_activity_record_failed", activity_event=ONBOARDING_COMPLETED, exc_info=True
             )
-            return
-        self.record(
-            ONBOARDING_COMPLETED, ActivityCategory.ONBOARDING, channel=channel, user_id=user_id,
-            workspace_id=workspace_id, workspace_kind=workspace_kind, actor_role=actor_role,
-        )  # fmt: skip
-        self._onboarded.add(workspace_id)
