@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTrack } from "../../lib/track";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ArrowRight, Check as CheckIcon, Cloud, CloudOff, Coins, Pencil, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -253,9 +254,10 @@ export function DraftPanel({
 
   const [editing, setEditing] = useState(!compact && !job);
   const [tone, setTone] = useState("");
+  const { words: trackWords } = useTrack();
   const pickTone = (value: string) => {
     setTone(value);
-    const text = { peer: "More peer to peer: one engineer talking to another.", warm: "Warmer and more personal.", short: "Shorter." }[value];
+    const text = { peer: trackWords.peerAsk, warm: "Warmer and more personal.", short: "Shorter." }[value];
     if (text && !readOnly) revise.mutate(text);
   };
   const score = scoreParts(company.research);
