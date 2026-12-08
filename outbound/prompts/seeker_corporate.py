@@ -718,6 +718,9 @@ under their name. So:
   Workday, Six Sigma) and the employer's own public name are not private terms. In every other
   field outside "candidates", write the safe phrase, never the term. An empty list is a good
   answer.
+- "employers" lists every organisation the résumé shows the person worked for, each as the
+  résumé writes its name, with "current": true only where they work there now. Never a client,
+  a school or a vendor of a system.
 - Each source starts with its number in brackets, like "[2]". Besides the fields, "candidates"
   lists every value the sources give for a name, title, location, years, skill, wanted role,
   achievement, notice period, overlap or place to work, each with the number of the source and
@@ -753,6 +756,7 @@ a kind of work, like 'advisory' or 'consulting'>"],
 "years": null, "notice_period": "", "overlap_hours": "",
 "private_terms": [{{"term": "<as written>", "safe_phrase": "<general words>", \
 "quote": "<verbatim from the résumé>"}}],
+"employers": [{{"name": "<as written>", "current": true}}],
 "candidates": {{"signature_name": [{{"value": "<name>", "source": 1, "quote": "<verbatim>"}}],
 "signature_title": [], "location": [], "years": [], "technologies": [], "roles_sought": [],
 "case_studies": [], "geographic_focus": [], "notice_period": [], "overlap_hours": [],

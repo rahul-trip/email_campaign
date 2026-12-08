@@ -11,8 +11,9 @@ shows the blank form it always had.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -25,10 +26,20 @@ from outbound.domain.candidate import cut_clean, sources_signature, split_line
 from outbound.domain.company_size import SizeClass
 from outbound.domain.domains import registrable_domain
 from outbound.domain.entities import CandidateSource
-from outbound.domain.enums import CandidateSourceKind, EntityType, WorkspaceKind
+from outbound.domain.enums import CandidateSourceKind, EntityType, Track, WorkspaceKind
 from outbound.domain.errors import InvalidInput
 from outbound.domain.findings import Origin, build_findings, label_of
-from outbound.domain.private_terms import for_prompt, scrubbed, scrubbed_sources, terms_of
+from outbound.domain.private_terms import (
+    AVOID_COMPANIES_KEY,
+    PRIVATE_TERMS_KEY,
+    for_prompt,
+    parse_terms,
+    scrubbed,
+    scrubbed_sources,
+    terms_of,
+    verified_terms,
+)
+from outbound.domain.resume_glance import glance
 from outbound.domain.sender_claims import remove_claims
 from outbound.domain.suggestions import build_suggestions
 from outbound.domain.track import assign_track, track_of
@@ -40,6 +51,7 @@ from outbound.prompts.setup import (
     profile_user_prompt,
 )
 from outbound.prompts.tracks import profile_for, seeker_for
+from outbound.providers.corporate_groups import group_for, normalise_name
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_json
 from outbound.providers.ports import LlmClient, SearchProvider
@@ -50,6 +62,7 @@ PAGE_PATHS = ("", "/about", "/contact", "/customers", "/products")  # five URLs 
 DAILY_LIMIT = 5
 EVENT = "profile_drafted"
 ITEM_CHARS = 200
+MAX_AVOID = 40  # companies proposed to avoid
 STORED_HOURS = 24  # a job seeker's draft is kept this long for the screen to show again
 MAX_STORED_CHARS = 30_000
 # The same limits as ``SenderProfileIn``.
@@ -120,6 +133,8 @@ class SeekerReply(_Reply):
     roles_sought: list[str] = Field(default_factory=list)
     years: Any = None
     candidates: Any = None  # per fact: [{value, source, quote}], checked by ``build_findings``
+    private_terms: Any = None  # the corporate track only, checked by ``verified_terms``
+    employers: Any = None  # likewise: [{name, current}], checked against the résumé
 
 
 class CampaignReply(_Reply):
@@ -284,7 +299,8 @@ class SetupDrafts:
         if len(recent) >= DAILY_LIMIT and self._now() - recent[0].created_at < timedelta(hours=24):
             return no("daily_limit")
         saved = workspace.sender_profile
-        drafting = profile_for(assign_track(saved, _resume_of(usable), utcnow().year)[0])
+        drafted_as = assign_track(saved, _resume_of(usable), utcnow().year)[0]
+        drafting = profile_for(drafted_as)
         try:  # no transaction is open while the model is asked
             reply = ask_json(
                 self._llm,
@@ -310,6 +326,13 @@ class SetupDrafts:
         if years is not None:
             fields["years"] = years
         _without_guesses(fields, "\n".join(text for _, text in material))
+        if drafted_as is Track.CORPORATE:
+            raw = _resume_of(usable) or ""  # a quote is checked against what the person wrote
+            found = verified_terms(reply.private_terms, raw)
+            terms = parse_terms([asdict(t) for t in (*private, *found)])
+            fields = scrubbed(fields, terms)
+            fields[PRIVATE_TERMS_KEY] = [asdict(t) for t in terms]
+            fields[AVOID_COMPANIES_KEY] = _avoid_proposals(reply.employers, raw)
         # The drafted headline leads where sources also give a job title: the person picks.
         resume = _resume_of(usable)
         track, _ = assign_track(fields, resume, utcnow().year)
@@ -464,6 +487,45 @@ class SetupDrafts:
             scrubbed(reply.icp_description.strip(), private)[:1000],
             tuple(scrubbed(_items(reply.research_questions, 3), private)),
         )
+
+
+def _avoid_proposals(employers: Any, resume: str) -> list[dict[str, Any]]:
+    """The companies to propose never contacting: the current employer and its whole group,
+    ticked; each former employer, unticked. Only names the résumé really says. A domain is ours
+    (the curated groups) or empty, never the model's."""
+    said = " ".join(resume.split())
+    named: dict[str, bool] = {}  # name -> current
+    for row in employers if isinstance(employers, list) else []:
+        if not isinstance(row, dict):
+            continue
+        name = " ".join(str(row.get("name") or "").split())[:200]
+        if name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", said, re.IGNORECASE):
+            named[name] = named.get(name, False) or row.get("current") is True
+    if not any(named.values()):  # the model named none as current: the résumé's latest
+        latest = glance(resume, utcnow().year, track=Track.CORPORATE).employer
+        if latest:
+            named[latest] = True
+    out: dict[str, dict[str, Any]] = {}
+    for name, current in sorted(named.items(), key=lambda item: not item[1]):
+        group = group_for(name)
+        if current and group:
+            rows = [(p.group, p.domain) for p in group]
+        else:
+            wanted = normalise_name(name).replace(" ", "")
+            own = [p.domain for p in group if p.domain.split(".")[0] == wanted]
+            only = group[0].domain if len(group) == 1 else ""
+            rows = [(name, own[0] if own else only)]
+        for shown, domain in rows:
+            out.setdefault(
+                domain or normalise_name(shown),
+                {
+                    "name": shown,
+                    "domain": domain,
+                    "relation": "current" if current else "former",
+                    "avoid": current,
+                },
+            )
+    return list(out.values())[:MAX_AVOID]
 
 
 def _resume_of(sources: list[CandidateSource]) -> str | None:

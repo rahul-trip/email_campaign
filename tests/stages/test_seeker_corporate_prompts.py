@@ -17,7 +17,11 @@ from outbound.prompts import seeker_corporate as corporate
 
 BANNED = re.compile(r"engineer|github|repositor|accelerator|developer", re.IGNORECASE)
 KEY = re.compile(r'"(\w+)":')
-ADDED_KEYS = {"SEEKER_PROFILE_SYSTEM_PROMPT": {"private_terms", "term", "safe_phrase"}}
+ADDED_KEYS = {
+    "SEEKER_PROFILE_SYSTEM_PROMPT": {
+        "private_terms", "term", "safe_phrase", "employers", "name", "current",
+    }
+}  # fmt: skip
 
 
 def _constants(module: ModuleType, wanted: str) -> list[tuple[ModuleType, str]]:
