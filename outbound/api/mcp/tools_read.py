@@ -44,6 +44,7 @@ from outbound.domain.enums import (
 from outbound.domain.outcomes import Bucket
 from outbound.domain.permissions import Permission
 from outbound.domain.permissions import Permission as P
+from outbound.domain.profile_lists import without_sensitive
 from outbound.services.identity import IdentityService
 from outbound.services.oauth import ConnectedApp
 
@@ -1098,7 +1099,7 @@ def register(server: MCPServer, access: Access) -> None:
         points the writer may use. The sender's own contact details and postal address are left
         out unless asked for with detailed."""
         with access.call("get_sender_profile", workspace) as svc:
-            found = settings_routes.sender_profile(svc)
+            found = without_sensitive(settings_routes.sender_profile(svc))
             return found if response_format == "detailed" else present.sender_profile(found)
 
     @tool(server, READ_ONLY)

@@ -35,6 +35,7 @@ from outbound.services.forget import (
     suppress_if_nobody_left,
 )
 from outbound.services.leads import LeadError
+from outbound.services.settings import keep_avoided_entry
 from outbound.stages.mailboxes import Mailboxes, MailboxUnavailable
 
 log = get_logger(__name__)
@@ -255,6 +256,7 @@ class PrivacyService:
                 uow.suppressions.add(
                     SuppressionKind.DOMAIN, company.domain, SuppressionReason.MANUAL, actor=actor
                 )
+                keep_avoided_entry(uow, company.domain)
             uow.commit()
         deleted, left = self._delete_drafts(draft_ids)
         log.warning(  # a permanent action: worth a line that stands out

@@ -1,0 +1,150 @@
+"""A job seeker's two sensitive lists: employers not to contact (kept on the do-not-contact
+list while ticked) and words to keep private. Sellers cannot set them."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from outbound.db.uow import UnitOfWorkFactory
+from outbound.domain.enums import SuppressionKind, SuppressionReason
+from outbound.domain.profile_lists import without_sensitive
+from tests.api.conftest import Api
+from tests.api.test_seeker_preferences import (  # noqa: F401  (fixtures used by name)
+    app,
+    jo,
+    profile,
+    seeker_ws,
+    seller,
+    two_sources,
+)
+
+PATH = "/api/settings/sender-profile"
+TERM = {"term": "Project Zephyr", "safe_phrase": "an internal billing system", "quote": ""}
+
+
+def company(domain: str, *, avoid: bool = True, name: str = "Acme") -> dict[str, Any]:
+    return {"name": name, "domain": domain, "relation": "current", "avoid": avoid}
+
+
+@pytest.fixture
+def ready(jo: Api, factory: UnitOfWorkFactory, seeker_ws: str) -> Api:  # noqa: F811
+    two_sources(factory, seeker_ws)
+    return jo
+
+
+def blocked(factory: UnitOfWorkFactory, ws: str, domain: str) -> bool:
+    with factory(ws) as uow:
+        return uow.suppressions.is_domain_suppressed(domain)
+
+
+def save(api: Api, **fields: Any) -> dict[str, Any]:
+    got = api.put(PATH, json=fields)
+    assert got.status_code == 200, got.text
+    return dict(got.json())
+
+
+def test_the_lists_are_saved_and_the_answer_can_be_sent_back(
+    ready: Api,
+    factory: UnitOfWorkFactory,
+    seeker_ws: str,  # noqa: F811
+) -> None:
+    saved = save(
+        ready,
+        private_terms=[TERM],
+        avoid_companies=[company("https://www.acme-synthetic.com/about")],
+    )
+    assert saved["private_terms"] == [TERM]
+    assert saved["avoid_companies"] == [company("acme-synthetic.com")]
+    assert blocked(factory, seeker_ws, "acme-synthetic.com")
+
+    body = ready.get(PATH).json()
+    assert save(ready, **body)["avoid_companies"] == [company("acme-synthetic.com")]
+    assert profile(factory, seeker_ws)["avoid_companies"][0]["added_here"] is True
+
+
+def test_unticking_or_removing_takes_off_only_what_this_list_added(
+    ready: Api,
+    factory: UnitOfWorkFactory,
+    seeker_ws: str,  # noqa: F811
+) -> None:
+    with factory(seeker_ws) as uow:
+        uow.suppressions.add(SuppressionKind.DOMAIN, "own-synthetic.com", SuppressionReason.MANUAL)
+        uow.commit()
+    save(
+        ready,
+        avoid_companies=[
+            company("own-synthetic.com"),
+            company("ours-synthetic.com"),
+            company("gone-synthetic.com"),
+            company("optout-synthetic.com"),
+            company("claimed-synthetic.com"),
+        ],
+    )
+    with factory(seeker_ws) as uow:  # an opt-out arrives for a domain the list had added
+        uow.suppressions.add(
+            SuppressionKind.DOMAIN, "optout-synthetic.com", SuppressionReason.OPT_OUT
+        )
+        uow.commit()
+    added = ready.post(
+        "/api/settings/suppressions",
+        json={"kind": "domain", "value": "claimed-synthetic.com", "reason": "manual"},
+    )
+    assert added.status_code < 300, added.text
+
+    save(
+        ready,
+        avoid_companies=[
+            company("own-synthetic.com", avoid=False),
+            company("ours-synthetic.com", avoid=False),
+            company("optout-synthetic.com", avoid=False),
+            company("claimed-synthetic.com", avoid=False),
+        ],
+    )
+    assert not blocked(factory, seeker_ws, "ours-synthetic.com")
+    assert not blocked(factory, seeker_ws, "gone-synthetic.com")
+    for kept in ("own-synthetic.com", "optout-synthetic.com", "claimed-synthetic.com"):
+        assert blocked(factory, seeker_ws, kept), kept
+
+
+@pytest.mark.parametrize(
+    ("fields", "says"),
+    [
+        ({"avoid_companies": [company("")]}, "add the website of Acme"),
+        ({"avoid_companies": [company("gmail.com")]}, "shared service"),
+        ({"avoid_companies": [company("not a site")]}, "not a web address"),
+        (
+            {"avoid_companies": [company("a-synthetic.com")] * 2},
+            "listed twice",
+        ),
+        ({"private_terms": [{**TERM, "term": "x"}]}, "Keep private"),
+        ({"private_terms": [{**TERM, "safe_phrase": ""}]}, "what to write instead"),
+        ({"private_terms": [{**TERM, "safe_phrase": "the project zephyr work"}]}, "still say"),
+        ({"private_terms": [{**TERM, "term": f"term {n}"} for n in range(51)]}, "at most 50"),
+    ],
+)
+def test_a_bad_row_is_refused_in_plain_words(ready: Api, fields: dict[str, Any], says: str) -> None:
+    got = ready.put(PATH, json=fields)
+    assert got.status_code == 422
+    assert says in got.json()["detail"]
+
+
+def test_the_profile_file_never_holds_them(ready: Api) -> None:
+    save(ready, private_terms=[TERM], avoid_companies=[company("acme-synthetic.com")])
+    for query in ("", "?current=true"):
+        file = ready.get(f"{PATH}/template{query}").json()
+        assert "private_terms" not in file
+        assert "avoid_companies" not in file
+    assert (
+        without_sensitive(ready.get(PATH).json())
+        .keys()
+        .isdisjoint({"private_terms", "avoid_companies"})
+    )
+
+
+def test_a_seller_cannot_set_them(seller: Api) -> None:  # noqa: F811
+    for field in ("private_terms", "avoid_companies"):
+        got = seller.put(PATH, json={field: []})
+        assert got.status_code == 422
+        assert "unknown sender profile field" in got.json()["detail"]

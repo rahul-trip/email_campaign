@@ -999,6 +999,24 @@ class WorkspaceSettingsIn(In):
     auto_discovery_review_limit: int | None = Field(default=None, ge=1, le=500)
 
 
+class PrivateTermIn(In):
+    """A word from an employer that must not be written, and what to write instead. The limits
+    are checked on save, with a message that names the row."""
+
+    term: str = Field(max_length=500)
+    safe_phrase: str = Field(max_length=500)
+    quote: str = Field(default="", max_length=2000)  # the résumé line it came from
+
+
+class AvoidCompanyIn(In):
+    """An employer; ticked (``avoid``), its domain is on the do-not-contact list."""
+
+    name: str = Field(max_length=500)
+    domain: str = Field(default="", max_length=500)
+    relation: Literal["current", "former"]
+    avoid: bool
+
+
 class SenderProfileIn(In):
     """The sender profile. ``reviewed_at`` is accepted and ignored: only the server sets it."""
 
@@ -1030,6 +1048,8 @@ class SenderProfileIn(In):
     overlap_hours: str | None = Field(default=None, max_length=200)
     location: str | None = Field(default=None, max_length=200)  # where they live now
     roles_sought: list[str] | None = Field(default=None, max_length=10)
+    private_terms: list[PrivateTermIn] | None = Field(default=None, max_length=200)
+    avoid_companies: list[AvoidCompanyIn] | None = Field(default=None, max_length=200)
     reviewed_at: str | None = None
 
 

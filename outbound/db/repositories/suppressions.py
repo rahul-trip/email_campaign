@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select, update
 
 from outbound.db.models import SuppressionRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
@@ -22,9 +22,20 @@ class SuppressionRepository(ScopedRepository):
         *,
         actor: str = SYSTEM,
     ) -> bool:
-        """Add an entry. Returns False if the value was already suppressed."""
+        """Add an entry. Returns False if the value was already suppressed. An entry made by
+        hand takes the new reason when that is a stronger one (an opt-out, an erasure), so
+        ``remove_manual`` can no longer take it off."""
         digest = hash_value(value)
         if self._exists(kind, digest):
+            if reason is not SuppressionReason.MANUAL:
+                self._session.execute(
+                    update(SuppressionRow)
+                    .where(
+                        *self._matching(kind, digest),
+                        SuppressionRow.reason == SuppressionReason.MANUAL,
+                    )
+                    .values(reason=reason)
+                )
             return False
         row = SuppressionRow(
             workspace_id=self._workspace_id, kind=kind, value_hash=digest, reason=reason
@@ -39,6 +50,34 @@ class SuppressionRepository(ScopedRepository):
             {"kind": kind.value, "reason": reason.value},  # never the value itself
         )
         return True
+
+    def remove_manual(self, kind: SuppressionKind, value: str, *, actor: str = SYSTEM) -> bool:
+        """Take off an entry made by hand; one made for any other reason stays. Only for a
+        caller that knows it made the entry. True if one was removed."""
+        stmt = select(SuppressionRow).where(
+            *self._matching(kind, hash_value(value)),
+            SuppressionRow.reason == SuppressionReason.MANUAL,
+        )
+        row = self._session.scalars(stmt).first()
+        if row is None:
+            return False
+        self._session.delete(row)
+        self._session.flush()
+        self._events.append(
+            EntityType.WORKSPACE,
+            self._workspace_id,
+            "suppression_removed",
+            actor,
+            {"kind": kind.value, "reason": SuppressionReason.MANUAL.value},
+        )
+        return True
+
+    def _matching(self, kind: SuppressionKind, digest: str) -> tuple[ColumnElement[bool], ...]:
+        return (
+            SuppressionRow.workspace_id == self._workspace_id,
+            SuppressionRow.kind == kind,
+            SuppressionRow.value_hash == digest,
+        )
 
     def entries(self) -> list[Suppression]:
         """The list as stored: hashes only, so the UI can show kind, reason and date."""
@@ -61,9 +100,5 @@ class SuppressionRepository(ScopedRepository):
         return self.is_email_suppressed(email) or self.is_domain_suppressed(email)
 
     def _exists(self, kind: SuppressionKind, digest: str) -> bool:
-        stmt = select(SuppressionRow.id).where(
-            SuppressionRow.workspace_id == self._workspace_id,
-            SuppressionRow.kind == kind,
-            SuppressionRow.value_hash == digest,
-        )
+        stmt = select(SuppressionRow.id).where(*self._matching(kind, digest))
         return self._session.scalars(stmt).first() is not None
