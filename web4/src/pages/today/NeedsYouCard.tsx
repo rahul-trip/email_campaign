@@ -12,7 +12,7 @@ import { LINK, Panel, Rows } from "./parts";
 
 export function NeedsYouCard() {
   const { mode, words } = useMode();
-  const { decision, websites, credits } = useCounts();
+  const { decision, websites, credits, ready } = useCounts();
   const others = [
     { n: websites, text: count(websites, "website to confirm", "websites to confirm"), tab: "website" },
     { n: credits, text: `${credits} waiting for credits`, tab: "credits" },
@@ -43,7 +43,7 @@ export function NeedsYouCard() {
     >
       {failed ? (
         <ErrorState onRetry={() => void Promise.all([waiting.refetch(), checking.refetch()])} />
-      ) : !rows ? (
+      ) : !rows || (!ready && rows.length === 0) ? (
         <Rows label="Loading what needs you" />
       ) : rows.length === 0 && others.length === 0 ? (
         <p className="py-3 text-body text-muted">

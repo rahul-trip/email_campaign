@@ -42,6 +42,8 @@ export function useCounts() {
     status,
     review: status.data?.waiting_for_review ?? 0,
     needsYou: decision + websites + credits,
+    /** False until every part of `needsYou` has arrived: a sum of half of them reads as a real number. */
+    ready: [status, usage, sites, checking, parked].every((q) => q.data !== undefined),
     decision,
     websites,
     credits,

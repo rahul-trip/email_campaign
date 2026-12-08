@@ -23,7 +23,7 @@ export const TAB_BUCKET: Record<TabKey, Bucket | undefined> = {
   done: "done",
   archived: undefined,
 };
-export const TAB_LABEL: Record<TabKey, string> = { all: "All", working: "Working", waiting: "Waiting for you", held: "Held", stopped: "Stopped", done: "Done", archived: "Archived" };
+export const TAB_LABEL: Record<TabKey, string> = { all: "All", working: "Working", waiting: "Waiting for you", held: "Needs a decision", stopped: "Screened out", done: "Done", archived: "Archived" };
 export const TAB_ORDER: TabKey[] = ["all", "working", "waiting", "held", "stopped", "done", "archived"];
 
 export const str = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);

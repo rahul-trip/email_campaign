@@ -13,10 +13,10 @@ import { LeadIcon } from "../../ui/LeadIcon";
 import { Block, Button, buttonClass, Card, ErrorState } from "../../ui/core";
 import { ChipToggle, Field, Input, Segmented, Textarea } from "../../ui/form";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
-import { ago, when } from "../../lib/format";
+import { ago, when, plainError } from "../../lib/format";
 import { serviceName } from "../../lib/status";
 import { RULE_OUT_EFFECT, RULE_OUT_MAX, ruleOutProblem, useRuleOut, useRuleOutWords } from "../records/ruleOut";
-import { diffCount, namedIn, readDraft, removeSentence, scoreParts, shortName, splitFooter, splitTerms, wordDiff, writeDraft, type Term } from "./local";
+import { diffCount, namedIn, readDraft, namesFor, removeSentence, scoreParts, splitFooter, splitTerms, wordDiff, writeDraft, type Term } from "./local";
 import { EmailBadge, emailOf } from "./Queue";
 import { ChecksFold, Fold, Kbd, ResearchFold, RoleLine } from "./Parts";
 import { addressTrouble, linkedIn, PagePreview, pageHint, ProofPane, usePageGate } from "./ProofPane";
@@ -236,7 +236,7 @@ export function DraftPanel({
       for (const m of i.message.matchAll(/“([^”]{2,})”|"([^"]{4,})"|‘([^’]{4,})’|(?<![A-Za-z])'([^']{4,})'(?![A-Za-z])/g)) quoted.push((m[1] ?? m[2] ?? m[3] ?? m[4])!);
     return quoted;
   }, [issues]);
-  const terms: Term[] = useMemo(() => [...cites.flatMap((c) => [...new Set([c.text, shortName(c.text)])].map((text) => ({ text, kind: "cited" as const }))), ...unsupported.map((t) => ({ text: t, kind: "unsupported" as const }))], [cites, unsupported]);
+  const terms: Term[] = useMemo(() => [...cites.flatMap((c) => namesFor(c.text).map((text) => ({ text, kind: "cited" as const }))), ...unsupported.map((t) => ({ text: t, kind: "unsupported" as const }))], [cites, unsupported]);
   const { head, tail } = splitFooter(text);
   const parts = useMemo(() => splitTerms(head, terms), [head, terms]);
   const citedHere = cites.filter((c) => namedIn(head, c.text));
@@ -294,7 +294,7 @@ export function DraftPanel({
         <Notice tone="warn" title="The checker flagged this draft">
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             {issues.map((i) => (
-              <li key={i.rule + i.message}>{i.message}</li>
+              <FlagReason key={i.rule + i.message} text={plainError(i.message)} />
             ))}
           </ul>
           {edited ? (
@@ -491,7 +491,7 @@ export function DraftPanel({
                 ))}
               </>
             ) : (
-              <span className="text-muted">Nothing from your profile is named in this note.</span>
+              <span className="text-muted">We did not spot a name from your page in this note.</span>
             )}
           </p>
         )}
@@ -510,7 +510,7 @@ export function DraftPanel({
                 ))}
               </ul>
             ) : (
-              <p className="text-small text-muted">No project or link from your profile is named in this note.</p>
+              <p className="text-small text-muted">We did not spot a project or link from your page in this note.</p>
             )}
           </aside>
         )}
@@ -541,7 +541,7 @@ export function DraftPanel({
           </div>
           <ul aria-label="What the checker flagged" className="mt-2 list-disc space-y-0.5 pl-5 text-small text-ink-2 [overflow-wrap:anywhere]">
             {issues.map((i) => (
-              <li key={i.rule + i.message}>{i.message}</li>
+              <FlagReason key={i.rule + i.message} text={plainError(i.message)} />
             ))}
           </ul>
           {edited && <p className="mt-2 text-small text-muted">You edited the text, which counts as reading this.</p>}
@@ -595,7 +595,7 @@ export function DraftPanel({
         <Notice tone="warn" title="The rewrite does not pass every check" className="mt-2">
           <ul className="list-disc pl-4">
             {revisedLint.issues?.map((i) => (
-              <li key={i.rule + i.message}>{i.message}</li>
+              <FlagReason key={i.rule + i.message} text={plainError(i.message)} />
             ))}
           </ul>
           You can still approve it: your instructions come first.
@@ -997,3 +997,19 @@ export function DraftPanel({
 }
 
 export type { Schemas };
+
+/** One flagged reason: a long one shows its first line, with "More" for the rest. */
+function FlagReason({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 110;
+  return (
+    <li>
+      <span className={long && !open ? "line-clamp-1" : undefined}>{text}</span>
+      {long && (
+        <button type="button" className="min-h-6 font-semibold underline" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Less" : "More"}
+        </button>
+      )}
+    </li>
+  );
+}
