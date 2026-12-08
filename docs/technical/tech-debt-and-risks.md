@@ -366,6 +366,7 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 ### R-80 · P2 · Sources: corporate roles have no dedicated feed — open
 
 - **Risk:** large employers post on Workday and SmartRecruiters, which are not read. Checked 2026-12-08: some `*.myworkdayjobs.com` hosts answer 429 to `robots.txt`; `api.smartrecruiters.com/robots.txt` disallows all but LinkedInBot; workday.com site terms forbid robots and extraction (their reach over employers' career sites is unclear and needs a lawyer). Web search and permitted boards may find too few roles.
+- **Mitigation (built, not released):** their openings are found by search and linked, never read ([ADR 0054](adr/0054-blocked-job-sites-are-linked-to-never-read.md)).
 - **Next:** the 6l gate measures it. TheirStack (itself a scraper) and Adzuna (needs a written commercial licence) are untested.
 
 ### R-81 · P1 · Privacy: a job seeker's hidden search can leak to their employer — open
@@ -383,6 +384,22 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 
 - **Risk:** its duties (due 13 May 2027) on provenance, erasure and notice for contacts in India are not met by design here.
 - **Next:** legal review (phase 6l, roadmap B10).
+
+### R-84 · P1 · Legal: job-site terms, contact data and snippet caching are not reviewed — open
+
+- **Risk:** no lawyer has answered: whether Workday's terms override employer sites' `robots.txt` and sitemaps; whether Greenhouse, Lever and Ashby postings may be shown commercially; DPDP and GDPR duties for hiring-leader contacts (DPDP due 13 May 2027, see R-83); copyright limits on caching search snippets.
+- **Mitigation:** blocked sites are linked to, never read ([ADR 0054](adr/0054-blocked-job-sites-are-linked-to-never-read.md)). Search results are cached per workspace only, so Tavily's rule about sharing cached results across customers does not apply today.
+- **Next:** the owner's to-do in [phase 6l](../phases/phase-6l-corporate-job-seekers.md).
+
+### R-85 · P2 · Sources: the career host list is checked by DNS only — open
+
+- **Risk:** `scripts/check_career_hosts.py::check` looks up each employer's website, never the job site, so a moved or wrong host in `providers/data/career_hosts.json` goes unnoticed.
+- **Next:** review the list by hand from time to time.
+
+### R-86 · P2 · Sources: a redirect inside Tavily's extraction can reach a blocked site — open
+
+- **Risk:** `outbound/providers/adapters/tavily.py::TavilySearch` drops blocked addresses before extraction, but not one the vendor is redirected to. Our own reader checks after a redirect (`outbound/providers/adapters/jobboards.py::JobBoards`).
+- **Next:** none known short of not sending outside addresses to extraction.
 
 ## Closed entries
 

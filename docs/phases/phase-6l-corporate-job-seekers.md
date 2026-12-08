@@ -29,6 +29,15 @@ No Workday or SmartRecruiters adapter is built. Checked 2026-12-08:
 
 Roles come from web search and the job boards already permitted. TheirStack (itself a scraper) and Adzuna (needs a written commercial licence) are untested options for later. Process, operations and training roles at outsourcing and consulting firms are kept.
 
+### Openings on sites we may not read
+
+Built, not released ([ADR 0054](../technical/adr/0054-blocked-job-sites-are-linked-to-never-read.md), PLAN decision 87).
+
+- Corporate searches also ask about Workday, SmartRecruiters, Oracle HR cloud, Darwinbox, Zoho Recruit, PeopleStrong, and the Wipro, HCLTech and EY career sites (`outbound/providers/adapters/role_search.py::queries`). `outbound/domain/job_boards.py::link_only_host` also covers SuccessFactors hosts.
+- Nothing there is requested. The role is the hit's title and link, source `search_link`, shown as *found by search*.
+- Only employers in `outbound/providers/data/career_hosts.json` count. Check their websites by hand: `uv run python -m scripts.check_career_hosts`.
+- Engineering searches drop hits on these hosts.
+
 ### LinkedIn first (corporate track only)
 
 On a catch-all domain nothing is resolved by itself. A lead with a LinkedIn message belongs in **LinkedIn ready**, not Failed. **Find address again** is optional and on demand. Finders and the verifier still run, so other domains get emails as before. Assumption to confirm: this means catch-all domains, not every corporate lead.
@@ -42,6 +51,17 @@ On a catch-all domain nothing is resolved by itself. A lead with a LinkedIn mess
 - Production has not been checked for companies saved as `bank.in` before it became a suffix.
 - No Postgres test run.
 - The live gate.
+
+## Owner's to-do
+
+- [ ] Apply to the SmartRecruiters Marketplace and to its job aggregators.
+- [ ] Ask a lawyer:
+  - do the Workday site terms override what an employer site's `robots.txt` and sitemaps allow;
+  - may we show Greenhouse, Lever and Ashby postings commercially;
+  - what DPDP and GDPR require for hiring-leader contacts, before 13 May 2027;
+  - what copyright limits apply to caching search snippets.
+- [ ] Later: ask employers for their own job feeds.
+- [ ] Open a Mojeek Business account.
 
 ## Gate
 

@@ -77,3 +77,4 @@ An ADR records one architecturally significant decision: the context, what was d
 | [0051](0051-web4-one-app-for-both-kinds-of-workspace.md) | One React app for both kinds of workspace, rebuilt as web4; web3 retired | Accepted; builds on 0047 | 2026-12-07 |
 | [0052](0052-a-user-activity-log-separate-from-the-audit-log.md) | A user activity log, separate from the audit log | Accepted | 2026-12-08 |
 | [0053](0053-role-families-decide-a-job-seekers-voice.md) | Role families decide a job seeker's voice, contacts and sources | Accepted; being built | 2026-12-08 |
+| [0054](0054-blocked-job-sites-are-linked-to-never-read.md) | Blocked job sites are linked to, never read | Accepted | 2026-12-08 |
