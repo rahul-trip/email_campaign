@@ -49,6 +49,15 @@ PLACES = (
     "United Kingdom", "France", "Spain", "Portugal", "Sweden", "Poland", "Switzerland",
 )  # fmt: skip
 PLACE_LABELS = {"Europe": "Europe (anywhere)"}
+# A corporate seeker looks city by city: each offered city and the names people write for it.
+CORPORATE_CITIES: dict[str, tuple[str, ...]] = {
+    "Delhi NCR": ("delhi ncr", "ncr", "new delhi", "delhi", "gurugram", "gurgaon", "noida"),
+    "Bengaluru": ("bengaluru", "bangalore"),
+    "Mumbai": ("navi mumbai", "mumbai", "thane"),
+    "Hyderabad": ("hyderabad",),
+    "Pune": ("pune",),
+    "Chennai": ("chennai",),
+}
 _EUROPE = {"Germany", "Netherlands", "Ireland", "United Kingdom", "France", "Spain", "Portugal",
            "Sweden", "Poland", "Switzerland"}  # fmt: skip
 
@@ -394,10 +403,17 @@ def place_for(text: str) -> str | None:
     return None
 
 
-def places_in(text: str) -> list[str]:
+def places_in(text: str, track: Track = Track.ENGINEERING) -> list[str]:
     """Every offered place a person's own words name ("Remote, or Bengaluru, India")."""
     words = text.lower()
-    return [p for p in PLACES if re.search(rf"\b{re.escape(p.lower())}\b", words)]
+
+    def named(name: str) -> bool:
+        return re.search(rf"\b{re.escape(name)}\b", words) is not None
+
+    found = [p for p in PLACES if named(p.lower())]
+    if track is Track.CORPORATE:
+        found = [c for c, names in CORPORATE_CITIES.items() if any(map(named, names))] + found
+    return found
 
 
 def _corporate_hirers(roles: Sequence[str]) -> list[str]:
@@ -557,8 +573,11 @@ def _quick(texts: Iterable[str]) -> list[dict[str, Any]]:
     return [{"value": t, "label": t} for t in texts]
 
 
-def _options_places() -> list[dict[str, str]]:
-    return [{"value": p, "label": PLACE_LABELS.get(p, p)} for p in PLACES]
+def _options_places(track: Track = Track.ENGINEERING) -> list[dict[str, str]]:
+    places: tuple[str, ...] = PLACES
+    if track is Track.CORPORATE:
+        places = (*PLACES[:2], *CORPORATE_CITIES, *PLACES[2:])
+    return [{"value": p, "label": PLACE_LABELS.get(p, p)} for p in places]
 
 
 def _options_sizes() -> list[dict[str, str]]:
@@ -710,7 +729,7 @@ def build_suggestions(
     wanted_refs = [r for o in wanted.get("options", []) for r in o["sources"]] or wanted.get(
         "sources", []
     )
-    for place in dict.fromkeys(p for v in wanted_values for p in places_in(str(v))):
+    for place in dict.fromkeys(p for v in wanted_values for p in places_in(str(v), track)):
         places.append(_sug(place, wanted_refs, "Where your sources say you want to work"))
     remote = next(
         (
@@ -764,7 +783,7 @@ def build_suggestions(
                 "suggestions": found, "missing": missing, "current": have,
             }  # fmt: skip
             if key == "regions":
-                field["options"] = _options_places()
+                field["options"] = _options_places(track)
             elif key == "company_sizes":
                 field["options"] = _options_sizes()
             quick = _quick_answers(key, track) if missing else []
@@ -789,7 +808,7 @@ def _quick_answers(key: str, track: Track) -> list[dict[str, Any]]:
     if key == "avoid":
         return _quick(CORPORATE_AVOID_ANSWERS if corporate else AVOID_ANSWERS)
     if key == "regions":
-        return [{"value": o["value"], "label": o["label"]} for o in _options_places()[:5]]
+        return [{"value": o["value"], "label": o["label"]} for o in _options_places(track)[:5]]
     if key == "company_sizes":
         return _options_sizes()
     return []

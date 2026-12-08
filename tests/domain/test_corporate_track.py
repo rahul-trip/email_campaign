@@ -20,6 +20,7 @@ from outbound.domain.role_families import CORPORATE_FAMILIES, HIRERS, families_o
 from outbound.domain.suggestions import (
     is_grade_title,
     looks_like_job_title,
+    places_in,
     quick_years,
     titles_to_write_to,
 )
@@ -163,3 +164,9 @@ def test_corporate_suggestions() -> None:
     seen = glance(RESUME, 2026, track=CORPORATE)
     assert seen.role == "Total Rewards Specialist"
     assert "Workday" in seen.skills and "Equity Administration" in seen.skills
+
+
+def test_indian_cities_are_offered_and_matched_for_corporate_only() -> None:
+    words = "Hybrid in Gurugram or Bangalore, India"
+    assert places_in(words) == ["India"]
+    assert places_in(words, Track.CORPORATE) == ["Delhi NCR", "Bengaluru", "India"]

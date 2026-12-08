@@ -14,9 +14,10 @@ from typing import Any, Literal
 
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.candidate import enough_sources
-from outbound.domain.enums import CampaignStatus, MailboxStatus, PolicyRule, WorkspaceKind
+from outbound.domain.enums import CampaignStatus, MailboxStatus, PolicyRule, Track, WorkspaceKind
 from outbound.domain.policies import CountryRules
 from outbound.domain.sender import sender_for
+from outbound.domain.track import track_of
 from outbound.domain.words import say
 from outbound.services.candidate import counted_sources
 from outbound.stages.policy import country_rules
@@ -37,6 +38,7 @@ class SetupItem:
 @dataclass(frozen=True)
 class SetupReport:
     items: list[SetupItem]
+    track: Track | None = None  # a job seeker's; None for a seller
 
     @property
     def done(self) -> bool:
@@ -143,7 +145,7 @@ class SetupService:
                          "Filled in.",
                          "Country footers print it; a footer with a gap stops the note.",
                          "settings:profile")] if rules_on else []),
-            ])  # fmt: skip
+            ], track_of(profile))  # fmt: skip
 
         return SetupReport([
             _item("profile", "Company profile confirmed", bool(profile.get("reviewed_at")),

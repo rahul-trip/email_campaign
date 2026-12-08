@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -58,7 +59,13 @@ from outbound.api.schemas import (
     WaterfallOut,
 )
 from outbound.domain import activity as act
-from outbound.domain.enums import ActivityCategory, CompanySource, CompanyStatus, HoldReason
+from outbound.domain.enums import (
+    ActivityCategory,
+    CompanySource,
+    CompanyStatus,
+    HoldReason,
+    Track,
+)
 from outbound.domain.outcomes import Bucket
 from outbound.domain.permissions import Permission as P
 from outbound.domain.vendor_words import plain_report
@@ -73,6 +80,21 @@ def _message(message: object) -> MessageOut:
     out = MessageOut.model_validate(message)
     out.lint_report = plain_report(out.lint_report)
     return out
+
+
+def _mark_linkedin_first(svc: Services, rows: Sequence[CompanyOut]) -> None:
+    """Say on a corporate job seeker's unproven catch-all leads that LinkedIn comes first. The
+    track is read only when a lead's bucket depends on it."""
+    held = [
+        r
+        for r in rows
+        if r.has_linkedin
+        and r.status is CompanyStatus.HELD
+        and r.hold_reason is HoldReason.CATCH_ALL_UNVERIFIED
+    ]
+    if held and svc.settings.track() is Track.CORPORATE:
+        for row in held:
+            row.linkedin_first = True
 
 
 def _lead(detail: LeadDetail, *, has_linkedin: bool = False) -> LeadOut:
@@ -175,6 +197,7 @@ def companies(
         if found is not None:
             row.summary = LeadSummaryOut.model_validate(found)
         rows.append(row)
+    _mark_linkedin_first(svc, rows)
     return CompanyPage(items=rows, total=total)
 
 
@@ -298,10 +321,12 @@ def set_plan(company_id: str, body: PlanIn, svc: Annotated[Services, Depends(ser
 )
 def company(company_id: str, svc: Annotated[Services, Depends(services)]) -> LeadOut:
     detail = svc.leads.detail(company_id)
-    return _lead(
+    lead = _lead(
         detail,
         has_linkedin=company_id in svc.leads.with_linkedin([company_id]),
     )
+    _mark_linkedin_first(svc, [lead.company])
+    return lead
 
 
 @router.get(

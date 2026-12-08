@@ -8,6 +8,7 @@ from sqlalchemy import and_, func, or_, select
 
 from outbound.db.models import CompanyRow, ContactRow, LinkedInMessageRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
+from outbound.db.repositories.companies import linkedin_first
 from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
 from outbound.domain.entities import LinkedInMessage
@@ -200,7 +201,7 @@ class LinkedInRepository(ScopedRepository):
             ContactRow.rank,
         ]
         stmt = (
-            select(LinkedInMessageRow, CompanyRow, ContactRow, company_newest)
+            select(LinkedInMessageRow, CompanyRow, ContactRow, company_newest, linkedin_first())
             .join(CompanyRow, CompanyRow.id == LinkedInMessageRow.company_id)
             .join(ContactRow, ContactRow.id == LinkedInMessageRow.contact_id)
             .where(*where, CompanyRow.workspace_id == self._workspace_id)
@@ -225,12 +226,13 @@ class LinkedInRepository(ScopedRepository):
                     fit_score=company.fit_score,
                     waiting_for_credit=company.credit_wait_step is not None,
                     has_linkedin=message.state is not LinkedInState.SKIPPED,
+                    linkedin_first=first,
                 ),
                 company.status,
                 company.failure_kind,
                 company.country_code,
                 company.fit_reason,
             )
-            for message, company, contact, _ in self._session.execute(stmt)
+            for message, company, contact, _, first in self._session.execute(stmt)
         ]
         return rows, total

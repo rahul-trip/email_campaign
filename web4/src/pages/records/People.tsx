@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { useTrack } from "../../lib/track";
 import { A } from "../../mode/dictionary";
 import { ExternalLink, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
@@ -465,7 +466,6 @@ function SkipForm({ email, name, onClose }: { email: Email; name: string; onClos
   );
 }
 
-const SEEKER_ROLES = ["Founder", "Co-founder", "CEO", "CTO", "Head of Engineering", "Engineering Manager", "Recruiter", "Head of Talent"];
 const SELLER_ROLES = ["Founder", "Co-founder", "CEO", "CTO", "Head of Engineering", "Recruiter", "Head of Talent", "Head of Sales"];
 type Found = Schemas["PeopleFoundOut"];
 
@@ -482,6 +482,7 @@ function foundLines(p: Schemas["ReachedPersonOut"], seeker: boolean): string[] {
 function FindMore({ company }: { company: Company }) {
   const kind = useKind();
   const seeker = kind === "job_seeker";
+  const trackWords = useTrack().words;
   const record = useMode().words.record.toLowerCase();
   const { run, is } = useAct();
   const [open, setOpen] = useState(false);
@@ -489,7 +490,8 @@ function FindMore({ company }: { company: Company }) {
   const [own, setOwn] = useState("");
   const [reach, setReach] = useState<Reach>("none");
   const [result, setResult] = useState<Found | null>(null);
-  const chips = [...(seeker ? SEEKER_ROLES : SELLER_ROLES), ...roles.filter((r) => !(seeker ? SEEKER_ROLES : SELLER_ROLES).includes(r))];
+  const presets = seeker ? trackWords.recordRoles : SELLER_ROLES;
+  const chips = [...presets, ...roles.filter((r) => !presets.includes(r))];
   const toggle = (r: string) => setRoles((a) => (a.includes(r) ? a.filter((x) => x !== r) : a.length < 4 ? [...a, r] : a));
   const addOwn = () => {
     const r = own.trim();
