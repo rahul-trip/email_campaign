@@ -9,7 +9,7 @@ again and finds the resolved address.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -23,6 +23,7 @@ from outbound.domain.enums import (
     FailureKind,
     HoldReason,
     Provenance,
+    Track,
     WorkspaceKind,
 )
 from outbound.domain.names import display_name
@@ -168,11 +169,20 @@ class EmailStage:
         reached = False
         finders_answered = checks_answered = checks_failed = 0
         domain_catch_all: bool | None = None
+        # A corporate job seeker writes on LinkedIn first: an address on a mail server that
+        # accepts every address is not put to the paid resolver unless they ask for it.
+        linkedin_first = track_of(ctx.workspace.sender_profile) is Track.CORPORATE
         for contact, emails in people:
+            waterfall, aim = self._waterfall, target
+            if linkedin_first:
+                if contact.refresh_email:
+                    aim = replace(target, resolve_held=True)
+                else:
+                    waterfall = waterfall.without_resolver()
             # Every paid call is recorded against the person it was for, so erasing the person
             # can find and clear it.
             with call_scope(contact_id=contact.id, fresh=contact.refresh_email):
-                outcome = self._waterfall.run(contact, emails, target)
+                outcome = waterfall.run(contact, emails, aim)
             records.extend(outcome.records)
             problems.extend(outcome.problems)
             unverified = unverified or outcome.catch_all_unverified

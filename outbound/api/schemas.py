@@ -328,6 +328,8 @@ class CompanyOut(Out):
     # A LinkedIn message is written (or sent) for someone here, so a stopped lead still has a way
     # in. Filled by the routes that list leads and open one; false elsewhere.
     has_linkedin: bool = False
+    # A corporate job seeker's lead (LinkedIn first); only decides ``bucket``, never sent.
+    linkedin_first: bool = Field(default=False, exclude=True)
     # A job seeker's open roles that match what they look for (0: read, none match). Left out
     # when the roles were never read, so a seller's answers are what they were.
     matching_roles: int | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -363,6 +365,7 @@ class CompanyOut(Out):
             fit_score=self.fit_score,
             waiting_for_credit=self.credit_wait_step is not None,
             has_linkedin=self.has_linkedin,
+            linkedin_first=self.linkedin_first,
         )
 
 

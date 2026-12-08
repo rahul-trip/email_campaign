@@ -32,6 +32,7 @@ from outbound.providers.ports import (
 from outbound.runner.guards import Guards
 from outbound.runner.runner import Runner
 from outbound.services.directory import DirectoryService
+from outbound.services.leads import LeadService
 from outbound.stages.email.fallback import ResolverChain
 from outbound.stages.email.poller import CatchAllPoller
 from outbound.stages.email.stage import EmailDeps, EmailStage
@@ -799,3 +800,47 @@ def test_an_expired_or_missing_catch_all_answer_changes_nothing(
     verifier = Verifier({"jane.doe@acme.com": V.VALID})
     run_stage(factory, ws, [Finder("hunter", {"Doe": "jane.doe@acme.com"})], verifier)
     assert verifier.checked == ["jane.doe@acme.com"]
+
+
+# ------------------------------------------------------------------ LinkedIn first (corporate)
+
+
+def corporate(factory: UnitOfWorkFactory, ws: str) -> None:
+    with factory(ws) as uow:
+        uow.own_workspace.set_sender_profile({"track": "corporate"})
+        uow.commit()
+
+
+def test_a_corporate_seeker_does_not_pay_to_resolve_a_catch_all_until_they_ask(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    cid = lead(factory, ws, [("Jane", "Doe")])
+    corporate(factory, ws)
+    finders = [Finder("hunter", {"Doe": "jane.doe@acme.com"})]
+    verifier = Verifier({"jane.doe@acme.com": VerificationStatus.CATCH_ALL})
+    resolver = Resolver()
+    run_stage(factory, ws, finders, verifier, resolver)
+    after = company(factory, ws, cid)
+    assert (after.status, after.hold_reason) == (C.HELD, HoldReason.CATCH_ALL_UNVERIFIED)
+    assert resolver.submitted == []
+
+    assert LeadService(factory, ws).retry_email_for_companies([cid]) == (1, 0)
+    run_stage(factory, ws, finders, verifier, resolver)
+    assert resolver.submitted == ["jane.doe@acme.com"]
+    assert company(factory, ws, cid).hold_reason is HoldReason.CATCH_ALL_RESOLVING
+    assert addresses(factory, ws, cid) == {"jane.doe@acme.com": EmailStatus.CATCH_ALL_PENDING}
+
+
+def test_a_corporate_seeker_skips_the_real_time_re_check_of_a_held_address(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    cid = held_unverified(factory, ws)
+    corporate(factory, ws)
+    realtime = RealTime(ResolutionStatus.VALID)
+    run_stage(factory, ws, [Finder("hunter", {})], Verifier({}), realtime)  # type: ignore[arg-type]
+    assert realtime.submitted == []
+    assert company(factory, ws, cid).hold_reason is HoldReason.CATCH_ALL_UNVERIFIED
+
+    LeadService(factory, ws).retry_email_for_companies([cid])
+    run_stage(factory, ws, [Finder("hunter", {})], Verifier({}), realtime)  # type: ignore[arg-type]
+    assert company(factory, ws, cid).status is C.EMAIL_READY

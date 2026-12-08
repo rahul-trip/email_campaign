@@ -5,7 +5,8 @@ there, or no address can be proven. Showing those as failures buries the few lea
 so every lead belongs to exactly one bucket, and only one of them asks anything of a person.
 
 * ``READY``: an email waits for approval, or a person at the lead can be written to on LinkedIn
-  (a message is written for them), or a hot lead that cannot be emailed has no one yet.
+  (a message is written for them), or a hot lead that cannot be emailed has no one yet. For a
+  corporate job seeker, also a lead with a message whose only address could not be proven.
 * ``WORKING``: the engine is on it, or will try again by itself.
 * ``DECISION``: only a person can unblock it (a hold, or a step that broke on every try).
 * ``SCREENED_OUT``: a normal end: not a fit, rejected, suppressed, or nobody to write to.
@@ -74,10 +75,14 @@ def bucket_of(
     fit_score: int | None = None,
     waiting_for_credit: bool = False,
     has_linkedin: bool = False,
+    linkedin_first: bool = False,
 ) -> Bucket:
     """``has_linkedin``: a LinkedIn message is written (or sent) for someone at the lead. A lead
     that stopped for want of an address, or whose last step broke, still has a way in, so it is
-    ready for a person to use, not a failure."""
+    ready for a person to use, not a failure.
+
+    ``linkedin_first``: a corporate job seeker, who writes on LinkedIn first. A lead held on an
+    unproven catch-all address that has a message is then ready too."""
     if status is CompanyStatus.COPY_READY:
         return Bucket.READY
     if status in _DONE:
@@ -85,6 +90,8 @@ def bucket_of(
     if status in _SCREENED:
         return Bucket.SCREENED_OUT
     if status is CompanyStatus.HELD:
+        if linkedin_first and has_linkedin and hold_reason is HoldReason.CATCH_ALL_UNVERIFIED:
+            return Bucket.READY
         return Bucket.WORKING if hold_reason in SELF_RESOLVING_HOLDS else Bucket.DECISION
     if status is CompanyStatus.FAILED:
         if waiting_for_credit:

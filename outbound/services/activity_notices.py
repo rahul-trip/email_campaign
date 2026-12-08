@@ -16,11 +16,12 @@ from typing import Any
 
 from outbound.db.identity import IdentityUnitOfWorkFactory
 from outbound.db.types import utcnow
-from outbound.db.uow import UnitOfWorkFactory
+from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.entities import Company
-from outbound.domain.enums import NotificationKind, UserStatus
+from outbound.domain.enums import HoldReason, NotificationKind, Track, UserStatus
 from outbound.domain.outcomes import Bucket, bucket_of
 from outbound.domain.qualification import is_hot
+from outbound.domain.track import track_of
 from outbound.logging import get_logger
 from outbound.runner.tick import TickReport
 from outbound.services.runs import RunService
@@ -63,7 +64,7 @@ class ActivityNotifier:
         with self._uow(workspace_id) as uow:
             for lead in leads:
                 if lead.outcome in ("held", "failed") and _needs_a_person(
-                    uow.companies.get(lead.company_id)
+                    uow, uow.companies.get(lead.company_id)
                 ):
                     held += lead.outcome == "held"
                     failed += lead.outcome == "failed"
@@ -167,7 +168,21 @@ class ActivityNotifier:
         log.debug("activity_notice", workspace_id=workspace_id, kind=kind.value)
 
 
-def _needs_a_person(company: Company) -> bool:
+def _ready_on_linkedin(uow: UnitOfWork, company: Company) -> bool:
+    """A corporate job seeker's unproven address with a LinkedIn message: nothing to decide."""
+    if company.hold_reason is not HoldReason.CATCH_ALL_UNVERIFIED:
+        return False
+    workspace = uow.workspace()
+    return (
+        workspace is not None
+        and track_of(workspace.sender_profile) is Track.CORPORATE
+        and bool(uow.companies.with_linkedin_messages([company.id]))
+    )
+
+
+def _needs_a_person(uow: UnitOfWork, company: Company) -> bool:
+    if _ready_on_linkedin(uow, company):
+        return False
     return company.archived_at is None and (
         bucket_of(
             company.status,
