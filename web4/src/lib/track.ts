@@ -18,6 +18,15 @@ export const termsOf = (v: unknown): PrivateTerm[] => (Array.isArray(v) ? (v as 
 
 type Suggested = { track?: Track; sections?: { fields: { key: string; suggestions: { value: unknown }[] }[] }[] };
 
+/** The private terms a text says: whole words, any case, as the server matches them. */
+export function saidIn(text: string, terms: PrivateTerm[]): string[] {
+  const said = (term: string) => {
+    const words = term.trim().split(/\s+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    return new RegExp(`(?<![\\p{L}\\p{N}_])${words.join("\\s+")}(?![\\p{L}\\p{N}_])`, "iu").test(text);
+  };
+  return terms.map((t) => t.term).filter(said);
+}
+
 export function useTrack() {
   const { workspace } = useCurrent();
   const admin = useIsAdmin(); // the suggestions are read by who may write the profile
@@ -44,6 +53,7 @@ export function useTrack() {
     corporate,
     words,
     pending: suggested.isLoading || profile.isLoading,
+    privateTerms: termsOf(saved?.private_terms),
     roles: (base: string[]) => [...new Set([...values("roles_sought"), ...base])],
     writeTo: values("target_titles").length ? values("target_titles") : words.writeTo,
     titleOptions: [...new Set([...values("target_titles"), ...words.titleOptions])],

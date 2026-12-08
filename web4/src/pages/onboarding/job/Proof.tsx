@@ -24,7 +24,6 @@ const TONES = [
   { value: "direct", label: "Direct", greeting: "Hi", help: "Gets to the point in the first line." },
 ] as const;
 type Tone = (typeof TONES)[number]["value"];
-const ASK = "Worth a 15-minute chat next week to see if my background fits what you're building?";
 
 export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail: (node: React.ReactNode) => void; seeker: Seeker; set: (p: Partial<Seeker>) => void }) {
   const { workspace } = useCurrent();
@@ -56,9 +55,9 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
         subject={`${seeker.roles[0] ?? words.subjectRole} role`}
         greeting={tone.greeting}
         name="Maya"
-        opener={`I'm ${title ? `${/^[aeiou]/i.test(title) ? "an" : "a"} ${title}` : words.someone}${seeker.skills.length ? ` working with ${seeker.skills.slice(0, 3).join(", ")}` : ""}, and I like what your team is building.`}
+        opener={`I'm ${title ? `${/^[aeiou]/i.test(title) ? "an" : "a"} ${title}` : words.someone}${seeker.skills.length ? ` working with ${seeker.skills.slice(0, 3).join(", ")}` : ""}, ${words.previewLike}`}
         proof={d.length === 80 ? d.picked.slice(0, 2) : d.picked}
-        ask={ASK}
+        ask={words.previewAsk}
         signoff={`Best, ${first}`}
       />,
     );

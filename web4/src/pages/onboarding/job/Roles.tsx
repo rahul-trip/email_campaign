@@ -103,7 +103,7 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
             <Segmented label="Work arrangement" value={w.arrangement} onChange={(v) => set({ arrangement: v })} options={[{ value: "remote", label: "Remote" }, { value: "hybrid", label: "Hybrid" }, { value: "onsite", label: "Onsite" }]} />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Timezone overlap">
+            <Field label={track.words.overlapAsk}>
               {(p) => (
                 <Select {...p} value={overlap} onChange={(e) => setOverlap(e.target.value)}>
                   {[...new Set([overlap, ...OVERLAP])].map((o) => <option key={o} value={o}>{o || "Choose"}</option>)}
@@ -120,10 +120,12 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
           </div>
         </div>
       </Facet>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Facet title="Company stage">
-          <PickList label="Company stage" options={STAGES} values={w.stages} onChange={(v) => set({ stages: v })} />
-        </Facet>
+      <div className={track.words.asksStage || w.stages.length ? "grid gap-4 md:grid-cols-2" : "grid gap-4"}>
+        {(track.words.asksStage || w.stages.length > 0) && (
+          <Facet title="Company stage">
+            <PickList label="Company stage" options={STAGES} values={w.stages} onChange={(v) => set({ stages: v })} />
+          </Facet>
+        )}
         <Facet title="Company size" hint="None picked means any size.">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Company size">
             {SIZES.map((s) => (

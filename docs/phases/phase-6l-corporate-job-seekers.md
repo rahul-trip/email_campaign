@@ -39,6 +39,7 @@ On a catch-all domain nothing is resolved by itself. A lead with a LinkedIn mess
 - web4 does not show the server's quick answers for years, kind of company and what to avoid.
 - Production has not been checked for companies saved as `bank.in` before it became a suffix.
 - No Postgres test run.
+- The public proof page headings ("<company> is building", "I have built") are unchanged for corporate seekers.
 - The live gate.
 
 ## Gate

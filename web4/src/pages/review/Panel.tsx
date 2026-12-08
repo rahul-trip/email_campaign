@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useTrack } from "../../lib/track";
+import { saidIn, useTrack } from "../../lib/track";
+import { PRIVACY_WORDS } from "../../lib/words";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ArrowRight, Check as CheckIcon, Cloud, CloudOff, Coins, Pencil, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -254,7 +255,9 @@ export function DraftPanel({
 
   const [editing, setEditing] = useState(!compact && !job);
   const [tone, setTone] = useState("");
-  const { words: trackWords } = useTrack();
+  const { words: trackWords, privateTerms } = useTrack();
+  // A warning, never a block: a person's own words are theirs to send.
+  const said = saidIn(`${item.message.subject ?? ""}\n${text}`, privateTerms);
   const pickTone = (value: string) => {
     setTone(value);
     const text = { peer: trackWords.peerAsk, warm: "Warmer and more personal.", short: "Shorter." }[value];
@@ -908,6 +911,11 @@ export function DraftPanel({
     <div className="flex min-w-0 flex-col gap-4">
       {header}
       {flagBox}
+      {said.length > 0 && (
+        <Notice tone="warn" title={PRIVACY_WORDS.warnTitle}>
+          {PRIVACY_WORDS.warn(said.map((t) => `“${t}”`).join(", "))}
+        </Notice>
+      )}
       {editorCard}
       {yourChanges}
       {!compactJob && toneRow}

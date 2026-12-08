@@ -300,7 +300,7 @@ Built on a branch; **not merged or deployed**.
 
 **Done:** stored track and role family; Don't contact and Keep private (proposed by the profile draft, checked on save, scrubbed from prompts and outputs, publish refused); corporate prompts chosen by track; discovery by track with the employer excluded before screening; LinkedIn first, held catch-all leads counting as LinkedIn ready; web4 lists, including a website box for a proposed employer with none.
 
-**Not built or open:** note voice from the lead's open-role family; Workday and SmartRecruiters adapters (blocked by the `robots.txt` and terms checks); employer-group domains partly unverified; web4 does not show the server's years, kind and avoid quick answers; live gate; production check for companies saved as `bank.in`; no Postgres run.
+**Not built or open:** note voice from the lead's open-role family; Workday and SmartRecruiters adapters (blocked by the `robots.txt` and terms checks); employer-group domains partly unverified; web4 does not show the server's years, kind and avoid quick answers; live gate; production check for companies saved as `bank.in`; no Postgres run; public proof page headings unchanged for corporate seekers.
 
 ## After the alpha
 

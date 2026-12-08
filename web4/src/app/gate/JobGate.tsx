@@ -362,17 +362,19 @@ function WantForm({ data, track }: { data: GateData; track: ReturnType<typeof us
                     ))}
                   </div>
                 </Group>
-                <Group
-                  label="Company stage"
-                  hint="None picked means any stage."
-                >
-                  <PickList
+                {(track.words.asksStage || want.stages.length > 0) && (
+                  <Group
                     label="Company stage"
-                    options={stages}
-                    values={want.stages}
-                    onChange={(v) => set("stages", v)}
-                  />
-                </Group>
+                    hint="None picked means any stage."
+                  >
+                    <PickList
+                      label="Company stage"
+                      options={stages}
+                      values={want.stages}
+                      onChange={(v) => set("stages", v)}
+                    />
+                  </Group>
+                )}
                 <Group label={track.words.yourSkills}>
                   <ChipEditor
                     label={track.words.yourSkills}

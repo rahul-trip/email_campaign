@@ -101,7 +101,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
   const set = (key: string) => (e: { target: { value: string } }) => keep({ ...edits, fields: { ...edits?.fields, [key]: e.target.value } });
   const privacy = privacyProblem(draft.privacy_url);
   const setList = (key: string, value: unknown) => keep({ ...edits, fields: { ...edits?.fields, [key]: value } });
-  const { corporate } = useTrack();
+  const { corporate, words: trackWords } = useTrack();
   const avoid = avoidOf(draft.avoid_companies);
   const terms = termsOf(draft.private_terms);
   // Kept on screen while the last term is removed and not yet saved.
@@ -190,7 +190,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
                   <Field label="Where you want to work" hint="In your words. Your notes say this.">{(p) => <Input {...p} value={text("geographic_focus")} onChange={set("geographic_focus")} />}</Field>
                   <Field label="Your field">{(p) => <Input {...p} value={text("industry")} onChange={set("industry")} />}</Field>
                   <Field label="The work you want, in one sentence" className="sm:col-span-2">{(p) => <Input {...p} value={text("mission")} onChange={set("mission")} />}</Field>
-                  <Field label="Timezone overlap you offer">{(p) => <Input {...p} value={text("overlap_hours")} onChange={set("overlap_hours")} />}</Field>
+                  <Field label={trackWords.overlapOffer}>{(p) => <Input {...p} value={text("overlap_hours")} onChange={set("overlap_hours")} />}</Field>
                   {(rulesOn || Boolean(text("postal_address"))) && (
                     <Field label="Postal address" hint="Printed in the footer where a country asks for it." className="sm:col-span-2">
                       {(p) => <Textarea {...p} rows={2} value={text("postal_address")} onChange={set("postal_address")} />}

@@ -95,11 +95,14 @@ test("corporate job seeker: private lists, corporate choices, and LinkedIn for a
   await expect(page.getByRole("button", { name: /Backend Engineer/ })).toHaveCount(0);
   await expect(page.getByText("Head of HR India")).toBeVisible();
   await page.getByRole("button", { name: "Delhi NCR" }).click();
+  await expect(page.getByText("Working hours overlap")).toBeVisible();
+  await expect(page.getByText("Company stage")).toHaveCount(0);
   await fits(page, "3-roles");
   await page.getByRole("button", { name: /Continue to proof/ }).click();
 
   // ---- Step 3: confirm, which saves the profile and writes the search
   await page.getByRole("checkbox", { name: /Everything here is true/ }).check();
+  await expect(page.getByText("what your team is building")).toHaveCount(0);
   await fits(page, "4-proof");
   await page.getByRole("button", { name: /Show me matching companies/ }).click();
   await expect(page).toHaveURL(/step=4/);
@@ -144,6 +147,26 @@ test("corporate job seeker: private lists, corporate choices, and LinkedIn for a
   const retried = page.waitForResponse((r) => r.url().endsWith("/retry-email"));
   await again.click();
   expect((await retried).ok()).toBe(true);
+
+  // ---- A note edited by hand that says a private word: warned, and still free to approve
+  const other = unique("corpmail");
+  await api.write("/api/targets", { website: other, country: "US" });
+  await runEngine(api);
+  const mailed = (await api.read<{ items: { id: string }[] }>(`/api/companies?q=${other}`)).items[0];
+  await api.write(`/api/companies/${mailed.id}/people`, { full_name: "Alex Madeup", title: "Head of Talent Acquisition" });
+  await api.write(`/api/companies/${mailed.id}/retry`);
+  await runEngine(api);
+  await page.goto(`${home}/review`);
+  const open = page.getByRole("button", { name: /Edit/ }).first();
+  const editor = page.locator("[data-review-editor]");
+  const warning = page.getByText("This says something you asked to keep private");
+  await expect(editor.or(open).first()).toBeVisible();
+  if (!(await editor.isVisible())) await open.click();
+  await expect(warning).toHaveCount(0);
+  await editor.fill(`I ran project  falcon for two years.\n\n${await editor.inputValue()}`);
+  await expect(warning).toBeVisible();
+  await expect(page.getByRole("button", { name: /Approve/ }).first()).toBeEnabled();
+  await fits(page, "9-warning");
 });
 
 test("corporate job seeker: the job gate offers corporate choices", { tag: ["@onboarding"] }, async ({ page }) => {
@@ -169,6 +192,7 @@ test("corporate job seeker: the job gate offers corporate choices", { tag: ["@on
   await expect(page.getByRole("button", { name: "Delhi NCR" })).toBeVisible();
   await expect(page.getByText("Head of HR India")).toBeVisible();
   await expect(page.getByText("Start from an example")).toBeHidden();
+  await expect(page.getByText("Company stage")).toHaveCount(0);
   await fits(page, "8-gate");
 });
 
