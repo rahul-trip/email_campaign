@@ -795,6 +795,15 @@ Each note links one page written for that company: what you noticed, what you ha
 - It also comes down by itself when the note is rejected, when the reader opts out, or when the company is removed.
 - **Views** count mail scanners as well as people.
 
+### Corporate roles (being built, not yet available)
+
+Job Search is being extended from engineers to corporate work: HR and Total Rewards, HR operations, process excellence and training, searched together. The app reads which kind you are from the job titles you look for and have held.
+
+- **Don't contact:** companies the search must never approach. Your current employer and its group are proposed from your résumé; check the list, since it may be incomplete or wrong, and nothing applies until you confirm. Those companies are put on your do-not-contact list. Removing an entry here lifts only a block this list made.
+- **Keep private:** your employer's internal names (systems, projects and the like), each with a plain phrase to say instead. They are kept out of searches, notes and your page. Read each note and page before you approve it: only the words on the list are caught.
+- Both lists are in setup under *What we found* and in Settings → your profile.
+- **LinkedIn first:** where a company's mail server accepts any address (a *catch-all*), the app does not try to prove the email by itself. The company appears in **LinkedIn ready** with a message to paste. **Find email again**, there and on the company's page, is optional if you want the email as well.
+
 ### The tour
 
 Six steps, once per browser, after setup is done: **Today**, **To approve**, **Needs you**, **Companies**, **Searches**, and **Target profile** (on a phone, the last two sit under **More**). Open it again from **⌘K** (**Ctrl+K**) → **Take the tour**, or from **Take the tour** in your account menu.

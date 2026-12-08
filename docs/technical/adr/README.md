@@ -75,3 +75,4 @@ An ADR records one architecturally significant decision: the context, what was d
 | [0049](0049-archived-leads-are-hidden-not-moved.md) | An archived lead is hidden and left alone, not moved to a status | Accepted | 2026-12-07 |
 | [0050](0050-sign-in-by-an-emailed-link.md) | Sign-in by an emailed link, never for platform staff | Accepted; adds to 0026 | 2026-12-07 |
 | [0051](0051-web4-one-app-for-both-kinds-of-workspace.md) | One React app for both kinds of workspace, rebuilt as web4; web3 retired | Accepted; builds on 0047 | 2026-12-07 |
+| [0053](0053-role-families-decide-a-job-seekers-voice.md) | Role families decide a job seeker's voice, contacts and sources | Accepted; being built | 2026-12-08 |

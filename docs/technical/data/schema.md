@@ -203,6 +203,18 @@ CREATE TABLE suppressions (
 );
 ```
 
+**`sender_profile` keys for a job seeker (phase 6l, being built; JSON, no migration):**
+
+| Key | Holds | Written by |
+|---|---|---|
+| `track` | `engineering` or `corporate`; absent reads as `engineering` | the server on save (`outbound/domain/track.py::with_track`) |
+| `family` | the role family code, or empty (`outbound/domain/role_families.py::BY_CODE`) | the server on save |
+| `track_locked` | `true`: staff set `track` and `family`, and a save leaves them | staff |
+| `private_terms` | at most 50 rows of `term`, `safe_phrase`, `quote` (the résumé line) (`outbound/domain/private_terms.py::parse_terms`) | the person; proposed from the résumé |
+| `avoid_companies` | the **Don't contact** list, noting which `suppressions` rows (manual, domain) it created, so only those are ever removed | the person; proposed from the employer's group |
+
+`track`, `family` and `track_locked` are never shown to or accepted from the customer (`track.py::public_profile`). The employer list is sensitive (a hidden job search): it is to be left out of MCP reads and the profile download.
+
 ### Identity and access (migration 0010)
 
 Platform tables: no row-level security (`outbound/db/isolation.py::PLATFORM_TABLES` lists the

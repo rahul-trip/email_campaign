@@ -144,6 +144,18 @@ A report with any issue is *flagged*. The copy stage still hands the draft to th
 
 The operator can add, edit and remove rules; every change writes `policy_changed` or `policy_deleted` and bumps the policy `version`.
 
+## Corporate job seekers (phase 6l, being built)
+
+This section is the page on the track; the stages' job-seeker sections are in [stage-research](stage-research.md) and [stage-copy](stage-copy.md).
+
+- **Track:** `track.py::assign_track` judges roles sought, then the headline and latest résumé jobs, then every job; a tie or nothing is engineering. `track.py::track_of` reads the stored value and `with_track` sets it on save (`outbound/services/settings.py::SettingsService`).
+- **Families:** `role_families.py::CORPORATE_FAMILIES` (total rewards, HR operations, process excellence, learning), with their own levels, work words and false friends. `role_families.py::HIRERS` says who to write to for each, and who never.
+- **Matching and ranking:** `job_roles.py::role_match` and `ranking.py::rank_contacts` take the track; the default is engineering. For corporate, HR titles are not refused as hiring or recruiting roles.
+- **Private terms:** `private_terms.py::verified_terms` keeps a proposal only if its quote is in the résumé; `replace` scrubs input text; `found_in` is the publish check.
+- **Employer's group:** `outbound/providers/corporate_groups.py::group_for` matches whole names against `providers/data/corporate_groups.json`. **Its domains are unverified.**
+- **Prompts:** `outbound/prompts/seeker_corporate.py`.
+- **Not yet wired when this was written:** the corporate prompts, private terms, the employer group, LinkedIn first and discovery by track.
+
 ## Invariants
 
 - Every state has a row in its transition table, or the module fails to import.
