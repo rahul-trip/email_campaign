@@ -165,6 +165,25 @@ class SearchProvider(Protocol):
         ...
 
 
+# --------------------------------------------------------------------------- legal groups
+
+
+class GroupMember(_Model):
+    """A company in the same legal group as an employer. A register gives no website."""
+
+    name: str
+    group: str
+
+
+class GroupRegistry(Protocol):
+    name: str
+
+    def members(self, legal_name: str) -> list[GroupMember]:
+        """The other companies of the group that ``legal_name`` belongs to; empty unless the
+        name picks out one company."""
+        ...
+
+
 # --------------------------------------------------------------------------- company sources
 
 

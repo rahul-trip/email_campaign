@@ -45,7 +45,7 @@ applies_to: Phase 3b
 | `admin/` | The staff console (`AdminApp.tsx` and one file per page) |
 | `api/client.ts`, `api/schema.ts` | The typed client; `schema.ts` is generated (`npm run gen:api`, CI fails on a stale one) |
 
-### Corporate job seekers (phase 6l, not released)
+### Corporate job seekers (phase 6l)
 
 - **Track:** `web4/src/lib/track.ts::useTrack` takes it from `GET /api/setup/suggestions` (asked for admins only); with no answer, a profile holding either privacy list reads as corporate. `web4/src/lib/words.ts::TRACK_WORDS` holds each track's role, people, question and place lists.
 - **Privacy lists:** `web4/src/ui/PrivacyLists.tsx::DontContact` (a tick per company) and `KeepPrivate` (an editable replacement and a remove button per word), shown in onboarding (`web4/src/pages/onboarding/job/Resume.tsx::Resume`) and Settings (`web4/src/pages/settings/Profile.tsx`). They only edit; the page saves.

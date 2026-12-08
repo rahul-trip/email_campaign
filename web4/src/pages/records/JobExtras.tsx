@@ -15,7 +15,7 @@ import { ConfirmDialog, useToast } from "../../ui/overlay";
 import { useAct } from "./act";
 import type { Company } from "./data";
 
-type Role = { title?: string; place?: string; remote?: "yes" | "no" | "unknown"; published?: string; url?: string; source?: "board" | "page"; match?: boolean };
+type Role = { title?: string; place?: string; remote?: "yes" | "no" | "unknown"; published?: string; url?: string; source?: "board" | "page" | "search_link"; match?: boolean };
 type ResearchRoles = { open_roles?: Role[]; open_roles_read_at?: string; open_roles_board?: unknown };
 
 const rolesOf = (company: Pick<Company, "research">) => (company.research ?? {}) as ResearchRoles;
@@ -45,7 +45,7 @@ export function OpenRolesCard({ company, readOnly, ycJobsUrl }: { company: Compa
   const roles = (research.open_roles ?? []).filter((r) => r.title);
   const read = Array.isArray(research.open_roles);
   const board = Boolean(research.open_roles_board);
-  const from = roles[0]?.source === "page" ? "from their careers page" : "from their job board";
+  const from = roles[0]?.source === "search_link" ? "found by search" : roles[0]?.source === "page" ? "from their careers page" : "from their job board";
   const matching = roles.filter((r) => r.match).length;
   return (
     <Card as="section" aria-labelledby="open-roles" className="p-5">
@@ -93,7 +93,7 @@ export function OpenRolesCard({ company, readOnly, ycJobsUrl }: { company: Compa
               </span>
               {r.url && (
                 <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center gap-1 text-small font-semibold text-primary hover:underline">
-                  On their job board <ExternalLink className="size-3.5" aria-hidden />
+                  {r.source === "search_link" ? "On the employer's page" : "On their job board"} <ExternalLink className="size-3.5" aria-hidden />
                   <span className="sr-only"> (opens in a new tab)</span>
                 </a>
               )}

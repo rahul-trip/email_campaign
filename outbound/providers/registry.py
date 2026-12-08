@@ -26,6 +26,7 @@ from outbound.providers.adapters.enrichley import EnrichleyResolver
 from outbound.providers.adapters.exa import ExaSearch
 from outbound.providers.adapters.generect import GenerectFinder
 from outbound.providers.adapters.github import GitHub
+from outbound.providers.adapters.gleif import GleifGroups
 from outbound.providers.adapters.hiring_boards import HiringBoards
 from outbound.providers.adapters.hn_hiring import HnWhoIsHiring
 from outbound.providers.adapters.hunter import HunterFinder, HunterVerifier
@@ -33,6 +34,7 @@ from outbound.providers.adapters.icypeas import IcypeasFinder
 from outbound.providers.adapters.jobboards import JobBoards
 from outbound.providers.adapters.llm import OpenAiCompatibleLlm
 from outbound.providers.adapters.millionverifier import MillionVerifierVerifier
+from outbound.providers.adapters.mojeek import MojeekSearch
 from outbound.providers.adapters.myemailverifier import MyEmailVerifierVerifier
 from outbound.providers.adapters.orbisearch import OrbiSearchResolver, OrbiSearchVerifier
 from outbound.providers.adapters.prospeo import ProspeoFinder
@@ -50,6 +52,7 @@ from outbound.providers.ports import (
     CompanyRegistry,
     EmailFinder,
     EmailVerifier,
+    GroupRegistry,
     JobBoard,
     LeadSource,
     LlmClient,
@@ -336,6 +339,23 @@ def build_search(settings: Settings, client: httpx.Client | None = None) -> Sear
     return _pooled(
         "tavily", lambda s: TavilySearch(_key(s.tavily_api_key), client=client), settings
     )
+
+
+def build_backup_search(
+    settings: Settings, client: httpx.Client | None = None
+) -> SearchProvider | None:
+    """Mojeek, asked by role search when Tavily falls short; None with no key. The key must be on
+    a plan with storage rights (Business or higher), since results are stored."""
+    if not _key(settings.mojeek_api_key):
+        return None
+    return _pooled(
+        "mojeek", lambda s: MojeekSearch(_key(s.mojeek_api_key), client=client), settings
+    )
+
+
+def build_group_registry(client: httpx.Client | None = None) -> GroupRegistry:
+    """GLEIF's public LEI register: no key, no cost."""
+    return GleifGroups(client=client)
 
 
 def build_transactional_email(settings: Settings) -> TransactionalEmail:

@@ -99,6 +99,8 @@ const jobs = (name: string, ...codes: string[]) => Object.fromEntries(codes.map(
 /** What each service does for the workspace (as outbound/api/mcp/present.py PROVIDERS): customers see the job, never the vendor. */
 const SERVICE_JOB: Record<string, string> = {
   tavily: "Web search and page reading",
+  mojeek: "Web search",
+  gleif: "Company register",
   directory: "Verified lead directory (free)",
   reply: "Their reply",
   zerobounce: "Email finder and checker",

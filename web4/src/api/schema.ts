@@ -6793,7 +6793,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "board" | "page";
+            source: "board" | "page" | "search_link";
             /** Team */
             team: string;
             /** Title */
@@ -8758,6 +8758,11 @@ export interface components {
             keys: components["schemas"]["VendorKeyOut"][];
             /** Name */
             name: string;
+            /**
+             * Note
+             * @default
+             */
+            note?: string;
             /** Paused */
             paused: boolean;
             /**

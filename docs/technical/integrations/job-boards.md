@@ -47,3 +47,7 @@ When no board is found, the titles the model reads off the careers page are kept
 ## When it fails
 
 The earlier list is kept and the company is not shown as having no roles. `open_roles_feed_failed` (WARNING) names the system.
+
+## Sites that are linked, never read
+
+`outbound/domain/job_boards.py::link_only_host` names them. `outbound/providers/adapters/jobboards.py::JobBoards` refuses them, also after a redirect, and `outbound/providers/adapters/tavily.py::TavilySearch` leaves them out of extraction. Their openings come from search hits alone, for employers in `outbound/providers/data/career_hosts.json` ([ADR 0054](../adr/0054-blocked-job-sites-are-linked-to-never-read.md)). Cached search results are per workspace, so Tavily's rule about sharing them across customers does not apply today.

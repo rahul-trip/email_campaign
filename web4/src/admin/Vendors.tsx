@@ -158,6 +158,7 @@ function VendorBlock({ v, setReplacing, setRevealing, setAdding, setCapping, set
           {v.source !== "none" && <Button variant="tertiary" size="sm" onClick={() => pause.mutate(v)}>{v.paused ? "Resume" : "Pause"}</Button>}
         </div>
       </div>
+      {v.note && <p className="mt-1 text-small text-muted">{v.note}</p>}
       <div className="tnum mt-1 text-small text-muted">
         {credits(v.credits_milli)} this month{v.cap_credits != null ? ` of a cap of ${wholeCredits(v.cap_credits)}` : ""} · {usd(v.cost_micro_usd)} billed (staff only)
         {v.balance != null && <span className={v.balance <= 0 ? "font-semibold text-error" : undefined}> · {v.balance.toLocaleString()} {v.balance_unit} left{v.balance_note ? `, ${v.balance_note}` : ""}</span>}
@@ -213,6 +214,7 @@ const FREE_NAMES: Record<string, string> = {
   hn_hiring: "HN Who is hiring",
   hiring_boards: "Company job boards",
   directory: "Our lead directory",
+  gleif: "GLEIF (company register)",
 };
 
 function FreeServices({ services }: { services: Schemas["FreeServiceOut"][] }) {
@@ -255,6 +257,7 @@ function AddKeys({ vendor, onClose, onDone }: { vendor: Vendor; onClose: () => v
         </>
       }
     >
+      {vendor.note && <p className="mb-3 text-small text-muted">{vendor.note}</p>}
       <Field label="Keys, one per line" hint="Each key gets its own slot, stored encrypted and never shown again. A key the vendor already has is skipped.">
         {(p) => <Textarea {...p} rows={6} autoComplete="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} className="font-mono" />}
       </Field>

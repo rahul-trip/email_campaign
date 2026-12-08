@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     vendor_key_pools: dict[str, list[SecretStr]] = {}
     scrubby_base_url: str = ""  # empty: Scrubby's documented https://api.scrubby.io
     tavily_api_key: SecretStr = SecretStr("")
+    # Optional backup search for open roles. Business plan or higher (storage rights).
+    mojeek_api_key: SecretStr = SecretStr("")
     companies_house_api_key: SecretStr = SecretStr("")  # free key from Companies House
     exa_api_key: SecretStr = SecretStr("")  # optional: company search and lookalikes
     github_token: SecretStr = SecretStr("")  # optional: raises GitHub's hourly limit (job seekers)

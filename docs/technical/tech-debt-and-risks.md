@@ -366,6 +366,7 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 ### R-80 · P2 · Sources: corporate roles have no dedicated feed — open
 
 - **Risk:** large employers post on Workday and SmartRecruiters, which are not read. Checked 2026-12-08: some `*.myworkdayjobs.com` hosts answer 429 to `robots.txt`; `api.smartrecruiters.com/robots.txt` disallows all but LinkedInBot; workday.com site terms forbid robots and extraction (their reach over employers' career sites is unclear and needs a lawyer). Web search and permitted boards may find too few roles.
+- **Mitigation (built, not released):** their openings are found by search and linked, never read ([ADR 0054](adr/0054-blocked-job-sites-are-linked-to-never-read.md)).
 - **Next:** the 6l gate measures it. TheirStack (itself a scraper) and Adzuna (needs a written commercial licence) are untested.
 
 ### R-81 · P1 · Privacy: a job seeker's hidden search can leak to their employer — open
@@ -377,12 +378,39 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 ### R-82 · P2 · Cost: resolving catch-all addresses is slow and paid — open
 
 - **Risk:** corporate domains are often catch-all; a resolver such as Scrubby costs per use and can take a day or more.
-- **Mitigation (built, not deployed):** LinkedIn first on the corporate track; the resolver is used only when the person asks for the address again.
+- **Mitigation (released 2026-12-08):** LinkedIn first on the corporate track; the resolver is used only when the person asks for the address again.
 
 ### R-83 · P2 · Privacy: India's DPDP Act is not provided for — open
 
 - **Risk:** its duties (due 13 May 2027) on provenance, erasure and notice for contacts in India are not met by design here.
 - **Next:** legal review (phase 6l, roadmap B10).
+
+### R-84 · P1 · Legal: job-site terms, contact data and snippet caching are not reviewed — open
+
+- **Risk:** no lawyer has answered: whether Workday's terms override employer sites' `robots.txt` and sitemaps; whether Greenhouse, Lever and Ashby postings may be shown commercially; DPDP and GDPR duties for hiring-leader contacts (DPDP due 13 May 2027, see R-83); copyright limits on caching search snippets.
+- **Mitigation:** blocked sites are linked to, never read ([ADR 0054](adr/0054-blocked-job-sites-are-linked-to-never-read.md)). Search results are cached per workspace only, so Tavily's rule about sharing cached results across customers does not apply today.
+- **Next:** the owner's to-do in [phase 6l](../phases/phase-6l-corporate-job-seekers.md).
+
+### R-85 · P2 · Sources: the career host list is checked by DNS only — open
+
+- **Risk:** `scripts/check_career_hosts.py::check` looks up each employer's website, never the job site, so a moved or wrong host in `providers/data/career_hosts.json` goes unnoticed.
+- **Next:** review the list by hand from time to time.
+
+### R-86 · P2 · Sources: a redirect inside Tavily's extraction can reach a blocked site — open
+
+- **Risk:** `outbound/providers/adapters/tavily.py::TavilySearch` drops blocked addresses before extraction, but not one the vendor is redirected to. Our own reader checks after a redirect (`outbound/providers/adapters/jobboards.py::JobBoards`).
+- **Next:** none known short of not sending outside addresses to extraction.
+
+### R-87 · P2 · Sources: the Mojeek backup search is unproven — open
+
+- **Risk:** `outbound/providers/adapters/mojeek.py::MojeekSearch` has never been called live, and whether its `q` takes OR and parentheses with `site:` is unconfirmed. Its price is a conversion from GBP. The key test (`outbound/providers/keycheck.py::check_key`) cannot check the plan, so a key without storage rights is accepted.
+- **Next:** open a Business account, run the role queries live and check the price.
+
+### R-88 · P2 · Privacy: the GLEIF group lookup is barely tried and may be incomplete — open
+
+- **Risk:** `outbound/providers/adapters/gleif.py::GleifGroups` was tried with one name only. A group over 20 companies is cut off silently. Matching of non-Latin legal names is untested. The current employer's name is sent to GLEIF.
+- **Mitigation:** exact single match only; proposals are unticked.
+- **Next:** try more employers in the 6l gate.
 
 ## Closed entries
 

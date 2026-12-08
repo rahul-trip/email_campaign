@@ -5,17 +5,20 @@ hostedUrl, Workable's widget, Keka's job details)."""
 
 from __future__ import annotations
 
+import pytest
+
 from outbound.domain.job_boards import BoardRef
 from outbound.domain.job_roles import Wish
 from outbound.providers.adapters.hiring_boards import domain_for_board
 from outbound.providers.adapters.role_search import (
+    FEW_HITS,
     MAX_SAID,
     MAX_SEARCHES,
     RoleSearch,
     queries,
     searched_title,
 )
-from outbound.providers.errors import ProviderError
+from outbound.providers.errors import BudgetExceeded, ProviderError, VendorLimitReached
 from outbound.providers.ports import (
     CompanyMention,
     JobPosting,
@@ -277,3 +280,59 @@ def test_a_listed_boards_company_comes_with_its_own_website() -> None:
     ref = BoardRef("greenhouse", "scaleai")
     assert domain_for_board(ref) == "scale.com"
     assert domain_for_board(BoardRef("greenhouse", "no-such-board")) is None
+
+
+# ------------------------------------------------------------------ the backup search
+
+
+class Scripted(FakeSearch):
+    """A search that answers every query the same way."""
+
+    def __init__(self, hits: list[SearchHit], error: Exception | None = None) -> None:
+        super().__init__(hits)
+        self.error = error
+
+    def search(
+        self, query: str, *, max_results: int = 5, topic: str = "general", days: int | None = None
+    ) -> list[SearchHit]:
+        self.asked.append(query)
+        if self.error:
+            raise self.error
+        return self.hits
+
+
+def _find(search: Scripted, backup: Scripted | None) -> None:
+    source = RoleSearch(search, FakeBoards(), lambda: WISH, backup=backup)
+    source.find(SourceQuery(regions=("India",)), limit=5)
+
+
+@pytest.mark.parametrize(
+    ("found", "error", "asks_backup"),
+    [
+        (FEW_HITS, None, False),
+        (FEW_HITS - 1, None, True),
+        (0, ProviderError("tavily", "503"), True),
+    ],
+)
+def test_the_backup_is_asked_only_when_the_search_falls_short(
+    found: int, error: Exception | None, asks_backup: bool
+) -> None:
+    search = Scripted([hit(f"https://linkedin.com/{n}") for n in range(found)], error)
+    backup = Scripted([])
+    _find(search, backup)
+    assert backup.asked == (search.asked if asks_backup else [])
+
+
+def test_without_a_backup_a_used_up_search_still_stops_the_run() -> None:
+    used_up = VendorLimitReached("tavily", "limit")
+    for backup in (None, Scripted([], ProviderError("mojeek", "403"))):
+        with pytest.raises(VendorLimitReached):
+            _find(Scripted([], used_up), backup)
+    _find(Scripted([], used_up), Scripted([hit("https://linkedin.com/1")]))  # the backup answers
+
+
+def test_a_spend_cap_is_not_worked_around_by_the_backup() -> None:
+    backup = Scripted([])
+    with pytest.raises(BudgetExceeded):
+        _find(Scripted([], BudgetExceeded("tavily", "cap")), backup)
+    assert backup.asked == []

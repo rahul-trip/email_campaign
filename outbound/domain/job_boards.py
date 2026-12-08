@@ -181,6 +181,49 @@ def find_board(
     return curated_board(domain, curated)
 
 
+# --------------------------------------------------------------------------- link-only sites
+
+# Job sites we may not read: no page and no API of theirs is ever requested. A search hit's own
+# words are all that is used, and the person is linked there. Under these domains only a tenant's
+# host counts: the vendor's own site (the bare domain, "www") is an ordinary company website.
+_TENANT_DOMAINS = (
+    "myworkdayjobs.com",
+    "myworkdaysite.com",
+    "darwinbox.in",
+    "darwinbox.com",
+    "zohorecruit.in",
+    "zohorecruit.com",
+    "zohorecruit.eu",
+    "peoplestrong.com",
+    "successfactors.com",
+    "successfactors.eu",
+)
+_SMARTRECRUITERS = frozenset(f"{label}.smartrecruiters.com" for label in ("jobs", "careers", "api"))
+# SuccessFactors sites on the employer's own domain: only these hosts are known.
+_OWN_DOMAIN_HOSTS = frozenset({"careers.wipro.com", "careers.hcltech.com", "careers.ey.com"})
+
+
+def link_only_host(url: str) -> str:
+    """The key of the link-only job site an address is on, else "": the host, and for
+    SmartRecruiters (one host for every employer) the host and the employer's part of the path."""
+    try:
+        parts = urlsplit(url.strip())
+        host = (parts.hostname or "").lower().rstrip(".")
+    except ValueError:
+        return ""
+    if host in _SMARTRECRUITERS:
+        segments = [s for s in parts.path.split("/") if s]
+        return f"{host}/{segments[0].lower()}" if segments else host
+    if host in _OWN_DOMAIN_HOSTS:
+        return host
+    for domain in _TENANT_DOMAINS:
+        if host.endswith(f".{domain}") and host != f"www.{domain}":
+            return host
+    if host.endswith(".oraclecloud.com") and "fa" in host.split("."):  # Oracle's HR cloud
+        return host
+    return ""
+
+
 # --------------------------------------------------------------------------- Y Combinator
 
 YC_HOST = "www.ycombinator.com"

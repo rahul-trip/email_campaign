@@ -15,6 +15,8 @@ Every outside system Outbound depends on: what it is for, how it is reached, wha
 | Vendor | Role | Port | Registry name | Settings | Cache (TTL) | Live check (2026-10-19) | Page |
 |---|---|---|---|---|---|---|---|
 | Tavily | Search, page extraction, discovery, LinkedIn-title search | `SearchProvider` | — (always Tavily) | `TAVILY_API_KEY` | `search`, `extract` (30 days) | Works, including `site:` search and extract | [tavily](tavily.md) |
+| Mojeek | Backup web search for role discovery | `SearchProvider` | — | `MOJEEK_API_KEY` (optional; Business plan or higher) | `search` (as Tavily) | Never called live | [mojeek](mojeek.md) |
+| GLEIF | Employer's legal group, for **Don't contact** proposals | `GroupRegistry` | — (always on) | none | `group` (30 days) | Tried with one name | [gleif](gleif.md) |
 | Exa | Company search and lookalikes for discovery | `LeadSource` | — | `EXA_API_KEY` (optional) | `find` (30 days) | Not live-checked | [exa](exa.md) |
 | Y Combinator directory | Start-up directory for discovery (public yc-oss mirror) | `LeadSource` | — (always on) | none | the directory in memory for a day; `find` (30 days) | Not yet | [yc-directory](yc-directory.md) |
 | Tech.eu Funding Explorer | European start-up index for discovery (recent funding rounds, CC BY 4.0) | `LeadSource` | — (always on; Europe briefs) | none | `find` (30 days) | Not yet | [techeu](techeu.md) |
@@ -70,6 +72,8 @@ The meter records each paid call at these prices: `outbound/providers/pricing.py
 | `scrubby:resolve` | unknown (`None`, recorded as 0) | — | Pricing is not public |
 | `tavily:search` | 8,000 | $0.008 | One basic search |
 | `tavily:extract` | 8,000 | $0.008 | One credit per 5 URLs; charged as one credit per call. Research sends 5 URLs, so this is exact for research |
+| `mojeek:search` | 4,000 | about $0.004 | Business plan, GBP 3 per 1,000 requests, converted |
+| `gleif:group` | 0 | free | Public register |
 | `companies_house:lookup` | 0 | free | Rate-limited |
 | LLM | `LLM_PRICES` per model, `(input, output)` per million tokens | — | **No defaults: every model call is recorded at $0 unless `LLM_PRICES` is set** ([R-03](../tech-debt-and-risks.md#r-03--p1--cost-model-calls-are-recorded-at-0-b5)) |
 
@@ -110,6 +114,8 @@ Each vendor page lists what leaves the system in each call. In summary:
 - **Finders** receive a person's first and last name and the company domain.
 - **Verifiers and resolvers** receive email addresses.
 - **Tavily** receives company names, domains, job titles and the company's page URLs.
+- **Mojeek** (when its key is set) receives role search queries.
+- **GLEIF** receives a corporate job seeker's current employer's name.
 - **The LLM provider** receives page text, people's names and titles, notes, and drafts.
 - **Companies House** receives company names.
 

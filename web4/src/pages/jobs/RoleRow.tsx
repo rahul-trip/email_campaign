@@ -15,8 +15,8 @@ function posted(published: string): string {
   return `posted ${day || published}`;
 }
 
-/** Where the role was read: an applicant-tracking board, or the company's own careers page. */
-const SOURCE: Record<Role["source"], string> = { board: "from their job board", page: "from their careers page" };
+/** Where the role came from: an applicant-tracking board, the company's own careers page, or a web search alone (a job site that is linked, never read). */
+const SOURCE: Record<Role["source"], string> = { board: "from their job board", page: "from their careers page", search_link: "found by search, on the employer's page" };
 const REMOTE: Record<Role["remote"], string> = { yes: "Remote", no: "On site", unknown: "" };
 
 /**

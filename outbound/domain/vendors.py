@@ -13,11 +13,20 @@ class Vendor:
     name: str
     setting: str  # the ``Settings`` field that holds its key
     role: str  # what it does: llm, search, finder, verifier, resolver, registry
+    note: str = ""  # what to know before adding a key; shown in the console
 
 
 VENDORS: tuple[Vendor, ...] = (
     Vendor("llm", "Language model", "llm_api_key", "llm"),
     Vendor("tavily", "Tavily", "tavily_api_key", "search"),
+    Vendor(
+        "mojeek",
+        "Mojeek",
+        "mojeek_api_key",
+        "search",
+        "Backup web search for open roles. Use a Business plan key or higher: results are "
+        "stored, and the Startup plan does not allow that.",
+    ),
     Vendor("hunter", "Hunter", "hunter_api_key", "finder"),
     Vendor("zerobounce", "ZeroBounce", "zerobounce_api_key", "finder"),
     Vendor("anymailfinder", "Anymail Finder", "anymailfinder_api_key", "finder"),
@@ -46,6 +55,7 @@ FREE_SERVICES: tuple[str, ...] = (
     "hn_hiring",
     "hiring_boards",
     "directory",
+    "gleif",
 )
 
 # How many keys one "Add keys" request may carry. A vendor may have any number of live keys

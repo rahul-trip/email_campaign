@@ -71,6 +71,8 @@ Every row below receives personal data from Outbound. The operator must hold app
 | Recipient | Receives | Integration |
 |---|---|---|
 | Tavily | Company names and domains, page URLs, job titles in search queries | [tavily](../integrations/tavily.md) |
+| Mojeek (when its key is set) | Role search queries (job titles, places) | [mojeek](../integrations/mojeek.md) |
+| GLEIF | A corporate job seeker's current employer's name | [gleif](../integrations/gleif.md) |
 | Hunter | First and last names with company domains; addresses | [hunter](../integrations/hunter.md) |
 | ZeroBounce | Names with domains; addresses | [zerobounce](../integrations/zerobounce.md) |
 | MyEmailVerifier | Addresses | [myemailverifier](../integrations/myemailverifier.md) |

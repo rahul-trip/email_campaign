@@ -41,6 +41,7 @@ All result models extend `_Model`: Pydantic, `frozen=True`, `extra="forbid"`. Mo
 | `EmailVerifier` | `verify(email)` | `VerificationResult` (`VerificationStatus`: `valid`, `catch_all`, `unknown`, `invalid`) |
 | `CatchAllResolver` | `submit(email)`, `poll(ticket)` | `ResolutionTicket` (may already carry a `ResolutionResult`), `ResolutionResult \| None` |
 | `SearchProvider` | `search(query, max_results=5)`, `extract(urls)` | `list[SearchHit]`, `list[PageText]` |
+| `GroupRegistry` | `members(legal_name)` | `list[GroupMember]` (name, group) |
 | `LlmClient` | `complete(system, user, json_mode, temperature, max_tokens)`; attributes `name`, `model` | `LlmResult` (text, token counts) |
 | `CompanyRegistry` | `search(company_name, max_results=5)` | `list[RegistryEntry]` |
 | `LeadSource` | `find(SourceQuery, limit)` | `list[CompanyMention]` (name, domain if known, description, source, source page, evidence) |
@@ -51,6 +52,8 @@ All result models extend `_Model`: Pydantic, `frozen=True`, `extra="forbid"`. Mo
 | Vendor | Class | Port | Page |
 |---|---|---|---|
 | Tavily | `outbound/providers/adapters/tavily.py::TavilySearch` | `SearchProvider` | [tavily](../integrations/tavily.md) |
+| Mojeek | `outbound/providers/adapters/mojeek.py::MojeekSearch` | `SearchProvider` (search only) | [mojeek](../integrations/mojeek.md) |
+| GLEIF | `outbound/providers/adapters/gleif.py::GleifGroups` | `GroupRegistry` | [gleif](../integrations/gleif.md) |
 | Hunter | `outbound/providers/adapters/hunter.py::HunterFinder`, `HunterVerifier` | `EmailFinder`, `EmailVerifier` | [hunter](../integrations/hunter.md) |
 | ZeroBounce | `outbound/providers/adapters/zerobounce.py::ZeroBounceFinder`, `ZeroBounceVerifier` | `EmailFinder`, `EmailVerifier` | [zerobounce](../integrations/zerobounce.md) |
 | MyEmailVerifier | `outbound/providers/adapters/myemailverifier.py::MyEmailVerifierVerifier` | `EmailVerifier` | [myemailverifier](../integrations/myemailverifier.md) |
@@ -62,7 +65,7 @@ All result models extend `_Model`: Pydantic, `frozen=True`, `extra="forbid"`. Mo
 | Companies House | `outbound/providers/adapters/companies_house.py::CompaniesHouse` | `CompanyRegistry` | [companies-house](../integrations/companies-house.md) |
 | Y Combinator directory | `outbound/providers/adapters/yc_directory.py::YcDirectory` | `LeadSource` | [yc-directory](../integrations/yc-directory.md) |
 | Tech.eu Funding Explorer | `outbound/providers/adapters/techeu.py::TechEuFunding` | `LeadSource` | [techeu](../integrations/techeu.md) |
-| Open roles found by web search (role-first discovery) | `outbound/providers/adapters/role_search.py::RoleSearch` (built in `pipeline.py::_role_search` over the metered search and job board) | `LeadSource` | [hiring-boards](../integrations/hiring-boards.md) |
+| Open roles found by web search (role-first discovery) | `outbound/providers/adapters/role_search.py::RoleSearch` (built in `pipeline.py::_role_search` over the metered search and job board) | `LeadSource` | [hiring-boards](../integrations/hiring-boards.md); [ADR 0054](../adr/0054-blocked-job-sites-are-linked-to-never-read.md) for sites linked, never read |
 | Hacker News "Who is hiring?" | `outbound/providers/adapters/hn_hiring.py::HnWhoIsHiring` | `LeadSource` | [hn-hiring](../integrations/hn-hiring.md) |
 | Company job boards | `outbound/providers/adapters/hiring_boards.py::HiringBoards` | `LeadSource` | [hiring-boards](../integrations/hiring-boards.md) |
 | Companies House (discovery) | `outbound/providers/adapters/companies_house.py::CompaniesHouse.find` | `LeadSource` | [companies-house](../integrations/companies-house.md) |
@@ -83,6 +86,8 @@ All result models extend `_Model`: Pydantic, `frozen=True`, `extra="forbid"`. Mo
 **Several keys per vendor.** When `Settings.vendor_key_pools` (laid on by `VendorService.effective_settings` from the console's key slots) holds two or more keys for a vendor, `registry._pooled` builds one adapter per key behind `outbound/providers/keypool.py::KeyPool` (`ResolverKeyPool` for a catch-all resolver). There is no limit on the number of keys. Each call shuffles the keys, tries at most `TRIES_PER_CALL` (5) of them, and moves to the next on `ProviderAuthError`, `RateLimited` or `BudgetExceeded` (Tavily's 432/433); any other `ProviderError` is raised at once. `ResolverKeyPool.submit` prefixes a queued ticket's reference with `keypool.key_label(key)` (`h` + 12 hex characters of the key's SHA-256) so `poll` asks the same account whatever keys were added or removed since; a `k<n>:` reference (from before) goes by position, and an unprefixed one or one whose key is gone goes to the first key. One adapter (and one HTTP connection pool) is built per key, so many hundreds of keys cost memory in the worker. The pool takes the vendor's name, so the meter and the ledger see one vendor.
 | `build_llm(settings)` | `OpenAiCompatibleLlm` for `LLM_PROVIDER` and `LLM_MODEL`. The key comes from the vendor's own variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `COPILOT_API_KEY`), else `LLM_API_KEY` | — |
 | `build_search(settings)` | Tavily | `ProviderAuthError` |
+| `build_backup_search(settings)` | Mojeek, key-pooled, or `None` without a key | — |
+| `build_group_registry()` | GLEIF | — |
 | `build_company_registry(settings)` | Companies House, or `None` without a key | — |
 | `build_mailbox_if_configured(settings)` | The IMAP mailbox, or `None` without a login | — |
 | `configured_finders`, `configured_verifiers`, `configured_resolvers` | Every adapter whose key is set (used by the bake-off) | Skipped |

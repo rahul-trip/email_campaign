@@ -203,7 +203,7 @@ CREATE TABLE suppressions (
 );
 ```
 
-**`sender_profile` keys for a job seeker (phase 6l, not released; JSON, no migration):**
+**`sender_profile` keys for a job seeker (phase 6l; JSON, no migration):**
 
 | Key | Holds | Written by |
 |---|---|---|

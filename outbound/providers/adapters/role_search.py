@@ -14,28 +14,37 @@ lists it and it suits the person (``match_strength``). Nothing a search snippet 
 - A careers page link names the company by its own domain (job aggregators, social networks and
   platforms never count). The page's links give each role its own posting link.
 - A hit whose role the feed or page does not list is dropped, as is a role that does not suit.
+- Corporate track only: job sites we may not read (``job_boards.link_only_host``) are searched
+  too. Nothing there is ever requested: the role is the search hit's title, linked to the hit,
+  for the employers ``career_hosts.json`` names. Any other tenant is dropped.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import lru_cache
+from itertools import zip_longest
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from outbound.domain.discovery import ROLE_SEARCH
 from outbound.domain.domains import is_free_mail, is_platform, is_reserved, registrable_domain
-from outbound.domain.job_boards import BoardRef, board_of, plausibly_theirs
+from outbound.domain.enums import Track
+from outbound.domain.job_boards import BoardRef, board_of, link_only_host, plausibly_theirs
 from outbound.domain.job_roles import (
     Posting,
     Wish,
     build_roles,
+    is_listing_title,
     match_strength,
     posting_link,
 )
 from outbound.logging import get_logger
 from outbound.providers.adapters.hiring_boards import domain_for_board
-from outbound.providers.errors import BudgetExceeded, ProviderError
+from outbound.providers.errors import BudgetExceeded, ProviderError, VendorLimitReached
 from outbound.providers.ports import (
     CompanyMention,
     JobBoard,
@@ -51,6 +60,7 @@ MAX_SEARCHES = 6  # web searches per run
 MAX_ROLES_WANTED = 2  # wanted roles searched for
 MAX_PLACES = 2  # places searched for (and "Remote" when wanted)
 HITS_PER_SEARCH = 10
+FEW_HITS = 3  # fewer than this from a search and the backup search is asked too
 MAX_COMPANIES = 25  # companies whose board or page is read per run
 MAX_KEPT_ROLES = 8  # roles kept per company
 BOARD_SITES = (
@@ -61,6 +71,20 @@ BOARD_SITES = (
     "site:apply.workable.com",
     "site:keka.com/careers",
 )
+# Link-only sites, searched on the corporate track alone and never read.
+LINK_SITES = (
+    "site:myworkdayjobs.com",
+    "site:jobs.smartrecruiters.com",
+    "site:oraclecloud.com",
+    "site:darwinbox.in",
+    "site:zohorecruit.in",
+    "site:peoplestrong.com",
+    "site:careers.wipro.com",
+    "site:careers.hcltech.com",
+    "site:careers.ey.com",
+)
+SEARCH_LINK = "search_link"  # a role's source: a search result, linked and never read
+CAREER_HOSTS_FILE = Path(__file__).resolve().parent.parent / "data" / "career_hosts.json"
 # Sites that list other companies' jobs: a hit there is not a company's own careers page.
 AGGREGATORS = frozenset(
     {
@@ -80,6 +104,25 @@ _DASHES = "\u2013\u2014\u00b7"  # en dash, em dash, middle dot
 _SPLIT = re.compile(rf"\s+[-|{_DASHES}@]\s+|\s+at\s+", re.IGNORECASE)
 
 
+@dataclass(frozen=True)
+class Employer:
+    name: str
+    website: str
+
+
+@lru_cache
+def career_hosts(path: Path = CAREER_HOSTS_FILE) -> dict[str, Employer]:
+    """``career_hosts.json`` by ``link_only_host`` key; a bad row is an error that names it."""
+    out: dict[str, Employer] = {}
+    for n, row in enumerate(json.loads(path.read_text())):
+        host, name, website = (str(row.get(k) or "").strip() for k in ("host", "name", "website"))
+        key = link_only_host(f"https://{host}")
+        if key != host.lower() or key in out or not name or not registrable_domain(website):
+            raise ValueError(f"career hosts row {n} ({host}) is not valid")
+        out[key] = Employer(name, website.lower())
+    return out
+
+
 @dataclass
 class _Company:
     """One company's confirmed roles, merged across hits."""
@@ -89,6 +132,7 @@ class _Company:
     board: BoardRef | None
     page: str  # where the roles are listed
     roles: list[dict[str, object]] = field(default_factory=list)
+    linked: bool = False  # roles come from search results alone (a link-only job site)
     # What the search results said about the postings: often the company's own "About us". The
     # screen needs it, since roles alone do not say what the company builds.
     said: list[str] = field(default_factory=list)
@@ -111,7 +155,9 @@ def searched_title(role: str) -> str:
 
 def queries(wish: Wish, regions: tuple[str, ...], remote: bool) -> list[str]:
     """The searches for a person: each wanted role in each place, one aimed at the job boards
-    and one at careers pages, the board searches first, deduped, at most ``MAX_SEARCHES``."""
+    and one at careers pages, the board searches first, deduped, at most ``MAX_SEARCHES``. The
+    corporate track also searches the link-only sites, and takes the three kinds in turn so that
+    each is asked within the limit."""
     roles = list(dict.fromkeys(searched_title(r) for r in wish.roles if r.strip()))
     roles = roles[:MAX_ROLES_WANTED]
     if not roles:  # no saved roles: the latest job on the résumé, else what they call themselves
@@ -123,11 +169,18 @@ def queries(wish: Wish, regions: tuple[str, ...], remote: bool) -> list[str]:
     board_sites = " OR ".join(BOARD_SITES)
     board_queries: list[str] = []
     page_queries: list[str] = []
+    link_queries: list[str] = []
+    link_sites = " OR ".join(LINK_SITES)
     for role in roles:
         for place in places:
             where = f" {place}" if place else ""
             board_queries.append(f'"{role}"{where} ({board_sites})')
             page_queries.append(f'"{role}"{where} careers OR jobs "open positions" apply')
+            if wish.track is Track.CORPORATE:
+                link_queries.append(f'"{role}"{where} ({link_sites})')
+    if link_queries:
+        turns = zip_longest(board_queries, link_queries, page_queries)
+        return list(dict.fromkeys(q for turn in turns for q in turn if q))[:MAX_SEARCHES]
     return list(dict.fromkeys([*board_queries, *page_queries]))[:MAX_SEARCHES]
 
 
@@ -155,8 +208,16 @@ class RoleSearch:
 
     name = ROLE_SEARCH
 
-    def __init__(self, search: SearchProvider, boards: JobBoard, wish: Callable[[], Wish]) -> None:
+    def __init__(
+        self,
+        search: SearchProvider,
+        boards: JobBoard,
+        wish: Callable[[], Wish],
+        *,
+        backup: SearchProvider | None = None,
+    ) -> None:
         self._search = search
+        self._backup = backup
         self._boards = boards
         self._wish = wish
         self._feeds: dict[str, list[JobPosting]] = {}
@@ -167,12 +228,7 @@ class RoleSearch:
         skip = {d.lower() for d in query.exclude_domains}
         hits: list[SearchHit] = []
         for text in queries(wish, query.regions, query.remote):
-            try:
-                hits += self._search.search(text, max_results=HITS_PER_SEARCH)
-            except BudgetExceeded:
-                raise
-            except ProviderError as error:
-                log.warning("role_search_failed", reason=str(error)[:200])
+            hits += self._hits(text)
         companies: dict[str, _Company] = {}
         seen: set[str] = set()
         for hit in hits:
@@ -183,7 +239,10 @@ class RoleSearch:
                 break
             ref = board_of(hit.url)
             try:
-                if ref is not None:
+                if site := link_only_host(hit.url):  # first: nothing there is ever read
+                    if wish.track is Track.CORPORATE:
+                        self._from_link(hit, site, wish, companies, skip)
+                elif ref is not None:
                     self._from_board(hit, ref, wish, companies)
                 else:
                     self._from_page(hit, wish, companies, skip)
@@ -194,6 +253,32 @@ class RoleSearch:
         found = [c for c in companies.values() if c.roles and (c.domain or "") not in skip]
         found.sort(key=lambda c: -len(c.roles))
         return [self._mention(c) for c in found[:limit]]
+
+    def _hits(self, text: str) -> list[SearchHit]:
+        """The search's hits, and the backup's when the search fails or finds too few."""
+        found: list[SearchHit] = []
+        try:
+            found = self._search.search(text, max_results=HITS_PER_SEARCH)
+        except VendorLimitReached:  # the search's account is used up: the run waits, unless
+            if not (spare := self._backup_hits(text)):  # the backup answers
+                raise
+            return spare
+        except BudgetExceeded:
+            raise
+        except ProviderError as error:
+            log.warning("role_search_failed", reason=str(error)[:200])
+        if len(found) >= FEW_HITS:
+            return found
+        return [*found, *self._backup_hits(text)]
+
+    def _backup_hits(self, text: str) -> list[SearchHit]:
+        if self._backup is None:
+            return []
+        try:  # an extra: its own failure or cap never stops a run
+            return self._backup.search(text, max_results=HITS_PER_SEARCH)
+        except ProviderError as error:
+            log.warning("role_search_backup_failed", reason=str(error)[:200])
+            return []
 
     # ----------------------------------------------------------------------- a board posting
 
@@ -234,6 +319,55 @@ class RoleSearch:
         company.roles = _merge(company.roles, roles)
         _note(company, hit)
         companies[key] = company
+
+    # ----------------------------------------------------------------------- a link-only site
+
+    def _from_link(
+        self,
+        hit: SearchHit,
+        site: str,
+        wish: Wish,
+        companies: dict[str, _Company],
+        skip: set[str],
+    ) -> None:
+        """A role from the hit's title alone. No request is made."""
+        employer = career_hosts().get(site)
+        if employer is None:
+            return
+        domain = registrable_domain(employer.website)
+        if not domain or domain in skip or not _is_posting(hit.url):
+            return
+        title = next(
+            (
+                part
+                for part in (p.strip(" .-|") for p in _SPLIT.split(hit.title))
+                if 3 <= len(part) <= 120
+                and not is_listing_title(part)
+                and match_strength(part, wish) > 0
+            ),
+            "",
+        )
+        if not title:
+            return
+        built = [
+            r
+            for r in build_roles(
+                [Posting(title, url=hit.url)],
+                wish,
+                source=SEARCH_LINK,
+                hosts=[urlsplit(hit.url).hostname or ""],
+                company_domain=domain,
+            )
+            if r["match"] and r["url"]
+        ]
+        if not built:
+            return
+        company = companies.get(domain) or _Company(
+            employer.name, domain, None, hit.url, linked=True
+        )
+        company.roles = _merge(company.roles, built)
+        _note(company, hit)
+        companies[domain] = company
 
     # ----------------------------------------------------------------------- a careers page
 
@@ -279,6 +413,7 @@ class RoleSearch:
             return
         company = known or _Company(_pretty(domain.split(".")[0]), domain, None, hit.url)
         company.roles = _merge(company.roles, built)
+        company.linked = False
         _note(company, hit)
         companies[domain] = company
 
@@ -286,19 +421,36 @@ class RoleSearch:
     def _mention(company: _Company) -> CompanyMention:
         roles = company.roles[:MAX_KEPT_ROLES]
         shown = "; ".join(str(r["title"]) for r in roles[:3])
+        count = f"{len(roles)} matching open role{'s' if len(roles) != 1 else ''}, "
+        if company.linked:
+            how = "found by web search on the employer's job site (not read or confirmed)"
+        else:
+            how = f"confirmed on the company's own {'job board' if company.board else 'page'}"
         return CompanyMention(
             name=company.name,
             domain=company.domain,
             description=" … ".join(company.said)[:MAX_SAID],
             source=ROLE_SEARCH,
             source_url=company.page,
-            evidence=f"{len(roles)} matching open role{'s' if len(roles) != 1 else ''}, "
-            f"confirmed on the company's own {'job board' if company.board else 'page'}"
-            f", e.g. {shown}",
+            evidence=f"{count}{how}, e.g. {shown}",
             roles=tuple(
                 {**r, "board": company.board.to_json() if company.board else None} for r in roles
             ),
         )
+
+
+def _is_posting(url: str) -> bool:
+    """Whether a link-only address is one posting, not a site's list of them (by its path)."""
+    parts = urlsplit(url)
+    segments = [s.lower() for s in parts.path.split("/") if s]
+    host = parts.hostname or ""
+    if parts.scheme != "https" or not segments:
+        return False
+    if host.endswith(("myworkdayjobs.com", "myworkdaysite.com")):
+        return "job" in segments[:-1] or "details" in segments[:-1]
+    if host.endswith("smartrecruiters.com"):
+        return len(segments) > 1
+    return segments[-1] not in {"jobs", "careers", "career", "search", "openings", "home"}
 
 
 def _note(company: _Company, hit: SearchHit) -> None:
