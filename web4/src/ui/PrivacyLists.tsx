@@ -56,7 +56,7 @@ function AddTerm({ values, onChange }: { values: PrivateTerm[]; onChange: (v: Pr
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2" onKeyDown={onEnter(add)}>
       <Input className="min-w-0 basis-32" aria-label={W.addTermLabel} placeholder={W.addTermLabel} value={term} maxLength={80} onChange={(e) => setTerm(e.target.value)} />
-      <Input className="min-w-0 flex-1 basis-48" aria-label={W.addPhrase} placeholder={W.addPhrase} value={phrase} maxLength={200} onChange={(e) => setPhrase(e.target.value)} />
+      <Input className="min-w-0 flex-1 basis-48" aria-label={W.addPhrase} placeholder={W.addPhrase} value={phrase} maxLength={160} onChange={(e) => setPhrase(e.target.value)} />
       <Button type="button" variant="secondary" disabled={!ready} onClick={add}>
         {W.addTerm}
       </Button>
@@ -95,7 +95,7 @@ export function KeepPrivate({ values, onChange }: { values: PrivateTerm[]; onCha
         {values.map((t, i) => (
           <li key={t.term} className="flex flex-wrap items-center gap-2">
             <span className="min-w-0 basis-32 text-body break-words text-ink">{t.term}</span>
-            <Input className="min-w-0 flex-1 basis-48" aria-label={W.safeLabel(t.term)} value={t.safe_phrase} maxLength={200} onChange={(e) => onChange(values.map((x, j) => (j === i ? { ...x, safe_phrase: e.target.value } : x)))} />
+            <Input className="min-w-0 flex-1 basis-48" aria-label={W.safeLabel(t.term)} value={t.safe_phrase} maxLength={160} onChange={(e) => onChange(values.map((x, j) => (j === i ? { ...x, safe_phrase: e.target.value } : x)))} />
             <button type="button" aria-label={W.remove(t.term)} onClick={() => onChange(values.filter((_, j) => j !== i))} className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2 pointer-coarse:size-11">
               <X className="size-4" aria-hidden />
             </button>
