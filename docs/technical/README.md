@@ -110,6 +110,7 @@ One page per module, all from the same [template](_templates/lld.md).
 | [operations/runbooks/](operations/runbooks/README.md) | H | One page per symptom |
 | [quality/testing-strategy.md](quality/testing-strategy.md) | E/R | How the code is tested, and where each rule is proven |
 | [quality/ci-cd.md](quality/ci-cd.md) | R | Every CI and deploy job |
+| [quality/live-testing.md](quality/live-testing.md) | R | Repeating a live test on production, and keeping its token cost low |
 | [quality/definition-of-done.md](quality/definition-of-done.md) | R | What a change needs before it merges |
 | [guides/](guides/developer-onboarding.md) | T/H | Onboarding, and how to add an adapter, status, migration, endpoint, screen or data fix |
 | [adr/](adr/README.md) | R | Architecture decision records |
