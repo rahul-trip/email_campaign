@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from outbound.domain.job_boards import BoardRef
 from outbound.domain.job_roles import Wish
+from outbound.providers.adapters.hiring_boards import domain_for_board
 from outbound.providers.adapters.role_search import (
     MAX_SAID,
     MAX_SEARCHES,
@@ -270,3 +271,9 @@ def test_only_the_seeker_screen_reads_confirmed_roles_as_evidence() -> None:
     assert said in mention.evidence
     assert "confirmed on the company's own job board or page" in SEEKER_SCREEN_SYSTEM_PROMPT
     assert said not in SCREEN_SYSTEM_PROMPT
+
+
+def test_a_listed_boards_company_comes_with_its_own_website() -> None:
+    ref = BoardRef("greenhouse", "scaleai")
+    assert domain_for_board(ref) == "scale.com"
+    assert domain_for_board(BoardRef("greenhouse", "no-such-board")) is None

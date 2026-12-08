@@ -44,6 +44,16 @@ PLATFORM_DOMAINS = frozenset(
 _SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*://", re.IGNORECASE)
 
 
+# Two-letter endings that companies anywhere use, so they say nothing about a country.
+_WORLDWIDE_ENDINGS = frozenset({"ai", "co", "fm", "gg", "io", "ly", "me", "sh", "so", "to", "tv"})
+
+
+def is_country_site(domain: str) -> bool:
+    """Whether a website's address ends in a country's code (".ca", ".de", ".co.uk")."""
+    ending = domain.lower().rsplit(".", 1)[-1]
+    return len(ending) == 2 and ending not in _WORLDWIDE_ENDINGS
+
+
 def registrable_domain(value: str) -> str | None:
     """``https://uk.Example.co.uk/about?x=1`` becomes ``example.co.uk``; junk becomes None.
 

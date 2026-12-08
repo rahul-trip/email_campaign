@@ -34,6 +34,7 @@ from outbound.domain.job_roles import (
     posting_link,
 )
 from outbound.logging import get_logger
+from outbound.providers.adapters.hiring_boards import domain_for_board
 from outbound.providers.errors import BudgetExceeded, ProviderError
 from outbound.providers.ports import (
     CompanyMention,
@@ -227,7 +228,9 @@ class RoleSearch:
                 return
         if not roles:
             return
-        company = known or _Company(_name_from(hit, ref.name), None, ref, ref.page_url)
+        company = known or _Company(
+            _name_from(hit, ref.name), domain_for_board(ref), ref, ref.page_url
+        )
         company.roles = _merge(company.roles, roles)
         _note(company, hit)
         companies[key] = company
