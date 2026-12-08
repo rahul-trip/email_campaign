@@ -23,7 +23,8 @@ export function useSaveProfile() {
     mutationFn: async (changes: Schemas["SenderProfileIn"]) => (await ok(client.PUT("/api/settings/sender-profile", { body: changes }))) as Profile,
     onSuccess: (saved) => {
       queryClient.setQueryData(["sender"], saved);
-      for (const key of ["status", "setup"]) void queryClient.invalidateQueries({ queryKey: [key] });
+      // A save can settle the job seeker's track, which the suggestions carry.
+      for (const key of ["status", "setup", "setup-suggestions"]) void queryClient.invalidateQueries({ queryKey: [key] });
       markSaved();
     },
   });

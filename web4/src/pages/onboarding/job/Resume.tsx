@@ -79,6 +79,7 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
   const pasted = pastedDraft.text;
   const setPasted = (text: string) => setPastedDraft({ text });
   const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const resume = sources.data?.sources.find((s) => s.kind === "resume");
   const ready = sources.data?.ready ?? false;
@@ -147,6 +148,12 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
       ...(seeker.skills.length && { technologies: seeker.skills }),
       ...listsOf(seeker),
     };
+    // The two private lists can be refused (a ticked company with no website), so the step waits
+    // for them and says so here; without them it goes straight on.
+    if ("avoid_companies" in typed || "private_terms" in typed) {
+      setRefused(null);
+      return save.mutate(typed, { onSuccess: () => go(2), onError: (e) => setRefused(msg(e)) });
+    }
     if (Object.keys(typed).length) save.mutate(typed);
     go(2);
   };
@@ -229,6 +236,12 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
             )}
             {(corporate || !!seeker.avoid?.length) && <DontContact values={seeker.avoid ?? []} onChange={(avoid) => set({ avoid })} />}
             {(corporate || !!seeker.terms?.length) && <KeepPrivate values={seeker.terms ?? []} onChange={(terms) => set({ terms })} />}
+            {/* The button sits in a fixed footer: bring the reason into view. */}
+            {refused && (
+              <div ref={(el) => el?.scrollIntoView({ block: "center" })}>
+                <SaveError message={refused} />
+              </div>
+            )}
             <p className="text-small text-muted">
               Source: {sources.data?.sources.filter((s) => s.counted).length ?? 0} source(s) read
               {sources.data?.sources.some((s) => s.kind === "resume") ? " including your résumé" : ""}.

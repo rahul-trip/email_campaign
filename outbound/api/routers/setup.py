@@ -159,7 +159,7 @@ def suggestions(svc: Annotated[Services, Depends(services)]) -> SuggestionsOut |
     found = svc.drafts.suggestions()
     if found is None:
         return Response(status_code=204)
-    return SuggestionsOut(**found, track=svc.settings.track())
+    return SuggestionsOut(**found)
 
 
 @router.get(

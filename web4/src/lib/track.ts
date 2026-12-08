@@ -5,6 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { client, ok } from "../api/client";
 import { useCurrent, useIsAdmin } from "../app/session";
+import { useSetup } from "./setup";
 import { TRACK_WORDS, type Track } from "./words";
 
 /** An employer the notes should not go to. Keys the server adds are kept and sent back. */
@@ -29,9 +30,10 @@ export function useTrack() {
     staleTime: 60_000,
   });
   const profile = useQuery({ queryKey: ["sender"], queryFn: () => ok(client.GET("/api/settings/sender-profile")), enabled: seeker });
+  const setup = useSetup(); // the stored track, which outlasts the draft
   const saved = profile.data as Record<string, unknown> | undefined;
   // A draft is not kept for ever: the two lists only a corporate profile holds say the same.
-  const corporate = seeker && (suggested.data?.track === "corporate" || (!suggested.data && (avoidOf(saved?.avoid_companies).length > 0 || termsOf(saved?.private_terms).length > 0)));
+  const corporate = seeker && (suggested.data?.track === "corporate" || (!suggested.data && (setup.data as { track?: Track } | undefined)?.track === "corporate") || (!suggested.data && (avoidOf(saved?.avoid_companies).length > 0 || termsOf(saved?.private_terms).length > 0)));
   const track: Track = corporate ? "corporate" : "engineering";
   /** The server's suggestions for one field, on the corporate track only. */
   const values = (key: string): string[] =>

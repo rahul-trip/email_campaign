@@ -40,7 +40,7 @@ from outbound.domain.profile_lists import (
 from outbound.domain.resume_glance import glance
 from outbound.domain.sender_claims import remove_claims
 from outbound.domain.suggestions import build_suggestions
-from outbound.domain.track import assign_track, track_of
+from outbound.domain.track import TRACK_KEY, assign_track, track_of
 from outbound.logging import get_logger
 from outbound.prompts.setup import (
     CAMPAIGN_SYSTEM_PROMPT,
@@ -401,7 +401,14 @@ class SetupDrafts:
             "size_classes": brief.get("size_classes") or [],
         }
         origins = _origins(usable, [s.text or _github_text(s.facts) for s in usable])
+        # The track is stored on the first save; until then it is what the draft was made as.
+        track = (
+            track_of(profile)
+            if TRACK_KEY in profile
+            else assign_track(profile, _resume_of(usable), utcnow().year)[0]
+        )
         return {
+            "track": track,
             "sources": stored.findings["sources"],
             "sections": build_suggestions(
                 stored.findings, stored.fields, origins, profile, saved, year=utcnow().year
