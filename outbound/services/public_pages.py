@@ -13,8 +13,9 @@ from __future__ import annotations
 
 from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.uow import UnitOfWorkFactory
-from outbound.domain.enums import WorkspaceKind, WorkspaceStatus
+from outbound.domain.enums import Track, WorkspaceKind, WorkspaceStatus
 from outbound.domain.proof_page import ProofPageContent
+from outbound.domain.track import track_of
 
 _NO_WORKSPACE = "-"  # a key no workspace has: the read finds nothing
 _MAX_PART = 100
@@ -37,8 +38,9 @@ class PublicProofPages:
         self._platform = platform
         self._uow = uow_factory
 
-    def read(self, slug: str, token: str, *, count: bool) -> ProofPageContent | None:
-        """The published page, or None. ``count`` adds one view (a GET); a HEAD request passes
+    def read(self, slug: str, token: str, *, count: bool) -> tuple[ProofPageContent, Track] | None:
+        """The published page and the person's track (which picks the headings; nothing else of
+        the profile leaves here), or None. ``count`` adds one view (a GET); a HEAD request passes
         False and counts nothing."""
         slug, token = slug[:_MAX_PART], token[:_MAX_PART]
         if not (_storable(slug) and _storable(token)):
@@ -56,4 +58,6 @@ class PublicProofPages:
         with self._uow(workspace_id) as uow:
             found = uow.proof_pages.show(token) if count else uow.proof_pages.peek(token)
             uow.commit()  # the view count
-        return ProofPageContent.from_json(found) if found and open_to_the_public else None
+        if not (found and workspace is not None and open_to_the_public):
+            return None
+        return ProofPageContent.from_json(found), track_of(workspace.sender_profile)

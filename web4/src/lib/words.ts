@@ -139,4 +139,23 @@ export const PRIVACY_WORDS = {
   addTerm: "Add word",
   warnTitle: "This says something you asked to keep private",
   warn: (terms: string) => `It says ${terms}. You can change it, or approve it as it is.`,
+  warnLinkedIn: (terms: string) => `It says ${terms}. You can change it, or send it as it is.`,
+};
+
+/** The proof page's headings by track, as the public page says them (outbound/api/proof_html.py). */
+export const PROOF_WORDS = {
+  engineering: {
+    theirs: (company: string) => `${company} is building`,
+    theirsLong: "You are building",
+    mine: "I have built",
+    how: "How it was built",
+    shared: "Named in their stack and in my own work.",
+  },
+  corporate: {
+    theirs: (company: string) => `At ${company}`,
+    theirsLong: "At your company",
+    mine: "What I have done",
+    how: "How I did it",
+    shared: "Named by them and in my own work.",
+  },
 };

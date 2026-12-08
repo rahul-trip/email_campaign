@@ -115,6 +115,17 @@ def live_page(factory: UnitOfWorkFactory, seeker: Any) -> str:
 # ------------------------------------------------------------------ 200 only for a published page
 
 
+def test_the_public_page_takes_its_headings_from_the_stored_track(
+    web: TestClient, factory: UnitOfWorkFactory, seeker: Any, live_page: str
+) -> None:
+    assert "I have built" in web.get(f"/p/{seeker.slug}/{TOKEN}").text
+    with factory(seeker.id) as uow:
+        uow.own_workspace.set_sender_profile({"track": "corporate"})
+        uow.commit()
+    got = web.get(f"/p/{seeker.slug}/{TOKEN}").text
+    assert "What I have done" in got and "I have built" not in got
+
+
 def test_a_published_page_of_an_active_job_seeker_workspace_answers_200_with_the_person_named(
     web: TestClient, seeker: Any, live_page: str
 ) -> None:

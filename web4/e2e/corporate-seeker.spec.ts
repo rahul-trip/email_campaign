@@ -144,6 +144,16 @@ test("corporate job seeker: private lists, corporate choices, and LinkedIn for a
   const again = page.getByRole("button", { name: "Find address again" });
   await expect(again).toBeVisible();
   await fits(page, "7-linkedin");
+  // A LinkedIn message edited by hand that says a private word is warned on, and can still be saved.
+  const warned = page.getByText("This says something you asked to keep private");
+  await page.getByRole("button", { name: "Edit the message to Robin Madeup" }).click();
+  await expect(warned).toHaveCount(0);
+  const after = page.getByLabel("Message after they accept");
+  await after.fill(`I ran project  falcon for two years.\n\n${await after.inputValue()}`);
+  await expect(warned).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+  await expect(warned).toBeVisible();
   const retried = page.waitForResponse((r) => r.url().endsWith("/retry-email"));
   await again.click();
   expect((await retried).ok()).toBe(true);

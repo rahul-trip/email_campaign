@@ -5,6 +5,8 @@
 import { AlertTriangle, ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
+import { useTrack } from "../../lib/track";
+import { PROOF_WORDS } from "../../lib/words";
 import { Button } from "../../ui/core";
 import { ChipEditor, Input, Textarea, inputClass } from "../../ui/form";
 import { claimOf, type Choices, type Content, type DoneDraft, type Draft, type Figure, type Warning } from "./model";
@@ -160,6 +162,7 @@ export function WorkEditor({ draft, set, limits, choices, company }: { draft: Dr
   const onPage = new Set(items.map((x) => x.title.trim().toLowerCase()));
   const offered = choices?.achievements ?? [];
   const full = items.length >= max;
+  const { track, corporate } = useTrack();
   return (
     <>
       {items.map((x, n) => (
@@ -170,13 +173,13 @@ export function WorkEditor({ draft, set, limits, choices, company }: { draft: Dr
           </div>
           <LimitedText single label="Title" value={x.title} max={num(limits, "done", "title")} onChange={(v) => patch(n, { title: v })} />
           <LimitedText label="What you did" value={x.text} max={num(limits, "done", "text")} onChange={(v) => patch(n, { text: v })} />
-          <LimitedText single label={`What ${company} builds that it relates to`} value={x.match} max={num(limits, "done", "match")} onChange={(v) => patch(n, { match: v })} />
+          <LimitedText single label={corporate ? `What ${company} does that it relates to` : `What ${company} builds that it relates to`} value={x.match} max={num(limits, "done", "match")} onChange={(v) => patch(n, { match: v })} />
           <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-2">
             <LimitedText single label="Figure" value={x.metric.value} max={num(limits, "done", "metric", "value")} onChange={(v) => patch(n, { metric: { ...x.metric, value: v } })} />
             <LimitedText single label="What it counts" value={x.metric.label} max={num(limits, "done", "metric", "label")} onChange={(v) => patch(n, { metric: { ...x.metric, label: v } })} />
           </div>
           <details className="rounded-lg bg-surface-2 px-3 py-2">
-            <summary className="cursor-pointer text-small font-semibold text-ink-2">How it was built</summary>
+            <summary className="cursor-pointer text-small font-semibold text-ink-2">{PROOF_WORDS[track].how}</summary>
             <div className="mt-2 space-y-2">
               <LimitedText rows={2} label="The problem" value={x.how.problem} max={num(limits, "done", "how", "problem")} onChange={(v) => patch(n, { how: { ...x.how, problem: v } })} />
               <LimitedText rows={2} label="What I did" value={x.how.did} max={num(limits, "done", "how", "did")} onChange={(v) => patch(n, { how: { ...x.how, did: v } })} />

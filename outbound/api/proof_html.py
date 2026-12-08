@@ -28,6 +28,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from outbound.domain import theme_tokens as theme
+from outbound.domain.enums import Track
 from outbound.domain.proof_grounding import real_host as real
 from outbound.domain.proof_page import (
     ASK_DEFAULT,
@@ -360,7 +361,36 @@ def _noticed(c: ProofPageContent) -> str:
     return _band("What I noticed", f'<p class="lede">{_e(c.noticed)}</p>{read}')
 
 
-def _work(d: Done, head: str, repeated: set[str]) -> str:
+@dataclass(frozen=True)
+class _Words:
+    """The headings that differ by the person's track."""
+
+    theirs: str
+    theirs_long: str
+    mine: str
+    how: str
+    shared: str
+
+
+_WORDS = {
+    Track.ENGINEERING: _Words(
+        "{} is building",
+        "You are building",
+        "I have built",
+        "How it was built",
+        "Named in their stack and in my own work.",
+    ),
+    Track.CORPORATE: _Words(
+        "At {}",
+        "At your company",
+        "What I have done",
+        "How I did it",
+        "Named by them and in my own work.",
+    ),
+}
+
+
+def _work(d: Done, head: str, repeated: set[str], words: _Words) -> str:
     theirs = (
         f'<div class="theirs"><span class="lab">{head}</span><p>{_e(d.match)}</p></div>'
         '<span class="wire" aria-hidden="true"></span>'
@@ -382,7 +412,7 @@ def _work(d: Done, head: str, repeated: set[str]) -> str:
         if text
     )
     how = (
-        f'<details class="how"><summary>How it was built</summary><dl class="steps">{steps}</dl>'
+        f'<details class="how"><summary>{words.how}</summary><dl class="steps">{steps}</dl>'
         "</details>"
         if steps
         else ""
@@ -394,7 +424,7 @@ def _work(d: Done, head: str, repeated: set[str]) -> str:
         kind = "Code" if d.source_kind == "code" else "Write-up"
         evidence = f'<p><a class="ev" href="{_e(url)}" {_REL}><b>{kind}</b>{_e(_shown(url))}{_ARROW}</a></p>'
     return (
-        f'<div class="row">{theirs}<div class="mine"><span class="lab">I have built</span>'
+        f'<div class="row">{theirs}<div class="mine"><span class="lab">{words.mine}</span>'
         f'<h3 class="n3">{_e(d.title)}</h3>{metric}{say}{how}{evidence}'
         "</div></div>"
     )
@@ -413,13 +443,14 @@ def _once(url: str, c: ProofPageContent) -> str:
     return f'<p class="once"><span>{lead} {where} {_anchor(url)}.</span></p>'
 
 
-def _thread(c: ProofPageContent) -> str:
-    head = f"{_e(c.company)} is building" if len(c.company) <= _LONG_COMPANY else "You are building"
+def _thread(c: ProofPageContent, words: _Words) -> str:
+    named = len(c.company) <= _LONG_COMPANY
+    head = words.theirs.format(_e(c.company)) if named else words.theirs_long
     urls = [d.source.url for d in c.done if d.source]
     repeated = {u for u in urls if urls.count(u) > 1}
     items = ""
     for n, d in enumerate(c.done):
-        inner = _work(d, head, repeated)
+        inner = _work(d, head, repeated, words)
         if n >= 2:  # these fold on a phone; the title is the summary
             inner = (
                 f'<details class="fold wide"><summary><span>{_e(d.title)}'
@@ -430,7 +461,7 @@ def _thread(c: ProofPageContent) -> str:
     once = "".join(_once(u, c) for u in dict.fromkeys(urls) if u in repeated)
     return (
         f'<section class="thread"><div class="heads" aria-hidden="true">{theirs}'
-        f'<h2 class="n2 m">I have built</h2></div><ol>{items}</ol>{once}</section>'
+        f'<h2 class="n2 m">{words.mine}</h2></div><ol>{items}</ol>{once}</section>'
     )
 
 
@@ -506,7 +537,13 @@ def report_link(support_email: str, address: str) -> str:
     return f'<a class="report" href="{_e(href)}">Report this page</a>'
 
 
-def render_page(content: ProofPageContent, *, support_email: str = "", address: str = "") -> str:
+def render_page(
+    content: ProofPageContent,
+    *,
+    support_email: str = "",
+    address: str = "",
+    track: Track = Track.ENGINEERING,
+) -> str:
     plan = _plan(content)
     tech = "".join(f"<li>{_e(t)}</li>" for t in content.shared_tech)
     first = content.person.split(" ")[0] if content.person else "The author"
@@ -514,12 +551,11 @@ def render_page(content: ProofPageContent, *, support_email: str = "", address: 
         '<main class="page">'
         + _top(content, plan)
         + _noticed(content)
-        + _thread(content)
+        + _thread(content, _WORDS[track])
         + (
             _band(
                 "On both sides",
-                f'<ul class="tech">{tech}</ul>'
-                '<p class="note">Named in their stack and in my own work.</p>',
+                f'<ul class="tech">{tech}</ul><p class="note">{_WORDS[track].shared}</p>',
             )
             if tech
             else ""
