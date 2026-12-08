@@ -48,7 +48,7 @@ def _page_reason(item: QueueItem) -> str | None:
     return said if said in _PAGE_REASONS else None
 
 
-def _item(item: QueueItem, *, slim: bool = False, seeker: bool = False) -> ReviewItemOut:
+def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
     contact = ContactOut.model_validate(
         {**item.contact.__dict__, "emails": [EmailOut.model_validate(item.address)]}
     )
@@ -56,7 +56,7 @@ def _item(item: QueueItem, *, slim: bool = False, seeker: bool = False) -> Revie
     if slim:  # the lead's whole research record is most of an item's size
         company = company.model_copy(update={"research": None, "research_answers": None})
     message = MessageOut.model_validate(item.message)
-    if seeker:
+    if item.seeker:
         message.lint_report = plain_report(message.lint_report)
     return ReviewItemOut(
         message=message,
@@ -80,9 +80,7 @@ def queue(
     """The emails waiting for review. ``best`` puts the best-fitting lead's first instead of the
     oldest; ``limit`` keeps only the first few; ``slim`` leaves out each lead's research record
     (for a page that only shows who and what, such as Today)."""
-    seeker = svc.seeker.job_seeker()
-    found = svc.review.queue(limit, best_first=best)
-    return [_item(i, slim=slim, seeker=seeker) for i in found]
+    return [_item(i, slim=slim) for i in svc.review.queue(limit, best_first=best)]
 
 
 @router.get(
@@ -91,7 +89,7 @@ def queue(
 def show(message_id: str, svc: Annotated[Services, Depends(services)]) -> ReviewDetailOut:
     detail = svc.review.show(message_id)
     return ReviewDetailOut(
-        item=_item(detail.item, seeker=svc.seeker.job_seeker()),
+        item=_item(detail.item),
         notes=detail.notes,
         history=[HistoryOut.model_validate(h) for h in detail.history],
     )
@@ -183,7 +181,7 @@ def edit_page(
         message_id, edit_of(body), restore=body.restore, expected_version=body.row_version
     )
     record_activity(svc, act.PROOF_PAGE_EDITED, ActivityCategory.REVIEW, restore=body.restore)
-    out = _item(item, seeker=svc.seeker.job_seeker())
+    out = _item(item)
     if out.proof_page is not None:
         out.proof_page.warnings = [ProofWarningOut(field=w.field, text=w.text) for w in warnings]
     return out
