@@ -8,6 +8,8 @@
 import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
+import { useTrack } from "../../lib/track";
+import { PROOF_WORDS } from "../../lib/words";
 import { hostOf, type Content } from "./model";
 
 type Link = Content["links"][number];
@@ -86,7 +88,7 @@ function Band({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Work({ d, head, repeated }: { d: Done; head: string; repeated: Set<string> }) {
+function Work({ d, head, repeated, words }: { d: Done; head: string; repeated: Set<string>; words: (typeof PROOF_WORDS)["engineering"] }) {
   const steps = (
     [
       ["The problem", d.how?.problem],
@@ -106,7 +108,7 @@ function Work({ d, head, repeated }: { d: Done; head: string; repeated: Set<stri
           <p className="mt-1 text-body text-ink-2">{d.match}</p>
         </div>
       )}
-      <span className="sr-only">I have built</span>
+      <span className="sr-only">{words.mine}</span>
       <h3 className="text-heading font-semibold text-ink">{d.title}</h3>
       {d.metric && (
         <p className="mt-2 flex items-baseline gap-2.5">
@@ -117,7 +119,7 @@ function Work({ d, head, repeated }: { d: Done; head: string; repeated: Set<stri
       {d.text !== d.title && <p className="mt-2 text-body text-ink-2">{d.text}</p>}
       {steps.length > 0 && (
         <details className="mt-3">
-          <summary className="cursor-pointer text-small font-semibold text-primary">How it was built</summary>
+          <summary className="cursor-pointer text-small font-semibold text-primary">{words.how}</summary>
           <dl className="mt-2 space-y-2 border-l border-line pl-3">
             {steps.map(([l, t]) => (
               <div key={l}>
@@ -141,7 +143,8 @@ function Work({ d, head, repeated }: { d: Done; head: string; repeated: Set<stri
 
 export function PagePreview({ content: c, edited, className }: { content: Content; edited: string[]; className?: string }) {
   const p = plan(c, edited);
-  const head = c.company.length <= LONG_COMPANY ? `${c.company} is building` : "You are building";
+  const words = PROOF_WORDS[useTrack().track];
+  const head = c.company.length <= LONG_COMPANY ? words.theirs(c.company) : words.theirsLong;
   const urls = c.done.map((d) => d.source?.url).filter((u): u is string => !!u);
   const repeated = new Set(urls.filter((u) => urls.indexOf(u) !== urls.lastIndexOf(u)));
   const once = [...new Set(urls)].filter((u) => repeated.has(u)).map((url) => {
@@ -222,10 +225,10 @@ export function PagePreview({ content: c, edited, className }: { content: Conten
       </Band>
 
       <section className="border-t border-line pt-5">
-        <h2 className="mb-3 text-label font-semibold tracking-wider text-muted uppercase">I have built</h2>
+        <h2 className="mb-3 text-label font-semibold tracking-wider text-muted uppercase">{words.mine}</h2>
         <ol className="grid gap-3 lg:grid-cols-2">
           {c.done.map((d, n) => (
-            <Work key={n} d={d} head={head} repeated={repeated} />
+            <Work key={n} d={d} head={head} repeated={repeated} words={words} />
           ))}
         </ol>
         {once.length > 0 && <div className="mt-3 space-y-1">{once}</div>}
@@ -240,7 +243,7 @@ export function PagePreview({ content: c, edited, className }: { content: Conten
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-small text-muted">Named in their stack and in my own work.</p>
+          <p className="mt-2 text-small text-muted">{words.shared}</p>
         </Band>
       )}
 

@@ -11,8 +11,9 @@ shows the blank form it always had.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -23,23 +24,32 @@ from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
 from outbound.domain.candidate import cut_clean, sources_signature, split_line
 from outbound.domain.company_size import SizeClass
-from outbound.domain.domains import registrable_domain
+from outbound.domain.domains import is_free_mail, is_platform, registrable_domain
 from outbound.domain.entities import CandidateSource
-from outbound.domain.enums import CandidateSourceKind, EntityType, WorkspaceKind
+from outbound.domain.enums import CandidateSourceKind, EntityType, Track, WorkspaceKind
 from outbound.domain.errors import InvalidInput
 from outbound.domain.findings import Origin, build_findings, label_of
+from outbound.domain.private_terms import parse_terms, scrubbed, scrubbed_sources, verified_terms
+from outbound.domain.profile_lists import (
+    AVOID_COMPANIES,
+    MAX_NAME_CHARS,
+    PRIVATE_TERMS,
+    for_prompt,
+    terms_of,
+)
+from outbound.domain.resume_glance import glance
 from outbound.domain.sender_claims import remove_claims
 from outbound.domain.suggestions import build_suggestions
+from outbound.domain.track import TRACK_KEY, assign_track, track_of
 from outbound.logging import get_logger
-from outbound.prompts.seeker import SEEKER_CAMPAIGN_SYSTEM_PROMPT, seeker_campaign_user_prompt
 from outbound.prompts.setup import (
     CAMPAIGN_SYSTEM_PROMPT,
     PROFILE_SYSTEM_PROMPT,
-    SEEKER_PROFILE_SYSTEM_PROMPT,
     campaign_user_prompt,
     profile_user_prompt,
-    seeker_profile_user_prompt,
 )
+from outbound.prompts.tracks import profile_for, seeker_for
+from outbound.providers.corporate_groups import group_for, normalise_name
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_json
 from outbound.providers.ports import LlmClient, SearchProvider
@@ -50,6 +60,7 @@ PAGE_PATHS = ("", "/about", "/contact", "/customers", "/products")  # five URLs 
 DAILY_LIMIT = 5
 EVENT = "profile_drafted"
 ITEM_CHARS = 200
+MAX_AVOID = 40  # companies proposed to avoid
 STORED_HOURS = 24  # a job seeker's draft is kept this long for the screen to show again
 MAX_STORED_CHARS = 30_000
 # The same limits as ``SenderProfileIn``.
@@ -120,6 +131,8 @@ class SeekerReply(_Reply):
     roles_sought: list[str] = Field(default_factory=list)
     years: Any = None
     candidates: Any = None  # per fact: [{value, source, quote}], checked by ``build_findings``
+    private_terms: Any = None  # the corporate track only, checked by ``verified_terms``
+    employers: Any = None  # likewise: [{name, current}], checked against the résumé
 
 
 class CampaignReply(_Reply):
@@ -268,8 +281,11 @@ class SetupDrafts:
         if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
             raise InvalidInput("This is only for a job-seeker workspace.")
         usable = [s for s in sources if s.usable]
-        material = [(_source_label(s), s.text or _github_text(s.facts)) for s in usable]
-        origins = _origins(usable, [text for _, text in material])
+        # The terms already saved never reach the model again.
+        private = terms_of(workspace.sender_profile)
+        shown = scrubbed_sources(usable, private)
+        material = [(_source_label(s), s.text or _github_text(s.facts)) for s in shown]
+        origins = _origins(list(shown), [text for _, text in material])
         if not any(s.counted for s in usable):  # a document alone is not a source to start from
             raise InvalidInput(
                 "Add your résumé, website or GitHub first: there is nothing to read yet."
@@ -280,11 +296,14 @@ class SetupDrafts:
             return no("no_model")
         if len(recent) >= DAILY_LIMIT and self._now() - recent[0].created_at < timedelta(hours=24):
             return no("daily_limit")
+        saved = workspace.sender_profile
+        drafted_as = assign_track(saved, _resume_of(usable), utcnow().year)[0]
+        drafting = profile_for(drafted_as)
         try:  # no transaction is open while the model is asked
             reply = ask_json(
                 self._llm,
-                SEEKER_PROFILE_SYSTEM_PROMPT,
-                seeker_profile_user_prompt(material),
+                drafting.SEEKER_PROFILE_SYSTEM_PROMPT,
+                drafting.seeker_profile_user_prompt(material),
                 SeekerReply,
                 temperature=0.2,
             )
@@ -305,13 +324,23 @@ class SetupDrafts:
         if years is not None:
             fields["years"] = years
         _without_guesses(fields, "\n".join(text for _, text in material))
+        if drafted_as is Track.CORPORATE:
+            raw = _resume_of(usable) or ""  # a quote is checked against what the person wrote
+            found = verified_terms(reply.private_terms, raw)
+            terms = parse_terms([asdict(t) for t in (*private, *found)])
+            fields = scrubbed(fields, terms)
+            fields[PRIVATE_TERMS] = [asdict(t) for t in terms]
+            fields[AVOID_COMPANIES] = _avoid_proposals(reply.employers, raw)
         # The drafted headline leads where sources also give a job title: the person picks.
+        resume = _resume_of(usable)
+        track, _ = assign_track(fields, resume, utcnow().year)
         findings = build_findings(
             reply.candidates,
             origins,
             accept=_accept,
             prefer={"signature_title": fields.get("signature_title")},
             year=utcnow().year,
+            track=track,
         )
         used = sorted(s.kind.value for s in usable)
         with self._uow(self._workspace_id) as uow:
@@ -372,7 +401,14 @@ class SetupDrafts:
             "size_classes": brief.get("size_classes") or [],
         }
         origins = _origins(usable, [s.text or _github_text(s.facts) for s in usable])
+        # The track is stored on the first save; until then it is what the draft was made as.
+        track = (
+            track_of(profile)
+            if TRACK_KEY in profile
+            else assign_track(profile, _resume_of(usable), utcnow().year)[0]
+        )
         return {
+            "track": track,
             "sources": stored.findings["sources"],
             "sections": build_suggestions(
                 stored.findings, stored.fields, origins, profile, saved, year=utcnow().year
@@ -433,11 +469,16 @@ class SetupDrafts:
             return CampaignDraft(False, "profile_empty")
         if self._llm is None:
             return CampaignDraft(False, "no_model")
+        private = terms_of(profile)
+        profile = for_prompt(profile)
+        seeker_prompts = seeker_for(track_of(profile))
         try:
             reply = ask_json(
                 self._llm,
-                SEEKER_CAMPAIGN_SYSTEM_PROMPT if seeker else CAMPAIGN_SYSTEM_PROMPT,
-                (seeker_campaign_user_prompt if seeker else campaign_user_prompt)(profile),
+                seeker_prompts.SEEKER_CAMPAIGN_SYSTEM_PROMPT if seeker else CAMPAIGN_SYSTEM_PROMPT,
+                (seeker_prompts.seeker_campaign_user_prompt if seeker else campaign_user_prompt)(
+                    profile
+                ),
                 CampaignReply,
                 temperature=0.2,
             )
@@ -447,10 +488,56 @@ class SetupDrafts:
         return CampaignDraft(
             True,
             None,
-            tuple(_items(reply.target_titles, 6)),
-            reply.icp_description.strip()[:1000],
-            tuple(_items(reply.research_questions, 3)),
+            tuple(scrubbed(_items(reply.target_titles, 6), private)),
+            scrubbed(reply.icp_description.strip(), private)[:1000],
+            tuple(scrubbed(_items(reply.research_questions, 3), private)),
         )
+
+
+def _avoid_proposals(employers: Any, resume: str) -> list[dict[str, Any]]:
+    """The companies to propose never contacting: the current employer and its whole group,
+    ticked; each former employer, unticked. Only names the résumé really says. A domain is ours
+    (the curated groups) or empty, never the model's."""
+    said = " ".join(resume.split())
+    named: dict[str, bool] = {}  # name -> current
+    for row in employers if isinstance(employers, list) else []:
+        if not isinstance(row, dict):
+            continue
+        name = " ".join(str(row.get("name") or "").split())[:MAX_NAME_CHARS]
+        if name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", said, re.IGNORECASE):
+            named[name] = named.get(name, False) or row.get("current") is True
+    if not any(named.values()):  # the model named none as current: the résumé's latest
+        latest = glance(resume, utcnow().year, track=Track.CORPORATE).employer
+        if latest:
+            named[latest] = True
+    out: dict[str, dict[str, Any]] = {}
+    for name, current in sorted(named.items(), key=lambda item: not item[1]):
+        # A shared service (github.com) is refused when the list is saved: never proposed.
+        group = [
+            p for p in group_for(name) if not (is_platform(p.domain) or is_free_mail(p.domain))
+        ]
+        if current and group:
+            rows = [(p.group, p.domain) for p in group]
+        else:
+            wanted = normalise_name(name).replace(" ", "")
+            own = [p.domain for p in group if p.domain.split(".")[0] == wanted]
+            only = group[0].domain if len(group) == 1 else ""
+            rows = [(name, own[0] if own else only)]
+        for shown, domain in rows:
+            out.setdefault(
+                domain or normalise_name(shown),
+                {
+                    "name": shown,
+                    "domain": domain,
+                    "relation": "current" if current else "former",
+                    "avoid": current,
+                },
+            )
+    return list(out.values())[:MAX_AVOID]
+
+
+def _resume_of(sources: list[CandidateSource]) -> str | None:
+    return next((s.text for s in sources if s.kind is CandidateSourceKind.RESUME), None)
 
 
 def _origins(usable: list[CandidateSource], texts: list[str]) -> list[Origin]:

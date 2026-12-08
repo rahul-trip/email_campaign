@@ -1054,6 +1054,42 @@
         "title": "AutoDiscoveryOut",
         "type": "object"
       },
+      "AvoidCompanyIn": {
+        "additionalProperties": false,
+        "description": "An employer; ticked (``avoid``), its domain is on the do-not-contact list.",
+        "properties": {
+          "avoid": {
+            "title": "Avoid",
+            "type": "boolean"
+          },
+          "domain": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Domain",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 500,
+            "title": "Name",
+            "type": "string"
+          },
+          "relation": {
+            "enum": [
+              "current",
+              "former"
+            ],
+            "title": "Relation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "relation",
+          "avoid"
+        ],
+        "title": "AvoidCompanyIn",
+        "type": "object"
+      },
       "BestRoleOut": {
         "description": "The open role that best matches the person, for the line above a note.",
         "properties": {
@@ -9317,6 +9353,34 @@
         "title": "PrivacyOut",
         "type": "object"
       },
+      "PrivateTermIn": {
+        "additionalProperties": false,
+        "description": "A word from an employer that must not be written, and what to write instead. The limits\nare checked on save, with a message that names the row.",
+        "properties": {
+          "quote": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Quote",
+            "type": "string"
+          },
+          "safe_phrase": {
+            "maxLength": 500,
+            "title": "Safe Phrase",
+            "type": "string"
+          },
+          "term": {
+            "maxLength": 500,
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "safe_phrase"
+        ],
+        "title": "PrivateTermIn",
+        "type": "object"
+      },
       "ProfileDraftIn": {
         "additionalProperties": false,
         "properties": {
@@ -11591,6 +11655,21 @@
         "additionalProperties": false,
         "description": "The sender profile. ``reviewed_at`` is accepted and ignored: only the server sets it.",
         "properties": {
+          "avoid_companies": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AvoidCompanyIn"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid Companies"
+          },
           "case_studies": {
             "anyOf": [
               {
@@ -11790,6 +11869,21 @@
               }
             ],
             "title": "Privacy Url"
+          },
+          "private_terms": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PrivateTermIn"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Private Terms"
           },
           "registration_details": {
             "anyOf": [
@@ -11991,6 +12085,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/SetupItemOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "track": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Track"
               },
               {
                 "type": "null"
@@ -12624,13 +12728,17 @@
           "sources_signature": {
             "title": "Sources Signature",
             "type": "string"
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
           }
         },
         "required": [
           "sources",
           "sections",
           "drafted_at",
-          "sources_signature"
+          "sources_signature",
+          "track"
         ],
         "title": "SuggestionsOut",
         "type": "object"
@@ -12971,6 +13079,15 @@
         ],
         "title": "TimelineOut",
         "type": "object"
+      },
+      "Track": {
+        "description": "A job seeker's line of work, which decides role families, matching and who is written\nto. Kept in the profile JSON (``domain.track``), not a column.",
+        "enum": [
+          "engineering",
+          "corporate"
+        ],
+        "title": "Track",
+        "type": "string"
       },
       "TriageOut": {
         "properties": {

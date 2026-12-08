@@ -1,6 +1,6 @@
 # Phase 6 build progress
 
-A running note of what is built and what is left, updated with every commit. The phase documents say what each step must do; this file says where the build stands. Last updated: 2026-12-01.
+A running note of what is built and what is left, updated with every commit. The phase documents say what each step must do; this file says where the build stands. Last updated: 2026-12-08.
 
 Branches (each built on the one before): `phase-6/tenancy-foundation` (6a) → `phase-6/identity-and-access` (6b) → `phase-6/onboarding-and-mailboxes` (6c) → `phase-6/plans-limits-admin` (6d, then 4a and 6g on the same line of work). Nothing has been pushed unless noted.
 
@@ -293,6 +293,14 @@ A first customer's 12 leads failed at the copy step with "the sender profile nee
 - A new React app in `web4/` beside web3, built from the Stitch dual-mode redesign (Job Search and Customer Search, one shared design system; screens in `web4/design-refs/`, handover in `web4/memory.md`). Every page is built, including the screens that restore features a first pass dropped: workspace create/join/switch, the bell, the command palette, banners and engine control, the full account page and its edit drawer, the proof page editor, LinkedIn messages, What to do next, Reports, Today's activity and plans, Needs you holds, Accounts views and filters, the job seeker's profile sources, Setup check, the campaign gate, country rules, onboarding welcome and finish, the guided tour and Not found.
 - `WEB_APP=web4` serves it; Production serves web4 from 2026-12-07 (compose sets it); web3 stays in the repo and image as the way back. CI job `web4` checks the generated API client, types, colour tokens and the build.
 - Open: no Playwright suite for web4 yet; not yet used with real data or a live mailbox; the User Manual's screen-by-screen text still describes web3 beyond its "new web app" section.
+
+## 6l — corporate job seekers (2026-12-08)
+
+Built on a branch; **not merged or deployed**.
+
+**Done:** stored track and role family; Don't contact and Keep private (proposed by the profile draft, checked on save, scrubbed from prompts and outputs, publish refused); corporate prompts chosen by track; discovery by track with the employer excluded before screening; LinkedIn first, held catch-all leads counting as LinkedIn ready; web4 lists, including a website box for a proposed employer with none.
+
+**Not built or open:** note voice from the lead's open-role family; Workday and SmartRecruiters adapters (blocked by the `robots.txt` and terms checks); employer-group domains partly unverified; web4 does not show the server's years, kind and avoid quick answers; live gate; production check for companies saved as `bank.in`; no Postgres run; public proof page headings unchanged for corporate seekers.
 
 ## After the alpha
 

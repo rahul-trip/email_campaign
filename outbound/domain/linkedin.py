@@ -17,6 +17,7 @@ from outbound.domain.copy_lint import (
     peer_ask_problem,
     sentences_of,
 )
+from outbound.domain.enums import Track
 
 NOTE_MAX_CHARS = 200  # what a free LinkedIn account allows with a connection request
 MESSAGE_WORDS = (40, 90)  # first message after they accept
@@ -161,7 +162,13 @@ def _check_text(label: str, text: str, *, seeker: bool) -> list[str]:
 
 
 def lint_linkedin(
-    note: str, message: str, *, first_name: str = "", seeker: bool = False, peer: bool = False
+    note: str,
+    message: str,
+    *,
+    first_name: str = "",
+    seeker: bool = False,
+    peer: bool = False,
+    track: Track = Track.ENGINEERING,
 ) -> list[str]:
     """What is wrong with the pair, in words a writer can act on; empty when it passes.
     ``first_name`` (when known) is whom both texts must start with. ``peer``: a job seeker writes
@@ -193,7 +200,7 @@ def lint_linkedin(
     if questions != 1:
         issues.append(f"the message has {questions} questions; ask exactly one")
     asked = sentences_of(message)
-    if seeker and peer and questions == 1 and asked and (why := peer_ask_problem(asked[-1])):
+    if seeker and peer and questions == 1 and asked and (why := peer_ask_problem(asked[-1], track)):
         issues.append(f"the message's question is wrong for this reader: {why}")
     if _STOCK_OPENER.match(note):
         issues.append("the connection note opens with 'saw' or 'noticed': open on the fact itself")

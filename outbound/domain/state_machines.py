@@ -191,7 +191,8 @@ EMAIL = StateMachine(
             E.CATCH_ALL_UNVERIFIED,
         ),
         E.CATCH_ALL_PENDING: _row(E.CATCH_ALL_RESOLVED, E.CATCH_ALL_UNVERIFIED, E.INVALID),
-        E.CATCH_ALL_UNVERIFIED: _row(E.CATCH_ALL_RESOLVED, E.INVALID),
+        # Back to pending: a person asked for it to be checked (corporate job seekers).
+        E.CATCH_ALL_UNVERIFIED: _row(E.CATCH_ALL_PENDING, E.CATCH_ALL_RESOLVED, E.INVALID),
         # A hard bounce can prove an address that looked fine was not.
         E.VALID: _row(E.INVALID),
         E.CATCH_ALL_RESOLVED: _row(E.INVALID),

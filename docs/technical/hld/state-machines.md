@@ -187,6 +187,7 @@ stateDiagram-v2
     catch_all_pending --> catch_all_resolved: poller
     catch_all_pending --> catch_all_unverified: poller
     catch_all_pending --> invalid: poller
+    catch_all_unverified --> catch_all_pending: asked again (corporate)
     catch_all_unverified --> catch_all_resolved
     catch_all_unverified --> invalid
     valid --> invalid: hard bounce (Phase 4)

@@ -9,7 +9,7 @@ breaks one is kept with its issues, so the operator sees them and edits it.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,9 +17,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from outbound.domain.copy_lint import is_peer_title
 from outbound.domain.enums import WorkspaceKind
 from outbound.domain.linkedin import lint_linkedin, shorten_note, without_name
+from outbound.domain.private_terms import scrubbed
+from outbound.domain.profile_lists import for_prompt, terms_of
 from outbound.domain.sender_claims import claim_issues, remove_claims
+from outbound.domain.track import track_of
 from outbound.prompts import linkedin as prompts
-from outbound.prompts import seeker as seeker_prompts
+from outbound.prompts.tracks import seeker_for
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
@@ -102,7 +105,12 @@ def _without_claims(
         cut_note, cut_message = remove_claims(note, sender), remove_claims(message, sender)
         if cut_note is not None and cut_message is not None:
             again = lint_linkedin(
-                cut_note, cut_message, first_name=first_name, seeker=True, peer=peer
+                cut_note,
+                cut_message,
+                first_name=first_name,
+                seeker=True,
+                peer=peer,
+                track=track_of(sender),
             )
             if len(again) <= len(issues):
                 return cut_note, cut_message, again
@@ -117,9 +125,12 @@ def write_linkedin_many(
     """
     if not recipients:
         return []
+    private = terms_of(lead.sender)
+    lead = replace(lead, sender=for_prompt(lead.sender), notes=scrubbed(lead.notes, private))
     out: list[LinkedInDraft | None] = [None] * len(recipients)
     rewrites: dict[int, tuple[str, str, str]] = {}
     seeker = lead.kind is WorkspaceKind.JOB_SEEKER
+    seeker_prompts = seeker_for(track_of(lead.sender))
     system = (
         seeker_prompts.SEEKER_LINKEDIN_SYSTEM_PROMPT if seeker else prompts.LINKEDIN_SYSTEM_PROMPT
     )
@@ -147,12 +158,17 @@ def write_linkedin_many(
         for item in reply.drafts:
             if item.n not in asked:
                 continue
-            note, message = _clean(item.note), _clean(item.message)
+            note, message = scrubbed((_clean(item.note), _clean(item.message)), private)
             if attempt == 1:  # the last try: a note still too long loses its last sentences
                 note = shorten_note(note)
-            peer = seeker and is_peer_title(recipients[item.n - 1][1])
+            peer = seeker and is_peer_title(recipients[item.n - 1][1], track_of(lead.sender))
             issues = lint_linkedin(
-                note, message, first_name=recipients[item.n - 1][0], seeker=seeker, peer=peer
+                note,
+                message,
+                first_name=recipients[item.n - 1][0],
+                seeker=seeker,
+                peer=peer,
+                track=track_of(lead.sender),
             )
             if seeker:  # nothing about the sender that the profile does not give
                 note, message, issues = _without_claims(

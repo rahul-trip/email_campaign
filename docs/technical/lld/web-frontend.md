@@ -45,6 +45,17 @@ applies_to: Phase 3b
 | `admin/` | The staff console (`AdminApp.tsx` and one file per page) |
 | `api/client.ts`, `api/schema.ts` | The typed client; `schema.ts` is generated (`npm run gen:api`, CI fails on a stale one) |
 
+### Corporate job seekers (phase 6l, not released)
+
+- **Track:** `web4/src/lib/track.ts::useTrack` takes it from `GET /api/setup/suggestions` (asked for admins only); with no answer, a profile holding either privacy list reads as corporate. `web4/src/lib/words.ts::TRACK_WORDS` holds each track's role, people, question and place lists.
+- **Privacy lists:** `web4/src/ui/PrivacyLists.tsx::DontContact` (a tick per company) and `KeepPrivate` (an editable replacement and a remove button per word), shown in onboarding (`web4/src/pages/onboarding/job/Resume.tsx::Resume`) and Settings (`web4/src/pages/settings/Profile.tsx`). They only edit; the page saves.
+- **Add boxes:** a company needs a name, a website and current or former, and is added ticked; a word needs its replacement. Enter adds the row without submitting the page; a repeated website or word is ignored. A company row cannot be deleted here, only unticked. A ticked company with no website shows a box for it (`PrivacyLists.tsx::DontContact`). The server's quick answers for years, kind of company and what to avoid are not shown. The server's checks still apply on save.
+- **Track wording:** `TRACK_WORDS` also sets the overlap labels (setup `Roles.tsx`, Settings `Profile.tsx`), the note preview's opener and question (`onboarding/job/Proof.tsx`) and `asksStage`: corporate shows company stage (`Roles.tsx`, `app/gate/JobGate.tsx`) only if one is already picked. The stored track from setup is used when there is no draft.
+- **Private-term warning:** `web4/src/pages/review/Panel.tsx::DraftPanel` checks the email's subject and text with `lib/track.ts::saidIn` (whole words, any case) and shows a warning. It never blocks approval, and there is no server check. `pages/linkedin/Draft.tsx::PersonDraft` warns the same way on a message not yet sent (the text as typed while editing).
+- **Proof page headings by track:** `lib/words.ts::PROOF_WORDS`, used by `pages/proof/Preview.tsx::PagePreview` and `pages/proof/Parts.tsx::WorkEditor`, matching `outbound/api/proof_html.py::_WORDS`. The public page takes the track from the stored sender profile at each view (`outbound/services/public_pages.py::PublicProofPages.read`); nothing is stored in the page.
+- **Refused list in setup:** `onboarding/job/Resume.tsx::Resume` stays on step 1 and shows the reason when a **Don't contact** list is refused.
+- **LinkedIn ready:** `web4/src/pages/linkedin/Reader.tsx::EmailReason` offers **Find address again** to a corporate seeker whose address is unproven.
+
 ### Record Journey and follow-up additions
 
 - **Journey section on the record page (`web4/src/pages/records/Journey.tsx::JourneyCard`):** rendered inside `web4/src/pages/Record.tsx::RecordPage` at `#journey` (replacing web3's standalone `/leads/$companyId/journey` tab; `web4/src/router.tsx::makeRouter` redirects `/leads/$companyId/journey` to `/leads/$companyId#journey`, and `JourneyBody` honours `#journey`, `#journey-stage-<key>`, and `?tab=journey` on load). It loads `GET /api/companies/{company_id}/journey` and `GET /api/companies/{company_id}/waterfall`, displays the headline, `What happens next`, four credit/stage tiles, collapsible per-stage folds (`StageFold`) with incidents, facts, and vendor/model calls, and the `How this account/company was added` origin card.

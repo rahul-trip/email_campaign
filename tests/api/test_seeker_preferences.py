@@ -179,3 +179,26 @@ def test_a_confirmed_seeker_can_start_a_search(
 
 def test_a_seller_starts_a_search_as_before(seller: Api) -> None:
     assert seller.post("/api/runs", json={"mode": "manual"}).status_code == 202
+
+
+def test_the_server_keeps_the_track_and_never_shows_it(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str
+) -> None:
+    def stored() -> dict[str, Any]:
+        with factory(seeker_ws) as uow:
+            workspace = uow.workspace()
+            assert workspace is not None
+            return dict(workspace.sender_profile)
+
+    saved = jo.patch(PATH, json={"roles_sought": ["Total Rewards Manager"]})
+    assert saved.status_code == 200 and "track" not in saved.json()
+    assert (stored()["track"], stored()["family"]) == ("corporate", "hr_total_rewards")
+    shown = jo.get("/api/settings/sender-profile").json()
+    assert not {"track", "family", "track_locked"} & set(shown)
+    # The client may not set it, and what staff set is kept.
+    assert jo.patch(PATH, json={"track": "engineering"}).status_code == 422
+    with factory(seeker_ws) as uow:
+        uow.own_workspace.set_sender_profile({**stored(), "track_locked": True})
+        uow.commit()
+    assert jo.patch(PATH, json={"roles_sought": ["Backend Engineer"]}).status_code == 200
+    assert stored()["track"] == "corporate"

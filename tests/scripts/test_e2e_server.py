@@ -53,6 +53,15 @@ SEEKER_PROMPTS = {
     "You suggest which employers a person should write to about a job, and whom": (
         "seeker_campaign_draft"
     ),
+    # The corporate track's own openings (outbound/prompts/seeker_corporate.py).
+    "You read a company's own web pages and report what a corporate professional needs": (
+        "seeker_site"
+    ),
+    "You do two things for a corporate professional about one company": "seeker_news_signals",
+    "You write the first note from a corporate professional to the person": "seeker_actor",
+    "You check a note from a corporate professional to the person": "seeker_critic",
+    "You revise a note from a corporate professional to the person": "seeker_revise",
+    "You write two LinkedIn texts from one corporate professional to each": "seeker_linkedin",
 }
 
 

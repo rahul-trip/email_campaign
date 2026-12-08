@@ -104,6 +104,8 @@ def seeker_profile_found(user: str) -> dict[str, Any]:
       ``Location``, ``Years``, ``Skills``, ``Roles``, ``Achievement``, ``Wants``, ``Notice``,
       ``Overlap``, and for the job search ``Size`` (startup, scaleup or large), ``Kind``,
       ``Avoid``) is that fact, quoted as the line; the draft's own field takes it too.
+    - For the corporate track: ``Employer: Name`` is the current employer, ``Former: Name`` an
+      earlier one, ``Private: term = words to use`` a name to keep private.
     - A website gives the headline "Backend engineer", so a résumé with another headline is a
       choice to make.
     - A drafted fact no line gives is said to come from the first text source (quoting its first
@@ -141,6 +143,15 @@ def seeker_profile_found(user: str) -> dict[str, Any]:
                 found[key] = [{"value": v, "source": n, "quote": quote} for v in values if v]
     reply["company_name"] = reply["signature_name"]
     reply["candidates"] = found
+    whole = "\n".join(text for _, _, text in texts)
+    reply["employers"] = [
+        {"name": name.strip(), "current": kind == "Employer"}
+        for kind, name in re.findall(r"^(Employer|Former): (.+)$", whole, re.MULTILINE)
+    ]
+    reply["private_terms"] = [
+        {"term": term.strip(), "safe_phrase": phrase.strip(), "quote": line}
+        for line, term, phrase in re.findall(r"^(Private: (.+?) = (.+))$", whole, re.MULTILINE)
+    ]
     return reply
 
 
@@ -281,7 +292,10 @@ class AllValid:
 
     def verify(self, email: str) -> VerificationResult:
         self.calls += 1
-        return VerificationResult(email=email, status=VerificationStatus.VALID, provider=self.name)
+        # A domain named "catchall-..." accepts every address, so none can be proven.
+        catch_all = email.partition("@")[2].startswith("catchall-")
+        status = VerificationStatus.CATCH_ALL if catch_all else VerificationStatus.VALID
+        return VerificationResult(email=email, status=status, provider=self.name)
 
 
 class World:

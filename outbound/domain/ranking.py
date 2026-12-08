@@ -3,6 +3,10 @@
 Simple on purpose: abbreviations are spelled out, a wanted title matches when all its words
 appear in the person's title, and ties fall back to seniority. An operator-given person always
 comes first, because the operator chose them.
+
+A job seeker on the corporate track writes to HR, operations and talent leaders, so for them
+"people", "talent" and "partner" are not marks against a title, and the titles that never hire
+(``role_families.NEVER_TARGET``) are.
 """
 
 from __future__ import annotations
@@ -12,7 +16,8 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from outbound.domain.entities import Contact
-from outbound.domain.enums import ContactSource
+from outbound.domain.enums import ContactSource, Track
+from outbound.domain.role_families import NEVER_TARGET
 
 _ABBREVIATIONS = {
     "ceo": "chief executive officer",
@@ -51,9 +56,30 @@ _FILLER = frozenset({"of", "the", "and", "for", "&", "at", "in"})
 OTHER = "other"
 
 
-def normalise_title(title: str) -> str:
-    words = re.findall(r"[^\W_]+|&", title.lower())  # unicode letters: "Gründer" stays one word
-    return " ".join(_ABBREVIATIONS.get(word, word) for word in words)
+# The corporate track's: CPO is the people officer there, and HR is spelled one way.
+_CORPORATE_ABBREVIATIONS = {
+    **_ABBREVIATIONS,
+    "chro": "chief human resources officer",
+    "cpo": "chief people officer",
+    "hr": "human resources",
+    "hrbp": "human resources business partner",
+    "ta": "talent acquisition",
+    "gbs": "global business services",
+}
+_CORPORATE_PHRASES = (
+    (re.compile(r"\bl ?& ?d\b"), "learning and development"),
+    (re.compile(r"\bc ?& ?b\b"), "compensation and benefits"),
+)
+
+
+def normalise_title(title: str, track: Track = Track.ENGINEERING) -> str:
+    text, abbreviations = title.lower(), _ABBREVIATIONS
+    if track is Track.CORPORATE:
+        abbreviations = _CORPORATE_ABBREVIATIONS
+        for pattern, spelled in _CORPORATE_PHRASES:
+            text = pattern.sub(spelled, text)
+    words = re.findall(r"[^\W_]+|&", text)  # unicode letters: "Gründer" stays one word
+    return " ".join(abbreviations.get(word, word) for word in words)
 
 
 # Nouns that make a phrase a job and not a kind of company ("BESS integrators", "VPP platforms").
@@ -65,11 +91,11 @@ _ROLE_NOUNS = frozenset(
 )
 
 
-def is_role(title: str) -> bool:
+def is_role(title: str, track: Track = Track.ENGINEERING) -> bool:
     """Whether a wanted "job title" names a job. A search for people titled "BESS
     integrators" finds nobody, so such an entry is flagged when a campaign is saved and left
     out of the people search."""
-    words = normalise_title(title).split()
+    words = normalise_title(title, track).split()
     return any(w in _ROLE_NOUNS or w.removesuffix("s") in _ROLE_NOUNS for w in words)
 
 
@@ -86,8 +112,8 @@ def is_hiring_role(title: str) -> bool:
     return bool(_HIRING.search(title.lower()))
 
 
-def _words(title: str) -> set[str]:
-    return set(normalise_title(title).split()) - _FILLER
+def _words(title: str, track: Track = Track.ENGINEERING) -> set[str]:
+    return set(normalise_title(title, track).split()) - _FILLER
 
 
 # A job seeker writes to whoever hires engineers. A title with one of these words works on the
@@ -109,22 +135,47 @@ def is_commercial(title: str | None) -> bool:
     return bool(_COMMERCIAL.search(normalise_title(title or "")))
 
 
-def _off_side(title: str, target: str) -> bool:
+# The corporate track: only selling is the customer side.
+_CORPORATE_COMMERCIAL = re.compile(r"\b(?:sales|presales|pre sales|marketing|customer success)\b")
+_NEVER = re.compile(rf"\b(?:{'|'.join(NEVER_TARGET)})\b")
+_PEOPLE_WORK = re.compile(r"\b(?:human resources|people|talent|rewards|compensation|learning)\b")
+# Titles with "partner" or "owner" that are not a firm's partner or owner.
+_NOT_AN_OWNER = re.compile(
+    r"\b(?:business|human resources|people|talent) partner\b|\bprocess owner\b"
+)
+
+
+def never_target(title: str | None) -> bool:
+    """For a corporate job seeker: a title that never hires for HR, operations or learning
+    (sales, software, legal, the chiefs of other functions). A founder, and anyone whose title
+    names people work, is not one."""
+    text = normalise_title(title or "", Track.CORPORATE)
+    return bool(_NEVER.search(text) and not _PEOPLE_WORK.search(text) and not _FOUNDER.search(text))
+
+
+def _off_side(title: str, target: str, corporate: bool = False) -> bool:
     """For a job seeker: the person's title is commercial, or a recruiter's, and the wanted title
     is not. Such a person matches only a title the seeker asked for in those words."""
+    if corporate:  # HR and talent people are who hire there
+        return never_target(title) and not never_target(target)
     return (is_commercial(title) and not is_commercial(target)) or (
         is_hiring_role(title) and not is_hiring_role(target)
     )
 
 
-def _outranked(title: str | None) -> bool:
-    """For a job seeker: a title that does not hire engineers, below founders and CTOs."""
+def _outranked(title: str | None, corporate: bool = False) -> bool:
+    """For a job seeker: a title that does not hire for their work, below founders and CTOs."""
+    if corporate:
+        text = normalise_title(title or "", Track.CORPORATE)
+        return never_target(title) or bool(_CORPORATE_COMMERCIAL.search(text))
     text = normalise_title(title or "")
     return (is_commercial(title) or is_hiring_role(text)) and not _FOUNDER.search(text)
 
 
-def seniority_of(title: str | None) -> str:
-    text = normalise_title(title or "")
+def seniority_of(title: str | None, track: Track = Track.ENGINEERING) -> str:
+    text = normalise_title(title or "", track)
+    if track is Track.CORPORATE:
+        text = _NOT_AN_OWNER.sub("manager", text)
     for label, pattern in _LEVELS:
         if pattern.search(text):
             return label
@@ -150,17 +201,25 @@ def _back_office(title: str | None) -> frozenset[str]:
     return frozenset(_BACK_OFFICE.findall(normalise_title(title or "")))
 
 
-def wanted_index(title: str | None, wanted: Sequence[str], *, seeker: bool = False) -> int:
+def wanted_index(
+    title: str | None,
+    wanted: Sequence[str],
+    *,
+    seeker: bool = False,
+    track: Track = Track.ENGINEERING,
+) -> int:
     """Position of the first wanted title the person's title satisfies; ``len(wanted)`` if none.
     For a job seeker, a commercial or recruiting title satisfies only a wanted title of that
     kind (``_off_side``); for anyone else, a back-office function the wanted title does not
     name ("IT" in "Head of IT Operations" for "Head of Operations") does not satisfy it."""
-    text = _words(title or "")
+    corporate = seeker and track is Track.CORPORATE
+    reading = Track.CORPORATE if corporate else Track.ENGINEERING
+    text = _words(title or "", reading)
     for index, target in enumerate(wanted):
-        words = _words(target)
+        words = _words(target, reading)
         if not words or not words <= text:
             continue
-        if seeker and _off_side(title or "", target):
+        if seeker and _off_side(title or "", target, corporate):
             continue
         if not seeker and not _back_office(title) <= _back_office(target):
             continue
@@ -172,17 +231,23 @@ DECISION_LEVELS = frozenset({"c_level", "vp", "director"})
 
 
 def is_decision_maker(
-    title: str | None, wanted: Sequence[str] = (), *, seeker: bool = False
+    title: str | None,
+    wanted: Sequence[str] = (),
+    *,
+    seeker: bool = False,
+    track: Track = Track.ENGINEERING,
 ) -> bool:
     """Whether a person can decide to buy: they hold one of the campaign's wanted titles, or are
     a founder, owner, C-level, vice president, director or head of. An engineer or a manager
     is not, and nobody without a title can be known to be."""
     if not (title or "").strip():
         return False
-    if wanted_index(title, wanted, seeker=seeker) < len(wanted):
+    if wanted_index(title, wanted, seeker=seeker, track=track) < len(wanted):
         return True
     # A job seeker's commercial or recruiting title decides nothing about engineers.
-    return seniority_of(title) in DECISION_LEVELS and not (seeker and _outranked(title))
+    corporate = seeker and track is Track.CORPORATE
+    level = seniority_of(title, track if corporate else Track.ENGINEERING)
+    return level in DECISION_LEVELS and not (seeker and _outranked(title, corporate))
 
 
 def can_be_written_to(
@@ -192,6 +257,7 @@ def can_be_written_to(
     *,
     first_counts: bool = False,
     seeker: bool = False,
+    track: Track = Track.ENGINEERING,
 ) -> bool:
     """Whether an email may be written to this person: a decision-maker, or someone the operator
     chose (added, gave an address or a consent for). With ``first_counts`` the person ranked
@@ -201,7 +267,7 @@ def can_be_written_to(
         contact.source is ContactSource.OPERATOR
         or contact.id in chosen_ids
         or (first_counts and contact.rank == 1)
-        or is_decision_maker(contact.title, wanted, seeker=seeker)
+        or is_decision_maker(contact.title, wanted, seeker=seeker, track=track)
     )
 
 
@@ -215,13 +281,14 @@ class RankedContact:
 _HIRER_LEVELS = frozenset({"c_level", "vp", "director", "manager"})
 
 
-def _hirer_tier(title: str | None) -> int:
+def _hirer_tier(title: str | None, corporate: bool = False) -> int:
     """For a job seeker: 0 for who can answer about a role (managers, heads, directors, vice
     presidents, CTOs and founders, recruiters and talent staff), 1 for everyone else, such as an
     individual contributor, a title on the customer side or no title."""
     if is_hiring_role(normalise_title(title or "")):
         return 0
-    if seniority_of(title) in _HIRER_LEVELS and not _outranked(title):
+    level = seniority_of(title, Track.CORPORATE if corporate else Track.ENGINEERING)
+    if level in _HIRER_LEVELS and not _outranked(title, corporate):
         return 0
     return 1
 
@@ -232,6 +299,7 @@ def rank_contacts(
     chosen_ids: Collection[str] = (),
     *,
     seeker: bool = False,
+    track: Track = Track.ENGINEERING,
 ) -> list[RankedContact]:
     """Best first. Ranks are consecutive from 1.
 
@@ -240,17 +308,19 @@ def rank_contacts(
     operator left them, so the email goes to the person whose consent or address it relies on.
     """
 
+    corporate = seeker and track is Track.CORPORATE
+    reading = Track.CORPORATE if corporate else Track.ENGINEERING
     asked = frozenset().union(*(_back_office(t) for t in wanted_titles))
 
     def key(contact: Contact) -> tuple[int, ...]:
         chosen = contact.source is ContactSource.OPERATOR or contact.id in chosen_ids
         if chosen:
             return (0, 0, 0, contact.rank, 0, 0)
-        level = _level_index(seniority_of(contact.title))
-        if seeker and _outranked(contact.title):
+        level = _level_index(seniority_of(contact.title, reading))
+        if seeker and _outranked(contact.title, corporate):
             level = _level_index(OTHER)  # founders and CTOs come first, whoever else was found
-        tier = _hirer_tier(contact.title) if seeker else 0
-        wanted = wanted_index(contact.title, wanted_titles, seeker=seeker)
+        tier = _hirer_tier(contact.title, corporate) if seeker else 0
+        wanted = wanted_index(contact.title, wanted_titles, seeker=seeker, track=track)
         # A seller's order: a wanted title first, then the buying functions before back-office
         # ones nobody asked for (IT, HR, finance, legal ...), then seniority.
         matched = 0 if wanted < len(wanted_titles) else 1
@@ -259,6 +329,6 @@ def rank_contacts(
 
     ordered = sorted(contacts, key=key)
     return [
-        RankedContact(contact, position, seniority_of(contact.title))
+        RankedContact(contact, position, seniority_of(contact.title, reading))
         for position, contact in enumerate(ordered, start=1)
     ]

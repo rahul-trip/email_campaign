@@ -68,8 +68,12 @@ from outbound.domain.enums import (
     ImportRowStatus,
     ImportSource,
     RunPhase,
+    Track,
     WorkspaceKind,
 )
+from outbound.domain.private_terms import scrubbed
+from outbound.domain.profile_lists import AVOID_COMPANIES, terms_of
+from outbound.domain.track import track_of
 from outbound.logging import get_logger
 from outbound.prompts.discovery import (
     EXTRACT_SYSTEM_PROMPT,
@@ -81,13 +85,8 @@ from outbound.prompts.discovery import (
     user_prompt,
     website_user_prompt,
 )
-from outbound.prompts.seeker import (
-    SEEKER_EXTRACT_SYSTEM_PROMPT,
-    SEEKER_PLAN_SYSTEM_PROMPT,
-    SEEKER_SCREEN_SYSTEM_PROMPT,
-    seeker_plan_user_prompt,
-    seeker_screen_user_prompt,
-)
+from outbound.prompts.tracks import seeker_for
+from outbound.providers.corporate_groups import group_for, normalise_name
 from outbound.providers.errors import BudgetExceeded, ProviderError
 from outbound.providers.llm_json import ask_object
 from outbound.providers.ports import (
@@ -159,6 +158,38 @@ class Screening:
 UNJUDGED = Screening(None, "the model could not judge it; it will be screened again", False, False)
 
 
+@dataclass(frozen=True)
+class Avoided:
+    """Companies a job seeker said never to contact (``avoid_companies``, ticked): left out
+    before anything is screened or paid for."""
+
+    domains: frozenset[str] = frozenset()
+    names: frozenset[str] = frozenset()
+
+    @classmethod
+    def from_profile(cls, profile: Mapping[str, Any]) -> Avoided:
+        stored = profile.get(AVOID_COMPANIES)
+        rows = [
+            r
+            for r in (stored if isinstance(stored, list) else [])
+            if isinstance(r, Mapping) and r.get("avoid") is True
+        ]
+        domains = (registrable_domain(str(r.get("domain") or "")) for r in rows)
+        names = (normalise_name(str(r.get("name") or "")) for r in rows)
+        return cls(frozenset(d for d in domains if d), frozenset(n for n in names if n))
+
+    def has(self, name: str, domain: str | None) -> bool:
+        if not (self.domains or self.names):
+            return False
+        site = registrable_domain(domain or "")
+        if site and site in self.domains:
+            return True
+        if normalise_name(name) in self.names:
+            return True
+        # another company of a group they named ("Walmart Global Tech" with no website)
+        return not site and any(p.domain in self.domains for p in group_for(name))
+
+
 @dataclass
 class Found:
     """One company, merged from every source that named it."""
@@ -223,6 +254,7 @@ def plan_queries(
     used: Sequence[str],
     count: int,
     kind: WorkspaceKind = WorkspaceKind.SELLER,
+    track: Track = Track.ENGINEERING,
 ) -> list[PlannedQuery]:
     """Up to ``count`` new searches for pages that list companies like the ones wanted. The
     model writes them from the brief; the brief's own words fill any gap (no model, or an
@@ -231,10 +263,13 @@ def plan_queries(
     if llm is not None:
         try:
             seeker = kind is WorkspaceKind.JOB_SEEKER
+            seeker_prompts = seeker_for(track)
             reply = ask_object(
                 llm,
-                SEEKER_PLAN_SYSTEM_PROMPT if seeker else SYSTEM_PROMPT,
-                (seeker_plan_user_prompt if seeker else user_prompt)(brief, used, count),
+                seeker_prompts.SEEKER_PLAN_SYSTEM_PROMPT if seeker else SYSTEM_PROMPT,
+                (seeker_prompts.seeker_plan_user_prompt if seeker else user_prompt)(
+                    brief, used, count
+                ),
                 temperature=0.9,  # new angles, not the same ones again
             )
             raw = reply.get("queries", [])
@@ -252,7 +287,7 @@ def plan_queries(
     angles = {p.q: p.angle for p in planned}
     covered = cover_regions(brief, [p.q for p in planned], used=used, limit=count)
     if kind is WorkspaceKind.JOB_SEEKER:  # and the lists India and Europe publish for engineers
-        covered = with_required_regional(brief, covered, used=used, limit=count)
+        covered = with_required_regional(brief, covered, used=used, limit=count, track=track)
     return [
         PlannedQuery(q, angles.get(q, "a list for one of the brief's regions")) for q in covered
     ]
@@ -276,6 +311,7 @@ def source_query(
     examples: Sequence[str] = (),
     known: Iterable[str] = (),
     hiring_only: bool = False,
+    track: Track = Track.ENGINEERING,
 ) -> SourceQuery:
     """What a directory is asked, from the brief; ``examples`` are the websites of leads that
     qualified, which lookalike sources find more like, after the brief's own examples, and
@@ -293,6 +329,7 @@ def source_query(
         hiring_only=hiring_only,
         sizes=tuple(size_classes(brief)) if hiring_only else (),
         remote=brief.remote and hiring_only,
+        track=track,
     )
 
 
@@ -313,7 +350,9 @@ class ArticleSource:
         *,
         skip: set[str],
         kind: WorkspaceKind = WorkspaceKind.SELLER,
+        track: Track = Track.ENGINEERING,
     ) -> None:
+        self._track = track
         self._search = search
         self._llm = llm
         self._skip = skip
@@ -350,7 +389,7 @@ class ArticleSource:
             reply = ask_object(
                 self._llm,
                 (
-                    SEEKER_EXTRACT_SYSTEM_PROMPT
+                    seeker_for(self._track).SEEKER_EXTRACT_SYSTEM_PROMPT
                     if self._kind is WorkspaceKind.JOB_SEEKER
                     else EXTRACT_SYSTEM_PROMPT
                 ),
@@ -446,6 +485,7 @@ def screen_batches(
     brief: Brief,
     found: Sequence[Found],
     kind: WorkspaceKind = WorkspaceKind.SELLER,
+    track: Track = Track.ENGINEERING,
 ) -> Generator[dict[str, Screening], None, None]:
     """Each company's fit with the brief, by key, one batch of ``SCREEN_BATCH`` at a time: a
     batch is judged only when the caller asks for it, so a run can stop between batches. With
@@ -457,7 +497,7 @@ def screen_batches(
     if llm is None:
         judgements: Iterator[dict[int, Screening]] = iter([{} for _ in batches])
     else:
-        judgements = _judged_ahead(llm, brief, batches, kind)
+        judgements = _judged_ahead(llm, brief, batches, kind, track)
     for batch, judged in zip(batches, judgements, strict=False):
         out: dict[str, Screening] = {}
         for n, item in enumerate(batch, start=1):
@@ -473,6 +513,7 @@ def _judged_ahead(
     brief: Brief,
     batches: Sequence[Sequence[Found]],
     kind: WorkspaceKind,
+    track: Track = Track.ENGINEERING,
 ) -> Iterator[dict[int, Screening]]:
     """Each batch's verdicts in order, with up to ``SCREEN_TOGETHER`` batches asked side by side
     (each in a copy of the caller's context, so the ledger attributes it to the run). A caller
@@ -483,7 +524,7 @@ def _judged_ahead(
         try:
             while True:
                 while len(pending) < SCREEN_TOGETHER and (batch := next(queue, None)) is not None:
-                    call = partial(_judge, llm, brief, batch, kind)
+                    call = partial(_judge, llm, brief, batch, kind, track)
                     pending.append(pool.submit(contextvars.copy_context().run, call))
                 if not pending:
                     return
@@ -498,24 +539,32 @@ def screen(
     brief: Brief,
     found: Sequence[Found],
     kind: WorkspaceKind = WorkspaceKind.SELLER,
+    track: Track = Track.ENGINEERING,
 ) -> dict[str, Screening]:
     """Every batch of ``screen_batches`` at once."""
     out: dict[str, Screening] = {}
-    for batch in screen_batches(llm, brief, found, kind):
+    for batch in screen_batches(llm, brief, found, kind, track):
         out.update(batch)
     return out
 
 
 def _judge(
-    llm: LlmClient, brief: Brief, batch: Sequence[Found], kind: WorkspaceKind = WorkspaceKind.SELLER
+    llm: LlmClient,
+    brief: Brief,
+    batch: Sequence[Found],
+    kind: WorkspaceKind = WorkspaceKind.SELLER,
+    track: Track = Track.ENGINEERING,
 ) -> dict[int, Screening]:
     listed = [(f.name, f.domain or "", f.description, " / ".join(f.evidence)) for f in batch]
     seeker = kind is WorkspaceKind.JOB_SEEKER
+    seeker_prompts = seeker_for(track)
     try:
         reply = ask_object(
             llm,
-            SEEKER_SCREEN_SYSTEM_PROMPT if seeker else SCREEN_SYSTEM_PROMPT,
-            (seeker_screen_user_prompt if seeker else screen_user_prompt)(brief, listed),
+            seeker_prompts.SEEKER_SCREEN_SYSTEM_PROMPT if seeker else SCREEN_SYSTEM_PROMPT,
+            (seeker_prompts.seeker_screen_user_prompt if seeker else screen_user_prompt)(
+                brief, listed
+            ),
             temperature=0.1,
         )
         companies = reply.get("companies", [])
@@ -595,6 +644,7 @@ class Discoverer:
     beat: Callable[[RunPhase], None] | None = None
     should_stop: Callable[[], bool] | None = None
     has_credits: Callable[[], bool] | None = None
+    avoided: Avoided = Avoided()  # set by ``run`` from the person's profile
 
     def run(
         self,
@@ -607,10 +657,14 @@ class Discoverer:
         places: Sequence[str] = (),
     ) -> Discovery:
         seeker = kind is WorkspaceKind.JOB_SEEKER
+        track = track_of(profile) if seeker else Track.ENGINEERING
         # Places a person chose for this run replace the brief's for this run only.
         brief = for_places(self._brief(campaign, profile, kind), places)
         if seeker:  # a city in India is searched as India too
             brief = replace(brief, regions=with_india(brief.regions))
+        private = terms_of(profile)
+        if private:  # a brief a person wrote is searched for too
+            brief = Brief.from_json(scrubbed(brief.to_json(), private))
         with self.uow(self.workspace_id) as uow:
             known_domains = uow.companies.known_domains()
             known_keys = uow.candidates.known_keys(campaign.id)
@@ -620,8 +674,9 @@ class Discoverer:
             earlier = uow.events.latest(
                 EntityType.WORKSPACE, self.workspace_id, "discovery_query", HISTORY * 4
             )
+        self.avoided = Avoided.from_profile(profile)
         # Websites seen before, as leads or as candidates (a key with a dot is a website).
-        known_sites = known_domains | {k for k in known_keys if "." in k}
+        known_sites = known_domains | {k for k in known_keys if "." in k} | self.avoided.domains
         mine = [e.data for e in reversed(earlier) if e.data.get("campaign") == campaign.name]
         # Article searches already run, oldest first, and every page they read.
         used = [str(d.get("query", "")) for d in mine if d.get("source", ARTICLES) == ARTICLES]
@@ -636,13 +691,17 @@ class Discoverer:
             return Discovery(added=tally.added, from_earlier=tally.taken)
 
         def settle(group: Sequence[Found]) -> None:
-            self._settle(campaign, run_id, brief, group, count, tally, known_domains, kind)
+            self._settle(campaign, run_id, brief, group, count, tally, known_domains, kind, track)
 
         def take(mentions: Iterable[CompanyMention]) -> None:
             """Settle what a source has just returned, now: merged, less what is known or this
             run has settled already (by website or by name)."""
             group = [
-                f for f in merge(mentions) if f.key not in known_keys and f.key not in tally.settled
+                f
+                for f in merge(mentions)
+                if f.key not in known_keys
+                and f.key not in tally.settled
+                and not self.avoided.has(f.name, f.domain)
             ]
             tally.found += len(group)
             settle(group)
@@ -653,7 +712,7 @@ class Discoverer:
 
         # Then the companies an earlier run found but the model could not judge: screening
         # them costs a few model calls, where searching for new ones costs searches as well.
-        carried = self._carried(campaign)
+        carried = [f for f in self._carried(campaign) if not self.avoided.has(f.name, f.domain)]
         if carried:
             settle(carried)
 
@@ -661,7 +720,7 @@ class Discoverer:
         # Sources whose leads qualified most often go first and are asked for more. Each one's
         # companies are screened and saved before the next is asked, and the run stops asking
         # once it has enough: the first good fits, not the best of everything (ADR 0031).
-        for name in plan_sources(brief, available=available, yields=yields, kind=kind):
+        for name in plan_sources(brief, available=available, yields=yields, kind=kind, track=track):
             if done():
                 break
             weight = share(name, yields)
@@ -669,11 +728,13 @@ class Discoverer:
                 searches = max(1, round(MAX_SEARCHES * weight))
                 tally.calls += self._articles(
                     self.llm, brief, campaign, used, read, known_keys, count, run_id, searches,
-                    take, done, kind,
+                    take, done, kind, track,
                 )  # fmt: skip
                 continue
             source = next(s for s in self.sources if s.name == name)
-            query = source_query(brief, examples=examples, known=known_sites, hiring_only=seeker)
+            query = source_query(
+                brief, examples=examples, known=known_sites, hiring_only=seeker, track=track
+            )
             try:
                 got = source.find(query, limit=max(1, int(PER_SOURCE * weight)))
             except ProviderError as error:
@@ -765,6 +826,7 @@ class Discoverer:
         tally: _Tally,
         known_domains: set[str],
         kind: WorkspaceKind = WorkspaceKind.SELLER,
+        track: Track = Track.ENGINEERING,
     ) -> None:
         """Screen companies a batch at a time; in each batch add the best fits as leads up to
         ``count`` and keep every company with its verdict at once, so a person sees them arrive.
@@ -784,7 +846,7 @@ class Discoverer:
             )
             self._settled(tally, item)
         tally.already += len(already)
-        batches = screen_batches(self.llm, brief, fresh, kind)
+        batches = screen_batches(self.llm, brief, fresh, kind, track)
         try:
             self._screen_all(campaign, run_id, fresh, batches, count, tally, known_domains)
         finally:
@@ -866,13 +928,16 @@ class Discoverer:
         take: Callable[[Iterable[CompanyMention]], None],
         done: Callable[[], bool],
         kind: WorkspaceKind = WorkspaceKind.SELLER,
+        track: Track = Track.ENGINEERING,
     ) -> int:
         """Up to ``searches`` article searches; each one's companies go to ``take`` (screened
         and saved) before the next search. Returns how many searches were made."""
-        source = ArticleSource(self.search, llm, skip=read, kind=kind)
+        source = ArticleSource(self.search, llm, skip=read, kind=kind, track=track)
         made = 0
         named: set[str] = set()
-        for planned in plan_queries(llm=llm, brief=brief, used=used, count=searches, kind=kind):
+        for planned in plan_queries(
+            llm=llm, brief=brief, used=used, count=searches, kind=kind, track=track
+        ):
             if made and done():
                 break
             if len(named - known_keys) >= count * ENOUGH:
@@ -929,6 +994,8 @@ class Discoverer:
             item.domain = self._website(item)
         if not item.domain:
             return CandidateVerdict.UNRESOLVED, "fits, but its website could not be confirmed", None
+        if self.avoided.has(item.name, item.domain):  # a website only now found, or a fit kept
+            return CandidateVerdict.REJECTED, "on your do-not-contact list", None
         if item.domain in known_domains:
             return (
                 CandidateVerdict.ALREADY_LEAD,

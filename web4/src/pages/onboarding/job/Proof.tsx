@@ -8,6 +8,7 @@ import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiProblem } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
+import { useTrack } from "../../../lib/track";
 import { Button } from "../../../ui/core";
 import { Segmented } from "../../../ui/form";
 import { Notice } from "../../../ui/Notice";
@@ -15,15 +16,14 @@ import { activeOf, useCampaigns, useProfile, useSaveProfile } from "../api";
 import { SaveError, StepFooter, StepTitle } from "../Frame";
 import { NotePreview, ProofPicker, TrueCheck } from "../Parts";
 import { useDraft } from "../store";
-import { emptyWant, writeBrief, type Seeker, type Want } from "./form";
+import { emptyWant, listsOf, writeBrief, type Seeker, type Want } from "./form";
 
 const TONES = [
-  { value: "peer", label: "Peer-to-peer", greeting: "Hi", help: "Short, plain, like one engineer writing to another. No flattery." },
+  { value: "peer", label: "Peer-to-peer", greeting: "Hi", help: "" },
   { value: "warm", label: "Warm", greeting: "Hello", help: "Friendly and personal, still brief." },
   { value: "direct", label: "Direct", greeting: "Hi", help: "Gets to the point in the first line." },
 ] as const;
 type Tone = (typeof TONES)[number]["value"];
-const ASK = "Worth a 15-minute chat next week to see if my background fits what you're building?";
 
 export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail: (node: React.ReactNode) => void; seeker: Seeker; set: (p: Partial<Seeker>) => void }) {
   const { workspace } = useCurrent();
@@ -41,6 +41,7 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
   const [fail, setFail] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
   const box = useRef<HTMLFormElement>(null);
+  const { words } = useTrack();
   const tone = TONES.find((t) => t.value === d.tone)!;
 
   // The person's own casing is kept: titles carry acronyms (GenAI, SRE) that lower-casing would break.
@@ -51,16 +52,16 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
     rail(
       <NotePreview
         title="How a note will sound"
-        subject={`${seeker.roles[0] ?? "Engineering"} role`}
+        subject={`${seeker.roles[0] ?? words.subjectRole} role`}
         greeting={tone.greeting}
         name="Maya"
-        opener={`I'm ${title ? `${/^[aeiou]/i.test(title) ? "an" : "a"} ${title}` : "an engineer"}${seeker.skills.length ? ` working with ${seeker.skills.slice(0, 3).join(", ")}` : ""}, and I like what your team is building.`}
+        opener={`I'm ${title ? `${/^[aeiou]/i.test(title) ? "an" : "a"} ${title}` : words.someone}${seeker.skills.length ? ` working with ${seeker.skills.slice(0, 3).join(", ")}` : ""}, ${words.previewLike}`}
         proof={d.length === 80 ? d.picked.slice(0, 2) : d.picked}
-        ask={ASK}
+        ask={words.previewAsk}
         signoff={`Best, ${first}`}
       />,
     );
-  }, [d, seeker, tone, rail]);
+  }, [d, seeker, tone, words, rail]);
 
   const next = (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,6 +88,7 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
         location: seeker.location.trim(),
         notice_period: seeker.notice.trim(),
         overlap_hours: seeker.overlap.trim(),
+        ...listsOf(seeker),
         greeting: tone.greeting,
         outreach_goal: "a short chat about whether my background fits",
       },
@@ -115,7 +117,7 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
         <div>
           <div className="mb-2 text-heading font-semibold text-ink">Tone</div>
           <Segmented label="Tone" value={d.tone} onChange={(v) => setD({ tone: v })} options={TONES} />
-          <p className="mt-2 text-small text-muted">{tone.help} It sets the greeting ({tone.greeting}).</p>
+          <p className="mt-2 text-small text-muted">{tone.value === "peer" ? words.peerHelp : tone.help} It sets the greeting ({tone.greeting}).</p>
         </div>
         <div>
           <div className="mb-2 text-heading font-semibold text-ink">Length</div>

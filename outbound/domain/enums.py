@@ -400,6 +400,14 @@ class EngineStop(StrEnum):
     PLATFORM = "platform"  # the platform's staff; only they may start it again
 
 
+class Track(StrEnum):
+    """A job seeker's line of work, which decides role families, matching and who is written
+    to. Kept in the profile JSON (``domain.track``), not a column."""
+
+    ENGINEERING = "engineering"
+    CORPORATE = "corporate"
+
+
 class WorkspaceKind(StrEnum):
     """What a workspace is for, fixed when it is made (phase 6j)."""
 

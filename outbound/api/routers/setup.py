@@ -46,6 +46,7 @@ def setup(svc: Annotated[Services, Depends(services)]) -> SetupOut:
         next=SetupItemOut.model_validate(report.next, from_attributes=True)
         if report.next
         else None,
+        track=report.track,
     )
 
 

@@ -33,6 +33,7 @@ from outbound.domain.enums import (
     RunPhase,
     SuppressionKind,
     SuppressionReason,
+    Track,
     WorkspaceKind,
 )
 from outbound.domain.outcomes import Bucket, bucket_of, tries_allowed
@@ -327,6 +328,8 @@ class CompanyOut(Out):
     # A LinkedIn message is written (or sent) for someone here, so a stopped lead still has a way
     # in. Filled by the routes that list leads and open one; false elsewhere.
     has_linkedin: bool = False
+    # A corporate job seeker's lead (LinkedIn first); only decides ``bucket``, never sent.
+    linkedin_first: bool = Field(default=False, exclude=True)
     # A job seeker's open roles that match what they look for (0: read, none match). Left out
     # when the roles were never read, so a seller's answers are what they were.
     matching_roles: int | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -362,6 +365,7 @@ class CompanyOut(Out):
             fit_score=self.fit_score,
             waiting_for_credit=self.credit_wait_step is not None,
             has_linkedin=self.has_linkedin,
+            linkedin_first=self.linkedin_first,
         )
 
 
@@ -999,6 +1003,24 @@ class WorkspaceSettingsIn(In):
     auto_discovery_review_limit: int | None = Field(default=None, ge=1, le=500)
 
 
+class PrivateTermIn(In):
+    """A word from an employer that must not be written, and what to write instead. The limits
+    are checked on save, with a message that names the row."""
+
+    term: str = Field(max_length=500)
+    safe_phrase: str = Field(max_length=500)
+    quote: str = Field(default="", max_length=2000)  # the résumé line it came from
+
+
+class AvoidCompanyIn(In):
+    """An employer; ticked (``avoid``), its domain is on the do-not-contact list."""
+
+    name: str = Field(max_length=500)
+    domain: str = Field(default="", max_length=500)
+    relation: Literal["current", "former"]
+    avoid: bool
+
+
 class SenderProfileIn(In):
     """The sender profile. ``reviewed_at`` is accepted and ignored: only the server sets it."""
 
@@ -1030,6 +1052,8 @@ class SenderProfileIn(In):
     overlap_hours: str | None = Field(default=None, max_length=200)
     location: str | None = Field(default=None, max_length=200)  # where they live now
     roles_sought: list[str] | None = Field(default=None, max_length=10)
+    private_terms: list[PrivateTermIn] | None = Field(default=None, max_length=200)
+    avoid_companies: list[AvoidCompanyIn] | None = Field(default=None, max_length=200)
     reviewed_at: str | None = None
 
 
@@ -1529,6 +1553,8 @@ class SetupOut(Out):
     items: list[SetupItemOut]
     done: bool  # nothing is missing: the engine can draft
     next: SetupItemOut | None
+    # A job seeker's track, for the lists and words the web app shows. Left out for a seller.
+    track: Track | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ProfileDraftIn(In):
@@ -1675,6 +1701,7 @@ class SuggestionsOut(Out):
     sections: list[SuggestionSectionOut]
     drafted_at: datetime
     sources_signature: str
+    track: Track  # which role options, people and research questions to offer
 
 
 class RegionsForOut(Out):

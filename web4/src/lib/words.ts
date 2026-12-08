@@ -58,3 +58,104 @@ export const useKind = (): Kind => useContext(CurrentContext)?.workspace.kind ??
 export const useSay = () => sayFor(useKind());
 /** A date and time in this workspace's style: a job seeker's has no seconds. */
 export const useWhen = () => useSay()(when, moment);
+
+/** A job seeker's line of work, worked out by the server from their résumé. */
+export type Track = "engineering" | "corporate";
+
+const ENGINEERING = {
+  roles: ["Backend Engineer", "Full-stack Engineer", "Frontend Engineer", "Senior Software Engineer", "Staff Software Engineer", "Platform Engineer", "DevOps Engineer", "Site Reliability Engineer", "AI/ML Engineer", "Data Engineer", "Engineering Manager", "Tech Lead"],
+  gateRoles: ["Backend Engineer", "Full-stack Engineer", "Frontend Engineer", "Senior Software Engineer", "Staff Software Engineer", "Platform Engineer", "DevOps Engineer", "Site Reliability Engineer", "AI/ML Engineer", "LLM/GenAI Engineer", "Data Engineer", "Engineering Manager", "Tech Lead"],
+  writeTo: ["CTO", "VP Engineering", "Head of Engineering", "Founder"],
+  titleOptions: ["CTO", "VP Engineering", "Head of Engineering", "Director of Engineering", "Engineering Manager", "Head of AI", "Tech Lead", "Founder", "Co-founder", "Technical Recruiter", "Talent Acquisition", "Head of Talent"],
+  questions: ["Are they hiring engineers now? For which roles?", "What is their technical stack?"],
+  findRoles: ["Founder", "CEO", "CTO", "Head of Engineering", "Engineering Manager", "Recruiter", "Head of Talent"],
+  recordRoles: ["Founder", "Co-founder", "CEO", "CTO", "Head of Engineering", "Engineering Manager", "Recruiter", "Head of Talent"],
+  places: ["Remote", "India", "United States", "Europe", "Germany", "Netherlands", "Ireland", "United Kingdom", "France", "Spain", "Portugal", "Sweden", "Poland", "Switzerland"],
+  mustExample: "e.g. Async-first engineering culture",
+  skills: "Stack",
+  yourSkills: "Your stack",
+  overlapRow: "Timezone",
+  overlapAsk: "Timezone overlap",
+  overlapOffer: "Timezone overlap you offer",
+  asksStage: true,
+  previewLike: "and I like what your team is building.",
+  previewAsk: "Worth a 15-minute chat next week to see if my background fits what you're building?",
+  overlapExample: "e.g. UTC+0 / Europe/Lisbon",
+  peerHelp: "Short, plain, like one engineer writing to another. No flattery.",
+  peerAsk: "More peer to peer: one engineer talking to another.",
+  someone: "an engineer",
+  subjectRole: "Engineering",
+  profileTask: { source: "github", title: "Add your GitHub", action: "Add GitHub", body: "Notes can point to your public work." },
+};
+
+const CORPORATE_PEOPLE = ["Head of HR India", "Chief Human Resources Officer", "Head of Total Rewards", "Head of HR Operations", "Head of Learning and Development", "Talent Acquisition Manager", "Head of Talent Acquisition"];
+const CORPORATE_ROLES = ["Total Rewards Manager", "Compensation and Benefits Manager", "HR Operations Manager", "HRIS Manager", "HR Business Partner", "Process Excellence Manager", "Operational Excellence Lead", "Learning and Development Manager", "Training Manager", "Talent Development Manager"];
+
+export const TRACK_WORDS: Record<Track, typeof ENGINEERING> = {
+  engineering: ENGINEERING,
+  corporate: {
+    roles: CORPORATE_ROLES,
+    gateRoles: CORPORATE_ROLES,
+    writeTo: ["Head of HR India", "Chief Human Resources Officer", "Talent Acquisition Manager", "Head of Talent Acquisition"],
+    titleOptions: CORPORATE_PEOPLE,
+    questions: ["Are they hiring for roles like mine now? Which ones?", "Do they have a team where I want to work, or hire remotely?"],
+    findRoles: CORPORATE_PEOPLE,
+    recordRoles: CORPORATE_PEOPLE,
+    places: ["Remote", "India", "Delhi NCR", "Bengaluru", "Mumbai", "Hyderabad", "Pune", "Chennai", ...ENGINEERING.places.slice(2)],
+    mustExample: "e.g. A global capability centre in India",
+    skills: "Skills",
+    yourSkills: "Your skills",
+    overlapRow: "Working hours",
+    overlapAsk: "Working hours overlap",
+    overlapOffer: "Working hours overlap you offer",
+    asksStage: false,
+    previewLike: "and I would like to learn what your team needs.",
+    previewAsk: "Worth a 15-minute chat next week to see if my background fits your team?",
+    overlapExample: "e.g. 4 hours with UK time",
+    peerHelp: "Short, plain, like one professional writing to another. No flattery.",
+    peerAsk: "More peer to peer: one professional talking to another.",
+    someone: "a professional",
+    subjectRole: "Open",
+    profileTask: { source: "linkedin", title: "Add your LinkedIn", action: "Add LinkedIn", body: "Notes can draw on your experience." },
+  },
+};
+
+/** The two lists a corporate job seeker checks, so no note reaches or reveals the wrong thing. */
+export const PRIVACY_WORDS = {
+  avoid: "Don't contact",
+  avoidHint: "Ticked companies are never written to.",
+  relation: { current: "current employer", former: "former employer" },
+  terms: "Keep private",
+  termsHint: "Names from inside an employer. The words beside each are used instead.",
+  safeLabel: (term: string) => `Words to use instead of ${term}`,
+  remove: (term: string) => `Remove ${term} from Keep private`,
+  addName: "Company name",
+  addSite: "Company website",
+  siteFor: (name: string) => `Website of ${name}`,
+  addRelation: "Is it a current or former employer",
+  addCompany: "Add company",
+  addTermLabel: "Word or name",
+  addPhrase: "Write this instead",
+  addTerm: "Add word",
+  warnTitle: "This says something you asked to keep private",
+  warn: (terms: string) => `It says ${terms}. You can change it, or approve it as it is.`,
+  warnLinkedIn: (terms: string) => `It says ${terms}. You can change it, or send it as it is.`,
+};
+
+/** The proof page's headings by track, as the public page says them (outbound/api/proof_html.py). */
+export const PROOF_WORDS = {
+  engineering: {
+    theirs: (company: string) => `${company} is building`,
+    theirsLong: "You are building",
+    mine: "I have built",
+    how: "How it was built",
+    shared: "Named in their stack and in my own work.",
+  },
+  corporate: {
+    theirs: (company: string) => `At ${company}`,
+    theirsLong: "At your company",
+    mine: "What I have done",
+    how: "How I did it",
+    shared: "Named by them and in my own work.",
+  },
+};

@@ -363,6 +363,27 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Mitigation now:** properties are sanitised (`outbound/domain/activity.py::sanitize_properties`); the table's grants allow `DELETE`, and `ix_user_activity_occurred` supports a time-based prune.
 - **Next:** a worker job deleting rows older than a period the owner chooses (365 days proposed).
 
+### R-80 · P2 · Sources: corporate roles have no dedicated feed — open
+
+- **Risk:** large employers post on Workday and SmartRecruiters, which are not read. Checked 2026-12-08: some `*.myworkdayjobs.com` hosts answer 429 to `robots.txt`; `api.smartrecruiters.com/robots.txt` disallows all but LinkedInBot; workday.com site terms forbid robots and extraction (their reach over employers' career sites is unclear and needs a lawyer). Web search and permitted boards may find too few roles.
+- **Next:** the 6l gate measures it. TheirStack (itself a scraper) and Adzuna (needs a written commercial licence) are untested.
+
+### R-81 · P1 · Privacy: a job seeker's hidden search can leak to their employer — open
+
+- **Risk:** the domains in `providers/data/corporate_groups.json` are partly unverified and the list is short; a missed company of the employer's group could be written to. Private terms catch only listed words.
+- **Mitigation:** the person confirms the list; both lists are left out of the MCP profile tools and the profile file; terms are scrubbed from model inputs and outputs and a page saying one is not published; ticked companies are dropped before screening. Built, not deployed. An email a person edits by hand is only warned on, in the review screen (web only; approval is not blocked, no server check). A LinkedIn message edited by hand is warned on the same way, on the LinkedIn messages page (web only; saving, copying and Mark as sent are not blocked).
+- **Next:** verify each domain before release.
+
+### R-82 · P2 · Cost: resolving catch-all addresses is slow and paid — open
+
+- **Risk:** corporate domains are often catch-all; a resolver such as Scrubby costs per use and can take a day or more.
+- **Mitigation (built, not deployed):** LinkedIn first on the corporate track; the resolver is used only when the person asks for the address again.
+
+### R-83 · P2 · Privacy: India's DPDP Act is not provided for — open
+
+- **Risk:** its duties (due 13 May 2027) on provenance, erasure and notice for contacts in India are not met by design here.
+- **Next:** legal review (phase 6l, roadmap B10).
+
 ## Closed entries
 
 ### R-78 · P2 · Reports: AI credits showed 0 for all work since per-lead pricing — closed 2026-12-07

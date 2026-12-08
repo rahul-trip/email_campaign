@@ -1,0 +1,19 @@
+{
+  "groups": [
+    {"name": "Walmart", "aliases": ["Walmart Global Tech", "Walmart Global Tech India", "Walmart India", "Sam's Club", "Flipkart", "Flipkart Internet", "Flipkart India", "Myntra", "Myntra Designs", "PhonePe"], "domains": ["walmart.com", "samsclub.com", "flipkart.com", "myntra.com", "phonepe.com"]},
+    {"name": "Tata Group", "aliases": ["Tata", "Tata Sons", "Tata Consultancy Services", "TCS", "Tata Motors", "Tata Steel", "Titan Company", "Tata Consumer Products", "Tata Power", "Tata Communications", "Tata Elxsi", "Tata Digital", "BigBasket", "Croma", "Air India"], "domains": ["tata.com", "tcs.com", "tatamotors.com", "tatasteel.com", "titan.co.in", "tataconsumer.com", "tatapower.com", "tatacommunications.com", "tataelxsi.com", "tatadigital.com", "tataneu.com", "bigbasket.com", "croma.com", "airindia.com"]},
+    {"name": "Reliance Industries", "aliases": ["Reliance Retail", "Reliance Jio", "Reliance Jio Infocomm", "Jio", "Jio Platforms", "Ajio"], "domains": ["ril.com", "jio.com", "relianceretail.com", "ajio.com"]},
+    {"name": "Aditya Birla Group", "aliases": ["Aditya Birla", "UltraTech Cement", "Hindalco", "Hindalco Industries", "Grasim", "Grasim Industries", "Aditya Birla Capital", "Aditya Birla Fashion and Retail"], "domains": ["adityabirla.com", "ultratechcement.com", "hindalco.com", "grasim.com", "adityabirlacapital.com", "abfrl.com"]},
+    {"name": "Mahindra Group", "aliases": ["Mahindra", "Mahindra & Mahindra", "Tech Mahindra", "Mahindra Finance", "Club Mahindra"], "domains": ["mahindra.com", "techmahindra.com", "mahindrafinance.com", "clubmahindra.com"]},
+    {"name": "Adani Group", "aliases": ["Adani", "Adani Enterprises", "Ambuja Cements", "ACC", "NDTV"], "domains": ["adani.com", "ambujacement.com", "acclimited.com", "ndtv.com"]},
+    {"name": "Larsen & Toubro", "aliases": ["L&T", "LTIMindtree", "L&T Technology Services", "LTTS"], "domains": ["larsentoubro.com", "ltimindtree.com", "ltm.com", "ltts.com"]},
+    {"name": "Infosys", "aliases": ["Infosys BPM", "Infosys BPO", "EdgeVerve", "EdgeVerve Systems"], "domains": ["infosys.com", "infosysbpm.com", "edgeverve.com"]},
+    {"name": "Wipro", "aliases": ["Wipro Technologies"], "domains": ["wipro.com"]},
+    {"name": "HCL", "aliases": ["HCLTech", "HCL Technologies"], "domains": ["hcltech.com", "hcl.com"]},
+    {"name": "HDFC Group", "aliases": ["HDFC", "HDFC Bank", "HDFC Life", "HDFC Life Insurance", "HDFC ERGO", "HDFC Securities", "HDFC Asset Management", "HDB Financial Services"], "domains": ["hdfcbank.com", "hdfc.bank.in", "hdfclife.com", "hdfcergo.com", "hdfcsec.com", "hdfcfund.com", "hdbfs.com"]},
+    {"name": "ICICI Group", "aliases": ["ICICI", "ICICI Bank", "ICICI Prudential Life Insurance", "ICICI Lombard", "ICICI Securities"], "domains": ["icicibank.com", "icici.bank.in", "iciciprulife.com", "icicilife.com", "icicilombard.com", "icicisecurities.com", "icicidirect.com"]},
+    {"name": "Amazon", "aliases": ["Amazon India", "Amazon Development Centre", "Amazon Development Centre India", "Amazon Web Services", "AWS", "Audible", "Twitch"], "domains": ["amazon.com", "amazon.in", "audible.com", "twitch.tv"]},
+    {"name": "Google", "aliases": ["Alphabet", "Google India", "YouTube", "Waymo"], "domains": ["google.com", "abc.xyz", "youtube.com", "waymo.com"]},
+    {"name": "Microsoft", "aliases": ["Microsoft India", "LinkedIn", "LinkedIn Technology", "GitHub"], "domains": ["microsoft.com", "linkedin.com", "github.com"]}
+  ]
+}

@@ -39,6 +39,7 @@ from outbound.domain.company_size import SizeClass
 from outbound.domain.enums import ImportSource, PlanChoice
 from outbound.domain.permissions import Permission
 from outbound.domain.permissions import Permission as P
+from outbound.domain.profile_lists import without_sensitive
 
 PERMISSIONS: dict[str, Permission | None] = {
     "add_targets": P.LEADS_WRITE,
@@ -500,13 +501,18 @@ def register(server: MCPServer, access: Access) -> None:
             given = _given(changes)
             if not given:
                 raise ToolError("Say what to change: give at least one field in `changes`.")
-            before = settings_routes.sender_profile(opened.svc)
+            before = without_sensitive(settings_routes.sender_profile(opened.svc))
             found = _changes(before, given)
             url = opened.link("/settings?tab=profile")
             if check_only or not found:
                 return {"changes": found, "saved": False, "web_url": url}
             saved = settings_routes.update_sender_profile(SenderProfileIn(**given), opened.svc)
-            return {"changes": found, "saved": True, "profile": saved, "web_url": url}
+            return {
+                "changes": found,
+                "saved": True,
+                "profile": without_sensitive(saved),
+                "web_url": url,
+            }
 
     def _campaign(opened: Any, campaign_id: str | None) -> dict[str, Any]:
         found = dump(settings_routes.campaigns(opened.svc))
@@ -587,6 +593,7 @@ def register(server: MCPServer, access: Access) -> None:
                     given.get("icp_brief", current.get("icp_brief")),
                     list(given.get("target_titles", current.get("target_titles") or [])),
                     opened.svc.leads.workspace_kind(),
+                    opened.svc.settings.track(),
                 )
                 return {
                     **answer, "changes": found, "saved": False,
@@ -643,7 +650,10 @@ def register(server: MCPServer, access: Access) -> None:
             if check_only:
                 planned = {**body.model_dump(), "icp_brief": brief_json}
                 gaps, titles = settings_routes.campaign_warnings(
-                    brief_json, list(target_titles), opened.svc.leads.workspace_kind()
+                    brief_json,
+                    list(target_titles),
+                    opened.svc.leads.workspace_kind(),
+                    opened.svc.settings.track(),
                 )
                 return {
                     "campaign": planned, "starts": starts, "saved": False,

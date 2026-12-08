@@ -10,7 +10,11 @@ import re
 
 import tldextract
 
-_EXTRACT = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
+# India's regulator-only endings for banks and finance firms, newer than the bundled snapshot:
+# without them every "<bank>.bank.in" reduces to "bank.in" and the banks become one company.
+_EXTRACT = tldextract.TLDExtract(
+    suffix_list_urls=(), cache_dir=None, extra_suffixes=("bank.in", "fin.in")
+)
 
 # Addresses and sites that are never a target company.
 FREE_MAIL_DOMAINS = frozenset(

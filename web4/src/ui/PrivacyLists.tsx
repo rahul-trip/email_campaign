@@ -1,0 +1,125 @@
+/**
+ * A corporate job seeker's two lists: employers not to write to (tick boxes) and names internal to an
+ * employer, each with the general words used in its place. Rows can be added by hand, for what the
+ * proposals missed. Only edits; the page around it saves.
+ */
+import { X } from "lucide-react";
+import { useId, useState, type KeyboardEvent } from "react";
+import type { AvoidCompany, PrivateTerm } from "../lib/track";
+import { PRIVACY_WORDS as W } from "../lib/words";
+import { Button } from "./core";
+import { Input, Select } from "./form";
+
+/** Enter in an add box adds the row, and never submits the page around it. */
+const onEnter = (add: () => void) => (e: KeyboardEvent) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  add();
+};
+
+function AddCompany({ values, onChange }: { values: AvoidCompany[]; onChange: (v: AvoidCompany[]) => void }) {
+  const [name, setName] = useState("");
+  const [domain, setDomain] = useState("");
+  const [relation, setRelation] = useState<AvoidCompany["relation"]>("current");
+  const ready = Boolean(name.trim() && domain.trim());
+  const add = () => {
+    if (!ready || values.some((c) => c.domain.toLowerCase() === domain.trim().toLowerCase())) return;
+    onChange([...values, { name: name.trim(), domain: domain.trim(), relation, avoid: true }]);
+    setName("");
+    setDomain("");
+  };
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2" onKeyDown={onEnter(add)}>
+      <Input className="min-w-0 flex-1 basis-40" aria-label={W.addName} placeholder={W.addName} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+      <Input className="min-w-0 flex-1 basis-40" aria-label={W.addSite} placeholder="example.com" value={domain} maxLength={200} onChange={(e) => setDomain(e.target.value)} />
+      <Select className="basis-44" aria-label={W.addRelation} value={relation} onChange={(e) => setRelation(e.target.value as AvoidCompany["relation"])}>
+        <option value="current">{W.relation.current}</option>
+        <option value="former">{W.relation.former}</option>
+      </Select>
+      <Button type="button" variant="secondary" disabled={!ready} onClick={add}>
+        {W.addCompany}
+      </Button>
+    </div>
+  );
+}
+
+function AddTerm({ values, onChange }: { values: PrivateTerm[]; onChange: (v: PrivateTerm[]) => void }) {
+  const [term, setTerm] = useState("");
+  const [phrase, setPhrase] = useState("");
+  const ready = Boolean(term.trim() && phrase.trim());
+  const add = () => {
+    if (!ready || values.some((t) => t.term.toLowerCase() === term.trim().toLowerCase())) return;
+    onChange([...values, { term: term.trim(), safe_phrase: phrase.trim(), quote: "" }]);
+    setTerm("");
+    setPhrase("");
+  };
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2" onKeyDown={onEnter(add)}>
+      <Input className="min-w-0 basis-32" aria-label={W.addTermLabel} placeholder={W.addTermLabel} value={term} maxLength={80} onChange={(e) => setTerm(e.target.value)} />
+      <Input className="min-w-0 flex-1 basis-48" aria-label={W.addPhrase} placeholder={W.addPhrase} value={phrase} maxLength={160} onChange={(e) => setPhrase(e.target.value)} />
+      <Button type="button" variant="secondary" disabled={!ready} onClick={add}>
+        {W.addTerm}
+      </Button>
+    </div>
+  );
+}
+
+export function DontContact({ values, onChange }: { values: AvoidCompany[]; onChange: (v: AvoidCompany[]) => void }) {
+  const id = useId();
+  // Rows being given their website here keep the box while it is typed in.
+  const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
+  const set = (i: number, change: Partial<AvoidCompany>) => onChange(values.map((x, j) => (j === i ? { ...x, ...change } : x)));
+  return (
+    <fieldset className="min-w-0">
+      <legend className="text-small font-semibold text-ink-2">{W.avoid}</legend>
+      <p className="mb-1 text-small text-muted">{W.avoidHint}</p>
+      <ul>
+        {values.map((c, i) => (
+          <li key={`${i}:${c.name}`} className="flex flex-wrap items-center gap-2">
+            <label htmlFor={`${id}-${i}`} className="flex min-h-8 cursor-pointer flex-wrap items-center gap-2 text-body text-ink pointer-coarse:min-h-11">
+              <input id={`${id}-${i}`} type="checkbox" className="size-4 accent-primary" checked={c.avoid} onChange={(e) => set(i, { avoid: e.target.checked })} />
+              {c.name}
+              <span className="text-small text-muted">{[c.domain, W.relation[c.relation]].filter(Boolean).join(" · ")}</span>
+            </label>
+            {c.avoid && (!c.domain || typed.has(c.name)) && (
+              <Input
+                className="min-w-0 flex-1 basis-40"
+                aria-label={W.siteFor(c.name)}
+                placeholder={W.addSite}
+                value={c.domain}
+                maxLength={200}
+                onKeyDown={onEnter(() => {})}
+                onChange={(e) => {
+                  setTyped((t) => new Set(t).add(c.name));
+                  set(i, { domain: e.target.value.trim() });
+                }}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      <AddCompany values={values} onChange={onChange} />
+    </fieldset>
+  );
+}
+
+export function KeepPrivate({ values, onChange }: { values: PrivateTerm[]; onChange: (v: PrivateTerm[]) => void }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="text-small font-semibold text-ink-2">{W.terms}</legend>
+      <p className="mb-1 text-small text-muted">{W.termsHint}</p>
+      <ul className="space-y-2">
+        {values.map((t, i) => (
+          <li key={t.term} className="flex flex-wrap items-center gap-2">
+            <span className="min-w-0 basis-32 text-body break-words text-ink">{t.term}</span>
+            <Input className="min-w-0 flex-1 basis-48" aria-label={W.safeLabel(t.term)} value={t.safe_phrase} maxLength={160} onChange={(e) => onChange(values.map((x, j) => (j === i ? { ...x, safe_phrase: e.target.value } : x)))} />
+            <button type="button" aria-label={W.remove(t.term)} onClick={() => onChange(values.filter((_, j) => j !== i))} className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2 pointer-coarse:size-11">
+              <X className="size-4" aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <AddTerm values={values} onChange={onChange} />
+    </fieldset>
+  );
+}

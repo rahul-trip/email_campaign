@@ -44,6 +44,7 @@ from outbound.domain.enums import (
 from outbound.domain.outcomes import Bucket
 from outbound.domain.permissions import Permission
 from outbound.domain.permissions import Permission as P
+from outbound.domain.profile_lists import without_sensitive
 from outbound.services.identity import IdentityService
 from outbound.services.oauth import ConnectedApp
 
@@ -871,13 +872,14 @@ def register(server: MCPServer, access: Access) -> None:
                     include="summary", limit=MAX_LISTED, offset=0,
                 ).items
             }  # fmt: skip
+            track = svc.settings.track()
             best: dict[str, dict[str, Any]] = {}
             for row in shown:
                 key = row.get("company_id") or row.get("company") or ""
                 current = best.get(key)
                 if current is None:
                     best[key] = row
-                elif present.better_contact(current, row, contacts.get(key)):
+                elif present.better_contact(current, row, contacts.get(key), track):
                     best[key] = {**row, "others_here": current.get("others_here", 0) + 1}
                 else:
                     current["others_here"] = current.get("others_here", 0) + 1
@@ -1098,7 +1100,7 @@ def register(server: MCPServer, access: Access) -> None:
         points the writer may use. The sender's own contact details and postal address are left
         out unless asked for with detailed."""
         with access.call("get_sender_profile", workspace) as svc:
-            found = settings_routes.sender_profile(svc)
+            found = without_sensitive(settings_routes.sender_profile(svc))
             return found if response_format == "detailed" else present.sender_profile(found)
 
     @tool(server, READ_ONLY)

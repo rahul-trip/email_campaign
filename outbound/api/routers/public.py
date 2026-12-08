@@ -36,7 +36,8 @@ async def proof_page(workspace_slug: str, token: str, request: Request) -> Respo
     address = proof_address(settings.app_base_url, workspace_slug, token) or (
         f"{request.url.scheme}://{request.url.netloc}{request.url.path}"
     )
-    page = render_page(found, support_email=settings.support_email, address=address)
+    content, track = found
+    page = render_page(content, support_email=settings.support_email, address=address, track=track)
     return Response(page, 200, HEADERS, media_type="text/html")
 
 

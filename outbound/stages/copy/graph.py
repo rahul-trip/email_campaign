@@ -18,6 +18,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
 
@@ -38,6 +39,8 @@ from outbound.domain.enums import WorkspaceKind
 from outbound.domain.footer import FOOTER_MARK, signature_block, split_footer
 from outbound.domain.job_roles import role_issues, roles_for_note
 from outbound.domain.opener import borrowed_names, opening_sentence, retells, tells_own_news
+from outbound.domain.private_terms import PrivateTerm, scrubbed, scrubbed_sources
+from outbound.domain.profile_lists import for_prompt, terms_of, without_sensitive
 from outbound.domain.proof_page import (
     ProofPageContent,
     ProofPageError,
@@ -58,9 +61,10 @@ from outbound.domain.proof_rich import (
     evidence_from,
 )
 from outbound.domain.sender_claims import claim_issues, remove_claims
+from outbound.domain.track import public_profile, track_of
 from outbound.prompts import copy as prompts
 from outbound.prompts import proof as proof_prompts
-from outbound.prompts import seeker as seeker_prompts
+from outbound.prompts.tracks import proof_for, seeker_for
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
 
@@ -433,6 +437,7 @@ class _ProofVerdict(BaseModel):
 def _verdict(llm: LlmClient, draft: Draft, inp: CopyInput) -> _Verdict:
     """The critic model's answer, in the words of the workspace's kind."""
     seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+    seeker_prompts = seeker_for(track_of(inp.sender))
     verdict = ask(
         llm,
         seeker_prompts.SEEKER_CRITIC_SYSTEM_PROMPT if seeker else prompts.CRITIC_SYSTEM_PROMPT,
@@ -481,26 +486,53 @@ def _known_text(inp: CopyInput) -> str:
     """Everything the writer may take a number or a name from: the sender's profile, the research,
     the answers and the notes about the lead."""
     return json.dumps(
-        [inp.sender, inp.research, inp.answers, inp.notes, inp.company_name, inp.title],
+        [
+            public_profile(without_sensitive(inp.sender)),
+            inp.research,
+            inp.answers,
+            inp.notes,
+            inp.company_name,
+            inp.title,
+        ],
         default=str,
         ensure_ascii=False,
     )
 
 
+def _without_private(inp: CopyInput, terms: Sequence[PrivateTerm]) -> CopyInput:
+    """The input as the model may see it: the person's private terms replaced everywhere their
+    own words come from, and the lists of terms and employers gone."""
+    proof = inp.proof
+    if proof:
+        proof = dataclasses.replace(proof, sources=scrubbed_sources(proof.sources, terms))
+    return dataclasses.replace(
+        inp,
+        sender=for_prompt(inp.sender),
+        notes=scrubbed(inp.notes, terms),
+        examples=scrubbed(inp.examples, terms),
+        proof=proof,
+    )
+
+
 def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped-def]
+    private = terms_of(inp.sender)
+    inp = _without_private(inp, private)
     low, high = inp.rules.first_touch_words
     known = _known_text(inp)
     rules = dataclasses.replace(
         inp.rules,
         known_text=known,
         recent_asks=inp.recent_asks,
-        peer_recipient=inp.kind is WorkspaceKind.JOB_SEEKER and is_peer_title(inp.title),
+        peer_recipient=inp.kind is WorkspaceKind.JOB_SEEKER
+        and is_peer_title(inp.title, track_of(inp.sender)),
+        peer_track=track_of(inp.sender),
         extra_caps=inp.rules.extra_caps | frozenset(re.findall(r"\b[A-Z][A-Z0-9]{2,}\b", known)),
     )
 
     def actor(state: CopyState) -> CopyState:
         previous = state.get("draft")
         seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+        seeker_prompts = seeker_for(track_of(inp.sender))
         build_user = (
             seeker_prompts.build_seeker_actor_user_prompt
             if seeker
@@ -525,6 +557,12 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             else prompts.actor_system_prompt(low, high)
         )
         written = ask(llm, system, user, Draft)
+        written = written.model_copy(  # checked on the way out too
+            update={
+                "subject": scrubbed(written.subject, private),
+                "body": scrubbed(written.body, private),
+            }
+        )
         return {"attempt": state.get("attempt", 0) + 1, "draft": written}
 
     def assemble(state: CopyState) -> CopyState:
@@ -647,6 +685,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
         inp.sender, proof_options, inp.proof.sources if inp.proof else (), inp.research
     )
     person = str(inp.sender.get("signature_name") or "")
+    page_prompts = proof_for(track_of(inp.sender))
     proof_possible = (
         inp.kind is WorkspaceKind.JOB_SEEKER
         and inp.proof is not None
@@ -675,8 +714,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
         last = state.get("proof_last")
         written = ask(
             llm,
-            proof_prompts.PROOF_WRITER_SYSTEM_PROMPT,
-            proof_prompts.build_proof_writer_user_prompt(
+            page_prompts.PROOF_WRITER_SYSTEM_PROMPT,
+            page_prompts.build_proof_writer_user_prompt(
                 profile=inp.sender,
                 options=proof_options,
                 company=inp.company_name,
@@ -688,6 +727,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             ),
             _ProofDraft,
         )
+        if private:
+            written = _ProofDraft.model_validate(scrubbed(written.model_dump(), private))
         noticed = written.noticed
         items = [(i.title, i.text, i.source) for i in written.done]
         if not noticed.strip() or not items:  # nothing the research supports: no page
@@ -741,8 +782,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
         last = state["proof_last"]
         verdict = ask(
             llm,
-            proof_prompts.PROOF_CRITIC_SYSTEM_PROMPT,
-            proof_prompts.build_proof_critic_user_prompt(
+            page_prompts.PROOF_CRITIC_SYSTEM_PROMPT,
+            page_prompts.build_proof_critic_user_prompt(
                 profile=inp.sender,
                 options=proof_options,
                 company=inp.company_name,
@@ -885,10 +926,15 @@ def revise_email(
     The operator's instructions win over the usual style rules, so the result is checked (and the
     report shown) but never rewritten again by the engine.
     """
+    private = terms_of(sender)
+    sender = for_prompt(sender)
+    instructions = scrubbed(instructions, private)
     main, mark, footer = split_footer(email)
+    main = scrubbed(main, private)
     if keep_line:  # the page's address is code's: the model never sees it, and it comes back
         main = drop_link_line(main, keep_line).strip()
     seeker = kind is WorkspaceKind.JOB_SEEKER
+    seeker_prompts = seeker_for(track_of(sender))
     revised = ask(
         llm,
         seeker_prompts.SEEKER_REVISE_SYSTEM_PROMPT if seeker else prompts.REVISE_SYSTEM_PROMPT,
@@ -923,6 +969,8 @@ def revise_email(
                 if cut is not None:
                     revised = _Revision(body=cut)
             leftover = claim_issues(revised.body, sender, stated=instructions)
+    if private:
+        revised = _Revision(body=scrubbed(revised.body, private))
     text = put_link_line(revised.body, keep_line) if keep_line else revised.body
     body = f"{text}{mark}{footer}" if mark else text
     report = lint(body=body, subject=subject, step=0, footer=footer.strip() or None, rules=rules)

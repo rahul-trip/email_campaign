@@ -250,7 +250,7 @@ def test_a_seller_brief_naming_bengaluru_is_planned_and_queried_as_it_was_before
     dumped = {
         k: v
         for k, v in query.model_dump(mode="json").items()
-        if k not in ("hiring_only", "sizes", "remote")
+        if k not in ("hiring_only", "sizes", "remote", "track")
     }
     assert dumped == {
         "exclude_domains": ["y.io"], "founded_after": None, "industry_codes": ["62012"],

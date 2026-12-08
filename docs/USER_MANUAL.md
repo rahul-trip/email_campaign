@@ -795,6 +795,19 @@ Each note links one page written for that company: what you noticed, what you ha
 - It also comes down by itself when the note is rejected, when the reader opts out, or when the company is removed.
 - **Views** count mail scanners as well as people.
 
+### Corporate roles (not yet released)
+
+Job Search also covers corporate work, not only engineering: HR and Total Rewards, HR operations, process excellence and training, searched together. The app reads which kind you are from the job titles you look for and have held.
+
+- **Don't contact:** companies the search must never approach. Your current employer and its group are proposed from your résumé; check the list, since it may be incomplete or wrong, and nothing applies until you confirm. Former employers are listed unticked. A ticked company with no website shows a box to type it in. Ticked companies are put on your do-not-contact list. Unticking one here lifts only a block this list made. To add one yourself, give its name, website and whether it is a current or former employer, then **Add company**.
+- **Keep private:** your employer's internal names (systems, projects and the like), each with a plain phrase to say instead. To add one, fill **Word or name** and **Write this instead**, then **Add word**. Setup proposes some from your résumé. They are kept out of searches, notes and your page, and a page that still says one is not published. Read each note and page before you approve it: only the words on the list are caught. If an email's subject or text says one (for example after you edit it), the review screen warns **This says something you asked to keep private**. You can still approve it. The **LinkedIn messages** page gives the same warning for a note or message that says one; you can still save, copy and send it. On your proof page, the headings read **At <company>** (what they do) and **What I have done**.
+- Both lists are in setup under *What we found* and in Settings → your profile. Save to apply. Neither is in the downloaded profile file or shown to a chat app.
+- If a list cannot be saved (in setup you stay on the first step), the message says which one and what to change: for example a ticked company with no website, a shared service such as a free-mail domain, the same entry twice, or a replacement that still says a private word. Each list holds up to 50.
+- **Questions:** you are asked about **Working hours overlap** rather than timezone overlap. Company stage is not asked, in setup or the job search form, unless you had already picked one.
+- **Places:** Delhi NCR, Bengaluru, Mumbai, Hyderabad, Pune and Chennai are offered as places to look.
+- **Where it looks:** start-up lists and engineering job lists are left out. Process, operations and training roles at outsourcing and consulting firms are kept.
+- **LinkedIn first:** where a company's mail server accepts any address (a *catch-all*), the app does not try to prove the email by itself. The company appears in **LinkedIn ready** with a message to paste. **Find address again**, there and on the company's page, is optional if you want the email as well.
+
 ### The tour
 
 Six steps, once per browser, after setup is done: **Today**, **To approve**, **Needs you**, **Companies**, **Searches**, and **Target profile** (on a phone, the last two sit under **More**). Open it again from **⌘K** (**Ctrl+K**) → **Take the tour**, or from **Take the tour** in your account menu.

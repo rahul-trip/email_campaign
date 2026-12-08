@@ -19,6 +19,7 @@ from typing import Any, Protocol
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from outbound.domain.enums import Track
 from outbound.domain.job_boards import BoardRef
 
 
@@ -188,6 +189,9 @@ class SourceQuery(_Model):
     sizes: tuple[str, ...] = ()
     # A job seeker wants remote roles. Left out of the metered request while off.
     remote: bool = False
+    # A job seeker's track: which job titles count. Left out of the metered request while
+    # engineering.
+    track: Track = Track.ENGINEERING
 
 
 class CompanyMention(_Model):

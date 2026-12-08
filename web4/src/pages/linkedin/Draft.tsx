@@ -4,6 +4,8 @@ import { AlertTriangle, Check, ChevronRight, Copy, ExternalLink } from "lucide-r
 import { useState, type ReactNode } from "react";
 import { client, ok } from "../../api/client";
 import { ago, when } from "../../lib/format";
+import { saidIn, useTrack } from "../../lib/track";
+import { PRIVACY_WORDS } from "../../lib/words";
 import { useMode } from "../../mode/ModeContext";
 import { StatusBadge } from "../../ui/badges";
 import { Button } from "../../ui/core";
@@ -35,6 +37,7 @@ export function PersonDraft({ row, readOnly, onChanged, onRestored, children }: 
   const { mode, words } = useMode();
   const toast = useToast();
   const draft = row.item;
+  const { privateTerms } = useTrack();
   const { copied, copy } = useCopy();
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(draft.note);
@@ -105,6 +108,8 @@ export function PersonDraft({ row, readOnly, onChanged, onRestored, children }: 
 
   const tooLong = draft.note.length > NOTE_LIMIT;
   const company = row.company_name ?? row.domain;
+  // As in the review screen: a warning only, on the text as typed while editing.
+  const said = isSent ? [] : saidIn(editing ? `${note}\n${message}` : `${draft.note}\n${draft.message}`, privateTerms);
   const startEdit = () => {
     setNote(draft.note);
     setMessage(draft.message);
@@ -153,6 +158,12 @@ export function PersonDraft({ row, readOnly, onChanged, onRestored, children }: 
               <li key={issue}>{issue}</li>
             ))}
           </ul>
+        </Notice>
+      )}
+
+      {said.length > 0 && (
+        <Notice tone="warn" title={PRIVACY_WORDS.warnTitle}>
+          {PRIVACY_WORDS.warnLinkedIn(said.map((t) => `“${t}”`).join(", "))}
         </Notice>
       )}
 

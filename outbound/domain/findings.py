@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
+from outbound.domain.enums import Track
 from outbound.domain.resume_glance import glance, years_evidence
 
 QUOTE_CHARS = 160
@@ -185,6 +186,7 @@ def build_findings(
     accept: Accept | None = None,
     prefer: Mapping[str, Any] | None = None,
     year: int | None = None,
+    track: Track = Track.ENGINEERING,
 ) -> dict[str, Any]:
     """``{"sources": [{kind, label, facts}], "fields": {key: {status, value?, options?,
     sources?}}}`` for every key in ``FIELDS`` (and one ``github:<login>`` per account).
@@ -221,7 +223,7 @@ def build_findings(
             first = _key(key, (prefer or {}).get(key) or "")
             now = ""
             if key == "signature_title":  # the latest role, not every past one
-                now = next((title_key(glance(o.text, year).role) for o in resumes), "")
+                now = next((title_key(glance(o.text, year, track=track).role) for o in resumes), "")
             ordered = sorted(
                 groups,
                 key=lambda k: (k != first, bool(now) and k != now, -len(groups[k]["sources"])),

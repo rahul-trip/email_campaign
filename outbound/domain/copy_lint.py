@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from outbound.domain.enums import WorkspaceKind
+from outbound.domain.enums import Track, WorkspaceKind
 from outbound.domain.footer import split_footer
 
 # Phrases that mark a message as written by a model, a mass mailer or a nervous seller (the
@@ -348,6 +348,7 @@ class LintRules:
     # The reader is a peer, not someone who hires (a job seeker's note asks who the right person
     # is, never "are you hiring?").
     peer_recipient: bool = False
+    peer_track: Track = Track.ENGINEERING  # how that reader is spoken of
 
     @classmethod
     def with_length(
@@ -574,10 +575,21 @@ _DECIDER = re.compile(
 )
 
 
-def is_peer_title(title: str) -> bool:
+# On the corporate track "HR" or "people" names the function, not who decides: an "HR Analyst"
+# is a peer; a manager, lead, business partner or recruiter is not.
+_CORPORATE_DECIDER = re.compile(
+    r"\b(?:manager|managers|lead|leader|head|director|directors|vp|vice president|founder|"
+    r"co-?founder|ceo|coo|chro|cpo|chief|president|owner|partner|hrbp|recruit\w*|"
+    r"talent acquisition|hiring|sourc(?:er|ing))\b",
+    re.IGNORECASE,
+)
+
+
+def is_peer_title(title: str, track: Track = Track.ENGINEERING) -> bool:
     """Whether a recipient with this title is an individual contributor: titled, and not a
     manager, head, director, VP, founder, CTO, recruiter or talent role."""
-    return bool(title.strip()) and not _DECIDER.search(title)
+    decider = _CORPORATE_DECIDER if track is Track.CORPORATE else _DECIDER
+    return bool(title.strip()) and not decider.search(title)
 
 
 _ASKS_HIRING = re.compile(
@@ -592,17 +604,18 @@ _ASKS_WHO = re.compile(
 )
 
 
-def peer_ask_problem(ask: str) -> str | None:
+def peer_ask_problem(ask: str, track: Track = Track.ENGINEERING) -> str | None:
     """What is wrong with a closing question put to a peer: it asks them whether THEY are
     hiring, or it does not ask who the right person is (or whether their team is hiring)."""
+    reader = "a colleague in this line of work" if track is Track.CORPORATE else "an engineer"
     if _ASKS_HIRING.search(ask):
         return (
-            "The reader is an engineer, not the person who hires: do not ask whether they are"
+            f"The reader is {reader}, not the person who hires: do not ask whether they are"
             " hiring. Ask who the right person is to talk to, or whether their team is hiring."
         )
     if not _ASKS_WHO.search(ask):
         return (
-            "The reader is an engineer, not the person who hires: ask who the right person is"
+            f"The reader is {reader}, not the person who hires: ask who the right person is"
             " to talk to about this kind of work, or whether their team is hiring."
         )
     return None
@@ -746,7 +759,10 @@ def lint(
                     " another way, about the fact you opened with.",
                 )
             )
-        if rules.peer_recipient and (problem := peer_ask_problem(sentences[-1])) is not None:
+        if (
+            rules.peer_recipient
+            and (problem := peer_ask_problem(sentences[-1], rules.peer_track)) is not None
+        ):
             issues.append(LintIssue("ask_target", problem))
 
     if step == 0 and rules.says_role_wanted and not _WANTS_A_ROLE.search(main):

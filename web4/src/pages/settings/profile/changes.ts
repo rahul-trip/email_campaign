@@ -33,6 +33,8 @@ const LABELS: { [key: string]: string } = {
   postal_address: "Postal address",
   registration_details: "Registration details",
   contact_info: "Contact details",
+  avoid_companies: "Don't contact",
+  private_terms: "Keep private",
 };
 export const label = (key: string) => LABELS[key] ?? key.replaceAll("_", " ");
 
@@ -89,10 +91,17 @@ export function parseAnswer(text: string, template: Profile): Profile {
   return answer;
 }
 
+/** One item of a list: the private lists hold objects. */
+function entry(item: unknown): string {
+  if (!item || typeof item !== "object") return String(item);
+  const v = item as { name?: string; avoid?: boolean; term?: string; safe_phrase?: string };
+  return v.term ? `${v.term} (say: ${v.safe_phrase ?? ""})` : `${v.name ?? ""}${v.avoid === false ? " (may contact)" : ""}`;
+}
+
 /** A value as one line for the table: lists joined, empty as "Not known". */
 export function show(value: unknown): string {
   if (blank(value)) return "Not known";
-  if (Array.isArray(value)) return value.join(", ");
+  if (Array.isArray(value)) return value.map(entry).join(", ");
   return String(value);
 }
 

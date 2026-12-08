@@ -39,6 +39,8 @@ from outbound.domain.enums import (
 )
 from outbound.domain.footer import split_footer
 from outbound.domain.policies import CountryRules
+from outbound.domain.private_terms import found_in, strings_of
+from outbound.domain.profile_lists import for_prompt, terms_of, without_sensitive
 from outbound.domain.proof_edit import (
     Choice,
     ClaimWarning,
@@ -137,6 +139,19 @@ def flag_texts(message: Message) -> list[str]:
     """What the copy checker said about a draft, one phrase per issue."""
     issues = (message.lint_report or {}).get("issues") or []
     return [str(i.get("message")) for i in issues if i.get("message")] or ["see the flag"]
+
+
+def _refuse_private(uow: UnitOfWork, content: Mapping[str, Any]) -> None:
+    """A page that says one of the person's private terms is not published."""
+    workspace = uow.workspace()
+    terms = terms_of(workspace.sender_profile) if workspace else []
+    shown = ProofPageContent.from_json(content).to_json()
+    if found := found_in("\n".join(strings_of(shown)), terms):
+        raise ProofPageError(
+            f"This page still says \u201c{found[0]}\u201d, which you asked to keep private. "
+            "Change it on the page, then try again. Nothing was published.",
+            "private_term",
+        )
 
 
 class ReviewService:
@@ -426,6 +441,7 @@ class ReviewService:
             return
         body = edited_body if edited_body is not None else message.generated_body
         if page.token in body:
+            _refuse_private(uow, page.content)
             uow.proof_pages.publish(message.company_id, actor=actor)
         else:
             uow.proof_pages.withdraw(
@@ -505,9 +521,13 @@ class ReviewService:
             workspace = uow.workspace()
             profile = dict(workspace.sender_profile) if workspace else {}
             current = ProofPageContent.from_json(page.content)
-            content, warnings = apply_edit(current, edit, profile)  # ProofPageError: 422
+            content, warnings = apply_edit(
+                current, edit, without_sensitive(profile)
+            )  # ProofPageError: 422
             parts = tuple(p for p in content.edited if p not in current.edited) or content.edited
             stored = stored_after_edit(page.content, content)
+        if page.state is ProofPageState.PUBLISHED:  # a published page changes at once
+            _refuse_private(uow, stored)
         if (
             uow.proof_pages.edit(
                 company_id, stored, expected_version=expected_version, actor=actor, parts=parts
@@ -522,7 +542,7 @@ class ReviewService:
         with self._uow(self._workspace_id) as uow:
             uow.companies.get(company_id)
             workspace = uow.workspace()
-            return choices(dict(workspace.sender_profile) if workspace else {})
+            return choices(for_prompt(workspace.sender_profile) if workspace else {})
 
     def proof_page(self, company_id: str) -> tuple[ProofPage | None, str | None]:
         """A company's page and its address (None without a page, or without https)."""

@@ -24,6 +24,7 @@ from typing import Any
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import CandidateSourceKind
 from outbound.domain.job_roles import matching
+from outbound.domain.profile_lists import without_sensitive
 from outbound.domain.proof_grounding import (
     clean_cut,
     conflicts,
@@ -80,6 +81,7 @@ from outbound.domain.proof_page import (
     safe_url,
 )
 from outbound.domain.sender_claims import claim_issues
+from outbound.domain.track import public_profile
 
 
 @dataclass(frozen=True)
@@ -207,7 +209,11 @@ def own_texts(ev: Evidence) -> list[str]:
 
 def _all_text(ev: Evidence) -> str:
     return "\n".join(
-        [*_flat(list(ev.profile.values())), *own_texts(ev), research_text(ev.research)]
+        [
+            *_flat(list(public_profile(without_sensitive(ev.profile)).values())),
+            *own_texts(ev),
+            research_text(ev.research),
+        ]
     )
 
 

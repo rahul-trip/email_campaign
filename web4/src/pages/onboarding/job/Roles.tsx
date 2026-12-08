@@ -7,16 +7,15 @@ import { ArrowRight, Ban, Check, TrendingUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiProblem, client, ok } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
+import { useTrack } from "../../../lib/track";
 import { Block, Button } from "../../../ui/core";
 import { ChipEditor, ChipToggle, Field, Input, Segmented, Select } from "../../../ui/form";
 import { activeOf, useCampaigns, useSaveSearch } from "../api";
 import { SaveError, StepFooter, StepTitle } from "../Frame";
 import { BriefRail, Facet, PickList, RowList } from "../Parts";
 import { useDraft } from "../store";
-import { briefOf, compose, emptyWant, QUESTIONS, type Seeker, type Want } from "./form";
+import { briefOf, compose, emptyWant, type Seeker, type Want } from "./form";
 
-const ROLE_OPTIONS = ["Backend Engineer", "Full-stack Engineer", "Frontend Engineer", "Senior Software Engineer", "Staff Software Engineer", "Platform Engineer", "DevOps Engineer", "Site Reliability Engineer", "AI/ML Engineer", "Data Engineer", "Engineering Manager", "Tech Lead"];
-const PLACES = ["Remote", "India", "United States", "Europe", "Germany", "Netherlands", "Ireland", "United Kingdom", "France", "Spain", "Portugal", "Sweden", "Poland", "Switzerland"];
 const STAGES = ["Seed", "Series A", "Series B", "Series C or later", "Public"];
 const SIZES = [
   { id: "startup", label: "Start-ups", hint: "under 200 people" },
@@ -30,13 +29,15 @@ type Props = { go: (n: number) => void; rail: (node: React.ReactNode) => void; s
 /** Waits for the saved search, so the titles it already writes to start the form. */
 export function Roles(props: Props) {
   const campaigns = useCampaigns();
-  if (campaigns.isPending) return <div aria-busy="true" className="space-y-3"><Block className="h-24" /><Block className="h-40" /></div>;
-  return <RolesForm {...props} active={activeOf(campaigns.data)} />;
+  const track = useTrack();
+  if (campaigns.isPending || track.pending) return <div aria-busy="true" className="space-y-3"><Block className="h-24" /><Block className="h-40" /></div>;
+  return <RolesForm {...props} active={activeOf(campaigns.data)} track={track} />;
 }
 
-function RolesForm({ go, rail, seeker, set: setSeeker, active }: Props & { active: ReturnType<typeof activeOf> }) {
+function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & { active: ReturnType<typeof activeOf>; track: ReturnType<typeof useTrack> }) {
+  const options = track.roles(track.words.roles);
   const { workspace } = useCurrent();
-  const [w, set] = useDraft<Want>(`ob.want.${workspace.id}`, { ...emptyWant(seeker.roles.length ? seeker.roles : [seeker.title || ROLE_OPTIONS[0]]), ...(active?.target_titles.length ? { titles: active.target_titles } : {}) });
+  const [w, set] = useDraft<Want>(`ob.want.${workspace.id}`, { ...emptyWant(seeker.roles.length ? seeker.roles : [seeker.title || options[0]], track.writeTo), ...(active?.target_titles.length ? { titles: active.target_titles } : {}) });
   const overlap = seeker.overlap;
   const setOverlap = (v: string) => setSeeker?.({ overlap: v });
   const save = useSaveSearch();
@@ -64,7 +65,7 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active }: Props & { activ
     if (found.roles) return void window.setTimeout(() => box.current?.querySelector<HTMLElement>('[aria-label="Roles: add"]')?.focus(), 0);
     setFail(null);
     const skills = seeker.skills;
-    const patch = { target_titles: w.titles, icp_description: compose(w, skills), ...(active?.research_questions.length ? {} : { research_questions: QUESTIONS }) };
+    const patch = { target_titles: w.titles, icp_description: compose(w, skills), ...(active?.research_questions.length ? {} : { research_questions: track.words.questions }) };
     const name = !active || active.name === "default" ? `${workspace.name} job search`.slice(0, 120) : active.name;
     save.mutate(
       { campaign: active, patch, name },
@@ -74,7 +75,7 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active }: Props & { activ
       },
     );
   };
-  const roleOptions = [...new Set([...w.roles, ...(seeker.title ? [seeker.title] : []), ...ROLE_OPTIONS])];
+  const roleOptions = [...new Set([...w.roles, ...(seeker.title ? [seeker.title] : []), ...options])];
   const toggle = <K extends "sizes">(k: K, v: string) => set({ [k]: w[k].includes(v) ? w[k].filter((x) => x !== v) : [...w[k], v] } as Partial<Want>);
 
   return (
@@ -102,7 +103,7 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active }: Props & { activ
             <Segmented label="Work arrangement" value={w.arrangement} onChange={(v) => set({ arrangement: v })} options={[{ value: "remote", label: "Remote" }, { value: "hybrid", label: "Hybrid" }, { value: "onsite", label: "Onsite" }]} />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Timezone overlap">
+            <Field label={track.words.overlapAsk}>
               {(p) => (
                 <Select {...p} value={overlap} onChange={(e) => setOverlap(e.target.value)}>
                   {[...new Set([overlap, ...OVERLAP])].map((o) => <option key={o} value={o}>{o || "Choose"}</option>)}
@@ -114,15 +115,17 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active }: Props & { activ
             </Field>
             <div>
               <div className="mb-1 text-small font-semibold text-ink-2">Locations</div>
-              <PickList label="Locations" options={PLACES.filter((p) => p !== "Remote")} values={w.places} onChange={(v) => set({ places: v })} />
+              <PickList label="Locations" options={track.words.places.filter((p) => p !== "Remote")} values={w.places} onChange={(v) => set({ places: v })} />
             </div>
           </div>
         </div>
       </Facet>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Facet title="Company stage">
-          <PickList label="Company stage" options={STAGES} values={w.stages} onChange={(v) => set({ stages: v })} />
-        </Facet>
+      <div className={track.words.asksStage || w.stages.length ? "grid gap-4 md:grid-cols-2" : "grid gap-4"}>
+        {(track.words.asksStage || w.stages.length > 0) && (
+          <Facet title="Company stage">
+            <PickList label="Company stage" options={STAGES} values={w.stages} onChange={(v) => set({ stages: v })} />
+          </Facet>
+        )}
         <Facet title="Company size" hint="None picked means any size.">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Company size">
             {SIZES.map((s) => (
@@ -136,7 +139,7 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active }: Props & { activ
       </Facet>
       <div className="grid gap-4 md:grid-cols-2">
         <Facet title="Must-haves" aside={`${w.must.length} active`}>
-          <RowList label="Must-haves" icon={Check} values={w.must} onChange={(v) => set({ must: v })} placeholder="e.g. Async-first engineering culture" />
+          <RowList label="Must-haves" icon={Check} values={w.must} onChange={(v) => set({ must: v })} placeholder={track.words.mustExample} />
         </Facet>
         <Facet title="Good signs" aside="Signals">
           <RowList label="Good signs" icon={TrendingUp} values={w.signs} onChange={(v) => set({ signs: v })} placeholder="e.g. Recently raised" />

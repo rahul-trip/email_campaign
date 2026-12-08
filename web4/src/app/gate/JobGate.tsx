@@ -8,11 +8,12 @@ import { ChevronDown } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ApiProblem, client, ok } from "../../api/client";
 import { cx } from "../../lib/cx";
+import { useTrack } from "../../lib/track";
 import { useMode } from "../../mode/ModeContext";
 import { isDone, itemsOf } from "../../pages/onboarding/api";
 import { resumeStep } from "../../pages/onboarding/job/Flow";
 import { PickList } from "../../pages/onboarding/Parts";
-import { Button, Card, PageHeader } from "../../ui/core";
+import { Block, Button, Card, PageHeader } from "../../ui/core";
 import { ChipEditor, ChipToggle, Field, Input, Textarea } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
 import { useToast } from "../../ui/overlay";
@@ -23,15 +24,11 @@ import type { GateData } from "./useGate";
 import {
   compose,
   PLACE_LABELS,
-  PLACES,
-  QUESTIONS,
-  ROLE_OPTIONS,
   SEEKER_STARTERS,
   SIZES,
   sizesOf,
   STAGES,
   startOf,
-  TITLE_OPTIONS,
   type Want,
 } from "./want";
 
@@ -44,6 +41,7 @@ export function JobGate({ data }: { data: GateData }) {
   const ready =
     isDone(items, "sources") && isDone(items, "profile", "signature");
   const existing = existingOf(data);
+  const track = useTrack();
   const paused = existing && existing.status !== "active";
   const untouched =
     !existing ||
@@ -60,8 +58,10 @@ export function JobGate({ data }: { data: GateData }) {
         }
       />
       {paused && <Paused name={existing.name} />}
-      {ready ? (
-        <WantForm data={data} />
+      {ready && track.pending ? (
+        <Block className="h-96" />
+      ) : ready ? (
+        <WantForm data={data} track={track} />
       ) : !admin ? (
         // The résumé and the profile are the admin's to write.
         <Notice title="An admin has to set this up">
@@ -85,14 +85,14 @@ export function JobGate({ data }: { data: GateData }) {
 
 type Errors = { roles?: string; titles?: string };
 
-function WantForm({ data }: { data: GateData }) {
+function WantForm({ data, track }: { data: GateData; track: ReturnType<typeof useTrack> }) {
   const { workspace } = useCurrent();
   const { words } = useMode();
   const admin = useIsAdmin();
   const toast = useToast();
   const queryClient = useQueryClient();
   const search = existingOf(data);
-  const [start] = useState(() => startOf(search, data.profile));
+  const [start] = useState(() => startOf(search, data.profile, track.writeTo, track.words.places));
   const [want, setWant] = useState<Want>(start);
   const [errors, setErrors] = useState<Errors>({});
   const [open, setOpen] = useState(false);
@@ -121,7 +121,7 @@ function WantForm({ data }: { data: GateData }) {
         icp_description: compose(want),
         ...(search?.research_questions.length
           ? {}
-          : { research_questions: QUESTIONS }),
+          : { research_questions: track.words.questions }),
       };
       const name =
         !search || search.name === "default"
@@ -137,7 +137,7 @@ function WantForm({ data }: { data: GateData }) {
         : await ok(
             client.POST("/api/settings/campaigns", {
               body: {
-                research_questions: QUESTIONS,
+                research_questions: track.words.questions,
                 ...body,
                 name,
                 min_fit_score: 60,
@@ -221,7 +221,8 @@ function WantForm({ data }: { data: GateData }) {
     save.mutate();
   };
 
-  const places = [...PLACES, ...want.where.filter((p) => !PLACES.includes(p))];
+  const offered = track.words.places;
+  const places = [...offered, ...want.where.filter((p) => !offered.includes(p))];
   const stages = [...STAGES, ...want.stages.filter((s) => !STAGES.includes(s))];
   const toggle = (list: string[], v: string) =>
     list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
@@ -229,7 +230,7 @@ function WantForm({ data }: { data: GateData }) {
   const [example, setExample] = useState<string | null>(null);
   return (
     <>
-      <div className="mb-4">
+      <div className="mb-4" hidden={track.corporate}>
         <div className="mb-2 text-small font-semibold text-ink-2">
           Start from an example{" "}
           <span className="font-normal text-muted">
@@ -272,7 +273,7 @@ function WantForm({ data }: { data: GateData }) {
                   {...p}
                   values={want.roles}
                   onChange={(v) => set("roles", v)}
-                  options={ROLE_OPTIONS}
+                  options={track.roles(track.words.gateRoles)}
                   max={10}
                   placeholder="Search roles, or type your own"
                 />
@@ -310,7 +311,7 @@ function WantForm({ data }: { data: GateData }) {
                   ordered
                   values={want.titles}
                   onChange={(v) => set("titles", v)}
-                  options={TITLE_OPTIONS}
+                  options={track.titleOptions}
                   max={12}
                   placeholder="Search titles, or type your own"
                 />
@@ -343,7 +344,7 @@ function WantForm({ data }: { data: GateData }) {
                       value={want.companies}
                       maxLength={300}
                       onChange={(e) => set("companies", e.target.value)}
-                      placeholder="e.g. startups that build developer tools"
+                      placeholder={track.corporate ? "e.g. global capability centres" : "e.g. startups that build developer tools"}
                     />
                   )}
                 </Field>
@@ -361,20 +362,22 @@ function WantForm({ data }: { data: GateData }) {
                     ))}
                   </div>
                 </Group>
-                <Group
-                  label="Company stage"
-                  hint="None picked means any stage."
-                >
-                  <PickList
+                {(track.words.asksStage || want.stages.length > 0) && (
+                  <Group
                     label="Company stage"
-                    options={stages}
-                    values={want.stages}
-                    onChange={(v) => set("stages", v)}
-                  />
-                </Group>
-                <Group label="Your stack">
+                    hint="None picked means any stage."
+                  >
+                    <PickList
+                      label="Company stage"
+                      options={stages}
+                      values={want.stages}
+                      onChange={(v) => set("stages", v)}
+                    />
+                  </Group>
+                )}
+                <Group label={track.words.yourSkills}>
                   <ChipEditor
-                    label="Your stack"
+                    label={track.words.yourSkills}
                     values={want.stack}
                     onChange={(v) => set("stack", v)}
                     placeholder="Add"

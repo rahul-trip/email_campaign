@@ -16,9 +16,12 @@ from outbound.domain.brief import Brief, for_seeker
 from outbound.domain.discovery import regions
 from outbound.domain.entities import Campaign
 from outbound.domain.enums import WorkspaceKind
+from outbound.domain.private_terms import scrubbed
+from outbound.domain.profile_lists import for_prompt, terms_of
+from outbound.domain.track import track_of
 from outbound.logging import get_logger
 from outbound.prompts.brief import SYSTEM_PROMPT, user_prompt
-from outbound.prompts.seeker import SEEKER_BRIEF_SYSTEM_PROMPT, seeker_brief_user_prompt
+from outbound.prompts.tracks import seeker_for
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_object
 from outbound.providers.ports import LlmClient
@@ -39,13 +42,20 @@ def draft(
     profile: Mapping[str, Any],
     kind: WorkspaceKind = WorkspaceKind.SELLER,
 ) -> Drafted:
+    private = terms_of(profile)
+    profile = for_prompt(profile)
+    if private:
+        campaign = replace(campaign, icp_description=scrubbed(campaign.icp_description, private))
     if llm is not None:
         try:
             seeker = kind is WorkspaceKind.JOB_SEEKER
+            seeker_prompts = seeker_for(track_of(profile))
             reply = ask_object(
                 llm,
-                SEEKER_BRIEF_SYSTEM_PROMPT if seeker else SYSTEM_PROMPT,
-                (seeker_brief_user_prompt if seeker else user_prompt)(campaign, profile),
+                seeker_prompts.SEEKER_BRIEF_SYSTEM_PROMPT if seeker else SYSTEM_PROMPT,
+                (seeker_prompts.seeker_brief_user_prompt if seeker else user_prompt)(
+                    campaign, profile
+                ),
                 temperature=0.2,
             )
             brief = replace(
@@ -57,6 +67,8 @@ def draft(
                     location=str(profile.get("location") or ""),
                     name=str(profile.get("signature_name") or ""),
                 )
+            if private:  # its words are searched for
+                brief = Brief.from_json(scrubbed(brief.to_json(), private))
             if not brief.is_empty:
                 return Drafted(brief, fell_back=False)
         except ProviderError as error:

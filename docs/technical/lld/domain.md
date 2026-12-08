@@ -32,7 +32,7 @@ The domain holds the business rules as plain functions over plain data: lifecycl
 
 - **No I/O, no upward imports.** The import-linter contract "The domain does no I/O" forbids importing `outbound.db`, `providers`, `metering`, `stages`, `runner`, `services`, `api`, `cli`, `sqlalchemy`, `httpx` and `requests` (`pyproject.toml`).
 - **mypy strict** applies to `outbound.domain.*`.
-- **Deterministic.** `domains.py` uses the public-suffix snapshot bundled with `tldextract` and never fetches it, so results do not change between runs.
+- **Deterministic.** `domains.py` uses the public-suffix snapshot bundled with `tldextract` and never fetches it, so results do not change between runs. `bank.in` and `fin.in` are added as suffixes (`outbound/domain/domains.py::_EXTRACT`), so each bank under them is its own company.
 
 ## Public interface
 
@@ -143,6 +143,24 @@ A report with any issue is *flagged*. The copy stage still hands the draft to th
 | ZZ (unknown) | consent required | held as `country_unknown` by the decision logic | — |
 
 The operator can add, edit and remove rules; every change writes `policy_changed` or `policy_deleted` and bumps the policy `version`.
+
+## Corporate job seekers (phase 6l, not released)
+
+This section is the page on the track; the stages' job-seeker sections are in [stage-research](stage-research.md) and [stage-copy](stage-copy.md).
+
+- **Track:** `track.py::assign_track` judges roles sought, then the headline and latest résumé jobs, then every job; a tie or nothing is engineering. `track.py::track_of` reads the stored value and `with_track` sets it on save (`outbound/services/settings.py::SettingsService`).
+- **Families:** `role_families.py::CORPORATE_FAMILIES` (total rewards, HR operations, process excellence, learning), with their own levels, work words and false friends. `role_families.py::HIRERS` says who to write to for each, and who never.
+- **Matching and ranking:** `job_roles.py::role_match` and `ranking.py::rank_contacts` take the track; the default is engineering. For corporate, HR titles are not refused as hiring or recruiting roles.
+- **Private terms:** `private_terms.py::verified_terms` keeps a proposal only if its quote is in the résumé; `replace` scrubs input text; `found_in` is the publish check.
+- **Employer's group:** `outbound/providers/corporate_groups.py::group_for` matches whole names against `providers/data/corporate_groups.json`. **Its domains are unverified.**
+- **Prompts:** `outbound/prompts/seeker_corporate.py`, chosen by the profile's track at each call (`outbound/prompts/tracks.py::seeker_for`, `proof_for`, `profile_for`). Outsourcing, BPO and consulting firms count as employers for process, operations and learning work. A note's voice does not yet follow the family of the lead's open role.
+- **Privacy lists:** `outbound/domain/profile_lists.py::private_terms` and `avoid_companies` check what is saved ([shapes and limits](../data/schema.md)).
+- **LinkedIn first:** `outcomes.py::bucket_of(linkedin_first=...)`; see [stage-email](stage-email.md).
+- **Places:** `outbound/domain/suggestions.py::CORPORATE_CITIES` (Delhi NCR, Bengaluru, Mumbai, Hyderabad, Pune, Chennai, with other spellings) are offered and recognised on the corporate track only (`suggestions.py::places_in`).
+- **Private terms in use:** `profile_lists.py::for_prompt` drops both lists and replaces the terms before a profile reaches a model, a search or a claim check; `private_terms.py::scrubbed` and `scrubbed_sources` do the same to briefs, notes, examples and sources. Model output (email, revision, LinkedIn pair, proof page) is scrubbed again.
+- **Profile draft:** on the corporate track `outbound/services/setup_draft.py::SetupDrafts` also proposes `private_terms` (quote checked against the résumé) and `avoid_companies` (`setup_draft.py::_avoid_proposals`: the current employer and its group ticked, former ones unticked; only names the résumé says; domains only from the curated groups, else empty).
+- **Discovery:** `outbound/domain/discovery.py::plan_sources` leaves out `NOT_CORPORATE_SOURCES` (start-up indexes and Hacker News hiring); `required_regional` adds India searches for capability centres and large listed employers; `outbound/providers/adapters/hiring_boards.py::_wanted` counts corporate family titles.
+- **Employer exclusion:** `outbound/services/discovery.py::Avoided` drops ticked companies (by website, name, or group name where no website is known) before screening, and rejects one whose website is found later.
 
 ## Invariants
 

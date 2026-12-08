@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from outbound.api import proof_html
 from outbound.api.proof_html import CSP, FONT_PATH, render_not_found, render_page
+from outbound.domain.enums import Track
 from outbound.domain.proof_page import ASK_DEFAULT, ProofPageContent
 from tests.domain.test_proof_rich import build, rich
 
@@ -97,6 +98,18 @@ def content(**parts: Any) -> ProofPageContent:
         "done": [{"title": "t", "text": "x"}],
     }
     return ProofPageContent.from_json({**base, **parts})
+
+
+def test_a_corporate_persons_headings_are_not_about_building() -> None:
+    page = build(rich())
+    said = text_of(render_page(page, track=Track.CORPORATE))
+    assert "At Acme Dispatch tooling with queue workers What I have done" in said
+    assert "How I did it" in said
+    for engineering in ("is building", "I have built", "How it was built", "their stack"):
+        assert engineering not in said, engineering
+    long = replace(page, company="A" * 40)
+    assert "At your company" in render_page(long, track=Track.CORPORATE)
+    assert render_page(page, track=Track.ENGINEERING) == render_page(page)
 
 
 def test_a_minimal_page_leaves_the_new_sections_out() -> None:

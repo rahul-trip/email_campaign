@@ -5,11 +5,13 @@ import { useRef, useState } from "react";
 import { client, ok } from "../../api/client";
 import { useCurrent } from "../../app/session";
 import { lines, when } from "../../lib/format";
+import { avoidOf, termsOf, useTrack } from "../../lib/track";
 import { useSay } from "../../lib/words";
 import { Block, Button, ErrorState } from "../../ui/core";
 import { Field, Input, Select, Textarea } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
 import { useToast } from "../../ui/overlay";
+import { DontContact, KeepPrivate } from "../../ui/PrivacyLists";
 import { TrueCheck } from "../onboarding/Parts";
 import { Details, Panel, Problem, ReadOnly, useAdmin, useViewing } from "./parts";
 import { JobProfile } from "./profile/JobProfile";
@@ -98,6 +100,12 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
   const text = (key: string) => String(draft[key] ?? "");
   const set = (key: string) => (e: { target: { value: string } }) => keep({ ...edits, fields: { ...edits?.fields, [key]: e.target.value } });
   const privacy = privacyProblem(draft.privacy_url);
+  const setList = (key: string, value: unknown) => keep({ ...edits, fields: { ...edits?.fields, [key]: value } });
+  const { corporate, words: trackWords } = useTrack();
+  const avoid = avoidOf(draft.avoid_companies);
+  const terms = termsOf(draft.private_terms);
+  // Kept on screen while the last term is removed and not yet saved.
+  const hasTerms = termsOf(loaded.private_terms).length > 0 || terms.length > 0;
   // A job seeker ticks that it is all true before a save confirms it.
   const [sure, setSure] = useState(false);
   // Only country rules make a job seeker give a postal address: a country's footer prints it.
@@ -182,7 +190,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
                   <Field label="Where you want to work" hint="In your words. Your notes say this.">{(p) => <Input {...p} value={text("geographic_focus")} onChange={set("geographic_focus")} />}</Field>
                   <Field label="Your field">{(p) => <Input {...p} value={text("industry")} onChange={set("industry")} />}</Field>
                   <Field label="The work you want, in one sentence" className="sm:col-span-2">{(p) => <Input {...p} value={text("mission")} onChange={set("mission")} />}</Field>
-                  <Field label="Timezone overlap you offer">{(p) => <Input {...p} value={text("overlap_hours")} onChange={set("overlap_hours")} />}</Field>
+                  <Field label={trackWords.overlapOffer}>{(p) => <Input {...p} value={text("overlap_hours")} onChange={set("overlap_hours")} />}</Field>
                   {(rulesOn || Boolean(text("postal_address"))) && (
                     <Field label="Postal address" hint="Printed in the footer where a country asks for it." className="sm:col-span-2">
                       {(p) => <Textarea {...p} rows={2} value={text("postal_address")} onChange={set("postal_address")} />}
@@ -210,6 +218,15 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
               </Field>
             </div>
           </Panel>
+
+          {seeker && (corporate || avoid.length > 0 || hasTerms) && (
+            <Panel title="Private" subtitle="Who not to write to, and what not to name.">
+              <div className="space-y-4">
+                {(corporate || avoid.length > 0) && <DontContact values={avoid} onChange={(v) => setList("avoid_companies", v)} />}
+                {(corporate || hasTerms) && <KeepPrivate values={terms} onChange={(v) => setList("private_terms", v)} />}
+              </div>
+            </Panel>
+          )}
 
           <Panel title="How you write" subtitle={`How the ${say("emails", "notes")} sound and what you want from them.`}>
             <div className="grid gap-3 sm:grid-cols-2">

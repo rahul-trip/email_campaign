@@ -1,0 +1,73 @@
+# Phase 6l: corporate job seekers
+
+Manual test flows: [corporate seeker test flows](../technical/quality/corporate-seeker-test-flows.md).
+
+**Status:** steps 1 to 5 built on a branch (2026-12-08), with the gaps under *Open*. Not merged to `main`, not deployed, not checked with live keys. Step 6 not run.
+
+**Goal:** a Job Search workspace also works for an Indian corporate employee, not only for engineers. First persona: a Total Rewards manager in Delhi NCR. HR and Total Rewards, HR operations, process excellence and training roles are searched together, with the smallest UI change. [ADR 0053](../technical/adr/0053-role-families-decide-a-job-seekers-voice.md), PLAN decision 86.
+
+**Rules:** no third workspace kind ([ADR 0047](../technical/adr/0047-one-app-two-kinds-of-workspace.md)); a seller's output and an engineer's output do not change. Estimate: 4 to 6 engineer-weeks.
+
+## Part A: steps
+
+| Step | What |
+|---|---|
+| 1 | Engineer prompt golden; stored `track` and `family`; corporate role families, matching, ranking and a hirer matrix (`outbound/domain/track.py::assign_track`, `outbound/domain/role_families.py::HIRERS`) |
+| 2 | **Don't contact** (the employer's group, proposed and then confirmed by the person) and **Keep private** (employer terms, scrubbed from prompt inputs and checked in outputs); LinkedIn first on catch-all domains |
+| 3 | web4: role, people and research-question lists by track; Delhi NCR and Indian metros; the two lists in setup and Settings; wording; optional **Find address again** |
+| 4 | Corporate prompts beside the engineer ones (`outbound/prompts/seeker_corporate.py`), chosen by track (`outbound/prompts/tracks.py::seeker_for`). Not built: the note's voice following the family of the lead's best-matching open role |
+| 5 | Discovery by track: searches and boards that suit corporate roles |
+| 6 | Live gate |
+
+### Step 5: where roles come from
+
+No Workday or SmartRecruiters adapter is built. Checked 2026-12-08:
+
+- some `*.myworkdayjobs.com` hosts answer 429 to `robots.txt`;
+- `api.smartrecruiters.com/robots.txt` disallows every agent but LinkedInBot;
+- the workday.com site terms forbid robots and extraction. Whether they reach employers' career sites is unclear and needs a lawyer.
+
+Roles come from web search and the job boards already permitted. TheirStack (itself a scraper) and Adzuna (needs a written commercial licence) are untested options for later. Process, operations and training roles at outsourcing and consulting firms are kept.
+
+### LinkedIn first (corporate track only)
+
+On a catch-all domain nothing is resolved by itself. A lead with a LinkedIn message belongs in **LinkedIn ready**, not Failed. **Find address again** is optional and on demand. Finders and the verifier still run, so other domains get emails as before. Assumption to confirm: this means catch-all domains, not every corporate lead.
+
+## Open
+
+- A note's voice does not follow the family of the lead's best-matching open role; the track alone picks the prompts.
+- No Workday or SmartRecruiters adapter (the `robots.txt` and terms checks above).
+- The employer-group domains (`outbound/providers/data/corporate_groups.json`) are partly unverified.
+- web4 does not show the server's quick answers for years, kind of company and what to avoid.
+- Production has not been checked for companies saved as `bank.in` before it became a suffix.
+- No Postgres test run.
+- The live gate.
+
+## Gate
+
+Not run. One real résumé of the persona, live keys, no mailbox ([live testing](../technical/quality/live-testing.md)):
+
+- [ ] the employer's group is proposed as **Don't contact**;
+- [ ] no private term appears in any search, note or page;
+- [ ] at least 15 relevant leads across HR and Total Rewards, HR operations, process excellence and training, in Delhi NCR or remote India (Total Rewards alone is likely single digits);
+- [ ] contacts are HR or Total Rewards leaders;
+- [ ] 8 of 10 notes acceptable;
+- [ ] seller and engineer goldens unchanged.
+
+Not in Part A: separate fit scores for a main and a second line of work, any change to the catch-all resolver, Exa or the email waterfall order, an Oracle adapter.
+
+## Part B: roadmap
+
+| Step | What |
+|---|---|
+| B1 | A `company_boards` table; detect an applicant system from a domain; grow to 500+ |
+| B2 | Further applicant systems (Oracle, SuccessFactors, Darwinbox, Zoho and others) only where `robots.txt` and terms allow; dedupe; a JobPosting fallback |
+| B3 | Free registries: SEC EDGAR, NSE, SEBI DRHP, OpenFIGI |
+| B4 | Group expansion through GLEIF and SEC Exhibit 21 |
+| B5 | Trigger discovery: 8-K, S-1 and DRHP filings, new India centres |
+| B6 | Move Exa off `/findSimilar` if its deprecation is confirmed |
+| B7 | Two contacts per large company |
+| B8 | Manual follow-up drafts |
+| B9 | Finance, supply chain and commercial families; a second persona's tests; fit scores per track |
+| B10 | DPDP (13 May 2027): provenance, erasure, an India preset; legal review |
+| B11 | Cost: cheaper models for screening; true LinkedIn first |

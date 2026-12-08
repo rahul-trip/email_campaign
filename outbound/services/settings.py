@@ -20,6 +20,7 @@ from outbound.domain.brief import (
     without_rule_out,
 )
 from outbound.domain.candidate import enough_sources
+from outbound.domain.domains import registrable_domain
 from outbound.domain.entities import Campaign, CountryPolicy, Workspace
 from outbound.domain.enums import (
     EntityType,
@@ -27,8 +28,19 @@ from outbound.domain.enums import (
     Provenance,
     SuppressionKind,
     SuppressionReason,
+    Track,
     WorkspaceKind,
 )
+from outbound.domain.profile_lists import (
+    AVOID_COMPANIES,
+    OURS,
+    PRIVATE_TERMS,
+    ListRefused,
+    avoid_companies,
+    private_terms,
+    shown_profile,
+)
+from outbound.domain.track import track_of, with_track
 from outbound.domain.words import say
 from outbound.providers.ports import LlmClient
 from outbound.services.brief import draft
@@ -54,7 +66,12 @@ SENDER_FIELDS = frozenset(
     }
 )  # fmt: skip
 # Only a job seeker's profile has these (phase 6j); a seller sending one is refused as unknown.
-SEEKER_FIELDS = frozenset({"years", "notice_period", "overlap_hours", "roles_sought", "location"})
+SEEKER_FIELDS = frozenset(
+    {
+        "years", "notice_period", "overlap_hours", "roles_sought", "location",
+        PRIVATE_TERMS, AVOID_COMPANIES,  # sensitive: never in the profile file
+    }
+)  # fmt: skip
 SEEKER_TEMPLATE_FIELDS: dict[str, Any] = {
     "years": None, "notice_period": "", "overlap_hours": "", "roles_sought": [], "location": "",
 }  # fmt: skip
@@ -130,6 +147,17 @@ class SuppressionEntry:
     created_at: datetime
 
 
+def keep_avoided_entry(uow: UnitOfWork, domain: str) -> None:
+    """The person added this domain to the do-not-contact list themselves: the entry is theirs
+    now, so unticking the company on their profile later leaves it there."""
+    workspace = uow.workspace()
+    rows = (workspace.sender_profile.get(AVOID_COMPANIES) or []) if workspace else []
+    root = registrable_domain(domain) or domain.strip().lower()
+    if workspace and any(r.get(OURS) and r["domain"] == root for r in rows):
+        kept = [{**r, OURS: False} if r["domain"] == root else r for r in rows]
+        uow.own_workspace.set_sender_profile({**workspace.sender_profile, AVOID_COMPANIES: kept})
+
+
 class SettingsService:
     def __init__(
         self,
@@ -158,7 +186,7 @@ class SettingsService:
     def sender_profile(self) -> dict[str, Any]:
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
-        return dict(workspace.sender_profile) if workspace else {}
+        return shown_profile(workspace.sender_profile) if workspace else {}
 
     def kind(self) -> WorkspaceKind | None:
         with self._uow(self._workspace_id) as uow:
@@ -189,18 +217,57 @@ class SettingsService:
                     raise SettingsError("the privacy policy link must be an https address")
             if seeker and not enough_sources(uow.candidate_sources.all()):
                 raise SettingsError(NEEDS_SOURCES)
+            try:
+                if PRIVATE_TERMS in changes:
+                    changes[PRIVATE_TERMS] = private_terms(changes[PRIVATE_TERMS])
+                if AVOID_COMPANIES in changes:
+                    changes[AVOID_COMPANIES] = avoid_companies(changes[AVOID_COMPANIES])
+            except ListRefused as refused:
+                raise SettingsError(str(refused)) from None
+            before = shown_profile(workspace.sender_profile)
+            edited = any(before.get(k) != v for k, v in changes.items())
             merged = {
                 **workspace.sender_profile,
                 **changes,
                 REVIEWED_KEY: datetime.now(UTC).isoformat(),
             }
+            if seeker:
+                merged = with_track(merged, uow.candidate_sources.resume_text())
+            if AVOID_COMPANIES in changes:
+                merged[AVOID_COMPANIES] = self._apply_avoided(
+                    uow, workspace.sender_profile.get(AVOID_COMPANIES, []), changes[AVOID_COMPANIES]
+                )
             uow.own_workspace.set_sender_profile(merged)
             self._record_change(uow, "sender_profile_reviewed", {"fields": sorted(changes)})
-            if any(workspace.sender_profile.get(k) != v for k, v in changes.items()):
+            if edited:
                 # Companies waiting to be added were judged for the sender as it was.
                 uow.candidates.discard_stale()
             uow.commit()
-        return merged
+        return shown_profile(merged)
+
+    def _apply_avoided(
+        self, uow: UnitOfWork, before: list[dict[str, Any]], after: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Bring the do-not-contact list in line with the ticked companies, and mark on each
+        whether this list made its entry. Only those are ever taken off again: an entry the
+        person (or an opt-out) made stays."""
+        ours = {row["domain"] for row in before if row.get(OURS)}
+        wanted = {row["domain"] for row in after if row["avoid"]}
+        for domain in sorted(ours - wanted):
+            uow.suppressions.remove_manual(SuppressionKind.DOMAIN, domain, actor=self._actor)
+        stored = []
+        for row in after:
+            made = False
+            if row["avoid"]:
+                added = uow.suppressions.add(
+                    SuppressionKind.DOMAIN,
+                    row["domain"],
+                    SuppressionReason.MANUAL,
+                    actor=self._actor,
+                )
+                made = added or row["domain"] in ours
+            stored.append({**row, OURS: made})
+        return stored
 
     def update_seeker_preferences(self, changes: dict[str, Any]) -> dict[str, Any]:
         """Save what a job seeker typed on the search step: roles, notice, overlap, where.
@@ -226,13 +293,15 @@ class SettingsService:
             workspace = self._workspace(uow)
             if workspace.kind is not WorkspaceKind.JOB_SEEKER:
                 raise SettingsError("Search preferences are only for a job-seeker workspace.")
-            merged = {**workspace.sender_profile, **changes}
+            merged = with_track(
+                {**workspace.sender_profile, **changes}, uow.candidate_sources.resume_text()
+            )
             uow.own_workspace.set_sender_profile(merged)
             self._record_change(uow, "seeker_preferences_saved", {"fields": sorted(changes)})
             if any(workspace.sender_profile.get(k) != v for k, v in changes.items()):
                 uow.candidates.discard_stale()
             uow.commit()
-        return merged
+        return shown_profile(merged)
 
     def workspace_settings(self) -> dict[str, Any]:
         """The saved settings, and ``country_rules``: whether the rules apply now (read-only;
@@ -299,11 +368,19 @@ class SettingsService:
         with self._uow(self._workspace_id) as uow:
             return uow.campaigns.all()
 
-    def campaigns_with_kind(self) -> tuple[list[Campaign], WorkspaceKind | None]:
-        """The campaigns and the workspace's kind (for the words they are shown in), one read."""
+    def campaigns_with_kind(self) -> tuple[list[Campaign], WorkspaceKind | None, Track]:
+        """The campaigns, the workspace's kind (for the words they are shown in) and a job
+        seeker's track (for what is weak in their job titles), one read."""
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
-            return uow.campaigns.all(), workspace.kind if workspace else None
+            if workspace is None:
+                return uow.campaigns.all(), None, Track.ENGINEERING
+            return uow.campaigns.all(), workspace.kind, track_of(workspace.sender_profile)
+
+    def track(self) -> Track:
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+        return track_of(workspace.sender_profile) if workspace else Track.ENGINEERING
 
     def create_campaign(self, name: str, target_titles: list[str], **fields: Any) -> Campaign:
         with self._uow(self._workspace_id) as uow:
@@ -525,6 +602,8 @@ class SettingsService:
             )
         with self._uow(self._workspace_id) as uow:
             added = uow.suppressions.add(kind, value, reason, actor=actor)
+            if kind is SuppressionKind.DOMAIN:
+                keep_avoided_entry(uow, value)
             uow.commit()
             return added
 

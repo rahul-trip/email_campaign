@@ -4,14 +4,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, not_, or_, select
 
 from outbound.db.models import CompanyRow, ContactRow, LinkedInMessageRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
+from outbound.db.repositories.companies import linkedin_first
 from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
 from outbound.domain.entities import LinkedInMessage
-from outbound.domain.enums import CompanyStatus, EntityType, FailureKind, LinkedInState
+from outbound.domain.enums import (
+    CompanyStatus,
+    EntityType,
+    FailureKind,
+    HoldReason,
+    LinkedInState,
+)
 from outbound.domain.outcomes import Bucket, bucket_of
 from outbound.domain.qualification import HOT_ABOVE
 from outbound.domain.state_machines import LINKEDIN
@@ -155,11 +162,19 @@ class LinkedInRepository(ScopedRepository):
         if country:
             where.append(func.upper(CompanyRow.country_code) == country.strip().upper())
         if no_email is not None:
-            nobody = and_(
-                CompanyRow.status == CompanyStatus.FAILED,
-                CompanyRow.failure_kind.in_((FailureKind.NO_PERSON, FailureKind.NO_EMAIL)),
+            nobody = or_(
+                and_(
+                    CompanyRow.status == CompanyStatus.FAILED,
+                    CompanyRow.failure_kind.in_((FailureKind.NO_PERSON, FailureKind.NO_EMAIL)),
+                ),
+                and_(  # a corporate job seeker's unproven catch-all: nothing provable either
+                    CompanyRow.status == CompanyStatus.HELD,
+                    CompanyRow.hold_reason == HoldReason.CATCH_ALL_UNVERIFIED,
+                    linkedin_first(),
+                ),
             )
-            where.append(nobody if no_email else ~nobody)
+            # A null column must not drop a row from the "others".
+            where.append(nobody if no_email else not_(func.coalesce(nobody, False)))
         if text:
             like = f"%{text.strip().lower()}%"
             where.append(
@@ -200,7 +215,7 @@ class LinkedInRepository(ScopedRepository):
             ContactRow.rank,
         ]
         stmt = (
-            select(LinkedInMessageRow, CompanyRow, ContactRow, company_newest)
+            select(LinkedInMessageRow, CompanyRow, ContactRow, company_newest, linkedin_first())
             .join(CompanyRow, CompanyRow.id == LinkedInMessageRow.company_id)
             .join(ContactRow, ContactRow.id == LinkedInMessageRow.contact_id)
             .where(*where, CompanyRow.workspace_id == self._workspace_id)
@@ -225,12 +240,13 @@ class LinkedInRepository(ScopedRepository):
                     fit_score=company.fit_score,
                     waiting_for_credit=company.credit_wait_step is not None,
                     has_linkedin=message.state is not LinkedInState.SKIPPED,
+                    linkedin_first=first,
                 ),
                 company.status,
                 company.failure_kind,
                 company.country_code,
                 company.fit_reason,
             )
-            for message, company, contact, _ in self._session.execute(stmt)
+            for message, company, contact, _, first in self._session.execute(stmt)
         ]
         return rows, total
