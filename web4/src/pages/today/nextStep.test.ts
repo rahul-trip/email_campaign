@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, rolesFromSearch, sourcesNote, type NextInput } from "./nextStep.ts";
+import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, rolesFromSearch, rolesOfSearch, sourcesNote, type NextInput } from "./nextStep.ts";
 
 const base: NextInput = { setupDone: true, review: 0, linkedin: 0, missing: null, searching: true, looked: 5, nouns: { message: "intro note", messages: "intro notes" } };
 
@@ -68,4 +68,11 @@ test("sources are named in words", () => {
   assert.match(sourcesNote({ ...none, linkedin: true }), /Add your résumé, or one more/);
   assert.match(sourcesNote({ ...none, resume: true }), /Read: résumé\. A résumé alone is enough/);
   assert.match(sourcesNote(none), /Nothing read yet/);
+});
+
+test("a corporate profile with roles only as the search's titles, and no salary floor, has nothing missing", () => {
+  const roles = rolesOfSearch("Companies that hire.", ["Total Rewards Manager", " "]);
+  const fs = facts("job", { signature_title: "Analyst", years: 7, location: "Pune", timezone: "Asia/Kolkata", notice_period: "30 days" }, { salary: "", segments: [], roles });
+  assert.deepEqual(roles, ["Total Rewards Manager"]);
+  assert.equal(fs.filter((f) => f.missing && !f.optional).length, 0);
 });

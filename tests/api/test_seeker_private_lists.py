@@ -180,3 +180,17 @@ def test_an_older_profile_gets_its_track_stored_once_and_never_overwritten(
         )
         uow.commit()
     assert ready.get("/api/setup").json()["track"] == "corporate"  # the stored value stays
+
+
+def test_a_former_employer_stays_former_after_saving_and_reading_again(
+    ready: Api,
+    seeker_ws: str,  # noqa: F811
+) -> None:
+    rows = [
+        {"name": "Acme", "domain": "acme-synthetic.com", "relation": "former", "avoid": False},
+        {"name": "Globex", "domain": "", "relation": "former", "avoid": False},
+    ]
+    assert save(ready, avoid_companies=rows)["avoid_companies"] == rows
+    shown = ready.get(PATH).json()
+    assert shown["avoid_companies"] == rows
+    assert "avoid_proposals" not in shown

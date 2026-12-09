@@ -345,7 +345,12 @@ def _json(response: Any) -> Any:
 def normal(value: Any) -> Any:
     """``value`` with ids, times and a page's secret address replaced, so two runs compare."""
     if isinstance(value, dict):
-        return {normal(k): "<varies>" if k in VARIES else normal(v) for k, v in value.items()}
+        # A draft's writer fingerprint is a hash that moves with every prompt change: not text.
+        return {
+            normal(k): "<varies>" if k in VARIES else normal(v)
+            for k, v in value.items()
+            if k != "fingerprint"
+        }
     if isinstance(value, list):
         return [normal(v) for v in value]
     if isinstance(value, str):

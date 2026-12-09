@@ -19,6 +19,7 @@ from outbound.domain.enums import (
     LeadChargePart,
     LinkedInState,
     MessageState,
+    Track,
     WorkspaceKind,
 )
 from outbound.domain.footer import (
@@ -28,8 +29,10 @@ from outbound.domain.footer import (
     with_privacy,
 )
 from outbound.domain.policies import PolicyOutcome, is_sendable
+from outbound.domain.profile_lists import PROFILE_STAMP, profile_stamp
 from outbound.domain.proof_page import proof_address
 from outbound.domain.sender import sender_for
+from outbound.domain.track import track_of
 from outbound.domain.words import say
 from outbound.providers.ports import LlmClient
 from outbound.stages.base import StageContext, StageFailure, StageResult
@@ -214,9 +217,11 @@ class CopyStage:
                     charges=(LeadChargePart.REACHED,),
                 )
         output = run_copy(self._llm, copy_input)
-        output = dataclasses.replace(
-            output, snippets={**output.snippets, "fingerprint": fingerprint}
-        )
+        stamped = {**output.snippets, "fingerprint": fingerprint}
+        if kind is WorkspaceKind.JOB_SEEKER and track_of(profile) is Track.CORPORATE:
+            # Review flags this note once the profile it was written from changes.
+            stamped[PROFILE_STAMP] = profile_stamp(profile)
+        output = dataclasses.replace(output, snippets=stamped)
         if token and not page_url and not standing:  # a note with no https address has no page
             output = dataclasses.replace(
                 output, snippets={**output.snippets, "proof_page_reason": "no_https"}
@@ -229,7 +234,7 @@ class CopyStage:
         )
 
 
-WRITER_FINGERPRINT_VERSION = "1"  # bump when the writer's prompts change in a way to rewrite for
+WRITER_FINGERPRINT_VERSION = "2"  # bump when the writer's prompts change in a way to rewrite for
 
 
 def _plain(value: Any) -> Any:

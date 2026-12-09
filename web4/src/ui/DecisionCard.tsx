@@ -51,7 +51,7 @@ export function DecisionCard({ item, primary, to }: { item: ReviewItem; primary?
           Review {words.message.toLowerCase()}
         </Link>
         {!readOnly && (
-          <Link to={to} search={{ message: item.message.id, notafit: 1 }} className={buttonClass("tertiary", "md")}>
+          <Link to={to} search={{ message: item.message.id, notafit: 1 }} title="Tell us this company isn't right; we'll stop it and learn from it." className={buttonClass("tertiary", "md")}>
             Not a fit
           </Link>
         )}

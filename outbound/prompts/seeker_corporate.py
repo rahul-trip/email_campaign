@@ -456,6 +456,17 @@ How to write the body
    in that list, never reword its title, and never say a role is open when the list says none.
    When none is listed, ask as above, without naming any role.
 
+Specific, not generic (a note that could go to any company fails)
+- Name the target by the exact role title in "Roles they look for", never by a broader field:
+  no "operations management", "process management" or "people operations" unless that line
+  says it. The fact about the company and the sender's work must belong together: say in a
+  clause how that work applies to what this company does.
+- The opening is a single concrete fact from a research line, never the company's size, headcount
+  or a list of what it sells or offers ("X sells A, B and C" is a weak opening). When the research
+  gives nothing specific, open with the sender's closest work and what the role needs.
+- The reading grade limit applies whether or not a link follows: short sentences of common words,
+  one idea each. Count again after writing; a draft over grade 9 is sent back.
+
 Never
 - flattery ("impressive", "admire", "love what you are doing") or "passionate";
 - a CV in prose: no list of jobs, skills or tools;

@@ -16,7 +16,7 @@ import { useToast } from "../../ui/overlay";
 import { DontContact, KeepPrivate } from "../../ui/PrivacyLists";
 import { TrueCheck } from "../onboarding/Parts";
 import { activeOf, useCampaigns } from "../onboarding/api";
-import { refusedFields, withDerived } from "./profile/derive";
+import { aboutFromRoles, refusedFields, refusedKeys, withDerived } from "./profile/derive";
 import { ApiProblem } from "../../api/client";
 import { Details, Panel, Problem, ReadOnly, useAdmin, useViewing } from "./parts";
 import { JobProfile } from "./profile/JobProfile";
@@ -116,6 +116,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
   const text = (key: string) => String(draft[key] ?? "");
   const set = (key: string) => (e: { target: { value: string } }) => keep({ ...edits, fields: { ...edits?.fields, [key]: e.target.value } });
   const privacy = privacyProblem(draft.privacy_url);
+  const aboutSuggestion = seeker ? aboutFromRoles(draft.narrative, Array.isArray(draft.roles_sought) ? (draft.roles_sought as string[]) : []) : null;
   const setList = (key: string, value: unknown) => keep({ ...edits, fields: { ...edits?.fields, [key]: value } });
   const { corporate, words: trackWords, quick } = useTrack();
   const avoid = avoidOf(draft.avoid_companies);
@@ -142,6 +143,19 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
         ...("privacy_url" in draft ? { privacy_url: text("privacy_url").trim() } : {}),
       };
       return ok(client.PUT("/api/settings/sender-profile", { body: body as never }));
+    },
+    onError: (error) => {
+      // What the server refused is not kept for the next visit (it would only be refused again).
+      if (!(error instanceof ApiProblem) || error.status !== 422 || !edits) return;
+      const refused = refusedKeys(error.fields);
+      const fields = Object.fromEntries(Object.entries(edits.fields ?? {}).filter(([k]) => !refused.includes(k)));
+      const lists = Object.fromEntries(Object.entries(edits.lists ?? {}).filter(([k]) => !refused.includes(k)));
+      try {
+        if (Object.keys(fields).length || Object.keys(lists).length || edits.examples) window.localStorage.setItem(storeKey, JSON.stringify({ ...edits, fields, lists }));
+        else window.localStorage.removeItem(storeKey);
+      } catch {
+        // storage refused: nothing was kept anyway
+      }
     },
     onSuccess: async () => {
       // the saved profile is read again first, so the old values never flash back
@@ -236,6 +250,16 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
                   {(p) => <Textarea {...p} rows={4} value={typed[key] ?? ""} onChange={(e) => setTyped(key, e.target.value)} />}
                 </Field>
               ))}
+              {seeker && can && aboutSuggestion && (
+                <div className="sm:col-span-2" data-testid="about-from-roles">
+                  <Notice tone="warn" title="From your roles">
+                    Your About text says &ldquo;{aboutSuggestion.was}&rdquo;, which does not match the roles you confirmed. Suggested: &ldquo;{aboutSuggestion.text}&rdquo; Nothing changes until you use it and save.{" "}
+                    <Button size="sm" variant="tertiary" onClick={() => set("narrative")({ target: { value: aboutSuggestion.text } })}>
+                      Use this
+                    </Button>
+                  </Notice>
+                </div>
+              )}
               <Field label={seeker ? "About you" : "About you and the company"} hint="Background, voice and what sets you apart. The writer reads all of it." className="sm:col-span-2">
                 {(p) => <Textarea {...p} rows={5} value={text("narrative")} onChange={set("narrative")} />}
               </Field>

@@ -173,3 +173,10 @@ export function rolesFromSearch(text: string | null | undefined): string[] {
   const m = /^Roles I want: (.+?)\.?$/m.exec(text ?? "");
   return m ? m[1].split(",").map((r) => r.trim()).filter(Boolean) : [];
 }
+
+/** The roles a job seeker's search holds: those in its text, else the titles it writes to (a search made on the
+ * Roles step lists them only as titles, so a profile with no roles of its own is not "missing" them). */
+export function rolesOfSearch(text: string | null | undefined, titles: readonly string[] | null | undefined): string[] {
+  const listed = rolesFromSearch(text);
+  return listed.length ? listed : (titles ?? []).map((t) => t.trim()).filter(Boolean);
+}

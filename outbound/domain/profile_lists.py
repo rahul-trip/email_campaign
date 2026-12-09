@@ -6,6 +6,8 @@ person in the web app only, never in the profile file or to a chat app."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
@@ -260,3 +262,38 @@ def _employer_terms(
             said.add(name.casefold())
             out.append(PrivateTerm(name, "my current employer" if current else "a former employer"))
     return sorted(out, key=lambda t: -len(t.term))
+
+
+PROFILE_STAMP = (
+    "profile_stamp"  # in a corporate seeker's draft snippets: the profile it was written from
+)
+
+
+def profile_stamp(profile: Mapping[str, Any]) -> str:
+    """A short hash of what the writer is told about the person (the profile as a prompt sees it,
+    without the time it was last confirmed). Two stamps differ when the profile changed."""
+    shaped = {k: v for k, v in for_prompt(profile).items() if k != "reviewed_at"}
+    return hashlib.sha256(json.dumps(shaped, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def written_before_profile_changed(
+    profile: Mapping[str, Any], snippets: Mapping[str, Any] | None, written_at: datetime | None
+) -> bool:
+    """A corporate seeker's draft was written from an older profile: by the stamp kept with it, or
+    for an older draft with no stamp, because the profile was confirmed after it was written.
+    Never true for a seller or an engineer."""
+    if track_of(profile) is not Track.CORPORATE:
+        return False
+    stamp = (snippets or {}).get(PROFILE_STAMP)
+    if stamp:
+        return bool(stamp != profile_stamp(profile))
+    confirmed = profile.get("reviewed_at")
+    if not isinstance(confirmed, str) or written_at is None:
+        return False
+    try:
+        at = datetime.fromisoformat(confirmed)
+    except ValueError:
+        return False
+    if (at.tzinfo is None) != (written_at.tzinfo is None):
+        at, written_at = at.replace(tzinfo=None), written_at.replace(tzinfo=None)
+    return at > written_at

@@ -64,11 +64,17 @@ function AddTerm({ values, onChange }: { values: PrivateTerm[]; onChange: (v: Pr
   );
 }
 
+/** A proposed employer the person answers (a relation picked, or Confirm) joins the saved list, so the answer is kept
+ * with the next save; picking a relation alone does not tick it. */
+export function proposalKept(values: AvoidCompany[], proposal: AvoidCompany, relation: AvoidCompany["relation"], avoid = false): AvoidCompany[] {
+  if (values.some((v) => v.name === proposal.name)) return values;
+  return [...values, { ...proposal, relation, avoid }];
+}
+
 export function DontContact({ values, proposals = [], onChange }: { values: AvoidCompany[]; proposals?: AvoidCompany[]; onChange: (v: AvoidCompany[]) => void }) {
   const id = useId();
   // Rows being given their website here keep the box while it is typed in.
   const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
-  const [kind, setKind] = useState<Record<string, AvoidCompany["relation"]>>({});
   const set = (i: number, change: Partial<AvoidCompany>) => onChange(values.map((x, j) => (j === i ? { ...x, ...change } : x)));
   return (
     <fieldset className="min-w-0">
@@ -110,11 +116,11 @@ export function DontContact({ values, proposals = [], onChange }: { values: Avoi
             {proposals.filter((c) => !values.some((v) => v.name === c.name)).map((c) => (
               <li key={c.name} className="flex flex-wrap items-center gap-2">
                 <span className="text-body text-ink">{c.name}</span>
-                <Select className="basis-36" aria-label={W.relationFor(c.name)} value={kind[c.name] ?? c.relation} onChange={(e) => setKind({ ...kind, [c.name]: e.target.value as AvoidCompany["relation"] })}>
+                <Select className="basis-36" aria-label={W.relationFor(c.name)} value={c.relation} onChange={(e) => onChange(proposalKept(values, c, e.target.value as AvoidCompany["relation"]))}>
   <option value="current">{W.relation.current}</option>
   <option value="former">{W.relation.former}</option>
 </Select>
-                <Button type="button" variant="secondary" onClick={() => onChange([...values, { ...c, relation: kind[c.name] ?? c.relation, avoid: true }])}>
+                <Button type="button" variant="secondary" onClick={() => onChange(proposalKept(values, c, c.relation, true))}>
                   Confirm
                 </Button>
               </li>
