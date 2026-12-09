@@ -4,9 +4,9 @@
  * proposals missed. Only edits; the page around it saves.
  */
 import { X } from "lucide-react";
-import { useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { AvoidCompany, PrivateTerm } from "../lib/track";
-import { proposalKept } from "./proposals";
+import { avoidGroups, groupRelation, proposalKept, setGroup, sitesText } from "./proposals";
 import { PRIVACY_WORDS as W } from "../lib/words";
 import { Button } from "./core";
 import { Input, Select } from "./form";
@@ -75,6 +75,50 @@ function AddTerm({ values, onChange }: { values: PrivateTerm[]; onChange: (v: Pr
   );
 }
 
+/** Rows that share a company name: one heading, one master tick and one relation for all its sites; each site keeps its own tick. */
+function Group({ id, name, idx, values, onChange, row }: { id: string; name: string; idx: number[]; values: AvoidCompany[]; onChange: (v: AvoidCompany[]) => void; row: (i: number, inGroup?: boolean) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const master = useRef<HTMLInputElement>(null);
+  const on = idx.filter((i) => values[i]!.avoid).length;
+  useEffect(() => {
+    if (master.current) master.current.indeterminate = on > 0 && on < idx.length;
+  }, [on, idx.length]);
+  const relation = groupRelation(values, idx);
+  return (
+    <li className="rounded-xl border border-line px-3 py-1" data-testid="avoid-group">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <label htmlFor={id} className="flex min-h-8 min-w-0 flex-1 basis-48 cursor-pointer items-center gap-2 text-body font-semibold text-ink pointer-coarse:min-h-11">
+          <input ref={master} id={id} type="checkbox" className="size-4 shrink-0 accent-primary" checked={on === idx.length} onChange={(e) => onChange(setGroup(values, idx, { avoid: e.target.checked }))} />
+          <span className="min-w-0 break-words">
+            {name} group <span className="font-normal text-muted">· {sitesText(idx.length)}</span>
+          </span>
+        </label>
+        <Select className="basis-44" aria-label={W.relationFor(`${name} group`)} value={relation ?? ""} onChange={(e) => onChange(setGroup(values, idx, { relation: e.target.value as AvoidCompany["relation"] }))}>
+          {relation === null && (
+            <option value="" disabled>
+              Mixed
+            </option>
+          )}
+          <option value="current">{W.relation.current}</option>
+          <option value="former">{W.relation.former}</option>
+        </Select>
+        <Button type="button" variant="tertiary" size="sm" aria-expanded={open} aria-controls={`${id}-sites`} onClick={() => setOpen(!open)}>
+          {open ? "Hide sites" : "Show sites"}
+        </Button>
+      </div>
+      {open && (
+        <ul id={`${id}-sites`} className="mt-1 space-y-1 border-t border-line py-1 pl-6">
+          {idx.map((i) => (
+            <li key={i} className="flex flex-wrap items-center gap-2">
+              {row(i, true)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 export { proposalKept };
 
 export function DontContact({ values, proposals = [], onChange }: { values: AvoidCompany[]; proposals?: AvoidCompany[]; onChange: (v: AvoidCompany[]) => void }) {
@@ -82,44 +126,59 @@ export function DontContact({ values, proposals = [], onChange }: { values: Avoi
   // Rows being given their website here keep the box while it is typed in.
   const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
   const set = (i: number, change: Partial<AvoidCompany>) => onChange(values.map((x, j) => (j === i ? { ...x, ...change } : x)));
+  /** One site's own tick (and website box); inside a group the relation is the group's. */
+  const row = (i: number, inGroup = false) => {
+    const c = values[i]!;
+    return (
+      <>
+        <label htmlFor={`${id}-${i}`} className="flex min-h-8 cursor-pointer flex-wrap items-center gap-2 text-body text-ink pointer-coarse:min-h-11">
+          <input id={`${id}-${i}`} type="checkbox" className="size-4 accent-primary" checked={c.avoid} onChange={(e) => set(i, { avoid: e.target.checked })} />
+          {c.name}
+          {c.domain && <span className="text-small text-muted">{c.domain}</span>}
+          {!c.domain && looksLikeTitle(c.name) && <TitleLabel />}
+        </label>
+        {!c.domain && looksLikeTitle(c.name) && (
+          <Button type="button" variant="tertiary" size="sm" aria-label={`Remove ${c.name}`} onClick={() => onChange(values.filter((_, j) => j !== i))}>
+            Remove
+          </Button>
+        )}
+        {!inGroup && (
+          <Select className="basis-36" aria-label={W.relationFor(c.name)} value={c.relation} onChange={(e) => set(i, { relation: e.target.value as AvoidCompany["relation"] })}>
+            <option value="current">{W.relation.current}</option>
+            <option value="former">{W.relation.former}</option>
+          </Select>
+        )}
+        {c.avoid && (!c.domain || typed.has(c.name)) && (
+          <Input
+            className="min-w-0 flex-1 basis-40"
+            aria-label={W.siteFor(c.name)}
+            placeholder={W.addSite}
+            value={c.domain}
+            maxLength={200}
+            onKeyDown={onEnter(() => {})}
+            onChange={(e) => {
+              setTyped((t) => new Set(t).add(c.name));
+              set(i, { domain: e.target.value.trim() });
+            }}
+          />
+        )}
+      </>
+    );
+  };
   return (
     <fieldset className="min-w-0">
       <legend className="text-small font-semibold text-ink-2">{W.avoid}</legend>
       <p className="mb-1 text-small text-muted">{W.avoidHint}</p>
-      <ul>
-        {values.map((c, i) => (
-          <li key={`${i}:${c.name}`} className="flex flex-wrap items-center gap-2">
-            <label htmlFor={`${id}-${i}`} className="flex min-h-8 cursor-pointer flex-wrap items-center gap-2 text-body text-ink pointer-coarse:min-h-11">
-              <input id={`${id}-${i}`} type="checkbox" className="size-4 accent-primary" checked={c.avoid} onChange={(e) => set(i, { avoid: e.target.checked })} />
-              {c.name}
-              {c.domain && <span className="text-small text-muted">{c.domain}</span>}
-              {!c.domain && looksLikeTitle(c.name) && <TitleLabel />}
-            </label>
-            {!c.domain && looksLikeTitle(c.name) && (
-              <Button type="button" variant="tertiary" size="sm" aria-label={`Remove ${c.name}`} onClick={() => onChange(values.filter((_, j) => j !== i))}>
-                Remove
-              </Button>
-            )}
-            <Select className="basis-36" aria-label={W.relationFor(c.name)} value={c.relation} onChange={(e) => set(i, { relation: e.target.value as AvoidCompany["relation"] })}>
-  <option value="current">{W.relation.current}</option>
-  <option value="former">{W.relation.former}</option>
-</Select>
-            {c.avoid && (!c.domain || typed.has(c.name)) && (
-              <Input
-                className="min-w-0 flex-1 basis-40"
-                aria-label={W.siteFor(c.name)}
-                placeholder={W.addSite}
-                value={c.domain}
-                maxLength={200}
-                onKeyDown={onEnter(() => {})}
-                onChange={(e) => {
-                  setTyped((t) => new Set(t).add(c.name));
-                  set(i, { domain: e.target.value.trim() });
-                }}
-              />
-            )}
-          </li>
-        ))}
+      <ul className="space-y-1">
+        {avoidGroups(values).map((g) =>
+          g.idx.length === 1 ? (
+            <li key={`${g.idx[0]}:${g.name}`} className="flex flex-wrap items-center gap-2">
+              {row(g.idx[0]!)}
+            </li>
+          ) : (
+            <Group key={`g:${g.name}`} id={`${id}-g${g.idx[0]}`} name={g.name} idx={g.idx} values={values} onChange={onChange} row={row} />
+          ),
+        )}
       </ul>
       {proposals.some((c) => !values.some((v) => v.name === c.name)) && (
         <div className="mt-2" data-testid="avoid-proposals">
