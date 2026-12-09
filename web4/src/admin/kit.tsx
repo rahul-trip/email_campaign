@@ -3,7 +3,7 @@
  * a table, a status pill, the kind badge and the loading / error gate every page reads through.
  */
 import type { UseQueryResult } from "@tanstack/react-query";
-import { AlertCircle, Briefcase, Building2, Check, ChevronDown } from "lucide-react";
+import { AlertCircle, Briefcase, Building2, Check, ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ApiProblem, type Schemas } from "../api/client";
 import { useMe } from "../app/session";
@@ -11,6 +11,7 @@ import { cx } from "../lib/cx";
 import { DICTIONARY, modeOf } from "../mode/dictionary";
 import { Block, Button, ErrorState } from "../ui/core";
 import { Field, Input, Textarea } from "../ui/form";
+import { useParam } from "./nav";
 import { StatusBadge } from "../ui/badges";
 
 export type Kind = Schemas["WorkspaceKind"];
@@ -75,7 +76,13 @@ export function Gate<T>({ query, rows = 4, children }: { query: UseQueryResult<T
 /** What a refused or failed change says, in the server's words. */
 export function Problem({ error, className }: { error: unknown; className?: string }) {
   if (!error) return null;
-  const text = error instanceof ApiProblem || error instanceof Error ? error.message : "That did not work.";
+  // A refusal the server worded for people is shown as it is; a crash or an unknown failure gets a plain line and a reference to quote.
+  const text =
+    error instanceof ApiProblem
+      ? error.status >= 500 || !error.message
+        ? `That did not work on our side. Try again; if it keeps happening, tell the team: ${error.code || "error"} (${error.status}) at ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.`
+        : error.message
+      : "That did not work. Check your connection and try again.";
   return (
     <p role="alert" className={cx("flex items-start gap-1.5 text-small text-error", className)}>
       <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -134,17 +141,74 @@ export function Section({ title, subtitle, actions, fold, children, className }:
   );
 }
 
+/** On a phone (below 640px) each row becomes a card: the heading row is hidden and each cell shows its `label`. */
 export const Table = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <div className={cx("relative overflow-x-auto rounded-xl border border-line bg-surface", className)}>
+  <div className={cx("relative overflow-x-auto rounded-xl border border-line bg-surface max-sm:[&_table]:block max-sm:[&_tbody]:block max-sm:[&_thead]:sr-only max-sm:[&_tr]:block max-sm:[&_tr]:border-b max-sm:[&_tr]:border-line max-sm:[&_tr]:py-2", className)}>
     <table className="w-full text-left text-body">{children}</table>
   </div>
 );
-export const Th = ({ children, className }: { children?: ReactNode; className?: string }) => (
-  <th scope="col" className={cx("border-b border-line bg-surface-2 px-3 py-2 text-label font-semibold whitespace-nowrap text-muted", className)}>
+export const Th = ({ children, className, sort }: { children?: ReactNode; className?: string; sort?: "ascending" | "descending" | "none" }) => (
+  <th scope="col" aria-sort={sort} className={cx("border-b border-line bg-surface-2 px-3 py-2 text-label font-semibold whitespace-nowrap text-muted", className)}>
     {children}
   </th>
 );
-export const Td = ({ children, className }: { children?: ReactNode; className?: string }) => <td className={cx("border-b border-line px-3 py-2.5 align-middle", className)}>{children}</td>;
+export const Td = ({ children, className, label }: { children?: ReactNode; className?: string; label?: string }) => (
+  <td data-label={label} className={cx("border-b border-line px-3 py-2.5 align-middle max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:border-0 max-sm:py-1 max-sm:before:text-label max-sm:before:text-muted max-sm:before:content-[attr(data-label)]", className)}>{children}</td>
+);
+
+export type Sort = { key: string; dir: "ascending" | "descending" };
+
+/** The sort held in the address (`?sort=name&dir=desc`) and a function that orders rows by it. */
+export function useSort<T>(getters: Record<string, (row: T) => string | number | null | undefined>, initial?: Sort): { sort: Sort | null; toggle: (key: string) => void; apply: (rows: T[]) => T[]; aria: (key: string) => "ascending" | "descending" | "none" } {
+  const [key, setKey] = useParam("sort", initial?.key ?? "");
+  const [dir, setDir] = useParam("dir", initial?.dir === "descending" ? "desc" : "asc");
+  const sort: Sort | null = key && getters[key] ? { key, dir: dir === "desc" ? "descending" : "ascending" } : null;
+  const toggle = (k: string) => {
+    if (sort?.key === k) setDir(sort.dir === "ascending" ? "desc" : "asc");
+    else {
+      setKey(k);
+      setDir("asc");
+    }
+  };
+  const apply = (rows: T[]) => {
+    if (!sort) return rows;
+    const get = getters[sort.key]!;
+    const sign = sort.dir === "ascending" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const x = get(a) ?? "";
+      const y = get(b) ?? "";
+      return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * sign;
+    });
+  };
+  return { sort, toggle, apply, aria: (k) => (sort?.key === k ? sort.dir : "none") };
+}
+
+/** A column heading you can sort by: a button inside the th, with `aria-sort` on the th. */
+export function SortTh({ label, id, s, className }: { label: string; id: string; s: { aria: (key: string) => "ascending" | "descending" | "none"; toggle: (key: string) => void }; className?: string }) {
+  const state = s.aria(id);
+  const Icon = state === "ascending" ? ChevronUp : state === "descending" ? ChevronDown : ChevronsUpDown;
+  return (
+    <Th sort={state} className={className}>
+      <button type="button" onClick={() => s.toggle(id)} className="-mx-1 inline-flex min-h-8 items-center gap-1 rounded px-1 font-semibold hover:text-ink">
+        {label}
+        <Icon className="size-3.5" aria-hidden />
+      </button>
+    </Th>
+  );
+}
+
+/** A search box that waits for a pause in typing before it changes the address (and so the query). */
+export function SearchField({ label, name = "q", placeholder, className }: { label: string; name?: string; placeholder?: string; className?: string }) {
+  const [value, setValue] = useParam(name);
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  useEffect(() => {
+    if (text === value) return;
+    const t = window.setTimeout(() => setValue(text), 300);
+    return () => window.clearTimeout(t);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Field label={label} className={className}>{(p) => <Input {...p} type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} />}</Field>;
+}
 
 /** A plain checkbox with its words and an optional hint; at least 24px to hit. */
 export function Check2({ label, hint, checked, onChange, disabled }: { label: string; hint?: ReactNode; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
@@ -167,7 +231,11 @@ export function Dialog({ title, onClose, footer, children }: { title: string; on
   const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      if (opener?.isConnected) opener.focus();
+    };
   }, []);
   return (
     <dialog

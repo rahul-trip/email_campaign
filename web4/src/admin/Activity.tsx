@@ -10,7 +10,7 @@ import { client, ok, type Schemas } from "../api/client";
 import { DICTIONARY } from "../mode/dictionary";
 import { Button, buttonClass, Empty, PageHeader } from "../ui/core";
 import { Field, Input, Segmented, Select } from "../ui/form";
-import { Gate, KindBadge, KindOptions, Pill, Section, Table, Td, Th } from "./kit";
+import { Dialog, Gate, KindBadge, KindOptions, Pill, Section, Table, Td, Th } from "./kit";
 import { useParam } from "./nav";
 
 type Summary = Schemas["ActivitySummaryOut"];
@@ -167,6 +167,7 @@ export function ActivityPage() {
   if (q) params.set("q", q);
   if (marketingOnly) params.set("marketing_only", "true");
   const audience = new URLSearchParams({ since: sinceIso, marketing_only: "true", ...(k ? { kind: k } : {}) });
+  const [audienceAsk, setAudienceAsk] = useState(false);
   const shown = events.data && marketingOnly ? events.data.filter((e) => e.marketing_opt_in) : events.data;
 
   return (
@@ -177,10 +178,24 @@ export function ActivityPage() {
         actions={
           <>
             <a href={`/api/admin/activity.csv?${params}`} className={buttonClass("secondary", "sm")}><Download className="size-4" aria-hidden /> Export activity CSV</a>
-            <a href={`/api/admin/activity/audience.csv?${audience}`} className={buttonClass("primary", "sm")}><Download className="size-4" aria-hidden /> Export audience CSV</a>
+            <Button variant="primary" size="sm" onClick={() => setAudienceAsk(true)}><Download className="size-4" aria-hidden /> Export audience CSV</Button>
           </>
         }
       />
+      {audienceAsk && (
+        <Dialog
+          title="Export the audience list?"
+          onClose={() => setAudienceAsk(false)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setAudienceAsk(false)}>Cancel</Button>
+              <a href={`/api/admin/activity/audience.csv?${audience}`} onClick={() => setAudienceAsk(false)} className={buttonClass("primary", "md")}>Download the CSV</a>
+            </>
+          }
+        >
+          <p className="text-body text-ink-2">The file holds the email addresses of people who agreed to hear from us. It is personal data: keep it only as long as you need it and share it only for the mailing it is for.</p>
+        </Dialog>
+      )}
       <div className="card mb-5 flex flex-wrap items-end gap-3 p-3">
         <Segmented label="Period" value={days as (typeof DAYS)[number]["value"]} onChange={(v) => { setDays(v); setLimit(50); }} options={DAYS} />
         <Field label="Workspace kind">{(p) => <Select {...p} value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All kinds</option><KindOptions /></Select>}</Field>

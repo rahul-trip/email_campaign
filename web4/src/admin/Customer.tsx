@@ -490,7 +490,10 @@ const OVERRIDE_LABELS: Record<string, string> = {
 function OverrideDialog({ d, keyName, onClose, onDone }: { d: Detail; keyName: string; onClose: () => void; onDone: () => void }) {
   const current = { monthly_credits: d.row.credits.monthly, seats: d.row.seats, mailboxes: d.row.mailbox_limit, active_campaigns: d.row.active_campaigns, max_leads_per_run: d.row.max_leads_per_run, max_prospect_budget: d.row.max_prospect_budget_credits }[keyName];
   const [unlimited, setUnlimited] = useState(current === null);
-  const [value, setValue] = useState(current ?? 0);
+  const [text, setText] = useState(String(current ?? 0));
+  const n = Number(text);
+  const problem = unlimited ? undefined : text.trim() === "" ? "Enter a number, or tick No limit." : !Number.isInteger(n) || n < 0 ? "Use a whole number, 0 or more." : undefined;
+  const value = n;
   const [until, setUntil] = useState("");
   const [note, setNote] = useState("");
   const save = useMutation({
@@ -504,13 +507,13 @@ function OverrideDialog({ d, keyName, onClose, onDone }: { d: Detail; keyName: s
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>Set</Button>
+          <Button variant="primary" busy={save.isPending} disabled={Boolean(problem)} onClick={() => save.mutate()}>Set</Button>
         </>
       }
     >
       <p className="text-small text-muted">Now: {current ?? "no limit"}. This replaces the plan&rsquo;s value for this customer only.</p>
       <Check2 label="No limit" checked={unlimited} onChange={setUnlimited} />
-      {!unlimited && <Field label="New limit">{(p) => <Input {...p} type="number" min={0} value={value} onChange={(e) => setValue(Math.max(0, Number(e.target.value)))} />}</Field>}
+      {!unlimited && <Field label="New limit" error={problem}>{(p) => <Input {...p} type="number" min={0} step={1} value={text} onChange={(e) => setText(e.target.value)} />}</Field>}
       <Field label="Until" hint="Optional. Empty: no end.">{(p) => <Input {...p} type="date" value={until} onChange={(e) => setUntil(e.target.value)} />}</Field>
       <NoteField value={note} onChange={setNote} />
       <Problem error={save.error} />

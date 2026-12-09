@@ -6,13 +6,14 @@ import { ago, credits, usd } from "../lib/format";
 import { AccessPill } from "./Customer";
 import { Button, Empty, PageHeader } from "../ui/core";
 import { ChipToggle, Field, Input, Select } from "../ui/form";
-import { Dialog, Gate, KindBadge, KindOptions, Pill, Problem, Table, Td, Th, healthOf, type Kind } from "./kit";
+import { Dialog, Gate, KindBadge, KindOptions, Pill, Problem, SearchField, SortTh, Table, Td, Th, healthOf, useSort, type Kind } from "./kit";
 import { A, useParam } from "./nav";
 
 type Row = Schemas["CustomerRowOut"];
 
 export function CustomersPage() {
   const [q, setQ] = useParam("q");
+  const sorter = useSort<Row>({ name: (r) => r.name.toLowerCase(), kind: (r) => r.kind, plan: (r) => r.plan_name, used: (r) => r.credits.used_milli, month: (r) => r.credits_milli, active: (r) => (r.last_active ? new Date(r.last_active).getTime() : 0), health: (r) => healthOf(r).word });
   const [plan, setPlan] = useParam("plan");
   const [access, setAccess] = useParam("access");
   const [kind, setKind] = useParam("kind");
@@ -45,7 +46,7 @@ export function CustomersPage() {
         }
       />
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <Field label="Search" className="w-64">{(p) => <Input {...p} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or address" />}</Field>
+        <SearchField label="Search" className="w-64" placeholder="Name or address" />
         <Field label="Plan">
           {(p) => (
             <Select {...p} value={plan} onChange={(e) => setPlan(e.target.value)}>
@@ -93,19 +94,19 @@ export function CustomersPage() {
             <Table>
               <thead>
                 <tr>
-                  <Th>Customer</Th>
-                  <Th>Kind</Th>
-                  <Th>Plan</Th>
+                  <SortTh id="name" label="Customer" s={sorter} />
+                  <SortTh id="kind" label="Kind" s={sorter} />
+                  <SortTh id="plan" label="Plan" s={sorter} />
                   <Th>Access</Th>
-                  <Th className="text-right">AI credits used</Th>
-                  <Th className="text-right">Used this month</Th>
+                  <SortTh id="used" label="AI credits used" s={sorter} className="text-right" />
+                  <SortTh id="month" label="Used this month" s={sorter} className="text-right" />
                   <Th>Skips directory</Th>
-                  <Th>Last activity</Th>
-                  <Th>Health</Th>
+                  <SortTh id="active" label="Last activity" s={sorter} />
+                  <SortTh id="health" label="Health" s={sorter} />
                 </tr>
               </thead>
               <tbody>
-                {all.map((row) => (
+                {sorter.apply(all).map((row) => (
                   <CustomerLine key={row.id} row={row} />
                 ))}
               </tbody>
@@ -122,31 +123,31 @@ function CustomerLine({ row }: { row: Row }) {
   const health = healthOf(row);
   return (
     <tr className="hover:bg-surface-2">
-      <Td>
+      <Td label="Customer">
         <A to="/customers/$id" params={{ id: row.id }} className="font-semibold text-ink hover:text-primary hover:underline">
           {row.name}
         </A>
         <span className="block font-mono text-label text-muted">{row.slug}</span>
       </Td>
-      <Td>
+      <Td label="Kind">
         <KindBadge kind={row.kind} />
       </Td>
-      <Td>{row.plan_name}</Td>
-      <Td>
+      <Td label="Plan">{row.plan_name}</Td>
+      <Td label="Customer">
         <AccessPill row={row} />
       </Td>
-      <Td className="tnum text-right">
+      <Td label="AI credits used" className="tnum text-right">
         {credits(row.credits.used_milli, false)} / {row.credits.allowance == null ? "No limit" : row.credits.allowance}
         {row.credits.allowance ? <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3"><span className={row.credits.used_milli >= row.credits.allowance * 1000 ? "block h-full bg-error" : row.credits.used_milli >= row.credits.allowance * 800 ? "block h-full bg-attention" : "block h-full bg-primary"} style={{ width: `${Math.min(100, row.credits.used_milli / row.credits.allowance / 10)}%` }} /></span> : null}
         {row.waiting > 0 && <span className="ml-2 inline-block"><Pill tone="attention">{row.waiting} waiting</Pill></span>}
       </Td>
-      <Td className="tnum text-right">
+      <Td label="Used this month" className="tnum text-right">
         {credits(row.credits_milli, false)}
         <span className="block text-label text-muted">{usd(row.cost_micro_usd)} cost</span>
       </Td>
-      <Td className="text-muted">{row.features.includes("directory_bypass") ? "Allowed" : "Off"}</Td>
-      <Td className="text-muted">{row.last_active ? ago(row.last_active) : "Never"}</Td>
-      <Td>
+      <Td label="Skips directory" className="text-muted">{row.features.includes("directory_bypass") ? "Allowed" : "Off"}</Td>
+      <Td label="Last activity" className="text-muted">{row.last_active ? ago(row.last_active) : "Never"}</Td>
+      <Td label="Health">
         <Pill tone={health.tone}>{health.word}</Pill>
       </Td>
     </tr>
