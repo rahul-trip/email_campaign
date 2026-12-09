@@ -700,11 +700,11 @@ def test_an_eleventh_document_is_refused_in_words(jo: Api) -> None:
 @pytest.mark.parametrize(
     ("name", "data", "mime"),
     [
-        ("letter.pdf", text_pdf(["A letter"]), PDF),
-        ("letter.docx", docx(["A letter"]), DOCX),
-        ("letter.txt", b"A letter", "text/plain"),
-        ("letter.md", b"# A letter", "text/markdown"),
-        ("bom.txt", b"\xef\xbb\xbfA letter", "text/plain"),
+        pytest.param("letter.pdf", text_pdf(["A letter"]), PDF, id="pdf"),
+        pytest.param("letter.docx", docx(["A letter"]), DOCX, id="docx"),
+        pytest.param("letter.txt", b"A letter", "text/plain", id="txt"),
+        pytest.param("letter.md", b"# A letter", "text/markdown", id="md"),
+        pytest.param("bom.txt", b"\xef\xbb\xbfA letter", "text/plain", id="bom"),
     ],
 )
 def test_each_type_of_document_is_accepted(name: str, data: bytes, mime: str, jo: Api) -> None:

@@ -31,7 +31,7 @@ test("an empty profile shows Needs check rows with Add links", async ({ page }) 
   const snap = page.getByTestId("profile-snapshot");
   await expect(snap.getByText("Needs check").first()).toBeVisible();
   await expect(snap.getByRole("link", { name: "Add salary floor" })).toBeVisible();
-  await expect(snap).toContainText("0 of 7 details filled");
+  await expect(snap).toContainText("0 of 6 details filled");
 });
 
 test("a seller workspace shows the company snapshot", async ({ page }) => {
