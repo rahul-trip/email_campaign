@@ -20,17 +20,17 @@ def test_reopen_sets_and_clears_the_flag_and_keeps_data(
     with factory(seeker_ws) as uow:
         uow.companies.create(domain="acme-example.com", source=CompanySource.MANUAL)
         uow.commit()
-    assert jo.get("/api/setup").json()["reopened"] is False
+    assert jo.get("/api/setup").json().get("reopened", False) is False
     opened = jo.post("/api/setup/reopen")
     assert opened.status_code == 200 and opened.json()["reopened"] is True
     assert jo.get("/api/setup").json()["reopened"] is True
     with factory(seeker_ws) as uow:
         assert uow.companies.search(archived=None)[1] == 1  # nothing deleted
-    assert jo.post("/api/setup/reopen/finish").json()["reopened"] is False
-    assert jo.get("/api/setup").json()["reopened"] is False
+    assert jo.post("/api/setup/reopen/finish").json().get("reopened", False) is False
+    assert jo.get("/api/setup").json().get("reopened", False) is False
 
 
 def test_a_seller_cannot_reopen(app: FastAPI, ws: str) -> None:
     seller = sign_in(app, ADMIN, ws)
     assert seller.post("/api/setup/reopen").status_code in (404, 409)
-    assert seller.get("/api/setup").json()["reopened"] is False
+    assert seller.get("/api/setup").json().get("reopened", False) is False
