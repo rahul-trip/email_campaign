@@ -6,7 +6,7 @@ import { count } from "../mode/dictionary";
 import { useMode } from "../mode/ModeContext";
 import { Stepper } from "../ui/Stepper";
 import { Block, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
-import { Notice } from "../ui/Notice";
+import { useMailboxState } from "../lib/mailboxState";
 import { isViewing, useCurrent } from "../app/session";
 import { Activity } from "./today/Activity";
 import { CampaignCard } from "./today/CampaignCard";
@@ -76,6 +76,7 @@ export function Today() {
   if (firstDay)
     return (
       <>
+        {job && <MailboxLine />}
         <Welcome>
           <PageHeader title={words.home} subtitle={subtitle} />
         </Welcome>
@@ -207,27 +208,23 @@ function SearchWaiting() {
   );
 }
 
-/** Job Search: approved notes wait in the app until a mailbox is connected (or connected again). */
+/** Job Search: a slim attention card while no mailbox works. Nothing blocks and nothing is sent. */
 function MailboxLine() {
   const readOnly = isViewing(useCurrent().workspace);
-  const boxes = useQuery({ queryKey: ["mailboxes"], queryFn: () => ok(client.GET("/api/mailboxes")) });
-  if (!boxes.data) return null;
-  const none = boxes.data.length === 0;
-  const broken = !none && boxes.data.every((b) => b.status === "needs_reconnect" || b.status === "error");
-  if (!none && !broken) return null;
+  const state = useMailboxState();
+  if (!state || state === "ok") return null;
+  const none = state === "none";
   return (
-    <div className="mb-6">
-      <Notice
-        tone="warn"
-        title={none ? "No mailbox yet: approved notes wait until you connect one." : "Your mailbox needs connecting again: approved notes wait until it is."}
-        action={
-          readOnly ? undefined : (
-            <Link to="/settings" search={{ tab: "mailboxes" } as never} className={buttonClass("secondary", "sm")}>
-              {none ? "Connect a mailbox" : "Open mailboxes"}
-            </Link>
-          )
-        }
-      />
+    <div data-testid="mailbox-card" className="mb-6 flex flex-wrap items-center gap-3 rounded-card bg-attention-soft px-4 py-3">
+      <span aria-hidden className="mailbox-dot size-2 shrink-0 rounded-full bg-attention-dot" />
+      <p className="min-w-0 flex-1 text-body font-semibold text-ink">
+        {none ? "Connect your mailbox so approved notes can be saved as drafts" : "Reconnect your mailbox so approved notes can be saved as drafts"}
+      </p>
+      {!readOnly && (
+        <Link to="/settings" search={{ tab: "mailboxes" } as never} className={buttonClass("primary", "sm")}>
+          {none ? "Connect mailbox" : "Reconnect mailbox"}
+        </Link>
+      )}
     </div>
   );
 }

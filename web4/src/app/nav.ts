@@ -1,3 +1,4 @@
+import { useMailboxState } from "../lib/mailboxState";
 import { BarChart3, Briefcase, Building2, CalendarDays, CircleCheckBig, FileText, ListChecks, MessageSquare, Search, Settings, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -7,7 +8,7 @@ import { useCurrent } from "./session";
 import { useCounts } from "../lib/usage";
 import { useMode } from "../mode/ModeContext";
 
-export type NavItem = { to: string; label: string; icon: LucideIcon; badge?: number; /** What the badge counts, said after the number to a screen reader ("12 LinkedIn messages waiting"). */ waiting?: string; tone?: "plain" | "attention"; /** Its `data-tour` name (src/tour/steps.ts). */ tour?: string };
+export type NavItem = { to: string; label: string; icon: LucideIcon; badge?: number; /** What the badge counts, said after the number to a screen reader ("12 LinkedIn messages waiting"). */ waiting?: string; tone?: "plain" | "attention"; /** Its `data-tour` name (src/tour/steps.ts). */ tour?: string; /** A short warning shown as a pulsing dot with a tooltip (the mailbox is not working). */ warn?: string };
 
 /** A longer accessible name and a tooltip for an item whose visible label is short. */
 export type NavName = { name?: string; hint?: string };
@@ -57,6 +58,7 @@ function useNewCompanies(onPage: boolean): number {
 export function useNav(): (NavItem & NavName)[] {
   const { words, mode } = useMode();
   const { review, needsYou } = useCounts();
+  const mailbox = useMailboxState();
   const onPage = useRouterState({ select: (s) => /\/leads(\/|$)/.test(s.location.pathname.replace(/^\/w\/[^/]+/, "")) && !/\/leads\/[^/]+/.test(s.location.pathname.replace(/^\/w\/[^/]+/, "")) });
   const fresh = useNewCompanies(onPage);
   const linkedin = useQuery({
@@ -76,7 +78,7 @@ export function useNav(): (NavItem & NavName)[] {
     // Owner, 2026-12-08: these are in the menu again (after the daily places, so the phone's bottom bar keeps its four).
     { to: "/triage", label: words.next, icon: ListChecks },
     { to: "/reports", label: words.reports, icon: BarChart3 },
-    { to: "/settings", label: "Settings", icon: Settings },
+    { to: "/settings", label: "Settings", icon: Settings, ...(mailbox && mailbox !== "ok" ? { warn: mailbox === "none" ? "Mailbox not connected. Connect it in Settings." : "Mailbox needs attention. Reconnect it in Settings." } : {}) },
   ];
   // Job Search has one place of its own: the open roles at the companies found.
   if (mode === "job") items.splice(4, 0, { to: "/jobs", label: words.jobs, icon: Briefcase });
