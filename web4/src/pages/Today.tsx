@@ -76,6 +76,7 @@ export function Today() {
   if (firstDay)
     return (
       <>
+        {job && <MailboxLine />}
         <Welcome />
         <PageHeader title="Today" subtitle={subtitle} />
         <FirstDay>{sections}</FirstDay>
