@@ -77,7 +77,7 @@ export function MailboxConnect({ onConnected }: { onConnected?: () => void }) {
       {test.data && <p role="status" className={test.data.ok ? "text-small text-good" : "text-small text-error"}>{test.data.detail}</p>}
       <SaveError message={message(test.error)} />
       <div>
-        <div className="mb-2 text-small font-semibold text-ink-2">{boxes.data?.length ? "Connect another" : "Connect your work mailbox"}</div>
+        <div className="mb-2 text-small font-semibold text-ink-2">{boxes.data?.length ? "Connect another" : "Your mailbox"}</div>
         <div className="flex flex-wrap gap-2">
           {gateways.includes("graph") && (
             <Button busy={oauth.isPending && oauth.variables === "graph"} onClick={() => oauth.mutate("graph")}>
