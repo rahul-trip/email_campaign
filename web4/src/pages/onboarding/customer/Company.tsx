@@ -151,7 +151,7 @@ function Form({ profile, go }: { profile: Profile; go: (n: number) => void }) {
               </Button>
             </div>
             <label htmlFor="ob-line" className={`${label} mt-4`}>One line about what you sell <span className="font-normal text-muted">(optional)</span></label>
-            <Input id="ob-line" value={d.mission} onChange={(e) => set({ mission: e.target.value })} placeholder="e.g. Automated demand planning for regional distributors" />
+            <Input id="ob-line" value={d.mission} onChange={(e) => set({ mission: e.target.value })} placeholder="e.g. Demand planning software" />
             {read.isPending && <p role="status" className="mt-3 text-small text-muted">Reading your website and drafting your profile. This takes about half a minute.</p>}
             {read.error && <SaveError message={read.error instanceof ApiProblem ? read.error.message : "We could not read the website just now. Fill the blocks in yourself."} />}
             {readFailed && <Notice tone="warn" className="mt-3" title="We could not draft from the site">{readFailed}</Notice>}
@@ -167,6 +167,32 @@ function Form({ profile, go }: { profile: Profile; go: (n: number) => void }) {
             <div className="space-y-3" aria-hidden><Block className="h-10" /><Block className="h-10" /><Block className="h-24" /></div>
           ) : (
             <div className="space-y-5">
+              <p className="inline-flex items-start gap-2 text-small text-muted">
+                <Link2 className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {d.read ? (
+                  <span>
+                    From {d.read.pages.length} page{d.read.pages.length === 1 ? "" : "s"}
+                    {d.read.pages.slice(0, 2).map((u) => (
+                      <span key={u}> · <a href={u} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">{u.replace(/^https?:\/\/(www\.)?/, "")}</a></span>
+                    ))}
+                    {d.read.pages.length > 2 && " …"}
+                  </span>
+                ) : (
+                  <span>Typed by you. Press Read site to draft from your website.</span>
+                )}
+              </p>
+              {empties.length > 0 && (
+                <div className="rounded-xl border border-attention-dot/50 bg-attention-soft p-4" role="group" aria-label="Needs check">
+                  <div className="mb-2 flex flex-wrap items-center gap-2"><StatusBadge kind="check" /> <span className="text-small text-ink-2">We could not find these. Add them here.</span></div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {empties.map((f) => (
+                      <Field key={f.key} label={f.label} hint={f.hint} error={f.key === "company_name" ? error : null}>
+                        {(p) => <Input {...p} value={String(d[f.key as "company_name"])} onChange={(e) => (set({ [f.key]: e.target.value } as Partial<D>), setError(null))} />}
+                      </Field>
+                    ))}
+                  </div>
+                </div>
+              )}
               {d.narrative.trim() && (
                 <div>
                   <label htmlFor="ob-product" className={label}>Product</label>
@@ -202,32 +228,6 @@ function Form({ profile, go }: { profile: Profile; go: (n: number) => void }) {
                   {d.industry.trim() && <Field label="Industry">{(p) => <Input {...p} value={d.industry} onChange={(e) => set({ industry: e.target.value })} />}</Field>}
                 </div>
               )}
-              {empties.length > 0 && (
-                <div className="rounded-xl border border-attention-dot/50 bg-attention-soft p-4" role="group" aria-label="Needs check">
-                  <div className="mb-2 flex flex-wrap items-center gap-2"><StatusBadge kind="check" /> <span className="text-small text-ink-2">We could not find these. Add them here.</span></div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {empties.map((f) => (
-                      <Field key={f.key} label={f.label} hint={f.hint} error={f.key === "company_name" ? error : null}>
-                        {(p) => <Input {...p} value={String(d[f.key as "company_name"])} onChange={(e) => (set({ [f.key]: e.target.value } as Partial<D>), setError(null))} />}
-                      </Field>
-                    ))}
-                  </div>
-                </div>
-              )}
-              <p className="inline-flex items-start gap-2 text-small text-muted">
-                <Link2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-                {d.read ? (
-                  <span>
-                    From {d.read.pages.length} page{d.read.pages.length === 1 ? "" : "s"}
-                    {d.read.pages.slice(0, 2).map((u) => (
-                      <span key={u}> · <a href={u} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">{u.replace(/^https?:\/\/(www\.)?/, "")}</a></span>
-                    ))}
-                    {d.read.pages.length > 2 && " …"}
-                  </span>
-                ) : (
-                  <span>Typed by you. Press Read site to draft from your website.</span>
-                )}
-              </p>
             </div>
           )}
         </Card>

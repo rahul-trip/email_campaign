@@ -199,12 +199,12 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
         </Facet>
       </div>
       <Facet title="Salary floor" hint="Minimum base pay. Kept as a note on your search; it is not used to score companies.">
-        <div className="flex max-w-md gap-2">
-          <Select aria-label="Salary currency" value={w.currency ?? ""} onChange={(e) => set({ currency: e.target.value })} className="w-28 shrink-0">
+        <div className="flex max-w-md flex-col gap-2 sm:flex-row">
+          <Select aria-label="Salary currency" value={w.currency ?? ""} onChange={(e) => set({ currency: e.target.value })} className="w-24 shrink-0 max-sm:w-full">
             {!w.currency && <option value="">As typed</option>}
             {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
-          <Input value={w.salary} onChange={(e) => set({ salary: e.target.value })} inputMode="text" placeholder={w.currency === "INR" ? "e.g. 2500000" : "e.g. 150000"} aria-label="Salary floor" />
+          <Input value={w.salary} onChange={(e) => set({ salary: e.target.value })} inputMode="text" placeholder={w.currency === "INR" ? "e.g. 2500000" : "e.g. 150000"} aria-label="Salary floor" className="min-w-0 flex-1" />
         </div>
       </Facet>
       <div className="grid gap-4 md:grid-cols-2">

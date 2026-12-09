@@ -208,6 +208,7 @@ export function ConnectApp({ request }: { request: string }) {
             {workspaces.length > 0 ? "Refuse" : "Go back"}
           </Button>
         </div>
+        {workspaces.length > 0 && <p className="text-small text-muted">Refuse sends {client_name} back with no access. Nothing is shared.</p>}
         {workspaces.length > 0 && <p className="text-small text-muted">Disconnect it any time in Settings, then Integrations. Changing your password disconnects every app.</p>}
       </div>
     </PublicFrame>

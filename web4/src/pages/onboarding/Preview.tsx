@@ -205,10 +205,10 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
       )}
       {n > 0 && mode === "job" && <Detail item={current!} onApprove={onApprove} approving={approve.isPending} />}
       {approve.error && <SaveError message="We could not approve that just now. Open it in To approve to see why." />}
-      {mode === "customer" && (
+      {(
         <Card as="section" aria-label="I have my own list" className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div>
-            <h2 className="text-heading font-semibold text-ink">I have my own list</h2>
+            <h2 className="text-heading font-semibold text-ink">{mode === "job" ? "I already have companies in mind" : "I have my own list"}</h2>
             <p className="text-small text-muted">Add one, or upload a list.{noCredit && !live ? " It needs no search." : ""}</p>
           </div>
           <Link to="/targets" className={buttonClass("secondary")}>
