@@ -563,9 +563,24 @@ def search_or_none(settings: Settings) -> SearchProvider | None:
     return build_search(settings) if settings.tavily_api_key.get_secret_value() else None
 
 
-def api_vendors(settings: Settings) -> tuple[SearchProvider | None, LlmClient | None]:
-    """The raw clients a web request may use: Tavily and the writer model, either None."""
-    return search_or_none(settings), writer_or_none(settings)
+def drafter_or_none(settings: Settings) -> LlmClient | None:
+    """The setup-draft model's raw client; None when staff chose none (the writer drafts)."""
+    from outbound.providers.errors import ProviderError
+
+    if not settings.llm_draft_model:
+        return None
+    try:
+        return build_llm(settings, model=settings.llm_draft_model)
+    except ProviderError:
+        return None
+
+
+def api_vendors(
+    settings: Settings,
+) -> tuple[SearchProvider | None, LlmClient | None, LlmClient | None]:
+    """The raw clients a web request may use: Tavily, the writer model and the setup-draft
+    model, each possibly None."""
+    return search_or_none(settings), writer_or_none(settings), drafter_or_none(settings)
 
 
 def meter_writer(

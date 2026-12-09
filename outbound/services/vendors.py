@@ -669,7 +669,7 @@ class VendorService:
             keys.pop(model.key_name, None)
         trial = replace(
             current, models={**current.models, model.code: model},
-            default_model=model.code, writer_model="", extract_model="",
+            default_model=model.code, writer_model="", extract_model="", draft_model="",
         )  # fmt: skip
         update: dict[str, Any] = {**current.llm, **_model_update(trial, keys, {})}
         if "llm" in keys and "llm_api_key" not in update:
@@ -689,7 +689,12 @@ class VendorService:
             current, version = p.settings.get()
             if code not in current.models:
                 raise InvalidInput(f"there is no model {code!r}")
-            if code in (current.default_model, current.writer_model, current.extract_model):
+            if code in (
+                current.default_model,
+                current.writer_model,
+                current.extract_model,
+                current.draft_model,
+            ):
                 raise InvalidInput(
                     "choose another default (writer, extraction) model before removing it"
                 )
@@ -703,22 +708,28 @@ class VendorService:
             p.commit()
 
     def choose_models(
-        self, default: str, writer: str, extractor: str = "", *, by: str | None
+        self,
+        default: str,
+        writer: str,
+        extractor: str = "",
+        drafter: str = "",
+        *,
+        by: str | None,
     ) -> None:
         """The model every call uses, the one that writes emails and the one that reads sites,
         news and people in research ("": the default). An empty default goes back to the LLM_*
         settings."""
         with self._platform() as p:
             current, version = p.settings.get()
-            for code in (default, writer, extractor):
+            for code in (default, writer, extractor, drafter):
                 if code and code not in current.models:
                     raise InvalidInput(f"there is no model {code!r}")
-            if (writer or extractor) and not default:
+            if (writer or extractor or drafter) and not default:
                 raise InvalidInput("choose a default model before a writer or extraction model")
             chosen = current.models.get(default)
             if chosen is not None:
                 self._check_key(chosen, current, p.vendor_keys.summaries())
-            for role, code in (("writer", writer), ("extraction", extractor)):
+            for role, code in (("writer", writer), ("extraction", extractor), ("draft", drafter)):
                 if code and default:
                     one, two = current.models[default], current.models[code]
                     if (one.provider, one.base_url) != (two.provider, two.base_url):
@@ -728,13 +739,20 @@ class VendorService:
                         )
             p.settings.save(
                 replace(
-                    current, default_model=default, writer_model=writer, extract_model=extractor
+                    current,
+                    default_model=default,
+                    writer_model=writer,
+                    extract_model=extractor,
+                    draft_model=drafter,
                 ),
                 expected_version=version,
             )
             p.audit.record(
                 "models_chosen", actor_user_id=by, target_type="model", target_id=default or None,
-                data={"default": default, "writer": writer, "extraction": extractor},
+                data={
+                    "default": default, "writer": writer,
+                    "extraction": extractor, "draft": drafter,
+                },
             )  # fmt: skip
             p.commit()
 
@@ -748,7 +766,9 @@ class VendorService:
                 raise InvalidInput(f"there is no model {code!r}")
             keys = p.vendor_keys.current()
             self._check_key(current.models[code], current, p.vendor_keys.summaries())
-        trial = replace(current, default_model=code, writer_model="", extract_model="")
+        trial = replace(
+            current, default_model=code, writer_model="", extract_model="", draft_model=""
+        )
         update: dict[str, Any] = {**current.llm, **_model_update(trial, keys, {})}
         if "llm" in keys and "llm_api_key" not in update:
             update["llm_api_key"] = SecretStr(keys["llm"][0])
@@ -850,6 +870,7 @@ def _model_update(
         return {}
     writer = settings.models.get(settings.writer_model)
     extractor = settings.models.get(settings.extract_model)
+    drafter = settings.models.get(settings.draft_model)
     update: dict[str, Any] = {
         "llm_provider": chosen.provider,
         "llm_model": chosen.model,
@@ -859,6 +880,7 @@ def _model_update(
         "llm_reasoning_effort": chosen.reasoning_effort,
         "llm_copy_model": writer.model if writer else "",
         "llm_extract_model": extractor.model if extractor else "",
+        "llm_draft_model": drafter.model if drafter else "",
     }
     own = keys.get(chosen.key_name)
     if own and "llm" not in settings.paused_vendors:

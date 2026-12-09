@@ -63,3 +63,10 @@ test("granting AI credits sends the amount and expiry chosen, once", { tag: ["@a
   await expect(dialog.getByText(/^Granted /)).toBeVisible();
   expect(await writes(page)).toEqual([`POST ${path}`]);
 });
+
+test("the notice board on the admin home says when nothing needs attention", { tag: ["@admin"] }, async ({ page }) => {
+  await signInStaff(page);
+  await page.goto("/admin", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "Notice board" })).toBeVisible();
+  await expect(page.getByText("Nothing needs attention.")).toBeVisible();
+});

@@ -40,12 +40,12 @@ export function ModelsPage() {
 function Body({ data }: { data: Listing }) {
   const queryClient = useQueryClient();
   const save = (next: unknown) => queryClient.setQueryData(["admin", "vendors"], next);
-  const { models, default_model: current, writer_model: writer, extract_model: reader } = data;
+  const { models, default_model: current, writer_model: writer, extract_model: reader, draft_model: drafter } = data;
   const [editing, setEditing] = useState<Model | "new" | "current" | null>(null);
   const [removing, setRemoving] = useState<Model | null>(null);
   const [tested, setTested] = useState<Record<string, { ok: boolean | null; message: string }>>({});
-  const [chosen, setChosen] = useState({ default_model: current, writer_model: writer, extract_model: reader });
-  const dirty = chosen.default_model !== current || chosen.writer_model !== writer || chosen.extract_model !== reader;
+  const [chosen, setChosen] = useState({ default_model: current, writer_model: writer, extract_model: reader, draft_model: drafter });
+  const dirty = chosen.default_model !== current || chosen.writer_model !== writer || chosen.extract_model !== reader || chosen.draft_model !== drafter;
   const choose = useMutation({ mutationFn: () => ok(client.PUT("/api/admin/models/default", { body: chosen })), onSuccess: save });
   const remove = useMutation({
     mutationFn: (code: string) => ok(client.DELETE("/api/admin/models/{code}", { params: { path: { code } } })),
@@ -70,11 +70,11 @@ function Body({ data }: { data: Listing }) {
   return (
     <div className="space-y-4">
       {!current && <Notice title="No default chosen">The environment&rsquo;s settings are used ({fallback}). Add a model and make it the default to manage it here.</Notice>}
-      <Section title="Which model does what" subtitle="Writing and research must use the same provider and address as the default. Choosing a new default clears the other two.">
-        <div className="grid gap-3 md:grid-cols-3">
+      <Section title="Which model does what" subtitle="Writing and research must use the same provider and address as the default. Choosing a new default clears the others.">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <Field label="Default model">
             {(p) => (
-              <Select {...p} value={chosen.default_model} onChange={(e) => setChosen({ default_model: e.target.value, writer_model: "", extract_model: "" })}>
+              <Select {...p} value={chosen.default_model} onChange={(e) => setChosen({ default_model: e.target.value, writer_model: "", extract_model: "", draft_model: "" })}>
                 {options("Environment settings")}
               </Select>
             )}
@@ -89,6 +89,13 @@ function Body({ data }: { data: Listing }) {
           <Field label="Research model" hint="Reads sites, news and people">
             {(p) => (
               <Select {...p} value={chosen.extract_model} disabled={!chosen.default_model} onChange={(e) => setChosen({ ...chosen, extract_model: e.target.value })}>
+                {options("Same as the default")}
+              </Select>
+            )}
+          </Field>
+          <Field label="Draft model" hint="Setup profile drafts. A smaller model is faster and cheaper but may miss details.">
+            {(p) => (
+              <Select {...p} value={chosen.draft_model} disabled={!chosen.default_model} onChange={(e) => setChosen({ ...chosen, draft_model: e.target.value })}>
                 {options("Same as the default")}
               </Select>
             )}

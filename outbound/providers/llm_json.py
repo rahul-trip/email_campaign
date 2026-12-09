@@ -9,13 +9,19 @@ failed lead costs a whole stage to retry.
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Callable
 from typing import Any
 
+import structlog
 from pydantic import BaseModel, ValidationError
 
+from outbound.domain.platform_issues import IssueKind, ReplyIssue
+from outbound.logging import get_logger
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import LlmClient
+
+log = get_logger(__name__)
 
 
 def parse_json_object(provider: str, text: str) -> dict[str, Any]:
@@ -38,6 +44,51 @@ _REMINDER = (
 _CUT_OFF = "cut off at the token limit"
 
 
+# Told about every reply that had to be asked for again. Set once at start-up by the container
+# (the providers layer may not import services or the database); a failure never reaches the
+# caller. It receives names and numbers only, never a prompt or a reply.
+_issue_sink: Callable[[ReplyIssue], None] | None = None
+
+
+def set_issue_sink(sink: Callable[[ReplyIssue], None] | None) -> None:
+    global _issue_sink
+    _issue_sink = sink
+
+
+def _step() -> str:
+    """The pipeline stage that is asking, else the module and function of the caller."""
+    bound = structlog.contextvars.get_contextvars().get("stage")
+    if bound:
+        return str(bound)
+    frame = sys._getframe(1)
+    while frame is not None and frame.f_globals.get("__name__") == __name__:
+        frame = frame.f_back  # type: ignore[assignment]
+    if frame is None:
+        return ""
+    return f"{str(frame.f_globals.get('__name__', '')).rsplit('.', 1)[-1]}.{frame.f_code.co_name}"
+
+
+def _report(llm: LlmClient, error: ProviderError) -> None:
+    if _issue_sink is None:
+        return
+    try:
+        limit = getattr(llm, "max_tokens", None)
+        workspace = structlog.contextvars.get_contextvars().get("workspace_id")
+        _issue_sink(
+            ReplyIssue(
+                kind=IssueKind.REPLY_CUT_OFF
+                if _CUT_OFF in str(error)
+                else IssueKind.REPLY_MISSHAPED,
+                model=str(getattr(llm, "model", "")),
+                step=_step(),
+                max_tokens=limit if isinstance(limit, int) else None,
+                workspace_id=str(workspace) if workspace else None,
+            )
+        )
+    except Exception:  # telemetry must never break the model call
+        log.warning("reply_issue_report_failed", exc_info=True)
+
+
 def _ask[T](
     llm: LlmClient, system: str, user: str, temperature: float | None, read: Callable[[str], T]
 ) -> T:
@@ -54,6 +105,7 @@ def _ask[T](
     except ProviderError as error:
         if error.retryable or not _worth_asking_again(str(error)):
             raise
+        _report(llm, error)
         why = "it was cut off" if _CUT_OFF in str(error) else str(error).split(": ", 1)[-1][:120]
         return once(user + _REMINDER.format(why=why))
 

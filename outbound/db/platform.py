@@ -29,6 +29,7 @@ from outbound.db.models import (
     MembershipRow,
     MessageRow,
     PlatformCredentialRow,
+    PlatformIssueRow,
     ProofPageRow,
     ProviderCallRow,
     RunRow,
@@ -52,6 +53,7 @@ from outbound.domain.enums import (
     UsageStep,
     WorkspaceStatus,
 )
+from outbound.domain.platform_issues import PlatformIssue, ReplyIssue, issue_key
 from outbound.domain.vendors import BY_CODE, FREE_SERVICES
 
 
@@ -365,6 +367,59 @@ class AdminQueries:
         )
 
 
+class PlatformIssueRepository:
+    """Grouped internal issues for the admin notice board. Holds names and counts only."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def record(self, issue: ReplyIssue, now: datetime) -> None:
+        row = self._session.scalar(
+            select(PlatformIssueRow).where(PlatformIssueRow.issue_key == issue_key(issue))
+        )
+        if row is None:
+            self._session.add(
+                PlatformIssueRow(
+                    issue_key=issue_key(issue), kind=issue.kind, model=issue.model,
+                    step=issue.step, max_tokens=issue.max_tokens,
+                    workspace_id=issue.workspace_id, count=1, first_at=now, last_at=now,
+                )
+            )  # fmt: skip
+        else:
+            if row.dismissed_at is not None:  # it came back: show it again from a clean count
+                row.dismissed_at, row.dismissed_by = None, None
+                row.count, row.first_at = 0, now
+            row.count += 1
+            row.last_at = now
+            row.max_tokens = issue.max_tokens
+            row.workspace_id = issue.workspace_id
+        self._session.flush()
+
+    def open(self, limit: int = 50) -> list[PlatformIssue]:
+        rows = self._session.scalars(
+            select(PlatformIssueRow)
+            .where(PlatformIssueRow.dismissed_at.is_(None))
+            .order_by(PlatformIssueRow.last_at.desc())
+            .limit(limit)
+        ).all()
+        return [
+            PlatformIssue(
+                id=r.id, kind=r.kind, model=r.model, step=r.step, max_tokens=r.max_tokens,
+                workspace_id=r.workspace_id, count=r.count, first_at=r.first_at,
+                last_at=r.last_at, dismissed_at=r.dismissed_at,
+            )
+            for r in rows
+        ]  # fmt: skip
+
+    def dismiss(self, issue_id: str, by: str, now: datetime) -> bool:
+        row = self._session.get(PlatformIssueRow, issue_id)
+        if row is None:
+            return False
+        row.dismissed_at, row.dismissed_by = now, by
+        self._session.flush()
+        return True
+
+
 class PlatformUnitOfWork:
     session: Session
 
@@ -383,6 +438,7 @@ class PlatformUnitOfWork:
         self.figures = AdminQueries(self.session)
         self.audit = AuditRepository(self.session)
         self.activity = UserActivityRepository(self.session)
+        self.issues = PlatformIssueRepository(self.session)
         self.plans = PlanAdminRepository(self.session)
         self.settings = PlatformSettingsRepository(self.session)
         return self

@@ -29,6 +29,7 @@ export function OverviewPage() {
           return (
             <div className="space-y-6">
               <EngineCard />
+              <NoticeBoard />
               <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
                 <Stat label="Active workspaces" value={o.customers} hint={`${DICTIONARY.job.name} ${o.job_seekers ?? 0} · ${DICTIONARY.customer.name} ${o.sellers ?? 0}${o.expiring ? ` · ${o.expiring} end within 7 days` : ""}`} tone={o.expiring ? "attention" : undefined} />
                 {/* The server counts drafts made and credits used this month; it keeps no count of approvals today or of credits granted. */}
@@ -223,6 +224,42 @@ function WorkspacesTable({ rows }: { rows: Schemas["CustomerRowOut"][] }) {
         </Table>
       )}
     </section>
+  );
+}
+
+/** Internal platform issues, newest first. The worker, vendor caps and the lists below have their own cards. */
+function NoticeBoard() {
+  const queryClient = useQueryClient();
+  const board = useQuery({ queryKey: ["admin", "notice-board"], queryFn: () => ok(client.GET("/api/admin/notice-board")), refetchInterval: 60_000 });
+  const dismiss = useMutation({
+    mutationFn: (id: string) => ok(client.POST("/api/admin/notice-board/{notice_id}/dismiss", { params: { path: { notice_id: id } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "notice-board"] }),
+  });
+  const notices = board.data ?? [];
+  return (
+    <Section title="Notice board" subtitle="Problems inside the platform. Worker and vendor limits are on their own cards." actions={notices.length > 0 && <Pill tone="attention">{notices.length}</Pill>}>
+      {board.isError ? (
+        <p className="text-body text-muted">Not known right now.</p>
+      ) : notices.length === 0 ? (
+        <p className="text-body text-muted">Nothing needs attention.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {notices.map((n) => (
+            <li key={n.id} className="flex items-start justify-between gap-3 py-2.5">
+              <span className="min-w-0">
+                <span className="block text-body">{n.title}</span>
+                <span className="block text-small text-muted">{n.advice}</span>
+                <span className="tnum block text-small text-muted">
+                  {n.count} {n.count === 1 ? "time" : "times"} · first <When iso={n.first_at} time /> · last <When iso={n.last_at} time />
+                </span>
+              </span>
+              <Button variant="secondary" busy={dismiss.isPending && dismiss.variables === n.id} onClick={() => dismiss.mutate(n.id)}>Dismiss</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Problem error={dismiss.error} className="mt-2" />
+    </Section>
   );
 }
 

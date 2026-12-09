@@ -758,6 +758,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/notice-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notice Board
+         * @description Internal platform issues that need staff, newest first, each with what to do.
+         */
+        get: operations["notice_board_api_admin_notice_board_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notice-board/{notice_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss Notice */
+        post: operations["dismiss_notice_api_admin_notice_board__notice_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/overview": {
         parameters: {
             query?: never;
@@ -4904,6 +4941,11 @@ export interface components {
              */
             default_model?: string;
             /**
+             * Draft Model
+             * @default
+             */
+            draft_model?: string;
+            /**
              * Extract Model
              * @default
              */
@@ -6257,6 +6299,8 @@ export interface components {
             already_there: number;
             /** Default Model */
             default_model: string;
+            /** Draft Model */
+            draft_model: string;
             /** Extract Model */
             extract_model: string;
             /**
@@ -6778,6 +6822,33 @@ export interface components {
             id: string;
             /** Source */
             source: string;
+        };
+        /** NoticeOut */
+        NoticeOut: {
+            /** Advice */
+            advice: string;
+            /** Count */
+            count: number;
+            /**
+             * First At
+             * Format: date-time
+             */
+            first_at: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** Model */
+            model: string;
+            /** Step */
+            step: string;
+            /** Title */
+            title: string;
         };
         /** NotificationOut */
         NotificationOut: {
@@ -8870,6 +8941,8 @@ export interface components {
         VendorsOut: {
             /** Default Model */
             default_model: string;
+            /** Draft Model */
+            draft_model: string;
             /** Extract Model */
             extract_model: string;
             /**
@@ -10640,6 +10713,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["KeyCheckOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notice_board_api_admin_notice_board_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeOut"][];
+                };
+            };
+        };
+    };
+    dismiss_notice_api_admin_notice_board__notice_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

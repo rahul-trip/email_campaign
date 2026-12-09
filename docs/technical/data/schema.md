@@ -392,6 +392,22 @@ CREATE INDEX ix_user_activity_occurred ON user_activity (occurred_at);
 CREATE INDEX ix_user_activity_user_time ON user_activity (user_id, occurred_at);
 CREATE INDEX ix_user_activity_workspace_time ON user_activity (workspace_id, occurred_at);
 CREATE INDEX ix_user_activity_event_time ON user_activity (event, occurred_at);
+
+CREATE TABLE platform_issues (         -- the admin notice board (0056); platform table, no RLS
+  id            TEXT PRIMARY KEY,
+  issue_key     TEXT NOT NULL,        -- kind|model|step: one row per group (unique)
+  kind          TEXT NOT NULL CHECK (kind IN ('reply_cut_off','reply_misshaped')),
+  model         TEXT NOT NULL,        -- the model's name at the provider
+  step          TEXT NOT NULL,        -- the pipeline stage, else module.function that asked
+  max_tokens    INTEGER,              -- the model's limit when it was cut off
+  workspace_id  TEXT,                 -- no FK: the latest workspace it happened in
+  count         INTEGER NOT NULL,     -- since first_at (reset when it returns after a dismiss)
+  first_at      TIMESTAMP NOT NULL,
+  last_at       TIMESTAMP NOT NULL,
+  dismissed_at  TIMESTAMP,            -- set by staff; a new event clears it
+  dismissed_by  TEXT                  -- no FK
+);                                     -- names and numbers only: never a prompt, reply, address or name
+CREATE UNIQUE INDEX uq_platform_issues_key ON platform_issues (issue_key);
 ```
 
 `audit_log` grants only `SELECT, INSERT`; `user_activity` grants `SELECT, INSERT, UPDATE, DELETE`
@@ -783,7 +799,7 @@ CREATE TABLE platform_settings (
 -- to a saved catalog that lacks them. Also `models` (the AI models staff added: code, label, provider,
 -- model, base_url, temperature, max_tokens, reasoning_effort, input_credits, output_credits; each
 -- model's key is a platform_credentials row with vendor 'model:<code>'), `default_model` and
--- `writer_model` and `extract_model` (codes; "" means the default model, or the LLM_* settings when there is none).
+-- `writer_model`, `extract_model` and `draft_model` (codes; "" means the default model, or the LLM_* settings when there is none).
 
 -- A platform table (migration 0013): only outbound_platform holds a grant. Replacing a key adds a
 -- version and retires the old one, which is kept 30 days for a rollback.

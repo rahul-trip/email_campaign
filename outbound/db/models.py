@@ -85,6 +85,7 @@ from outbound.domain.enums import (
     WorkspaceKind,
     WorkspaceStatus,
 )
+from outbound.domain.platform_issues import IssueKind
 
 _NOT_NULL = "{col} IS NOT NULL"
 
@@ -951,6 +952,24 @@ class UserActivityRow(Identified, Base):
     event: Mapped[str] = mapped_column(String(80))
     channel: Mapped[ActivityChannel] = mapped_column(enum_type(ActivityChannel, "activity_channel"))
     properties: Mapped[dict[str, Any]] = mapped_column(Json, default=dict)
+
+
+# Grouped internal platform issues for the admin notice board (platform table, no RLS).
+class PlatformIssueRow(Identified, Base):
+    __tablename__ = "platform_issues"
+    __table_args__ = (Index("uq_platform_issues_key", "issue_key", unique=True),)
+
+    issue_key: Mapped[str] = mapped_column(String(300))
+    kind: Mapped[IssueKind] = mapped_column(enum_type(IssueKind, "issue_kind"))
+    model: Mapped[str] = mapped_column(String(200), default="")
+    step: Mapped[str] = mapped_column(String(80), default="")
+    max_tokens: Mapped[int | None] = mapped_column(Integer)
+    workspace_id: Mapped[str | None] = mapped_column(String(36))
+    count: Mapped[int] = mapped_column(Integer, default=1)
+    first_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    last_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    dismissed_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    dismissed_by: Mapped[str | None] = mapped_column(String(36))
 
 
 # ----------------------------------------------------------------------- plans and usage (6d)

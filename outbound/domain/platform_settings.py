@@ -67,6 +67,7 @@ class PlatformSettings:
     models: dict[str, LlmModel] = field(default_factory=dict)
     default_model: str = ""
     writer_model: str = ""
+    draft_model: str = ""  # drafts the setup profile; "": the default model
     extract_model: str = ""  # reads sites, news and people in research; "": the default model
 
     def charge(self, model_name: str) -> tuple[float, float] | None:
@@ -150,6 +151,7 @@ def to_json(settings: PlatformSettings) -> dict[str, Any]:
         "default_model": settings.default_model,
         "writer_model": settings.writer_model,
         "extract_model": settings.extract_model,
+        "draft_model": settings.draft_model,
     }
 
 
@@ -183,6 +185,7 @@ def from_json(data: dict[str, Any]) -> PlatformSettings:
         default_model=str(data.get("default_model") or ""),
         writer_model=str(data.get("writer_model") or ""),
         extract_model=str(data.get("extract_model") or ""),
+        draft_model=str(data.get("draft_model") or ""),
     )
 
 

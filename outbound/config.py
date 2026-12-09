@@ -100,6 +100,9 @@ class Settings(BaseSettings):
     # Model for the research steps (reading a site, news, judging people, fit): extraction, not
     # writing, so a fast cheap model does it. Blank means LLM_MODEL (same provider, key, address).
     llm_extract_model: str = ""
+    # Model for the setup profile drafts (a smaller one is faster and cheaper but may miss
+    # details). Blank means LLM_MODEL.
+    llm_draft_model: str = ""
     # "low", "medium" or "high" for a reasoning model that accepts it (OpenRouter's
     # ``reasoning.effort``); blank sends nothing. Reasoning tokens count against LLM_MAX_TOKENS,
     # so a reasoning model with no limit can use the whole budget thinking and cut its answer.

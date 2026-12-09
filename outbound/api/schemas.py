@@ -2273,10 +2273,23 @@ class LlmModelIn(In):
     api_key: str | None = Field(default=None, max_length=2_000)
 
 
+class NoticeOut(Out):
+    id: str
+    kind: str
+    title: str  # what happened, in plain words
+    advice: str  # what to do about it
+    model: str
+    step: str
+    count: int
+    first_at: datetime
+    last_at: datetime
+
+
 class ChooseModelsIn(In):
     default_model: str = Field(default="", max_length=60)  # "": the LLM_* settings
     writer_model: str = Field(default="", max_length=60)  # "": the default model writes too
     extract_model: str = Field(default="", max_length=60)  # "": the default reads sites and news
+    draft_model: str = Field(default="", max_length=60)  # "": the default drafts the profile too
 
 
 class FreeServiceOut(Out):
@@ -2296,6 +2309,7 @@ class VendorsOut(Out):
     default_model: str
     writer_model: str
     extract_model: str
+    draft_model: str
     providers: list[LlmProviderOut]
 
 
