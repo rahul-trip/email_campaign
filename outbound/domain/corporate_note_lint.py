@@ -58,9 +58,17 @@ def stock_phrase_issues(text: str) -> list[LintIssue]:
     ]
 
 
+_PRODUCT_LIST = re.compile(
+    r"\b(?:platform|suite|portfolio|solutions?|products?)\s+(?:includes?|comprises|spans|covers|"
+    r"offers|consists)\b",
+    re.IGNORECASE,
+)
+
+
 def is_award_opener(sentence: str) -> bool:
-    """An opening that is an award, certification or ranking, not a fact about the work."""
-    return bool(_AWARD.search(sentence))
+    """An opening that is an award, certification or ranking, or restates their product list,
+    not a fact about the work."""
+    return bool(_AWARD.search(sentence) or _PRODUCT_LIST.search(sentence))
 
 
 def award_opener_issues(body: str) -> list[LintIssue]:
@@ -69,7 +77,8 @@ def award_opener_issues(body: str) -> list[LintIssue]:
         return [
             LintIssue(
                 "weak_opener",
-                "The opening is an award or certification. Open with a fact about their work (a"
+                "The opening is an award, a certification or a list of their products. Open with a"
+                " fact about their work (a"
                 " hiring signal, an open role, a product, news, a number from their own pages);"
                 " if there is none, skip the opener and open with the open role.",
             )
@@ -166,8 +175,8 @@ def role_match_issues(body: str, roles: Sequence[Mapping[str, Any]] | None) -> l
     if not titles:
         return []
     text = _squash(body)
-    if any(_squash(t) in text for t in titles):
-        return []
+    if any(_squash(t) in text or _squash(without_level(t)) in text for t in titles):
+        return near_miss_issues(body, titles)
     return [
         LintIssue(
             "role_match",
@@ -175,3 +184,139 @@ def role_match_issues(body: str, roles: Sequence[Mapping[str, Any]] | None) -> l
             f" ({titles[0]!r}), not for a different role title.",
         )
     ]
+
+
+# ---------------------------------------------------------------- posting titles and levels
+
+_LEVEL_WORDS = {
+    "i",
+    "ii",
+    "iii",
+    "iv",
+    "v",
+    "senior",
+    "sr",
+    "jr",
+    "junior",
+    "lead",
+    "principal",
+    "staff",
+}
+_FILLER = {"a", "an", "the", "your", "our", "this", "that", "open", "new", "current", "posted"}
+_NAMED = re.compile(
+    r"((?:[A-Z][\w&/'-]*\s+){1,5}[A-Z][\w&/'-]*)\s+(?:posting|opening|vacancy|position|role)\b"
+    r"|\b(?:posting|opening|role|position)\s+(?:for|of|as)\s+(?:an?\s+|the\s+)?"
+    r"((?:[A-Z][\w&/'-]*\s*){2,6})"
+)
+_POSTING_WORDS = re.compile(r"\b(?:posting|opening|listing|posted|advert|vacancy)\b", re.I)
+
+
+def _words(text: str) -> list[str]:
+    return _squash(text).split()
+
+
+def without_level(title: str) -> str:
+    """A posting title without its level words ("Compensation Analyst III" -> "Compensation
+    Analyst"); the title itself when nothing is left."""
+    kept = [w for w in title.split() if re.sub(r"\W", "", w).lower() not in _LEVEL_WORDS]
+    return " ".join(kept) or title
+
+
+def _titles_of(roles: Sequence[Mapping[str, Any]] | None) -> list[str]:
+    return [t for t in (str(r.get("title") or "").strip() for r in roles or []) if t]
+
+
+def _named_titles(text: str) -> list[str]:
+    found: list[str] = []
+    for m in _NAMED.finditer(text):
+        phrase = (m.group(1) or m.group(2) or "").strip()
+        words = phrase.split()
+        while words and words[0].lower() in _FILLER:
+            words = words[1:]
+        if len(words) >= 2:
+            found.append(" ".join(words))
+    return found
+
+
+def _nearest(phrase: str, titles: Sequence[str]) -> str | None:
+    """The posting title ``phrase`` is a near miss of: it shares a word with it, is not the
+    title (level words aside) and says some other word."""
+    mine = set(_words(without_level(phrase))) - _LEVEL_WORDS
+    best: tuple[int, str] | None = None
+    for title in titles:
+        theirs = set(_words(without_level(title))) - _LEVEL_WORDS
+        if mine == theirs:
+            return None  # the title itself, perhaps without its level
+        shared = len(mine & theirs)
+        if shared and (best is None or shared > best[0]):
+            best = (shared, title)
+    return best[1] if best else None
+
+
+def near_miss_issues(body: str, titles: Sequence[str]) -> list[LintIssue]:
+    for phrase in _named_titles(body):
+        if (title := _nearest(phrase, titles)) is not None:
+            return [
+                LintIssue(
+                    "role_match",
+                    f"The note calls the posting {phrase!r} but its title is {title!r}. Copy the"
+                    " posting's title word for word.",
+                )
+            ]
+    return []
+
+
+def with_posting_title(text: str, roles: Sequence[Mapping[str, Any]] | None) -> str | None:
+    """The text with a near-miss title (named as the posting) replaced by the posting's exact
+    title; None when there is none to mend."""
+    titles = _titles_of(roles)
+    out = text
+    for phrase in _named_titles(text):
+        title = _nearest(phrase, titles)
+        if title is not None:
+            out = out.replace(phrase, title)
+    return out if out != text else None
+
+
+def posting_level_issues(
+    text: str, roles: Sequence[Mapping[str, Any]] | None, given: str
+) -> list[LintIssue]:
+    """A posting's level (III, Senior, Lead...) copied into the person's own words when their
+    roles never give that level. Sentences that name the posting keep it exact."""
+    if without_posting_level(text, roles, given) is None:
+        return []
+    return [
+        LintIssue(
+            "posting_level",
+            "The note repeats the posting's level (III, Senior, Lead...) as if it were the"
+            " sender's. Name the kind of work only; keep the exact title only where the note"
+            " names the posting.",
+        )
+    ]
+
+
+def without_posting_level(
+    text: str, roles: Sequence[Mapping[str, Any]] | None, given: str
+) -> str | None:
+    """The text with each posting title's level words cut from every sentence that is not
+    naming the posting; None when nothing changes."""
+    have = set(_words(given))
+    out = text
+    for title in _titles_of(roles):
+        stripped = without_level(title)
+        levels = [w for w in _words(title) if w in _LEVEL_WORDS and w not in have]
+        if stripped == title or not levels:
+            continue
+        pattern = re.compile(re.escape(title), re.I)
+        pieces = re.split(r"(?<=[.!?])\s+", out)
+        fixed = [p if _POSTING_WORDS.search(p) else pattern.sub(stripped, p) for p in pieces]
+        out = _rejoin(out, pieces, fixed)
+    return out if out != text else None
+
+
+def _rejoin(original: str, pieces: Sequence[str], fixed: Sequence[str]) -> str:
+    out = original
+    for before, after in zip(pieces, fixed, strict=True):
+        if before != after:
+            out = out.replace(before, after, 1)
+    return out

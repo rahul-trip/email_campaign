@@ -62,6 +62,7 @@ class Tick:
         With ``skip_idle`` (the worker's timer) no pipeline run is started when no lead is
         waiting, so a quiet workspace does not fill its Runs screen with empty runs.
         """
+        self._runner.recover_stale_rewrites()
         report = TickReport(retried=self._runner.retry_failed(limit=limit))
         if self._jobs:
             report.jobs = self._run_jobs()
@@ -71,6 +72,7 @@ class Tick:
 
     def upkeep(self) -> TickReport:
         """Only the mailbox jobs (``UPKEEP``): what a workspace whose engine is stopped gets."""
+        self._runner.recover_stale_rewrites()
         jobs = tuple(job for job in self._jobs if job.name in UPKEEP)
         return TickReport(jobs=self._run_jobs(jobs) if jobs else {})
 
