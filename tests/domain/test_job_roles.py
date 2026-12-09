@@ -432,3 +432,16 @@ def test_a_board_role_remembers_the_page_that_listed_it() -> None:
     assert best is not None and best["listed_on"] == "https://boards.greenhouse.io/acme"
     plain = build_roles([posting], BACKEND, source="board", hosts=[], company_domain="acme.example")
     assert "listed_on" not in plain[0]
+
+
+def test_the_best_role_is_the_one_the_note_names() -> None:
+    research = {
+        "open_roles": [
+            {"title": "Compensation Analyst", "match": True},
+            {"title": "Compensation Program Manager", "match": True},
+        ]
+    }
+    named = best_role(research, "I saw your Compensation Program Manager role")
+    assert named is not None and named["title"] == "Compensation Program Manager"
+    unnamed = best_role(research, "no role named")
+    assert unnamed is not None and unnamed["title"] == "Compensation Analyst"

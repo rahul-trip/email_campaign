@@ -48,9 +48,13 @@ for (const mailbox of [false, true]) {
     await page.route("**/api/mailboxes", (r) => (r.request().method() === "GET" ? r.fulfill({ json: rows }) : r.fallback()));
     for (const theme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: theme });
-      for (const [width, height] of [[1024, 800], [1100, 800], [1280, 900], [1440, 900], [390, 844]] as const) {
+      for (const [width, height] of [[768, 800], [900, 800], [1024, 800], [1100, 800], [1280, 900], [1440, 900], [390, 844]] as const) {
         await page.setViewportSize({ width, height });
         await page.goto("/w/default/leads", { waitUntil: "networkidle" });
+        if (width === 1024) {
+          await page.goto("/w/default/review", { waitUntil: "networkidle" });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `review ${width}px ${theme}`).toBeLessThanOrEqual(0);
+        }
         const tag = `${width}px ${theme} ${mailbox ? "mailbox" : "no mailbox"}`;
         const m = await page.evaluate(() => {
           const kids = [...document.querySelector("header")!.children]

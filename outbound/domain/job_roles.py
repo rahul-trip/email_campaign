@@ -576,12 +576,17 @@ def roles_for_note(research: Mapping[str, Any]) -> list[Mapping[str, Any]] | Non
     return matching([r for r in roles if isinstance(r, Mapping)])[:MAX_NOTE_ROLES]
 
 
-def best_role(research: Mapping[str, Any] | None) -> dict[str, str] | None:
-    """The first matching role as {title, place, url}, for the Review screen."""
+def best_role(research: Mapping[str, Any] | None, note: str = "") -> dict[str, str] | None:
+    """The matching role the note was written for as {title, place, url}, for the Review screen:
+    the shown role whose title the note names, else the first."""
     shown = roles_for_note(research or {})
     if not shown:
         return None
-    first = shown[0]
+    text = note.lower()
+    first = next(
+        (r for r in shown if str(r.get("title") or "").strip() and str(r["title"]).lower() in text),
+        shown[0],
+    )
     shown_role = {
         "title": str(first.get("title") or ""),
         "place": str(first.get("place") or ""),
