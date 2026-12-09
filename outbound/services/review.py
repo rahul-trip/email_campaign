@@ -438,6 +438,7 @@ class ReviewService:
                 expected_version=message.row_version,
                 actor=actor,
             )
+            uow.messages.mark_rewrite_asked(message.id)
             uow.events.append(EntityType.MESSAGE, message.id, "rewrite_asked", actor, {})
             updated = uow.companies.transition(
                 company.id,

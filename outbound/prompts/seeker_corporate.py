@@ -14,6 +14,8 @@ from collections.abc import Callable, Mapping, Sequence
 from functools import wraps
 from typing import Any
 
+from outbound.domain.enums import Track
+from outbound.domain.job_roles import roles_for_note
 from outbound.domain.linkedin import MESSAGE_WORDS, NOTE_MAX_CHARS
 from outbound.domain.proof_page import (
     MAX_DID,
@@ -31,6 +33,7 @@ from outbound.domain.proof_page import (
     Option,
     ProofPageContent,
 )
+from outbound.domain.role_families import families_of
 from outbound.prompts import proof, seeker
 from outbound.prompts.fence import UNTRUSTED_RULE
 from outbound.prompts.proof import page_text_of
@@ -907,10 +910,65 @@ seeker_brief_text = _reworded(seeker.seeker_brief_text)
 seeker_plan_user_prompt = _reworded(seeker.seeker_plan_user_prompt)
 seeker_screen_user_prompt = _reworded(seeker.seeker_screen_user_prompt)
 seeker_notes = _reworded(seeker.seeker_notes)
-build_seeker_actor_user_prompt = _reworded(seeker.build_seeker_actor_user_prompt)
+_actor_prompt = _reworded(seeker.build_seeker_actor_user_prompt)
 build_seeker_critic_user_prompt = _reworded(seeker.build_seeker_critic_user_prompt)
 build_seeker_revise_user_prompt = _reworded(seeker.build_seeker_revise_user_prompt)
 build_seeker_linkedin_user_prompt = _reworded(seeker.build_seeker_linkedin_user_prompt)
+
+# How a note to someone in each corporate function reads. Short and factual: it names the
+# reader's own terms, never a claim about the sender (those come only from the profile).
+_FAMILY_VOICE = {
+    "hr_total_rewards": (
+        "a head of rewards or compensation: use their terms (pay structures, benchmarking,"
+        " benefits, equity, pay equity) and the sender's own rewards work"
+    ),
+    "hr_ops_hris": (
+        "people operations: use their terms (HR operations, HRIS, payroll, employee lifecycle,"
+        " service delivery) and the sender's own systems and operations work"
+    ),
+    "ops_process_gbs": (
+        "an operations or shared-services leader: use their terms (process, cycle time,"
+        " transitions, service levels) and the sender's own process results"
+    ),
+    "learning_dev": (
+        "a learning or talent-development lead: use their terms (programmes, capability,"
+        " learners, facilitation) and the sender's own training work"
+    ),
+}
+
+
+def voice_family(sender: Mapping[str, Any], research: Mapping[str, Any]) -> str | None:
+    """The role family whose voice the note takes: that of the best matching open role found at
+    this company, else of the first role the sender looks for that has a family."""
+    titles = [str(r.get("title") or "") for r in roles_for_note(research) or []]
+    titles += [str(t) for t in sender.get("roles_sought") or []]
+    for title in titles:
+        for code in families_of(title, Track.CORPORATE):
+            if code in _FAMILY_VOICE:
+                return code
+    return None
+
+
+def voice_note(sender: Mapping[str, Any], research: Mapping[str, Any]) -> str:
+    code = voice_family(sender, research)
+    if code is None:
+        return ""
+    return (
+        "## Voice for this note\n"
+        f"Write as to {_FAMILY_VOICE[code]}. This changes the words, never the facts: claim"
+        " only what the sender's profile above gives."
+    )
+
+
+@wraps(_actor_prompt)
+def build_seeker_actor_user_prompt(*args: Any, **kwargs: Any) -> str:
+    text = _actor_prompt(*args, **kwargs)
+    voice = voice_note(kwargs.get("sender") or {}, kwargs.get("research") or {})
+    if not voice:
+        return text
+    head, sep, rest = text.partition("\n\n## Fix these problems")
+    return f"{head}\n\n{voice}{sep}{rest}"
+
 
 _writer = _reworded(proof.build_proof_writer_user_prompt)
 _critic = _reworded(proof.build_proof_critic_user_prompt)

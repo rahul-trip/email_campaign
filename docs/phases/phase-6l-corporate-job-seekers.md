@@ -15,7 +15,7 @@ Manual test flows: [corporate seeker test flows](../technical/quality/corporate-
 | 1 | Engineer prompt golden; stored `track` and `family`; corporate role families, matching, ranking and a hirer matrix (`outbound/domain/track.py::assign_track`, `outbound/domain/role_families.py::HIRERS`) |
 | 2 | **Don't contact** (the employer's group, proposed and then confirmed by the person) and **Keep private** (employer terms, scrubbed from prompt inputs and checked in outputs); LinkedIn first on catch-all domains |
 | 3 | web4: role, people and research-question lists by track; Delhi NCR and Indian metros; the two lists in setup and Settings; wording; optional **Find address again** |
-| 4 | Corporate prompts beside the engineer ones (`outbound/prompts/seeker_corporate.py`), chosen by track (`outbound/prompts/tracks.py::seeker_for`). Not built: the note's voice following the family of the lead's best-matching open role |
+| 4 | Corporate prompts beside the engineer ones (`outbound/prompts/seeker_corporate.py`), chosen by track (`outbound/prompts/tracks.py::seeker_for`). The note's voice follows the family of the lead's best-matching open role, else of the seeker's own roles (`seeker_corporate.py::voice_family`) |
 | 5 | Discovery by track: searches and boards that suit corporate roles |
 | 6 | Live gate |
 
@@ -51,7 +51,6 @@ On a catch-all domain nothing is resolved by itself. A lead with a LinkedIn mess
 
 ## Open
 
-- A note's voice does not follow the family of the lead's best-matching open role; the track alone picks the prompts.
 - No Workday or SmartRecruiters adapter (the `robots.txt` and terms checks above).
 - The employer-group domains (`outbound/providers/data/corporate_groups.json`) are partly unverified.
 - web4 does not show the server's quick answers for years, kind of company and what to avoid.
