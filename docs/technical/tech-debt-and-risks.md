@@ -418,6 +418,12 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Mitigation:** exact single match only; proposals are unticked.
 - **Next:** try more employers in the 6l gate.
 
+### R-89 · P3 · Security: composition rules are weaker than long passphrases, and passwords are not checked against breaches — open
+
+- **Risk:** the owner chose the common rule (8 to 128 characters, four kinds of character, 2026-12-09). NIST SP 800-63B-4 prefers length and breached-password checks to composition rules, and "Password1!" style choices still pass the shape check. Only a short common list is bundled.
+- **Mitigation now:** Argon2id, throttled sign-in, the common and too-simple list, no use of the email's name; session and token revocation on a change.
+- **Next (not built):** a breached-password check with the haveibeenpwned range API (k-anonymity: only the first five characters of a SHA-1 are sent), refusing known-breached passwords on set and change.
+
 ## Closed entries
 
 ### R-78 · P2 · Reports: AI credits showed 0 for all work since per-lead pricing — closed 2026-12-07

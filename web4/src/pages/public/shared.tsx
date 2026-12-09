@@ -2,15 +2,61 @@
  * Pieces every page outside a workspace shares: the logo, a calm centred frame, a password field
  * with a show button, and the plain-words reading of a refused request.
  */
-import { Eye, EyeOff } from "lucide-react";
+import { Check, Eye, EyeOff, Minus } from "lucide-react";
 import { useEffect, useId, useState, type ComponentProps, type ReactNode, type Ref } from "react";
 import { ApiProblem } from "../../api/client";
 import { cx } from "../../lib/cx";
 import { inputClass } from "../../ui/form";
 
-/** The server's own floor for a new password (web3 uses the same). */
-export const MIN_PASSWORD = 15;
-export const NEW_PASSWORD_HINT = `At least ${MIN_PASSWORD} characters. A few ordinary words in a row make a good one.`;
+/**
+ * The password rule. ONE place on this side; outbound/domain/passwords.py is the other (a test keeps
+ * the two limits equal). Existing accounts are never checked against it, only new passwords.
+ */
+export const MIN_PASSWORD = 8;
+export const MAX_PASSWORD = 128;
+
+export type PasswordCheck = { key: string; label: string; met: boolean };
+
+export function passwordChecks(password: string): PasswordCheck[] {
+  return [
+    { key: "length", label: `${MIN_PASSWORD} to ${MAX_PASSWORD} characters`, met: password.length >= MIN_PASSWORD && password.length <= MAX_PASSWORD },
+    { key: "upper", label: "An uppercase letter", met: /\p{Lu}/u.test(password) },
+    { key: "lower", label: "A lowercase letter", met: /\p{Ll}/u.test(password) },
+    { key: "digit", label: "A number", met: /\p{Nd}/u.test(password) },
+    { key: "special", label: "A special character (a space inside counts)", met: /[^\p{L}\p{N}\p{M}]/u.test(password) },
+  ];
+}
+
+export const passwordMeetsRule = (password: string): boolean => passwordChecks(password).every((c) => c.met);
+
+/** A plain sentence for the polite live region. */
+function passwordSummary(checks: PasswordCheck[]): string {
+  const left = checks.filter((c) => !c.met);
+  return left.length === 0 ? "This password meets every rule." : `Still needed: ${left.map((c) => c.label.toLowerCase()).join(", ")}.`;
+}
+
+/** Each rule with a tick or a dash and its words (never colour alone). Unmet rules stay calm until `showProblems`. */
+export function PasswordChecklist({ password, showProblems }: { password: string; showProblems: boolean }) {
+  const checks = passwordChecks(password);
+  return (
+    <div className="mt-2">
+      <ul className="space-y-0.5 text-small" aria-label="Password rules">
+        {checks.map((c) => (
+          <li key={c.key} className={cx("flex items-center gap-1.5", c.met ? "text-ink-2" : showProblems ? "text-error" : "text-muted")}>
+            {c.met ? <Check className="size-3.5 shrink-0" aria-hidden /> : <Minus className="size-3.5 shrink-0" aria-hidden />}
+            <span>
+              {c.label}
+              <span className="sr-only">{c.met ? " (done)" : " (not yet)"}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="sr-only" aria-live="polite">
+        {password ? passwordSummary(checks) : ""}
+      </p>
+    </div>
+  );
+}
 
 /** Where a person asks for an invitation while accounts are by invitation only (the link web3's sign-in shows). */
 export const ASK_FOR_INVITATION = "https://thehumanfriend.com/#contact";
@@ -105,6 +151,8 @@ export function PasswordField({
   error,
   inputRef,
   autoFocus,
+  rules,
+  showProblems,
 }: {
   label: string;
   value: string;
@@ -114,8 +162,12 @@ export function PasswordField({
   error?: string | null;
   inputRef?: Ref<HTMLInputElement>;
   autoFocus?: boolean;
+  /** Show the live checklist for a NEW password; unmet rules turn red after leaving the field or on `showProblems`. */
+  rules?: boolean;
+  showProblems?: boolean;
 }) {
   const id = useId();
+  const [left, setLeft] = useState(false);
   const [shown, setShown] = useState(false);
   const note = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
@@ -132,6 +184,7 @@ export function PasswordField({
           autoComplete={autoComplete}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={() => value && setLeft(true)}
           aria-invalid={error ? true : undefined}
           aria-describedby={note}
           className={cx(inputClass, "pr-11")}
@@ -155,6 +208,7 @@ export function PasswordField({
           {hint}
         </p>
       ) : null}
+      {rules && <PasswordChecklist password={value} showProblems={left || !!showProblems} />}
     </div>
   );
 }

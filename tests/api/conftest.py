@@ -33,7 +33,7 @@ from tests.db.conftest import (  # noqa: F401  (fixtures used by name)
 )
 from tests.stages.fakes import FakeLlm
 
-PASSWORD = "plum kettle orbit lantern meadow"  # long enough, not a common one
+PASSWORD = "Plum kettle orbit 7 lantern!"  # long enough, not a common one
 ADMIN = "admin@customer.example"  # the default signed-in person: an admin of ``ws``
 WEBHOOK_SECRET = "whsec-test-secret"
 HEADERS = {"X-Requested-With": "outbound"}

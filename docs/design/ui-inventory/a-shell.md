@@ -363,7 +363,7 @@ The shared **password field** has a label, the input, and an eye icon button "Sh
 ### Reset password
 - **Route:** `/reset-password?token=…` (from the emailed link).
 - **Title / subtitle:** "Choose a new password" — "This signs you out on every other device."
-- **Controls:** New password (hint "At least 15 characters. A few ordinary words in a row make a good one."), New password again (hint "The two passwords differ." when they do), **"Save and sign in"** (primary; disabled without a token, under 15 characters, or not matching). On an expired link: link **"Ask for a new link"** → `/forgot-password`.
+- **Controls:** New password (live checklist: 8 to 128 characters, uppercase, lowercase, number, special character"), New password again (hint "The two passwords differ." when they do), **"Save and sign in"** (primary; disabled without a token, under 15 characters, or not matching). On an expired link: link **"Ask for a new link"** → `/forgot-password`.
 - **Success:** signs in and opens the last workspace.
 
 ### Invitation

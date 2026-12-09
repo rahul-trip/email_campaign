@@ -15,7 +15,7 @@ from tests.api.conftest import ADMIN, HEADERS, Api, add_user, sign_in
 
 STAFF = "staff@platform.example"
 NEWBIE = "newbie@elsewhere.example"
-PASSWORD2 = "orbit lantern meadow plum kettle"
+PASSWORD2 = "Orbit lantern meadow 8 plum!"
 
 
 @pytest.fixture

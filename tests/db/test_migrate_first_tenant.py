@@ -13,7 +13,7 @@ from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.domain.enums import MembershipRole, PlatformRole
 from scripts.migrate_first_tenant import LegacyMailbox, migrate
 
-PASSWORD = "plum kettle orbit lantern meadow"
+PASSWORD = "Plum kettle orbit 7 lantern!"
 EMAIL = "Sam@Quantra.example"
 
 

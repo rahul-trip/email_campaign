@@ -28,7 +28,7 @@ A self-assessment against the [OWASP Application Security Verification Standard]
 | Brute force is limited | Partial | 5 failures per 60 s per client address; in memory, per process ([R-13](../tech-debt-and-risks.md#r-13--p2--security-session-and-login-hardening)) |
 | No default or shared credentials | Met | The hash is created by the operator with `outbound auth hash-password`; the app will not start without one |
 | Credentials are sent only over TLS | Met | `COOKIE_SECURE` in production; `serve` refuses a network bind without it; TLS at the proxy |
-| Password length and complexity, breached-password check | Gap | No policy is enforced on the operator's password; one trusted operator |
+| Password length and complexity, breached-password check | Partly met | New passwords: 8 to 128 characters with the four kinds and a common-password list (`outbound/domain/passwords.py`); no breached-password check (R-89) |
 | Multi-factor authentication | N/A until Phase 6 | One operator; Supabase auth is planned |
 | Password change and recovery flows | N/A | The password is replaced through configuration ([secrets](secrets-management.md)) |
 

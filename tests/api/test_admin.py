@@ -259,7 +259,7 @@ def test_a_suspended_customer_is_locked_out_and_can_be_reopened(
     again = TestClient(api.app)
     again.post(
         "/api/auth/login",
-        json={"email": ADMIN, "password": "plum kettle orbit lantern meadow"},
+        json={"email": ADMIN, "password": "Plum kettle orbit 7 lantern!"},
         headers={"X-Requested-With": "outbound"},
     )
     assert (
@@ -296,7 +296,7 @@ def test_a_closed_workspace_is_refused_with_or_without_the_workspace_header(
 ) -> None:
     base = f"/api/admin/customers/{free.workspace_id}"
     staff.patch(f"{base}/status", json={"status": "suspended", "note": "unpaid"})
-    login = {"email": ADMIN, "password": "plum kettle orbit lantern meadow"}
+    login = {"email": ADMIN, "password": "Plum kettle orbit 7 lantern!"}
     for named in (True, False):
         again = TestClient(api.app)
         again.post("/api/auth/login", json=login, headers={"X-Requested-With": "outbound"})
@@ -362,7 +362,7 @@ def test_users_are_listed_disabled_signed_out_and_never_by_themselves(
     assert staff.post(f"/api/admin/users/{target}/disable").status_code == 204
     rejected = TestClient(app).post(
         "/api/auth/login",
-        json={"email": ADMIN, "password": "plum kettle orbit lantern meadow"},
+        json={"email": ADMIN, "password": "Plum kettle orbit 7 lantern!"},
         headers={"X-Requested-With": "outbound"},
     )
     assert rejected.status_code == 403 and rejected.json()["code"] == "account_disabled"

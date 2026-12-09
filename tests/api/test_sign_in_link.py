@@ -161,7 +161,7 @@ def test_a_new_password_retires_an_open_link(app: FastAPI, outbox: LogEmail) -> 
     reset = outbox.sent[-1].text.split("reset-password?token=")[1].split()[0]
     done = TestClient(app).post(
         "/api/auth/password/reset",
-        json={"token": reset, "password": "a different long passphrase 42"},
+        json={"token": reset, "password": "A different long passphrase 42!"},
         headers=HEADERS,
     )
     assert done.status_code == 200, done.text

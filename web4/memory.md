@@ -96,7 +96,7 @@ finished at handover (guided tour built; see the table).
   (`POST /api/me/workspaces {"name":"Alex Job Search","kind":"job_seeker"}`, slug `alex-job-search`).
   Test mail: `GET http://127.0.0.1:8765/e2e/outbox`.
 - web4 dev `cd web4 && API_TARGET=http://127.0.0.1:8765 npx vite` on :5176.
-- Sign in `operator@e2e.example` / `e2e-password-1234567` (not staff). A fresh browser with two workspaces lands
+- Sign in `operator@e2e.example` / `E2e-password-1234567!` (not staff). A fresh browser with two workspaces lands
   on the chooser at `/`: go to `/w/<slug>/...` directly. Browser scripts: scratchpad of the old session
   (`.../scratchpad/lazy/*.mjs`: smoke, darkphone, arch, bell, gate) using
   `web3/node_modules/@playwright/test` with `channel: "chrome"`.
@@ -150,7 +150,7 @@ and do not run it alongside the full Python suite (the machine is short of memor
    If they are already running, do not start them again.
 2. Seed invented data once per API start: `sh web4/scripts/seed-e2e.sh`, then wait 30 s.
    (Adds 4 accounts and a run to workspace `default` (Customer Search) and creates the empty Job
-   Search workspace `alex-job-search`. Sign-in: `operator@e2e.example` / `e2e-password-1234567`;
+   Search workspace `alex-job-search`. Sign-in: `operator@e2e.example` / `E2e-password-1234567!`;
    staff: `staff@e2e.example`, same password, a superadmin. Test mail: `GET :8765/e2e/outbox`.)
 3. Run once, with a 20-minute timeout: `node web4/scripts/browser-pass.mjs`
    (Chrome via `web3/node_modules/@playwright/test`, channel "chrome". It visits 25 workspace
@@ -203,7 +203,7 @@ not asked for a commit or PR). Files: `web4/` (new) and `scripts/theme.py` (modi
 
 Run: `cd web4 && npm install && npm run dev` (port 5176; `API_TARGET=http://127.0.0.1:8765` for the
 fake-vendor server `uv run python -m scripts.e2e_server`; sign in `operator@e2e.example` /
-`e2e-password-1234567`). Checks: `npx tsc --noEmit`, `node scripts/check-tokens.mjs`,
+`E2e-password-1234567!`). Checks: `npx tsc --noEmit`, `node scripts/check-tokens.mjs`,
 `uv run python -m scripts.theme --check`, `npx vite build`.
 
 Seeding the fake server by hand (what worked): login `POST /api/auth/login` (headers

@@ -7,6 +7,7 @@ import { useTheme, type Theme } from "../../lib/theme";
 import { Button } from "../../ui/core";
 import { Field, Input, Segmented, Switch } from "../../ui/form";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
+import { PasswordField, passwordMeetsRule } from "../public/shared";
 import { Panel, Problem, SettingRow } from "./parts";
 
 const THEMES: readonly { value: Theme; label: string }[] = [
@@ -94,11 +95,9 @@ export function SecurityTab() {
           }}
         >
           <Field label="Current password">{(p) => <Input {...p} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}</Field>
-          <Field label="New password" hint="At least 15 characters. A few ordinary words in a row make a good one.">
-            {(p) => <Input {...p} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />}
-          </Field>
+          <PasswordField label="New password" autoComplete="new-password" value={next} onChange={setNext} rules />
           <Problem error={change.error} />
-          <Button type="submit" variant="primary" busy={change.isPending} disabled={!current || next.length < 15}>
+          <Button type="submit" variant="primary" busy={change.isPending} disabled={!current || !passwordMeetsRule(next)}>
             Change password
           </Button>
         </form>
