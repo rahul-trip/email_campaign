@@ -575,6 +575,35 @@ def test_a_vendors_own_limit_makes_the_lead_wait_not_fail(
     )
 
 
+def test_a_lead_waiting_on_a_vendor_limit_is_released_when_a_key_changes(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    from outbound.providers.errors import VendorLimitReached
+
+    def limit(ctx: StageContext) -> StageResult | None:
+        raise VendorLimitReached("tavily", "vendor plan or pay-as-you-go limit reached")
+
+    cid = add_company(factory, ws, "acme.com")
+    clock = Clock()
+    runner = make_runner(
+        factory, ws, [FakeStage("research", C.NEW, C.RESEARCHED, action=limit)], clock=clock
+    )
+    runner.run_pipeline()
+    assert company(factory, ws, cid).status is C.FAILED
+    assert runner.retry_failed() == 0  # the wait has not run out
+    with factory(ws) as uow:
+        before = uow.companies.release_vendor_waits(datetime.now(UTC) - timedelta(days=1), clock())
+        assert before == 0  # a change made before the failure frees nothing
+        freed = uow.companies.release_vendor_waits(
+            datetime.now(UTC) + timedelta(minutes=1), clock()
+        )
+        uow.commit()
+    assert freed == 1
+    assert runner.retry_failed() == 1
+    found = company(factory, ws, cid)
+    assert found.status is C.NEW and found.attempts == 0
+
+
 def test_the_platforms_monthly_cap_for_a_vendor_is_a_wait_too() -> None:
     from outbound.metering.budget import PLATFORM_CAP
     from outbound.runner.runner import vendor_fault

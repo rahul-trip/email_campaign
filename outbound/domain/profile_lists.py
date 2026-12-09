@@ -10,6 +10,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from outbound.domain.domains import is_free_mail, is_platform, registrable_domain
+from outbound.domain.enums import Track
 from outbound.domain.private_terms import (
     MAX_PHRASE_CHARS,
     MAX_QUOTE_CHARS,
@@ -21,7 +22,7 @@ from outbound.domain.private_terms import (
     parse_terms,
     scrubbed,
 )
-from outbound.domain.track import public_profile
+from outbound.domain.track import public_profile, track_of
 
 PRIVATE_TERMS = "private_terms"
 AVOID_COMPANIES = "avoid_companies"
@@ -131,4 +132,24 @@ def terms_of(profile: Mapping[str, Any]) -> list[PrivateTerm]:
 def for_prompt(profile: Mapping[str, Any]) -> dict[str, Any]:
     """A profile as a model, a search or a claim check may see it: without the two lists, and
     then with the private terms replaced in everything else."""
-    return dict(scrubbed(without_sensitive(profile), terms_of(profile)))
+    terms = terms_of(profile)
+    if track_of(profile) is Track.CORPORATE:  # a corporate seeker's employers are not named either
+        terms = [*terms, *_employer_terms(profile, terms)]
+    return dict(scrubbed(without_sensitive(profile), terms))
+
+
+def _employer_terms(profile: Mapping[str, Any], known: Sequence[PrivateTerm]) -> list[PrivateTerm]:
+    """The employers in the Don't contact list as terms, so the About text and everything else
+    says "my current employer" or "a former employer" instead. Longest name first."""
+    said = {t.term.casefold() for t in known}
+    rows = profile.get(AVOID_COMPANIES)
+    out: list[PrivateTerm] = []
+    for row in rows if isinstance(rows, list) else []:
+        name = _line(row.get("name")) if isinstance(row, Mapping) else ""
+        if len(name) >= MIN_TERM_CHARS and name.casefold() not in said:
+            said.add(name.casefold())
+            phrase = (
+                "my current employer" if row.get("relation") == "current" else "a former employer"
+            )
+            out.append(PrivateTerm(name, phrase))
+    return sorted(out, key=lambda t: -len(t.term))
