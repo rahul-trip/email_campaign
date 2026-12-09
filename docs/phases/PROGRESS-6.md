@@ -304,6 +304,9 @@ Merged (PR #188) and **deployed 2026-12-08**; public health check only. Live gat
 
 **Not built or open:** employer-group domains partly unverified (11 sites refuse page reads); live gate; no Postgres run; public proof page headings unchanged for corporate seekers.
 
+
+**Job-seeker UI pass (2026-12-09, PRs #198-#204, `phase-6/engine-pulse`):** names for a Job Search workspace (Your desk, Approve, Network, Your call, Target list, Open roles, Discover, Ideal role, Game plan, Scoreboard); the logo mark, the mailbox chip, dot and home card; the engine chip's idle pulse; **Set up again** (`POST /api/setup/reopen`); phone list sheets (`web4/src/ui/phone.tsx`) for Records, Your call, Network and Open roles; tooltips (`web4/src/ui/Tooltip.tsx`, `web4/src/lib/hints.ts`); stored-note lints with the older-writer flag, `too_short`, Approve reasons, `POST /api/review/{id}/check`, `GET /api/setup/quick-answers`; cheaper rewrites. Open: bugs 11, 30 and 1, review speed, PWA, a seller proof page and a seller UI pass (see [phase 6l](phase-6l-corporate-job-seekers.md)).
+
 ## After the alpha
 
 6e billing, 6f launch readiness, and the rest of Phase 4 and Phase 5.

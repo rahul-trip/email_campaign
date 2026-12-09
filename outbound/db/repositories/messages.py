@@ -11,11 +11,15 @@ from sqlalchemy import ColumnElement, and_, func, select
 from outbound.db.models import CompanyRow, InboundMessageRow, MessageRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
 from outbound.db.repositories.proof_pages import ProofPageRepository
+from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
 from outbound.domain.entities import Message
 from outbound.domain.enums import EntityType, InboundCategory, MessageState
 from outbound.domain.qualification import HOT_ABOVE
 from outbound.domain.state_machines import MESSAGE
+
+REWRITE_UNFINISHED = "rewrite_unfinished"
+REWRITE_UNFINISHED_TEXT = "The rewrite did not finish; your earlier note is kept"
 
 # Columns a transition may set alongside the new state.
 TRANSITION_FIELDS = frozenset(
@@ -237,8 +241,58 @@ class MessageRepository(ScopedRepository):
     def mark_rewrite_asked(self, message_id: str) -> None:
         """A person asked for this draft to be written again: it is never reused."""
         row = self._row(MessageRow, message_id)
-        row.snippets = {**(row.snippets or {}), "rewrite_asked": True}
+        row.snippets = {
+            **(row.snippets or {}),
+            "rewrite_asked": True,
+            "rewrite_asked_at": utcnow().isoformat(),
+        }
         self._flush()
+
+    def rewrite_pending(self, company_id: str) -> Message | None:
+        """The draft a person asked to have written again, when no newer draft has come since:
+        the earlier note, kept while the new one is written."""
+        later = [m for m in self.for_company(company_id) if m.step == 0]
+        if not later:
+            return None
+        last = later[-1]
+        snippets = last.snippets or {}
+        if last.state is MessageState.CANCELLED and snippets.get("rewrite_asked"):
+            return last
+        return None
+
+    def restore_rewritten(
+        self, company_id: str, *, older_than: datetime | None = None, actor: str = SYSTEM
+    ) -> Message | None:
+        """Write the earlier note back as a new waiting draft, flagged, when its rewrite did not
+        finish. ``older_than``: only when the rewrite was asked before that moment (stale).
+        The earlier draft is never changed; None when there is nothing to restore."""
+        earlier = self.rewrite_pending(company_id)
+        if earlier is None:
+            return None
+        asked = (earlier.snippets or {}).get("rewrite_asked_at")
+        if older_than is not None and asked and datetime.fromisoformat(str(asked)) > older_than:
+            return None
+        report = dict(earlier.lint_report or {})
+        report["issues"] = [
+            *(report.get("issues") or []),
+            {"rule": REWRITE_UNFINISHED, "message": REWRITE_UNFINISHED_TEXT},
+        ]
+        report["flagged"] = True
+        snippets = {
+            k: v for k, v in (earlier.snippets or {}).items() if not k.startswith("rewrite")
+        }
+        return self.create(
+            company_id=company_id,
+            contact_id=earlier.contact_id,
+            contact_email_id=earlier.contact_email_id,
+            step=0,
+            subject=earlier.subject,
+            generated_body=earlier.generated_body,
+            snippets=snippets,
+            lint_report=report,
+            mailbox_id=earlier.mailbox_id,
+            actor=actor,
+        )
 
     def reusable_draft(self, company_id: str, contact_id: str, fingerprint: str) -> Message | None:
         """The newest first-touch draft for this contact that was written from exactly these

@@ -92,13 +92,15 @@ export function DraftPanel({
   const finish = useFinish();
   const id = item.message.id;
   const original = item.message.generated_body;
-  const { company, contact } = item;
-  const name = company.name ?? company.domain;
 
   // Whether country rules apply now (read-only answer of the settings), for the Checks facts.
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const rulesOn = (settings.data as { country_rules?: string } | undefined)?.country_rules === "on";
   const detail = useQuery({ queryKey: ["review", id], queryFn: () => ok(client.GET("/api/review/{message_id}", { params: { path: { message_id: id } } })) });
+  // The queue arrives without each lead's research record; the chosen draft's own read brings it.
+  const { contact } = item;
+  const company = detail.data?.item.company ?? item.company;
+  const name = company.name ?? company.domain;
 
   // ---- the text: kept on this device as it is typed, so nothing is lost on reload or offline
   const [text, setText] = useState(() => readDraft(id) ?? original);

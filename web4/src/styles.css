@@ -309,14 +309,15 @@
   }
 }
 
-/* The mailbox chip's dot breathes gently; still for people who ask for less motion. */
-@keyframes mailbox-pulse {
+/* The engine chip's dot breathes gently while the engine is idle (no run queued or running);
+   still for people who ask for less motion. */
+@keyframes engine-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(0.75); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .mailbox-dot {
-    animation: mailbox-pulse 2.4s ease-in-out infinite;
+  .pulse-dot {
+    animation: engine-pulse 2s ease-in-out infinite;
   }
 }
 

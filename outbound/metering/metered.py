@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -178,7 +179,10 @@ class Meter:
             try:
                 result = decode(stored)
             except (ValueError, KeyError):
-                return None  # an unreadable entry is a miss, not an error
+                # An unreadable entry (say, after a schema change) is a miss, not an error. The
+                # fresh answer is recorded newer, so it replaces this one.
+                log.warning("cache_entry_unreadable", provider=provider, operation=operation)
+                return None
             uow.calls.record(
                 provider=provider,
                 operation=operation,
@@ -371,6 +375,7 @@ class MeteredFinder:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def find(self, person: PersonQuery, domain: str) -> FinderResult:
@@ -397,6 +402,7 @@ class MeteredVerifier:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def verify(self, email: str) -> VerificationResult:
@@ -429,6 +435,7 @@ class MeteredResolver:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
         self.realtime = bool(getattr(inner, "realtime", False))  # its answer comes with the call
 
@@ -482,6 +489,7 @@ class MeteredSearch:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def search(
@@ -540,6 +548,7 @@ class MeteredGroups:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def members(self, legal_name: str) -> list[GroupMember]:
@@ -599,6 +608,7 @@ class MeteredCodeHost:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def profile(self, username: str) -> CodeProfile | None:
@@ -626,6 +636,7 @@ class MeteredJobBoard:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def postings(self, board: BoardRef) -> list[JobPosting]:
@@ -659,7 +670,8 @@ class MeteredLlm:
     """Model calls are priced per token and, by default, never replayed.
 
     Two identical prompts are usually asked for two different drafts, so a cache would be wrong
-    for copy. Pass ``ttl`` for a deterministic task such as classification.
+    for copy. Pass ``ttl`` for a deterministic task such as classification; ``ask_json`` and
+    ``ask_object`` call ``discard_last`` when a reply is unusable so it is never replayed.
     """
 
     def __init__(
@@ -674,6 +686,7 @@ class MeteredLlm:
         self._meter = meter
         self._prices = dict(DEFAULT_LLM_PRICES if prices is None else prices)
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
         self.model = inner.model
         self.max_tokens: int | None = getattr(inner, "max_tokens", None)
@@ -688,17 +701,19 @@ class MeteredLlm:
         temperature: float | None = None,
         max_tokens: int | None = None,
     ) -> LlmResult:
+        request = {
+            "model": self.model,
+            "system": system,
+            "user": user,
+            "json_mode": json_mode,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        self._last.request = request if self._ttl is not None else None
         return self._meter.call(
             provider=self.name,
             operation="complete",
-            request={
-                "model": self.model,
-                "system": system,
-                "user": user,
-                "json_mode": json_mode,
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-            },
+            request=request,
             run=lambda: self._inner.complete(
                 system, user, json_mode=json_mode, temperature=temperature, max_tokens=max_tokens
             ),
@@ -711,6 +726,21 @@ class MeteredLlm:
             tokens=lambda r: (self.model, r.input_tokens, r.output_tokens),
         )
 
+    def discard_last(self) -> None:
+        """The caller could not use this thread's last reply: stop it being replayed. A newer,
+        empty entry is stored, which reads as unreadable, so the next identical ask is paid."""
+        request = getattr(self._last, "request", None)
+        if request is None:
+            return
+        self._last.request = None
+        self._meter.record(
+            self.name,
+            "complete",
+            request,
+            outcome=CallOutcome.MISS,
+            response={"discarded": True},
+        )
+
 
 class MeteredRegistry:
     """Registry lookups are free but rate-limited, so repeated names come from the ledger."""
@@ -721,6 +751,7 @@ class MeteredRegistry:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def search(self, company_name: str, *, max_results: int = 5) -> list[RegistryEntry]:

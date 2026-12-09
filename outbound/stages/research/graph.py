@@ -691,6 +691,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                     source="board",
                     hosts=[board.page_host],
                     company_domain=inp.domain,
+                    listed_on=board.page_url,
                 )
                 log.info("open_roles_read", vendor=board.vendor, roles=len(roles))
                 return {"open_roles": roles, "open_roles_board": stored}

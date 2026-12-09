@@ -1,4 +1,5 @@
-import { AlertTriangle, Briefcase, Check, ChevronDown, ExternalLink } from "lucide-react";
+import { RoleTitleLink } from "../../ui/RoleLink";
+import { AlertTriangle, Briefcase, Check, ChevronDown } from "lucide-react";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { Button } from "../../ui/core";
@@ -67,20 +68,12 @@ export function Modal({ open, title, onClose, children, footer, wide, page }: { 
 }
 
 /** The open role a note is about: its title, linked to the posting (new tab), and where it is. */
-export function RoleLine({ role, className }: { role: { title: string; place: string; url: string }; className?: string }) {
+export function RoleLine({ role, className }: { role: { title: string; place: string; url: string; listed_on?: string }; className?: string }) {
   return (
     <span className={cx("inline-flex min-w-0 items-start gap-1.5", className)}>
       <Briefcase className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
       <span className="min-w-0">
-        {role.url ? (
-          <a href={role.url} target="_blank" rel="noreferrer" className="rounded font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-            {role.title}
-            <ExternalLink className="ml-1 inline size-3.5 align-baseline" aria-hidden />
-            <span className="sr-only"> (opens the posting in a new tab)</span>
-          </a>
-        ) : (
-          <span className="font-semibold text-ink">{role.title}</span>
-        )}
+        <RoleTitleLink title={role.title} url={role.url} fallbackUrl={role.listed_on} className="font-semibold text-ink" />
         <span className="text-muted"> · {role.place || "Place not known"}</span>
       </span>
     </span>

@@ -46,6 +46,7 @@ class RoleItem:
     closeness: Literal["close", "related"]
     contact: Contact = "none"
     why: str = ""  # why it suits the person, in one line
+    listed_on: str = ""  # the page that listed it, a link when it has none of its own
 
 
 @dataclass(frozen=True)
@@ -179,6 +180,7 @@ class RolesList:
                         team=_text(role.get("team")),
                         published=_text(role.get("published")),
                         url=url,
+                        listed_on=_text(role.get("listed_on")),
                         source=_source(role.get("source")),
                         closeness="close" if strength == 3 else "related",
                         contact=_contact,
