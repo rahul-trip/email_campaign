@@ -148,7 +148,7 @@ Across the top:
 
 - **Search** opens the **⌘K** (**Ctrl+K** on Windows/Linux) command palette: jump to any page, search accounts or companies by name or website, not by a person's name (press Enter with nothing selected to search the full list), or run quick actions.
 - **Add accounts** (or **Add companies** in Job Search): opens the add page from anywhere (icon-only on medium screens; hidden for read-only viewers, while gated, and in Job Search until sources, profile and search setup are done).
-- The **engine chip** shows whether automatic searching is running (with the next search time, left out while something holds searching back, such as unfinished setup), a search is currently running, the engine is waiting its turn, stuck, or stopped, and opens **Searches** (on a phone it shows only its icon when something needs attention).
+- The **engine chip** (its dot pulses gently while the engine is idle, with no search running or waiting) shows whether automatic searching is running (with the next search time, left out while something holds searching back, such as unfinished setup), a search is currently running, the engine is waiting its turn, stuck, or stopped, and opens **Searches** (on a phone it shows only its icon when something needs attention).
 - **AI credits** left (and when they renew), opening **Settings → Plan & credits**.
 - The **workspace name** and mode badge sit at the top left (and in the top bar on a phone): switch to another workspace you belong to.
 - The **bell** and **your account** (your initials): your account settings, **Take the tour**, **Connect a chat app** (or **Use Outbound from a chat app** for members), the **Theme** switch (**Light**, **Dark**, or **System**), **Admin console** for staff, and **Sign out**.

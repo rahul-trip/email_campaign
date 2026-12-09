@@ -61,7 +61,7 @@ function EngineChip({ compact = false }: { compact?: boolean }) {
         ? { text: `Search running${since ? ` · ${ago(since)}` : ""}`, look: "bg-working-soft text-working", icon: <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> }
         : run.queued
           ? { text: "Engine waiting its turn", look: "border border-line-strong bg-surface text-ink", icon: <Hourglass className="size-4 text-ink-2" aria-hidden /> }
-          : { text: `Engine running${next ? ` · next search ${next}` : ""}`, look: "border border-line-strong bg-surface text-ink", icon: <span aria-hidden className="size-2 rounded-full bg-good-dot" /> };
+          : { text: `Engine running${next ? ` · next search ${next}` : ""}`, look: "border border-line-strong bg-surface text-ink", icon: <span aria-hidden className="pulse-dot size-2 rounded-full bg-good-dot" /> };
   const tip: HintKey = !engine.running ? "engine.stopped" : run.stuck ? "engine.stuck" : run.running ? "engine.search" : run.queued ? "engine.waiting" : "engine.running";
   // On a phone the chip is its icon alone (its words are its name), and only when something is not normal.
   if (compact) {
