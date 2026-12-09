@@ -94,8 +94,8 @@ export function LimitsTab() {
 
       <Panel title="Writing" subtitle={`How long a first ${msg} is, and what the writer learns from.`}>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Shortest (words)" hint="40 to 600.">{(p) => <Input {...p} type="number" min={40} max={600} value={minWords} disabled={off} onChange={(e) => setMinWords(Number(e.target.value))} />}</Field>
-          <Field label="Longest (words)" hint={seeker ? "Greeting, sign-off and last line are not counted. 50 to 125 is enough." : "Greeting, sign-off and footer are not counted. 50 to 90 reads like a real note."}>
+          <Field label="Shortest (words)" hint="Allowed 40-600 · we suggest 50">{(p) => <Input {...p} type="number" min={40} max={600} value={minWords} disabled={off} onChange={(e) => setMinWords(Number(e.target.value))} />}</Field>
+          <Field label="Longest (words)" hint={seeker ? "Allowed 40-600 · we suggest 100. Greeting, sign-off and last line are not counted." : "Allowed 40-600 · we suggest 70. Greeting, sign-off and footer are not counted."}>
             {(p) => <Input {...p} type="number" min={40} max={600} value={maxWords} disabled={off} onChange={(e) => setMaxWords(Number(e.target.value))} />}
           </Field>
           <Field label="Your edits it learns from" hint={`Your last corrected ${msg}s teach the writer your style. 0 to 20.`}>

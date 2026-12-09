@@ -76,7 +76,7 @@ export function MailboxesTab() {
         </div>
         {!viewing && <ConnectMenu gateways={gateways} first={Boolean(none) && broken.length === 0} busy={oauth.isPending} onOauth={(g) => oauth.mutate(g)} onImap={() => setImap({ address: "" })} />}
       </div>
-      {options.data && !viewing && !gateways.some((g) => g !== "imap") && <p className="text-small text-muted">Signing in with Microsoft or Google is not set up on this server yet, so only IMAP is offered.</p>}
+      {options.data && !viewing && !gateways.some((g) => g !== "imap") && <p className="text-small text-muted">Microsoft and Google sign-in is coming; connect with an app password for now.</p>}
       {imap && <ImapForm start={imap.address} onClose={() => setImap(null)} onDone={() => { setImap(null); refresh(); toast({ message: "Mailbox connected." }); }} />}
       {boxes.isError ? (
         <ErrorState onRetry={() => void boxes.refetch()} />
@@ -371,7 +371,7 @@ function DomainSafety({ boxes, may, onChange }: { boxes: Box[]; may: boolean; on
                   <span className="text-small text-muted">{records ? `${passed} of ${records.length} checks pass` : "Not checked yet"}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {records ? <StatusBadge kind={failing.length === 0 ? "pass" : "check"} label={failing.length === 0 ? "All pass" : "Needs check"} /> : <StatusBadge kind="unknown" label="Not checked" />}
+                  {records ? <StatusBadge kind={failing.length === 0 ? "pass" : "check"} label={failing.length === 0 ? "All pass" : "Needs check"} /> : null}
                   {may && (
                     <Button variant="secondary" size="sm" busy={check.isPending && check.variables === box.id} onClick={() => check.mutate(box.id)}>
                       <RefreshCw className="size-3.5" aria-hidden /> {records ? "Check again" : "Check now"}

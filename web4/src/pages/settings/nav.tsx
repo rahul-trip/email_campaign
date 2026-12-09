@@ -109,6 +109,12 @@ export function SettingsLayout({ active, title = "Settings", subtitle, children 
                 </ul>
               </div>
             ))}
+            {!admin && (
+              <div>
+                <div className="mb-1 px-3 text-label font-semibold tracking-wide text-muted uppercase">Developer</div>
+                <p className="px-3 text-small text-muted">Admins of this workspace connect chat apps and tokens.</p>
+              </div>
+            )}
           </div>
         </nav>
         <div className="min-w-0 space-y-4">{children}</div>
