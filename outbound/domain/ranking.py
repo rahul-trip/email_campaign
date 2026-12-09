@@ -139,6 +139,10 @@ def is_commercial(title: str | None) -> bool:
 # The corporate track: only selling is the customer side.
 _CORPORATE_COMMERCIAL = re.compile(r"\b(?:sales|presales|pre sales|marketing|customer success)\b")
 _NEVER = re.compile(rf"\b(?:{'|'.join(NEVER_TARGET)})\b")
+# Never-target words other than the chief executive's own title.
+_NEVER_OTHER = re.compile(
+    rf"\b(?:{'|'.join(w for w in NEVER_TARGET if w != 'chief executive officer')})\b"
+)
 _PEOPLE_WORK = re.compile(r"\b(?:human resources|people|talent|rewards|compensation|learning)\b")
 # Titles with "partner" or "owner" that are not a firm's partner or owner.
 _NOT_AN_OWNER = re.compile(
@@ -146,11 +150,23 @@ _NOT_AN_OWNER = re.compile(
 )
 
 
-def never_target(title: str | None) -> bool:
+# The chief executive, who hires in a small company: allowed when the seeker chose start-ups.
+_CHIEF_EXECUTIVE = re.compile(r"\bchief executive officer\b")
+
+
+def asks_for_executives(wanted_titles: Sequence[str]) -> bool:
+    """Whether a corporate seeker's titles to write to name the chief executive (they are added
+    when the seeker chooses start-ups, where the CEO or a founder hires)."""
+    return any(_CHIEF_EXECUTIVE.search(normalise_title(t, Track.CORPORATE)) for t in wanted_titles)
+
+
+def never_target(title: str | None, executives: bool = False) -> bool:
     """For a corporate job seeker: a title that never hires for HR, operations or learning
     (sales, software, legal, the chiefs of other functions). A founder, and anyone whose title
-    names people work, is not one."""
+    names people work, is not one; nor is the chief executive when ``executives`` (start-ups)."""
     text = normalise_title(title or "", Track.CORPORATE)
+    if executives and _CHIEF_EXECUTIVE.search(text) and not _NEVER_OTHER.search(text):
+        return False
     return bool(_NEVER.search(text) and not _PEOPLE_WORK.search(text) and not _FOUNDER.search(text))
 
 
@@ -164,11 +180,11 @@ def _off_side(title: str, target: str, corporate: bool = False) -> bool:
     )
 
 
-def _outranked(title: str | None, corporate: bool = False) -> bool:
+def _outranked(title: str | None, corporate: bool = False, executives: bool = False) -> bool:
     """For a job seeker: a title that does not hire for their work, below founders and CTOs."""
     if corporate:
         text = normalise_title(title or "", Track.CORPORATE)
-        return never_target(title) or bool(_CORPORATE_COMMERCIAL.search(text))
+        return never_target(title, executives) or bool(_CORPORATE_COMMERCIAL.search(text))
     text = normalise_title(title or "")
     return (is_commercial(title) or is_hiring_role(text)) and not _FOUNDER.search(text)
 
@@ -285,14 +301,14 @@ class RankedContact:
 _HIRER_LEVELS = frozenset({"c_level", "vp", "director", "manager"})
 
 
-def _hirer_tier(title: str | None, corporate: bool = False) -> int:
+def _hirer_tier(title: str | None, corporate: bool = False, executives: bool = False) -> int:
     """For a job seeker: 0 for who can answer about a role (managers, heads, directors, vice
     presidents, CTOs and founders, recruiters and talent staff), 1 for everyone else, such as an
     individual contributor, a title on the customer side or no title."""
     if is_hiring_role(normalise_title(title or "")):
         return 0
     level = seniority_of(title, Track.CORPORATE if corporate else Track.ENGINEERING)
-    if level in _HIRER_LEVELS and not _outranked(title, corporate):
+    if level in _HIRER_LEVELS and not _outranked(title, corporate, executives):
         return 0
     return 1
 
@@ -314,6 +330,7 @@ def rank_contacts(
 
     corporate = seeker and track is Track.CORPORATE
     reading = Track.CORPORATE if corporate else Track.ENGINEERING
+    executives = corporate and asks_for_executives(wanted_titles)
     asked = frozenset().union(*(_back_office(t) for t in wanted_titles))
 
     def key(contact: Contact) -> tuple[int, ...]:
@@ -321,9 +338,9 @@ def rank_contacts(
         if chosen:
             return (0, 0, 0, contact.rank, 0, 0, 0, 0)
         level = _level_index(seniority_of(contact.title, reading))
-        if seeker and _outranked(contact.title, corporate):
+        if seeker and _outranked(contact.title, corporate, executives):
             level = _level_index(OTHER)  # founders and CTOs come first, whoever else was found
-        tier = _hirer_tier(contact.title, corporate) if seeker else 0
+        tier = _hirer_tier(contact.title, corporate, executives) if seeker else 0
         wanted = wanted_index(contact.title, wanted_titles, seeker=seeker, track=track)
         # A seller's order: a wanted title first, then the buying functions before back-office
         # ones nobody asked for (IT, HR, finance, legal ...), then seniority.

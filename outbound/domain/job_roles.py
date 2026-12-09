@@ -255,6 +255,28 @@ _CORPORATE_THEME_NOISE = frozenset(
 )
 
 
+# Management jobs a corporate seeker who looks for management or operations roles also fits
+# (common in small companies, where one person runs operations, people and finance).
+_MANAGEMENT_ROLE = re.compile(
+    r"\b(?:operations?|management|general manager|chief of staff|programme|program|"
+    r"head of|director)\b",
+    re.I,
+)
+_MANAGEMENT_TITLE = re.compile(
+    r"\b(?:(?:head|director|vp|vice president|manager|lead) (?:of )?(?:business )?operations?"
+    r"|operations? (?:manager|lead|head|director)|chief of staff|chief operating officer"
+    r"|head of finance|finance (?:manager|head)|(?:programme|program) (?:manager|lead)"
+    r"|general manager|people operations (?:manager|lead|head))\b",
+    re.I,
+)
+
+
+def _management_match(title: str, wish: Wish) -> RoleMatch:
+    if _MANAGEMENT_TITLE.search(title) and any(_MANAGEMENT_ROLE.search(r) for r in wish.roles):
+        return RoleMatch(2, "A management role close to what you look for")
+    return RoleMatch(0)
+
+
 def _corporate_match(title: str, wish: Wish, team: str) -> RoleMatch:
     """``role_match`` for the corporate track: its families, with HR, talent and analyst titles
     counting as work; selling, recruiting and engineering titles never do, unless the person
@@ -280,6 +302,8 @@ def _corporate_match(title: str, wish: Wish, team: str) -> RoleMatch:
     for family in families:
         if family in history:
             return RoleMatch(2, f"Related: {history[family]}")
+    if managed := _management_match(title, wish):
+        return managed
     if not is_work_title(title, wish.track):
         return RoleMatch(0)
     themed = {
