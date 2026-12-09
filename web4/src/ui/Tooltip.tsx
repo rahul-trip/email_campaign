@@ -12,7 +12,7 @@ const TOUCH_SHOW = 3000;
  * there is no room. The control keeps its own accessible name; the hint only describes it
  * (aria-describedby while shown). Words come from `src/lib/hints.ts`.
  */
-export function Tooltip({ text, children, side = "bottom" }: { text: string; children: ReactElement<{ "aria-describedby"?: string }>; side?: "top" | "bottom" }) {
+export function Tooltip({ text, children, side = "bottom", disabled }: { text: string; children: ReactElement<{ "aria-describedby"?: string }>; side?: "top" | "bottom" | "right"; /** Never show (a menu the control opened covers the same ground). */ disabled?: boolean }) {
   const id = useId();
   const anchor = useRef<HTMLSpanElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
@@ -55,6 +55,11 @@ export function Tooltip({ text, children, side = "bottom" }: { text: string; chi
     const a = el.getBoundingClientRect();
     const t = tip.current.getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
+    if (side === "right") {
+      const top = Math.max(8, Math.min(a.top + a.height / 2 - t.height / 2, window.innerHeight - t.height - 8));
+      setPos({ left: Math.min(a.right + GAP, vw - t.width - 8), top });
+      return;
+    }
     const below = a.bottom + GAP + t.height <= window.innerHeight;
     const above = a.top - GAP - t.height >= 0;
     const placeBelow = side === "bottom" ? below || !above : !above && below;
@@ -64,7 +69,8 @@ export function Tooltip({ text, children, side = "bottom" }: { text: string; chi
   }, [open, side, text]);
 
   // aria-describedby is added to the control only while the hint exists.
-  const child = cloneElement(children, open ? { "aria-describedby": id } : {});
+  const shown = open && !disabled;
+  const child = cloneElement(children, shown ? { "aria-describedby": id } : {});
   return (
     <span
       ref={anchor}
@@ -78,7 +84,7 @@ export function Tooltip({ text, children, side = "bottom" }: { text: string; chi
       onTouchMove={hide}
     >
       {child}
-      {open &&
+      {shown &&
         createPortal(
           <span
             ref={tip}

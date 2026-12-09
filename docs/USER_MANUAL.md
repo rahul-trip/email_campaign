@@ -118,7 +118,7 @@ Waiting work continues **by itself** as soon as credits are back: when the month
 The first time you open a workspace on a browser, once setup is done (and no campaign gate or read-only staff view is active), a short tour opens by itself on **Today** (never over another page, so opening a link to a company or Settings is never blocked): six steps, one for each place in the menu (**Today**, called **Your desk** in Job Search, **To approve**, **Needs you**, your **Accounts** or **Companies**, **Searches**, and your **ICP brief** or **Target profile**). Each step dims the page, rings the menu item and says what that place is for.
 
 - **Next** (or **→**, **↓**, **Enter**) goes on; **Back** (or **←**, **↑**) goes back; **Skip tour** or **Escape** closes it; the last step says **Done**.
-- On a phone it points at the bottom bar; **Searches** and the **ICP** / **Ideal role** place sits under **More**.
+- On a phone it points at the bottom bar; **Searches** and the **ICP** / **Ideal role** place sit under **More**, which opens a sheet. On a computer it points at the sidebar, whether it is full or folded into icons.
 
 It opens once per browser for each kind of workspace (`localStorage` only). To see it again, press **⌘K** (**Ctrl+K**) and choose **Take the tour**, or choose **Take the tour** in your account menu.
 
@@ -140,7 +140,7 @@ It opens once per browser for each kind of workspace (`localStorage` only). To s
 
 ## 5. The screens
 
-The menu on the left groups the screens by what you do there. In Customer Search: **Your desk**, **Approve**, **Network** (LinkedIn messages), **Your call**, **Account list**, **Prospect**, **Ideal Customer Profile** (ICP; **ICP** on a phone), **Game plan**, **Scoreboard** and **Settings**. In Job Search: **Your desk**, **Approve**, **Network**, **Your call**, **Target list**, **Open roles**, **Discover**, **Ideal role**, **Game plan**, **Scoreboard** and **Settings**. The numbers next to **Approve**, **Network** (messages not yet sent), **Your call** and **Account list**/**Target list** (added since you last opened that page; kept in this browser, and shown as 99+ past ninety-nine) are how many items wait for you there; the second counts only what a person can unblock, so a company the engine screened out is never in it.
+The menu on the left groups the screens by what you do there, under three headings: **Work** (Your desk, Approve, Network, Your call, next steps), **Find** (accounts or companies, searches, Open roles in Job Search, the ideal customer or role) and **Learn** (reports); **Settings** is pinned at the bottom. Fold it into a narrow rail of icons with the button at its top or the **[** key (not while you type); hover or focus an icon to see its name. The choice is kept in this browser for you; until you choose, the sidebar is full on wide screens and folded on narrower ones. **⌘K** also has *Collapse sidebar*. In Customer Search: **Your desk**, **Approve**, **Network** (LinkedIn messages), **Your call**, **Account list**, **Prospect**, **Ideal Customer Profile** (ICP; **ICP** on a phone), **Game plan**, **Scoreboard** and **Settings**. In Job Search: **Your desk**, **Approve**, **Network**, **Your call**, **Target list**, **Open roles**, **Discover**, **Ideal role**, **Game plan**, **Scoreboard** and **Settings**. The numbers next to **Approve**, **Network** (messages not yet sent), **Your call** and **Account list**/**Target list** (added since you last opened that page; kept in this browser, and shown as 99+ past ninety-nine) are how many items wait for you there; the second counts only what a person can unblock, so a company the engine screened out is never in it.
 
 **Same places, same names.** Both kinds of workspace now use the same names for the places (the old Customer Search names To approve, Needs you, Accounts, Searches, ICP brief, What to do next and Reports became Approve, Your call, Account list, Prospect, Ideal Customer Profile, Game plan and Scoreboard). One score is called **Fit score** everywhere (on a customer card, **Customer fit (ICP)**). Customer Search never says "lead": it says account.
 
@@ -154,7 +154,7 @@ Across the top:
 - The **bell** and **your account** (your initials): your account settings, **Take the tour**, **Connect a chat app** (or **Use Outbound from a chat app** for members), the **Theme** switch (**Light**, **Dark**, or **System**), **Admin console** for staff, and **Sign out**.
 - A banner reminds you while setup steps remain open, when country rules are switched off, when credits are low or access is ending, or when the engine is stopped.
 
-On a narrow screen the sidebar becomes a bottom bar with the first four places (**Today**, or **Your desk** in Job Search, **To approve**, **LinkedIn messages**, **Needs you**) and **More** for the rest.
+On a narrow screen the sidebar becomes a bottom bar with four places (**Your desk**, **Approve**, **Network**, **Your call**) and **More**, which opens a sheet with the rest in the same groups, each with its number, and Settings last. The sheet closes when you pick a place; a mailbox problem shows on **More** and as a line under Settings. The brief shows as **ICP** where space is short.
 
 ### 5.1 Dashboard
 

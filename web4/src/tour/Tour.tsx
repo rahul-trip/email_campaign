@@ -181,10 +181,13 @@ export function Tour({ blocked }: { blocked: boolean }) {
     const timer = window.setInterval(measure, 250);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
+    // The sidebar folding moves the page for a moment: measure again when it settles.
+    window.addEventListener("transitionend", measure, true);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
+      window.removeEventListener("transitionend", measure, true);
     };
   }, [open, step, steps, end]);
 
