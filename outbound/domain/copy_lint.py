@@ -570,7 +570,7 @@ def _subject_issues(subject: str, rules: LintRules) -> list[LintIssue]:
 _DECIDER = re.compile(
     r"\b(?:manager|managers|head|director|directors|vp|vice president|founder|co-?founder|cto|ceo|"
     r"coo|cpo|chief|president|owner|partner|recruit\w*|talent|sourc(?:er|ing)|hr|human resources|"
-    r"people (?:operations|partner|team|ops)|hiring|staffing|acquisition|principal)\b",
+    r"people (?:operations|partner|team|ops)|hiring|staffing|acquisition|principal|ta|hrbp|chro)\b",
     re.IGNORECASE,
 )
 
