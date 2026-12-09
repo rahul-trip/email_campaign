@@ -6,6 +6,7 @@
 import { X } from "lucide-react";
 import { useId, useState, type KeyboardEvent } from "react";
 import type { AvoidCompany, PrivateTerm } from "../lib/track";
+import { proposalKept } from "./proposals";
 import { PRIVACY_WORDS as W } from "../lib/words";
 import { Button } from "./core";
 import { Input, Select } from "./form";
@@ -74,12 +75,7 @@ function AddTerm({ values, onChange }: { values: PrivateTerm[]; onChange: (v: Pr
   );
 }
 
-/** A proposed employer the person answers (a relation picked, or Confirm) joins the saved list, so the answer is kept
- * with the next save; picking a relation alone does not tick it. */
-export function proposalKept(values: AvoidCompany[], proposal: AvoidCompany, relation: AvoidCompany["relation"], avoid = false): AvoidCompany[] {
-  if (values.some((v) => v.name === proposal.name)) return values;
-  return [...values, { ...proposal, relation, avoid }];
-}
+export { proposalKept };
 
 export function DontContact({ values, proposals = [], onChange }: { values: AvoidCompany[]; proposals?: AvoidCompany[]; onChange: (v: AvoidCompany[]) => void }) {
   const id = useId();
