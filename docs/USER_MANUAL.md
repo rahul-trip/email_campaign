@@ -137,7 +137,7 @@ It opens once per browser for each kind of workspace (`localStorage` only). To s
 
 ## 5. The screens
 
-The menu on the left groups the screens by what you do there: **Today**, **To approve**, **Needs you**, **Accounts** (Customer Search) or **Companies** (Job Search), **Jobs** (Job Search only), **Searches**, **ICP brief** (Customer Search) or **Target profile** (Job Search), **LinkedIn messages**, **What to do next**, **Reports**, and **Settings**. The numbers next to **To approve** and **Needs you** are how many items wait for you there; the second counts only what a person can unblock, so a company the engine screened out is never in it.
+The menu on the left groups the screens by what you do there: **Today**, **To approve**, **LinkedIn messages**, **Needs you**, **Accounts** (Customer Search) or **Companies** (Job Search), **Jobs** (Job Search only), **Searches**, **ICP brief** (Customer Search) or **Target profile** (Job Search), **What to do next**, **Reports**, and **Settings**. The numbers next to **To approve**, **LinkedIn messages** (messages not yet sent), **Needs you** and **Accounts**/**Companies** (added since you last opened that page; kept in this browser, and shown as 99+ past ninety-nine) are how many items wait for you there; the second counts only what a person can unblock, so a company the engine screened out is never in it.
 
 Across the top:
 
@@ -149,7 +149,7 @@ Across the top:
 - The **bell** and **your account** (your initials): your account settings, **Take the tour**, **Connect a chat app** (or **Use Outbound from a chat app** for members), the **Theme** switch (**Light**, **Dark**, or **System**), **Admin console** for staff, and **Sign out**.
 - A banner reminds you while setup steps remain open, when country rules are switched off, when credits are low or access is ending, or when the engine is stopped.
 
-On a narrow screen the sidebar becomes a bottom bar with the first four places (**Today**, **To approve**, **Needs you**, **Accounts**/**Companies**) and **More** for the rest.
+On a narrow screen the sidebar becomes a bottom bar with the first four places (**Today**, **To approve**, **LinkedIn messages**, **Needs you**) and **More** for the rest.
 
 ### 5.1 Dashboard
 
