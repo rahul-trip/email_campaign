@@ -38,7 +38,7 @@ test("a rail by default at 1100, and the links keep their names", async ({ page 
   await expect(page.getByTestId("sidebar-toggle")).toHaveAttribute("aria-expanded", "false");
   await expect(aside(page).getByText("Work", { exact: true })).toBeAttached();
   await expect(aside(page).getByRole("link", { name: new RegExp(`^${W.toApprove}`) })).toBeAttached();
-  await expect(aside(page).getByText(W.toApprove, { exact: true })).not.toBeInViewport();
+  expect((await aside(page).getByText(W.toApprove, { exact: true }).boundingBox())!.width).toBeLessThanOrEqual(1);
 });
 
 test("the toggle folds and restores, is remembered per person and beats the width default", async ({ page }) => {

@@ -242,7 +242,7 @@ function NavLink({ item, current, rail }: { item: NavItem & NavName; current: bo
     </span>
   ) : null;
   return (
-    <Tooltip text={text || full} disabled={!text || Boolean(item.warn && !rail)}>
+    <Tooltip text={text || full} side={rail ? "right" : "bottom"} disabled={!text || Boolean(item.warn && !rail)}>
       <Link
         to={item.to}
         aria-current={current ? "page" : undefined}
