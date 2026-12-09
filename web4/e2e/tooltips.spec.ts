@@ -21,7 +21,13 @@ for (const [name, width, height] of [["desktop", 1400, 900], ["phone", 390, 844]
     await expect(bell).toHaveAttribute("aria-describedby", /.+/);
     expect(await inside(page)).toBe(true);
     await expect(bell).toHaveAccessibleName(/^Notifications/);
-    await page.screenshot({ path: `test-results/tooltips-${name}.png`, clip: { x: 0, y: 0, width: Math.min(width, 700), height: 160 } });
+    const box = (await bell.boundingBox())!;
+    const clip = { x: Math.max(0, box.x - 260), y: 0, width: Math.min(width - Math.max(0, box.x - 260), 520), height: 140 };
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.screenshot({ path: `test-results/tooltips-${name}-${scheme}.png`, clip });
+    }
+    await page.emulateMedia({ colorScheme: "light" });
     await page.keyboard.press("Escape");
     await expect(tip(page)).toHaveCount(0);
     await page.mouse.move(5, 500);

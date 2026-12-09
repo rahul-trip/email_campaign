@@ -38,11 +38,13 @@ export function FitRing({
   minimum = null,
   size = "sm",
   className,
+  focusable = false,
 }: {
   score: number | null | undefined;
   minimum?: number | null;
   size?: "sm" | "lg";
   className?: string;
+  focusable?: boolean;
 }) {
   const band = fitBand(score, minimum);
   const { px, stroke, text } = SIZE[size];
@@ -56,6 +58,7 @@ export function FitRing({
       <span
         role="img"
         aria-label={label}
+      tabIndex={focusable ? 0 : undefined}
         data-fit-band={band}
         className={cx(
           "relative inline-flex shrink-0 items-center justify-center",
