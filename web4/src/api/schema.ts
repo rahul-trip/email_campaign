@@ -3318,6 +3318,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/{message_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check
+         * @description Re-run the checks on a person's edited text. Nothing is saved or refused here.
+         */
+        post: operations["check_api_review__message_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/review/{message_id}/page": {
         parameters: {
             query?: never;
@@ -4972,6 +4992,18 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+        };
+        /** CheckIn */
+        CheckIn: {
+            /** Body */
+            body: string;
+        };
+        /** CheckOut */
+        CheckOut: {
+            /** Passes */
+            passes: boolean;
+            /** Reasons */
+            reasons: string[];
         };
         /** ChooseModelsIn */
         ChooseModelsIn: {
@@ -15313,6 +15345,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_review__message_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckOut"];
                 };
             };
             /** @description Validation Error */

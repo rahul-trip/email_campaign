@@ -9,6 +9,8 @@ from outbound.api.deps import Services, record_activity, require, services
 from outbound.api.routers.proof import edit_of, page_out
 from outbound.api.schemas import (
     ApproveIn,
+    CheckIn,
+    CheckOut,
     CompanyOut,
     ContactOut,
     EmailOut,
@@ -147,6 +149,17 @@ def revise(
     record_activity(svc, act.DRAFT_REVISED, ActivityCategory.REVIEW)
     report = revision.report.to_json()
     return RevisionOut(body=revision.body, lint_report=plain_report(report) or report)
+
+
+@router.post(
+    "/{message_id}/check",
+    response_model=CheckOut,
+    dependencies=[Depends(require(P.REVIEW_WRITE))],
+)
+def check(message_id: str, body: CheckIn, svc: Annotated[Services, Depends(services)]) -> CheckOut:
+    """Re-run the checks on a person's edited text. Nothing is saved or refused here."""
+    reasons = svc.review.check_text(message_id, body.body)
+    return CheckOut(passes=not reasons, reasons=reasons)
 
 
 @router.post(

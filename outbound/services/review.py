@@ -17,7 +17,7 @@ from typing import Any
 from outbound.db.errors import ConcurrencyConflict, NotFound
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import AUTO, OPERATOR
-from outbound.domain.copy_lint import LintRules
+from outbound.domain.copy_lint import LintRules, lint
 from outbound.domain.editing import edit_distance
 from outbound.domain.entities import (
     Company,
@@ -61,6 +61,7 @@ from outbound.domain.proof_page import (
     ProofPageError,
     proof_address,
 )
+from outbound.domain.sender_claims import claim_issues
 from outbound.domain.words import say
 from outbound.metering.metered import call_scope
 from outbound.providers.ports import LlmClient
@@ -152,7 +153,7 @@ def flag_texts(message: Message) -> list[str]:
 BLOCKING_RULES = frozenset(
     {
         "reading_level",
-        "long_words",
+        "jargon",
         "weak_opener",
         "sender_claim",
     }
@@ -372,6 +373,13 @@ class ReviewService:
                     + ". Rewrite it, or edit the text, then approve."
                 )
             if edited is not None and changed:
+                problems = self._edit_problems(uow, message, edited)
+                if problems:
+                    raise ReviewError(
+                        "Your edit still fails a check: "
+                        + "; ".join(problems)
+                        + ". Change that, then approve."
+                    )
                 self._check_footer(message, edited)
                 fields = {
                     "final_body": edited,
@@ -416,6 +424,39 @@ class ReviewService:
             self._publish_page(uow, message, edited if changed and edited else None, actor)
             uow.commit()
             return approved
+
+    def check_text(self, message_id: str, text: str) -> list[str]:
+        """What a person's edited text still fails (job-seeker workspaces only), in plain words.
+        Nothing is saved: saving their words is never refused, only approving them."""
+        with self._uow(self._workspace_id) as uow:
+            return self._edit_problems(uow, self._pending(uow, message_id), text.strip())
+
+    @staticmethod
+    def _edit_problems(uow: UnitOfWork, message: Message, edited: str) -> list[str]:
+        workspace = uow.workspace()
+        if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
+            return []
+        profile = workspace.sender_profile
+        settings = workspace.settings
+        low = int(settings.get("email_min_words") or 50)
+        high = int(settings.get("email_max_words") or 125)
+        report = lint(
+            body=edited,
+            subject=message.subject,
+            step=0,
+            footer=footer_of(message.generated_body),
+            rules=LintRules.with_length(low, max(low, high), WorkspaceKind.JOB_SEEKER),
+        )
+        found = [i.message for i in report.issues if i.rule in BLOCKING_RULES]
+        found += claim_issues(edited, profile)
+        found += [
+            f"it names \u201c{named}\u201d, which you keep private"
+            for named in (
+                *found_in(edited, terms_of(profile)),
+                *employer_issues(edited, employer_names(profile)),
+            )
+        ]
+        return found
 
     def revise(
         self,

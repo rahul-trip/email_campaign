@@ -35,3 +35,27 @@ test("the bell words an intro-note notice as written, not as ready", async ({ pa
   await page.getByRole("button", { name: /Notifications/ }).click();
   await expect(page.getByText("15 intro notes written")).toBeVisible();
 });
+
+test("an edited note stays blocked until the server's check passes", async ({ page }) => {
+  await track(page);
+  const api = await signIn(page);
+  const [template] = (await makeDrafts(api, [unique("edit")])) as [ReviewItem];
+  await asJobSeeker(page);
+  const item = standIn(template, 1, { flagged: true });
+  item.message.lint_report = { flagged: true, issues: [{ rule: "reading_level", message: "Reading grade is 9.1; it must be 8 or lower." }] };
+  await serveQueue(page, [item]);
+  let passes = false;
+  await page.route(/\/api\/review\/[^/]+\/check$/, (route) =>
+    route.fulfill({ json: passes ? { passes: true, reasons: [] } : { passes: false, reasons: ["Reading grade is 9.4; it must be 8 or lower."] } }),
+  );
+  await page.goto("/w/default/review", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Stand-in 1/ }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = page.locator("[data-review-editor]");
+  await editor.fill((await editor.inputValue()).replace("Hi Jane,", "Hello Jane,"));
+  await expect(page.getByRole("list", { name: "What your edit still fails" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Approve/ }).first()).toBeDisabled();
+  passes = true;
+  await editor.fill((await editor.inputValue()) + " ");
+  await expect(page.getByRole("button", { name: /^Approve/ }).first()).toBeEnabled();
+});
