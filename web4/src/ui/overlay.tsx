@@ -163,13 +163,13 @@ export function InfoDialog({ open, title, children, onClose }: { open: boolean; 
       }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
       aria-labelledby={titleId}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-card border border-line bg-surface p-0 text-ink shadow-3 backdrop:bg-scrim"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-card border border-line-strong bg-surface p-0 text-ink shadow-3 backdrop:bg-scrim"
     >
       <div className="space-y-3 p-6">
         <h2 id={titleId} className="text-heading font-semibold">
           {title}
         </h2>
-        <div className="space-y-2 text-body text-ink-2">{children}</div>
+        <div className="space-y-3 text-body-lg text-ink">{children}</div>
         <div className="flex justify-end pt-2">
           <Button variant="primary" onClick={onClose}>
             Close
