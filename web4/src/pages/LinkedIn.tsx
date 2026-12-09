@@ -10,6 +10,9 @@ import { useMode } from "../mode/ModeContext";
 import { Button, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
 import { Segmented, Select } from "../ui/form";
 import { FilterPill } from "../ui/nav";
+import { ActiveChips, PhoneControls, ScrollTabs, SortSheet } from "../ui/phone";
+import { usePhone } from "../ui/usePhone";
+import { LINKEDIN_SORTS, LinkedInFilterSheet } from "./linkedin/Phone";
 import { countryLabel, groupByCompany, PAGE, STATES, type State } from "./linkedin/data";
 import { flag, ResetFilters, SCORE_MIN, SearchField, str, useUrlState, type Bag } from "./linkedin/filters";
 import { GRID, Queue, Skeleton } from "./linkedin/Queue";
@@ -47,6 +50,8 @@ export function LinkedInPage() {
   const { workspace } = useCurrent();
   const queryClient = useQueryClient();
   const wide = useWide();
+  const phone = usePhone();
+  const [sheet, setSheet] = useState<"filters" | "sort" | null>(null);
   const { search, set } = useUrlState();
   const [limit, setLimit] = useState(PAGE);
   const state: State = STATES.includes(search.state as State) ? (search.state as State) : "drafted";
@@ -150,10 +155,61 @@ export function LinkedInPage() {
   // Skipped has no place on the screen until there is something in it.
   const states = STATES.map((s, i) => ({ value: s, count: tabCounts[i]?.data })).filter((s) => s.value !== "skipped" || state === "skipped" || (s.count ?? 0) > 0);
 
+  const reset = { draft: undefined, company: undefined };
+  const phoneTop = (
+    <div className="space-y-0.5" data-tour="linkedin-filter">
+      <header className="mb-3">
+        <h1 className="text-page font-semibold text-ink">{words.linkedin}</h1>
+      </header>
+      <PhoneControls
+        filterCount={active.filter((x) => x.key !== "q").length}
+        sortLabel={LINKEDIN_SORTS.find((k) => k.value === sort)?.label ?? "Best score"}
+        onFilters={() => setSheet("filters")}
+        onSort={() => setSheet("sort")}
+        search={<SearchField phone label={`Search ${words.records.toLowerCase()} or people`} placeholder={`Search ${words.records.toLowerCase()}`} />}
+      />
+      <ScrollTabs
+        label="State"
+        value={state}
+        always={["drafted"]}
+        onChange={(v) => set({ state: v === "drafted" ? undefined : v, ...reset, sort: undefined, dir: undefined })}
+        tabs={states.map((s) => ({ value: s.value, label: TAB_LABEL[s.value], count: s.count }))}
+      />
+      <ActiveChips chips={active.map((x, i) => ({ key: `${x.key}${i}`, label: x.label, onRemove: () => set({ ...x.off, ...reset }) }))} />
+    </div>
+  );
+  const phoneSheets = (
+    <>
+      <LinkedInFilterSheet
+        open={sheet === "filters"}
+        onClose={() => setSheet(null)}
+        hotWord={hotWord}
+        emailWord={mode === "job" ? "address" : "email"}
+        fits={FITS}
+        countries={countries}
+        values={{ hot: Boolean(f.hot), fit: f.min_fit, noEmail: f.no_email, country: f.country }}
+        total={list.data ? total : undefined}
+        onChange={(change) => set({ ...change, ...reset })}
+        onClear={() => set({ hot: undefined, fit: undefined, noemail: undefined, country: undefined, ...reset })}
+      />
+      <SortSheet
+        open={sheet === "sort"}
+        onClose={() => setSheet(null)}
+        keys={LINKEDIN_SORTS}
+        sort={sort}
+        direction={direction === usual ? "first" : "second"}
+        onSort={(key) => set({ sort: key, dir: undefined, ...reset })}
+        onDirection={(d) => set({ dir: d === "first" ? undefined : usual === "asc" ? "desc" : "asc", ...reset })}
+      />
+    </>
+  );
+
   return (
     <>
-      <PageHeader title={words.linkedin} subtitle={mode === "job" ? "Connect with the right people on LinkedIn to grow your network. Copy the note, send it on LinkedIn yourself, then mark it sent." : "Copy the message, send it on LinkedIn yourself, then mark it sent."} />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {phone && phoneSheets}
+      {phone && phoneTop}
+      {!phone && <PageHeader title={words.linkedin} subtitle={mode === "job" ? "Connect with the right people on LinkedIn to grow your network. Copy the note, send it on LinkedIn yourself, then mark it sent." : "Copy the message, send it on LinkedIn yourself, then mark it sent."} />}
+      {!phone && <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           label="State"
           value={state}
@@ -168,8 +224,8 @@ export function LinkedInPage() {
           </Button>
           {filtered && <ResetFilters keep={["state", "sort", "dir"]} />}
         </div>
-      </div>
-      {more && (
+      </div>}
+      {!phone && more && (
         <div id="linkedin-more" className="mb-4 flex flex-wrap items-center gap-2">
           <SearchField label={`Search ${words.records.toLowerCase()} or people`} placeholder={`Search ${words.records.toLowerCase()} or people`} />
           <div className="w-48">
