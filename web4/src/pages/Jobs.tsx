@@ -5,17 +5,51 @@ import { client, ok } from "../api/client";
 import { useMode } from "../mode/ModeContext";
 import { Block, Button, buttonClass, Card, Empty, ErrorState, PageHeader } from "../ui/core";
 import { Input, Segmented } from "../ui/form";
+import { FilterMenu, QuickChips, type FilterGroup } from "../ui/FilterMenu";
+import { FilterPill } from "../ui/nav";
 import { RoleRow } from "./jobs/RoleRow";
 import { StartupCard } from "./jobs/StartupCard";
 
 type Closeness = "close" | "related" | "all";
 const PAGE = 25;
+const REMOTES = ["yes", "no", "unknown"] as const;
+const CONTACTS = ["ready", "searching", "none"] as const;
+const POSTED = ["7", "14", "30"] as const;
+const GROUPS: readonly FilterGroup[] = [
+  {
+    key: "remote",
+    label: "Where",
+    options: [
+      { value: "yes", label: "Remote" },
+      { value: "no", label: "On site" },
+      { value: "unknown", label: "Not stated" },
+    ],
+  },
+  {
+    key: "posted",
+    label: "Posted within",
+    options: POSTED.map((d) => ({ value: d, label: `${d} days` })),
+  },
+  {
+    key: "contact",
+    label: "A person to write to",
+    options: [
+      { value: "ready", label: "Found" },
+      { value: "searching", label: "Being looked for" },
+      { value: "none", label: "Not found" },
+    ],
+  },
+];
+const pickOf = <T extends string>(allowed: readonly T[], v: unknown): T | undefined => allowed.find((x) => x === String(v));
 
 /** "today 09:10", "yesterday 18:02", or "3 Dec 09:10". */
 function checked(iso: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
-  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const time = at.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
   const day = new Date(at).setHours(0, 0, 0, 0);
   const today = new Date().setHours(0, 0, 0, 0);
   if (day === today) return `today ${time}`;
@@ -31,16 +65,49 @@ function checked(iso: string): string {
 export function JobsPage() {
   const { mode, words } = useMode();
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as { closeness?: Closeness; q?: string };
+  const search = useSearch({ strict: false }) as {
+    closeness?: Closeness;
+    q?: string;
+    remote?: string;
+    posted?: string;
+    contact?: string;
+  };
   const closeness: Closeness = search.closeness === "close" || search.closeness === "related" ? search.closeness : "all";
+  const remote = pickOf(REMOTES, search.remote);
+  const posted = pickOf(POSTED, search.posted);
+  const contact = pickOf(CONTACTS, search.contact);
+  const filters = [remote, posted, contact].filter(Boolean).length;
   const [q, setQ] = useState(search.q ?? "");
   useEffect(() => {
-    const t = window.setTimeout(() => void navigate({ to: ".", search: (s: Record<string, unknown>) => ({ ...s, q: q.trim() || undefined }) as never, replace: true }), 300);
+    const t = window.setTimeout(
+      () =>
+        void navigate({
+          to: ".",
+          search: (s: Record<string, unknown>) => ({ ...s, q: q.trim() || undefined }) as never,
+          replace: true,
+        }),
+      300,
+    );
     return () => window.clearTimeout(t);
   }, [q, navigate]);
   const roles = useInfiniteQuery({
-    queryKey: ["roles", closeness, search.q ?? ""],
-    queryFn: ({ pageParam }) => ok(client.GET("/api/roles", { params: { query: { closeness, q: search.q || undefined, limit: PAGE, offset: pageParam } } })),
+    queryKey: ["roles", closeness, search.q ?? "", remote, posted, contact],
+    queryFn: ({ pageParam }) =>
+      ok(
+        client.GET("/api/roles", {
+          params: {
+            query: {
+              closeness,
+              q: search.q || undefined,
+              remote,
+              posted_days: posted ? Number(posted) : undefined,
+              contact,
+              limit: PAGE,
+              offset: pageParam,
+            },
+          },
+        }),
+      ),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
       const shown = pages.reduce((n, p) => n + p.items.length, 0);
@@ -51,7 +118,12 @@ export function JobsPage() {
   // A note waiting in To approve, by company: the row offers "Review note".
   const queue = useQuery({
     queryKey: ["review", "jobs"],
-    queryFn: () => ok(client.GET("/api/review", { params: { query: { limit: 100, slim: true } } })),
+    queryFn: () =>
+      ok(
+        client.GET("/api/review", {
+          params: { query: { limit: 100, slim: true } },
+        }),
+      ),
     enabled: mode === "job",
   });
   const drafts = useMemo(() => {
@@ -71,7 +143,28 @@ export function JobsPage() {
   const first = roles.data?.pages[0];
   const items = roles.data?.pages.flatMap((p) => p.items) ?? [];
   const total = roles.data?.pages.at(-1)?.total ?? 0;
-  const setCloseness = (c: Closeness) => void navigate({ to: ".", search: (s: Record<string, unknown>) => ({ ...s, closeness: c === "all" ? undefined : c }) as never, replace: true });
+  const setCloseness = (c: Closeness) =>
+    void navigate({
+      to: ".",
+      search: (s: Record<string, unknown>) => ({ ...s, closeness: c === "all" ? undefined : c }) as never,
+      replace: true,
+    });
+  const setFilters = (change: Record<string, string | undefined>) =>
+    void navigate({
+      to: ".",
+      search: (s: Record<string, unknown>) => ({ ...s, ...change }) as never,
+      replace: true,
+    });
+  const clearAll = () => {
+    setQ("");
+    setFilters({
+      closeness: undefined,
+      q: undefined,
+      remote: undefined,
+      posted: undefined,
+      contact: undefined,
+    });
+  };
   const read = first?.read_at ? checked(first.read_at) : "";
   return (
     <>
@@ -82,12 +175,35 @@ export function JobsPage() {
           value={closeness}
           onChange={setCloseness}
           options={[
-            { value: "close", label: first ? `Close match · ${first.close}` : "Close match" },
-            { value: "related", label: first ? `Related · ${first.related}` : "Related" },
-            { value: "all", label: first ? `All · ${first.close + first.related}` : "All" },
+            {
+              value: "close",
+              label: first ? `Close match · ${first.close}` : "Close match",
+            },
+            {
+              value: "related",
+              label: first ? `Related · ${first.related}` : "Related",
+            },
+            {
+              value: "all",
+              label: first ? `All · ${first.close + first.related}` : "All",
+            },
           ]}
         />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search roles or companies" aria-label="Search roles or companies" className="w-full sm:ml-auto sm:max-w-64" />
+      </div>
+      <div className="mb-4 flex items-center gap-2">
+        <QuickChips label="Quick filters" className="min-w-0 flex-1">
+          <FilterPill label="Remote" selected={remote === "yes"} onToggle={() => setFilters({ remote: remote === "yes" ? undefined : "yes" })} />
+          <FilterPill label="Posted this week" selected={posted === "7"} onToggle={() => setFilters({ posted: posted === "7" ? undefined : "7" })} />
+          <FilterPill label="Posted this month" selected={posted === "30"} onToggle={() => setFilters({ posted: posted === "30" ? undefined : "30" })} />
+          <FilterPill label="Someone to write to" selected={contact === "ready"} onToggle={() => setFilters({ contact: contact === "ready" ? undefined : "ready" })} />
+        </QuickChips>
+        <FilterMenu groups={GROUPS} values={{ remote, posted, contact }} onApply={setFilters} />
+        {filters > 0 && (
+          <Button variant="tertiary" size="sm" onClick={clearAll}>
+            {filters} {filters === 1 ? "filter" : "filters"} · Clear all
+          </Button>
+        )}
       </div>
       {roles.isError ? (
         <ErrorState onRetry={() => void roles.refetch()} />
@@ -98,22 +214,14 @@ export function JobsPage() {
           ))}
         </div>
       ) : items.length === 0 ? (
-        search.q || closeness !== "all" ? (
-          <Empty
-            title="No roles match"
-            action={
-              <Button
-                onClick={() => {
-                  setQ("");
-                  void navigate({ to: ".", search: (s: Record<string, unknown>) => ({ ...s, closeness: undefined, q: undefined }) as never, replace: true });
-                }}
-              >
-                Show all roles
-              </Button>
-            }
-          >
+        search.q || closeness !== "all" || filters > 0 ? (
+          <Empty title="No roles match" action={<Button onClick={clearAll}>Show all roles</Button>}>
             {search.q ? `Nothing matches "${search.q}"` : "Nothing in this group"}
-            {search.q && closeness !== "all" ? " in this group." : "."}
+            {filters > 0
+              ? ` with the ${filters === 1 ? "filter" : "filters"} on (${[remote && "where", posted && "posted within", contact && "person to write to"].filter(Boolean).join(", ")}).`
+              : search.q && closeness !== "all"
+                ? " in this group."
+                : "."}
           </Empty>
         ) : (
           <Empty

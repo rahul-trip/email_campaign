@@ -584,10 +584,10 @@ export function DraftPanel({
       </div>
       <Field label="Instructions for the rewrite">{(p) => <Textarea {...p} rows={2} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder={job ? "For example: mention my payments project; ask for a short call" : "For example: more formal; ask for a call in December"} />}</Field>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Button variant="secondary" size="sm" busy={revise.isPending} disabled={!instructions.trim() || readOnly} {...ro} onClick={() => revise.mutate(instructions.trim())}>
+        <Button variant="secondary" size="sm" busy={revise.isPending} ai disabled={!instructions.trim() || readOnly} {...ro} onClick={() => revise.mutate(instructions.trim())}>
           Rewrite with these changes
         </Button>
-        <Button variant="tertiary" size="sm" busy={rewrite.isPending} disabled={readOnly} onClick={() => rewrite.mutate()} title={`Cancel this ${words.message.toLowerCase()} and have the next run write a new one`} {...ro}>
+        <Button variant="tertiary" size="sm" busy={rewrite.isPending} ai disabled={readOnly} onClick={() => rewrite.mutate()} title={`Cancel this ${words.message.toLowerCase()} and have the next run write a new one`} {...ro}>
           Write it again
         </Button>
       </div>

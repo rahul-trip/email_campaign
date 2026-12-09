@@ -46,6 +46,44 @@
         "title": "AcceptIn",
         "type": "object"
       },
+      "AccessStateOut": {
+        "description": "One admin of a customer, for staff: an account or an invitation, and what state it is in.",
+        "properties": {
+          "can_send": {
+            "title": "Can Send",
+            "type": "boolean"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "account",
+              "invitation"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "email",
+          "state",
+          "can_send"
+        ],
+        "title": "AccessStateOut",
+        "type": "object"
+      },
       "ActivityCategory": {
         "enum": [
           "auth",
@@ -1879,16 +1917,40 @@
       "ChooseModelsIn": {
         "additionalProperties": false,
         "properties": {
+          "brief_model": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Brief Model",
+            "type": "string"
+          },
           "default_model": {
             "default": "",
             "maxLength": 60,
             "title": "Default Model",
             "type": "string"
           },
+          "draft_model": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Draft Model",
+            "type": "string"
+          },
           "extract_model": {
             "default": "",
             "maxLength": 60,
             "title": "Extract Model",
+            "type": "string"
+          },
+          "planning_model": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Planning Model",
+            "type": "string"
+          },
+          "screening_model": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Screening Model",
             "type": "string"
           },
           "writer_model": {
@@ -5987,8 +6049,16 @@
             "title": "Already There",
             "type": "integer"
           },
+          "brief_model": {
+            "title": "Brief Model",
+            "type": "string"
+          },
           "default_model": {
             "title": "Default Model",
+            "type": "string"
+          },
+          "draft_model": {
+            "title": "Draft Model",
             "type": "string"
           },
           "extract_model": {
@@ -6034,12 +6104,20 @@
             "title": "Models",
             "type": "array"
           },
+          "planning_model": {
+            "title": "Planning Model",
+            "type": "string"
+          },
           "providers": {
             "items": {
               "$ref": "#/components/schemas/LlmProviderOut"
             },
             "title": "Providers",
             "type": "array"
+          },
+          "screening_model": {
+            "title": "Screening Model",
+            "type": "string"
           },
           "vendors": {
             "items": {
@@ -6061,6 +6139,10 @@
           "default_model",
           "writer_model",
           "extract_model",
+          "draft_model",
+          "screening_model",
+          "planning_model",
+          "brief_model",
           "providers",
           "added",
           "already_there"
@@ -7615,6 +7697,61 @@
           "created_at"
         ],
         "title": "NoteOut",
+        "type": "object"
+      },
+      "NoticeOut": {
+        "properties": {
+          "advice": {
+            "title": "Advice",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "first_at": {
+            "format": "date-time",
+            "title": "First At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "advice",
+          "model",
+          "step",
+          "count",
+          "first_at",
+          "last_at"
+        ],
+        "title": "NoticeOut",
         "type": "object"
       },
       "NotificationOut": {
@@ -11608,6 +11745,18 @@
               }
             ],
             "title": "Roles Sought"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
           }
         },
         "title": "SeekerPreferencesIn",
@@ -11997,6 +12146,18 @@
               }
             ],
             "title": "Technologies"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
           },
           "value_propositions": {
             "anyOf": [
@@ -13835,8 +13996,16 @@
       },
       "VendorsOut": {
         "properties": {
+          "brief_model": {
+            "title": "Brief Model",
+            "type": "string"
+          },
           "default_model": {
             "title": "Default Model",
+            "type": "string"
+          },
+          "draft_model": {
+            "title": "Draft Model",
             "type": "string"
           },
           "extract_model": {
@@ -13882,12 +14051,20 @@
             "title": "Models",
             "type": "array"
           },
+          "planning_model": {
+            "title": "Planning Model",
+            "type": "string"
+          },
           "providers": {
             "items": {
               "$ref": "#/components/schemas/LlmProviderOut"
             },
             "title": "Providers",
             "type": "array"
+          },
+          "screening_model": {
+            "title": "Screening Model",
+            "type": "string"
           },
           "vendors": {
             "items": {
@@ -13909,6 +14086,10 @@
           "default_model",
           "writer_model",
           "extract_model",
+          "draft_model",
+          "screening_model",
+          "planning_model",
+          "brief_model",
           "providers"
         ],
         "title": "VendorsOut",
@@ -15613,6 +15794,52 @@
         ]
       }
     },
+    "/api/admin/customers/{workspace_id}/access-states": {
+      "get": {
+        "operationId": "access_states_api_admin_customers__workspace_id__access_states_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccessStateOut"
+                  },
+                  "title": "Response Access States Api Admin Customers  Workspace Id  Access States Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Access States",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/customers/{workspace_id}/country-rules": {
       "put": {
         "description": "Switch a customer's country rules on or off; null follows the platform setting.",
@@ -15925,6 +16152,51 @@
         ]
       }
     },
+    "/api/admin/customers/{workspace_id}/invitations/{invitation_id}/resend": {
+      "post": {
+        "description": "Send a customer admin's unaccepted invitation again with a fresh link.",
+        "operationId": "staff_resend_invitation_api_admin_customers__workspace_id__invitations__invitation_id__resend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff Resend Invitation",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/customers/{workspace_id}/mailboxes/{mailbox_id}/reconnect": {
       "post": {
         "operationId": "force_reconnect_api_admin_customers__workspace_id__mailboxes__mailbox_id__reconnect_post",
@@ -16060,6 +16332,51 @@
           }
         },
         "summary": "Set Member Role",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/members/{user_id}/password-reset": {
+      "post": {
+        "description": "Email a member a password reset link. Never to platform staff.",
+        "operationId": "staff_send_reset_api_admin_customers__workspace_id__members__user_id__password_reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff Send Reset",
         "tags": [
           "admin"
         ]
@@ -17240,6 +17557,67 @@
           }
         },
         "summary": "Test Model",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/notice-board": {
+      "get": {
+        "description": "Internal platform issues that need staff, newest first, each with what to do.",
+        "operationId": "notice_board_api_admin_notice_board_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NoticeOut"
+                  },
+                  "title": "Response Notice Board Api Admin Notice Board Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Notice Board",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/notice-board/{notice_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_notice_api_admin_notice_board__notice_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notice_id",
+            "required": true,
+            "schema": {
+              "title": "Notice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Notice",
         "tags": [
           "admin"
         ]
@@ -19381,6 +19759,24 @@
           },
           {
             "in": "query",
+            "name": "added_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 366,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added Days"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
@@ -19788,6 +20184,24 @@
               "default": false,
               "title": "Archived",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 366,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added Days"
             }
           }
         ],
@@ -24223,6 +24637,66 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "remote",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "yes",
+                    "no",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Remote"
+            }
+          },
+          {
+            "in": "query",
+            "name": "posted_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 365,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Posted Days"
+            }
+          },
+          {
+            "in": "query",
+            "name": "contact",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ready",
+                    "searching",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Contact"
             }
           },
           {

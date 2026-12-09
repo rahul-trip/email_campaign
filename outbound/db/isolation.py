@@ -19,7 +19,15 @@ PUBLIC_API_ROLES = ("anon", "authenticated")
 # through outbound.db.identity, with explicit predicates, and have no row-level security.
 # Added user_activity as a platform-level activity table.
 PLATFORM_TABLES = frozenset(
-    {"memberships", "auth_tokens", "audit_log", "join_requests", "notifications", "user_activity"}
+    {
+        "memberships",
+        "auth_tokens",
+        "audit_log",
+        "join_requests",
+        "notifications",
+        "user_activity",
+        "platform_issues",
+    }
 )
 
 

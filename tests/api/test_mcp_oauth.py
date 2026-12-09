@@ -263,7 +263,7 @@ def test_changing_the_password_signs_every_app_out(
     _, tokens = connect(client, app, ws)
     changed = sign_in(app, ADMIN, ws).post(
         "/api/auth/password/change",
-        json={"current_password": PASSWORD, "new_password": "violet harbour copper sparrow"},
+        json={"current_password": PASSWORD, "new_password": "Violet harbour copper 5 sparrow!"},
     )
     assert changed.status_code == 204
     assert rpc(client, tokens["access_token"], "tools/list", {}).status_code == 401

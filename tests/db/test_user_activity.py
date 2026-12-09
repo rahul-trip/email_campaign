@@ -71,7 +71,14 @@ def test_migration_0055_schema_checks_and_downgrade(fresh_url: str) -> None:
             ctx = MigrationContext.configure(
                 conn, opts={"compare_type": True, "render_as_batch": True}
             )
-            assert compare_metadata(ctx, Base.metadata) == []
+            # Tables made by later migrations are not in this revision yet.
+            later = {"platform_issues"}
+            assert [
+                d
+                for d in compare_metadata(ctx, Base.metadata)
+                if not (d[0] == "add_table" and d[1].name in later)
+                and not (d[0] == "add_index" and d[1].table.name in later)
+            ] == []
     finally:
         eng.dispose()
 

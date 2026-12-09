@@ -21,7 +21,7 @@ async function session(scheme, width) {
   const page = await ctx.newPage();
   await page.goto(B + "/sign-in");
   await page.getByLabel("Work or personal email").fill("operator@e2e.example");
-  await page.getByLabel("Password", { exact: true }).fill("e2e-password-1234567");
+  await page.getByLabel("Password", { exact: true }).fill("E2e-password-1234567!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForTimeout(2500);
   // The guided tour opens once per browser and covers the page: mark it seen for this account.

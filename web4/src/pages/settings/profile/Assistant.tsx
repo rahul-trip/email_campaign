@@ -12,7 +12,7 @@ import { Button, Card } from "../../../ui/core";
 import { Textarea } from "../../../ui/form";
 import { useToast } from "../../../ui/overlay";
 import { Problem } from "../parts";
-import { diff, parseAnswer, promptFor, show, type Change, type Profile } from "./changes";
+import { diff, promptFor, readAnswer, readNote, show, type Change, type Profile } from "./changes";
 import { useSources } from "./Sources";
 import { TrueCheck } from "../../onboarding/Parts";
 
@@ -40,6 +40,7 @@ export function AssistantCard({ proposal, setProposal, open, setOpen }: { propos
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [note, setNote] = useState("");
   const body = useId();
   const links = (sources.data?.sources ?? []).filter((s) => s.url && s.kind !== "linkedin").map((s) => s.url as string);
   const prompt = template.data ? promptFor(template.data, links) : "";
@@ -57,9 +58,11 @@ export function AssistantCard({ proposal, setProposal, open, setOpen }: { propos
   const preview = () => {
     if (!template.data) return;
     try {
-      const parsed = parseAnswer(answer, template.data);
-      const rows = diff(template.data, parsed, Object.keys(template.data));
-      setProblem(rows.length ? null : "Nothing new: the answer says what your profile already says.");
+      const read = readAnswer(answer, template.data);
+      const rows = diff(template.data, read.profile, Object.keys(template.data));
+      const note = readNote(read);
+      setProblem(rows.length ? null : note || "Nothing new: the answer says what your profile already says.");
+      setNote(rows.length ? note : "");
       setProposal(rows.length ? { from: "assistant", rows, at: Date.now() } : null);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "That answer could not be read.");
@@ -129,6 +132,7 @@ export function AssistantCard({ proposal, setProposal, open, setOpen }: { propos
           </div>
         )}
         {problem && <Problem error={new Error(problem)} />}
+        {note && <p role="status" className="text-small text-muted">{note}</p>}
         {proposal && <ChangesTable key={proposal.at} proposal={proposal} onDone={() => setProposal(null)} />}
       </div>
     </Card>

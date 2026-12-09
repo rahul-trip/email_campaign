@@ -302,6 +302,7 @@ def test_saving_the_profile_with_two_sources_confirms_it_and_keeps_the_four_new_
         "notice_period": "One month",
         "overlap_hours": "Mornings in London time",
         "roles_sought": ["Data engineer", "Analytics lead"],
+        "timezone": "Asia/Kolkata",
     }
     saved = jo.put(PROFILE, json={"company_name": "Jo Bloggs", **fields})
     assert saved.status_code == 200, saved.text
@@ -310,6 +311,16 @@ def test_saving_the_profile_with_two_sources_confirms_it_and_keeps_the_four_new_
         assert saved.json()[key] == value
     again = jo.get(PROFILE).json()
     assert {k: again[k] for k in fields} == fields
+
+
+def test_a_timezone_must_be_a_real_zone(jo: Api) -> None:
+    jo.put(f"{SOURCES}/website", json={"url": "example.com"})
+    upload(jo, "resume", docx([RESUME_TEXT]), "cv.docx")
+    refused = jo.put(PROFILE, json={"timezone": "Mars/Olympus"})
+    assert refused.status_code == 422
+    assert "Choose a timezone" in refused.text
+    assert jo.put(PROFILE, json={"timezone": "x" * 65}).status_code == 422
+    assert jo.put(PROFILE, json={"timezone": ""}).status_code == 200
 
 
 @pytest.mark.parametrize(

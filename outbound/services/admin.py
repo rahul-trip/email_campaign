@@ -61,6 +61,7 @@ from outbound.domain.enums import (
     WorkspaceStatus,
 )
 from outbound.domain.errors import InvalidInput
+from outbound.domain.platform_issues import PlatformIssue
 from outbound.domain.platform_settings import PlatformSettings
 from outbound.logging import get_logger
 from outbound.services.autodiscovery import LIMIT_SETTING, review_limit
@@ -893,6 +894,21 @@ class AdminService:
     def settings(self) -> tuple[PlatformSettings, int]:
         with self._platform() as p:
             return p.settings.get()
+
+    def notice_board(self) -> list[PlatformIssue]:
+        """Open internal issues, newest first."""
+        with self._platform() as p:
+            return p.issues.open()
+
+    def dismiss_notice(self, issue_id: str, *, by: str) -> None:
+        with self._platform() as p:
+            if not p.issues.dismiss(issue_id, by, utcnow()):
+                raise NotFound("no such notice")
+            p.audit.record(
+                "platform_issue_dismissed", actor_user_id=by,
+                target_type="platform_issue", target_id=issue_id,
+            )  # fmt: skip
+            p.commit()
 
     def plan_customers(self) -> dict[str, int]:
         """How many customers are on each plan."""

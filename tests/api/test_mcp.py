@@ -165,7 +165,7 @@ def test_changing_the_password_revokes_every_token(
     api = sign_in(app, ADMIN, ws)
     changed = api.post(
         "/api/auth/password/change",
-        json={"current_password": PASSWORD, "new_password": "violet harbour copper sparrow"},
+        json={"current_password": PASSWORD, "new_password": "Violet harbour copper 5 sparrow!"},
     )
     assert changed.status_code == 204
     assert rpc(client, token, "tools/list", {}).status_code == 401

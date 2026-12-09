@@ -173,9 +173,12 @@ def test_code_derives_the_places_titles_and_sizes() -> None:
     assert place_for("Pune, India") == "India" and place_for("Leeds") == "United Kingdom"
     assert place_for("Berlin") == "Germany" and place_for("Vienna, Austria") == "Europe"
     assert place_for("Nowhereville") is None
-    assert titles_to_write_to(["Backend Engineer"])[:3] == [
+    # Recruiters run most hiring, so they come first; a senior seeker's list leads with leaders.
+    assert titles_to_write_to(["Backend Engineer"])[:2] == ["Recruiter", "Technical Recruiter"]
+    assert titles_to_write_to(["Backend Engineer"], senior=True)[:3] == [
         "CTO", "VP Engineering", "Head of Engineering",
     ]  # fmt: skip
+    assert "HR Business Partner" in titles_to_write_to(["Backend Engineer"])
     assert "Head of Product" in titles_to_write_to(["Product Manager"])
     assert "Founder" in titles_to_write_to([]) and "Technical Recruiter" in titles_to_write_to([])
     found = dict(sizes_in_text("Acme (120 employees)\nBigco, Nasdaq listed\nSeed-stage Foo"))
@@ -327,3 +330,62 @@ def test_regions_for_where_a_person_lives() -> None:
     assert regions_for_location("Vienna, Austria") == ["Europe", "Remote"]
     assert regions_for_location("Nowhereville") == []
     assert regions_for_location("  ") == []
+
+
+# ------------------------------------------------------------- what the résumé ticks (invented)
+
+HR_CV = (
+    "Asha Verma\nTotal Rewards Manager - Fabrikam Industries Jan 2021 - Present\n"
+    "Compensation Analyst - Contoso Ltd 2016 - 2020\nBSc Economics 2012 - 2015\n"
+    "Gurugram, India\nSkills: Payroll, Workday, Salary Benchmarking\n"
+)
+
+
+def _fields(cv: str, profile: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
+    from outbound.domain.findings import Origin
+    from outbound.domain.suggestions import build_suggestions
+
+    origin = Origin(1, "resume", "cv.pdf", cv, facts={})
+    out = build_suggestions({"fields": {}}, {}, [origin], profile or {}, {}, year=2026)
+    return {f["key"]: f for sec in out for f in sec["fields"]}
+
+
+def test_roles_ticked_are_only_ones_the_resume_holds_at_most_five() -> None:
+    roles = _roles(HR_CV)
+    ticked = [s["value"] for s in roles if s.get("preselect")]
+    assert 1 <= len(ticked) <= 5
+    assert all(s["group"] in ("current", "resume", "same") for s in roles if s.get("preselect"))
+    assert not [s for s in roles if s.get("group") == "related" and s.get("preselect")]
+    assert any(s.get("group") == "related" for s in roles)  # pivots are offered, not ticked
+
+
+def test_an_engineer_resume_ticks_the_held_roles() -> None:
+    roles = _roles("Kai Moss\nSenior Backend Engineer - Northwind Labs 2021-Present\n")
+    assert next(s["value"] for s in roles if s.get("preselect")) == "Senior Backend Engineer"
+
+
+def test_title_and_years_come_from_the_dated_jobs_not_education() -> None:
+    f = _fields(HR_CV)
+    assert f["signature_title"]["suggestions"][0]["value"] == "Total Rewards Manager"
+    assert f["years"]["suggestions"][0]["value"] == 10  # 2026 - 2016; the degree does not count
+
+
+def test_a_corporate_city_is_ticked_and_remote_only_offered() -> None:
+    f = _fields(HR_CV, {"location": "Gurugram, India"})
+    places = {s["value"]: s.get("preselect", False) for s in f["regions"]["suggestions"]}
+    assert places.get("Delhi NCR") is True
+    assert places.get("Remote", False) is False
+
+
+def test_top_three_hirers_are_ticked_for_a_corporate_resume() -> None:
+    from outbound.domain.role_families import HIRERS, RECRUITING_TITLES
+
+    f = _fields(HR_CV, {"location": "Gurugram, India"})
+    ticked = [s["value"] for s in f["target_titles"]["suggestions"] if s.get("preselect")]
+    if f["target_titles"]["suggestions"]:
+        assert 1 <= len(ticked) <= 4
+        assert all(
+            t in RECRUITING_TITLES
+            or any(t in h.functional_head + h.india_head + h.talent for h in HIRERS.values())
+            for t in ticked
+        )

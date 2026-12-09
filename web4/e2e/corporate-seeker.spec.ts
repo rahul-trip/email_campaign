@@ -56,6 +56,8 @@ async function fits(page: Page, name: string) {
   }
 }
 
+test.use({ timezoneId: "Asia/Kolkata" });
+
 test("corporate job seeker: private lists, corporate choices, and LinkedIn for a catch-all address", { tag: ["@onboarding"] }, async ({ page }) => {
   test.setTimeout(120_000);
   await track(page);
@@ -94,7 +96,19 @@ test("corporate job seeker: private lists, corporate choices, and LinkedIn for a
   await expect(page.getByRole("heading", { name: "What would make a role worth it?" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Backend Engineer/ })).toHaveCount(0);
   await expect(page.getByText("Head of HR India")).toBeVisible();
-  await page.getByRole("button", { name: "Delhi NCR" }).click();
+  await expect(page.getByLabel("Your timezone")).toHaveValue("Asia/Kolkata");
+  // What the résumé ticks for the person: roles it holds (at most five), the city it names, a currency
+  // from the browser's Asia/Kolkata zone, and the large employers first; Remote is offered, not ticked.
+  const wanted = page.getByRole("group", { name: "Roles you want" }).getByRole("button", { pressed: true });
+  await expect(wanted.first()).toBeVisible();
+  expect(await wanted.count()).toBeLessThanOrEqual(5);
+  // (The fake drafting model reads no location, so the city is ticked by hand here; the rule is unit-tested.)
+  await page.getByRole("button", { name: "Delhi NCR" }).first().click();
+  await expect(page.getByLabel("Salary currency")).toHaveValue("INR");
+  await expect(page.getByRole("group", { name: "Company size" }).getByRole("button").first()).toContainText("Large companies");
+  await expect(page.getByRole("group", { name: "Suggested deal-breakers" })).toBeVisible();
+  await page.getByLabel("Notice period (optional)").selectOption("60 days");
+  await page.getByLabel("Salary floor").fill("2500000");
   await expect(page.getByText("Working hours overlap")).toBeVisible();
   await expect(page.getByText("Company stage")).toHaveCount(0);
   await fits(page, "3-roles");
@@ -110,6 +124,7 @@ test("corporate job seeker: private lists, corporate choices, and LinkedIn for a
 
   // ---- Settings: the lists were saved, and an edit stays after a reload
   await page.goto(`${home}/settings?tab=sender`);
+  await expect(page.getByLabel("Your timezone")).toHaveValue("Asia/Kolkata");
   await expect(avoid.getByRole("checkbox", { name: /Examplecorp/ })).toBeChecked();
   await expect(avoid.getByRole("checkbox", { name: /Madeup Holdings/ })).toBeChecked();
   await expect(secret.getByLabel("Words to use instead of Heron")).toHaveValue("an internal pay tool");
@@ -199,7 +214,7 @@ test("corporate job seeker: the job gate offers corporate choices", { tag: ["@on
   });
   await page.goto(`${home(made.slug)}/`);
   await expect(page.getByRole("heading", { level: 1, name: "What are you looking for?" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Delhi NCR" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delhi NCR" }).first()).toBeVisible();
   await expect(page.getByText("Head of HR India")).toBeVisible();
   await expect(page.getByText("Start from an example")).toBeHidden();
   await expect(page.getByText("Company stage")).toHaveCount(0);

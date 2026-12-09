@@ -102,6 +102,7 @@
   --animate-pulse-dot: pulse-dot 2s ease-out infinite;
   --animate-aurora: aurora 18s ease-in-out infinite alternate;
   --animate-sweep: sweep 3.2s linear infinite;
+  --animate-think-dot: think-dot 1.2s ease-in-out infinite;
   --animate-pop: pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.4) backwards;
 
   @keyframes shimmer {
@@ -127,6 +128,10 @@
   }
   @keyframes sweep {
     to { transform: rotate(360deg); }
+  }
+  @keyframes think-dot {
+    0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+    40% { opacity: 1; transform: scale(1); }
   }
   @keyframes pop {
     0% { opacity: 0; transform: scale(0.6); }
@@ -308,4 +313,15 @@
 @keyframes countdown {
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
+}
+
+@keyframes fit-ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-len);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fit-ring-arc {
+    animation: fit-ring-draw 0.7s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
 }

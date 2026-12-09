@@ -96,6 +96,8 @@ class OpenAiCompatibleLlm:
         self._no_temperature = temperature is None
         self.drop_refused_temperature = True  # False: let the refusal through (save checks)
         self._max_tokens = max_tokens
+        self.slot = ""  # the faster-model slot it serves, named in "reply cut off" reports
+        self.max_tokens = max_tokens  # read by the "reply cut off" issue report
         self._reasoning_effort = reasoning_effort.strip().lower()
         self._http = HttpClient(
             preset,

@@ -154,6 +154,7 @@ def companies(
     matching_roles: bool | None = None,
     outcome: Literal["any", "none", "replied", "interview", "not_here", "no"] | None = None,
     archived: bool = False,
+    added_days: Annotated[int | None, Query(ge=1, le=366)] = None,
     sort: Literal[
         "newest", "fit", "updated", "name", "status", "country", "source", "priority"
     ] = "newest",
@@ -178,6 +179,7 @@ def companies(
         matching_roles=matching_roles,
         outcome=outcome,
         archived=archived,
+        added_days=added_days,
         sort=sort,
         direction=direction,
         limit=limit,
@@ -224,6 +226,7 @@ def company_counts(
     matching_roles: bool | None = None,
     outcome: Literal["any", "none", "replied", "interview", "not_here", "no"] | None = None,
     archived: bool = False,
+    added_days: Annotated[int | None, Query(ge=1, le=366)] = None,
 ) -> FilterCountsOut:
     """How many leads ``GET /api/companies`` matches with these filters, and how many it would
     with one of the filters the list offers set as well (or instead of its current value)."""
@@ -244,6 +247,7 @@ def company_counts(
             matching_roles=matching_roles,
             outcome=outcome,
             archived=archived,
+            added_days=added_days,
         )
     )
 
@@ -394,6 +398,9 @@ def open_roles_list(
     svc: Annotated[Services, Depends(services)],
     closeness: Literal["close", "related", "all"] = "all",
     q: Annotated[str | None, Query(max_length=200)] = None,
+    remote: Literal["yes", "no", "unknown"] | None = None,
+    posted_days: Annotated[int | None, Query(ge=1, le=365)] = None,
+    contact: Literal["ready", "searching", "none"] | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> OpenRolesListOut:
@@ -401,7 +408,15 @@ def open_roles_list(
     Closeness is worked out now from the roles they look for. A seller's workspace is "not
     found"."""
     return OpenRolesListOut.model_validate(
-        svc.roles.list(closeness=closeness, text=q, limit=limit, offset=offset)
+        svc.roles.list(
+            closeness=closeness,
+            text=q,
+            remote=remote,
+            posted_days=posted_days,
+            contact=contact,
+            limit=limit,
+            offset=offset,
+        )
     )
 
 

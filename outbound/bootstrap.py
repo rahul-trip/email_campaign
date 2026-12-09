@@ -6,6 +6,7 @@ with a different database and fakes, and nothing is a hidden global.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from sqlalchemy import Engine, inspect
@@ -15,8 +16,14 @@ from outbound.db.crypto import Keyring
 from outbound.db.identity import IdentityUnitOfWorkFactory
 from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.session import make_engine, make_session_factory
+from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.errors import ConfigurationError
+from outbound.domain.platform_issues import ReplyIssue
+from outbound.logging import get_logger
+from outbound.providers.llm_json import set_issue_sink
+
+log = get_logger(__name__)
 
 
 @dataclass(frozen=True)
@@ -62,13 +69,29 @@ def container_for(
     platform_sessions = make_session_factory(platform_engine or engine)
     sessions = make_session_factory(engine)
     keyring = Keyring.from_setting(settings.secrets_keys.get_secret_value())
+    platform = PlatformUnitOfWorkFactory(platform_sessions, keyring)
+    set_issue_sink(_issue_recorder(platform))
     return Container(
         settings,
         engine,
         UnitOfWorkFactory(sessions, keyring=keyring),
-        PlatformUnitOfWorkFactory(platform_sessions, keyring),
+        platform,
         IdentityUnitOfWorkFactory(sessions),
     )
+
+
+def _issue_recorder(platform: PlatformUnitOfWorkFactory) -> Callable[[ReplyIssue], None]:
+    """Where "a model reply had to be asked again" is noted for the admin notice board."""
+
+    def record(issue: ReplyIssue) -> None:
+        try:
+            with platform() as p:
+                p.issues.record(issue, utcnow())
+                p.commit()
+        except Exception:  # telemetry must never break the model call
+            log.warning("platform_issue_record_failed", kind=str(issue.kind), exc_info=True)
+
+    return record
 
 
 def build_container(settings: Settings | None = None) -> Container:

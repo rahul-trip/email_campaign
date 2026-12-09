@@ -4,7 +4,7 @@ import { HOLD_REASONS, LEAD_STATUSES } from "../../lib/status";
 import { num, str, TAB_BUCKET, TAB_LABEL, type SearchBag, type TabKey } from "./data";
 
 /** The filters a list holds in its link, each of which can be taken away on its own. */
-export type FilterKey = "tab" | "q" | "status" | "hold" | "plan" | "outcome" | "country" | "source" | "fit" | "hot" | "roles";
+export type FilterKey = "tab" | "q" | "status" | "hold" | "plan" | "outcome" | "country" | "source" | "fit" | "hot" | "roles" | "added";
 export const PAGE_SIZE = 25;
 
 type ListParams = NonNullable<operations["companies_api_companies_get"]["parameters"]["query"]>;
@@ -12,9 +12,15 @@ export type OutcomeFilter = NonNullable<ListParams["outcome"]>;
 const OUTCOME_FILTERS: readonly OutcomeFilter[] = ["any", "none", "replied", "interview", "not_here", "no"];
 export type PlanFilter = NonNullable<ListParams["plan"]>;
 const PLAN_FILTERS: readonly PlanFilter[] = ["any", "approve", "linkedin", "add_person", "retry", "wait", "skip"];
-export const SOURCES: Record<Schemas["CompanySource"], string> = { discovery: "Found by a search", manual: "Added by you", import: "Imported", referral: "Referral" };
+export const SOURCES: Record<Schemas["CompanySource"], string> = {
+  discovery: "Found by a search",
+  manual: "Added by you",
+  import: "Imported",
+  referral: "Referral",
+};
 
 const oneOf = <T extends string>(allowed: readonly T[], v: unknown): T | undefined => allowed.find((x) => x === str(v));
+export const ADDED = ["1", "7", "30"] as const;
 const yes = (v: unknown) => v === true || v === "true";
 
 /** What came of the record (`?outcome=` from Reports' "What came of it"); anything else in the link is ignored. */
@@ -61,6 +67,7 @@ export function listQuery(s: SearchBag, omit?: FilterKey) {
     source: (on("source") ? oneOf(Object.keys(SOURCES), s.source) : undefined) as Schemas["CompanySource"] | undefined,
     min_fit: on("fit") && fit !== undefined && Number.isInteger(fit) && fit >= 0 && fit <= 100 ? fit : undefined,
     hot: on("hot") && (yes(s.hot) || s.view === "hot") ? true : undefined,
+    added_days: on("added") && oneOf(ADDED, String(s.added)) ? Number(s.added) : undefined,
     matching_roles: on("roles") && yes(s.roles) ? true : undefined,
   };
 }
@@ -78,6 +85,7 @@ export const CLEAR: Record<FilterKey, SearchBag> = {
   fit: { fit: undefined },
   hot: { hot: undefined, view: undefined },
   roles: { roles: undefined },
+  added: { added: undefined },
 };
 
 export type View = { key: string; label: string; search: SearchBag };

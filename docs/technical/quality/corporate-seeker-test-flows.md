@@ -6,7 +6,7 @@ Manual checks for phase 6l. Use invented people and companies only.
 
 1. `cd web4 && npm run build`
 2. From the repo root: `uv run python -m scripts.e2e_server` and open `http://127.0.0.1:8765`.
-3. Sign in as `operator@e2e.example` / `e2e-password-1234567`, then make a new **job search** workspace.
+3. Sign in as `operator@e2e.example` / `E2e-password-1234567!`, then make a new **job search** workspace.
 4. Upload a one-page PDF résumé. The fake model reads these lines: `Name:`, `Headline:`, `Location:`, `Years:`, `Skills:`, `Roles:`, `Achievement:`, `Employer: Examplecorp`, `Former: Sampleworks`, `Private: Project Falcon = a pay review programme`.
 
 A website starting `catchall-` gives a catch-all address. The invented team page names engineers only, so add an HR person to a company by hand (Find more people) and press Try again.

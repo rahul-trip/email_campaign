@@ -4,6 +4,7 @@
  * reading could not find is an amber "Needs check" row with the box to fix it.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Thinking } from "../../../ui/Thinking";
 import { ArrowRight, Check, FileText, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiProblem, asUpload, client, multipart, ok, type Schemas } from "../../../api/client";
@@ -69,7 +70,7 @@ function useChange() {
 
 export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: Seeker; set: (p: Partial<Seeker>) => void }) {
   const sources = useSources();
-  const { words, corporate } = useTrack();
+  const { words, corporate, suggested } = useTrack();
   const profile = useProfile();
   const setup = useSetup();
   const change = useChange();
@@ -92,6 +93,18 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
     set(fillFrom(seeker, profile.data as Record<string, unknown>));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.data]);
+
+  // The latest role and the years since the first dated job, read from the résumé by code: they fill
+  // only a blank box, so what the person typed (or the draft wrote) stays.
+  const guessTitle = suggested("signature_title")[0] ?? "";
+  const guessYears = suggested("years")[0] ?? "";
+  useEffect(() => {
+    const patch: Partial<Seeker> = {};
+    if (guessTitle && !seeker.title.trim()) patch.title = guessTitle;
+    if (/^\d{1,2}$/.test(guessYears) && !seeker.years.trim()) patch.years = guessYears;
+    if (Object.keys(patch).length) set(patch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guessTitle, guessYears, seeker.title, seeker.years]);
 
   // Once there is enough to read, ask for the draft (the server keeps one; a new one is made when none is).
   const queryClient = useQueryClient();
@@ -208,7 +221,7 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
         {!ready ? (
           <Notice title="Nothing read yet">{sources.isPending ? "Looking at your sources…" : "Add your résumé on the left and what we find appears here."}</Notice>
         ) : draft.isPending ? (
-          <div className="space-y-3" aria-busy="true" role="status"><p className="text-small text-muted">Reading your sources. This takes up to a minute.</p><Block className="h-10" /><Block className="h-10" /><Block className="h-28" /></div>
+          <div className="space-y-3" aria-busy="true" role="status"><p className="text-small text-muted">Reading your sources. This takes up to a few minutes.</p><Thinking steps={["Reading your résumé","Checking facts against it","Drafting your profile"]} every={20000} delayMs={0} showElapsed /><Block className="h-10" /><Block className="h-10" /><Block className="h-28" /></div>
         ) : (
           <div className="space-y-5">
             {draft.error && <Notice tone="warn" title={draft.error instanceof DraftFailed ? draft.error.title : "We could not read your sources"}>{msg(draft.error)}</Notice>}

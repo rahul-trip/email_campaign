@@ -97,7 +97,7 @@ def make_token(base: str) -> str:
     with httpx.Client(base_url=base) as http:
         http.post(
             "/api/auth/login",
-            json={"email": "operator@e2e.example", "password": "e2e-password-1234567"},
+            json={"email": "operator@e2e.example", "password": "E2e-password-1234567!"},
             headers=H,
         ).raise_for_status()
         made = http.post("/api/integrations/mcp/tokens", json={"name": "agent eval"}, headers=H)

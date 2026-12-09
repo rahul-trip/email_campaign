@@ -363,6 +363,12 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Mitigation now:** properties are sanitised (`outbound/domain/activity.py::sanitize_properties`); the table's grants allow `DELETE`, and `ix_user_activity_occurred` supports a time-based prune.
 - **Next:** a worker job deleting rows older than a period the owner chooses (365 days proposed).
 
+### R-81 · P3 · Observability: the notice board has no retention prune and shows two kinds only — open
+
+- **Risk:** `platform_issues` (migration 0056) keeps one row per kind, model and step for ever, and only "reply cut off" and "reply wrong shape" are recorded. Failing vendor keys, vendor caps and a silent worker still show on their own cards, not on the board.
+- **Mitigation now:** rows are grouped (a busy day is one row); dismissed issues return only on a new event; the notice links the runbook [a model reply is cut off](operations/runbooks/reply-cut-off.md).
+- **Next:** move other known problems (run failures, send failures) onto the board; prune dismissed rows after 90 days.
+
 ### R-80 · P2 · Sources: corporate roles have no dedicated feed — open
 
 - **Risk:** large employers post on Workday and SmartRecruiters, which are not read. Checked 2026-12-08: some `*.myworkdayjobs.com` hosts answer 429 to `robots.txt`; `api.smartrecruiters.com/robots.txt` disallows all but LinkedInBot; workday.com site terms forbid robots and extraction (their reach over employers' career sites is unclear and needs a lawyer). Web search and permitted boards may find too few roles.
@@ -411,6 +417,12 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Risk:** `outbound/providers/adapters/gleif.py::GleifGroups` was tried with one name only. A group over 20 companies is cut off silently. Matching of non-Latin legal names is untested. The current employer's name is sent to GLEIF.
 - **Mitigation:** exact single match only; proposals are unticked.
 - **Next:** try more employers in the 6l gate.
+
+### R-89 · P3 · Security: composition rules are weaker than long passphrases, and passwords are not checked against breaches — open
+
+- **Risk:** the owner chose the common rule (8 to 128 characters, four kinds of character, 2026-12-09). NIST SP 800-63B-4 prefers length and breached-password checks to composition rules, and "Password1!" style choices still pass the shape check. Only a short common list is bundled.
+- **Mitigation now:** Argon2id, throttled sign-in, the common and too-simple list, no use of the email's name; session and token revocation on a change.
+- **Next (not built):** a breached-password check with the haveibeenpwned range API (k-anonymity: only the first five characters of a SHA-1 are sent), refusing known-breached passwords on set and change.
 
 ## Closed entries
 

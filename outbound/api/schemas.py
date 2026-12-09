@@ -165,6 +165,16 @@ class MemberOut(Out):
     last_login_at: datetime | None
 
 
+class AccessStateOut(Out):
+    """One admin of a customer, for staff: an account or an invitation, and what state it is in."""
+
+    kind: Literal["account", "invitation"]
+    id: str
+    email: str
+    state: str
+    can_send: bool
+
+
 class PendingInviteOut(Out):
     id: str
     email: str
@@ -1051,6 +1061,7 @@ class SenderProfileIn(In):
     notice_period: str | None = Field(default=None, max_length=200)
     overlap_hours: str | None = Field(default=None, max_length=200)
     location: str | None = Field(default=None, max_length=200)  # where they live now
+    timezone: str | None = Field(default=None, max_length=64)  # IANA name; shown, never searched on
     roles_sought: list[str] | None = Field(default=None, max_length=10)
     private_terms: list[PrivateTermIn] | None = Field(default=None, max_length=200)
     avoid_companies: list[AvoidCompanyIn] | None = Field(default=None, max_length=200)
@@ -1066,6 +1077,7 @@ class SeekerPreferencesIn(In):
     notice_period: str | None = Field(default=None, max_length=80)
     overlap_hours: str | None = Field(default=None, max_length=80)
     geographic_focus: str | None = Field(default=None, max_length=500)
+    timezone: str | None = Field(default=None, max_length=64)
 
 
 # ------------------------------------------------------------------ privacy
@@ -2261,10 +2273,26 @@ class LlmModelIn(In):
     api_key: str | None = Field(default=None, max_length=2_000)
 
 
+class NoticeOut(Out):
+    id: str
+    kind: str
+    title: str  # what happened, in plain words
+    advice: str  # what to do about it
+    model: str
+    step: str
+    count: int
+    first_at: datetime
+    last_at: datetime
+
+
 class ChooseModelsIn(In):
     default_model: str = Field(default="", max_length=60)  # "": the LLM_* settings
     writer_model: str = Field(default="", max_length=60)  # "": the default model writes too
     extract_model: str = Field(default="", max_length=60)  # "": the default reads sites and news
+    draft_model: str = Field(default="", max_length=60)  # "": the default drafts the profile too
+    screening_model: str = Field(default="", max_length=60)  # "": the default screens
+    planning_model: str = Field(default="", max_length=60)  # "": the default writes searches
+    brief_model: str = Field(default="", max_length=60)  # "": the default drafts briefs
 
 
 class FreeServiceOut(Out):
@@ -2284,6 +2312,10 @@ class VendorsOut(Out):
     default_model: str
     writer_model: str
     extract_model: str
+    draft_model: str
+    screening_model: str
+    planning_model: str
+    brief_model: str
     providers: list[LlmProviderOut]
 
 

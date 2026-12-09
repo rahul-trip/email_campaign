@@ -676,6 +676,8 @@ class MeteredLlm:
         self._ttl = ttl
         self.name = inner.name
         self.model = inner.model
+        self.max_tokens: int | None = getattr(inner, "max_tokens", None)
+        self.slot: str = getattr(inner, "slot", "")
 
     def complete(
         self,

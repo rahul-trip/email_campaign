@@ -31,9 +31,13 @@ from outbound.domain.candidate import (
 from outbound.domain.company_size import LABELS, SizeClass
 from outbound.domain.enums import Track
 from outbound.domain.findings import MAX_OPTIONS, Origin, cut, norm, quote_in, title_key
-from outbound.domain.resume_glance import glance
+from outbound.domain.ranking import DECISION_LEVELS, seniority_of
+from outbound.domain.resume_glance import glance, held_roles
 from outbound.domain.role_families import (
     HIRERS,
+    HIRING_MANAGER,
+    HR_TITLES,
+    RECRUITING_TITLES,
     close,
     families_for,
     families_in_text,
@@ -121,7 +125,7 @@ _OTHER_FUNCTIONS: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
     (re.compile(r"\bdesign", re.I), ("Head of Design",)),
     (re.compile(r"\b(sales|marketing|growth)\b", re.I), ("Head of Sales", "Head of Marketing")),
 )
-_RECRUITERS = ("Technical Recruiter", "Head of Talent")
+MAX_PRESELECTED_TITLES = 4
 USUAL_MANAGERS = "Usual hiring managers for these roles"
 
 NOTICE_ANSWERS = ("Immediately", "15 days", "30 days", "60 days", "90 days")
@@ -416,6 +420,67 @@ def places_in(text: str, track: Track = Track.ENGINEERING) -> list[str]:
     return found
 
 
+MAX_PRESELECTED_ROLES = 5
+
+
+def mark_preselected_roles(roles: list[dict[str, Any]]) -> None:
+    """Tick the roles that best fit, in place (``preselect: True``). The rule, so nothing is
+    invented: only roles the résumé itself holds (groups ``current`` and ``resume``, the current
+    one first) are ticked, up to ``MAX_PRESELECTED_ROLES``; when the résumé holds fewer than
+    three, the titles in the same line of work as the current role (rules in ``role_families``)
+    fill up to three. Adjacent and pivot lines (``related``) are only offered, never ticked."""
+    held = [r for r in roles if r.get("group") in ("current", "resume")][:MAX_PRESELECTED_ROLES]
+    if len(held) < 3:
+        held += [r for r in roles if r.get("group") == "same"][: 3 - len(held)]
+    for r in held:
+        r["preselect"] = True
+
+
+def mark_preselected_titles(
+    titles: list[dict[str, Any]], roles: Sequence[str], track: Track = Track.CORPORATE
+) -> None:
+    """Tick the usual few people to write to, never more than four: the top recruiter title,
+    the functional head of the roles' line of work (and, on the corporate track, the India
+    head), and one talent leader. Everything else is
+    offered, not ticked, and the person edits the list."""
+    values = [str(t["value"]) for t in titles]
+    if track is Track.CORPORATE:
+        families = list(dict.fromkeys(f for r in roles for f in families_of(r, Track.CORPORATE)))
+        h = HIRERS[families[0] if families else "hr_ops_hris"]
+        head = h.functional_head[0]
+        india = h.india_head[0]
+    else:
+        india = ""
+        head = next((v for v in values if v not in RECRUITING_TITLES), "")
+    recruiter = next((v for v in values if v in RECRUITING_TITLES[:3]), None)
+    leader = next(
+        (v for v in values if v in ("Head of Talent Acquisition", "Head of Talent")), None
+    )
+    wanted = [v for v in (recruiter, head, india, leader) if v]
+    for t in titles:
+        if t["value"] in wanted[:MAX_PRESELECTED_TITLES]:
+            t["preselect"] = True
+
+
+_STUDY = re.compile(
+    r"\b(b\.?sc|m\.?sc|b\.?tech|m\.?tech|b\.?com|m\.?com|mba|ph\.?d|bachelor|master'?s?|"
+    r"degree|diploma|university|college|school|graduat\w*)\b",
+    re.I,
+)
+
+
+def _without_study(text: str) -> str:
+    """The résumé without its education lines, whose dates are not a job."""
+    return "\n".join(line for line in text.splitlines() if not _STUDY.search(line))
+
+
+def years_worked(text: str, year: int, track: Track = Track.ENGINEERING) -> int | None:
+    """Years since the earliest dated job on a résumé (education is not a job: ``held_roles``
+    reads only lines that name a role). None when no job is dated."""
+    jobs = held_roles(_without_study(text), year, track)
+    return year - min(j.start for j in jobs) if jobs else None
+
+
 def _corporate_hirers(roles: Sequence[str]) -> list[str]:
     """For each family of the roles wanted: the functional heads, the India or site head, then
     corporate talent acquisition (``role_families.HIRERS``)."""
@@ -428,22 +493,35 @@ def _corporate_hirers(roles: Sequence[str]) -> list[str]:
     return list(dict.fromkeys([*list(dict.fromkeys(out))[:7], *hirers[0].talent]))
 
 
-def titles_to_write_to(roles: Sequence[str], track: Track = Track.ENGINEERING) -> list[str]:
-    """The usual people to write to for the roles wanted: engineering leaders for an engineering
-    role (or when no role is known), the heads of a data, product, design or sales function when
-    the role is one, then founders and recruiters. The corporate track has its own list."""
+def titles_to_write_to(
+    roles: Sequence[str], track: Track = Track.ENGINEERING, senior: bool = False
+) -> list[str]:
+    """The usual people to write to for the roles wanted, three groups: recruiting and talent,
+    HR and people, and the leaders who hire (engineering leaders for an engineering role, the
+    heads of a data, product, design or sales function when the role is one, founders; the
+    corporate track has its own leaders). Recruiters and talent teams run most hiring, so they
+    come first, then the leaders; for a senior seeker (director and above) the leaders come
+    first."""
     if track is Track.CORPORATE:
-        return _corporate_hirers(roles)
-    joined = " ".join(roles)
-    families = {f for role in roles for f in families_of(role)}
-    out: list[str] = list(_DATA_HEADS) if families & _DATA_FAMILIES else []
-    engineering = not roles or bool(families - _NOT_ENGINEERING)
-    for pattern, titles in _OTHER_FUNCTIONS:
-        if pattern.search(joined):
-            out += titles
-    if engineering:
-        out = [*_ENGINEERING[:3], *out, _ENGINEERING[3]]
-    return list(dict.fromkeys([*out, "Founder", *_RECRUITERS]))
+        leaders = _corporate_hirers(roles)
+    else:
+        joined = " ".join(roles)
+        families = {f for role in roles for f in families_of(role)}
+        out: list[str] = list(_DATA_HEADS) if families & _DATA_FAMILIES else []
+        engineering = not roles or bool(families - _NOT_ENGINEERING)
+        for pattern, titles in _OTHER_FUNCTIONS:
+            if pattern.search(joined):
+                out += titles
+        if engineering:
+            out = [*_ENGINEERING[:3], *out, _ENGINEERING[3]]
+        leaders = [*out, "Founder"]
+    leaders.append(HIRING_MANAGER)
+    groups = (
+        [leaders, [*RECRUITING_TITLES], [*HR_TITLES]]
+        if senior
+        else [[*RECRUITING_TITLES], leaders, [*HR_TITLES]]
+    )
+    return list(dict.fromkeys(t for g in groups for t in g))
 
 
 _STAGE_SCAN: tuple[tuple[SizeClass, re.Pattern[str]], ...] = (
@@ -628,8 +706,21 @@ def build_suggestions(
     drafted_title = str(drafted.get("signature_title") or "").strip()
     if not title and drafted_title:
         title = [_sug(drafted_title, reason="Written from your sources")]
+    if not title and resumes:
+        latest = held_roles(resumes[0].text, year, track)
+        if latest:
+            title = [
+                _sug(
+                    _TITLE_TAIL.sub("", latest[0].title).strip(" -\u2013\u2014|,"),
+                    reason="Your latest role on your résumé",
+                )
+            ]
     suggestions["signature_title"] = title
     years = _found(facts.get("years"), one_of=True)
+    if not years and resumes:
+        worked = years_worked(resumes[0].text, year, track)
+        if worked is not None:
+            years = [_sug(worked, reason="Years since your first dated job")]
     suggestions["years"] = years
     where = _found(facts.get("location"), one_of=True)
     suggestions["location"] = where
@@ -705,18 +796,25 @@ def build_suggestions(
         _sug(t, reason=f"Related to your current role: {why}", group="related")
         for t, why in related_lines_of(now)
     ]
+    senior = bool(held) and seniority_of(held[0][0], track) in DECISION_LEVELS
     roles = _dedupe(roles, title_key)
+    mark_preselected_roles(roles)
     suggestions["roles_sought"] = roles
     want_roles = [str(s["value"]) for s in roles] or list(current["roles_sought"] or [])
     suggestions["target_titles"] = [
-        _sug(t, reason=USUAL_MANAGERS) for t in titles_to_write_to(want_roles, track)
+        _sug(t, reason=USUAL_MANAGERS) for t in titles_to_write_to(want_roles, track, senior)
     ]
+    mark_preselected_titles(suggestions["target_titles"], want_roles, track)
 
     places: list[dict[str, Any]] = []
     home = str(where[0]["value"]) if where else str(profile.get("location") or "")
     home_place = place_for(home) if home else None
     if home_place:
         refs = where[0]["sources"] if where else []
+        if track is Track.CORPORATE:  # a city the search offers is ticked; Remote only offered
+            for city in places_in(home, track):
+                if city in CORPORATE_CITIES:
+                    places.append({**_sug(city, refs, f"You live in {home}"), "preselect": True})
         places.append(_sug(home_place, refs, f"You live in {home}"))
     wanted = facts.get("geographic_focus") or {}
     wanted_values = (

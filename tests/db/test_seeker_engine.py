@@ -842,7 +842,7 @@ def test_a_sellers_profile_file_has_no_location_and_a_seekers_has_it() -> None:
     assert "location" not in profile_template()
     assert profile_template(job_seeker=True)["location"] == ""
     assert list(profile_template(job_seeker=True))[-5:] == [
-        "years", "notice_period", "overlap_hours", "roles_sought", "location",
+        "notice_period", "overlap_hours", "roles_sought", "location", "timezone",
     ]  # fmt: skip
 
 

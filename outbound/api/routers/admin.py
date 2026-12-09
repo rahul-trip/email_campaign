@@ -18,6 +18,7 @@ from fastapi.responses import Response
 from outbound.api.deps import identity, require_platform
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
+    AccessStateOut,
     ActivityOut,
     ActivitySummaryOut,
     AdminCreditsOut,
@@ -63,6 +64,7 @@ from outbound.api.schemas import (
     LlmProviderOut,
     LlmSettingsIn,
     MemberOut,
+    NoticeOut,
     OverrideIn,
     OverrideOut,
     OverviewOut,
@@ -104,6 +106,7 @@ from outbound.domain.enums import (
 )
 from outbound.domain.permissions import PLATFORM_PERMISSIONS
 from outbound.domain.permissions import Permission as P
+from outbound.domain.platform_issues import issue_words
 from outbound.domain.platform_settings import LLM_PROVIDERS, LlmModel, PlatformSettings
 from outbound.providers.adapters.llm import PRESETS
 from outbound.services.admin import (
@@ -304,6 +307,27 @@ def overview(_: Reader, service: Admin) -> OverviewOut:
         ],
         activity=[_audit(a) for a in found.activity],
     )
+
+
+@router.get("/notice-board", response_model=list[NoticeOut])
+def notice_board(_: Reader, service: Admin) -> list[NoticeOut]:
+    """Internal platform issues that need staff, newest first, each with what to do."""
+    out = []
+    for i in service.notice_board():
+        title, advice = issue_words(i.kind, i.model, i.step, i.max_tokens)
+        out.append(
+            NoticeOut(
+                id=i.id, kind=i.kind, title=title, advice=advice, model=i.model, step=i.step,
+                count=i.count, first_at=i.first_at, last_at=i.last_at,
+            )
+        )  # fmt: skip
+    return out
+
+
+@router.post("/notice-board/{notice_id}/dismiss", status_code=204)
+def dismiss_notice(notice_id: str, staff: Writer, service: Admin) -> Response:
+    service.dismiss_notice(notice_id, by=staff.user.id)
+    return Response(status_code=204)
 
 
 @router.get("/customers", response_model=list[CustomerRowOut])
@@ -806,6 +830,10 @@ def _vendors(service: VendorService) -> VendorsOut:
         default_model=catalog.default_model,
         writer_model=catalog.writer_model,
         extract_model=catalog.extract_model,
+        draft_model=catalog.draft_model,
+        screening_model=catalog.screening_model,
+        planning_model=catalog.planning_model,
+        brief_model=catalog.brief_model,
         providers=[
             LlmProviderOut(
                 code=code,
@@ -902,7 +930,14 @@ def update_llm(body: LlmSettingsIn, staff: KeyHolder, service: Vendors) -> Vendo
 def choose_models(body: ChooseModelsIn, staff: KeyHolder, service: Vendors) -> VendorsOut:
     """The model every call uses, the one that writes emails and the one that reads sites."""
     service.choose_models(
-        body.default_model, body.writer_model, body.extract_model, by=staff.user.id
+        body.default_model,
+        body.writer_model,
+        body.extract_model,
+        body.draft_model,
+        screening=body.screening_model,
+        planning=body.planning_model,
+        brief=body.brief_model,
+        by=staff.user.id,
     )
     return _vendors(service)
 
@@ -1002,6 +1037,45 @@ def remove_member(
 ) -> None:
     try:
         ids.remove(workspace_id, user_id, by=staff.user.id)
+    except IdentityError as error:
+        raise AdminError(error.status, error.code, error.detail) from None
+
+
+@router.get("/customers/{workspace_id}/access-states", response_model=list[AccessStateOut])
+def access_states(
+    workspace_id: str, _: Reader, ids: Annotated[IdentityService, Depends(identity)]
+) -> list[AccessStateOut]:
+    return [AccessStateOut(**row) for row in ids.access_states(workspace_id)]
+
+
+@router.post("/customers/{workspace_id}/invitations/{invitation_id}/resend", status_code=204)
+def staff_resend_invitation(
+    workspace_id: str,
+    invitation_id: str,
+    staff: Writer,
+    ids: Annotated[IdentityService, Depends(identity)],
+) -> None:
+    """Send a customer admin's unaccepted invitation again with a fresh link."""
+    try:
+        ids.staff_resend_invitation(workspace_id, invitation_id, by=staff.user.id)
+    except NotFound:
+        raise ApiError(404, "not_found", "That invitation is no longer waiting.") from None
+    except IdentityError as error:
+        raise AdminError(error.status, error.code, error.detail) from None
+
+
+@router.post("/customers/{workspace_id}/members/{user_id}/password-reset", status_code=204)
+def staff_send_reset(
+    workspace_id: str,
+    user_id: str,
+    staff: Writer,
+    ids: Annotated[IdentityService, Depends(identity)],
+) -> None:
+    """Email a member a password reset link. Never to platform staff."""
+    try:
+        ids.staff_send_reset(workspace_id, user_id, by=staff.user.id)
+    except NotFound:
+        raise ApiError(404, "not_found", "That person is not in this workspace.") from None
     except IdentityError as error:
         raise AdminError(error.status, error.code, error.detail) from None
 

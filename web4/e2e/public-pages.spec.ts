@@ -26,6 +26,10 @@ test("a reset link sets a new password once, signs in, and then cannot be used a
   await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
   const save = page.getByRole("button", { name: "Save and sign in" });
   const fresh = `${PASSWORD}-new`;
+  await page.getByLabel("New password", { exact: true }).fill("abcdefgh");
+  await expect(save).toBeDisabled();
+  await expect(page.getByText("An uppercase letter (not yet)")).toBeAttached();
+  await expect(page.getByText("A lowercase letter (done)")).toBeAttached();
   await page.getByLabel("New password", { exact: true }).fill(fresh);
   await page.getByLabel("New password again", { exact: true }).fill(`${fresh}x`);
   await expect(page.getByText("The two passwords differ.")).toBeVisible();

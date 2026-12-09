@@ -636,6 +636,10 @@ class Discoverer:
     intake: IntakeService
     search: SearchProvider
     llm: LlmClient | None
+    # Faster models for simple steps (None: ``llm``).
+    screen_llm: LlmClient | None = None
+    plan_llm: LlmClient | None = None
+    brief_llm: LlmClient | None = None
     sources: Sequence[LeadSource] = ()
     resolve: Callable[[str], list[SiteCandidate]] | None = None
     # Asked between sources and batches: ``beat`` shows the run is alive, ``should_stop`` says
@@ -777,7 +781,7 @@ class Discoverer:
             if not (lacks_substance(brief) and self._may_redraft(campaign)):
                 return brief
             redraft = True  # thin, and not yet tried again: a failed first drafting leaves this
-        drafted = draft(self.llm, campaign=campaign, profile=profile, kind=kind)
+        drafted = draft(self.brief_llm or self.llm, campaign=campaign, profile=profile, kind=kind)
         # A redraft fills what is empty and never replaces what a person wrote.
         brief = fill_gaps(brief, drafted.brief) if redraft else drafted.brief
         with self.uow(self.workspace_id) as uow:
@@ -846,7 +850,7 @@ class Discoverer:
             )
             self._settled(tally, item)
         tally.already += len(already)
-        batches = screen_batches(self.llm, brief, fresh, kind, track)
+        batches = screen_batches(self.screen_llm or self.llm, brief, fresh, kind, track)
         try:
             self._screen_all(campaign, run_id, fresh, batches, count, tally, known_domains)
         finally:
@@ -936,7 +940,7 @@ class Discoverer:
         made = 0
         named: set[str] = set()
         for planned in plan_queries(
-            llm=llm, brief=brief, used=used, count=searches, kind=kind, track=track
+            llm=self.plan_llm or llm, brief=brief, used=used, count=searches, kind=kind, track=track
         ):
             if made and done():
                 break

@@ -121,6 +121,8 @@ def build_services(
     search: SearchProvider | None = None,
     mailboxes: Mailboxes | None = None,
     writer: LlmClient | None = None,
+    drafter: LlmClient | None = None,
+    briefer: LlmClient | None = None,
     code_host: CodeHost | None = None,
     job_board: JobBoard | None = None,
     groups: GroupRegistry | None = None,
@@ -150,13 +152,14 @@ def build_services(
         people=PeopleSearch(leads, linkedin),
         runs=RunService(uow, workspace_id),
         candidates=CandidateService(uow, workspace_id, intake, actor=actor),
-        settings=settings_service or SettingsService(uow, workspace_id, actor=actor, llm=writer),
+        settings=settings_service
+        or SettingsService(uow, workspace_id, actor=actor, llm=briefer or writer),
         reports=ReportService(uow, workspace_id),
         webhook=WebhookService(uow, workspace_id, intake),
         privacy=PrivacyService(uow, workspace_id, mailboxes, actor=actor),
         setup=SetupService(uow, workspace_id),
         drafts=SetupDrafts(
-            uow, workspace_id, search=search, llm=writer, groups=groups, actor=actor
+            uow, workspace_id, search=search, llm=drafter or writer, groups=groups, actor=actor
         ),
         seeker=CandidateProfile(uow, workspace_id, search=search, code_host=code_host, actor=actor),
         quota=quota,
@@ -182,7 +185,9 @@ class ServicesSource(Protocol):
     ) -> Services: ...
 
 
-LiveVendors = Callable[[], tuple[SearchProvider | None, LlmClient | None]]
+LiveVendors = Callable[
+    [], tuple[SearchProvider | None, LlmClient | None, LlmClient | None, LlmClient | None]
+]
 
 
 @dataclass(frozen=True)
@@ -214,7 +219,9 @@ class ServicesFactory:
         )
 
         container = self.container
-        search, writer = self.live() if self.live else (self.search, self.writer)
+        search, writer, drafter, briefer = (
+            self.live() if self.live else (self.search, self.writer, None, None)
+        )
         # One meter for all four vendors, and no read to prove the workspace exists: the
         # request's sign-in (``tenant``) has just proved it. Each meter used to read the
         # workspace row in a transaction of its own.
@@ -225,6 +232,12 @@ class ServicesFactory:
             search=meter_search(container, workspace_id, search, meter=meter) if search else None,
             mailboxes=mailboxes_for(container, workspace_id),
             writer=meter_writer(container, workspace_id, writer, meter=meter) if writer else None,
+            drafter=meter_writer(container, workspace_id, drafter, meter=meter)
+            if drafter
+            else None,
+            briefer=meter_writer(container, workspace_id, briefer, meter=meter)
+            if briefer
+            else None,
             code_host=meter_code_host(container, workspace_id, meter=meter),
             job_board=meter_job_board(container, workspace_id, meter=meter),
             groups=meter_groups(container, workspace_id, self.groups, meter=meter)

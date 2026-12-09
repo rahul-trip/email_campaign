@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select, true
@@ -316,6 +316,7 @@ class CompanyRepository(ScopedRepository):
         matching_roles: bool | None = None,
         outcome: str | None = None,
         archived: bool | None = False,
+        added_days: int | None = None,
         sort: str = "newest",
         direction: str | None = None,
         limit: int = 50,
@@ -343,6 +344,7 @@ class CompanyRepository(ScopedRepository):
             outcome=outcome,
             archived=archived,
             now=now,
+            added_days=added_days,
         )
         filters += self._counted_filters(
             hot=hot,
@@ -383,6 +385,7 @@ class CompanyRepository(ScopedRepository):
         matching_roles: bool | None = None,
         outcome: str | None = None,
         archived: bool | None = False,
+        added_days: int | None = None,
         now: datetime | None = None,
     ) -> FilterCounts:
         """How many leads ``search`` would match, and, for each filter the list offers, how many
@@ -400,6 +403,7 @@ class CompanyRepository(ScopedRepository):
             outcome=outcome,
             archived=archived,
             now=now,
+            added_days=added_days,
         )
         chosen = self._counted_filters(
             hot=hot,
@@ -471,11 +475,14 @@ class CompanyRepository(ScopedRepository):
         outcome: str | None,
         archived: bool | None,
         now: datetime | None,
+        added_days: int | None = None,
     ) -> list[ColumnElement[bool]]:
         """The workspace and every chosen filter that ``filter_counts`` does not vary."""
         filters = [CompanyRow.workspace_id == self._workspace_id]
         if archived is not None:
             filters.append(CompanyRow.archived_at.is_not(None) if archived else _NOT_ARCHIVED)
+        if added_days is not None:  # added within the last N days (UTC)
+            filters.append(CompanyRow.created_at >= (now or utcnow()) - timedelta(days=added_days))
         if plan is not None or plan_due is not None:
             planned = select(LeadPlanRow.id).where(
                 LeadPlanRow.workspace_id == self._workspace_id,

@@ -3,7 +3,7 @@ import { Check, Plus, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Card } from "../../ui/core";
 import { cx } from "../../lib/cx";
-import { ChipToggle, Input, Select } from "../../ui/form";
+import { ChipToggle, Input, Select, useListDraft } from "../../ui/form";
 import { SpecificityMeter } from "../../ui/Meter";
 import { specificity, type Brief, type Level, type Must } from "./api";
 
@@ -28,12 +28,7 @@ export function TrueCheck({ checked, onChange, about, disabled }: { checked: boo
 
 /** Things that must be true, each with how much it counts (1 to 3). */
 export function MustHaves({ values, onChange, placeholder, label = "Must-haves" }: { values: Must[]; onChange: (v: Must[]) => void; placeholder: string; label?: string }) {
-  const [draft, setDraft] = useState("");
-  const add = () => {
-    const text = draft.trim();
-    if (text && !values.some((m) => m.text === text)) onChange([...values, { text, weight: 2 }]);
-    setDraft("");
-  };
+  const { draft, setDraft, add, onPaste, note } = useListDraft(values.map((m) => m.text), (items) => onChange([...values, ...items.map((text) => ({ text, weight: 2 }))]));
   return (
     <div className="space-y-2">
       {values.length === 0 && <p className="text-small text-muted">None yet. A must-have is a fact you can check, such as “runs a 24/7 support team”.</p>}
@@ -63,6 +58,7 @@ export function MustHaves({ values, onChange, placeholder, label = "Must-haves" 
         <Input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          onPaste={onPaste}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -76,6 +72,11 @@ export function MustHaves({ values, onChange, placeholder, label = "Must-haves" 
           <Plus className="size-4" aria-hidden />
         </button>
       </div>
+      {note && (
+        <p role="status" className="text-small text-muted">
+          {note}
+        </p>
+      )}
     </div>
   );
 }
@@ -139,12 +140,7 @@ export function BriefRail({ brief, titles, gaps, extra }: { brief: Brief; titles
 
 /** One fact per row, each with its icon and a remove button (buying signals, rule-outs, deal-breakers). */
 export function RowList({ values, onChange, icon: Icon, tone = "good", placeholder, label, empty }: { values: string[]; onChange: (v: string[]) => void; icon: LucideIcon; tone?: "good" | "error"; placeholder: string; label: string; empty?: string }) {
-  const [draft, setDraft] = useState("");
-  const add = () => {
-    const text = draft.trim();
-    if (text && !values.includes(text)) onChange([...values, text]);
-    setDraft("");
-  };
+  const { draft, setDraft, add, onPaste, note } = useListDraft(values, (items) => onChange([...values, ...items]));
   return (
     <div className="space-y-2">
       {values.length === 0 && empty && <p className="text-small text-muted">{empty}</p>}
@@ -163,6 +159,7 @@ export function RowList({ values, onChange, icon: Icon, tone = "good", placehold
         <Input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          onPaste={onPaste}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -176,6 +173,11 @@ export function RowList({ values, onChange, icon: Icon, tone = "good", placehold
           <Plus className="size-4" aria-hidden />
         </button>
       </div>
+      {note && (
+        <p role="status" className="text-small text-muted">
+          {note}
+        </p>
+      )}
     </div>
   );
 }

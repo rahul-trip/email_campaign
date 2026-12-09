@@ -14,7 +14,7 @@ export type ReviewItem = Schemas["ReviewItemOut"];
 
 export const OPERATOR = "operator@e2e.example"; // admin of the "default" workspace
 export const STAFF = "staff@e2e.example"; // superadmin, member of no workspace
-export const PASSWORD = "e2e-password-1234567";
+export const PASSWORD = "E2e-password-1234567!";
 const WRITE = { "X-Requested-With": "outbound" };
 
 /** A 1x1 transparent GIF: every company logo, so no test asks the network for one. */

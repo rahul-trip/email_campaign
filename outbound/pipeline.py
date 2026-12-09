@@ -122,6 +122,10 @@ class Providers:
     mailbox: Mailbox | None = None
     copy_llm: LlmClient | None = None  # the writer's model; None means ``llm``
     extract_llm: LlmClient | None = None  # reads sites and news in research; None: ``llm``
+    # Faster models for simple discovery steps; None: ``llm``.
+    screen_llm: LlmClient | None = None
+    plan_llm: LlmClient | None = None
+    brief_llm: LlmClient | None = None
     # Where discovery looks besides web search: directories such as Y Combinator's.
     company_sources: list[LeadSource] = field(default_factory=list)
     # Backups, tried in order when ``verifier`` or ``resolver`` fails (a refused key, an outage).
@@ -147,6 +151,10 @@ class Pipeline:
     meter: Meter
     search: SearchProvider
     llm: LlmClient | None = None  # plans and screens discovery; behind the meter
+    # Discovery's faster-model slots, behind the meter; None: ``llm``.
+    screen_llm: LlmClient | None = None
+    plan_llm: LlmClient | None = None
+    brief_llm: LlmClient | None = None
     company_sources: list[LeadSource] = field(default_factory=list)  # behind the meter
     stage_names: list[str] = field(default_factory=list)
     has_mailbox: bool = False
@@ -191,6 +199,9 @@ def real_providers(settings: Settings) -> Providers:
             extract_llm=build_llm(settings, model=settings.llm_extract_model)
             if settings.llm_extract_model
             else None,
+            screen_llm=slot_or_none(settings, "screening"),
+            plan_llm=slot_or_none(settings, "planning"),
+            brief_llm=slot_or_none(settings, "brief"),
             company_sources=build_company_sources(settings),
             job_board=build_job_board(),
             role_search=True,
@@ -313,6 +324,15 @@ def assemble(
         meter=meter,
         search=search,
         llm=llm,
+        screen_llm=MeteredLlm(providers.screen_llm, meter, prices=llm_prices)
+        if providers.screen_llm
+        else None,
+        plan_llm=MeteredLlm(providers.plan_llm, meter, prices=llm_prices)
+        if providers.plan_llm
+        else None,
+        brief_llm=MeteredLlm(providers.brief_llm, meter, prices=llm_prices)
+        if providers.brief_llm
+        else None,
         company_sources=[MeteredLeadSource(s, meter) for s in providers.company_sources]
         + (
             _role_search(
@@ -533,6 +553,9 @@ def discover_companies(
         intake=pipeline.intake,
         search=pipeline.search,
         llm=pipeline.llm,
+        screen_llm=pipeline.screen_llm,
+        plan_llm=pipeline.plan_llm,
+        brief_llm=pipeline.brief_llm,
         sources=pipeline.company_sources,
         resolve=domain_resolver(pipeline.search),
         beat=beat,
@@ -563,9 +586,36 @@ def search_or_none(settings: Settings) -> SearchProvider | None:
     return build_search(settings) if settings.tavily_api_key.get_secret_value() else None
 
 
-def api_vendors(settings: Settings) -> tuple[SearchProvider | None, LlmClient | None]:
-    """The raw clients a web request may use: Tavily and the writer model, either None."""
-    return search_or_none(settings), writer_or_none(settings)
+def drafter_or_none(settings: Settings) -> LlmClient | None:
+    """The setup-draft model's raw client; None when staff chose none (the writer drafts)."""
+    return slot_or_none(settings, "draft")
+
+
+def slot_or_none(settings: Settings, slot: str) -> LlmClient | None:
+    """The raw client of a faster-model slot (draft, screening, planning, brief), built with
+    that model entry's own settings; None when staff chose none for it (the default is used)."""
+    from outbound.providers.errors import ProviderError
+
+    name = getattr(settings, f"llm_{slot}_model")
+    if not name:
+        return None
+    try:
+        return build_llm(settings, model=name, slot=slot)
+    except ProviderError:
+        return None
+
+
+def api_vendors(
+    settings: Settings,
+) -> tuple[SearchProvider | None, LlmClient | None, LlmClient | None, LlmClient | None]:
+    """The raw clients a web request may use: Tavily, the writer model, the setup-draft model
+    and the brief model, each possibly None."""
+    return (
+        search_or_none(settings),
+        writer_or_none(settings),
+        drafter_or_none(settings),
+        slot_or_none(settings, "brief"),
+    )
 
 
 def meter_writer(

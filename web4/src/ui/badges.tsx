@@ -2,6 +2,7 @@ import { AlertTriangle, Briefcase, Building2, Check, CircleHelp, Loader2, Shield
 import type { ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { useMode } from "../mode/ModeContext";
+import { FitRing } from "./FitRing";
 
 export type StatusKind = "pass" | "fail" | "unknown" | "check" | "verified" | "working";
 
@@ -40,13 +41,13 @@ export function ModeBadge() {
   );
 }
 
-/** A score is a number with its name, never a number alone. */
-export function ScoreChip({ value }: { value: number | null | undefined }) {
+/** A score is a ring with the number inside and its name beside it, never a number alone. */
+export function ScoreChip({ value, minimum = null }: { value: number | null | undefined; minimum?: number | null }) {
   const { words } = useMode();
   return (
-    <div className="text-right">
+    <div className="flex items-center gap-2 text-right">
       <div className="text-label font-semibold text-muted">{words.score}</div>
-      <div className="tnum text-stat leading-none font-semibold text-ink">{value ?? "—"}</div>
+      <FitRing score={value} minimum={minimum} size="sm" />
     </div>
   );
 }

@@ -95,6 +95,8 @@ The function knows nothing about skips or recipients. `outbound/stages/policy.py
 
 ### Ranking
 
+**Title matching (`domain/title_match.py`).** A pure, table-driven module: `ABBREVIATIONS`, `PHRASES` and `FUNCTIONS` are the data to extend. A title is parsed into a function (recruiting, hr, engineering ...), a seniority tier (`TIER_NAMES`) and qualifiers; `match_title(wanted, found, company)` scores 0-100 with a reason ("Matches 'Talent Acquisition Manager'"). Exact words in any order score 100; the same function scores 92 at the same tier, less per tier apart (25 per tier below the wanted one, 6 above); a related function (`RELATED`, e.g. recruiting and HR) keeps a smaller base; any other function scores 0, and so does a customer-side title (solutions, sales, support) against a non-commercial wish. "Talent", "people" and "sourcing" count only in HR vocabulary (a "Talent Show Producer" or "Strategic Sourcing Manager" does not match); `agency_like(company)` takes 15 points off a recruiter at an agency-sounding company. A score of 50 (`MATCH_MIN`) matches. `ranking.is_decision_maker` (so `can_be_written_to`) accepts a seeker's contact on a match, and `rank_contacts` uses the best score as a late tie-break (after level). The reason is not yet shown in the app.
+
 `rank_contacts(contacts, wanted_titles, chosen_ids)` sorts best first and gives consecutive ranks from 1.
 
 1. **People the operator chose come first, in their existing rank order.** That means people added by the operator (`source = operator`), plus `chosen_ids`: people the operator gave an address or recorded consent for ([ADR 0022](../adr/0022-consent-belongs-to-the-recipient.md)).

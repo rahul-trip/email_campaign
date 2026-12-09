@@ -10,7 +10,7 @@ test("staff add an Anthropic model and edit every setting", { tag: ["@admin"] },
   await page.goto("/admin/models", { waitUntil: "networkidle" });
   const code = `claude-${Date.now().toString(36)}`;
 
-  await page.getByRole("button", { name: "Add a model" }).click();
+  await page.getByRole("button", { name: "Add a model", exact: true }).first().click();
   const add = page.getByRole("dialog");
   await add.getByLabel("Name shown here").fill("Claude stand-in");
   await add.getByLabel("Code").fill(code);
@@ -50,7 +50,7 @@ test("staff add an Anthropic model and edit every setting", { tag: ["@admin"] },
 test("a setting the provider refuses is named next to its field", { tag: ["@admin"] }, async ({ page }) => {
   await signInStaff(page);
   await page.goto("/admin/models", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Add a model" }).click();
+  await page.getByRole("button", { name: "Add a model", exact: true }).first().click();
   const add = page.getByRole("dialog");
   await add.getByLabel("Name shown here").fill("No temperature stand-in");
   await add.getByLabel("Code").fill(`notemp-${Date.now().toString(36)}`);

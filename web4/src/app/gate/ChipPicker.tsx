@@ -17,12 +17,14 @@ type Props = {
   values: string[];
   onChange: (values: string[]) => void;
   options: readonly string[];
+  /** Suggestions under short headings, in this order; `options` still feeds search and typed matches. */
+  groups?: readonly { label: string; options: readonly string[] }[];
   placeholder: string;
   max: number;
   ordered?: boolean;
 };
 
-export function ChipPicker({ values, onChange, options, placeholder, max, ordered, ...field }: Props) {
+export function ChipPicker({ values, onChange, options, groups, placeholder, max, ordered, ...field }: Props) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -57,7 +59,7 @@ export function ChipPicker({ values, onChange, options, placeholder, max, ordere
     onChange(next);
   };
   const query = text.trim().toLowerCase();
-  const found = options.filter((o) => !has(values, o) && o.toLowerCase().includes(query)).slice(0, SHOWN);
+  const found = options.filter((o) => !has(values, o) && o.toLowerCase().includes(query)).slice(0, groups ? 40 : SHOWN);
   return (
     <div
       ref={root}
@@ -101,7 +103,29 @@ export function ChipPicker({ values, onChange, options, placeholder, max, ordere
           }
         }}
       />
-      {open && !full && found.length > 0 && (
+      {open && !full && groups && found.length > 0 && (
+        <div role="group" aria-label="Suggestions" className="mt-2 space-y-2">
+          {[...groups, { label: "Also suggested", options: found.filter((o) => !groups.some((g) => g.options.includes(o))) }].map((g) => {
+            const shown = found.filter((o) => g.options.includes(o));
+            return (
+              shown.length > 0 && (
+                <div key={g.label}>
+                  <p className="mb-1 text-small text-ink-2">{g.label}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {shown.map((o) => (
+                      <button key={o} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(o)} className="inline-flex min-h-7 items-center gap-1 rounded-full border border-dashed border-line-strong bg-surface px-3 text-small font-medium text-ink-2 hover:bg-surface-2 hover:text-ink pointer-coarse:min-h-11">
+                        <Plus className="size-3.5" aria-hidden />
+                        {o}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )
+            );
+          })}
+        </div>
+      )}
+      {open && !full && !groups && found.length > 0 && (
         <div role="group" aria-label="Suggestions" className="mt-2 flex flex-wrap gap-2">
           {found.map((o) => (
             <button

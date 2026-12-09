@@ -866,7 +866,7 @@ This is one card, "Limits and budget" (max width 3xl). It has no admin check in 
 ### Tab: Your account — `SettingsTeam.tsx::Account`
 - **Card "Password."** Subtitle: "You sign in as {email}." Fields:
   - Current password;
-  - New password ("At least 15 characters…");
+  - New password (live rule checklist);
   - **Change password** (primary), disabled until both fields are valid. The SaveNote reads "Changed. Other devices are signed out."
 - **Card "Where you are signed in."** It has **Sign out everywhere else** (secondary), which reports "Signed out of N other session(s)."
 - **Card "Delete your account."** It has a long subtitle and **Delete my account** (danger), which opens a confirm. The confirm asks for "Your password" and has a confirm button **Delete my account**.

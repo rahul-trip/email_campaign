@@ -51,7 +51,7 @@ def _role_words(track: Track) -> re.Pattern[str]:
 _DASH = "\u2013\u2014"  # en and em dash, as résumés write ranges and separators
 _YEARS_SAID = re.compile(r"\b(\d{1,2})\s*\+?\s*(?:years|yrs)\b", re.IGNORECASE)
 _RANGE = re.compile(
-    rf"\b((?:19|20)\d{{2}})\s*(?:[-{_DASH}]|to)\s*((?:19|20)\d{{2}}|present|current|now|today)\b",
+    rf"\b((?:19|20)\d{{2}})\s*(?:[-{_DASH}]|to)\s*(?:[a-z]{{3,9}}\.?\s+)?((?:19|20)\d{{2}}|present|current|now|today)\b",
     re.IGNORECASE,
 )
 _NAME_WORD = re.compile("^[A-Z][a-zA-Z'\u2019.-]{0,30}$")
@@ -235,8 +235,23 @@ class HeldRole:
         return max(1, self.end - self.start)
 
 
+_MONTH_END = re.compile(
+    r"[\s,(]*\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s*$", re.I
+)
+
+
 def _title_in(line: str, track: Track) -> str:
-    """The role title written on a line, without the dates or the employer beside it."""
+    """The role title written on a line, without the dates or the employer beside it. On the
+    corporate track a dated line's whole title-and-department part is kept ("Manager - Total
+    Rewards (Global Equity)"), where the engineering track cuts at the first separator."""
+    if track is Track.CORPORATE and (hit := _RANGE.search(line)):
+        head = _MONTH_END.sub("", line[: hit.start()]).strip(f" ,.|{_DASH}-")
+        if (
+            3 <= len(head) <= 90
+            and _role_words(track).search(head)
+            and not re.search(r"\d{4}", head)
+        ):
+            return head
     for piece in re.split(rf"\s*[|•·,]\s*|\s+[-{_DASH}]\s+|\s+(?:at|@)\s+|\(", line):
         piece = _RANGE.sub("", piece).strip(f" ,.|{_DASH}-)")
         if (

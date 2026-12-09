@@ -187,7 +187,7 @@ function Editor({ campaign }: { campaign: Campaign }) {
           </Notice>
         )}
         {empty && (
-          <Notice tone="info" title="Not written yet" action={<Button size="sm" variant="secondary" busy={draft.isPending} onClick={() => draft.mutate()}><Sparkles className="size-4" aria-hidden /> Draft it</Button>}>
+          <Notice tone="info" title="Not written yet" action={<Button size="sm" variant="secondary" busy={draft.isPending} ai onClick={() => draft.mutate()}><Sparkles className="size-4" aria-hidden /> Draft it</Button>}>
             Draft it from your profile, then check it. The first search drafts it if you have not.
           </Notice>
         )}
@@ -323,7 +323,7 @@ function Editor({ campaign }: { campaign: Campaign }) {
               <ul className="list-disc pl-4">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
             </Notice>
           )}
-          <Button variant="secondary" size="sm" busy={draft.isPending} disabled={dirty} onClick={() => draft.mutate()} title={dirty ? "Save first: drafting again replaces the fields" : undefined}>
+          <Button variant="secondary" size="sm" busy={draft.isPending} ai disabled={dirty} onClick={() => draft.mutate()} title={dirty ? "Save first: drafting again replaces the fields" : undefined}>
             <Sparkles className="size-4" aria-hidden /> {empty ? "Draft it" : "Draft again"}
           </Button>
         </Card>

@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, type NextInput } from "./nextStep.ts";
+
+const base: NextInput = { setupDone: true, review: 0, linkedin: 0, missing: null, searching: true, looked: 5, nouns: { message: "intro note", messages: "intro notes" } };
+
+test("greeting follows the hour", () => {
+  assert.equal(greeting(6), "Good morning");
+  assert.equal(greeting(12), "Good afternoon");
+  assert.equal(greeting(18), "Good evening");
+});
+
+test("first name never falls back to an email", () => {
+  assert.equal(firstName("Sam Sample", ""), "Sam");
+  assert.equal(firstName("", "Pat Example"), "Pat");
+  assert.equal(firstName("sam@example.com", ""), "");
+});
+
+test("rules apply in order", () => {
+  assert.equal(nextStep({ ...base, setupDone: false, review: 3 }).key, "setup");
+  assert.equal(nextStep({ ...base, review: 3, linkedin: 2 }).primary?.label, "Review 3 intro notes");
+  assert.equal(nextStep({ ...base, review: 1 }).primary?.label, "Review 1 intro note");
+  assert.equal(nextStep({ ...base, linkedin: 2, missing: { label: "x", target: { to: "/settings" } } }).key, "linkedin");
+  assert.equal(nextStep({ ...base, missing: { label: "your résumé", target: { to: "/settings" } } }).primary?.label, "Add your résumé");
+  assert.equal(nextStep({ ...base, searching: false, looked: 0 }).key, "search");
+});
+
+test("caught up has no primary button", () => {
+  const s = nextStep(base);
+  assert.equal(s.key, "caught_up");
+  assert.equal(s.primary, undefined);
+  assert.ok(s.secondary);
+});
+
+test("completeness counts filled facts honestly", () => {
+  const fs = facts("job", { signature_title: "Analyst", years: 7, location: "Pune", roles_sought: ["A"] }, { salary: "INR 25,00,000", segments: [] });
+  assert.deepEqual(completeness(fs), { filled: 5, total: 7, complete: false });
+  assert.equal(fs.find((f) => f.key === "salary")?.value, "INR 25,00,000");
+  const c = facts("customer", { company_name: "Acme", mission: "Tools", target_verticals: ["Retail"], signature_name: "A", signature_title: "B", domain: "acme.test" }, { salary: "", segments: [] });
+  assert.equal(completeness(c).complete, true);
+  assert.equal(facts("customer", {}, { salary: "", segments: ["SaaS"] }).find((f) => f.key === "to")?.value, "SaaS");
+});
+
+test("most valuable missing asks for sources first, for job seekers", () => {
+  const fs = facts("job", {}, { salary: "", segments: [] });
+  assert.equal(mostValuableMissing("job", fs, haveKinds([]))?.label, "your résumé");
+  assert.equal(mostValuableMissing("job", fs, haveKinds(["resume"]))?.label, "your LinkedIn profile");
+  assert.equal(mostValuableMissing("job", fs, haveKinds(["resume", "linkedin", "github"]))?.label, "current role");
+  assert.equal(mostValuableMissing("customer", facts("customer", {}, { salary: "", segments: [] }), null)?.label, "company");
+});

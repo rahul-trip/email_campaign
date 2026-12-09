@@ -10,6 +10,8 @@ import { Button, PageHeader } from "../ui/core";
 import { Field, Input, Select } from "../ui/form";
 import { Notice } from "../ui/Notice";
 import { ConfirmDialog } from "../ui/overlay";
+import { SLOT_ORDER, SLOTS, WORDS, type SlotKey } from "./modelAdvice.data";
+import { suggest, usedBy, warnings, type Choices } from "../lib/modelAdvice";
 import { Dialog, Gate, Pill, Problem, Saved, Section, Table, Td, Th } from "./kit";
 
 type Listing = Schemas["VendorsOut"];
@@ -40,12 +42,16 @@ export function ModelsPage() {
 function Body({ data }: { data: Listing }) {
   const queryClient = useQueryClient();
   const save = (next: unknown) => queryClient.setQueryData(["admin", "vendors"], next);
-  const { models, default_model: current, writer_model: writer, extract_model: reader } = data;
+  const { models, default_model: current, writer_model: writer, extract_model: reader, draft_model: drafter } = data;
+  const saved: Choices = { default: current, writer, extract: reader, draft: drafter, screening: data.screening_model, planning: data.planning_model, brief: data.brief_model };
   const [editing, setEditing] = useState<Model | "new" | "current" | null>(null);
   const [removing, setRemoving] = useState<Model | null>(null);
   const [tested, setTested] = useState<Record<string, { ok: boolean | null; message: string }>>({});
-  const [chosen, setChosen] = useState({ default_model: current, writer_model: writer, extract_model: reader });
-  const dirty = chosen.default_model !== current || chosen.writer_model !== writer || chosen.extract_model !== reader;
+  const [chosen, setChosen] = useState({ default_model: current, writer_model: writer, extract_model: reader, draft_model: drafter, screening_model: data.screening_model, planning_model: data.planning_model, brief_model: data.brief_model });
+  const slotOf = (c: typeof chosen): Choices => ({ default: c.default_model, writer: c.writer_model, extract: c.extract_model, draft: c.draft_model, screening: c.screening_model, planning: c.planning_model, brief: c.brief_model });
+  const picks = slotOf(chosen);
+  const dirty = SLOT_ORDER.some((k) => picks[k] !== saved[k]);
+  const KEY: Record<SlotKey, keyof typeof chosen> = { default: "default_model", writer: "writer_model", extract: "extract_model", draft: "draft_model", screening: "screening_model", planning: "planning_model", brief: "brief_model" };
   const choose = useMutation({ mutationFn: () => ok(client.PUT("/api/admin/models/default", { body: chosen })), onSuccess: save });
   const remove = useMutation({
     mutationFn: (code: string) => ok(client.DELETE("/api/admin/models/{code}", { params: { path: { code } } })),
@@ -59,40 +65,73 @@ function Body({ data }: { data: Listing }) {
     onSuccess: ({ code, result }) => setTested((all) => ({ ...all, [code]: result })),
   });
   const fallback = `${data.llm.llm_provider ?? ""} · ${data.llm.llm_model ?? ""}`;
-  const options = (blank: string) => (
-    <>
-      <option value="">{blank}</option>
-      {models.map((m) => (
-        <option key={m.code} value={m.code}>{m.label}</option>
-      ))}
-    </>
-  );
+  const options = (blank: string, slot?: SlotKey) => {
+    const best = slot ? suggest(slot, models, chosen.default_model)?.code : undefined;
+    return (
+      <>
+        <option value="">{blank}</option>
+        {models.map((m) => (
+          <option key={m.code} value={m.code}>{m.label}{m.code === best ? ` (${WORDS.suggested})` : ""}</option>
+        ))}
+      </>
+    );
+  };
+  /** The advice under one slot's select: the recommendation and its reason, a Suggested badge, warnings. */
+  const advice = (slot: SlotKey) => {
+    const a = SLOTS[slot];
+    const best = suggest(slot, models, chosen.default_model);
+    const warn = warnings(slot, picks, models);
+    return (
+      <span className="mt-1 block space-y-1 text-label text-muted" data-slot={slot}>
+        <span className="block">{a.recommended} {a.reason}</span>
+        {a.tier === "small" && (best ? (
+          <span className="block"><span title={best.reason}><Pill tone="good">{WORDS.suggested}</Pill></span> {models.find((m) => m.code === best.code)?.label}. {best.reason}</span>
+        ) : (
+          <span className="block">{WORDS.none}. <button type="button" className="underline" onClick={() => setEditing("new")}>{WORDS.addModel}</button></span>
+        ))}
+        {warn.map((w) => <span key={w} role="status" className="block font-medium text-ink-2">Check: {w}</span>)}
+      </span>
+    );
+  };
   return (
     <div className="space-y-4">
       {!current && <Notice title="No default chosen">The environment&rsquo;s settings are used ({fallback}). Add a model and make it the default to manage it here.</Notice>}
-      <Section title="Which model does what" subtitle="Writing and research must use the same provider and address as the default. Choosing a new default clears the other two.">
-        <div className="grid gap-3 md:grid-cols-3">
-          <Field label="Default model">
+      <Section title="Which model does what" subtitle="Writing and research must use the same provider and address as the default. Choosing a new default clears the others.">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <Field label="Default model" hint={advice("default")}>
             {(p) => (
-              <Select {...p} value={chosen.default_model} onChange={(e) => setChosen({ default_model: e.target.value, writer_model: "", extract_model: "" })}>
+              <Select {...p} value={chosen.default_model} onChange={(e) => setChosen({ default_model: e.target.value, writer_model: "", extract_model: "", draft_model: "", screening_model: "", planning_model: "", brief_model: "" })}>
                 {options("Environment settings")}
               </Select>
             )}
           </Field>
-          <Field label="Writing model" hint="Emails, notes, profiles, public pages">
+          <Field label="Writing model" hint={<>Emails, notes, profiles, public pages{advice("writer")}</>}>
             {(p) => (
               <Select {...p} value={chosen.writer_model} disabled={!chosen.default_model} onChange={(e) => setChosen({ ...chosen, writer_model: e.target.value })}>
                 {options("Same as the default")}
               </Select>
             )}
           </Field>
-          <Field label="Research model" hint="Reads sites, news and people">
+          <Field label="Research model" hint={<>Reads sites, news and people{advice("extract")}</>}>
             {(p) => (
               <Select {...p} value={chosen.extract_model} disabled={!chosen.default_model} onChange={(e) => setChosen({ ...chosen, extract_model: e.target.value })}>
                 {options("Same as the default")}
               </Select>
             )}
           </Field>
+        </div>
+        <h3 className="mt-5 text-body font-semibold text-ink">{WORDS.heading}</h3>
+        <p className="mb-3 text-small text-muted">{WORDS.headingNote}</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          {(["draft", "screening", "planning", "brief"] as SlotKey[]).map((slot) => (
+            <Field key={slot} label={SLOTS[slot].label} hint={advice(slot)}>
+              {(p) => (
+                <Select {...p} value={chosen[KEY[slot]]} disabled={!chosen.default_model} onChange={(e) => setChosen({ ...chosen, [KEY[slot]]: e.target.value })}>
+                  {options("Same as the default", slot)}
+                </Select>
+              )}
+            </Field>
+          ))}
         </div>
         <div className="mt-4 flex items-center gap-3">
           <Button variant="primary" busy={choose.isPending} disabled={!dirty} onClick={() => choose.mutate()}>Save choices</Button>
@@ -124,7 +163,8 @@ function Body({ data }: { data: Listing }) {
             </thead>
             <tbody>
               {models.map((m) => {
-                const inUse = m.code === current || m.code === writer || m.code === reader;
+                const used = usedBy(m.code, saved);
+                const inUse = used.length > 0;
                 return (
                   <tr key={m.code} className="align-top">
                     <Td>
@@ -133,9 +173,18 @@ function Body({ data }: { data: Listing }) {
                         {m.code === current && <Pill tone="good">Default</Pill>}
                         {m.code === writer && <Pill tone="muted">Writing</Pill>}
                         {m.code === reader && <Pill tone="muted">Research</Pill>}
+                        {used.filter((u) => !["Default model", "Writing model", "Research model"].includes(u)).map((u) => <Pill key={u} tone="muted">{u.replace(" model", "")}</Pill>)}
                       </div>
                       <div className="font-mono text-label text-muted">{m.model}</div>
-                      <div className="text-label text-muted">{m.temperature == null ? "no temperature" : `temperature ${m.temperature}`} · max {m.max_tokens.toLocaleString()} tokens{m.reasoning_effort ? ` · reasoning ${m.reasoning_effort}` : ""}</div>
+                      <div className="text-label text-muted">{m.temperature == null ? "no temperature" : `temperature ${m.temperature}`}</div>
+                      <div className="mt-1 flex flex-wrap gap-1.5 text-label" data-chips={m.code}>
+                        {[
+                          m.input_credits || m.output_credits ? `${m.input_credits} in · ${m.output_credits} out per million` : "price not set",
+                          m.reasoning_effort ? `reasoning ${m.reasoning_effort}` : "no reasoning effort",
+                          `max ${m.max_tokens.toLocaleString()} tokens`,
+                          used.length ? `used for: ${used.join(", ")}` : "not used",
+                        ].map((c) => <span key={c} className="rounded-full border border-line bg-surface-2 px-2 py-0.5 text-muted">{c}</span>)}
+                      </div>
                       {tested[m.code] && (
                         <div role="status" className={`mt-1 text-label ${tested[m.code]!.ok ? "text-good" : "text-error"}`}>{tested[m.code]!.message}</div>
                       )}

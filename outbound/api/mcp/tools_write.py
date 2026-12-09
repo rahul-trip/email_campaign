@@ -191,6 +191,10 @@ class ProfileChanges(Changes):
     location: Annotated[
         str | None, Field(max_length=200, description="Job seekers only: where you live now.")
     ] = None
+    timezone: Annotated[
+        str | None,
+        Field(max_length=64, description="Job seekers only: your timezone, e.g. Asia/Kolkata."),
+    ] = None
     roles_sought: Annotated[
         list[Annotated[str, Field(max_length=120)]] | None,
         Field(max_length=10, description="Job seekers only: the roles you look for." + REPLACES),

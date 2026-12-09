@@ -171,6 +171,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/customers/{workspace_id}/access-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Access States */
+        get: operations["access_states_api_admin_customers__workspace_id__access_states_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers/{workspace_id}/country-rules": {
         parameters: {
             query?: never;
@@ -282,6 +299,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/customers/{workspace_id}/invitations/{invitation_id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Resend Invitation
+         * @description Send a customer admin's unaccepted invitation again with a fresh link.
+         */
+        post: operations["staff_resend_invitation_api_admin_customers__workspace_id__invitations__invitation_id__resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers/{workspace_id}/mailboxes/{mailbox_id}/reconnect": {
         parameters: {
             query?: never;
@@ -315,6 +352,26 @@ export interface paths {
         head?: never;
         /** Set Member Role */
         patch: operations["set_member_role_api_admin_customers__workspace_id__members__user_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/customers/{workspace_id}/members/{user_id}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Send Reset
+         * @description Email a member a password reset link. Never to platform staff.
+         */
+        post: operations["staff_send_reset_api_admin_customers__workspace_id__members__user_id__password_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/admin/customers/{workspace_id}/overrides": {
@@ -695,6 +752,43 @@ export interface paths {
          * @description One tiny real call to the model, with its own settings and key.
          */
         post: operations["test_model_api_admin_models__code__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notice-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notice Board
+         * @description Internal platform issues that need staff, newest first, each with what to do.
+         */
+        get: operations["notice_board_api_admin_notice_board_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notice-board/{notice_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss Notice */
+        post: operations["dismiss_notice_api_admin_notice_board__notice_id__dismiss_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4246,6 +4340,25 @@ export interface components {
             password?: string | null;
         };
         /**
+         * AccessStateOut
+         * @description One admin of a customer, for staff: an account or an invitation, and what state it is in.
+         */
+        AccessStateOut: {
+            /** Can Send */
+            can_send: boolean;
+            /** Email */
+            email: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "account" | "invitation";
+            /** State */
+            state: string;
+        };
+        /**
          * ActivityCategory
          * @enum {string}
          */
@@ -4823,15 +4936,35 @@ export interface components {
         /** ChooseModelsIn */
         ChooseModelsIn: {
             /**
+             * Brief Model
+             * @default
+             */
+            brief_model?: string;
+            /**
              * Default Model
              * @default
              */
             default_model?: string;
             /**
+             * Draft Model
+             * @default
+             */
+            draft_model?: string;
+            /**
              * Extract Model
              * @default
              */
             extract_model?: string;
+            /**
+             * Planning Model
+             * @default
+             */
+            planning_model?: string;
+            /**
+             * Screening Model
+             * @default
+             */
+            screening_model?: string;
             /**
              * Writer Model
              * @default
@@ -6179,8 +6312,12 @@ export interface components {
             added: number;
             /** Already There */
             already_there: number;
+            /** Brief Model */
+            brief_model: string;
             /** Default Model */
             default_model: string;
+            /** Draft Model */
+            draft_model: string;
             /** Extract Model */
             extract_model: string;
             /**
@@ -6196,8 +6333,12 @@ export interface components {
             llm_charges: components["schemas"]["LlmChargeOut"][];
             /** Models */
             models: components["schemas"]["LlmModelOut"][];
+            /** Planning Model */
+            planning_model: string;
             /** Providers */
             providers: components["schemas"]["LlmProviderOut"][];
+            /** Screening Model */
+            screening_model: string;
             /** Vendors */
             vendors: components["schemas"]["VendorOut"][];
             /** Writer Model */
@@ -6702,6 +6843,33 @@ export interface components {
             id: string;
             /** Source */
             source: string;
+        };
+        /** NoticeOut */
+        NoticeOut: {
+            /** Advice */
+            advice: string;
+            /** Count */
+            count: number;
+            /**
+             * First At
+             * Format: date-time
+             */
+            first_at: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** Model */
+            model: string;
+            /** Step */
+            step: string;
+            /** Title */
+            title: string;
         };
         /** NotificationOut */
         NotificationOut: {
@@ -8075,6 +8243,8 @@ export interface components {
             overlap_hours?: string | null;
             /** Roles Sought */
             roles_sought?: string[] | null;
+            /** Timezone */
+            timezone?: string | null;
         };
         /** SenderIn */
         SenderIn: {
@@ -8154,6 +8324,8 @@ export interface components {
             target_verticals?: string[] | null;
             /** Technologies */
             technologies?: string[] | null;
+            /** Timezone */
+            timezone?: string | null;
             /** Value Propositions */
             value_propositions?: string[] | null;
             /** Years */
@@ -8788,8 +8960,12 @@ export interface components {
         };
         /** VendorsOut */
         VendorsOut: {
+            /** Brief Model */
+            brief_model: string;
             /** Default Model */
             default_model: string;
+            /** Draft Model */
+            draft_model: string;
             /** Extract Model */
             extract_model: string;
             /**
@@ -8805,8 +8981,12 @@ export interface components {
             llm_charges: components["schemas"]["LlmChargeOut"][];
             /** Models */
             models: components["schemas"]["LlmModelOut"][];
+            /** Planning Model */
+            planning_model: string;
             /** Providers */
             providers: components["schemas"]["LlmProviderOut"][];
+            /** Screening Model */
+            screening_model: string;
             /** Vendors */
             vendors: components["schemas"]["VendorOut"][];
             /** Writer Model */
@@ -9357,6 +9537,37 @@ export interface operations {
             };
         };
     };
+    access_states_api_admin_customers__workspace_id__access_states_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessStateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_country_rules_api_admin_customers__workspace_id__country_rules_put: {
         parameters: {
             query?: never;
@@ -9560,6 +9771,36 @@ export interface operations {
             };
         };
     };
+    staff_resend_invitation_api_admin_customers__workspace_id__invitations__invitation_id__resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     force_reconnect_api_admin_customers__workspace_id__mailboxes__mailbox_id__reconnect_post: {
         parameters: {
             query?: never;
@@ -9635,6 +9876,36 @@ export interface operations {
                 "application/json": components["schemas"]["AdminRoleIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    staff_send_reset_api_admin_customers__workspace_id__members__user_id__password_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {
@@ -10469,6 +10740,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["KeyCheckOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notice_board_api_admin_notice_board_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeOut"][];
+                };
+            };
+        };
+    };
+    dismiss_notice_api_admin_notice_board__notice_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -11902,6 +12222,7 @@ export interface operations {
                 matching_roles?: boolean | null;
                 outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
                 archived?: boolean;
+                added_days?: number | null;
                 sort?: "newest" | "fit" | "updated" | "name" | "status" | "country" | "source" | "priority";
                 direction?: ("asc" | "desc") | null;
                 include?: "summary" | null;
@@ -11985,6 +12306,7 @@ export interface operations {
                 matching_roles?: boolean | null;
                 outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
                 archived?: boolean;
+                added_days?: number | null;
             };
             header?: never;
             path?: never;
@@ -15100,6 +15422,9 @@ export interface operations {
             query?: {
                 closeness?: "close" | "related" | "all";
                 q?: string | null;
+                remote?: ("yes" | "no" | "unknown") | null;
+                posted_days?: number | null;
+                contact?: ("ready" | "searching" | "none") | null;
                 limit?: number;
                 offset?: number;
             };
