@@ -302,7 +302,7 @@ export function RecordPage() {
           {!readOnly && <DangerZone key={company.id} company={company} />}
         </div>
         <div className="min-w-0 space-y-5">
-          {job && <ProofCard company={company} readOnly={readOnly} archived={archived} />}
+          {job && messages.length > 0 && <ProofCard company={company} readOnly={readOnly} archived={archived} />}
           <Card as="section" aria-labelledby="people" className="p-5">
             <h2 id="people" className="mb-4 text-title font-semibold text-ink">
               People

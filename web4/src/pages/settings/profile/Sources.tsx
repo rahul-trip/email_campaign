@@ -8,6 +8,7 @@ import { CodeXml, FileText, Globe, IdCard, Loader2, Paperclip, Plus, TriangleAle
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ApiProblem, client, ok, SIGNED_OUT, type Schemas } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
+import { useMode } from "../../../mode/ModeContext";
 import { cx } from "../../../lib/cx";
 import { shortDay } from "../../../lib/format";
 import { Block, Button, Card, ErrorState } from "../../../ui/core";
@@ -24,7 +25,11 @@ const PDF_WORD = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-offi
 const ANY_DOCUMENT = `${PDF_WORD},.txt,.md,text/plain,text/markdown`;
 const MAX_BYTES = 5 * 1024 * 1024;
 
-export const useSources = () => useQuery({ queryKey: ["candidate-sources"], queryFn: () => ok(client.GET("/api/candidate/sources")), staleTime: 10_000 });
+// A job-seeker route: a seller's workspace answers 409, so ask only in Job Search mode.
+export const useSources = () => {
+  const { mode } = useMode();
+  return useQuery({ queryKey: ["candidate-sources"], queryFn: () => ok(client.GET("/api/candidate/sources")), staleTime: 10_000, enabled: mode === "job" });
+};
 
 const short = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 const nameOf = (s: Source) => s.filename ?? (s.url ? short(s.url) : "");
