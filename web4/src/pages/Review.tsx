@@ -156,7 +156,7 @@ export function ReviewPage() {
     : undefined;
 
   const panel = current && waiting.some((r) => r.message.id === current.message.id) ? (
-    <RewritingNote name={current.company.name ?? current.company.domain} />
+    <RewritingNote name={current.company.name ?? current.company.domain} onCancel={() => setRewriting((all) => all.filter((r) => r.message.id !== current.message.id))} />
   ) : current && (
     <DraftPanel
       key={current.message.id}

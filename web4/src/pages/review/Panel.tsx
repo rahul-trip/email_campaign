@@ -307,16 +307,22 @@ export function DraftPanel({
   const preflight = (
     <ul className="flex flex-wrap items-center gap-2" aria-label="Checks before approving">
       <li>{address?.status === "valid" || address?.status === "catch_all_resolved" || address?.verification_skipped ? <StatusBadge kind="verified" label={address.verification_skipped ? "Email not verified" : "Email verified"} /> : <EmailBadge item={item} />}</li>
-      <li>
-        <StatusBadge kind="unknown" label="Suppression: checked on approve" />
-      </li>
+      {!compact && (
+        <li>
+          <StatusBadge kind="unknown" label="Suppression: checked on approve" />
+        </li>
+      )}
       <li>{hasFooter ? <StatusBadge kind="verified" label="Opt-out line present" /> : <StatusBadge kind="check" label="Opt-out line missing" />}</li>
-      <li>
-        <StatusBadge kind="unknown" label="Domain history: not known" />
-      </li>
-      <li className="inline-flex min-h-6 items-center gap-1 rounded-full border border-line-strong bg-surface-2 px-2.5 text-label font-semibold text-ink-2">
-        <Coins className="size-3.5" aria-hidden /> Cost so far: not known
-      </li>
+      {!compact && (
+        <>
+          <li>
+            <StatusBadge kind="unknown" label="Domain history: not known" />
+          </li>
+          <li className="inline-flex min-h-6 items-center gap-1 rounded-full border border-line-strong bg-surface-2 px-2.5 text-label font-semibold text-ink-2">
+            <Coins className="size-3.5" aria-hidden /> Cost so far: not known
+          </li>
+        </>
+      )}
     </ul>
   );
 
@@ -610,7 +616,7 @@ export function DraftPanel({
             {issues.map((i) => (
               <FlagReason key={i.rule + i.message} text={plainError(i.message)} rule={i.rule} />
             ))}
-            {item.proof_page_reason === "no_https" && <li>No page link: the note stays private. Rewriting cannot add one; this app needs an https address first.</li>}
+            {item.proof_page_reason === "no_https" && <li>No page link: the note stays private. Add your proof-of-work page link to cite it.</li>}
           </ul>
         </div>
       )}
@@ -717,7 +723,7 @@ export function DraftPanel({
                 Must-haves {score.must}/80 · Signals {score.signals}/20
               </span>
             )}
-            {company.fit_score != null && <span className="tnum rounded-full bg-primary px-3 py-0.5 text-label font-semibold text-primary-ink">Score {company.fit_score}</span>}
+            {company.fit_score != null && <span className="tnum rounded-full bg-primary px-3 py-0.5 text-label font-semibold text-primary-ink">Fit {company.fit_score}</span>}
           </span>
         )}
       </div>
@@ -817,11 +823,11 @@ export function DraftPanel({
   );
 
   /** The one primary action: approve, worded for where the draft goes. */
-  const primary = (className: string, lead: string) =>
+  const primary = (className: string, lead: string, showSender = true) =>
     sender ? (
       <Button variant="primary" className={className} busy={approve.isPending} disabled={!canApprove} title={whyText} {...ro} onClick={approveNow}>
         <span className="min-w-0 text-center">
-          {lead} <span className="[overflow-wrap:anywhere]">{sender}</span>
+          {lead} {showSender && <span className="[overflow-wrap:anywhere]">{sender}</span>}
         </span>
       </Button>
     ) : mailboxes.pending ? (
@@ -861,15 +867,15 @@ export function DraftPanel({
       {compact && (
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="tertiary" onClick={onSkip}>
+            <Button variant="secondary" onClick={onSkip}>
               Skip
             </Button>
             <Button variant="secondary" disabled={readOnly} {...ro} onClick={() => setNotFit(true)}>
               Not a fit
             </Button>
           </div>
-          {address?.email && <p className="truncate text-small text-muted">To {address.email}</p>}
-          {primary("w-full", "Approve & save to")}
+          {primary("w-full", "Approve & save draft", false)}
+          {sender && <p className="truncate text-center text-small text-muted">Saves to {sender}</p>}
         </div>
       )}
       {whyText && (
