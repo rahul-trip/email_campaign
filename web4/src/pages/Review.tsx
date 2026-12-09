@@ -39,7 +39,7 @@ export function ReviewPage() {
   const sort: Sort = sortParam === "oldest" || sortParam === "newest" ? sortParam : "fit";
   const queue = useQuery({
     queryKey: ["review"],
-    queryFn: () => ok(client.GET("/api/review")),
+    queryFn: () => ok(client.GET("/api/review", { params: { query: { slim: true } } })),
     refetchInterval: 15_000,
   });
   const boxes = useQuery({
