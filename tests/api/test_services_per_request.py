@@ -65,7 +65,7 @@ def test_a_request_uses_the_live_vendors_and_their_change(
     services = ServicesFactory(
         container_for(Settings(_env_file=None), engine),
         search=FakeSearch(),  # what it started with: never used when ``live`` is given
-        live=lambda: (live["search"], None, None),
+        live=lambda: (live["search"], None, None, None),
     )
     services.for_tenant(ws).intake.run([{"Company": "Acme Energy"}])
     live["search"] = second

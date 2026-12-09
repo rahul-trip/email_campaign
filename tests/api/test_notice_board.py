@@ -106,3 +106,49 @@ def test_a_draft_model_is_chosen_checked_audited_and_applied(
     assert unset["draft_model"] == ""
     live, _ = service(services).effective_settings()
     assert live.llm_draft_model == ""
+
+
+def test_the_faster_slots_are_chosen_checked_audited_and_carry_their_entry_settings(
+    staff: Api,  # noqa: F811
+    app_and_services: tuple[FastAPI, Services],
+) -> None:
+    from outbound.pipeline import slot_or_none
+
+    _, services = app_and_services
+    staff.put("/api/admin/models/big", json=DEEPSEEK)
+    small = {
+        **DEEPSEEK, "label": "Small", "model": "deepseek-ai/small", "api_key": None,
+        "temperature": 0.1, "max_tokens": 900, "reasoning_effort": "low",
+    }  # fmt: skip
+    staff.put("/api/admin/models/small", json=small)
+    url = "/api/admin/models/default"
+    slots = {"screening_model": "small", "planning_model": "small", "brief_model": "small"}
+    assert staff.put(url, json=slots).status_code == 422  # no default
+    assert staff.put(url, json={"default_model": "big", "brief_model": "nope"}).status_code == 422
+    out = staff.put(url, json={"default_model": "big", "draft_model": "small", **slots}).json()
+    assert [out[k] for k in slots] == ["small"] * 3
+    live, _ = service(services).effective_settings()
+    assert live.llm_screening_model == "deepseek-ai/small"
+    for name in ("screening", "planning", "brief", "draft"):
+        llm = slot_or_none(live, name)
+        assert llm is not None and llm.model == "deepseek-ai/small"
+        assert llm.slot == name and llm.max_tokens == 900  # type: ignore[attr-defined]
+        assert llm._reasoning_effort == "low" and llm._temperature == 0.1  # type: ignore[attr-defined]
+    assert "screening" in str(audited(services, "models_chosen")[0])
+    assert staff.delete("/api/admin/models/small").status_code == 422  # in use
+    out = staff.put(url, json={"default_model": "big"}).json()
+    assert out["screening_model"] == "" and out["brief_model"] == ""
+    live, _ = service(services).effective_settings()
+    assert slot_or_none(live, "screening") is None and live.llm_slots == {}
+
+
+def test_a_cut_off_report_names_the_slot() -> None:
+    seen: list[ReplyIssue] = []
+    set_issue_sink(seen.append)
+    cutter = Cutter()
+    cutter.slot = "screening"  # type: ignore[attr-defined]
+    try:
+        ask_object(cutter, "s", "u")
+    finally:
+        set_issue_sink(None)
+    assert seen[0].step.endswith("[screening model]")

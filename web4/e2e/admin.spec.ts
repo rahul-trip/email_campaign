@@ -70,3 +70,33 @@ test("the notice board on the admin home says when nothing needs attention", { t
   await expect(page.getByRole("heading", { name: "Notice board" })).toBeVisible();
   await expect(page.getByText("Nothing needs attention.")).toBeVisible();
 });
+
+test("AI models: a suggested model and a mismatch warning appear for the faster slots", { tag: ["@admin"] }, async ({ page }) => {
+  await signInStaff(page);
+  const entry = (code: string, o: Record<string, unknown>) => ({ code, label: code.toUpperCase(), provider: "openai_compatible", model: `m/${code}`, base_url: "https://x.example/v1", temperature: 0.5, max_tokens: 6000, reasoning_effort: "", input_credits: 30, output_credits: 110, key: "", ...o });
+  await page.route("**/api/admin/vendors", async (route) => {
+    const real = await (await route.fetch()).json();
+    await route.fulfill({
+      json: {
+        ...real,
+        default_model: "big",
+        writer_model: "",
+        extract_model: "",
+        draft_model: "",
+        screening_model: "slow",
+        planning_model: "",
+        brief_model: "",
+        models: [entry("big", {}), entry("quick", { input_credits: 1, output_credits: 2, reasoning_effort: "low", max_tokens: 3000 }), entry("slow", { input_credits: 2, output_credits: 3, reasoning_effort: "high", max_tokens: 800 })],
+      },
+    });
+  });
+  await page.goto("/admin/models", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "Faster models for simple steps" })).toBeVisible();
+  const planning = page.locator('[data-slot="planning"]');
+  await expect(planning.getByText("Suggested", { exact: true })).toBeVisible();
+  await expect(planning).toContainText("QUICK");
+  const screening = page.locator('[data-slot="screening"]');
+  await expect(screening).toContainText("slower and dearer");
+  await expect(screening).toContainText("800 tokens");
+  await expect(page.locator('[data-chips="slow"]')).toContainText("used for: Screening model");
+});

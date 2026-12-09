@@ -670,6 +670,7 @@ class VendorService:
         trial = replace(
             current, models={**current.models, model.code: model},
             default_model=model.code, writer_model="", extract_model="", draft_model="",
+            screening_model="", planning_model="", brief_model="",
         )  # fmt: skip
         update: dict[str, Any] = {**current.llm, **_model_update(trial, keys, {})}
         if "llm" in keys and "llm_api_key" not in update:
@@ -694,6 +695,9 @@ class VendorService:
                 current.writer_model,
                 current.extract_model,
                 current.draft_model,
+                current.screening_model,
+                current.planning_model,
+                current.brief_model,
             ):
                 raise InvalidInput(
                     "choose another default (writer, extraction) model before removing it"
@@ -714,6 +718,9 @@ class VendorService:
         extractor: str = "",
         drafter: str = "",
         *,
+        screening: str = "",
+        planning: str = "",
+        brief: str = "",
         by: str | None,
     ) -> None:
         """The model every call uses, the one that writes emails and the one that reads sites,
@@ -721,15 +728,19 @@ class VendorService:
         settings."""
         with self._platform() as p:
             current, version = p.settings.get()
-            for code in (default, writer, extractor, drafter):
+            slots = (
+                ("writer", writer), ("extraction", extractor), ("draft", drafter),
+                ("screening", screening), ("planning", planning), ("brief", brief),
+            )  # fmt: skip
+            for code in (default, *(c for _, c in slots)):
                 if code and code not in current.models:
                     raise InvalidInput(f"there is no model {code!r}")
-            if (writer or extractor or drafter) and not default:
-                raise InvalidInput("choose a default model before a writer or extraction model")
+            if any(c for _, c in slots) and not default:
+                raise InvalidInput("choose a default model before any other model")
             chosen = current.models.get(default)
             if chosen is not None:
                 self._check_key(chosen, current, p.vendor_keys.summaries())
-            for role, code in (("writer", writer), ("extraction", extractor), ("draft", drafter)):
+            for role, code in slots:
                 if code and default:
                     one, two = current.models[default], current.models[code]
                     if (one.provider, one.base_url) != (two.provider, two.base_url):
@@ -744,6 +755,9 @@ class VendorService:
                     writer_model=writer,
                     extract_model=extractor,
                     draft_model=drafter,
+                    screening_model=screening,
+                    planning_model=planning,
+                    brief_model=brief,
                 ),
                 expected_version=version,
             )
@@ -752,6 +766,7 @@ class VendorService:
                 data={
                     "default": default, "writer": writer,
                     "extraction": extractor, "draft": drafter,
+                    "screening": screening, "planning": planning, "brief": brief,
                 },
             )  # fmt: skip
             p.commit()
@@ -767,7 +782,14 @@ class VendorService:
             keys = p.vendor_keys.current()
             self._check_key(current.models[code], current, p.vendor_keys.summaries())
         trial = replace(
-            current, default_model=code, writer_model="", extract_model="", draft_model=""
+            current,
+            default_model=code,
+            writer_model="",
+            extract_model="",
+            draft_model="",
+            screening_model="",
+            planning_model="",
+            brief_model="",
         )
         update: dict[str, Any] = {**current.llm, **_model_update(trial, keys, {})}
         if "llm" in keys and "llm_api_key" not in update:
@@ -871,6 +893,15 @@ def _model_update(
     writer = settings.models.get(settings.writer_model)
     extractor = settings.models.get(settings.extract_model)
     drafter = settings.models.get(settings.draft_model)
+    slots = {
+        name: found
+        for name, code in (
+            ("screening", settings.screening_model),
+            ("planning", settings.planning_model),
+            ("brief", settings.brief_model),
+        )
+        if (found := settings.models.get(code)) is not None
+    }
     update: dict[str, Any] = {
         "llm_provider": chosen.provider,
         "llm_model": chosen.model,
@@ -881,6 +912,21 @@ def _model_update(
         "llm_copy_model": writer.model if writer else "",
         "llm_extract_model": extractor.model if extractor else "",
         "llm_draft_model": drafter.model if drafter else "",
+        "llm_screening_model": slots["screening"].model if "screening" in slots else "",
+        "llm_planning_model": slots["planning"].model if "planning" in slots else "",
+        "llm_brief_model": slots["brief"].model if "brief" in slots else "",
+        # What each of these slots' own entries say; the writer and extraction slots keep the
+        # default's settings, as they always have.
+        "llm_slots": {
+            name: {
+                "model": m.model,
+                "temperature": m.temperature,
+                "max_tokens": m.max_tokens,
+                "reasoning_effort": m.reasoning_effort,
+            }
+            for name, m in (("draft", drafter), *slots.items())
+            if m is not None
+        },
     }
     own = keys.get(chosen.key_name)
     if own and "llm" not in settings.paused_vendors:

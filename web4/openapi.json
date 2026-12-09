@@ -1917,6 +1917,12 @@
       "ChooseModelsIn": {
         "additionalProperties": false,
         "properties": {
+          "brief_model": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Brief Model",
+            "type": "string"
+          },
           "default_model": {
             "default": "",
             "maxLength": 60,
@@ -1933,6 +1939,18 @@
             "default": "",
             "maxLength": 60,
             "title": "Extract Model",
+            "type": "string"
+          },
+          "planning_model": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Planning Model",
+            "type": "string"
+          },
+          "screening_model": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Screening Model",
             "type": "string"
           },
           "writer_model": {
@@ -6031,6 +6049,10 @@
             "title": "Already There",
             "type": "integer"
           },
+          "brief_model": {
+            "title": "Brief Model",
+            "type": "string"
+          },
           "default_model": {
             "title": "Default Model",
             "type": "string"
@@ -6082,12 +6104,20 @@
             "title": "Models",
             "type": "array"
           },
+          "planning_model": {
+            "title": "Planning Model",
+            "type": "string"
+          },
           "providers": {
             "items": {
               "$ref": "#/components/schemas/LlmProviderOut"
             },
             "title": "Providers",
             "type": "array"
+          },
+          "screening_model": {
+            "title": "Screening Model",
+            "type": "string"
           },
           "vendors": {
             "items": {
@@ -6110,6 +6140,9 @@
           "writer_model",
           "extract_model",
           "draft_model",
+          "screening_model",
+          "planning_model",
+          "brief_model",
           "providers",
           "added",
           "already_there"
@@ -13963,6 +13996,10 @@
       },
       "VendorsOut": {
         "properties": {
+          "brief_model": {
+            "title": "Brief Model",
+            "type": "string"
+          },
           "default_model": {
             "title": "Default Model",
             "type": "string"
@@ -14014,12 +14051,20 @@
             "title": "Models",
             "type": "array"
           },
+          "planning_model": {
+            "title": "Planning Model",
+            "type": "string"
+          },
           "providers": {
             "items": {
               "$ref": "#/components/schemas/LlmProviderOut"
             },
             "title": "Providers",
             "type": "array"
+          },
+          "screening_model": {
+            "title": "Screening Model",
+            "type": "string"
           },
           "vendors": {
             "items": {
@@ -14042,6 +14087,9 @@
           "writer_model",
           "extract_model",
           "draft_model",
+          "screening_model",
+          "planning_model",
+          "brief_model",
           "providers"
         ],
         "title": "VendorsOut",

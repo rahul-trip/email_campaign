@@ -4936,6 +4936,11 @@ export interface components {
         /** ChooseModelsIn */
         ChooseModelsIn: {
             /**
+             * Brief Model
+             * @default
+             */
+            brief_model?: string;
+            /**
              * Default Model
              * @default
              */
@@ -4950,6 +4955,16 @@ export interface components {
              * @default
              */
             extract_model?: string;
+            /**
+             * Planning Model
+             * @default
+             */
+            planning_model?: string;
+            /**
+             * Screening Model
+             * @default
+             */
+            screening_model?: string;
             /**
              * Writer Model
              * @default
@@ -6297,6 +6312,8 @@ export interface components {
             added: number;
             /** Already There */
             already_there: number;
+            /** Brief Model */
+            brief_model: string;
             /** Default Model */
             default_model: string;
             /** Draft Model */
@@ -6316,8 +6333,12 @@ export interface components {
             llm_charges: components["schemas"]["LlmChargeOut"][];
             /** Models */
             models: components["schemas"]["LlmModelOut"][];
+            /** Planning Model */
+            planning_model: string;
             /** Providers */
             providers: components["schemas"]["LlmProviderOut"][];
+            /** Screening Model */
+            screening_model: string;
             /** Vendors */
             vendors: components["schemas"]["VendorOut"][];
             /** Writer Model */
@@ -8939,6 +8960,8 @@ export interface components {
         };
         /** VendorsOut */
         VendorsOut: {
+            /** Brief Model */
+            brief_model: string;
             /** Default Model */
             default_model: string;
             /** Draft Model */
@@ -8958,8 +8981,12 @@ export interface components {
             llm_charges: components["schemas"]["LlmChargeOut"][];
             /** Models */
             models: components["schemas"]["LlmModelOut"][];
+            /** Planning Model */
+            planning_model: string;
             /** Providers */
             providers: components["schemas"]["LlmProviderOut"][];
+            /** Screening Model */
+            screening_model: string;
             /** Vendors */
             vendors: components["schemas"]["VendorOut"][];
             /** Writer Model */

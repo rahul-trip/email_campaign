@@ -80,7 +80,7 @@ def _report(llm: LlmClient, error: ProviderError) -> None:
                 if _CUT_OFF in str(error)
                 else IssueKind.REPLY_MISSHAPED,
                 model=str(getattr(llm, "model", "")),
-                step=_step(),
+                step=_step() + (f" [{slot} model]" if (slot := getattr(llm, "slot", "")) else ""),
                 max_tokens=limit if isinstance(limit, int) else None,
                 workspace_id=str(workspace) if workspace else None,
             )

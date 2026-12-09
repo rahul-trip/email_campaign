@@ -69,6 +69,11 @@ class PlatformSettings:
     writer_model: str = ""
     draft_model: str = ""  # drafts the setup profile; "": the default model
     extract_model: str = ""  # reads sites, news and people in research; "": the default model
+    # Smaller, faster models for simple, high-volume steps; "": the default model. Each applies
+    # its own entry's temperature, max tokens and reasoning effort (like ``draft_model``).
+    screening_model: str = ""  # judges candidate companies against the brief
+    planning_model: str = ""  # writes discovery's search queries
+    brief_model: str = ""  # drafts a campaign's brief
 
     def charge(self, model_name: str) -> tuple[float, float] | None:
         """What a call to this provider model name uses: a catalog model's charge first."""
@@ -152,6 +157,9 @@ def to_json(settings: PlatformSettings) -> dict[str, Any]:
         "writer_model": settings.writer_model,
         "extract_model": settings.extract_model,
         "draft_model": settings.draft_model,
+        "screening_model": settings.screening_model,
+        "planning_model": settings.planning_model,
+        "brief_model": settings.brief_model,
     }
 
 
@@ -186,6 +194,9 @@ def from_json(data: dict[str, Any]) -> PlatformSettings:
         writer_model=str(data.get("writer_model") or ""),
         extract_model=str(data.get("extract_model") or ""),
         draft_model=str(data.get("draft_model") or ""),
+        screening_model=str(data.get("screening_model") or ""),
+        planning_model=str(data.get("planning_model") or ""),
+        brief_model=str(data.get("brief_model") or ""),
     )
 
 
