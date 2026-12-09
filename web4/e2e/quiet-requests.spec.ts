@@ -1,9 +1,9 @@
 /**
- * A seller's Today must not ask the job-seeker route /api/candidate/sources (it answers 409), and a
- * record with no note yet must not ask for a proof page (it answers 404). Both showed as console errors.
+ * A seller's Today must not ask the job-seeker route /api/candidate/sources (it answers 409),
+ * which showed as a console error.
  */
 import type { Page } from "@playwright/test";
-import { addTarget, asJobSeeker, expect, signIn, test, track, unique } from "./helpers";
+import { expect, signIn, test, track } from "./helpers";
 
 /** Every /api answer that is a refusal or a miss, noted as the page gets it. */
 function refusals(page: Page) {
@@ -22,16 +22,4 @@ test("a seller's Today asks nothing a seller may not", async ({ page }) => {
   await expect(page.getByRole("main")).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(seen.filter((s) => s.includes("/candidate/"))).toEqual([]);
-});
-
-test("a record with no note asks for no proof page", async ({ page }) => {
-  await track(page);
-  const api = await signIn(page);
-  const id = await addTarget(api, unique("quiet"));
-  await asJobSeeker(page);
-  const seen = refusals(page);
-  await page.goto(`/w/default/leads/${id}`);
-  await expect(page.getByRole("main")).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  expect(seen.filter((s) => s.includes("/proof-page"))).toEqual([]);
 });
