@@ -14,7 +14,7 @@ import { Bell } from "./Bell";
 import { CampaignGate } from "./gate/CampaignGate";
 import { useGate } from "./gate/useGate";
 import { initials, ModeTag, type MenuName } from "./menus";
-import { badgeText, here, useNav, type NavItem } from "./nav";
+import { badgeText, here, useNav, type NavItem, type NavName } from "./nav";
 import { MOD, Palette, Shortcuts, typing } from "./Palette";
 import { isViewing, useCurrent } from "./session";
 import { useSetup } from "../lib/setup";
@@ -132,12 +132,13 @@ function TopSearch({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-function NavLink({ item, current }: { item: NavItem; current: boolean }) {
+function NavLink({ item, current }: { item: NavItem & NavName; current: boolean }) {
   return (
     <Link
       to={item.to}
       aria-current={current ? "page" : undefined}
       data-tour={item.tour}
+      title={item.hint}
       className={cx(
         "relative flex min-h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-body whitespace-nowrap transition-colors duration-150",
         current ? "bg-surface-2 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-surface-2 hover:text-ink",
@@ -145,7 +146,7 @@ function NavLink({ item, current }: { item: NavItem; current: boolean }) {
     >
       {current && <span aria-hidden className="absolute inset-y-1.5 -left-4 w-[3px] rounded-r-full bg-accent-mode" />}
       <item.icon className="size-4.5 shrink-0" aria-hidden />
-      <span className="flex-1">{item.label}</span>
+      <span className="flex-1">{item.name ? <><span aria-hidden>{item.label}</span><span className="sr-only">{item.name}</span></> : item.label}</span>
       {item.badge ? (
         <span
           className={cx(
@@ -276,7 +277,7 @@ function Frame({ children }: { children: ReactNode }) {
  * On a phone the menu is a bar at the bottom: the four places people use every day, and More for the
  * rest. The badge counts are the same as the side menu's.
  */
-function TabBar({ items, pathname, base }: { items: NavItem[]; pathname: string; base: string }) {
+function TabBar({ items, pathname, base }: { items: (NavItem & NavName)[]; pathname: string; base: string }) {
   const main = items.slice(0, 4);
   const more = items.slice(4);
   const inMore = more.some((i) => here(pathname, base, i.to));
@@ -286,7 +287,7 @@ function TabBar({ items, pathname, base }: { items: NavItem[]; pathname: string;
       {main.map((item) => {
         const current = here(pathname, base, item.to);
         return (
-          <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined} data-tour={item.tour} className={cx(tab, current ? "text-ink" : "text-muted")}>
+          <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined} data-tour={item.tour} title={item.hint} className={cx(tab, current ? "text-ink" : "text-muted")}>
             {current && <span aria-hidden className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-accent-mode" />}
             <span className="relative">
               <item.icon className="size-5" aria-hidden />
@@ -302,7 +303,7 @@ function TabBar({ items, pathname, base }: { items: NavItem[]; pathname: string;
                 </span>
               ) : null}
             </span>
-            {item.label}
+            {item.name ? <><span aria-hidden>{item.label}</span><span className="sr-only">{item.name}</span></> : item.label}
           </Link>
         );
       })}
