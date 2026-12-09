@@ -12,7 +12,7 @@ import { isLive, useRuns } from "../finding/runs-ui";
 import { PAGE } from "../linkedin/data";
 import { activeOf, readBrief, useCampaigns, useProfile, type Profile } from "../onboarding/api";
 import { salaryFrom } from "../onboarding/job/form";
-import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, rolesFromSearch, SOURCE_KINDS, type Target } from "./nextStep";
+import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, rolesFromSearch, SOURCE_KINDS, sourcesNote, type Target } from "./nextStep";
 
 const KIND_LABEL: Record<(typeof SOURCE_KINDS)[number], string> = { resume: "Résumé", linkedin: "LinkedIn", github: "GitHub", website: "Website" };
 const tap = "inline-flex min-h-8 items-center pointer-coarse:min-h-11";
@@ -129,16 +129,15 @@ function Snapshot({ job, profile }: { job: boolean; profile: ReturnType<typeof u
 
 function SnapshotBody({ job, fs, have, edit }: { job: boolean; fs: NonNullable<ReturnType<typeof useFacts>["fs"]>; have: ReturnType<typeof useFacts>["have"]; edit: Target }) {
   const c = completeness(fs);
-  const kinds = have ? SOURCE_KINDS.filter((k) => have[k]).length : 0;
   return (
     <>
       <dl className="space-y-2">
         {fs.map((f) => (
-          <div key={f.key} className={cx("flex items-start justify-between gap-3 rounded-control px-2 py-1 text-small", f.missing && "bg-attention-soft")}>
+          <div key={f.key} className={cx("flex items-start justify-between gap-3 rounded-control px-2 py-1 text-small", f.missing && !f.optional && "bg-attention-soft")}>
             <dt className="shrink-0 text-muted">{f.label}</dt>
             <dd className="min-w-0 text-right text-ink">
               {f.missing ? (
-                <span className="inline-flex items-center gap-2"><span className="text-label font-semibold text-attention">Needs check</span><Link {...go(edit)} className={cx(tap, "font-semibold text-primary hover:underline")} aria-label={`Add ${f.label.toLowerCase()}`}>Add</Link></span>
+                <span className="inline-flex items-center gap-2">{f.optional ? <span className="text-label text-muted">Optional</span> : <span className="text-label font-semibold text-attention">Needs check</span>}<Link {...go(edit)} className={cx(tap, "font-semibold text-primary hover:underline")} aria-label={`Add ${f.label.toLowerCase()}${f.optional ? " (optional)" : ""}`}>Add</Link></span>
               ) : (
                 <span className="break-words">{f.value}</span>
               )}
@@ -157,7 +156,7 @@ function SnapshotBody({ job, fs, have, edit }: { job: boolean; fs: NonNullable<R
               ),
             )}
           </ul>
-          <p className="mt-2 text-small text-muted">{have.resume ? `${kinds} of 4 kinds read (a résumé alone is enough)` : `${kinds} of 4 kinds read (a résumé alone, or at least 2 kinds, is needed)`}</p>
+          <p className="mt-2 text-small text-muted">{sourcesNote(have)}</p>
         </div>
       )}
       <div className="mt-4 border-t border-line pt-3">

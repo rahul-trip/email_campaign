@@ -7,6 +7,8 @@ Invented people. A seller's ranking and names are unchanged.
 
 from __future__ import annotations
 
+import pytest
+
 from outbound.domain.entities import Contact
 from outbound.domain.enums import ContactSource, ContactStatus
 from outbound.domain.names import collapse_repeated_name, read_profile_title, split_listed_name
@@ -175,3 +177,22 @@ def test_a_sellers_order_of_individual_contributors_and_recruiters_is_unchanged(
     ]
     # by seniority level, then the finder's rank: the manager first, as before this change
     assert [r.contact.id for r in rank_contacts(people, WANTED)] == ["Eli Em", "Ivy Ic", "Rae Rec"]
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "HR Manager",
+        "Total Rewards Manager",
+        "Recruiter",
+        "People Operations Lead",
+        "Head of People",
+    ],
+)
+def test_corporate_seeker_writes_to_people_function_staff(title: str) -> None:
+    from outbound.domain.enums import Track
+    from outbound.domain.ranking import is_decision_maker
+
+    assert is_decision_maker(title, (), seeker=True, track=Track.CORPORATE)
+    if title != "Head of People":  # the engineer track is unchanged
+        assert not is_decision_maker(title, (), seeker=True)

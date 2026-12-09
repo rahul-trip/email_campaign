@@ -9,7 +9,7 @@ export type Profile = Record<string, unknown>;
 /** Where a link goes. Paths are the app's own (`/onboarding`, `/review`, ...). */
 export type Target = { to: string; search?: Record<string, string> };
 
-export type Fact = { key: string; label: string; value: string; missing: boolean };
+export type Fact = { key: string; label: string; value: string; missing: boolean; /** Not needed for the search to work: shown as "Optional", never "Needs check". */ optional?: boolean };
 
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => text(x)).filter(Boolean) : []);
@@ -65,7 +65,7 @@ export function facts(mode: Mode, p: Profile, extra: { salary: string; segments:
       // The profile's own list, else the roles saved with the search ("Roles I want" in its text).
       make("roles", "Roles sought", (list(p.roles_sought).length ? list(p.roles_sought) : extra.roles ?? []).join(", ")),
       make("notice", "Notice period", text(p.notice_period)),
-      make("salary", "Salary floor", extra.salary.trim()),
+      { ...make("salary", "Salary floor", extra.salary.trim()), optional: true },
     ];
   }
   return [
@@ -81,14 +81,26 @@ export function facts(mode: Mode, p: Profile, extra: { salary: string; segments:
 /** "N of M" filled, counted from the facts shown. No percentage is invented. */
 export const completeness = (fs: readonly Fact[]): { filled: number; total: number; complete: boolean } => {
   const filled = fs.filter((f) => !f.missing).length;
-  return { filled, total: fs.length, complete: fs.length > 0 && filled === fs.length };
+  const total = fs.filter((f) => !f.missing || !f.optional).length;
+  return { filled, total, complete: total > 0 && filled === total };
 };
 
 /** Which sources a job seeker has given, as kinds (other documents never show as a chip). */
 export const haveKinds = (kinds: readonly string[]): Record<SourceKind, boolean> =>
   Object.fromEntries(SOURCE_KINDS.map((k) => [k, kinds.includes(k)])) as Record<SourceKind, boolean>;
 
-export type Missing = { label: string; target: Target };
+const KIND_WORDS: Record<SourceKind, string> = { resume: "résumé", linkedin: "LinkedIn profile", github: "GitHub", website: "website" };
+
+/** The job seeker's sources in plain words: which are read, and what to add next. A résumé alone is enough; otherwise two kinds. */
+export function sourcesNote(have: Record<SourceKind, boolean>): string {
+  const read = SOURCE_KINDS.filter((k) => have[k]).map((k) => KIND_WORDS[k]);
+  if (have.resume) return `Read: ${read.join(", ")}. A résumé alone is enough; more makes the notes more specific.`;
+  if (read.length >= 2) return `Read: ${read.join(" and ")}. That is enough; a résumé would make the notes more specific.`;
+  if (read.length === 1) return `Read: your ${read[0]}. Add your résumé, or one more of LinkedIn, GitHub or your website.`;
+  return "Nothing read yet. Add your résumé, or two of LinkedIn, GitHub and your website.";
+}
+
+export type Missing ={ label: string; target: Target };
 
 /** The most valuable thing the profile lacks: a job seeker's résumé, LinkedIn, GitHub first; then the first empty fact. */
 export function mostValuableMissing(mode: Mode, fs: readonly Fact[], have: Record<SourceKind, boolean> | null): Missing | null {
@@ -97,7 +109,7 @@ export function mostValuableMissing(mode: Mode, fs: readonly Fact[], have: Recor
     const sources: [SourceKind, string][] = [["resume", "your résumé"], ["linkedin", "your LinkedIn profile"], ["github", "your GitHub"]];
     for (const [k, label] of sources) if (!have[k]) return { label, target: sender };
   }
-  const first = fs.find((f) => f.missing);
+  const first = fs.find((f) => f.missing && !f.optional);
   return first ? { label: first.label.toLowerCase(), target: sender } : null;
 }
 
