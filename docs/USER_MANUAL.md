@@ -69,7 +69,7 @@ uv run outbound worker     # does the work you start from the browser
   ```bash
   uv run outbound users create --email you@example.com --workspace default
   ```
-  It asks for a password: at least 15 characters, and a few ordinary words make a good one. Add `--platform-role superadmin` to make yourself the platform's staff as well.
+  It asks for a password: 8 to 128 characters with an uppercase letter, a lowercase letter, a number and a special character (a space inside counts). A longer password is safer than a short one. Add `--platform-role superadmin` to make yourself the platform's staff as well.
 - **Moving an install from before Phase 6b** (one shared password): `uv run python -m scripts.migrate_first_tenant --name "Your company" --email you@example.com` shows what it would do; add `--apply` to do it. It renames the `default` workspace and makes you its admin and the platform's superadmin.
 - The web app listens only on your own computer. Five wrong passwords in a minute from one computer, or ten in 15 minutes for one account, pause sign-in. A sign-in lasts until you have been away for 24 hours, and at most 14 days (8 hours and 3 days for platform staff).
 - **Forgot your password?** Ask for a reset link on the sign-in page. It works once, for 30 minutes, and signs you out everywhere else. At most three links are sent to one address in 15 minutes: after that, wait before asking again. If you were invited but have not accepted yet, asking sends your invitation again with a fresh link (the old one stops working), and the page says the same thing either way.

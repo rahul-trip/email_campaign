@@ -132,7 +132,9 @@ def migrate(
 
 
 def ask_password() -> str:
-    first = getpass.getpass("Password (15 characters or more): ")
+    first = getpass.getpass(
+        "Password (8 to 128 characters: upper and lower case, a number, a special character): "
+    )
     if first != getpass.getpass("Again: "):
         raise SystemExit("the two passwords differ")
     return first

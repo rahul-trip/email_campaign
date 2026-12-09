@@ -59,6 +59,8 @@ erDiagram
     }
 ```
 
+**Password rule** (`outbound/domain/passwords.py::password_problem`, owner decision 2026-12-09): the common rule people know. A new password has 8 to 128 characters with an uppercase letter, a lowercase letter, a number and a special character (any printable non-letter, non-digit; a space inside counts; Unicode letters count as upper or lower), is not on the common list or too simple, does not contain the email's local part, and on a change differs from the old one. One plain message names what is missing ("Add an uppercase letter and a number."). It applies through `IdentityService._check_password` to accept invitation, reset, change and `add_user` (so `outbound users create` and platform staff too: there is no other rule). Sign-in never checks it, so older accounts, which had a 15-character minimum, keep working. Eight is a floor, and NIST SP 800-63B-4 prefers length and breached-password checks to composition rules (R-89). The web app mirrors the limits in `web4/src/pages/public/shared.tsx` (`MIN_PASSWORD`, `MAX_PASSWORD`, `passwordChecks`), kept equal by `tests/domain/test_passwords.py`.
+
 A `UserRow` is global — one email, one password hash, an optional `platform_role` (`admin`/`superadmin`, for platform staff only). A `MembershipRow` is the join: `(workspace_id, user_id, role)` with `role` a `MembershipRole` (`admin`/`member`). The same person can hold `admin` in one workspace and `member` in another, or no membership at all in a third. There is no workspace-level superuser outside this table — an "admin" is just a membership row with `role=admin`.
 
 ### Signing in: cookie, hash, and a revocable row

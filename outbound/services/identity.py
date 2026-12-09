@@ -467,6 +467,10 @@ class IdentityService:
         with self._identity() as ids:
             if not verify_password(ids.users.password_hash(current.user.id), old):
                 raise IdentityError(400, "bad_credentials", "Your current password is not right.")
+            if new == old:
+                raise IdentityError(
+                    422, "weak_password", "Choose a password different from your current one."
+                )
             ids.users.set_password(current.user.id, hash_password(new))
             ids.sessions.revoke_for_user(current.user.id, keep=current.session_id)
             ids.api_tokens.revoke_for_user(current.user.id)  # chat apps must connect again

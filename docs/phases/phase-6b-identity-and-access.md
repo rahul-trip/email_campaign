@@ -89,8 +89,7 @@ Fixed in code in `outbound/domain/permissions.py`.
 
 - [x] **The `IdentityProvider` port** has a `local` adapter: Argon2id through today's code (`api/auth.py:29-33`). Supabase Auth or WorkOS can replace it after the alpha, by changing this one adapter.
 - [x] **Passwords** follow NIST SP 800-63B-4 for a password that is the only factor:
-  - at least 15 characters, and long passphrases allowed;
-  - no composition rules;
+  - at least 15 characters, and long passphrases allowed; no composition rules (replaced 2026-12-09 by the common rule: 8 to 128 characters with an uppercase letter, a lowercase letter, a number and a special character);
   - checked against a bundled list of common and breached passwords. No network call.
 - [x] **Throttling:** the existing per-IP throttle (`LoginThrottle`), plus back-off per account.
 - [x] **No account enumeration:** sign-in and "forgot password" give the same answer whether or not the email exists.

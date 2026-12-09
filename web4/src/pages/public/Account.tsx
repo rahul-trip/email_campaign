@@ -13,7 +13,7 @@ import { go, homeFor, inWorkspace, rememberWorkspace, useMe, type Me } from "../
 import { Button } from "../../ui/core";
 import { Field } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
-import { FrameLoading, MIN_PASSWORD, NEW_PASSWORD_HINT, PasswordField, PublicFrame, QuietLink, TextInput, isDeadLink, problemMessage } from "./shared";
+import { FrameLoading, PasswordField, PublicFrame, QuietLink, passwordMeetsRule, TextInput, isDeadLink, problemMessage } from "./shared";
 
 const landing = (me: Me): string => {
   const home = homeFor(me);
@@ -85,7 +85,7 @@ export function ResetPassword({ token }: { token: string }) {
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (password.length >= MIN_PASSWORD && password === again) reset.mutate();
+          if (passwordMeetsRule(password) && password === again) reset.mutate();
         }}
       >
         <PasswordField
@@ -93,7 +93,7 @@ export function ResetPassword({ token }: { token: string }) {
           value={password}
           onChange={setPassword}
           autoComplete="new-password"
-          hint={NEW_PASSWORD_HINT}
+          rules
           error={reset.isError && !dead ? problemMessage(reset.error) : null}
           inputRef={passwordRef}
           autoFocus
@@ -104,7 +104,7 @@ export function ResetPassword({ token }: { token: string }) {
             Reset links work once and expire after 30 minutes. This one was used or has run out. Ask for a new one; your password has not changed.
           </Notice>
         )}
-        <Button type="submit" variant="primary" busy={reset.isPending} disabled={password.length < MIN_PASSWORD || password !== again} className="w-full">
+        <Button type="submit" variant="primary" busy={reset.isPending} disabled={!passwordMeetsRule(password) || password !== again} className="w-full">
           Save and sign in
         </Button>
       </form>
@@ -283,7 +283,6 @@ function NewAccount({ token, email, title, subtitle, workspace }: { token: strin
     onSuccess: (me) => go(joined(me, workspace)),
     onError: () => (name.trim() ? passwordRef.current : nameRef.current)?.focus(),
   });
-  const short = password !== "" && password.length < MIN_PASSWORD;
   return (
     <PublicFrame title={title} subtitle={subtitle}>
       <form
@@ -292,7 +291,7 @@ function NewAccount({ token, email, title, subtitle, workspace }: { token: strin
         onSubmit={(event) => {
           event.preventDefault();
           if (!name.trim()) return nameRef.current?.focus();
-          if (password.length < MIN_PASSWORD) return passwordRef.current?.focus();
+          if (!passwordMeetsRule(password)) return passwordRef.current?.focus();
           if (terms) accept.mutate();
         }}
       >
@@ -306,8 +305,8 @@ function NewAccount({ token, email, title, subtitle, workspace }: { token: strin
           value={password}
           onChange={setPassword}
           autoComplete="new-password"
-          hint={NEW_PASSWORD_HINT}
-          error={short ? `That is ${password.length} characters. It needs at least ${MIN_PASSWORD}.` : accept.isError ? problemMessage(accept.error) : null}
+          rules
+          error={accept.isError ? problemMessage(accept.error) : null}
           inputRef={passwordRef}
         />
         <label className="flex min-h-8 cursor-pointer items-start gap-2.5 text-body text-ink pointer-coarse:min-h-11">
@@ -321,7 +320,7 @@ function NewAccount({ token, email, title, subtitle, workspace }: { token: strin
           <input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
           <span>Product news and tips by email</span>
         </label>
-        <Button type="submit" variant="primary" busy={accept.isPending} disabled={password.length < MIN_PASSWORD || !terms || !name.trim()} className="w-full">
+        <Button type="submit" variant="primary" busy={accept.isPending} disabled={!passwordMeetsRule(password) || !terms || !name.trim()} className="w-full">
           Create my account
         </Button>
       </form>

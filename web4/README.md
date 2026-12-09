@@ -17,7 +17,7 @@ uv run python -m scripts.e2e_server          # from the repo root: fake-vendor s
 API_TARGET=http://127.0.0.1:8765 npm run dev # web4 against it
 ```
 
-Sign in as `operator@e2e.example` / `e2e-password-1234567` (not staff). With two workspaces you land on the
+Sign in as `operator@e2e.example` / `E2e-password-1234567!` (not staff). With two workspaces you land on the
 chooser at `/`; open `/w/<slug>/` directly. For a Job Search workspace, create one with
 `POST /api/me/workspaces {"name": "...", "kind": "job_seeker"}`.
 
