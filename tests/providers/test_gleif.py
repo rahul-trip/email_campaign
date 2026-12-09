@@ -120,3 +120,10 @@ def test_a_failed_lookup_changes_nothing() -> None:
     assert _avoid_proposals(EMPLOYERS, RESUME, Registry(fails=True)) == _avoid_proposals(
         EMPLOYERS, RESUME
     )
+
+
+def test_the_latest_employer_is_proposed_when_the_model_named_none() -> None:
+    resume = "Jo Example\nTotal Rewards Manager - Fictional Foods Pvt Ltd  2021 - Present\n"
+    got = _avoid_proposals([], resume)
+    assert [(row["relation"], row["avoid"]) for row in got] == [("current", True)]
+    assert "Fictional Foods" in got[0]["name"]

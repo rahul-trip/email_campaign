@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiProblem, client, ok } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { useTrack } from "../../../lib/track";
-import { browserZone, overlapOptions } from "../../../lib/timezone";
+import { browserZone, canonicalZone, overlapOptions } from "../../../lib/timezone";
 import { Block, Button } from "../../../ui/core";
 import { TimezoneField } from "../../../ui/TimezoneField";
 import { ChipEditor, ChipToggle, Field, Input, Segmented, Select } from "../../../ui/form";
@@ -49,6 +49,7 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
   const saved = salaryFrom(active?.icp_description);
   const [w, set] = useDraft<Want>(`ob.want.${workspace.id}`, {
     ...emptyWant(tickedRoles.length ? tickedRoles : [seeker.title || options[0]], tickedTitles.length ? tickedTitles : track.writeTo),
+    ...(track.corporate ? { arrangement: "hybrid" as const } : {}), // Remote is never ticked for them
     places: track.picked("regions").length ? track.picked("regions") : track.corporate ? cityOf(seeker.location) : [],
     currency: saved?.currency ?? defaultCurrency(seeker.timezone || browserZone(), seeker.location),
     ...(saved ? { salary: saved.salary } : {}),
@@ -57,7 +58,18 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
   const noticeKnown = NOTICES.includes(seeker.notice);
   const [otherNotice, setOtherNotice] = useState(false);
   const sizes = track.corporate ? SIZES_CORPORATE : SIZES;
-  const must = track.corporate ? [track.words.mustExample.replace(/^e\.g\. /, ""), ...(w.places[0] ? [`Remote or ${w.places[0]}`] : [])] : [];
+  // Only offered, never added: a city or an arrangement the person ticks must not write a must-have.
+  const must = track.corporate ? [track.words.mustExample.replace(/^e\.g\. /, "")] : [];
+  // The home city, once the résumé's location has loaded (the draft above starts only once).
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!track.corporate || placed.current || w.places.length) return;
+    const home = cityOf(seeker.location);
+    if (!home.length) return;
+    placed.current = true;
+    set({ places: home });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seeker.location, track.corporate]);
   const breakers = track.corporate ? ["No agencies or consultancies", "No staffing firms"] : [];
   const offer = (all: string[], have: string[], add: (v: string) => void, label: string) => {
     const left = all.filter((x) => !have.includes(x)).slice(0, 4);
@@ -69,7 +81,7 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
   };
   const overlap = seeker.overlap;
   const setOverlap = (v: string) => setSeeker?.({ overlap: v });
-  const zone = seeker.timezone ?? "";
+  const zone = canonicalZone(seeker.timezone ?? "");
   // Nothing saved yet: start from the browser's own zone (the person can change it).
   useEffect(() => {
     if (!zone) {

@@ -32,7 +32,12 @@ from outbound.domain.company_size import LABELS, SizeClass
 from outbound.domain.enums import Track
 from outbound.domain.findings import MAX_OPTIONS, Origin, cut, norm, quote_in, title_key
 from outbound.domain.ranking import DECISION_LEVELS, seniority_of
-from outbound.domain.resume_glance import glance, held_roles
+from outbound.domain.resume_glance import (
+    clean_corporate_title,
+    glance,
+    held_roles,
+    is_resume_junk,
+)
 from outbound.domain.role_families import (
     HIRERS,
     HIRING_MANAGER,
@@ -208,6 +213,8 @@ def resume_titles(
     for raw in text.splitlines():
         line = " ".join(raw.split())
         title = _TITLE_TAIL.sub("", _LABEL.sub("", line)).strip(" -\u2013\u2014|,")
+        if track is Track.CORPORATE:
+            title = clean_corporate_title(title)
         if title and len(line) <= 160 and names_role(title, track):
             found.append((title, line))
     if current:
@@ -254,6 +261,8 @@ def looks_like_job_title(text: str, track: Track = Track.ENGINEERING) -> bool:
     "Architecture reviews and advisory"); the same small rule as the web app's ``jobTitle.ts``."""
     words = [w for w in re.split(r"[\s/,()]+", text.strip().lower()) if w]
     if track is Track.CORPORATE:  # "Learning and Development Manager" is a job, not a service
+        if is_resume_junk(text):
+            return False
         nouns = _ROLE_NOUNS | _CORPORATE_ROLE_NOUNS
         if not words or len(words) > 8:
             return False
@@ -423,15 +432,17 @@ def places_in(text: str, track: Track = Track.ENGINEERING) -> list[str]:
 MAX_PRESELECTED_ROLES = 5
 
 
-def mark_preselected_roles(roles: list[dict[str, Any]]) -> None:
+def mark_preselected_roles(roles: list[dict[str, Any]], track: Track = Track.ENGINEERING) -> None:
     """Tick the roles that best fit, in place (``preselect: True``). The rule, so nothing is
     invented: only roles the résumé itself holds (groups ``current`` and ``resume``, the current
     one first) are ticked, up to ``MAX_PRESELECTED_ROLES``; when the résumé holds fewer than
     three, the titles in the same line of work as the current role (rules in ``role_families``)
     fill up to three. Adjacent and pivot lines (``related``) are only offered, never ticked."""
     held = [r for r in roles if r.get("group") in ("current", "resume")][:MAX_PRESELECTED_ROLES]
-    if len(held) < 3:
-        held += [r for r in roles if r.get("group") == "same"][: 3 - len(held)]
+    # Corporate: the line of work's own titles (Total Rewards Manager, HRIS...) fill up to five.
+    fill = MAX_PRESELECTED_ROLES if track is Track.CORPORATE else 3
+    if len(held) < fill:
+        held += [r for r in roles if r.get("group") == "same"][: fill - len(held)]
     for r in held:
         r["preselect"] = True
 
@@ -761,7 +772,12 @@ def build_suggestions(
     # work still drives the titles in the same line of work. Each carries its ``group``.
     roles = [
         {**s, "group": "resume"}
-        for s in _found(facts.get("roles_sought"), one_of=False)
+        for s in (
+            {**f, "value": clean_corporate_title(str(f["value"]))}
+            if track is Track.CORPORATE
+            else f
+            for f in _found(facts.get("roles_sought"), one_of=False)
+        )
         if looks_like_job_title(str(s["value"]), track)
         and not is_grade_title(str(s["value"]), track)
     ]
@@ -798,7 +814,7 @@ def build_suggestions(
     ]
     senior = bool(held) and seniority_of(held[0][0], track) in DECISION_LEVELS
     roles = _dedupe(roles, title_key)
-    mark_preselected_roles(roles)
+    mark_preselected_roles(roles, track)
     suggestions["roles_sought"] = roles
     want_roles = [str(s["value"]) for s in roles] or list(current["roles_sought"] or [])
     suggestions["target_titles"] = [

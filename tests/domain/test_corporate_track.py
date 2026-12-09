@@ -222,3 +222,45 @@ def test_the_draft_uses_the_corporate_prompts_for_the_hr_resume() -> None:
     from outbound.prompts.tracks import profile_for
 
     assert profile_for(assign_track({}, HR_RESUME, 2026)[0]) is seeker_corporate
+
+
+@pytest.mark.parametrize(
+    "junk",
+    [
+        "Acme Retail Inc. Global retail leader",
+        "Basic Six Sigma White Belt E\ufb00ective Time Management",
+        "Operations Management Process Management Training & Development",
+        "Head of the very long department of many different things",
+    ],
+)
+def test_corporate_junk_is_not_a_job_title(junk: str) -> None:
+    from outbound.domain.suggestions import looks_like_job_title
+
+    assert not looks_like_job_title(junk, Track.CORPORATE)
+
+
+def test_a_title_loses_a_trailing_month_and_ligatures() -> None:
+    from outbound.domain.resume_glance import clean_corporate_title
+
+    assert (
+        clean_corporate_title("Global HR Operations Analyst Jul") == "Global HR Operations Analyst"
+    )
+    assert (
+        clean_corporate_title("E\ufb00ective Total Rewards Manager")
+        == "Effective Total Rewards Manager"
+    )
+
+
+def test_corporate_ticks_up_to_five_roles_of_the_line_of_work() -> None:
+    from outbound.domain.suggestions import mark_preselected_roles
+
+    roles = [{"value": "Total Rewards Manager", "group": "current"}] + [
+        {"value": f"Same {n}", "group": "same"} for n in range(6)
+    ]
+    mark_preselected_roles(roles, Track.CORPORATE)
+    assert sum(1 for r in roles if r.get("preselect")) == 5
+    plain = [dict(r) for r in roles]
+    for r in plain:
+        r.pop("preselect", None)
+    mark_preselected_roles(plain)
+    assert sum(1 for r in plain if r.get("preselect")) == 3
