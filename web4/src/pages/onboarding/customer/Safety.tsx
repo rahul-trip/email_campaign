@@ -142,10 +142,10 @@ export function Safety({ go, finish }: { go: (n: number) => void; finish: () => 
               <li className="flex items-center justify-between py-2.5"><span className="text-body text-ink">Opt-out line present</span><StatusBadge kind="pass" /></li>
             </ul>
           ) : (
-            <p className="text-small text-muted">You have not approved a draft yet. When you do, its checks appear here. You can approve one later from To approve.</p>
+            <p className="text-small text-muted">You have not approved a draft yet. When you do, its checks appear here. You can approve one later from Approve.</p>
           )}
           {boxes.isError && <Notice tone="error" title="We could not read your mailboxes">Try again in a moment.</Notice>}
-          <SaveError message={approve.error instanceof ApiProblem ? approve.error.message : approve.error ? "We could not approve that just now. Open it in To approve to see why." : null} />
+          <SaveError message={approve.error instanceof ApiProblem ? approve.error.message : approve.error ? "We could not approve that just now. Open it in Approve to see why." : null} />
           {item ? (
             <Button variant="primary" className="w-full" busy={approve.isPending} disabled={!sender} onClick={onApprove}>
               {sender ? (
@@ -166,7 +166,7 @@ export function Safety({ go, finish }: { go: (n: number) => void; finish: () => 
               )}</Button>
           )}
           {item && <Button variant="tertiary" className="w-full" onClick={finish}>Not now</Button>}
-          {!item && <Link to="/review" className="block text-center text-small font-semibold text-primary hover:underline">Open To approve</Link>}
+          {!item && <Link to="/review" className="block text-center text-small font-semibold text-primary hover:underline">Open Approve</Link>}
           {!sender && <p className="text-small text-muted">Without a mailbox, approved drafts wait in Outbound until you connect one in Settings.</p>}
         </Card>
       </aside>

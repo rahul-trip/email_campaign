@@ -118,7 +118,7 @@ Waiting work continues **by itself** as soon as credits are back: when the month
 The first time you open a workspace on a browser, once setup is done (and no campaign gate or read-only staff view is active), a short tour opens by itself on **Today** (never over another page, so opening a link to a company or Settings is never blocked): six steps, one for each place in the menu (**Today**, called **Your desk** in Job Search, **To approve**, **Needs you**, your **Accounts** or **Companies**, **Searches**, and your **ICP brief** or **Target profile**). Each step dims the page, rings the menu item and says what that place is for.
 
 - **Next** (or **→**, **↓**, **Enter**) goes on; **Back** (or **←**, **↑**) goes back; **Skip tour** or **Escape** closes it; the last step says **Done**.
-- On a phone it points at the bottom bar; **Searches** and the **ICP brief** / **Target profile** sit under **More**.
+- On a phone it points at the bottom bar; **Searches** and the **ICP** / **Ideal role** place sits under **More**.
 
 It opens once per browser for each kind of workspace (`localStorage` only). To see it again, press **⌘K** (**Ctrl+K**) and choose **Take the tour**, or choose **Take the tour** in your account menu.
 
@@ -140,9 +140,9 @@ It opens once per browser for each kind of workspace (`localStorage` only). To s
 
 ## 5. The screens
 
-The menu on the left groups the screens by what you do there: **Today** (**Your desk** in Job Search), **To approve**, **LinkedIn messages**, **Needs you**, **Accounts** (Customer Search) or **Companies** (Job Search), **Jobs** (Job Search only), **Searches**, **ICP brief** (Customer Search) or **Target profile** (Job Search), **What to do next**, **Reports**, and **Settings**. The numbers next to **To approve**, **LinkedIn messages** (messages not yet sent), **Needs you** and **Accounts**/**Companies** (added since you last opened that page; kept in this browser, and shown as 99+ past ninety-nine) are how many items wait for you there; the second counts only what a person can unblock, so a company the engine screened out is never in it.
+The menu on the left groups the screens by what you do there. In Customer Search: **Your desk**, **Approve**, **Network** (LinkedIn messages), **Your call**, **Account list**, **Prospect**, **Ideal Customer Profile** (ICP; **ICP** on a phone), **Game plan**, **Scoreboard** and **Settings**. In Job Search: **Your desk**, **Approve**, **Network**, **Your call**, **Target list**, **Open roles**, **Discover**, **Ideal role**, **Game plan**, **Scoreboard** and **Settings**. The numbers next to **Approve**, **Network** (messages not yet sent), **Your call** and **Account list**/**Target list** (added since you last opened that page; kept in this browser, and shown as 99+ past ninety-nine) are how many items wait for you there; the second counts only what a person can unblock, so a company the engine screened out is never in it.
 
-**Job Search names.** In a Job Search workspace the same places are called **Your desk** (Today), **Approve** (To approve), **Network** (LinkedIn messages: where you connect with relevant people on LinkedIn to grow your network), **Your call** (Needs you), **Target list** (Companies), **Open roles** (Jobs), **Discover** (Searches), **Ideal role** (Target profile), **Game plan** (What to do next), **Scoreboard** (Reports) and **Settings**. The addresses and what each page does are the same; this manual uses the Customer Search names, so read each as its Job Search name there.
+**Same places, same names.** Both kinds of workspace now use the same names for the places (the old Customer Search names To approve, Needs you, Accounts, Searches, ICP brief, What to do next and Reports became Approve, Your call, Account list, Prospect, Ideal Customer Profile, Game plan and Scoreboard). One score is called **Fit score** everywhere (on a customer card, **Customer fit (ICP)**). Customer Search never says "lead": it says account.
 
 Across the top:
 
@@ -466,7 +466,7 @@ sections of this manual still mention older screen names (`Emails ready`, `Faile
   and ICP brief.
 - **The menu:** Today, To approve (was Emails ready), Needs you (was Failed leads, plus holds),
   Accounts or Companies (was Leads), Jobs (in a job search), Searches (was Discovery runs),
-  ICP brief or Target profile (was Campaigns), LinkedIn messages, What to do next, Reports, and
+  Ideal Customer Profile or Ideal role (was Campaigns), LinkedIn messages, What to do next, Reports, and
   Settings. You can also jump to any page or record with **⌘K** (Ctrl+K).
 - **Top-bar Add button:** **Add accounts** (or **Add companies** in Job Search) opens the add page
   from anywhere (icon-only on medium screens; hidden for read-only viewers, while gated, and in
@@ -483,7 +483,7 @@ sections of this manual still mention older screen names (`Emails ready`, `Faile
   shows them and *Restore* brings one back. A draft already in your mailbox stays there.
 - **Guided tour:** it opens once per browser per mode after setup: six steps, one for each daily
   menu place (**Today**, **To approve**, **Needs you**, **Accounts**/**Companies**, **Searches**,
-  **ICP brief**/**Target profile**). *Next* (or →, ↓, Enter) goes on, *Back* (or ←, ↑) goes back,
+  **Ideal Customer Profile**/**Ideal role**). *Next* (or →, ↓, Enter) goes on, *Back* (or ←, ↑) goes back,
   *Skip tour* or Escape closes it, and the last step says *Done*. On a phone, Searches and the
   brief sit under **More**. To see it again press ⌘K and choose *Take the tour*, or choose it in
   your account menu.

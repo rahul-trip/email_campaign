@@ -40,7 +40,7 @@ export function ReviewPage() {
   const queue = useQuery({
     queryKey: ["review"],
     queryFn: () => ok(client.GET("/api/review", { params: { query: { slim: true } } })),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
   const boxes = useQuery({
     queryKey: ["mailboxes"],

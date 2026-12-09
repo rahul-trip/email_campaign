@@ -363,7 +363,7 @@ function CountryRules() {
     mutationFn: () => ok(client.POST("/api/companies/release-policy-holds")),
     onSuccess: (r) => {
       for (const key of ["companies", "status", "lead"]) void queryClient.invalidateQueries({ queryKey: [key] });
-      toast({ message: r.released === 1 ? `1 ${say("lead", "company")} went on.` : `${r.released} ${say("leads", "companies")} went on.` });
+      toast({ message: r.released === 1 ? `1 ${say("account", "company")} went on.` : `${r.released} ${say("accounts", "companies")} went on.` });
     },
   });
   if (settings.isError) return <ErrorState onRetry={() => void settings.refetch()} />;
@@ -374,7 +374,7 @@ function CountryRules() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
         <div className="min-w-0">
           <div className="text-body font-semibold text-ink">Country rules — on</div>
-          <p className="text-small text-muted">Each {say("lead", "company")} is checked against its country's rule at every step.</p>
+          <p className="text-small text-muted">Each {say("account", "company")} is checked against its country's rule at every step.</p>
         </div>
         <Link to="/compliance" search={{ view: "policies" }} className={buttonClass("secondary", "sm")}>
           Policies & privacy <ChevronRight className="size-4" aria-hidden />
@@ -386,12 +386,12 @@ function CountryRules() {
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
       <div className="min-w-0">
         <div className="text-body font-semibold text-ink">Country rules — off for this workspace</div>
-        <p className="text-small text-muted">No {say("lead", "company")} is held or blocked because of its country. Do not contact still applies, and footers follow Sending limits.</p>
+        <p className="text-small text-muted">No {say("account", "company")} is held or blocked because of its country. Do not contact still applies, and footers follow Sending limits.</p>
       </div>
       {can && (
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" busy={release.isPending} onClick={() => release.mutate()}>
-            Release {say("leads", "companies")} still held
+            Release {say("accounts", "companies")} still held
           </Button>
           <Button variant="secondary" size="sm" busy={flip.isPending} onClick={() => flip.mutate(true)}>
             Switch back on

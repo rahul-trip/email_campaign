@@ -391,7 +391,7 @@ function Detail({ item, onApprove, approving }: { item: ReviewItem; onApprove: (
       {criteria.length > 0 ? (
         <div>
           <div className="mb-1 flex items-center gap-2 text-label font-semibold text-muted uppercase">
-            {mode === "job" ? "What we checked" : "ICP criteria & evidence"}
+            {mode === "job" ? "What we checked" : "Ideal Customer Profile (ICP) criteria and evidence"}
             <span className="normal-case">
               {tallyWords(criteria)}
             </span>

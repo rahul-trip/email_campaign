@@ -268,7 +268,7 @@ export function TeamTab() {
               role === "admin"
                 ? "Everything, including people, billing and settings"
                 : say(
-                    "Day-to-day work: leads, searches, approving, campaigns",
+                    "Day-to-day work: accounts, searches, approving, campaigns",
                     "Day-to-day work: companies, searches, notes, job search",
                   )
             }
@@ -449,7 +449,7 @@ export function TeamTab() {
         {ask?.kind === "remove" && (
           <>
             They lose access at once. Their{" "}
-            {say("leads and approvals", "companies and notes")} and history
+            {say("accounts and approvals", "companies and notes")} and history
             stay. They can be invited again later.
           </>
         )}

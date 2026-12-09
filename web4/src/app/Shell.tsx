@@ -381,7 +381,7 @@ function TabBar({ items, pathname, base }: { items: (NavItem & NavName)[]; pathn
   const inMore = more.some((i) => here(pathname, base, i.to));
   const tab = "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-label font-semibold";
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-surface lg:hidden">
+    <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-surface lg:hidden">
       {main.map((item) => {
         const current = here(pathname, base, item.to);
         return (
@@ -418,7 +418,7 @@ function TabBar({ items, pathname, base }: { items: (NavItem & NavName)[]; pathn
           {more.map((item) => (
             <Link key={item.to} to={item.to} className="group/nav flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-body font-medium text-ink-2 hover:bg-surface-2">
               <item.icon className="size-4.5" aria-hidden />
-              {item.label}
+              {item.short ?? item.label}
               {item.warn && <WarnDot text={item.warn} side="top" />}
             </Link>
           ))}

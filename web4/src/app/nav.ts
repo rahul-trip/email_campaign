@@ -8,7 +8,7 @@ import { useCurrent } from "./session";
 import { useCounts } from "../lib/usage";
 import { useMode } from "../mode/ModeContext";
 
-export type NavItem = { to: string; label: string; icon: LucideIcon; badge?: number; /** What the badge counts, said after the number to a screen reader ("12 LinkedIn messages waiting"). */ waiting?: string; tone?: "plain" | "attention"; /** Its `data-tour` name (src/tour/steps.ts). */ tour?: string; /** A short warning shown as a pulsing dot with a tooltip (the mailbox is not working). */ warn?: string };
+export type NavItem = { to: string; label: string; /** A shorter label for the phone menu. */ short?: string; icon: LucideIcon; badge?: number; /** What the badge counts, said after the number to a screen reader ("12 LinkedIn messages waiting"). */ waiting?: string; tone?: "plain" | "attention"; /** Its `data-tour` name (src/tour/steps.ts). */ tour?: string; /** A short warning shown as a pulsing dot with a tooltip (the mailbox is not working). */ warn?: string };
 
 /** A longer accessible name and a tooltip for an item whose visible label is short. */
 export type NavName = { name?: string; hint?: string };
@@ -70,11 +70,11 @@ export function useNav(): (NavItem & NavName)[] {
   const items: (NavItem & NavName)[] = [
     { to: "/", label: words.home, icon: CalendarDays, tour: "nav-today" },
     { to: "/review", label: words.toApprove, icon: CircleCheckBig, badge: review, waiting: "waiting for approval", tone: "plain", tour: "nav-review" },
-    { to: "/linkedin", label: words.linkedin, name: mode === "job" ? "LinkedIn network" : undefined, hint: mode === "job" ? "Connect with relevant people on LinkedIn" : undefined, icon: MessageSquare, badge: linkedin.data ?? 0, waiting: mode === "job" ? "LinkedIn notes waiting" : "LinkedIn messages waiting", tone: "plain" },
+    { to: "/linkedin", label: words.linkedin, name: "LinkedIn network", hint: mode === "job" ? "Connect with relevant people on LinkedIn" : "Messages to send on LinkedIn", icon: MessageSquare, badge: linkedin.data ?? 0, waiting: mode === "job" ? "LinkedIn notes waiting" : "LinkedIn messages waiting", tone: "plain" },
     { to: "/attention", label: words.needsYou, icon: TriangleAlert, badge: needsYou, waiting: "need you", tone: "attention", tour: "nav-attention" },
     { to: "/leads", label: words.leads, icon: Building2, badge: fresh, waiting: "new since you last looked", tour: "nav-leads" },
     { to: "/runs", label: words.searches, icon: Search, tour: "nav-runs" },
-    { to: "/campaigns", label: words.criteria, icon: FileText, tour: "nav-campaigns" },
+    { to: "/campaigns", label: words.criteria, short: words.criteriaShort, icon: FileText, tour: "nav-campaigns" },
     // Owner, 2026-12-08: these are in the menu again (after the daily places, so the phone's bottom bar keeps its four).
     { to: "/triage", label: words.next, icon: ListChecks },
     { to: "/reports", label: words.reports, icon: BarChart3 },

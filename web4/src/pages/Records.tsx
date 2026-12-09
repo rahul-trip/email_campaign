@@ -68,10 +68,10 @@ export function RecordsPage() {
     queryKey: ["companies", "records", search],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { ...query, sort, direction, include: "summary", limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE } } })),
     placeholderData: keepPreviousData,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
   const inArchive = tab === "archived";
-  const counts = useQuery({ queryKey: ["companies", "counts", query], queryFn: () => filterCounts(query), placeholderData: keepPreviousData, refetchInterval: 15_000 });
+  const counts = useQuery({ queryKey: ["companies", "counts", query], queryFn: () => filterCounts(query), placeholderData: keepPreviousData, refetchInterval: 30_000 });
   // A tab keeps the other filters, so its number is counted with them.
   const liveQuery = { ...listQuery(search, "tab"), archived: undefined };
   const archivedQuery = { ...liveQuery, archived: true as const };

@@ -262,8 +262,8 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
 
 const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: [`${MOD}K`], what: "Open the command palette" },
-  { keys: ["J", "K"], what: "Next and previous draft (To approve, LinkedIn messages)" },
-  { keys: ["A"], what: "Approve the open draft (To approve)" },
+  { keys: ["J", "K"], what: "Next and previous draft (Approve, Network)" },
+  { keys: ["A"], what: "Approve the open draft (Approve)" },
   { keys: [`${MOD}Enter`], what: "Approve while you edit the draft" },
   { keys: [`${ALT}A`, `${ALT}S`, `${ALT}T`], what: "In the palette: add, start a search, switch theme" },
   { keys: ["?"], what: "Show this list" },

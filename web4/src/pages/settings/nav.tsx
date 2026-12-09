@@ -75,7 +75,7 @@ export function SettingsLayout({ active, title = "Settings", subtitle, children 
   const { mode } = useMode();
   const groups = visibleItems(admin, settings.data?.country_rules === "on");
   // A job seeker is the sender: the section is about them, as its own page says.
-  const labelOf = (item: Item) => (item.place === "sender" && mode === "job" ? "Your profile" : item.label);
+  const labelOf = (item: Item) => (item.place === "sender" ? (mode === "job" ? "Your profile" : "Your company") : item.label);
   return (
     <>
       <PageHeader title={title} subtitle={subtitle} />

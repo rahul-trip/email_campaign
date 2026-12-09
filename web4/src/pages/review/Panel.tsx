@@ -707,9 +707,9 @@ export function DraftPanel({
       {evidence}
     </Fold>
   ) : (
-    <Card className="p-5" aria-label={job ? "Why this company" : "ICP evidence"}>
+    <Card className="p-5" aria-label={job ? "Why this company" : "Ideal Customer Profile (ICP) evidence"}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-heading font-semibold text-ink">{job ? "Why this company" : "ICP evidence"}</h3>
+        <h3 className="text-heading font-semibold text-ink">{job ? "Why this company" : "Ideal Customer Profile (ICP) evidence"}</h3>
         {!job && (
           <span className="flex items-center gap-3 text-small text-muted">
             {score && (

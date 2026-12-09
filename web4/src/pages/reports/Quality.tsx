@@ -81,7 +81,7 @@ export function NotAddedPanel({
   days: number;
   kind?: Kind;
 }) {
-  const { words } = useMode();
+  const { words, mode } = useMode();
   const records = words.records.toLowerCase();
   const holds = Object.entries(quality.data?.holds ?? {})
     .sort((a, b) => b[1] - a[1])
@@ -104,7 +104,7 @@ export function NotAddedPanel({
         </div>
       )}
       <p className="mt-4 text-small text-muted">
-        Many that do not fit usually means your {words.criteria === "ICP brief" ? words.criteria : words.criteria.toLowerCase()} is too loose.{" "}
+        Many that do not fit usually means your {mode === "customer" ? words.criteria : words.criteria.toLowerCase()} is too loose.{" "}
         <Link to="/campaigns" className={LINK}>
           Edit it
         </Link>

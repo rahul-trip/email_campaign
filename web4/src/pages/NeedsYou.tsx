@@ -47,18 +47,18 @@ export function NeedsYouPage() {
   const decision = useQuery({
     queryKey: ["companies", "needs", "decision"],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { bucket: "decision", include: "summary", sort: "fit", limit: 200 } } })),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
   // An address being checked waits for the engine, not a person, so it is not in that bucket.
   const checking = useQuery({
     queryKey: ["companies", "needs", "checking"],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { status: "held", hold_reason: "catch_all_resolving", include: "summary", sort: "fit", limit: 200 } } })),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
   const parked = useQuery({
     queryKey: ["companies", "needs", "credits"],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { waiting_for_credits: true, include: "summary", sort: "fit", limit: 200 } } })),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
   const waiting = useQuery({ queryKey: ["waiting"], queryFn: () => ok(client.GET("/api/targets/waiting")) });
   const usage = useQuery({ queryKey: ["usage"], queryFn: () => ok(client.GET("/api/usage")) });
@@ -158,7 +158,7 @@ export function NeedsYouPage() {
         actions={
           withLinkedIn > 0 && (
             <Link to="/linkedin" className={buttonClass("primary")}>
-              <MessageSquare className="size-4" aria-hidden /> LinkedIn messages ({withLinkedIn})
+              <MessageSquare className="size-4" aria-hidden /> {words.linkedin} ({withLinkedIn})
             </Link>
           )
         }
@@ -174,7 +174,7 @@ export function NeedsYouPage() {
         ) : loading ? (
           <div className={list}>{[0, 1, 2, 3].map((i) => <Block key={i} className="h-28" />)}</div>
         ) : total === 0 ? (
-          <Empty title="Nothing needs you">
+          <Empty title="Nothing needs your call">
             <CheckCircle2 className="mr-1 inline size-4 text-good" aria-hidden />
             Holds, failed steps and websites to confirm show up here.
           </Empty>

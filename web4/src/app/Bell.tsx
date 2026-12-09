@@ -8,6 +8,7 @@ import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
 import { shortDay } from "../lib/format";
 import { describe, str, TONE, type Notice, type Target } from "../lib/notices";
+import { useMode } from "../mode/ModeContext";
 import { Button } from "../ui/core";
 import { panelClass, useDismiss, type MenuProps } from "./menus";
 import {
@@ -38,6 +39,7 @@ function stamp(iso: string): string {
  * Also in the admin console, outside any workspace: there a notice about a workspace opens it with a full load.
  */
 export function Bell({ open, onOpen }: MenuProps) {
+  const { words } = useMode();
   const current = useContext(CurrentContext);
   const meQuery = useMe();
   const me = current?.me ?? meQuery.data;
@@ -178,7 +180,7 @@ export function Bell({ open, onOpen }: MenuProps) {
               <div className="px-5 py-8 text-center">
                 <p className="text-body font-semibold text-ink">Nothing new</p>
                 <p className="mt-1 text-small text-muted">
-                  When drafts are ready or a search finishes, it shows here.
+                  When {words.messages.toLowerCase()} are ready or a search finishes, it shows here.
                 </p>
               </div>
             ) : (

@@ -1,5 +1,5 @@
 /**
- * Customer step 3, Proof & CTA: which proof the emails quote, what they ask for, the tone, who signs,
+ * Customer step 3, Proof and call to action: which proof the emails quote, what they ask for, the tone, who signs,
  * and the opt-out rules. A live preview shows the shape of an email from these choices.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,7 +46,7 @@ export function Proof({ go, rail }: { go: (n: number) => void; rail: (node: Reac
   if (profile.isPending)
     return (
       <>
-        <StepTitle title="Proof & CTA" />
+        <StepTitle title="Proof and call to action" />
         <Block className="h-72" />
       </>
     );
@@ -112,7 +112,7 @@ function Form({ profile, go, rail }: { profile: Profile; go: (n: number) => void
 
   return (
     <form ref={box} onSubmit={next} noValidate className="space-y-4">
-      <StepTitle title="Proof & CTA + opt-outs">Choose what evidence to cite, what to ask for, and who to leave alone before we preview accounts.</StepTitle>
+      <StepTitle title="Proof and call to action">Choose what evidence to cite, what to ask for, and who to leave alone before we preview accounts.</StepTitle>
       <Facet title="Pick 1-2 proof points" aside={`${d.picked.length} of 2 picked`} hint="We weave your picked proof into the email's second sentence.">
         <ProofPicker items={items} picked={d.picked} max={2} onToggle={toggle} onAdd={(t) => set({ own: [...d.own, t], picked: d.picked.length < 2 ? [...d.picked, t] : d.picked })} />
       </Facet>

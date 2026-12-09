@@ -77,7 +77,7 @@ function WeekTiles({ runs }: { runs: Schemas["RunOut"][] }) {
   const tiles: [string, string, string][] = [
     ["Runs this week", String(week.length), failedRuns ? `${failedRuns} failed` : "none failed"],
     ["Steps completed", String(moved), ""],
-    [mode === "job" ? "Companies added" : "New leads found", String(sum("newLeads")), sum("alreadyLeads") ? `${sum("alreadyLeads")} were already yours` : ""],
+    [mode === "job" ? "Companies added" : "New accounts found", String(sum("newLeads")), sum("alreadyLeads") ? `${sum("alreadyLeads")} were already yours` : ""],
     ["Held or stopped", String(stuck), stuck ? "open a search to see why" : "nothing stuck"],
     ["AI credits this week", credits(milli, false), milli && moved ? `${credits(Math.round(milli / moved), false)} per step` : "no paid calls"],
   ];

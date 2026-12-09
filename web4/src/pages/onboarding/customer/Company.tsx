@@ -234,7 +234,7 @@ function Form({ profile, go }: { profile: Profile; go: (n: number) => void }) {
       </div>
       <SaveError message={fail} />
       <StepFooter note={<TrueCheck checked={sure} onChange={setSure} about="Continue saves and confirms your company profile. Nothing is sent." />}>
-        <Button type="submit" variant="primary" busy={save.isPending} disabled={!sure}>Continue to ICP brief <ArrowRight className="size-4" aria-hidden /></Button>
+        <Button type="submit" variant="primary" busy={save.isPending} disabled={!sure}>Continue to Ideal Customer Profile <ArrowRight className="size-4" aria-hidden /></Button>
       </StepFooter>
     </form>
   );

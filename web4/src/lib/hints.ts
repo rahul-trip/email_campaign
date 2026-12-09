@@ -39,7 +39,7 @@ export const HINTS = {
   "nav.job./linkedin": "Connect with relevant people on LinkedIn.",
   "nav.customer./attention": "Accounts where the engine needs a decision from you.",
   "nav.customer./runs": "Where new accounts are found for you.",
-  "nav.customer./campaigns": "A description of the customers you want.",
+  "nav.customer./campaigns": "Describe your Ideal Customer Profile (ICP): who you want.",
   "nav.customer./triage": "Suggested next moves, in order.",
   "nav.customer./reports": "How your outreach is going, in numbers.",
   "nav.customer./linkedin": "Messages to send on LinkedIn.",

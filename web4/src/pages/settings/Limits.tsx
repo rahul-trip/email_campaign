@@ -105,14 +105,14 @@ export function LimitsTab() {
         {badLength && <p role="alert" className="mt-2 text-small text-error">The shortest must be at least 40 words, the longest at most 600, and the shortest cannot be longer than the longest.</p>}
       </Panel>
 
-      <Panel title="Budget" subtitle="A guardrail on AI credits for one lead at a time.">
-        <Field label={say("Most AI credits for one lead", "Most AI credits for one company")} hint="Once reached, no more paid calls for it. Blank means no limit; 0 means no paid calls at all." className="max-w-xs">
+      <Panel title="Budget" subtitle="A guardrail on AI credits for one account or company at a time.">
+        <Field label={say("Most AI credits for one account", "Most AI credits for one company")} hint="Once reached, no more paid calls for it. Blank means no limit; 0 means no paid calls at all." className="max-w-xs">
           {(p) => <Input {...p} type="number" step="1" min="0" placeholder="No limit" value={budget} disabled={off} aria-invalid={badBudget || undefined} onChange={(e) => setBudget(e.target.value)} />}
         </Field>
       </Panel>
 
       <Panel title="Automatic work" subtitle="What the engine does without being asked. It only ever saves drafts; nothing is sent.">
-        <SettingRow title={say("Search for new companies by itself", "Search for new companies by itself")} hint={say("The worker looks for companies that fit the active campaign and adds the best as leads.", "Outbound looks for companies that fit your job search and adds the best.")}>
+        <SettingRow title={say("Search for new companies by itself", "Search for new companies by itself")} hint={say("The worker looks for companies that fit the active campaign and adds the best as accounts.", "Outbound looks for companies that fit your job search and adds the best.")}>
           <Switch checked={autoFind} onChange={setAutoFind} label="Search for new companies by itself" disabled={off} />
         </SettingRow>
         {autoFind && (
@@ -126,8 +126,8 @@ export function LimitsTab() {
             <span className="text-small font-semibold text-ink-2">Always by you</span>
           </SettingRow>
         ) : (
-          <SettingRow title="Approve cold leads' emails automatically" hint="A lead with a fit score of 75 or lower is cold. With this on, its email skips approval and is saved as a draft on the next pass, even if the writing check flagged it. Hot leads, leads without a score and emails that rely on a skipped check still wait for you.">
-            <Switch checked={autoCold} onChange={setAutoCold} label="Approve cold leads' emails automatically" disabled={off} />
+          <SettingRow title="Approve cold accounts' emails automatically" hint="An account with a fit score of 75 or lower is cold. With this on, its email skips approval and is saved as a draft on the next pass, even if the writing check flagged it. Hot accounts, accounts without a score and emails that rely on a skipped check still wait for you.">
+            <Switch checked={autoCold} onChange={setAutoCold} label="Approve cold accounts' emails automatically" disabled={off} />
           </SettingRow>
         )}
       </Panel>

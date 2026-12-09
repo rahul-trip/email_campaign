@@ -25,8 +25,8 @@ export const wholeCredits = (n: number | null | undefined): string => (n == null
 export const percent = (share: number | null | undefined): string =>
   share === null || share === undefined ? "–" : `${Math.round(share * 100)}%`;
 
-/** A local date and time, for tables and tooltips. */
-export const when = (iso?: string | null): string => (iso ? new Date(iso).toLocaleString() : "");
+/** A local date and time, for tables and tooltips: no seconds ("Dec 9, 2026, 11:08 PM"). */
+export const when = (iso?: string | null): string => moment(iso);
 
 /** The same without seconds: "Dec 3, 2026, 03:25 PM". */
 export const moment = (iso?: string | null): string => (iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");

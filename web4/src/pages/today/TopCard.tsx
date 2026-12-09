@@ -49,7 +49,7 @@ export function TopCard({
           <h3 className="min-w-0 text-heading font-semibold break-words text-ink">
             {company.hot && <Flame className="mr-1 inline size-4 align-[-2px] text-attention-dot" aria-label={hotWord} />}
             {name}
-            {score != null && <span className="tnum"> · ICP fit {score}</span>}
+            {score != null && <span className="tnum"> · Fit score {score}</span>}
           </h3>
         </div>
       )}
