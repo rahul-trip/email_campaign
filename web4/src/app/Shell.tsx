@@ -332,19 +332,19 @@ function Frame({ children }: { children: ReactNode }) {
               }}
             />
             {!gated && <AddButton />}
-            <div className="hidden shrink-0 md:block">
+            <div className="hidden shrink-0 xl:block">
               <MailboxChip />
             </div>
-            <div className="md:hidden">
+            <div className="xl:hidden">
               <MailboxChip compact />
             </div>
-            <div className="hidden shrink-0 md:block">
+            <div className="hidden shrink-0 xl:block">
               <EngineChip />
             </div>
-            <div className="md:hidden">
+            <div className="xl:hidden">
               <EngineChip compact />
             </div>
-            <div className="hidden shrink-0 sm:block">
+            <div className="hidden shrink-0 lg:block">
               <Credits />
             </div>
             <div className="shrink-0"><Bell open={menu === "bell"} onOpen={bell} /></div>
