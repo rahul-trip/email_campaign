@@ -1,5 +1,4 @@
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { a } from "../mode/dictionary";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, FilterX, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -171,7 +170,7 @@ export function LinkedInPage() {
       <ScrollTabs
         label="State"
         value={state}
-        always={["drafted"]}
+        always={["drafted", "sent"]}
         onChange={(v) => set({ state: v === "drafted" ? undefined : v, ...reset, sort: undefined, dir: undefined })}
         tabs={states.map((s) => ({ value: s.value, label: TAB_LABEL[s.value], count: s.count }))}
       />
@@ -216,14 +215,14 @@ export function LinkedInPage() {
           onChange={(v) => set({ state: v === "drafted" ? undefined : v, draft: undefined, company: undefined, sort: undefined, dir: undefined })}
           options={states.map((s) => ({ value: s.value, label: s.count === undefined ? TAB_LABEL[s.value] : `${TAB_LABEL[s.value]} ${s.count}` }))}
         />
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters" data-tour="linkedin-filter">
+        {!(list.isSuccess && total === 0 && !filtered) && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters" data-tour="linkedin-filter">
           {pillButton(hotPill)}
           {shownCountries.map((c) => pillButton(countryPill(c.code, c.count)))}
           <Button variant="tertiary" size="sm" aria-expanded={more} aria-controls="linkedin-more" disabled={moreUsed} onClick={() => setMoreOpen(!moreOpen)}>
             <SlidersHorizontal className="size-4" aria-hidden /> More filters
           </Button>
           {filtered && <ResetFilters keep={["state", "sort", "dir"]} />}
-        </div>
+        </div>}
       </div>}
       {!phone && more && (
         <div id="linkedin-more" className="mb-4 flex flex-wrap items-center gap-2">
@@ -304,7 +303,7 @@ export function LinkedInPage() {
               </Link>
             }
           >
-            A message is written when research finds {a(words.contact.toLowerCase())} with a LinkedIn profile at {a(words.record.toLowerCase())}. It appears here by itself; you approve nothing first.{mode === "job" ? " It is where you connect with relevant people to grow your network." : ""} Start a search or add {words.records.toLowerCase()} to get some.
+            {mode === "job" ? "Notes appear when research finds a hiring manager on LinkedIn. You send them yourself." : "Messages appear when research finds a contact with a LinkedIn profile. You send them yourself."}
           </Empty>
         ) : (
           <Empty title={state === "sent" ? "Nothing marked as sent yet" : "Nothing skipped"}>{state === "sent" ? "When you paste a message into LinkedIn and mark it as sent, it is listed here." : "A message you skip is kept here, and you can use it again."}</Empty>

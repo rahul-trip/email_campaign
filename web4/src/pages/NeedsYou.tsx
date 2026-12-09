@@ -92,7 +92,10 @@ export function NeedsYouPage() {
       { value: "credits", label: named("Credits", counts.credits) },
       { value: "website", label: named("Websites", counts.website) },
     ] as const
-  ).filter((t) => t.value === "held" || t.value === "failed" || counts[t.value] > 0 || tab === t.value);
+  )
+    .filter((t) => t.value === "held" || t.value === "failed" || counts[t.value] > 0 || tab === t.value)
+    // Tabs with something in them come first; empty ones follow (a stable sort keeps the order otherwise).
+    .sort((a, b) => Number(counts[b.value] > 0) - Number(counts[a.value] > 0));
 
   const ask: Ask = setQuestion;
   const firstResume = held.find((c) => c.hold_reason === "needs_operator")?.id ?? null;
@@ -144,7 +147,7 @@ export function NeedsYouPage() {
   // the one page-wide step is to send those (screen 66). Customer Search keeps 88's plain header.
   const withLinkedIn = mode === "job" ? [...failed, ...held].filter((c) => c.has_linkedin && (c.failure_kind === "no_email" || c.failure_kind === "no_person" || c.hold_reason === "catch_all_unverified")).length : 0;
   const subtitle =
-    mode === "job" && !loading && !failedRead
+    !loading && !failedRead
       ? total === 0
         ? `${words.records} the engine stopped on show up here, each with why and what you can do.`
         : `${count(total, `${record} waits`, `${records} wait`)} for you. Each says why and what you can do; nothing here is dropped.`
@@ -163,6 +166,11 @@ export function NeedsYouPage() {
           )
         }
       />
+      {stopped && total > 0 && (
+        <p className="mb-4 rounded-card border border-line bg-surface-2 px-4 py-3 text-body text-ink">
+          The engine is stopped, so released and retried {records} wait until it starts.
+        </p>
+      )}
       {phone ? (
         <ScrollTabs label="Kind" value={tab} onChange={(t) => void navigate({ to: ".", search: ((p: SearchBag) => ({ ...p, tab: t })) as never, replace: true })} tabs={tabs} />
       ) : (
@@ -174,7 +182,7 @@ export function NeedsYouPage() {
         ) : loading ? (
           <div className={list}>{[0, 1, 2, 3].map((i) => <Block key={i} className="h-28" />)}</div>
         ) : total === 0 ? (
-          <Empty title="Nothing needs your call">
+          <Empty title="Nothing waits on your call">
             <CheckCircle2 className="mr-1 inline size-4 text-good" aria-hidden />
             Holds, failed steps and websites to confirm show up here.
           </Empty>
