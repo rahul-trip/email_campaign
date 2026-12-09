@@ -252,7 +252,7 @@ def assemble(
     budget = BudgetPolicy.live_from(settings.monthly_caps_micro_usd)
     meter = build_meter(container, workspace_id)
     llm_prices = {**DEFAULT_LLM_PRICES, **settings.llm_prices}
-    search = MeteredSearch(providers.search, meter)
+    search = MeteredSearch(providers.search, meter, shared=True)  # shares only public_data()
     llm = MeteredLlm(providers.llm, meter, prices=llm_prices)
     writer = MeteredLlm(providers.copy_llm, meter, prices=llm_prices) if providers.copy_llm else llm
     reader = (
@@ -260,8 +260,12 @@ def assemble(
         if providers.extract_llm
         else llm
     )
-    registry = MeteredRegistry(providers.registry, meter) if providers.registry else None
-    job_board = MeteredJobBoard(providers.job_board, meter) if providers.job_board else None
+    registry = (
+        MeteredRegistry(providers.registry, meter, shared=True) if providers.registry else None
+    )
+    job_board = (
+        MeteredJobBoard(providers.job_board, meter, shared=True) if providers.job_board else None
+    )
     # The shared directory goes first and is never cached: every lookup is a ledger row, so the
     # hit rate and what it saved can be read back.
     finders = [MeteredFinder(DirectoryFinder(uow, workspace_id), meter, ttl=None)] + [
@@ -333,7 +337,9 @@ def assemble(
         brief_llm=MeteredLlm(providers.brief_llm, meter, prices=llm_prices)
         if providers.brief_llm
         else None,
-        company_sources=[MeteredLeadSource(s, meter) for s in providers.company_sources]
+        company_sources=[
+            MeteredLeadSource(s, meter, shared=True) for s in providers.company_sources
+        ]
         + (
             _role_search(
                 uow,
@@ -659,7 +665,7 @@ def meter_job_board(
     container: Container, workspace_id: str, *, meter: Meter | None = None
 ) -> JobBoard:
     """Job boards behind this workspace's meter (a job seeker's open roles)."""
-    return MeteredJobBoard(job_board(), meter or build_meter(container, workspace_id))
+    return MeteredJobBoard(job_board(), meter or build_meter(container, workspace_id), shared=True)
 
 
 def group_registry() -> GroupRegistry:
