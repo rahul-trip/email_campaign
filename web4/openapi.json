@@ -46,6 +46,44 @@
         "title": "AcceptIn",
         "type": "object"
       },
+      "AccessStateOut": {
+        "description": "One admin of a customer, for staff: an account or an invitation, and what state it is in.",
+        "properties": {
+          "can_send": {
+            "title": "Can Send",
+            "type": "boolean"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "account",
+              "invitation"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "email",
+          "state",
+          "can_send"
+        ],
+        "title": "AccessStateOut",
+        "type": "object"
+      },
       "ActivityCategory": {
         "enum": [
           "auth",
@@ -15613,6 +15651,52 @@
         ]
       }
     },
+    "/api/admin/customers/{workspace_id}/access-states": {
+      "get": {
+        "operationId": "access_states_api_admin_customers__workspace_id__access_states_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccessStateOut"
+                  },
+                  "title": "Response Access States Api Admin Customers  Workspace Id  Access States Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Access States",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/customers/{workspace_id}/country-rules": {
       "put": {
         "description": "Switch a customer's country rules on or off; null follows the platform setting.",
@@ -15925,6 +16009,51 @@
         ]
       }
     },
+    "/api/admin/customers/{workspace_id}/invitations/{invitation_id}/resend": {
+      "post": {
+        "description": "Send a customer admin's unaccepted invitation again with a fresh link.",
+        "operationId": "staff_resend_invitation_api_admin_customers__workspace_id__invitations__invitation_id__resend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff Resend Invitation",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/customers/{workspace_id}/mailboxes/{mailbox_id}/reconnect": {
       "post": {
         "operationId": "force_reconnect_api_admin_customers__workspace_id__mailboxes__mailbox_id__reconnect_post",
@@ -16060,6 +16189,51 @@
           }
         },
         "summary": "Set Member Role",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/members/{user_id}/password-reset": {
+      "post": {
+        "description": "Email a member a password reset link. Never to platform staff.",
+        "operationId": "staff_send_reset_api_admin_customers__workspace_id__members__user_id__password_reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff Send Reset",
         "tags": [
           "admin"
         ]

@@ -242,6 +242,7 @@ class IdentityService:
         self._throttle = throttle or AccountThrottle()
         self._reset_limit = LinkRequestLimit()
         self._sign_in_limit = LinkRequestLimit()
+        self._staff_reset_limit = LinkRequestLimit()  # per address only: staff are signed in
         self.activity = ActivityRecorder(identity)
 
     # ------------------------------------------------------------------ sessions
@@ -492,17 +493,88 @@ class IdentityService:
                 return
             if user.status is not UserStatus.ACTIVE:
                 return
-            token, token_hash = new_token()
-            ids.tokens.revoke_open(AuthTokenPurpose.RESET, user.email)
-            ids.tokens.create(AuthTokenPurpose.RESET, user.email, token_hash, utcnow() + RESET_TTL)
-            ids.commit()
+            token = self._issue_reset(ids, user)
         self.activity.record(act.PASSWORD_RESET_REQUESTED, ActivityCategory.AUTH, user_id=user.id)
+        self._send_reset(user, token)
+
+    def _issue_reset(self, ids: IdentityUnitOfWork, user: User) -> str:
+        token, token_hash = new_token()
+        ids.tokens.revoke_open(AuthTokenPurpose.RESET, user.email)
+        ids.tokens.create(AuthTokenPurpose.RESET, user.email, token_hash, utcnow() + RESET_TTL)
+        ids.commit()
+        return token
+
+    def _send_reset(self, user: User, token: str) -> None:
         link = f"{self._base_url}/reset-password?token={token}"
         self._send(
             user.email,
             templates.password_reset(user.email, link, RESET_TTL, utcnow() + RESET_TTL),
             name=user.name,
         )
+
+    # ------------------------------------------------------------------ staff: help a customer in
+
+    def access_states(self, workspace_id: str) -> list[dict[str, str | bool | None]]:
+        """Each admin of a workspace in words, for staff: an account, or an invitation not
+        accepted yet. Never lists addresses of anyone else."""
+        out: list[dict[str, str | bool | None]] = []
+        with self._identity() as ids:
+            team = ids.memberships.members(workspace_id)
+            for membership, user in team:
+                if membership.role is not MembershipRole.ADMIN:
+                    continue
+                staff = user.platform_role is not None
+                state = (
+                    "Platform staff: signs in with a password"
+                    if staff
+                    else "Account active"
+                    if user.status is UserStatus.ACTIVE
+                    else "Account disabled"
+                )
+                out.append({
+                    "kind": "account", "id": user.id, "email": user.email,
+                    "state": state, "can_send": user.status is UserStatus.ACTIVE and not staff,
+                })  # fmt: skip
+            for invite in ids.tokens.pending_invites(workspace_id, utcnow()):
+                if invite.role is MembershipRole.ADMIN:
+                    out.append({
+                        "kind": "invitation", "id": invite.id, "email": invite.email,
+                        "state": "Invitation not accepted yet", "can_send": True,
+                    })  # fmt: skip
+        return out
+
+    def staff_resend_invitation(self, workspace_id: str, invitation_id: str, *, by: str) -> None:
+        self.resend(workspace_id, invitation_id, by=by)
+        with self._identity() as ids:
+            ids.audit.record(
+                "invitation_resent_by_staff", actor_user_id=by, workspace_id=workspace_id,
+                target_type="invitation", target_id=invitation_id,
+            )  # fmt: skip
+            ids.commit()
+
+    def staff_send_reset(self, workspace_id: str, user_id: str, *, by: str) -> None:
+        with self._identity() as ids:
+            membership = ids.memberships.get(workspace_id, user_id)
+            user = ids.users.get(user_id) if membership else None
+            if user is None:
+                raise NotFound(f"user {user_id}")
+            if user.platform_role is not None:
+                raise IdentityError(
+                    409, "staff_account", "Platform staff reset their password themselves."
+                )
+            if user.status is not UserStatus.ACTIVE:
+                raise IdentityError(409, "account_disabled", "This account is disabled.")
+            if not self._staff_reset_limit.allow(normalise_email(user.email), None):
+                raise IdentityError(
+                    429, "too_many", "A reset link was sent a moment ago. Wait a few minutes."
+                )
+            token = self._issue_reset(ids, user)
+            ids.audit.record(
+                "password_reset_sent_by_staff", actor_user_id=by, workspace_id=workspace_id,
+                target_type="user", target_id=user.id,
+            )  # fmt: skip
+            ids.commit()
+        self._send_reset(user, token)
 
     # ------------------------------------------------------------------ sign-in by emailed link
 

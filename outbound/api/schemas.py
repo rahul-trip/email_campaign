@@ -165,6 +165,16 @@ class MemberOut(Out):
     last_login_at: datetime | None
 
 
+class AccessStateOut(Out):
+    """One admin of a customer, for staff: an account or an invitation, and what state it is in."""
+
+    kind: Literal["account", "invitation"]
+    id: str
+    email: str
+    state: str
+    can_send: bool
+
+
 class PendingInviteOut(Out):
     id: str
     email: str

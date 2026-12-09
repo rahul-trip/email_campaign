@@ -159,6 +159,9 @@ Behind `require_platform`, never a workspace permission — see [identity and ac
 | `POST /api/admin/customers/{workspace_id}/grants`, `DELETE .../grants/{grant_id}` | `ADMIN_WRITE` | Issue or revoke a `Grant`: `GrantIn {amount (AI credits), expires_at?, note, resume_now}` |
 | `POST /api/admin/customers/{workspace_id}/resume` | `ADMIN_WRITE` | Release leads waiting on credit |
 | `PATCH /api/admin/customers/{workspace_id}/members/{user_id}`, `DELETE .../members/{user_id}` | `ADMIN_WRITE` | Platform-side team management |
+| `GET /api/admin/customers/{workspace_id}/access-states` | `ADMIN_READ` | Each admin as an account or an unaccepted invitation, in words |
+| `POST /api/admin/customers/{workspace_id}/invitations/{invitation_id}/resend` | `ADMIN_WRITE` | Send an unaccepted invitation again with a fresh link; audited, no address in the audit data |
+| `POST /api/admin/customers/{workspace_id}/members/{user_id}/password-reset` | `ADMIN_WRITE` | Email a member a reset link (3 per address per 15 minutes, never platform staff); audited |
 | `POST /api/admin/customers/{workspace_id}/mailboxes/{mailbox_id}/reconnect` | `ADMIN_WRITE` | Force a customer to reconnect a mailbox |
 | `DELETE /api/admin/users/{user_id}` | `ADMIN_WRITE` and superadmin | — | 204 | 403 not a superadmin; 409 `not_yourself`, `last_superadmin`, `last_admin`; 404 | `IdentityService.delete_account` |
 | `GET /api/admin/users`, `POST .../disable`, `/enable`, `/sign-out`, `PUT .../platform-role` | `ADMIN_READ`/`ADMIN_WRITE` | Platform staff account management |

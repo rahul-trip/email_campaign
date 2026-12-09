@@ -71,7 +71,12 @@ export function CustomerPage() {
             <div role="tabpanel" className="mt-4">
               {current === "overview" && <Overview d={d} onChange={refresh} />}
               {current === "access" && <Access d={d} onChange={refresh} />}
-              {current === "people" && <People d={d} onChange={refresh} />}
+              {current === "people" && (
+                <>
+                  <People d={d} onChange={refresh} />
+                  <SignInHelp workspaceId={d.row.id} />
+                </>
+              )}
               {current === "mailboxes" && <Mailboxes d={d} onChange={refresh} />}
               {current === "activity" && <Activity d={d} />}
             </div>
@@ -998,6 +1003,52 @@ function People({ d, onChange }: { d: Detail; onChange: () => void }) {
         They lose access to this workspace at once. Their {say(d.row.kind, "leads", "companies")} and work stay.
         <Problem error={remove.error} className="mt-2" />
       </ConfirmDialog>
+    </Section>
+  );
+}
+
+function SignInHelp({ workspaceId }: { workspaceId: string }) {
+  const path = { workspace_id: workspaceId };
+  const states = useQuery({
+    queryKey: ["admin", "customer", workspaceId, "access"],
+    queryFn: () => ok(client.GET("/api/admin/customers/{workspace_id}/access-states", { params: { path } })),
+  });
+  const [sent, setSent] = useState<string | null>(null);
+  const send = useMutation({
+    mutationFn: async (v: { kind: "account" | "invitation"; id: string }) => {
+      setSent(null);
+      const r =
+        v.kind === "invitation"
+          ? await client.POST("/api/admin/customers/{workspace_id}/invitations/{invitation_id}/resend", { params: { path: { ...path, invitation_id: v.id } } })
+          : await client.POST("/api/admin/customers/{workspace_id}/members/{user_id}/password-reset", { params: { path: { ...path, user_id: v.id } } });
+      if (!r.response.ok) {
+        const body = (await r.response.json().catch(() => null)) as { detail?: string } | null;
+        throw new Error(body?.detail ?? "That did not work. Try again in a minute.");
+      }
+      setSent(v.kind === "invitation" ? "Invitation sent again. The earlier link no longer works." : "Password reset link sent.");
+    },
+  });
+  const rows = states.data ?? [];
+  if (rows.length === 0) return null;
+  return (
+    <Section title="Sign-in help" subtitle="For the customer's admins. Each send is recorded in the audit log.">
+      <ul className="divide-y divide-line">
+        {rows.map((r) => (
+          <li key={`${r.kind}-${r.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>
+              <span className="font-medium">{r.email}</span>
+              <span className="block text-label text-muted">{r.state}</span>
+            </span>
+            {r.can_send && (
+              <Button variant="secondary" disabled={send.isPending} onClick={() => send.mutate({ kind: r.kind, id: r.id })}>
+                {r.kind === "invitation" ? "Resend invitation" : "Send password reset"}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {sent && <p role="status" className="mt-2 text-small text-muted">{sent}</p>}
+      <Problem error={send.error} className="mt-2" />
     </Section>
   );
 }

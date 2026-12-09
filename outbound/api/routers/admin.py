@@ -18,6 +18,7 @@ from fastapi.responses import Response
 from outbound.api.deps import identity, require_platform
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
+    AccessStateOut,
     ActivityOut,
     ActivitySummaryOut,
     AdminCreditsOut,
@@ -1002,6 +1003,45 @@ def remove_member(
 ) -> None:
     try:
         ids.remove(workspace_id, user_id, by=staff.user.id)
+    except IdentityError as error:
+        raise AdminError(error.status, error.code, error.detail) from None
+
+
+@router.get("/customers/{workspace_id}/access-states", response_model=list[AccessStateOut])
+def access_states(
+    workspace_id: str, _: Reader, ids: Annotated[IdentityService, Depends(identity)]
+) -> list[AccessStateOut]:
+    return [AccessStateOut(**row) for row in ids.access_states(workspace_id)]
+
+
+@router.post("/customers/{workspace_id}/invitations/{invitation_id}/resend", status_code=204)
+def staff_resend_invitation(
+    workspace_id: str,
+    invitation_id: str,
+    staff: Writer,
+    ids: Annotated[IdentityService, Depends(identity)],
+) -> None:
+    """Send a customer admin's unaccepted invitation again with a fresh link."""
+    try:
+        ids.staff_resend_invitation(workspace_id, invitation_id, by=staff.user.id)
+    except NotFound:
+        raise ApiError(404, "not_found", "That invitation is no longer waiting.") from None
+    except IdentityError as error:
+        raise AdminError(error.status, error.code, error.detail) from None
+
+
+@router.post("/customers/{workspace_id}/members/{user_id}/password-reset", status_code=204)
+def staff_send_reset(
+    workspace_id: str,
+    user_id: str,
+    staff: Writer,
+    ids: Annotated[IdentityService, Depends(identity)],
+) -> None:
+    """Email a member a password reset link. Never to platform staff."""
+    try:
+        ids.staff_send_reset(workspace_id, user_id, by=staff.user.id)
+    except NotFound:
+        raise ApiError(404, "not_found", "That person is not in this workspace.") from None
     except IdentityError as error:
         raise AdminError(error.status, error.code, error.detail) from None
 

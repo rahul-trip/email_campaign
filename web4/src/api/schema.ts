@@ -171,6 +171,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/customers/{workspace_id}/access-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Access States */
+        get: operations["access_states_api_admin_customers__workspace_id__access_states_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers/{workspace_id}/country-rules": {
         parameters: {
             query?: never;
@@ -282,6 +299,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/customers/{workspace_id}/invitations/{invitation_id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Resend Invitation
+         * @description Send a customer admin's unaccepted invitation again with a fresh link.
+         */
+        post: operations["staff_resend_invitation_api_admin_customers__workspace_id__invitations__invitation_id__resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers/{workspace_id}/mailboxes/{mailbox_id}/reconnect": {
         parameters: {
             query?: never;
@@ -315,6 +352,26 @@ export interface paths {
         head?: never;
         /** Set Member Role */
         patch: operations["set_member_role_api_admin_customers__workspace_id__members__user_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/customers/{workspace_id}/members/{user_id}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Send Reset
+         * @description Email a member a password reset link. Never to platform staff.
+         */
+        post: operations["staff_send_reset_api_admin_customers__workspace_id__members__user_id__password_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/admin/customers/{workspace_id}/overrides": {
@@ -4244,6 +4301,25 @@ export interface components {
             name?: string;
             /** Password */
             password?: string | null;
+        };
+        /**
+         * AccessStateOut
+         * @description One admin of a customer, for staff: an account or an invitation, and what state it is in.
+         */
+        AccessStateOut: {
+            /** Can Send */
+            can_send: boolean;
+            /** Email */
+            email: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "account" | "invitation";
+            /** State */
+            state: string;
         };
         /**
          * ActivityCategory
@@ -9357,6 +9433,37 @@ export interface operations {
             };
         };
     };
+    access_states_api_admin_customers__workspace_id__access_states_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessStateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_country_rules_api_admin_customers__workspace_id__country_rules_put: {
         parameters: {
             query?: never;
@@ -9560,6 +9667,36 @@ export interface operations {
             };
         };
     };
+    staff_resend_invitation_api_admin_customers__workspace_id__invitations__invitation_id__resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     force_reconnect_api_admin_customers__workspace_id__mailboxes__mailbox_id__reconnect_post: {
         parameters: {
             query?: never;
@@ -9635,6 +9772,36 @@ export interface operations {
                 "application/json": components["schemas"]["AdminRoleIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    staff_send_reset_api_admin_customers__workspace_id__members__user_id__password_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {
