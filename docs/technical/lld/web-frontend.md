@@ -47,6 +47,8 @@ applies_to: Phase 3b
 
 ### Corporate job seekers (phase 6l)
 
+Job seekers (both tracks) also have **Your timezone** (`ui/TimezoneField.tsx`, `lib/timezone.ts`): setup step 2 starts it from the browser's zone when nothing is saved (the résumé draft's proposal, from `location`, fills it first on step 1), the overlap choices name the zone, and Settings → Your profile edits it. Saved as `sender_profile.timezone`; no effect on search or ranking.
+
 - **Track:** `web4/src/lib/track.ts::useTrack` takes it from `GET /api/setup/suggestions` (asked for admins only); with no answer, a profile holding either privacy list reads as corporate. `web4/src/lib/words.ts::TRACK_WORDS` holds each track's role, people, question and place lists.
 - **Privacy lists:** `web4/src/ui/PrivacyLists.tsx::DontContact` (a tick per company) and `KeepPrivate` (an editable replacement and a remove button per word), shown in onboarding (`web4/src/pages/onboarding/job/Resume.tsx::Resume`) and Settings (`web4/src/pages/settings/Profile.tsx`). They only edit; the page saves.
 - **Add boxes:** a company needs a name, a website and current or former, and is added ticked; a word needs its replacement. Enter adds the row without submitting the page; a repeated website or word is ignored. A company row cannot be deleted here, only unticked. A ticked company with no website shows a box for it (`PrivacyLists.tsx::DontContact`). The server's quick answers for years, kind of company and what to avoid are not shown. The server's checks still apply on save.

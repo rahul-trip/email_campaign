@@ -40,6 +40,7 @@ from outbound.domain.profile_lists import (
 from outbound.domain.resume_glance import glance
 from outbound.domain.sender_claims import remove_claims
 from outbound.domain.suggestions import build_suggestions
+from outbound.domain.timezones import zone_for
 from outbound.domain.track import TRACK_KEY, assign_track, track_of
 from outbound.logging import get_logger
 from outbound.prompts.setup import (
@@ -327,6 +328,9 @@ class SetupDrafts:
         if years is not None:
             fields["years"] = years
         _without_guesses(fields, "\n".join(text for _, text in material))
+        zone = zone_for(str(fields.get("location") or ""))
+        if zone:  # a proposal only; the person's own timezone is never read by a model
+            fields["timezone"] = zone
         if drafted_as is Track.CORPORATE:
             raw = _resume_of(usable) or ""  # a quote is checked against what the person wrote
             found = verified_terms(reply.private_terms, raw)

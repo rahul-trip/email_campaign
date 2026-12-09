@@ -56,6 +56,8 @@ async function fits(page: Page, name: string) {
   }
 }
 
+test.use({ timezoneId: "Asia/Kolkata" });
+
 test("corporate job seeker: private lists, corporate choices, and LinkedIn for a catch-all address", { tag: ["@onboarding"] }, async ({ page }) => {
   test.setTimeout(120_000);
   await track(page);
@@ -94,6 +96,7 @@ test("corporate job seeker: private lists, corporate choices, and LinkedIn for a
   await expect(page.getByRole("heading", { name: "What would make a role worth it?" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Backend Engineer/ })).toHaveCount(0);
   await expect(page.getByText("Head of HR India")).toBeVisible();
+  await expect(page.getByLabel("Your timezone")).toHaveValue("Asia/Kolkata");
   await page.getByRole("button", { name: "Delhi NCR" }).click();
   await expect(page.getByText("Working hours overlap")).toBeVisible();
   await expect(page.getByText("Company stage")).toHaveCount(0);
@@ -110,6 +113,7 @@ test("corporate job seeker: private lists, corporate choices, and LinkedIn for a
 
   // ---- Settings: the lists were saved, and an edit stays after a reload
   await page.goto(`${home}/settings?tab=sender`);
+  await expect(page.getByLabel("Your timezone")).toHaveValue("Asia/Kolkata");
   await expect(avoid.getByRole("checkbox", { name: /Examplecorp/ })).toBeChecked();
   await expect(avoid.getByRole("checkbox", { name: /Madeup Holdings/ })).toBeChecked();
   await expect(secret.getByLabel("Words to use instead of Heron")).toHaveValue("an internal pay tool");

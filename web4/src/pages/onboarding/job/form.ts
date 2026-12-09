@@ -14,6 +14,8 @@ export type Seeker = {
   years: string;
   location: string;
   overlap: string;
+  /** The person's own IANA timezone, shown and filled in only. */
+  timezone?: string;
   notice: string;
   skills: string[];
   proof: string[];
@@ -32,6 +34,7 @@ export const seekerOf = (p: Profile): Seeker => ({
   years: p.years == null ? "" : String(p.years),
   location: str(p.location),
   overlap: str(p.overlap_hours),
+  timezone: str(p.timezone),
   notice: str(p.notice_period),
   skills: strs(p.technologies),
   proof: strs(p.case_studies),
@@ -60,6 +63,7 @@ export function fillFrom(old: Seeker, fields: Record<string, unknown>): Partial<
   text("location", "location");
   text("overlap", "overlap_hours");
   text("notice", "notice_period");
+  if (!str(old.timezone).trim() && str(fields.timezone).trim()) ((patch.timezone = str(fields.timezone)), drafted.push("timezone"));
   text("narrative", "narrative");
   if (!old.years.trim() && fields.years != null && String(fields.years).trim()) ((patch.years = String(fields.years)), drafted.push("years"));
   const list = (k: "skills" | "proof" | "roles", key: string) => {

@@ -11646,6 +11646,18 @@
               }
             ],
             "title": "Roles Sought"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
           }
         },
         "title": "SeekerPreferencesIn",
@@ -12035,6 +12047,18 @@
               }
             ],
             "title": "Technologies"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
           },
           "value_propositions": {
             "anyOf": [

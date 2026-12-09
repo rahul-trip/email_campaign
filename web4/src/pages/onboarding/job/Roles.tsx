@@ -8,7 +8,9 @@ import { useEffect, useRef, useState } from "react";
 import { ApiProblem, client, ok } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { useTrack } from "../../../lib/track";
+import { browserZone, overlapOptions } from "../../../lib/timezone";
 import { Block, Button } from "../../../ui/core";
+import { TimezoneField } from "../../../ui/TimezoneField";
 import { ChipEditor, ChipToggle, Field, Input, Segmented, Select } from "../../../ui/form";
 import { activeOf, useCampaigns, useSaveSearch } from "../api";
 import { SaveError, StepFooter, StepTitle } from "../Frame";
@@ -22,7 +24,6 @@ const SIZES = [
   { id: "scaleup", label: "Scale-ups", hint: "200 to 2,000" },
   { id: "large", label: "Large companies", hint: "over 2,000" },
 ];
-const OVERLAP = ["", "No preference", "At least 4 hours with my timezone", "At least 2 hours with my timezone", "Same timezone (within 1 hour)"];
 
 type Props = { go: (n: number) => void; rail: (node: React.ReactNode) => void; seeker: Seeker; set?: (p: Partial<Seeker>) => void };
 
@@ -40,10 +41,19 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
   const [w, set] = useDraft<Want>(`ob.want.${workspace.id}`, { ...emptyWant(seeker.roles.length ? seeker.roles : [seeker.title || options[0]], track.writeTo), ...(active?.target_titles.length ? { titles: active.target_titles } : {}) });
   const overlap = seeker.overlap;
   const setOverlap = (v: string) => setSeeker?.({ overlap: v });
+  const zone = seeker.timezone ?? "";
+  // Nothing saved yet: start from the browser's own zone (the person can change it).
+  useEffect(() => {
+    if (!zone) {
+      const found = browserZone();
+      if (found) setSeeker?.({ timezone: found });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const save = useSaveSearch();
   const queryClient = useQueryClient();
   const prefs = useMutation({
-    mutationFn: () => ok(client.PATCH("/api/settings/seeker-preferences", { body: { roles_sought: w.roles.slice(0, 10), geographic_focus: [...(w.arrangement === "remote" ? ["Remote"] : []), ...w.places.filter((p) => p !== "Remote")].join(", ").slice(0, 200), overlap_hours: overlap.slice(0, 80), notice_period: seeker.notice.slice(0, 80) } })),
+    mutationFn: () => ok(client.PATCH("/api/settings/seeker-preferences", { body: { roles_sought: w.roles.slice(0, 10), geographic_focus: [...(w.arrangement === "remote" ? ["Remote"] : []), ...w.places.filter((p) => p !== "Remote")].join(", ").slice(0, 200), overlap_hours: overlap.slice(0, 80), timezone: zone, notice_period: seeker.notice.slice(0, 80) } })),
     onSuccess: (saved) => queryClient.setQueryData(["sender"], saved),
   });
   const box = useRef<HTMLFormElement>(null);
@@ -103,10 +113,11 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
             <Segmented label="Work arrangement" value={w.arrangement} onChange={(v) => set({ arrangement: v })} options={[{ value: "remote", label: "Remote" }, { value: "hybrid", label: "Hybrid" }, { value: "onsite", label: "Onsite" }]} />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
+            <TimezoneField value={zone} onChange={(z) => setSeeker?.({ timezone: z })} />
             <Field label={track.words.overlapAsk}>
               {(p) => (
                 <Select {...p} value={overlap} onChange={(e) => setOverlap(e.target.value)}>
-                  {[...new Set([overlap, ...OVERLAP])].map((o) => <option key={o} value={o}>{o || "Choose"}</option>)}
+                  {[...new Set([overlap, ...overlapOptions(zone)])].map((o) => <option key={o} value={o}>{o || "Choose"}</option>)}
                 </Select>
               )}
             </Field>

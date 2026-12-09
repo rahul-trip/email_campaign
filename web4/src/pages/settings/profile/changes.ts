@@ -14,6 +14,7 @@ const LABELS: { [key: string]: string } = {
   location: "Where you live",
   years: "Years of experience",
   notice_period: "Notice period",
+  timezone: "Your timezone",
   overlap_hours: "Timezone overlap",
   roles_sought: "Roles you want",
   geographic_focus: "Open to",

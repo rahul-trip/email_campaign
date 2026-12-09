@@ -88,6 +88,7 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
         location: seeker.location.trim(),
         notice_period: seeker.notice.trim(),
         overlap_hours: seeker.overlap.trim(),
+        timezone: seeker.timezone ?? "",
         ...listsOf(seeker),
         greeting: tone.greeting,
         outreach_goal: "a short chat about whether my background fits",

@@ -8151,6 +8151,8 @@ export interface components {
             overlap_hours?: string | null;
             /** Roles Sought */
             roles_sought?: string[] | null;
+            /** Timezone */
+            timezone?: string | null;
         };
         /** SenderIn */
         SenderIn: {
@@ -8230,6 +8232,8 @@ export interface components {
             target_verticals?: string[] | null;
             /** Technologies */
             technologies?: string[] | null;
+            /** Timezone */
+            timezone?: string | null;
             /** Value Propositions */
             value_propositions?: string[] | null;
             /** Years */
