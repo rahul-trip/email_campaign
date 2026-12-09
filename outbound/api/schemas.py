@@ -2290,6 +2290,9 @@ class ChooseModelsIn(In):
     writer_model: str = Field(default="", max_length=60)  # "": the default model writes too
     extract_model: str = Field(default="", max_length=60)  # "": the default reads sites and news
     draft_model: str = Field(default="", max_length=60)  # "": the default drafts the profile too
+    screening_model: str = Field(default="", max_length=60)  # "": the default screens
+    planning_model: str = Field(default="", max_length=60)  # "": the default writes searches
+    brief_model: str = Field(default="", max_length=60)  # "": the default drafts briefs
 
 
 class FreeServiceOut(Out):
@@ -2310,6 +2313,9 @@ class VendorsOut(Out):
     writer_model: str
     extract_model: str
     draft_model: str
+    screening_model: str
+    planning_model: str
+    brief_model: str
     providers: list[LlmProviderOut]
 
 

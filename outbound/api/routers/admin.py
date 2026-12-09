@@ -831,6 +831,9 @@ def _vendors(service: VendorService) -> VendorsOut:
         writer_model=catalog.writer_model,
         extract_model=catalog.extract_model,
         draft_model=catalog.draft_model,
+        screening_model=catalog.screening_model,
+        planning_model=catalog.planning_model,
+        brief_model=catalog.brief_model,
         providers=[
             LlmProviderOut(
                 code=code,
@@ -931,6 +934,9 @@ def choose_models(body: ChooseModelsIn, staff: KeyHolder, service: Vendors) -> V
         body.writer_model,
         body.extract_model,
         body.draft_model,
+        screening=body.screening_model,
+        planning=body.planning_model,
+        brief=body.brief_model,
         by=staff.user.id,
     )
     return _vendors(service)

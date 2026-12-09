@@ -242,32 +242,47 @@ def build_resolver(settings: Settings, client: httpx.Client | None = None) -> Ca
 
 
 def build_llm(
-    settings: Settings, client: httpx.Client | None = None, *, model: str = ""
+    settings: Settings, client: httpx.Client | None = None, *, model: str = "", slot: str = ""
 ) -> LlmClient:
     """The configured chat model, or ``model`` on the same provider (the writer's, for example).
 
     The key comes from the vendor's own variable, else LLM_API_KEY (the one the console's
-    several keys replace)."""
-    return _pooled("llm", lambda s: _llm(s, client, model), settings)
+    several keys replace).
+
+    ``slot`` ("draft", "screening", "planning" or "brief") names a faster-model slot: when the
+    console saved that slot's model entry, its temperature, max tokens and reasoning effort
+    are used instead of the default's. The writer and extraction models pass no slot and keep
+    the default's settings."""
+    return _pooled("llm", lambda s: _llm(s, client, model, slot), settings)
 
 
-def _llm(settings: Settings, client: httpx.Client | None, model: str) -> LlmClient:
+def _llm(settings: Settings, client: httpx.Client | None, model: str, slot: str = "") -> LlmClient:
+    own_settings = settings.llm_slots.get(slot) if slot else None
+    temperature = settings.llm_temperature
+    max_tokens = settings.llm_max_tokens
+    effort = settings.llm_reasoning_effort
+    if own_settings and (not model or own_settings.get("model") == model):
+        temperature = own_settings.get("temperature")
+        max_tokens = int(own_settings.get("max_tokens") or max_tokens)
+        effort = str(own_settings.get("reasoning_effort") or "")
     own = {
         "anthropic": settings.anthropic_api_key,
         "openai": settings.openai_api_key,
         "gemini": settings.gemini_api_key,
         "github_copilot": settings.copilot_api_key,
     }.get(settings.llm_provider, settings.llm_api_key)
-    return OpenAiCompatibleLlm(
+    llm = OpenAiCompatibleLlm(
         settings.llm_provider,
         model or settings.llm_model,
         _key(own) or _key(settings.llm_api_key),
         base_url=settings.llm_base_url,
-        temperature=settings.llm_temperature,
-        max_tokens=settings.llm_max_tokens,
-        reasoning_effort=settings.llm_reasoning_effort,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        reasoning_effort=effort,
         client=client,
     )
+    llm.slot = slot
+    return llm
 
 
 def build_company_registry(
