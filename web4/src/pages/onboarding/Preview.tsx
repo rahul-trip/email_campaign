@@ -157,6 +157,7 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
               : `A small search finds ${ask} real ${words.records.toLowerCase()} against your ${words.criteria.toLowerCase()} and writes a sample ${words.message.toLowerCase()} for each. It uses AI credits for every ${words.record.toLowerCase()} that passes; nothing is sent.`}
           </p>
           {liveRun && <SearchPhases run={liveRun} />}
+          <FoundSoFar live={live} />
           {serviceWait && <Notice tone="warn" title={serviceWait.title}>{serviceWait.body}</Notice>}
           {!live && (
             <div className="flex flex-wrap items-center gap-3">
@@ -224,6 +225,32 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
           </Button>
         )}
       </StepFooter>
+    </div>
+  );
+}
+
+/**
+ * What the small search has found when no sample is written yet: the companies and their fit, and in plain words why
+ * there is no sample (a sample needs the right person at the company), so the panel never resets without a reason.
+ */
+function FoundSoFar({ live }: { live: boolean }) {
+  const { words } = useMode();
+  const found = useQuery({ queryKey: ["companies", "found-so-far"], queryFn: () => ok(client.GET("/api/companies", { params: { query: { sort: "newest", limit: 5 } } })), refetchInterval: live ? 5000 : false });
+  const rows = found.data?.items ?? [];
+  if (rows.length === 0) return null;
+  const noun = words.records.toLowerCase();
+  return (
+    <div className="space-y-2" data-testid="found-so-far">
+      <p className="text-body font-semibold text-ink">{`Found ${rows.length} ${rows.length === 1 ? words.record.toLowerCase() : noun}; ${live ? "still looking for the right person at each" : `no sample ${words.message.toLowerCase()} is written yet, because we need the right person at the ${words.record.toLowerCase()} first`}.`}</p>
+      <ul className="divide-y divide-line rounded-xl border border-line bg-surface-2">
+        {rows.map((c) => (
+          <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-2">
+            <span className="min-w-0 truncate text-body text-ink">{c.name ?? c.domain}</span>
+            <ScoreChip value={c.fit_score} />
+          </li>
+        ))}
+      </ul>
+      {!live && <p className="text-small text-muted">Open a {words.record.toLowerCase()} from Today to add the person you want to write to, or retry it.</p>}
     </div>
   );
 }

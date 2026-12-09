@@ -144,6 +144,10 @@ _NEVER_OTHER = re.compile(
     rf"\b(?:{'|'.join(w for w in NEVER_TARGET if w != 'chief executive officer')})\b"
 )
 _PEOPLE_WORK = re.compile(r"\b(?:human resources|people|talent|rewards|compensation|learning)\b")
+_PEOPLE_FUNCTION = re.compile(
+    r"\b(?:human resources|hr|people|talent|rewards|compensation|benefits|recruiter|recruiting|"
+    r"recruitment|learning)\b"
+)
 # Titles with "partner" or "owner" that are not a firm's partner or owner.
 _NOT_AN_OWNER = re.compile(
     r"\b(?:business|human resources|people|talent) partner\b|\bprocess owner\b"
@@ -267,6 +271,10 @@ def is_decision_maker(
     # A job seeker's commercial or recruiting title decides nothing about engineers.
     corporate = seeker and track is Track.CORPORATE
     level = seniority_of(title, track if corporate else Track.ENGINEERING)
+    if corporate and _PEOPLE_FUNCTION.search(normalise_title(title or "", Track.CORPORATE)):
+        # HR, talent, rewards and people-operations staff (a manager, a lead, a recruiter) are
+        # who a corporate seeker writes to, whatever their level.
+        return not never_target(title)
     return level in DECISION_LEVELS and not (seeker and _outranked(title, corporate))
 
 

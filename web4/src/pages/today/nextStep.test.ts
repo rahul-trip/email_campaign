@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, rolesFromSearch, type NextInput } from "./nextStep.ts";
+import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, rolesFromSearch, sourcesNote, type NextInput } from "./nextStep.ts";
 
 const base: NextInput = { setupDone: true, review: 0, linkedin: 0, missing: null, searching: true, looked: 5, nouns: { message: "intro note", messages: "intro notes" } };
 
@@ -53,4 +53,19 @@ test("roles come from the saved search when the profile lacks them", () => {
   const search = "Companies that could hire me.\nRoles I want: Product Manager, Programme Manager.\nWhere: Pune.";
   const fs = facts("job", {}, { salary: "", segments: [], roles: rolesFromSearch(search) });
   assert.equal(fs.find((f) => f.key === "roles")?.value, "Product Manager, Programme Manager");
+});
+
+test("an unset salary floor is optional, never a problem", () => {
+  const fs = facts("job", {}, { salary: "", segments: [] });
+  const salary = fs.find((f) => f.key === "salary")!;
+  assert.equal(salary.optional, true);
+  assert.equal(mostValuableMissing("job", [salary], null), null);
+  assert.equal(completeness(fs).total, fs.length - 1);
+});
+
+test("sources are named in words", () => {
+  const none = { resume: false, linkedin: false, github: false, website: false };
+  assert.match(sourcesNote({ ...none, linkedin: true }), /Add your résumé, or one more/);
+  assert.match(sourcesNote({ ...none, resume: true }), /Read: résumé\. A résumé alone is enough/);
+  assert.match(sourcesNote(none), /Nothing read yet/);
 });
