@@ -10,7 +10,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ApiProblem, client, ok } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { Block, Button, Card } from "../../../ui/core";
-import { Switch } from "../../../ui/form";
 import { StatusBadge, type StatusKind } from "../../../ui/badges";
 import { Notice } from "../../../ui/Notice";
 import { useToast } from "../../../ui/overlay";
@@ -82,10 +81,10 @@ export function Safety({ go, finish }: { go: (n: number) => void; finish: () => 
           </div>
           <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
             <div>
-              <div className="inline-flex items-center gap-1.5 text-body font-semibold text-ink">Drafts only: sending stays off <Lock className="size-4 text-muted" aria-hidden /></div>
+              <div className="inline-flex items-center gap-1.5 text-body font-semibold text-ink">Drafts only: sending stays off</div>
               <p className="text-small text-muted">Human approval is on. Outbound saves drafts; you press Send.</p>
             </div>
-            <Switch checked disabled onChange={() => undefined} label="Drafts only, sending stays off (always on)" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-2.5 py-1 text-small font-semibold text-ink-2"><Lock className="size-3.5" aria-hidden /> Always on: you press Send</span>
           </div>
         </Card>
         <Card className="p-5" as="section" aria-label="Is this domain safe to send from">
@@ -156,21 +155,19 @@ export function Safety({ go, finish }: { go: (n: number) => void; finish: () => 
                 "Connect a mailbox to approve"
               )}
             </Button>
-          ) : (
-            <Button variant="primary" className="w-full" onClick={finish}>{sender ? (
-                <span>
-                  Finish: drafts save to <span className="whitespace-nowrap">{sender.address}</span>
-                </span>
-              ) : (
-                "Finish without a mailbox"
-              )}</Button>
-          )}
+          ) : null}
           {item && <Button variant="tertiary" className="w-full" onClick={finish}>Not now</Button>}
           {!item && <Link to="/review" className="block text-center text-small font-semibold text-primary hover:underline">Open Approve</Link>}
           {!sender && <p className="text-small text-muted">Without a mailbox, approved drafts wait in Outbound until you connect one in Settings.</p>}
         </Card>
       </aside>
-      <StepFooter onBack={() => go(4)} />
+      <StepFooter onBack={() => go(4)}>
+        {!item && (
+          <Button variant={sender ? "primary" : "tertiary"} onClick={finish}>
+            {sender ? <span>Finish: drafts save to <span className="whitespace-nowrap">{sender.address}</span></span> : "Not now: finish without a mailbox"}
+          </Button>
+        )}
+      </StepFooter>
     </div>
   );
 }
