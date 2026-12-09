@@ -261,7 +261,25 @@ class Worker:
             workspace = uow.own_workspace.get()
         return workspace is not None and workspace.engine_stop is not None
 
+    def _release_vendor_waits(self, workspace_id: str) -> None:
+        """Leads waiting on a vendor limit are tried again once staff changed a key or a cap."""
+        try:
+            with self._container.platform() as platform:
+                stamp = platform.settings.get()[0].vendors_released_at
+            if not stamp:
+                return
+            with self._container.uow(workspace_id) as uow:
+                freed = uow.companies.release_vendor_waits(
+                    datetime.fromisoformat(stamp), self._now()
+                )
+                uow.commit()
+            if freed:
+                log.info("vendor_waits_released", workspace_id=workspace_id, leads=freed)
+        except Exception:  # the next pass tries again
+            log.exception("vendor_release_failed", workspace_id=workspace_id)
+
     def _tick(self, workspace_id: str) -> bool:
+        self._release_vendor_waits(workspace_id)
         try:
             pipeline = self._assemble(workspace_id)
             if self._stopped(workspace_id):
@@ -282,6 +300,7 @@ class Worker:
 
     def _pipeline_if_due(self, workspace_id: str) -> bool:
         """The light check: one cheap query, and a pipeline run only if a lead is due."""
+        self._release_vendor_waits(workspace_id)
         with self._container.uow(workspace_id) as uow:
             workspace = uow.own_workspace.get()
             if workspace is not None and workspace.engine_stop is not None:

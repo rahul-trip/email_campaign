@@ -134,6 +134,27 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
   }, [ready, signature, profile.isSuccess]);
   const draftedFor = useRef<string | undefined>(undefined);
 
+  // The two private lists are saved a moment after they change (the draft's proposal or an edit), so
+  // Settings shows what this step shows even if the person leaves before Continue. A refusal stays
+  // quiet here; Continue says which row to fix.
+  const listsKey = JSON.stringify(listsOf(seeker));
+  const savedLists = useRef<string | null>(null);
+  useEffect(() => {
+    if (!profile.isSuccess) return;
+    if (savedLists.current === null) {
+      const blank = { ...seeker, avoid: [], terms: [], drafted: [] };
+      savedLists.current = JSON.stringify(listsOf({ ...blank, ...fillFrom(blank, profile.data as Record<string, unknown>) }));
+      return;
+    }
+    if (listsKey === "{}" || listsKey === savedLists.current) return;
+    const timer = window.setTimeout(() => {
+      savedLists.current = listsKey;
+      save.mutate(JSON.parse(listsKey) as Record<string, unknown>);
+    }, 800);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listsKey, profile.isSuccess]);
+
   const pick = (f: File | undefined) => {
     if (!f) return;
     setError(null);

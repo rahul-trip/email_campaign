@@ -1,5 +1,6 @@
 """What code reads from a résumé at a glance. Every person here is invented."""
 
+from outbound.domain.enums import Track
 from outbound.domain.resume_glance import employer_name, glance, site_glance
 
 RESUME = """Jo Onboard
@@ -83,3 +84,56 @@ def test_a_website_is_read_as_its_first_sentence() -> None:
     cut = site_glance(long, limit=60)
     assert len(cut) <= 61 and cut.endswith("…") and not cut.endswith(" …")
     assert site_glance("Home\nAbout") == "" and site_glance(None) == ""
+
+
+# ---------------------------------------------------------------- employers (made-up people)
+
+CORPORATE_RESUME = """Jo Example
+Total Rewards Manager - Total Rewards (Global Equity)
+Acme Industries  2021 - Present
+Led equity plans for 40 countries.
+Analyst, Compensation
+Globex Ltd  2016 - 2021
+"""
+
+
+def test_a_job_title_phrase_is_not_an_employer() -> None:
+    from outbound.domain.resume_glance import employer_name
+
+    assert employer_name("Total Rewards (Global Equity)", Track.CORPORATE) == ""
+    assert employer_name("Global Equity", Track.CORPORATE) == ""
+    assert employer_name("Acme Industries", Track.CORPORATE) == "Acme Industries"
+
+
+def test_employers_come_from_the_dated_jobs_newest_first() -> None:
+    from outbound.domain.resume_glance import employers_in
+
+    assert employers_in(CORPORATE_RESUME, 2026) == [("Acme Industries", True), ("Globex", False)]
+
+
+def test_the_draft_proposes_the_real_employers_not_the_title_phrase() -> None:
+    from outbound.services.setup_draft import _avoid_proposals
+
+    got = _avoid_proposals(
+        [{"name": "Total Rewards (Global Equity)", "current": True}], CORPORATE_RESUME
+    )
+    named = {row["name"]: row["relation"] for row in got}
+    assert named == {"Acme Industries": "current", "Globex": "former"}
+
+
+def test_the_prompt_profile_hides_employers_in_the_about_text() -> None:
+    from outbound.domain.profile_lists import for_prompt
+
+    profile = {
+        "track": "corporate",
+        "narrative": "I run total rewards at Acme Corp and before at Globex.",
+        "avoid_companies": [
+            {"name": "Acme Corp", "domain": "acme.example", "relation": "current", "avoid": True},
+            {"name": "Globex", "domain": "", "relation": "former", "avoid": False},
+        ],
+    }
+    seen = for_prompt(profile)
+    assert "Acme" not in seen["narrative"] and "Globex" not in seen["narrative"]
+    assert "my current employer" in seen["narrative"]
+    engineer = for_prompt({**profile, "track": "engineering"})
+    assert "Acme Corp" in engineer["narrative"]

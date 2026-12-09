@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select, true
@@ -799,6 +799,33 @@ class CompanyRepository(ScopedRepository):
             row.skip_directory = skip
             self._flush()
             self._events.append(EntityType.COMPANY, row.id, "skip_directory", actor, {"skip": skip})
+
+    def release_vendor_waits(self, released_at: datetime, now: datetime | None = None) -> int:
+        """Make leads that failed before ``released_at`` because a vendor was at its limit or did
+        not answer due now: what kept the vendor out has changed since. Returns how many."""
+        moment = now or utcnow()
+        stmt = select(CompanyRow).where(
+            CompanyRow.workspace_id == self._workspace_id,
+            CompanyRow.status == CompanyStatus.FAILED,
+            CompanyRow.next_action_at > moment,
+            _NOT_ARCHIVED,
+        )
+        freed = 0
+        for row in self._session.scalars(stmt).all():
+            moves = [
+                e
+                for e in self._events.for_entity(EntityType.COMPANY, row.id)
+                if e.type == "status_changed" and e.data.get("to") == CompanyStatus.FAILED.value
+            ]
+            if not moves or not moves[-1].data.get("vendor_wait"):
+                continue
+            made = moves[-1].created_at
+            if made is not None and made.replace(tzinfo=made.tzinfo or UTC) >= released_at:
+                continue
+            row.next_action_at = moment
+            freed += 1
+        self._flush()
+        return freed
 
     def update_fields(
         self,

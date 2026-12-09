@@ -120,7 +120,47 @@ def employer_name(text: str, track: Track = Track.ENGINEERING) -> str:
         return ""
     if _role_words(track).search(name) or _NOT_EMPLOYER.search(name):
         return ""
+    if track is Track.CORPORATE and _is_title_phrase(name):
+        return ""
     return name
+
+
+def _is_title_phrase(name: str) -> bool:
+    """A job-title or department phrase, not an employer: it holds a skill or function the
+    corporate track knows ("Total Rewards (Global Equity)"), or brackets."""
+    if "(" in name or ")" in name:
+        return True
+    return any(
+        re.search(rf"(?<!\w){re.escape(s)}(?!\w)", name, re.IGNORECASE) for s in CORPORATE_SKILLS
+    )
+
+
+def employers_in(
+    text: str | None, year: int, track: Track = Track.CORPORATE
+) -> list[tuple[str, bool]]:
+    """The employers a résumé's dated jobs name, newest first, as ``(name, current)``. The name
+    is the part of a dated line, or of the line above or below it, that reads as an employer and
+    not as a title; read by code, a job it cannot read is left out."""
+    if not text or not text.strip():
+        return []
+    lines = _lines(text)
+    found: list[tuple[int, int, str, bool]] = []
+    for at, line in enumerate(lines):
+        match = _RANGE.search(line)
+        if match is None:
+            continue
+        current = not match.group(2)[0].isdigit()
+        end = year if current else int(match.group(2))
+        near = [_RANGE.sub("", line), *(lines[i] for i in (at - 1, at + 1) if 0 <= i < len(lines))]
+        for part in near:
+            pieces = re.split(rf"\s*[|•·,]\s*|\s+[-{_DASH}]\s+|\s+(?:at|@|with)\s+", part)
+            name = next((n for p in pieces if (n := employer_name(p, track))), "")
+            if name:
+                if not any(n.lower() == name.lower() for _, _, n, _ in found):
+                    found.append((end, int(match.group(1)), name, current))
+                break
+    found.sort(key=lambda r: (-r[0], -r[1]))
+    return [(name, current) for _, _, name, current in found]
 
 
 def _role(lines: list[str], name: str, track: Track) -> tuple[str, str]:

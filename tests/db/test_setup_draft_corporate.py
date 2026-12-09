@@ -30,4 +30,7 @@ def test_the_current_group_is_ticked_and_former_employers_are_not() -> None:
 
 def test_without_a_current_employer_from_the_model_the_resumes_latest_is_taken() -> None:
     got = _avoid_proposals(None, RESUME)
-    assert got and all(r["relation"] == "current" and r["avoid"] for r in got)
+    current = [r for r in got if r["relation"] == "current"]
+    assert current and all(
+        r["avoid"] for r in current
+    )  # a former employer may be listed too, not avoided

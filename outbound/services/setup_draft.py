@@ -37,7 +37,7 @@ from outbound.domain.profile_lists import (
     for_prompt,
     terms_of,
 )
-from outbound.domain.resume_glance import glance
+from outbound.domain.resume_glance import employer_name, employers_in, glance
 from outbound.domain.sender_claims import remove_claims
 from outbound.domain.suggestions import build_suggestions
 from outbound.domain.timezones import zone_for
@@ -526,9 +526,16 @@ def _avoid_proposals(
         if not isinstance(row, dict):
             continue
         name = " ".join(str(row.get("name") or "").split())[:MAX_NAME_CHARS]
+        if name and not employer_name(name, Track.CORPORATE):
+            continue  # a job title or department the model took for an employer
         if name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", said, re.IGNORECASE):
             named[name] = named.get(name, False) or row.get("current") is True
-    if not any(named.values()):  # the model named none as current: the résumé's latest
+    known = {normalise_name(n) for n in named}
+    for name, current in employers_in(resume, utcnow().year):  # the dated jobs the model missed
+        if normalise_name(name) not in known:
+            known.add(normalise_name(name))
+            named[name] = current
+    if not any(named.values()):  # none is current: the résumé's latest
         latest = glance(resume, utcnow().year, track=Track.CORPORATE).employer
         if latest:
             named[latest] = True
