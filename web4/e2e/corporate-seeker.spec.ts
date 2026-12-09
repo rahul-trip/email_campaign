@@ -97,6 +97,14 @@ test("corporate job seeker: private lists, corporate choices, and LinkedIn for a
   await expect(page.getByRole("button", { name: /Backend Engineer/ })).toHaveCount(0);
   await expect(page.getByText("Head of HR India")).toBeVisible();
   await expect(page.getByLabel("Your timezone")).toHaveValue("Asia/Kolkata");
+  // Remote is never ticked for them, and no résumé junk (a company, a certificate, a skills list) is a role chip.
+  await expect(page.getByRole("radiogroup", { name: "Work arrangement" }).getByRole("radio", { name: "Remote" })).not.toBeChecked();
+  const chips = await page.getByRole("group", { name: "Roles you want" }).getByRole("button").allTextContents();
+  for (const chip of chips) expect(chip).not.toMatch(/\b(Inc|Ltd|Pvt)\b|Belt|Management.*Management|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*$/i);
+  // An older zone name is accepted and kept under its current name.
+  const old = await page.request.patch("/api/settings/seeker-preferences", { headers: api.headers, data: { timezone: "Asia/Calcutta" } });
+  expect(old.ok()).toBe(true);
+  expect((await old.json()).timezone).toBe("Asia/Kolkata");
   // What the résumé ticks for the person: roles it holds (at most five), the city it names, a currency
   // from the browser's Asia/Kolkata zone, and the large employers first; Remote is offered, not ticked.
   const wanted = page.getByRole("group", { name: "Roles you want" }).getByRole("button", { pressed: true });

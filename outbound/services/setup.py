@@ -18,7 +18,7 @@ from outbound.domain.candidate import enough_sources
 from outbound.domain.enums import CampaignStatus, MailboxStatus, PolicyRule, Track, WorkspaceKind
 from outbound.domain.policies import CountryRules
 from outbound.domain.sender import sender_for
-from outbound.domain.track import TRACK_KEY, assign_track, track_of
+from outbound.domain.track import TRACK_KEY, assign_track, track_of, with_track
 from outbound.domain.words import say
 from outbound.services.candidate import counted_sources
 from outbound.stages.policy import country_rules
@@ -74,6 +74,21 @@ class SetupService:
         self._uow = uow_factory
         self._workspace_id = workspace_id
 
+    def _keep_track(self, profile: Mapping[str, Any], resume: str | None) -> Track:
+        """Judge an older profile's track once and store it (never over a stored one), so every
+        stage reads the same value."""
+        track = assign_track(profile, resume, date.today().year)[0]
+        if not (resume or profile.get("roles_sought") or profile.get("signature_title")):
+            return track  # nothing to judge from yet: not stored, so a later save still decides
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+            if workspace is not None and TRACK_KEY not in workspace.sender_profile:
+                uow.own_workspace.set_sender_profile(
+                    with_track(workspace.sender_profile, resume, date.today().year)
+                )
+                uow.commit()
+        return track
+
     def report(self) -> SetupReport:
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
@@ -123,11 +138,9 @@ class SetupService:
                 "settings:mailboxes",
             )  # fmt: skip
 
-        track = (
-            track_of(profile)
-            if TRACK_KEY in profile
-            else assign_track(profile, resume, date.today().year)[0]
-        )
+        track = track_of(profile)
+        if seeker and TRACK_KEY not in profile:
+            track = self._keep_track(profile, resume)
         if seeker:  # a job seeker's list: no legal, country-rule or DNS items
             given = counted_sources(sources)
             return SetupReport([

@@ -159,3 +159,24 @@ def test_the_setup_answer_says_a_seekers_track_and_nothing_to_a_seller(
     save(ready, roles_sought=["Total Rewards Manager"])
     assert ready.get("/api/setup").json()["track"] == "corporate"
     assert "track" not in ready.get(PATH).json()
+
+
+def test_an_older_profile_gets_its_track_stored_once_and_never_overwritten(
+    ready: Api,
+    factory: UnitOfWorkFactory,
+    seeker_ws: str,  # noqa: F811
+) -> None:
+    with factory(seeker_ws) as uow:
+        uow.own_workspace.set_sender_profile(
+            {"signature_title": "Total Rewards Manager", "roles_sought": ["Total Rewards Manager"]}
+        )
+        uow.commit()
+    assert ready.get("/api/setup").json()["track"] == "corporate"
+    with factory(seeker_ws) as uow:
+        workspace = uow.workspace()
+        assert workspace is not None and workspace.sender_profile["track"] == "corporate"
+        uow.own_workspace.set_sender_profile(
+            {**workspace.sender_profile, "roles_sought": ["Backend Engineer"]}
+        )
+        uow.commit()
+    assert ready.get("/api/setup").json()["track"] == "corporate"  # the stored value stays

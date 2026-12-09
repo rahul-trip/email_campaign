@@ -73,7 +73,7 @@ from outbound.domain.enums import (
 )
 from outbound.domain.private_terms import scrubbed
 from outbound.domain.profile_lists import AVOID_COMPANIES, terms_of
-from outbound.domain.track import TRACK_KEY, assign_track, track_of
+from outbound.domain.track import TRACK_KEY, track_of, with_track
 from outbound.logging import get_logger
 from outbound.prompts.discovery import (
     EXTRACT_SYSTEM_PROMPT,
@@ -650,6 +650,22 @@ class Discoverer:
     has_credits: Callable[[], bool] | None = None
     avoided: Avoided = Avoided()  # set by ``run`` from the person's profile
 
+    def _keep_track(self, profile: Mapping[str, Any]) -> Track:
+        """An older profile has no stored track: judge it once, store it (never over a stored
+        one) so every stage reads the same value."""
+        with self.uow(self.workspace_id) as uow:
+            workspace = uow.workspace()
+            resume = uow.candidate_sources.resume_text()
+            stored = workspace.sender_profile if workspace else profile
+            if TRACK_KEY in stored:
+                return track_of(stored)
+            kept = with_track(stored, resume)
+            known = resume or stored.get("roles_sought") or stored.get("signature_title")
+            if workspace is not None and known:  # nothing to judge from: leave it unstored
+                uow.own_workspace.set_sender_profile(kept)
+                uow.commit()
+            return track_of(kept)
+
     def run(
         self,
         campaign: Campaign,
@@ -663,7 +679,7 @@ class Discoverer:
         seeker = kind is WorkspaceKind.JOB_SEEKER
         track = Track.ENGINEERING
         if seeker:  # an older profile has no stored track: judge it from the roles and headline
-            track = track_of(profile) if TRACK_KEY in profile else assign_track(profile)[0]
+            track = track_of(profile) if TRACK_KEY in profile else self._keep_track(profile)
         # Places a person chose for this run replace the brief's for this run only.
         brief = for_places(self._brief(campaign, profile, kind), places)
         if seeker:  # a city in India is searched as India too
