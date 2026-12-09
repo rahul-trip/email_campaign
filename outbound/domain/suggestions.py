@@ -31,7 +31,7 @@ from outbound.domain.candidate import (
 from outbound.domain.company_size import LABELS, SizeClass
 from outbound.domain.enums import Track
 from outbound.domain.findings import MAX_OPTIONS, Origin, cut, norm, quote_in, title_key
-from outbound.domain.resume_glance import glance
+from outbound.domain.resume_glance import glance, held_roles
 from outbound.domain.role_families import (
     HIRERS,
     close,
@@ -416,6 +416,53 @@ def places_in(text: str, track: Track = Track.ENGINEERING) -> list[str]:
     return found
 
 
+MAX_PRESELECTED_ROLES = 5
+
+
+def mark_preselected_roles(roles: list[dict[str, Any]]) -> None:
+    """Tick the roles that best fit, in place (``preselect: True``). The rule, so nothing is
+    invented: only roles the résumé itself holds (groups ``current`` and ``resume``, the current
+    one first) are ticked, up to ``MAX_PRESELECTED_ROLES``; when the résumé holds fewer than
+    three, the titles in the same line of work as the current role (rules in ``role_families``)
+    fill up to three. Adjacent and pivot lines (``related``) are only offered, never ticked."""
+    held = [r for r in roles if r.get("group") in ("current", "resume")][:MAX_PRESELECTED_ROLES]
+    if len(held) < 3:
+        held += [r for r in roles if r.get("group") == "same"][: 3 - len(held)]
+    for r in held:
+        r["preselect"] = True
+
+
+def mark_preselected_titles(titles: list[dict[str, Any]], roles: Sequence[str]) -> None:
+    """Tick the top three people to write to for a corporate seeker: the first functional head,
+    the first India head and the first talent-acquisition title of the roles' family
+    (``role_families.HIRERS``), so the list starts full and the person removes what they dislike."""
+    families = list(dict.fromkeys(f for r in roles for f in families_of(r, Track.CORPORATE)))
+    h = HIRERS[families[0] if families else "hr_ops_hris"]
+    wanted = {*h.functional_head[:1], *h.india_head[:1], *h.talent[:1]}
+    for t in titles:
+        if t["value"] in wanted:
+            t["preselect"] = True
+
+
+_STUDY = re.compile(
+    r"\b(b\.?sc|m\.?sc|b\.?tech|m\.?tech|b\.?com|m\.?com|mba|ph\.?d|bachelor|master'?s?|"
+    r"degree|diploma|university|college|school|graduat\w*)\b",
+    re.I,
+)
+
+
+def _without_study(text: str) -> str:
+    """The résumé without its education lines, whose dates are not a job."""
+    return "\n".join(line for line in text.splitlines() if not _STUDY.search(line))
+
+
+def years_worked(text: str, year: int, track: Track = Track.ENGINEERING) -> int | None:
+    """Years since the earliest dated job on a résumé (education is not a job: ``held_roles``
+    reads only lines that name a role). None when no job is dated."""
+    jobs = held_roles(_without_study(text), year, track)
+    return year - min(j.start for j in jobs) if jobs else None
+
+
 def _corporate_hirers(roles: Sequence[str]) -> list[str]:
     """For each family of the roles wanted: the functional heads, the India or site head, then
     corporate talent acquisition (``role_families.HIRERS``)."""
@@ -628,8 +675,21 @@ def build_suggestions(
     drafted_title = str(drafted.get("signature_title") or "").strip()
     if not title and drafted_title:
         title = [_sug(drafted_title, reason="Written from your sources")]
+    if not title and resumes:
+        latest = held_roles(resumes[0].text, year, track)
+        if latest:
+            title = [
+                _sug(
+                    _TITLE_TAIL.sub("", latest[0].title).strip(" -\u2013\u2014|,"),
+                    reason="Your latest role on your résumé",
+                )
+            ]
     suggestions["signature_title"] = title
     years = _found(facts.get("years"), one_of=True)
+    if not years and resumes:
+        worked = years_worked(resumes[0].text, year, track)
+        if worked is not None:
+            years = [_sug(worked, reason="Years since your first dated job")]
     suggestions["years"] = years
     where = _found(facts.get("location"), one_of=True)
     suggestions["location"] = where
@@ -706,17 +766,24 @@ def build_suggestions(
         for t, why in related_lines_of(now)
     ]
     roles = _dedupe(roles, title_key)
+    mark_preselected_roles(roles)
     suggestions["roles_sought"] = roles
     want_roles = [str(s["value"]) for s in roles] or list(current["roles_sought"] or [])
     suggestions["target_titles"] = [
         _sug(t, reason=USUAL_MANAGERS) for t in titles_to_write_to(want_roles, track)
     ]
+    if track is Track.CORPORATE:
+        mark_preselected_titles(suggestions["target_titles"], want_roles)
 
     places: list[dict[str, Any]] = []
     home = str(where[0]["value"]) if where else str(profile.get("location") or "")
     home_place = place_for(home) if home else None
     if home_place:
         refs = where[0]["sources"] if where else []
+        if track is Track.CORPORATE:  # a city the search offers is ticked; Remote only offered
+            for city in places_in(home, track):
+                if city in CORPORATE_CITIES:
+                    places.append({**_sug(city, refs, f"You live in {home}"), "preselect": True})
         places.append(_sug(home_place, refs, f"You live in {home}"))
     wanted = facts.get("geographic_focus") or {}
     wanted_values = (

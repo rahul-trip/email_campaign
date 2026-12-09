@@ -833,3 +833,7 @@ Six steps, once per browser, after setup is done: **Today**, **To approve**, **N
 | **Verify** | Checking, without sending, whether an address can receive mail |
 | **Waterfall** | Trying email finders one after another, checking each result, and stopping at the first good one |
 | **Worker** | The background process that carries out runs started in the browser |
+
+### Job seekers: what setup fills in for you
+
+On the roles step, the roles your résumé holds (up to five), the city it names and the people to write to start ticked; untick what you do not want. Current title and years are read from your résumé when blank. The salary floor has a currency (INR is chosen when your timezone is in India), the notice period is a list with Other, and suggested must-haves and deal-breakers appear as chips you tap to add.

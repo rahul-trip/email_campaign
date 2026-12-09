@@ -69,7 +69,7 @@ function useChange() {
 
 export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: Seeker; set: (p: Partial<Seeker>) => void }) {
   const sources = useSources();
-  const { words, corporate } = useTrack();
+  const { words, corporate, suggested } = useTrack();
   const profile = useProfile();
   const setup = useSetup();
   const change = useChange();
@@ -92,6 +92,18 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
     set(fillFrom(seeker, profile.data as Record<string, unknown>));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.data]);
+
+  // The latest role and the years since the first dated job, read from the résumé by code: they fill
+  // only a blank box, so what the person typed (or the draft wrote) stays.
+  const guessTitle = suggested("signature_title")[0] ?? "";
+  const guessYears = suggested("years")[0] ?? "";
+  useEffect(() => {
+    const patch: Partial<Seeker> = {};
+    if (guessTitle && !seeker.title.trim()) patch.title = guessTitle;
+    if (/^\d{1,2}$/.test(guessYears) && !seeker.years.trim()) patch.years = guessYears;
+    if (Object.keys(patch).length) set(patch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guessTitle, guessYears, seeker.title, seeker.years]);
 
   // Once there is enough to read, ask for the draft (the server keeps one; a new one is made when none is).
   const queryClient = useQueryClient();

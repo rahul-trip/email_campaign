@@ -97,7 +97,18 @@ test("corporate job seeker: private lists, corporate choices, and LinkedIn for a
   await expect(page.getByRole("button", { name: /Backend Engineer/ })).toHaveCount(0);
   await expect(page.getByText("Head of HR India")).toBeVisible();
   await expect(page.getByLabel("Your timezone")).toHaveValue("Asia/Kolkata");
+  // What the résumé ticks for the person: roles it holds (at most five), the city it names, a currency
+  // from the browser's Asia/Kolkata zone, and the large employers first; Remote is offered, not ticked.
+  const wanted = page.getByRole("group", { name: "Roles you want" }).getByRole("button", { pressed: true });
+  await expect(wanted.first()).toBeVisible();
+  expect(await wanted.count()).toBeLessThanOrEqual(5);
+  // (The fake drafting model reads no location, so the city is ticked by hand here; the rule is unit-tested.)
   await page.getByRole("button", { name: "Delhi NCR" }).click();
+  await expect(page.getByLabel("Salary currency")).toHaveValue("INR");
+  await expect(page.getByRole("group", { name: "Company size" }).getByRole("button").first()).toContainText("Large companies");
+  await expect(page.getByRole("group", { name: "Suggested deal-breakers" })).toBeVisible();
+  await page.getByLabel("Notice period (optional)").selectOption("60 days");
+  await page.getByLabel("Salary floor").fill("2500000");
   await expect(page.getByText("Working hours overlap")).toBeVisible();
   await expect(page.getByText("Company stage")).toHaveCount(0);
   await fits(page, "3-roles");
