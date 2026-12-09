@@ -113,7 +113,7 @@ export function TriagePage() {
   return (
     <>
       <PageHeader
-        title="What to do next"
+        title={words.next}
         subtitle={`One next step for each hot ${words.record.toLowerCase()}. Hot means a ${words.score.toLowerCase()} above 75.`}
       />
       {(counts.length > 1 || only) && (

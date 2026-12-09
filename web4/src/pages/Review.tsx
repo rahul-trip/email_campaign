@@ -155,9 +155,9 @@ export function ReviewPage() {
     // Wrap the whole review page (including PageHeader) as the review shortcut context.
     <div data-review-context>
       {wide && mode === "job" ? (
-        <h1 className="sr-only">To approve</h1>
+        <h1 className="sr-only">{words.toApprove}</h1>
       ) : (
-        <PageHeader title={wide ? "To approve" : `To approve${items.length ? ` · ${index + 1} of ${items.length}` : ""}`} subtitle={wide ? subtitle : undefined} />
+        <PageHeader title={wide ? words.toApprove : `${words.toApprove}${items.length ? ` · ${index + 1} of ${items.length}` : ""}`} subtitle={wide ? subtitle : undefined} />
       )}
       {queue.isError ? (
         <ErrorState onRetry={() => void queue.refetch()} />

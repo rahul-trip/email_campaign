@@ -26,7 +26,7 @@ export function NotFound() {
       </p>
       <div className="mt-2 flex flex-wrap justify-center gap-3">
         <Link to="/" className={buttonClass("primary")}>
-          Go to Today
+          Go to {words.home}
         </Link>
         <Link to="/leads" className={buttonClass("secondary")}>
           Open {records}

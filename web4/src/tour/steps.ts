@@ -51,7 +51,7 @@ export function tourSteps(mode: Mode, words: Words, mod: string): TourStep[] {
       id: "searches",
       targets: ["nav-runs", "nav-more"],
       title: `Find new ${records}`,
-      body: `Searches run on their own a few times a day. Start one from ${words.searches} whenever you like.`,
+      body: `Automatic searches run a few times a day. Start one from ${words.searches} whenever you like.`,
     },
     {
       id: "criteria",

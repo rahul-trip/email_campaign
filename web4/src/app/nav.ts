@@ -65,18 +65,18 @@ export function useNav(): NavItem[] {
   const items: NavItem[] = [
     { to: "/", label: words.home, icon: CalendarDays, tour: "nav-today" },
     { to: "/review", label: words.toApprove, icon: CircleCheckBig, badge: review, waiting: "waiting for approval", tone: "plain", tour: "nav-review" },
-    { to: "/linkedin", label: "LinkedIn messages", icon: MessageSquare, badge: linkedin.data ?? 0, waiting: "LinkedIn messages waiting", tone: "plain" },
+    { to: "/linkedin", label: words.linkedin, icon: MessageSquare, badge: linkedin.data ?? 0, waiting: "LinkedIn messages waiting", tone: "plain" },
     { to: "/attention", label: words.needsYou, icon: TriangleAlert, badge: needsYou, waiting: "need you", tone: "attention", tour: "nav-attention" },
-    { to: "/leads", label: words.records, icon: Building2, badge: fresh, waiting: "new since you last looked", tour: "nav-leads" },
+    { to: "/leads", label: words.leads, icon: Building2, badge: fresh, waiting: "new since you last looked", tour: "nav-leads" },
     { to: "/runs", label: words.searches, icon: Search, tour: "nav-runs" },
     { to: "/campaigns", label: words.criteria, icon: FileText, tour: "nav-campaigns" },
     // Owner, 2026-12-08: these are in the menu again (after the daily places, so the phone's bottom bar keeps its four).
-    { to: "/triage", label: "What to do next", icon: ListChecks },
-    { to: "/reports", label: "Reports", icon: BarChart3 },
+    { to: "/triage", label: words.next, icon: ListChecks },
+    { to: "/reports", label: words.reports, icon: BarChart3 },
     { to: "/settings", label: "Settings", icon: Settings },
   ];
   // Job Search has one place of its own: the open roles at the companies found.
-  if (mode === "job") items.splice(4, 0, { to: "/jobs", label: "Jobs", icon: Briefcase });
+  if (mode === "job") items.splice(4, 0, { to: "/jobs", label: words.jobs, icon: Briefcase });
   return items;
 }
 

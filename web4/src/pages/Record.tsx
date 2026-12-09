@@ -183,7 +183,7 @@ export function RecordPage() {
     <>
       <nav aria-label="Breadcrumb" className="mb-2 text-small text-muted">
         <Link to="/leads" className="hover:text-ink hover:underline">
-          {words.records}
+          {words.leads}
         </Link>{" "}
         / <span className="text-ink">{title}</span>
       </nav>

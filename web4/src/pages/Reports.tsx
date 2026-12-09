@@ -59,7 +59,7 @@ export function ReportsPage() {
   return (
     <>
       <PageHeader
-        title="Reports"
+        title={words.reports}
         actions={<Segmented label="Period" value={period} options={PERIODS} onChange={(v) => void navigate({ to: "/reports", search: v === "30" ? {} : { days: Number(v) }, replace: true })} />}
       />
       <div className="space-y-6">
