@@ -389,6 +389,8 @@ ADVISORY_RULES = frozenset(
         "typography",
         "ask_repeat",
         "ask_target",
+        "stock_phrase",
+        "role_match",
     }
 )
 

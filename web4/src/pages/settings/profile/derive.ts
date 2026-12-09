@@ -34,7 +34,7 @@ const WORDS = (text: string): string[] => text.toLowerCase().match(/[a-z]{4,}/g)
  * A suggested "About you" when the saved one says a level or work the confirmed roles do not: the sentence is
  * replaced by one that names the roles. A proposal only (the person confirms it); null when nothing conflicts.
  */
-export function aboutFromRoles(narrative: unknown, roles: string[]): { text: string; was: string } | null {
+export function aboutFromRoles(narrative: unknown, roles: string[], privateWords: string[] = []): { text: string; was: string } | null {
   const about = String(narrative ?? "");
   const plain = roles.map(withoutLevel).filter(Boolean).slice(0, 3);
   if (!about.trim() || !plain.length) return null;
@@ -50,7 +50,17 @@ export function aboutFromRoles(narrative: unknown, roles: string[]): { text: str
   stale.forEach((sentence, i) => {
     text = text.replace(sentence, i === 0 ? replacement : "");
   });
-  return { text: text.replace(/[ \t]{2,}/g, " ").trim(), was: stale.join(" ") };
+  return { text: withoutPrivate(text.replace(/[ \t]{2,}/g, " ").trim(), privateWords), was: stale.join(" ") };
+}
+
+const escapeRe = (word: string): string => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The text without any sentence that names a private word (a current employer, an internal name); proposals never carry one. */
+export function withoutPrivate(text: string, words: string[]): string {
+  const listed = words.map((w) => w.trim()).filter((w) => w.length > 1);
+  if (!listed.length) return text;
+  const named = new RegExp(`(?<![\\w])(?:${listed.map(escapeRe).join("|")})(?![\\w])`, "i");
+  return (text.match(/[^.!?\n]+[.!?]?\s*/g) ?? [text]).filter((sentence) => !named.test(sentence)).join("").replace(/[ \t]{2,}/g, " ").trim();
 }
 
 /** The plain words for a refused save: which field is wrong, never the engine's own message. */

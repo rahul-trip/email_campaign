@@ -62,7 +62,8 @@ export function LinkedInPage() {
     placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
-  const tabCounts = useQueries({ queries: STATES.map((s) => ({ queryKey: ["linkedin", "count", s, f], queryFn: () => countOf(s, f), staleTime: 15_000 })) });
+  // A tab counts every message in its state, never what the filters leave: the menu's badge counts the same.
+  const tabCounts = useQueries({ queries: STATES.map((s) => ({ queryKey: ["linkedin", "count", s], queryFn: () => countOf(s, filtersOf({})), staleTime: 15_000 })) });
   const pillOf = (extra: Partial<ReturnType<typeof filtersOf>>) => ({ queryKey: ["linkedin", "pill", state, f, extra], queryFn: () => countOf(state, { ...f, ...extra }), staleTime: 15_000 });
   const [hotCount, fitCount, noEmailCount, hasEmailCount] = useQueries({ queries: [pillOf({ hot: true }), pillOf({ min_fit: f.min_fit ?? SCORE_MIN }), pillOf({ no_email: true }), pillOf({ no_email: false })] });
 

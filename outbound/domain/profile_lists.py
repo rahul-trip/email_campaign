@@ -27,7 +27,7 @@ from outbound.domain.private_terms import (
     scrubbed,
     strings_of,
 )
-from outbound.domain.resume_glance import employer_name, employers_in, glance
+from outbound.domain.resume_glance import employer_name, employers_in, glance, looks_like_title
 from outbound.domain.track import public_profile, track_of
 
 PRIVATE_TERMS = "private_terms"
@@ -56,6 +56,8 @@ def private_terms(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
     out: list[dict[str, str]] = []
     seen: set[str] = set()
     for row in rows:
+        if looks_like_title(_line(row.get("term"))):
+            continue  # an entry saved before titles were filtered: dropped on the next save
         term, phrase = _line(row.get("term")), _line(row.get("safe_phrase"))
         quote = _line(row.get("quote"))
         if not MIN_TERM_CHARS <= len(term) <= MAX_TERM_CHARS:
@@ -116,9 +118,20 @@ def avoid_companies(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def without_title_terms(terms: Sequence[PrivateTerm]) -> list[PrivateTerm]:
+    """The terms that do not read as a job title or function."""
+    return [t for t in terms if not looks_like_title(t.term)]
+
+
 def shown_profile(profile: Mapping[str, Any]) -> dict[str, Any]:
     """The profile as the person's web app gets it: none of the server's own keys."""
     out = public_profile(profile)
+    if isinstance(out.get(PRIVATE_TERMS), list):
+        out[PRIVATE_TERMS] = [
+            r
+            for r in out[PRIVATE_TERMS]
+            if not (isinstance(r, Mapping) and looks_like_title(_line(r.get("term"))))
+        ]
     if AVOID_COMPANIES in out:
         out[AVOID_COMPANIES] = [
             {k: v for k, v in row.items() if k != OURS} for row in out[AVOID_COMPANIES]
@@ -132,7 +145,7 @@ def without_sensitive(profile: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def terms_of(profile: Mapping[str, Any]) -> list[PrivateTerm]:
-    return parse_terms(profile.get(PRIVATE_TERMS))
+    return without_title_terms(parse_terms(profile.get(PRIVATE_TERMS)))
 
 
 def for_prompt(profile: Mapping[str, Any], extra_texts: Iterable[str] = ()) -> dict[str, Any]:

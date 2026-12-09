@@ -34,6 +34,14 @@ from outbound.domain.copy_lint import (
     sentences_of,
     unwrap,
 )
+from outbound.domain.corporate_note_lint import (
+    award_opener_issues,
+    current_employer_issues,
+    is_award_opener,
+    role_match_issues,
+    stock_phrase_issues,
+    without_current_employer,
+)
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import Track, WorkspaceKind
 from outbound.domain.footer import FOOTER_MARK, signature_block, split_footer
@@ -89,6 +97,18 @@ STYLE_ATTEMPTS = 2
 # A corporate seeker's note keeps being rewritten while its reading grade is over the limit or
 # its opening is weak, up to this many writes; then it stays flagged (rule ``check_unmet``).
 HARD_ATTEMPTS = 5
+# Also tried again (never settled for) in a corporate note: more than three sentences in a
+# paragraph, a subject over six words, a stock "what I do" triad, an ask that does not use the
+# matched posting's title, "my current employer".
+CORPORATE_HARD_RULES = (
+    "weak_opener",
+    "structure",
+    "subject",
+    "stock_phrase",
+    "role_match",
+    "current_employer",
+)
+CORPORATE_UNMET_RULES = ("reading_level", "weak_opener", "structure", "subject")
 GREETINGS = ("Hi", "Hello", "Dear")
 
 
@@ -418,7 +438,11 @@ def without_company_claims(draft: Draft, inp: CopyInput) -> str | None:
     cut = []
     if (bad := _ungrounded_sentence(draft, inp)) is not None:
         cut.append(bad)
-    if sentences and (_SIZE_OPENER.search(sentences[0]) or _LISTS.search(sentences[0])):
+    if sentences and (
+        _SIZE_OPENER.search(sentences[0])
+        or _LISTS.search(sentences[0])
+        or is_award_opener(sentences[0])
+    ):
         cut.append(sentences[0])
     if not cut or any(c.rstrip().endswith("?") for c in cut):
         return None
@@ -730,12 +754,18 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 )
         if track_of(inp.sender) is Track.CORPORATE and inp.kind is WorkspaceKind.JOB_SEEKER:
             extra += company_claim_issues(draft, inp)
+            extra += [
+                *stock_phrase_issues(draft.body),
+                *award_opener_issues(draft.body),
+                *current_employer_issues(f"{draft.subject}\n{draft.body}"),
+                *role_match_issues(draft.body, roles_for_note(inp.research)),
+            ]
         if employers:
             extra += [
                 LintIssue(
                     "employer_named",
-                    "The note names an employer of the sender. Leave it out: say"
-                    " 'my current employer' only if it matters.",
+                    "The note names an employer of the sender. Leave it out and say what the work"
+                    " was in general words; never 'my current employer'.",
                 )
                 for _ in employer_issues(f"{draft.subject}\n{draft.body}", employers)[:1]
             ]
@@ -765,7 +795,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
         )
         corporate = seeker_note and track_of(inp.sender) is Track.CORPORATE
         hard = corporate and (
-            _too_hard(report) or any(i.rule == "weak_opener" for i in report.issues)
+            _too_hard(report) or any(i.rule in CORPORATE_HARD_RULES for i in report.issues)
         )
         if hard and attempt < HARD_ATTEMPTS:
             settled = False  # a grade or opening that fails is tried again, not given up on
@@ -799,9 +829,18 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 after = checked(candidate, assemble_email(inp, candidate))
                 if len(after.issues) <= len(report.issues):
                     draft, body, report = candidate, assemble_email(inp, candidate), after
+        if last and corporate and any(i.rule == "current_employer" for i in report.issues):
+            # the last try: cut the sentence that says "my current employer"
+            cut = without_current_employer(draft.body)
+            if cut is not None and not current_employer_issues(draft.subject):
+                candidate = draft.model_copy(update={"body": cut})
+                after = checked(candidate, assemble_email(inp, candidate))
+                if len(after.issues) <= len(report.issues):
+                    draft, body, report = candidate, assemble_email(inp, candidate), after
         if last and corporate:
-            # A grade or opening that still fails after every try is never shown as ready.
-            unmet = [i for i in report.issues if i.rule in ("reading_level", "weak_opener")]
+            # A grade, opening, structure or subject that still fails after every try is never
+            # shown as ready.
+            unmet = [i for i in report.issues if i.rule in CORPORATE_UNMET_RULES]
             if unmet:
                 report = LintReport(
                     (
@@ -859,11 +898,17 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             "problem": problem,
             "problem_rule": "grounded" if not verdict.grounded else "human",
             "failing": 1,
-            # the critic's problem survived a rewrite that had only that problem to fix
-            "settled": seeker_note
-            and attempt > 1
-            and before == 1
-            and state.get("problem_rule") == ("grounded" if not verdict.grounded else "human"),
+            # the critic's problem survived a rewrite that had only that problem to fix; a
+            # corporate note is rewritten until HARD_ATTEMPTS rather than settled for
+            "settled": (
+                attempt >= HARD_ATTEMPTS
+                if corporate
+                else seeker_note
+                and attempt > 1
+                and before == 1
+                and state.get("problem_rule") == ("grounded" if not verdict.grounded else "human")
+            ),
+            "hard": bool(corporate and attempt < HARD_ATTEMPTS),
         }
 
     # A job seeker's note may link a page: why this engineer fits this company. It is written

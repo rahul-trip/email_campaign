@@ -90,3 +90,16 @@ def test_regions_for_a_typed_location_are_for_job_seekers_only(jo: Api, api: Api
     unknown = jo.get("/api/setup/regions-for", params={"location": "Nowhereville"}).json()
     assert unknown["suggestions"] == []
     assert api.get("/api/setup/regions-for", params={"location": "Leeds"}).status_code == 404
+
+
+def test_quick_answers_need_no_kept_draft(jo: Api) -> None:
+    """The Settings profile page shows the chips with no draft kept (the suggestions are 204)."""
+    assert jo.get("/api/setup/suggestions").status_code == 204
+    body = jo.get("/api/setup/quick-answers").json()
+    assert {"years", "kind", "avoid"} <= set(body["answers"])
+    assert body["answers"]["years"] and body["answers"]["kind"] and body["answers"]["avoid"]
+    assert body["track"] in ("engineering", "corporate")
+
+
+def test_a_seller_has_no_quick_answers(api: Api) -> None:
+    assert api.get("/api/setup/quick-answers").status_code == 404

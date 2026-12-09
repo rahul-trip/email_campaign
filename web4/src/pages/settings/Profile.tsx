@@ -116,11 +116,13 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
   const text = (key: string) => String(draft[key] ?? "");
   const set = (key: string) => (e: { target: { value: string } }) => keep({ ...edits, fields: { ...edits?.fields, [key]: e.target.value } });
   const privacy = privacyProblem(draft.privacy_url);
-  const aboutSuggestion = seeker ? aboutFromRoles(draft.narrative, Array.isArray(draft.roles_sought) ? (draft.roles_sought as string[]) : []) : null;
   const setList = (key: string, value: unknown) => keep({ ...edits, fields: { ...edits?.fields, [key]: value } });
   const { corporate, words: trackWords, quick } = useTrack();
   const avoid = avoidOf(draft.avoid_companies);
   const terms = termsOf(draft.private_terms);
+  const aboutSuggestion = seeker
+    ? aboutFromRoles(draft.narrative, Array.isArray(draft.roles_sought) ? (draft.roles_sought as string[]) : [], [...terms.map((t) => t.term), ...avoid.map((a) => a.name)])
+    : null;
   // Kept on screen while the last term is removed and not yet saved.
   const hasTerms = termsOf(loaded.private_terms).length > 0 || terms.length > 0;
   // A job seeker ticks that it is all true before a save confirms it.

@@ -136,6 +136,15 @@ def employer_name(text: str, track: Track = Track.ENGINEERING) -> str:
     return name
 
 
+def looks_like_title(name: str) -> bool:
+    """A job title or function, not a private employer term ("Stock administration")."""
+    return bool(
+        _is_title_phrase(name)
+        or _TITLE_NOUN.search(name)
+        or _role_words(Track.CORPORATE).search(name)
+    )
+
+
 def _is_title_phrase(name: str) -> bool:
     """A job-title or department phrase, not an employer: it holds a skill or function the
     corporate track knows ("Total Rewards (Global Equity)"), or brackets."""

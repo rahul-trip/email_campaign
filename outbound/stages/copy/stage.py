@@ -234,7 +234,7 @@ class CopyStage:
         )
 
 
-WRITER_FINGERPRINT_VERSION = "2"  # bump when the writer's prompts change in a way to rewrite for
+WRITER_FINGERPRINT_VERSION = "3"  # bump when the writer's prompts change in a way to rewrite for
 
 
 def _plain(value: Any) -> Any:

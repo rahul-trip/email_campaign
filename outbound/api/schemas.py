@@ -1719,6 +1719,11 @@ class SuggestionsOut(Out):
     track: Track  # which role options, people and research questions to offer
 
 
+class QuickAnswersOut(Out):
+    track: Track
+    answers: dict[str, list[QuickAnswerOut]]  # years, kind, avoid
+
+
 class RegionsForOut(Out):
     location: str  # as the person typed it
     # The places to look that suit it, best first (values the job search accepts, as in the
