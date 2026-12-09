@@ -39,7 +39,7 @@ export function ForgotPassword() {
     <PublicFrame title="Reset your password" subtitle="We email you a link that works once, for 30 minutes.">
       {ask.isSuccess ? (
         <Notice tone="good" title="Check your email">
-          If {email.trim()} can sign in or has an invitation, we have emailed it. It can take a minute or two; look in spam as well.
+          If an account exists for {email.trim()}, we have emailed a reset link. It can take a minute or two; look in spam as well.
         </Notice>
       ) : (
         <form onSubmit={submit} noValidate className="space-y-4">
@@ -47,7 +47,7 @@ export function ForgotPassword() {
             {(props) => <TextInput {...props} ref={emailRef} type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />}
           </Field>
           <Button type="submit" variant="primary" busy={ask.isPending} disabled={!email.trim()} className="w-full">
-            Email me a link
+            Email me a reset link
           </Button>
         </form>
       )}

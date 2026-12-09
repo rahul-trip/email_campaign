@@ -188,7 +188,7 @@ export function ChatAppsHelp() {
 
         <h2 className="mt-8 text-title font-semibold">Connect it</h2>
         <div className="mt-3 space-y-3">
-          <Segmented label="Your chat app" value={app} options={APPS} onChange={setApp} />
+          <div className="overflow-x-auto"><Segmented label="Your chat app" value={app} options={APPS} onChange={setApp} /></div>
           <ol className="list-decimal space-y-2 pl-5">{steps(app, url, oauth)}</ol>
         </div>
 

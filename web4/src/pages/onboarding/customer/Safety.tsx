@@ -167,7 +167,7 @@ export function Safety({ go, finish }: { go: (n: number) => void; finish: () => 
           )}
           {item && <Button variant="tertiary" className="w-full" onClick={finish}>Not now</Button>}
           {!item && <Link to="/review" className="block text-center text-small font-semibold text-primary hover:underline">Open To approve</Link>}
-          <p className="text-small text-muted">Without a mailbox, approved drafts wait in Outbound until you connect one in Settings.</p>
+          {!sender && <p className="text-small text-muted">Without a mailbox, approved drafts wait in Outbound until you connect one in Settings.</p>}
         </Card>
       </aside>
       <StepFooter onBack={() => go(4)} />

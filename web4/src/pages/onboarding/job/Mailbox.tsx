@@ -58,7 +58,7 @@ export function JobMailbox({ go, finish }: { go: (n: number) => void; finish: ()
       <SaveError message={approve.error instanceof ApiProblem ? approve.error.message : null} />
       {gate.unseen && <SeePageFirst onSee={gate.openPreview} />}
       {item?.proof_page && <PagePreview page={item.proof_page} open={gate.previewOpen} onClose={gate.closePreview} />}
-      <StepFooter onBack={() => go(4)} note="Your choice of Job Search is kept; you won't be asked again.">
+      <StepFooter stack onBack={() => go(4)} note="Your choice of Job Search is kept; you won't be asked again.">
         <Button variant="tertiary" onClick={finish}>
           Not now: keep it in Outbound
         </Button>

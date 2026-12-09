@@ -144,7 +144,7 @@ function SaveStatus() {
 }
 
 /** Back, quietly, and the step's one forward button. */
-export function StepFooter({ onBack, children, note }: { onBack?: () => void; children?: ReactNode; note?: ReactNode }) {
+export function StepFooter({ onBack, children, note, stack }: { onBack?: () => void; children?: ReactNode; note?: ReactNode; stack?: boolean }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
@@ -157,7 +157,7 @@ export function StepFooter({ onBack, children, note }: { onBack?: () => void; ch
         )}
         {note && <span className="order-last min-w-0 basis-full text-small text-muted sm:order-none sm:flex-1 sm:basis-auto">{note}</span>}
         <SaveStatus />
-        <div className={cx("flex items-center gap-2", !note && "ml-auto")}>{children}</div>
+        <div className={cx("flex items-center gap-2", !note && "ml-auto", stack && "max-sm:w-full max-sm:flex-col-reverse max-sm:items-stretch")}>{children}</div>
       </div>
     </div>
   );
