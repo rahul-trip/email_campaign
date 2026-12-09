@@ -35,7 +35,7 @@ from outbound.domain.copy_lint import (
     unwrap,
 )
 from outbound.domain.entities import CandidateSource
-from outbound.domain.enums import WorkspaceKind
+from outbound.domain.enums import Track, WorkspaceKind
 from outbound.domain.footer import FOOTER_MARK, signature_block, split_footer
 from outbound.domain.job_roles import role_issues, roles_for_note
 from outbound.domain.opener import borrowed_names, opening_sentence, retells, tells_own_news
@@ -44,8 +44,10 @@ from outbound.domain.profile_lists import (
     employer_issues,
     employer_names,
     for_prompt,
+    level_words_in,
     terms_of,
     without_employer_sentences,
+    without_levels,
     without_sensitive,
 )
 from outbound.domain.proof_page import (
@@ -517,9 +519,15 @@ def _without_private(inp: CopyInput, terms: Sequence[PrivateTerm]) -> CopyInput:
     proof = inp.proof
     if proof:
         proof = dataclasses.replace(proof, sources=scrubbed_sources(proof.sources, terms))
+    sender = for_prompt(inp.sender, _source_texts(inp))
+    if track_of(sender) is Track.CORPORATE:  # a level the person wrote is not the writer's to say
+        sender = {
+            k: without_levels(v) if k in ("narrative", "mission") and isinstance(v, str) else v
+            for k, v in sender.items()
+        }
     return dataclasses.replace(
         inp,
-        sender=for_prompt(inp.sender, _source_texts(inp)),
+        sender=sender,
         notes=scrubbed(inp.notes, terms),
         examples=scrubbed(inp.examples, terms),
         proof=proof,
@@ -609,6 +617,19 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 LintIssue("open_role", why)
                 for why in role_issues(draft.body, roles_for_note(inp.research))
             ]
+        if track_of(inp.sender) is Track.CORPORATE and (
+            said := level_words_in(f"{draft.subject}\n{draft.body}")
+        ):
+            given = " ".join(str(r) for r in inp.sender.get("roles_sought") or []).lower()
+            given += " " + str(inp.sender.get("signature_title") or "").lower()
+            if said[0].lower() not in given:
+                extra.append(
+                    LintIssue(
+                        "level_named",
+                        f"The note says \u201c{said[0]}\u201d, a level the sender never gave."
+                        " Name the kind of work only.",
+                    )
+                )
         if employers:
             extra += [
                 LintIssue(

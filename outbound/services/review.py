@@ -40,7 +40,13 @@ from outbound.domain.enums import (
 from outbound.domain.footer import split_footer
 from outbound.domain.policies import CountryRules
 from outbound.domain.private_terms import found_in, strings_of
-from outbound.domain.profile_lists import for_prompt, terms_of, without_sensitive
+from outbound.domain.profile_lists import (
+    employer_issues,
+    employer_names,
+    for_prompt,
+    terms_of,
+    without_sensitive,
+)
 from outbound.domain.proof_edit import (
     Choice,
     ClaimWarning,
@@ -141,6 +147,26 @@ def flag_texts(message: Message) -> list[str]:
     return [str(i.get("message")) for i in issues if i.get("message")] or ["see the flag"]
 
 
+def _privacy_checked(message: Message, profile: Mapping[str, Any]) -> Message:
+    """A draft written before the person's privacy settings changed may still say what they now
+    keep private, or name an employer of theirs: it is flagged, never shown as ready. Only a
+    profile with private terms or (corporate seeker) employers is affected."""
+    text = f"{message.subject}\n{message.generated_body}"
+    named = [*found_in(text, terms_of(profile)), *employer_issues(text, employer_names(profile))]
+    if not named:
+        return message
+    report = dict(message.lint_report or {})
+    issues = list(report.get("issues") or [])
+    issues.append(
+        {
+            "rule": "privacy_changed",
+            "message": f"This was written before you asked to keep \u201c{named[0]}\u201d out."
+            " Rewrite it, or edit that out, before approving.",
+        }
+    )
+    return dataclasses.replace(message, lint_report={**report, "flagged": True, "issues": issues})
+
+
 def _refuse_private(uow: UnitOfWork, content: Mapping[str, Any]) -> None:
     """A page that says one of the person's private terms is not published."""
     workspace = uow.workspace()
@@ -178,6 +204,9 @@ class ReviewService:
         network away, and a long queue used to take ten seconds to open."""
         with self._uow(self._workspace_id) as uow:
             messages = uow.messages.in_state(MessageState.GENERATED, limit, best_first=best_first)
+            workspace = uow.workspace()
+            profile = workspace.sender_profile if workspace else {}
+            messages = [_privacy_checked(m, profile) for m in messages]
             companies = uow.companies.get_many({m.company_id for m in messages})
             contacts = uow.contacts.get_many({m.contact_id for m in messages})
             addresses = uow.emails.get_many({m.contact_email_id for m in messages})
@@ -282,7 +311,7 @@ class ReviewService:
                     say_in(
                         uow, "The checker flagged this email: ", "The checker flagged this note: "
                     )
-                    + "; ".join(flag_texts(message))
+                    + "; ".join(flag_texts(item.message))
                     + ". Read it, then confirm you know before approving (or edit it)."
                 )
             if edited is not None and changed:
@@ -617,6 +646,8 @@ class ReviewService:
             ) from None
 
     def _item(self, uow: UnitOfWork, message: Message) -> QueueItem:
+        workspace = uow.workspace()
+        message = _privacy_checked(message, workspace.sender_profile if workspace else {})
         company = uow.companies.get(message.company_id)
         contact = uow.contacts.get(message.contact_id)
         address = uow.emails.get(message.contact_email_id)
