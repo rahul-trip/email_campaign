@@ -384,6 +384,7 @@ ADVISORY_RULES = frozenset(
         "structure",
         "jargon",
         "opener",
+        "weak_opener",
         "caps",
         "typography",
         "ask_repeat",

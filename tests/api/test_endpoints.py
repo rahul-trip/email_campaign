@@ -1006,7 +1006,7 @@ def test_the_email_can_go_to_someone_else_and_a_wrong_match_be_removed(
         wrong = uow.contacts.add(cid, rank=3, source=ContactSource.SEARCH, full_name="Dan Roth")
         uow.commit()
     moved = api.post(f"/api/companies/{cid}/change-recipient", json={"contact_id": other.id})
-    assert moved.status_code == 200 and moved.json()["status"] == "contacts_found"
+    assert moved.status_code == 200 and moved.json()["status"] == "email_ready"
     lead = api.get(f"/api/companies/{cid}").json()
     assert lead["contacts"][0]["id"] == other.id
     assert [m["state"] for m in lead["messages"] if m["id"] == mid] == ["cancelled"]
@@ -1078,7 +1078,7 @@ def test_an_email_can_be_thrown_away_and_written_again_to_the_same_person(
 ) -> None:
     cid, mid = seed_review(factory, ws)
     moved = api.post(f"/api/review/{mid}/rewrite")
-    assert moved.status_code == 200 and moved.json()["status"] == "contacts_found"
+    assert moved.status_code == 200 and moved.json()["status"] == "email_ready"
     assert api.get("/api/review").json() == []  # nothing is waiting for review any more
     lead = api.get(f"/api/companies/{cid}").json()
     assert [m["state"] for m in lead["messages"]] == ["cancelled"]
