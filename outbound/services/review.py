@@ -148,6 +148,26 @@ def flag_texts(message: Message) -> list[str]:
     return [str(i.get("message")) for i in issues if i.get("message")] or ["see the flag"]
 
 
+# Issues a person may not wave through with "Keep": the note is rewritten or edited first.
+BLOCKING_RULES = frozenset(
+    {
+        "reading_level",
+        "long_words",
+        "weak_opener",
+        "sender_claim",
+    }
+)
+
+
+def blocking_issues(message: Message) -> list[str]:
+    issues = (message.lint_report or {}).get("issues") or []
+    return [
+        str(i.get("message"))
+        for i in issues
+        if i.get("rule") in BLOCKING_RULES and i.get("message")
+    ]
+
+
 def _stale_checked(message: Message, profile: Mapping[str, Any], seeker: bool) -> Message:
     """A corporate seeker's note written before the profile (roles, about, voice) changed is
     flagged, never shown as ready; the person rewrites it. Sellers and engineers: never."""
@@ -340,6 +360,16 @@ class ReviewService:
                     )
                     + "; ".join(flag_texts(item.message))
                     + ". Read it, then confirm you know before approving (or edit it)."
+                )
+            if item.flagged and not changed and blocking_issues(item.message):
+                raise ReviewError(
+                    say_in(
+                        uow,
+                        "The checker found a problem that cannot be kept as written: ",
+                        "The checker found a problem that cannot be kept as written: ",
+                    )
+                    + "; ".join(blocking_issues(item.message))
+                    + ". Rewrite it, or edit the text, then approve."
                 )
             if edited is not None and changed:
                 self._check_footer(message, edited)

@@ -125,3 +125,17 @@ def test_a_draft_written_before_a_privacy_change_is_flagged_not_ready() -> None:
     checked = _privacy_checked(message, profile)
     assert (checked.lint_report or {}).get("flagged") is True
     assert _privacy_checked(message, {"track": "engineering"}) is message
+
+
+def test_titles_are_not_employers_and_one_employer_is_one_row() -> None:
+    from outbound.domain.enums import Track
+    from outbound.domain.resume_glance import employer_name
+    from outbound.services.setup_draft import _avoid_proposals
+
+    assert employer_name("Stock administration", Track.CORPORATE) == ""
+    assert employer_name("Senior Customer Support Officer", Track.CORPORATE) == ""
+    got = _avoid_proposals(
+        [{"name": "Globex Ltd", "current": True}, {"name": "globex", "current": False}],
+        "Globex Ltd  2016 - 2021\nGlobex\n",
+    )
+    assert sum(1 for r in got if r["name"].lower().startswith("globex")) == 1

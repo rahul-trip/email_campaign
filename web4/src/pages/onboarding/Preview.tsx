@@ -220,7 +220,7 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
       <StepFooter onBack={() => go(3)} note={full.isError ? "The search could not start. Try again." : live && n === 0 ? "The search keeps running if you skip." : again && !live && n > 0 ? "A full search skips what you already have and uses AI credits for each new match. Skip leaves the search alone." : undefined}>
         {(n === 0 || (again && mode === "job")) && (
           // Nothing to judge yet: skipping is the way on, and the running search carries on without the person.
-          <Button variant={live ? "primary" : "tertiary"} onClick={() => (mode === "job" ? finish() : go(5))}>
+          <Button variant={live ? "primary" : "tertiary"} onClick={() => go(5)}>
             Skip for now <ArrowRight className="size-4" aria-hidden />
           </Button>
         )}

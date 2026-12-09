@@ -564,7 +564,13 @@ def _avoid_proposals(
             )
     if registry is not None:
         _add_registered(out, [n for n, current in named.items() if current], registry)
-    return list(out.values())[:MAX_AVOID]
+    merged: dict[str, dict[str, Any]] = {}  # one row per employer name, however many domains
+    for row in out.values():
+        kept = merged.setdefault(normalise_name(row["name"]), row)
+        if kept is not row:
+            kept["avoid"] = kept["avoid"] or row["avoid"]
+            kept["domain"] = kept["domain"] or row["domain"]
+    return list(merged.values())[:MAX_AVOID]
 
 
 def _add_registered(

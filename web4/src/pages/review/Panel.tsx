@@ -23,6 +23,7 @@ import { EmailBadge, emailOf } from "./Queue";
 import { ChecksFold, Fold, Kbd, ResearchFold, RoleLine } from "./Parts";
 import { addressTrouble, linkedIn, PagePreview, pageHint, ProofPane, usePageGate } from "./ProofPane";
 
+const BLOCKING = ["reading_level", "long_words", "weak_opener", "sender_claim"];
 type Lint = { word_count?: number; reading_grade?: number; issues?: { rule: string; message: string }[] };
 
 const TONES = {
@@ -135,7 +136,8 @@ export function DraftPanel({
   const skips = item.skips ?? [];
   const [flagRead, setFlagRead] = useState(false);
   const [skipsRead, setSkipsRead] = useState(false);
-  const blockedByFlag = item.flagged && !edited && !flagRead;
+  const blocking = issues.some((i) => BLOCKING.includes(i.rule));
+  const blockedByFlag = item.flagged && !edited && (!flagRead || blocking);
   const blockedBySkips = skips.length > 0 && !skipsRead;
   const hasFooter = /\n\n-- ?\n/.test(original);
   const criteria = useMemo(() => criteriaOf(company.research), [company.research]);
@@ -306,7 +308,7 @@ export function DraftPanel({
             <p className="mt-2">You edited the text, which counts as reading this.</p>
           ) : (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              {issues.some((i) => ["privacy_changed", "profile_changed"].includes(i.rule)) && (
+              {issues.length > 0 && (
                 <Button size="sm" variant="primary" ai busy={rewrite.isPending} disabled={readOnly} {...ro} onClick={() => rewrite.mutate()}>
                   Rewrite this {words.message.toLowerCase()}
                 </Button>
@@ -534,7 +536,7 @@ export function DraftPanel({
             </span>
             {!edited && (
               <span className="flex gap-1">
-                {issues.some((i) => ["privacy_changed", "profile_changed"].includes(i.rule)) && (
+                {issues.length > 0 && (
                   <Button size="sm" variant="primary" ai busy={rewrite.isPending} disabled={readOnly} {...ro} onClick={() => rewrite.mutate()}>
                     Rewrite this note
                   </Button>
@@ -816,7 +818,7 @@ export function DraftPanel({
         {readOnly ? (
           "You are viewing this workspace read-only."
         ) : blockedByFlag ? (
-          "Read what was flagged, or edit the text, to approve."
+          blocking ? "This note fails a check. Rewrite it or edit the text to approve." : "Read what was flagged, or edit the text, to approve."
         ) : blockedBySkips ? (
           "Tick the box about skipped checks to approve."
         ) : unseen ? (

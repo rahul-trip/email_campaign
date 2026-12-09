@@ -70,6 +70,12 @@ _LEGAL = re.compile(
 _NOT_EMPLOYER = re.compile(
     r"\d|,|\b(remote|hybrid|on-?site|full[- ]time|part[- ]time|contract)\b", re.I
 )
+# A function or department noun a job title or team name holds, never an employer.
+_TITLE_NOUN = re.compile(
+    r"\b(administration|administrative|support|operations|accounting|bookkeeping|procurement|"
+    r"recruitment|recruiting|payroll|admin)\b",
+    re.I,
+)
 _HEADINGS = {"resume", "résumé", "curriculum vitae", "cv", "profile", "summary", "experience"}
 
 
@@ -125,7 +131,7 @@ def employer_name(text: str, track: Track = Track.ENGINEERING) -> str:
         return ""
     if _role_words(track).search(name) or _NOT_EMPLOYER.search(name):
         return ""
-    if track is Track.CORPORATE and _is_title_phrase(name):
+    if track is Track.CORPORATE and (_is_title_phrase(name) or _TITLE_NOUN.search(name)):
         return ""
     return name
 

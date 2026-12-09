@@ -75,6 +75,7 @@ def copy_ready(
     domain: str = "acme.com",
     country: str = "US",
     provenance: Provenance = Provenance.API_DATABASE,
+    lint_report: dict[str, Any] | None = None,
 ) -> tuple[str, str]:
     """A company at ``copy_ready`` with a generated message. Returns (company id, message id)."""
     with factory(ws) as uow:
@@ -110,7 +111,7 @@ def copy_ready(
             step=0,
             subject="leeds solar forecasts",
             generated_body=BODY,
-            lint_report={"flagged": False},
+            lint_report=lint_report or {"flagged": False},
         )
         uow.commit()
         return company.id, message.id
@@ -178,6 +179,21 @@ def test_an_edit_identical_to_the_original_is_not_an_edit(
     _, mid = copy_ready(factory, ws)
     review(factory, ws).approve(mid, edited_body=BODY + "\n")
     assert message(factory, ws, mid).final_body is None
+
+
+def test_a_note_failing_a_blocking_check_is_not_approved_by_keep(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    report = {
+        "flagged": True,
+        "issues": [{"rule": "reading_level", "message": "Reading grade is 9.1; it must be 8."}],
+    }
+    cid, mid = copy_ready(factory, ws, lint_report=report)
+    with pytest.raises(ReviewError, match="cannot be kept"):
+        review(factory, ws).approve(mid, acknowledge_flag=True)
+    assert message(factory, ws, mid).state is MessageState.GENERATED
+    review(factory, ws).approve(mid, edited_body=BODY + " Thanks.")
+    assert company(factory, ws, cid).status is C.APPROVED
 
 
 def test_an_edit_that_removes_the_footer_is_refused(factory: UnitOfWorkFactory, ws: str) -> None:

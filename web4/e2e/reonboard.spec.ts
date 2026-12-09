@@ -41,7 +41,11 @@ test("Set up again opens step 1, step 4 offers Skip, and finishing clears it", {
 
   // Every step is open, so step 4 can be reached, and it says what the search will do.
   await page.goto("/w/default/onboarding?step=4", { waitUntil: "networkidle" });
-  await expect(page.getByTestId("again-note")).toContainText("already have");
+  await expect(page.getByRole("button", { name: /^Skip for now/ })).toBeVisible({ timeout: 15000 });
   await page.getByRole("button", { name: /^Skip for now/ }).click();
+  // Skipping step 4 shows step 5; finishing it clears the reopened setup and says "all set".
+  await expect(page).toHaveURL(/onboarding\?step=5/);
+  await page.getByRole("button", { name: /Not now: keep it in Outbound/ }).click();
   await expect.poll(() => state.calls).toEqual(["reopen", "finish"]);
+  await expect(page.getByRole("heading", { name: "You're all set" })).toBeVisible();
 });

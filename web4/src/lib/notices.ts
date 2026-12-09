@@ -30,8 +30,8 @@ export function describe(n: Notice, kind: Schemas["WorkspaceKind"] | undefined):
     case "drafts_ready": {
       const hot = num(d.hot);
       return {
-        title: `${count(num(d.drafts), draft[0], draft[1])} ready`,
-        detail: hot ? `${hot} of them above your hot line` : `Waiting for you in ${words.toApprove}`,
+        title: `${count(num(d.drafts), draft[0], draft[1])} written`,
+        detail: hot ? `${hot} of them above your hot line. See ${words.toApprove} for what is waiting now` : `See ${words.toApprove} for what is waiting now`,
         icon: FileText,
         tone: "plain",
         to: { path: "/review" },
