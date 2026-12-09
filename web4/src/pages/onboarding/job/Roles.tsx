@@ -94,7 +94,11 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
   const queryClient = useQueryClient();
   const prefs = useMutation({
     mutationFn: () => ok(client.PATCH("/api/settings/seeker-preferences", { body: { roles_sought: w.roles.slice(0, 10), geographic_focus: [...(w.arrangement === "remote" ? ["Remote"] : []), ...w.places.filter((p) => p !== "Remote")].join(", ").slice(0, 200), overlap_hours: overlap.slice(0, 80), timezone: zone, notice_period: seeker.notice.slice(0, 80) } })),
-    onSuccess: (saved) => queryClient.setQueryData(["sender"], saved),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(["sender"], saved);
+      // The next step saves the whole profile from this form: keep its roles in step.
+      setSeeker?.({ roles: w.roles.slice(0, 10) });
+    },
   });
   const box = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<{ roles?: string; titles?: string }>({});

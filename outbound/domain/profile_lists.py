@@ -145,8 +145,8 @@ def for_prompt(profile: Mapping[str, Any], extra_texts: Iterable[str] = ()) -> d
 
 
 _SAYS_AT = re.compile(
-    r"\b(?:I|I['\u2019]m|I am|I['\u2019]ve|I have)\b[^.\n]{0,100}?\b(?:at|for|with|@)\s+"
-    r"((?:[A-Z][\w&'-]*)(?:\s+[A-Z][\w&'-]*){0,3})"
+    r"(?:\b(?:I|I['\u2019]m|I am|I['\u2019]ve|I have)|\b(?i:currently|presently))\b[^.\n]{0,100}?"
+    r"\b(?:at|for|with|@)\s+((?:[A-Z][\w&'-]*)(?:\s+[A-Z][\w&'-]*){0,3})"
 )
 
 
@@ -161,7 +161,7 @@ def derived_employers(
     text = "\n".join([*strings_of(without_sensitive(profile)), *extra_texts])
     year = datetime.now(UTC).year
     found = employers_in(text, year)
-    if not any(current for _, current in found):
+    if not found:  # no dated job at all: the latest job is the current one
         latest = glance(text, year, track=Track.CORPORATE).employer
         if latest and all(latest.casefold() != n.casefold() for n, _ in found):
             found.insert(0, (latest, True))
@@ -198,6 +198,24 @@ def proposed_employers(profile: Mapping[str, Any]) -> list[dict[str, Any]]:
         {"name": name, "domain": "", "relation": "current" if current else "former", "avoid": False}
         for name, current in derived_employers(profile)
     ][:MAX_COMPANIES]
+
+
+_LEVEL = re.compile(
+    r"\b(?:mid[- ]?(?:senior|level)|entry[- ]?level|junior[- ]?level|senior[- ]?level)\b[ -]?"
+    r"|\b(?:senior|junior)\s+(?=(?:role|position|work|job)s?\b)",
+    re.IGNORECASE,
+)
+
+
+def level_words_in(text: str) -> list[str]:
+    """The level phrases ("mid-level", "entry level", "senior role") a text says."""
+    return [m.group(0).strip(" -") for m in _LEVEL.finditer(text)]
+
+
+def without_levels(text: str) -> str:
+    """``text`` with its level phrases cut ("mid-level work in X" reads "work in X"): a level a
+    person once wrote is not one the writer may repeat."""
+    return re.sub(r"\s{2,}", " ", _LEVEL.sub("", text)).strip()
 
 
 def employer_issues(text: str, names: Sequence[str]) -> list[str]:

@@ -235,6 +235,8 @@ class SettingsService:
                 changes = {**changes, "timezone": canonical_zone(changes["timezone"])}
                 if not valid_timezone(changes["timezone"]):
                     raise SettingsError(TIMEZONE_REFUSED)
+            if isinstance(changes.get("overlap_hours"), str):
+                changes = {**changes, "overlap_hours": canonical_overlap(changes["overlap_hours"])}
             if "privacy_url" in changes:
                 if seeker:
                     raise SettingsError("a job seeker's profile has no privacy policy link")
@@ -327,6 +329,9 @@ class SettingsService:
             merged = with_track(
                 {**workspace.sender_profile, **changes}, uow.candidate_sources.resume_text()
             )
+            if roles and not str(merged.get("mission") or "").strip():
+                # "The work you want, in one sentence" is the roles the person just chose.
+                merged["mission"] = "Looking for " + ", ".join(roles[:3]) + " roles."
             uow.own_workspace.set_sender_profile(merged)
             self._record_change(uow, "seeker_preferences_saved", {"fields": sorted(changes)})
             if any(workspace.sender_profile.get(k) != v for k, v in changes.items()):

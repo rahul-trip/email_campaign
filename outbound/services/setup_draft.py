@@ -535,7 +535,7 @@ def _avoid_proposals(
         if normalise_name(name) not in known:
             known.add(normalise_name(name))
             named[name] = current
-    if not any(named.values()):  # none is current: the résumé's latest
+    if not named:  # nothing dated or named: the résumé's latest is the current one
         latest = glance(resume, utcnow().year, track=Track.CORPORATE).employer
         if latest:
             named[latest] = True

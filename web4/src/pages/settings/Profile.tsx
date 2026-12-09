@@ -1,4 +1,5 @@
 /** Settings → Sender profile: who the writer is, in every message. Saving confirms it. */
+import { canonicalOverlap } from "../../lib/timezone";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
 import { useRef, useState } from "react";
@@ -88,7 +89,9 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
       // private windows may refuse storage: the form still works, it is just not kept
     }
   };
-  const loaded = (query.data ?? {}) as Draft;
+  const stored = (query.data ?? {}) as Draft;
+  // An older saved choice may name a zone by its old name ("Asia/Calcutta"): show the current one.
+  const loaded: Draft = typeof stored.overlap_hours === "string" ? { ...stored, overlap_hours: canonicalOverlap(stored.overlap_hours) } : stored;
   const draft: Draft = { ...loaded, ...edits?.fields };
   const typed: { [key: string]: string } = {
     ...Object.fromEntries([...SELLER_LISTS, ...SEEKER_LISTS].map(([k]) => [k, ((loaded[k] as string[] | undefined) ?? []).join("\n")])),

@@ -52,8 +52,13 @@ def _role_words(track: Track) -> re.Pattern[str]:
 _DASH = "\u2013\u2014"  # en and em dash, as résumés write ranges and separators
 _YEARS_SAID = re.compile(r"\b(\d{1,2})\s*\+?\s*(?:years|yrs)\b", re.IGNORECASE)
 _RANGE = re.compile(
-    rf"\b((?:19|20)\d{{2}})\s*(?:[-{_DASH}]|to)\s*(?:[a-z]{{3,9}}\.?\s+)?((?:19|20)\d{{2}}|present|current|now|today)\b",
+    rf"\b((?:19|20)\d{{2}})\s*(?:[-{_DASH}]|to|till|until)\s*(?:[a-z]{{3,9}}\.?\s+)?((?:19|20)\d{{2}}|present|current|now|today|date|ongoing)\b",
     re.IGNORECASE,
+)
+# An employer written first on a line and followed by prose: "Acme Industries Inc. Leads ...".
+_LEGAL_HEAD = re.compile(
+    r"^((?:[A-Z][\w&'-]*\s+){1,4}?(?:Inc|Ltd|LLC|LLP|Corp|Corporation|GmbH|PLC|Limited|"
+    r"Incorporated)\b\.?)"
 )
 _NAME_WORD = re.compile("^[A-Z][a-zA-Z'\u2019.-]{0,30}$")
 # A company's legal form, dropped where the employer is shown ("Gridco Ltd" reads as "Gridco").
@@ -153,7 +158,9 @@ def employers_in(
         end = year if current else int(match.group(2))
         near = [_RANGE.sub("", line), *(lines[i] for i in (at - 1, at + 1) if 0 <= i < len(lines))]
         for part in near:
-            pieces = re.split(rf"\s*[|•·,]\s*|\s+[-{_DASH}]\s+|\s+(?:at|@|with)\s+", part)
+            head = _LEGAL_HEAD.match(part)
+            pieces = [head.group(1)] if head else []
+            pieces += re.split(rf"\s*[|•·,]\s*|\s+[-{_DASH}]\s+|\s+(?:at|@|with)\s+", part)
             name = next((n for p in pieces if (n := employer_name(p, track))), "")
             if name:
                 if not any(n.lower() == name.lower() for _, _, n, _ in found):
