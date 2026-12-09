@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { client, ok } from "../api/client";
+import { client, ok, type Schemas } from "../api/client";
 import { Button, Empty, PageHeader } from "../ui/core";
 import { Field, Input } from "../ui/form";
 import { ConfirmDialog } from "../ui/overlay";
-import { Gate, KindBadge, Pill, Problem, READ_ONLY, Section, Table, Td, Th, When, useStaff } from "./kit";
+import { Gate, KindBadge, Pill, Problem, READ_ONLY, SearchField, Section, SortTh, Table, Td, Th, When, useSort, useStaff } from "./kit";
 import { useParam } from "./nav";
 
 type Role = "admin" | "superadmin" | null;
@@ -68,6 +68,7 @@ export function UsersPage() {
   const { me, isSuper } = useStaff();
   const queryClient = useQueryClient();
   const [q, setQ] = useParam("q");
+  const sorter = useSort<Schemas["AdminUserOut"]>({ person: (u) => (u.name || u.email).toLowerCase(), workspaces: (u) => u.workspaces.length, role: (u) => u.platform_role ?? "", last: (u) => (u.last_login_at ? new Date(u.last_login_at).getTime() : 0), status: (u) => u.status });
   const [asking, setAsking] = useState<Asking | null>(null);
   const users = useQuery({ queryKey: ["admin", "users", q], queryFn: () => ok(client.GET("/api/admin/users", { params: { query: { q: q || undefined } } })) });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
@@ -89,8 +90,9 @@ export function UsersPage() {
     <>
       <PageHeader title="Users" subtitle="Everyone with an account. Disabling signs them out everywhere at once." />
       <InviteToOutbound />
-      <Field label="Search users" className="mb-4 w-72">{(p) => <Input {...p} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or email" />}</Field>
+      <SearchField label="Search users" className="mb-4 w-72" placeholder="Name or email" />
       <Problem error={enable.error ?? signOut.error} className="mb-3" />
+      {!isSuper && <p id="super-only" className="mb-3 text-small text-muted">{READ_ONLY}. Delete and role changes are off for you.</p>}
       <Gate query={users} rows={5}>
         {(all) =>
           all.length === 0 ? (
@@ -99,24 +101,24 @@ export function UsersPage() {
             <Table>
               <thead>
                 <tr>
-                  <Th>Person</Th>
-                  <Th>Workspaces</Th>
-                  <Th>Platform role</Th>
-                  <Th>Last signed in</Th>
-                  <Th>Status</Th>
+                  <SortTh id="person" label="Person" s={sorter} />
+                  <SortTh id="workspaces" label="Workspaces" s={sorter} />
+                  <SortTh id="role" label="Platform role" s={sorter} />
+                  <SortTh id="last" label="Last signed in" s={sorter} />
+                  <SortTh id="status" label="Status" s={sorter} />
                   <Th><span className="sr-only">Actions</span></Th>
                 </tr>
               </thead>
               <tbody>
-                {all.map((u) => {
+                {sorter.apply(all).map((u) => {
                   const self = u.id === me?.user.id;
                   return (
                     <tr key={u.id}>
-                      <Td>
+                      <Td label="Person">
                         <span className="font-medium">{u.name || u.email}</span>
                         {u.name && <span className="block text-label text-muted">{u.email}</span>}
                       </Td>
-                      <Td className="text-small">
+                      <Td label="Workspaces" className="text-small">
                         {u.workspaces.length === 0 ? (
                           <span className="text-muted">None</span>
                         ) : (
@@ -126,7 +128,7 @@ export function UsersPage() {
                           </span>
                         )}
                       </Td>
-                      <Td>
+                      <Td label="Platform role">
                         {isSuper && !self ? (
                           <select
                             aria-label={`Platform role of ${u.email}`}
@@ -142,8 +144,8 @@ export function UsersPage() {
                           <span title={isSuper ? undefined : READ_ONLY}>{u.platform_role ? ROLE_WORD[u.platform_role] : "None"}</span>
                         )}
                       </Td>
-                      <Td className="text-muted"><When iso={u.last_login_at} time /></Td>
-                      <Td>{u.status === "active" ? <Pill tone="good">Active</Pill> : <Pill tone="error">Disabled</Pill>}</Td>
+                      <Td label="Last signed in" className="text-muted"><When iso={u.last_login_at} time /></Td>
+                      <Td label="Status">{u.status === "active" ? <Pill tone="good">Active</Pill> : <Pill tone="error">Disabled</Pill>}</Td>
                       <Td className="text-right whitespace-nowrap">
                         <Button variant="tertiary" size="sm" busy={signOut.isPending && signOut.variables === u.id} onClick={() => signOut.mutate(u.id)}>Sign out everywhere</Button>
                         {u.status === "active" ? (
@@ -152,9 +154,11 @@ export function UsersPage() {
                           <Button variant="secondary" size="sm" busy={enable.isPending && enable.variables === u.id} onClick={() => enable.mutate(u.id)}>Enable</Button>
                         )}
                         {!self && (
-                          <Button variant="tertiary" size="sm" disabled={!isSuper} title={isSuper ? undefined : READ_ONLY} onClick={() => setAsking({ id: u.id, email: u.email, to: "delete" })}>
-                            <span className="text-error">Delete</span>
-                          </Button>
+                          <>
+                            <Button variant="tertiary" size="sm" disabled={!isSuper} title={isSuper ? undefined : READ_ONLY} aria-describedby={isSuper ? undefined : "super-only"} onClick={() => setAsking({ id: u.id, email: u.email, to: "delete" })}>
+                              <span className="text-error">Delete</span>
+                            </Button>
+                          </>
                         )}
                       </Td>
                     </tr>

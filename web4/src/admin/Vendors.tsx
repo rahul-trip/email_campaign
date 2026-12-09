@@ -13,7 +13,7 @@ import { Button, PageHeader } from "../ui/core";
 import { Field, Input, Textarea } from "../ui/form";
 import { Notice } from "../ui/Notice";
 import { ConfirmDialog } from "../ui/overlay";
-import { Dialog, Gate, Pill, Problem, Section, Table, Td, Th, When, lines } from "./kit";
+import { Dialog, Gate, Pill, Problem, Section, Table, Td, Th, TypedConfirm, When, lines } from "./kit";
 
 type Vendor = Schemas["VendorOut"];
 type Slot = { vendor: Vendor; slot: number };
@@ -268,6 +268,17 @@ function AddKeys({ vendor, onClose, onDone }: { vendor: Vendor; onClose: () => v
 
 /** The full key, fetched as soon as it opens. Every reveal is written to the audit log by the server. */
 function RevealKey({ target, onClose }: { target: Slot; onClose: () => void }) {
+  const [confirmed, setConfirmed] = useState(false);
+  if (!confirmed)
+    return (
+      <TypedConfirm title={`Reveal ${target.vendor.name} key ${target.slot}?`} typed="reveal" confirmLabel="Show the key" onConfirm={() => setConfirmed(true)} onCancel={onClose}>
+        The full key is shown on screen and this is recorded in the audit log with your name.
+      </TypedConfirm>
+    );
+  return <RevealKeyShown target={target} onClose={onClose} />;
+}
+
+function RevealKeyShown({ target, onClose }: { target: Slot; onClose: () => void }) {
   const { vendor, slot } = target;
   const reveal = useQuery({ queryKey: ["reveal", vendor.code, slot], gcTime: 0, staleTime: Infinity, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: () => ok(client.POST("/api/admin/vendors/{vendor}/reveal", inSlot(vendor.code, slot))) });
   return (
