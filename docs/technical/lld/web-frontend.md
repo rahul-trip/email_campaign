@@ -245,3 +245,7 @@ npm run typecheck && npx playwright test --list
 ## Today welcome (2026-12-09)
 
 `web4/src/pages/today/Welcome.tsx` sits above Today's content (`data-tour="welcome"`); its rules are pure and unit-tested in `today/nextStep.ts::nextStep`, `completeness`, `facts`, `greeting`. Each card reads and fails on its own (profile, setup, status, LinkedIn drafts, sources). Salary floor is parsed from the active campaign's `icp_description` (`onboarding/job/form.ts::salaryFrom`); sources come from `GET /api/candidate/sources` (chips for four kinds, minimum two). Completeness is "N of M details filled" over `JOB_FIELDS` or `CUSTOMER_FIELDS`. Spec: `web4/e2e/today-welcome.spec.ts`.
+
+## Tooltips (2026-12-09)
+
+`ui/Tooltip.tsx` wraps one control: a hint (`role="tooltip"`, in a portal so nothing clips it, flipped above when there is no room below) on hover after 400 ms, on focus, or a 500 ms touch hold; Escape, scroll and resize close it; the control keeps its own name and gets `aria-describedby` only while the hint shows. Every hint's words are in `lib/hints.ts` (`HINTS`, nav hints per kind of workspace via `navHint`); `lib/hints.test.ts` keeps each to one sentence of at most 12 words. Use it only where a label is cryptic. Spec: `e2e/tooltips.spec.ts`.

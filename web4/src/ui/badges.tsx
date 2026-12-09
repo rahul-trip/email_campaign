@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { useMode } from "../mode/ModeContext";
 import { FitRing } from "./FitRing";
+import { Tooltip } from "./Tooltip";
+import { hint } from "../lib/hints";
 
 export type StatusKind = "pass" | "fail" | "unknown" | "check" | "verified" | "working";
 
@@ -19,10 +21,12 @@ const STATUS = {
 export function StatusBadge({ kind, label, className }: { kind: StatusKind; label?: ReactNode; className?: string }) {
   const { icon: Icon, word, tone } = STATUS[kind];
   return (
-    <span className={cx("inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2.5 text-label font-semibold whitespace-nowrap", tone, className)}>
-      <Icon className={cx("size-3.5", kind === "working" && "animate-spin")} aria-hidden />
-      {label ?? word}
-    </span>
+    <Tooltip text={hint(`status.${kind}`)}>
+      <span className={cx("inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2.5 text-label font-semibold whitespace-nowrap", tone, className)}>
+        <Icon className={cx("size-3.5", kind === "working" && "animate-spin")} aria-hidden />
+        {label ?? word}
+      </span>
+    </Tooltip>
   );
 }
 

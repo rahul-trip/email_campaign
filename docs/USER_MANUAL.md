@@ -863,3 +863,7 @@ On the roles step, the roles your résumé holds (up to five), the city it names
 In Job Search this page is called **Your desk**; the address and everything on it are the same.
 
 Above Today's usual content, a greeting ("Good morning, <first name>", from your computer's clock), one summary line, and a **Your next step** card with one button. The step is chosen in this order: finish setup; review the notes or emails waiting in To approve; send waiting LinkedIn messages; add the most useful missing profile detail; start a search; otherwise "You're all caught up" with no button. Beside it, your profile (or, for a company search, your company) shows what we know, with **Edit**. Rows marked "Needs check" have an **Add** link. Job Search also shows which of the four source kinds (résumé, LinkedIn, GitHub, website) were read; at least two are needed. The salary floor is read from your search's text. The bar counts filled details only. If the profile cannot be read, the rest of Today still shows.
+
+### Hints on hover
+
+A few unclear labels (fit scores, status badges, the reading grade of a draft, the engine, credits and mailbox chips, the bell and some menu names) show a one-line hint when you hover over them or tab to them; press Esc to close it. On a phone, press and hold the label for half a second.

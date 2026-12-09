@@ -1,3 +1,5 @@
+import { Tooltip } from "../../ui/Tooltip";
+import { hint } from "../../lib/hints";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { saidIn, useTrack } from "../../lib/track";
 import { PRIVACY_WORDS } from "../../lib/words";
@@ -613,7 +615,15 @@ export function DraftPanel({
       {compactJob && <div className="mt-4 border-t border-line pt-3">{toneRow}</div>}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line pt-3 text-small text-muted">
         <span className="tnum">
-          {compactJob ? (lint.reading_grade != null ? `Grade ${lint.reading_grade}` : "") : `${wordCount(head)} words${lint.reading_grade != null ? ` · grade ${lint.reading_grade}` : ""}`}
+          {compactJob ? "" : `${wordCount(head)} words`}
+          {lint.reading_grade != null && (
+            <Tooltip text={hint("note.grade")}>
+              <span tabIndex={0} data-testid="note-grade">
+                {compactJob ? "" : " · "}
+                {compactJob ? `Grade ${lint.reading_grade}` : `grade ${lint.reading_grade}`}
+              </span>
+            </Tooltip>
+          )}
           {edited && <span className="ml-2 font-semibold text-ink-2">Edited by you</span>}
         </span>
         <span className="flex items-center gap-3">

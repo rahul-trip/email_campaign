@@ -2,6 +2,8 @@
  * The Job Search parts of a company's page: its open roles, what came of it (the person's own
  * record) and their public page for this company.
  */
+import { Tooltip } from "../../ui/Tooltip";
+import { hint } from "../../lib/hints";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Check, Copy, EyeOff, Globe, PenLine, RefreshCw, ExternalLink } from "lucide-react";
@@ -267,8 +269,10 @@ function CopyAddress({ href }: { href: string }) {
       () => toast({ tone: "error", message: "Your browser did not allow copying. Select the address instead." }),
     );
   return (
-    <Button variant="tertiary" size="sm" aria-label="Copy the address" title="Copy the address" onClick={() => void copy()}>
-      <Copy className="size-4" aria-hidden />
-    </Button>
+    <Tooltip text={hint("copy")}>
+      <Button variant="tertiary" size="sm" aria-label="Copy the address" onClick={() => void copy()}>
+        <Copy className="size-4" aria-hidden />
+      </Button>
+    </Tooltip>
   );
 }

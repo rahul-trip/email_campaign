@@ -1,4 +1,6 @@
 /** Settings → Setup check: the server's list of what is still to set up, one action per row. */
+import { Tooltip } from "../../ui/Tooltip";
+import { hint } from "../../lib/hints";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { client, ok } from "../../api/client";
@@ -154,7 +156,7 @@ function SetUpAgain() {
         <p className="text-small text-muted">Go through the 5 setup steps again. Nothing is deleted.</p>
         {reopen.isError && <p role="alert" className="mt-1 text-small text-error">We could not open setup just now. Try again.</p>}
       </div>
-      <Button variant="secondary" busy={reopen.isPending} onClick={() => reopen.mutate()}>Set up again</Button>
+      <Tooltip text={hint("setup.again")}><Button variant="secondary" busy={reopen.isPending} onClick={() => reopen.mutate()}>Set up again</Button></Tooltip>
     </Card>
   );
 }
