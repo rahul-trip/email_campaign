@@ -178,7 +178,7 @@ function DoNotContact() {
       ) : !entries.data ? (
         <Block className="h-48" />
       ) : rows.length === 0 ? (
-        <Empty title="Nobody is on the list yet">Add an address or a domain to stop all contact with it. People who reply with a no are added here automatically.</Empty>
+        <Empty title="Nobody is on the list yet">An address or a domain on this list is never contacted. People who reply with a no are added here automatically.</Empty>
       ) : (
         <>
           <div role="group" aria-label="Filter by reason" className="mb-3 flex flex-wrap gap-2">

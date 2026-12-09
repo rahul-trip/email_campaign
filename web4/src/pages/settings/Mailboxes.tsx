@@ -76,7 +76,7 @@ export function MailboxesTab() {
         </div>
         {!viewing && <ConnectMenu gateways={gateways} first={Boolean(none) && broken.length === 0} busy={oauth.isPending} onOauth={(g) => oauth.mutate(g)} onImap={() => setImap({ address: "" })} />}
       </div>
-      {options.data && !viewing && !gateways.some((g) => g !== "imap") && <p className="text-small text-muted">Signing in with Microsoft or Google is not set up on this server yet, so only IMAP is offered.</p>}
+      {options.data && !viewing && !gateways.some((g) => g !== "imap") && <p className="text-small text-muted">Microsoft and Google sign-in is coming; connect with an app password for now.</p>}
       {imap && <ImapForm start={imap.address} onClose={() => setImap(null)} onDone={() => { setImap(null); refresh(); toast({ message: "Mailbox connected." }); }} />}
       {boxes.isError ? (
         <ErrorState onRetry={() => void boxes.refetch()} />
