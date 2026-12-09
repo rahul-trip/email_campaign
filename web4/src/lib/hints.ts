@@ -29,6 +29,8 @@ export const HINTS = {
   add: "Add companies by hand or paste a list.",
   mailbox: "Emails cannot be sent until this is fixed.",
   copy: "Copy to the clipboard.",
+  "sidebar.collapse": "Collapse sidebar [",
+  "sidebar.expand": "Expand sidebar [",
   "setup.again": "Go through the setup steps again; your answers stay.",
   "nav.job./review": "Notes waiting for your yes before they go out.",
   "nav.job./attention": "Companies where the engine needs a decision from you.",

@@ -44,7 +44,7 @@ rounded:
   full: 9999px
 spacing:
   unit: 4px
-  sidebar: 264px
+  sidebar: 248px (64px icon rail)
   content-max: 1360px
   touch-target: 44px
   reading-max: 75ch
@@ -158,7 +158,7 @@ An email body is shown as paper (`.email-paper`): 16px with a 1.7 line height an
 
 - **Radius by role:** `rounded-card` (16px) for cards, dialogs, drawers and panels; `rounded-control` (10px) for buttons and inputs; `rounded-xl` (12px) for banners, callouts and icon tiles; `rounded-lg` (8px) for small buttons and segments; `rounded-full` for chips, dots, switches and avatars.
 - **Hairlines, not shadows.** Cards are `surface` with a `line` border (`.card`), and on hover they take `line-strong` with `surface-2`. Shadows are kept for things that float: `shadow-1` on a switch knob and the selected segment, `shadow-2` on menus and popovers, and `shadow-3` on dialogs, drawers, the palette and toasts.
-- **Space:** a 4px grid. Cards pad 16px on a phone and 20px from `sm`. The sidebar is 264px and fixed from `lg`, and slides over a scrim below that. Content is centred up to 1360px.
+- **Space:** a 4px grid. Cards pad 16px on a phone and 20px from `sm`. The sidebar is 248px, or a 64px icon rail the person chooses (`[` key, the button at its top; rail items show a tooltip with their name), fixed from `lg`; its width change is one 200ms grid transition (none under reduced motion). Below `lg` there is a bottom bar and a More sheet. Content is centred up to 1360px.
 - **Touch:** on a coarse pointer every control is at least 44 × 44px (`styles.css`). A deliberate exception carries `data-bare`.
 
 ## Patterns

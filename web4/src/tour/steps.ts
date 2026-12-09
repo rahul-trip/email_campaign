@@ -3,7 +3,7 @@
  * menu. Edit here when a screen or its menu item changes.
  *
  * A step points at the first of its `targets` that is on screen (`data-tour="name"`). On a phone the
- * menu is the bottom bar, and the last places sit under More, so those steps fall back to it. A step
+ * menu is the bottom bar, and the Find group, Learn and Settings sit under More's sheet, so those steps fall back to it. A step
  * with none of its targets on screen is skipped. Words come from the mode's dictionary.
  * Also update the "Guided tour" part of docs/USER_MANUAL.md.
  */

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Ban, Compass, CornerDownLeft, List, Plus, Search, SunMoon, type LucideIcon } from "lucide-react";
+import { Ban, Compass, CornerDownLeft, List, PanelLeftClose, PanelLeftOpen, Plus, Search, SunMoon, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
@@ -9,6 +9,7 @@ import { useTheme } from "../lib/theme";
 import { useMode } from "../mode/ModeContext";
 import { LeadIcon } from "../ui/LeadIcon";
 import { useNav } from "./nav";
+import { useSidebar } from "./sidebar";
 import { useCurrent } from "./session";
 import { startTour } from "../tour/start";
 
@@ -71,7 +72,8 @@ export function Palette({ open, onClose, onShortcuts }: { open: boolean; onClose
 
 function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcuts: () => void }) {
   const { words } = useMode();
-  const { workspace } = useCurrent();
+  const { workspace, me } = useCurrent();
+  const sidebar = useSidebar(me.user.id);
   const navigate = useNavigate();
   const nav = useNav();
   const [, setTheme] = useTheme();
@@ -123,6 +125,16 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
       { id: "action:search", group: "actions", label: "Start a search", icon: Search, key: "S", run: () => go("/runs") },
       { id: "action:theme", group: "actions", label: "Switch theme", icon: SunMoon, key: "T", run: switchTheme },
       {
+        id: "action:sidebar",
+        group: "actions",
+        label: sidebar.collapsed ? "Expand sidebar" : "Collapse sidebar",
+        icon: sidebar.collapsed ? PanelLeftOpen : PanelLeftClose,
+        run: () => {
+          onClose();
+          sidebar.toggle();
+        },
+      },
+      {
         id: "action:tour",
         group: "actions",
         label: "Take the tour",
@@ -135,7 +147,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
     ] satisfies Row[]).filter((a) => match(a.label));
     return [...pages, ...records, ...actions];
     // `go` and `switchTheme` only close over stable values.
-  }, [q, nav, found.data, term, query, words.record, workspace.kind]);
+  }, [q, nav, found.data, term, query, words.record, workspace.kind, sidebar.collapsed]);
 
   // When records come back for what was typed, the best one is chosen, so Enter opens it.
   const ids = rows.map((r) => r.id).join("|");
@@ -266,6 +278,7 @@ const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ["A"], what: "Approve the open draft (Approve)" },
   { keys: [`${MOD}Enter`], what: "Approve while you edit the draft" },
   { keys: [`${ALT}A`, `${ALT}S`, `${ALT}T`], what: "In the palette: add, start a search, switch theme" },
+  { keys: ["["], what: "Collapse or expand the sidebar (desktop)" },
   { keys: ["?"], what: "Show this list" },
 ];
 

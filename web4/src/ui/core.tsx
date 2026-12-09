@@ -15,7 +15,7 @@ const VARIANT: Record<Variant, string> = {
   primary: "bg-primary text-primary-ink hover:bg-primary-hover active:bg-primary-hover",
   secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-2 active:bg-surface-3",
   tertiary: "text-ink-2 hover:bg-surface-2 hover:text-ink active:bg-surface-3",
-  danger: "border border-error/30 bg-error-soft text-error hover:border-error/60",
+  danger: "border border-transparent bg-error text-bg hover:opacity-90 active:opacity-80",
 };
 const SIZE: Record<Size, string> = {
   sm: "min-h-8 gap-1.5 rounded-lg px-3 text-small",

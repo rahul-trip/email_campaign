@@ -102,7 +102,7 @@ export function Bell({ open, onOpen }: MenuProps) {
 
   return (
     <div ref={root} className="relative">
-      <Tooltip text={hint("bell")}>
+      <Tooltip text={hint("bell")} disabled={open}>
         <button
           type="button"
           aria-haspopup="dialog"
@@ -131,7 +131,7 @@ export function Bell({ open, onOpen }: MenuProps) {
           // On a phone the panel spans the screen under the top bar instead of hanging off the bell.
           className={cx(
             panelClass,
-            "fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:w-[400px]",
+            "animate-none fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:w-[400px]",
           )}
         >
           <div className="flex min-h-14 items-center justify-between border-b border-line px-5">

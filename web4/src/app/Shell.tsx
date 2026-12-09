@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Ellipsis, Hourglass, LoaderCircle, Pause, Plus, Search, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { Ellipsis, Hourglass, LoaderCircle, PanelLeftClose, PanelLeftOpen, Plus, Search, TriangleAlert } from "lucide-react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
 import { ago, shortDay } from "../lib/format";
@@ -14,7 +14,9 @@ import { Bell } from "./Bell";
 import { CampaignGate } from "./gate/CampaignGate";
 import { useGate } from "./gate/useGate";
 import { initials, ModeTag, type MenuName } from "./menus";
-import { badgeText, here, useNav, type NavItem, type NavName } from "./nav";
+import { badgeText, here, PHONE_TABS, useNavGroups, type NavGroup, type NavItem, type NavName } from "./nav";
+import { useSidebar } from "./sidebar";
+import { Sheet } from "../ui/phone";
 import { MOD, Palette, Shortcuts, typing } from "./Palette";
 import { isViewing, useCurrent } from "./session";
 import { useSetup } from "../lib/setup";
@@ -53,23 +55,24 @@ function EngineChip({ compact = false }: { compact?: boolean }) {
   const at = nextSearchAt(auto.data);
   const next = at ? new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
   const since = run.active?.started_at ?? run.active?.created_at;
-  const state: { text: string; look: string; icon: ReactNode } = !engine.running
-    ? { text: "Engine stopped", look: "bg-surface-3 text-ink", icon: <Pause className="size-4 text-ink-2" aria-hidden /> }
+  const state: { text: string; word: string; look: string; icon: ReactNode } = !engine.running
+    ? { text: "Engine stopped", word: "Stopped", look: "bg-surface-3 text-ink", icon: <span aria-hidden className="size-2 rounded-full bg-stopped-dot" /> }
     : run.stuck
-      ? { text: "Engine stuck — needs attention", look: "bg-attention-soft text-attention", icon: <TriangleAlert className="size-4" aria-hidden /> }
+      ? { text: "Engine stuck — needs attention", word: "Stuck", look: "bg-attention-soft text-attention", icon: <TriangleAlert className="size-4" aria-hidden /> }
       : run.running
-        ? { text: `Search running${since ? ` · ${ago(since)}` : ""}`, look: "bg-working-soft text-working", icon: <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> }
+        ? { text: `Search running${since ? ` · ${ago(since)}` : ""}`, word: "Searching", look: "bg-working-soft text-working", icon: <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> }
         : run.queued
-          ? { text: "Engine waiting its turn", look: "border border-line-strong bg-surface text-ink", icon: <Hourglass className="size-4 text-ink-2" aria-hidden /> }
-          : { text: `Engine running${next ? ` · next search ${next}` : ""}`, look: "border border-line-strong bg-surface text-ink", icon: <span aria-hidden className="pulse-dot size-2 rounded-full bg-good-dot" /> };
+          ? { text: "Engine waiting its turn", word: "Waiting", look: "border border-line-strong bg-surface text-ink", icon: <Hourglass className="size-4 text-ink-2" aria-hidden /> }
+          : { text: `Engine running${next ? ` · next search ${next}` : ""}`, word: "Running", look: "border border-line-strong bg-surface text-ink", icon: <span aria-hidden className="pulse-dot size-2 rounded-full bg-good-dot" /> };
   const tip: HintKey = !engine.running ? "engine.stopped" : run.stuck ? "engine.stuck" : run.running ? "engine.search" : run.queued ? "engine.waiting" : "engine.running";
   // On a phone the chip is its icon alone (its words are its name), and only when something is not normal.
   if (compact) {
     if (engine.running && !run.stuck && !run.running && !run.queued) return null;
     return (
       <Tooltip text={hint(tip)}>
-        <Link to="/runs" aria-label={state.text} className={cx("flex size-10 items-center justify-center rounded-full", state.look)}>
+        <Link to="/runs" aria-label={state.text} className={cx("flex min-h-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-small font-medium", state.look)}>
           {state.icon}
+          <span aria-hidden className="hidden min-[400px]:inline">{state.word}</span>
         </Link>
       </Tooltip>
     );
@@ -101,7 +104,7 @@ function MailboxChip({ compact = false }: { compact?: boolean }) {
         className="inline-flex min-h-9 items-center gap-2 rounded-full bg-attention-soft px-3 text-small font-medium whitespace-nowrap text-attention hover:opacity-90"
       >
         <span aria-hidden className="mailbox-dot size-2 shrink-0 rounded-full bg-attention-dot" />
-        {compact ? "Mailbox" : <span>Mailbox<span className="sr-only xl:not-sr-only"> {text.slice(8)}</span></span>}
+        {compact ? (state === "none" ? "No mailbox" : "Mailbox issue") : <span>Mailbox<span className="sr-only xl:not-sr-only"> {text.slice(8)}</span></span>}
       </Link>
     </Tooltip>
   );
@@ -181,7 +184,7 @@ function TopSearch({ onOpen }: { onOpen: () => void }) {
 }
 
 /** A pulsing dot with a tooltip (hover, keyboard focus; Escape closes). The link around it names it. */
-function WarnDot({ text, side = "right" }: { text: string; side?: "right" | "top" }) {
+function WarnDot({ text, side = "right" }: { text: string; side?: "right" | "top" | "rail" }) {
   const [gone, setGone] = useState(false);
   useEffect(() => {
     const close = (e: KeyboardEvent) => e.key === "Escape" && setGone(true);
@@ -205,7 +208,7 @@ function WarnDot({ text, side = "right" }: { text: string; side?: "right" | "top
           data-testid="nav-warn-tip"
           className={cx(
             "pointer-events-none absolute z-50 hidden w-48 whitespace-normal rounded-lg border border-line bg-surface px-2.5 py-1.5 text-small font-medium text-ink shadow-2 group-hover/nav:block group-focus-visible/nav:block",
-            side === "right" ? "top-full -right-3 mt-3" : "bottom-full left-1/2 mb-3 -translate-x-1/2",
+            side === "right" ? "top-full -right-3 mt-3" : side === "rail" ? "top-1/2 left-full ml-3 -translate-y-1/2" : "bottom-full left-1/2 mb-3 -translate-x-1/2",
           )}
         >
           {text}
@@ -215,48 +218,92 @@ function WarnDot({ text, side = "right" }: { text: string; side?: "right" | "top
   );
 }
 
-function NavLink({ item, current }: { item: NavItem & NavName; current: boolean }) {
+/** A sidebar place: icon and label in the full sidebar, a 44px icon tile with a tooltip in the rail. */
+function NavLink({ item, current, rail }: { item: NavItem & NavName; current: boolean; rail: boolean }) {
   const { mode } = useMode();
-  const text = item.hint ?? navHint(mode, item.to);
-  const wrap = (el: ReactElement<{ "aria-describedby"?: string }>) => (text && !item.warn ? <Tooltip text={text}>{el}</Tooltip> : el);
-  return wrap(
-    <Link
-      to={item.to}
-      aria-current={current ? "page" : undefined}
-      data-tour={item.tour}
+  const label = useRef<HTMLSpanElement>(null);
+  const [clipped, setClipped] = useState(false);
+  const hintText = item.hint ?? navHint(mode, item.to);
+  const measure = () => setClipped(Boolean(label.current && label.current.scrollWidth > label.current.clientWidth));
+  const full = item.name ?? item.label;
+  // The rail names the place (and what it is for); the full sidebar only where a hint exists or the label is cut off.
+  const text = rail ? (hintText ? `${item.label}: ${hintText}` : item.label) : clipped ? (hintText ? `${item.label}: ${hintText}` : item.label) : (hintText ?? "");
+  const corner = "absolute -top-1.5 -right-2 min-w-4 rounded-full px-1 text-center text-label leading-4";
+  const badge = item.badge ? (
+    <span
       className={cx(
-        "group/nav relative flex min-h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-body whitespace-nowrap transition-colors duration-150",
-        current ? "bg-surface-2 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-surface-2 hover:text-ink",
+        "tnum text-center font-semibold",
+        rail ? corner : "min-w-6 rounded-full px-1.5 text-label leading-6",
+        item.tone === "attention" ? "bg-attention-soft text-attention" : "bg-surface-3 text-ink-2",
       )}
     >
-      {current && <span aria-hidden className="absolute inset-y-1.5 -left-4 w-[3px] rounded-r-full bg-accent-mode" />}
-      <item.icon className="size-4.5 shrink-0" aria-hidden />
-      <span className="flex-1">{item.name ? <><span aria-hidden>{item.label}</span><span className="sr-only">{item.name}</span></> : item.label}</span>
-      {item.warn && <WarnDot text={item.warn} />}
-      {item.badge ? (
-        <span
-          className={cx(
-            "tnum min-w-6 rounded-full px-1.5 text-center text-label leading-6 font-semibold",
-            item.tone === "attention" ? "bg-attention-soft text-attention" : "bg-surface-3 text-ink-2",
-          )}
-        >
-          <span aria-hidden>{badgeText(item.badge)}</span>
-          <span className="sr-only">{item.badge} {item.waiting ?? "waiting"}</span>
+      <span aria-hidden>{badgeText(item.badge)}</span>
+      <span className="sr-only">{item.badge} {item.waiting ?? "waiting"}</span>
+    </span>
+  ) : null;
+  return (
+    <Tooltip text={text || full} disabled={!text || Boolean(item.warn && !rail)}>
+      <Link
+        to={item.to}
+        aria-current={current ? "page" : undefined}
+        data-tour={item.tour}
+        onMouseEnter={measure}
+        onFocus={measure}
+        className={cx(
+          "group/nav relative flex shrink-0 items-center rounded-lg text-body whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+          rail ? "mx-auto size-11 justify-center" : "min-h-10 gap-3 px-3",
+          current ? "bg-surface-2 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-surface-2 hover:text-ink",
+        )}
+      >
+        {current && <span aria-hidden className={cx("absolute inset-y-1.5 w-[3px] rounded-r-full bg-accent-mode", rail ? "-left-[10px]" : "-left-3")} />}
+        <span className="relative flex shrink-0">
+          <item.icon className="size-4.5" aria-hidden />
+          {rail && badge}
+          {rail && item.warn && <span className="absolute -top-1 -right-1.5"><WarnDot text={item.warn} side="rail" /></span>}
         </span>
-      ) : null}
-    </Link>,
+        <span ref={label} className={cx(rail ? "sr-only" : "min-w-0 flex-1 truncate")}>
+          {item.name ? <><span aria-hidden>{item.label}</span><span className="sr-only">{item.name}</span></> : item.label}
+        </span>
+        {!rail && item.warn && <WarnDot text={item.warn} />}
+        {!rail && badge}
+      </Link>
+    </Tooltip>
+  );
+}
+
+/** The button that folds the sidebar into its icon rail and back. Its name stays "Sidebar"; aria-expanded says which. */
+function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const Icon = collapsed ? PanelLeftOpen : PanelLeftClose;
+  return (
+    <Tooltip text={hint(collapsed ? "sidebar.expand" : "sidebar.collapse")} side={collapsed ? "right" : "bottom"}>
+      <button
+        type="button"
+        data-testid="sidebar-toggle"
+        aria-label="Sidebar"
+        aria-controls="sidebar"
+        aria-expanded={!collapsed}
+        aria-keyshortcuts="["
+        onClick={onToggle}
+        className={cx("flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", collapsed && "mx-auto")}
+      >
+        <Icon className="size-5" aria-hidden />
+      </button>
+    </Tooltip>
   );
 }
 
 function Frame({ children }: { children: ReactNode }) {
   const { workspace, me } = useCurrent();
   const { mode } = useMode();
-  const places = useNav();
+  const groups = useNavGroups();
   const gate = useGate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const base = `/w/${encodeURIComponent(workspace.slug)}`;
   // While the gate stands the menu counts nothing; Settings and the brief (and setup) stay open.
-  const nav = gate ? places.map((item) => ({ ...item, badge: undefined })) : places;
+  const nav: NavGroup[] = gate ? groups.map((g) => ({ ...g, items: g.items.map((item) => ({ ...item, badge: undefined })) })) : groups;
+  const sidebar = useSidebar(me.user.id);
+  const rail = sidebar.collapsed;
+  const [announce, setAnnounce] = useState("");
   const gated = gate && !["/settings", "/campaigns", "/onboarding"].some((to) => here(pathname, base, to));
   // Only one menu open at a time: the switcher (sidebar or phone top bar), the account menu or the bell.
   const [menu, setMenu] = useState<MenuName | null>(null);
@@ -269,8 +316,20 @@ function Frame({ children }: { children: ReactNode }) {
   const account = useCallback((open: boolean) => opener("account")(open), [opener]);
   const bell = useCallback((open: boolean) => opener("bell")(open), [opener]);
   useEffect(() => setMenu(null), [pathname]);
+  // Folding the sidebar closes an open switcher and says what happened to a screen reader.
+  const fold = useRef(() => {});
+  fold.current = () => {
+    setMenu(null);
+    setAnnounce(rail ? "Sidebar expanded" : "Sidebar collapsed");
+    sidebar.toggle();
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "[" && !e.repeat && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.altKey && !typing(e.target) && !document.querySelector("dialog[open]") && window.matchMedia("(min-width: 1024px)").matches) {
+        e.preventDefault();
+        fold.current();
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setMenu(null);
@@ -295,29 +354,57 @@ function Frame({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <div aria-hidden className="fixed inset-x-0 top-0 z-50 h-[3px] bg-accent-mode" />
-      <div className="pt-[3px] lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
-        <aside className="hidden border-r border-line bg-bg lg:sticky lg:top-[3px] lg:flex lg:h-[calc(100vh-3px)] lg:flex-col">
-          <div className="border-b border-line px-4 pt-4 pb-4">
-            <div className="flex items-center gap-2">
+      <div data-sidebar={sidebar.state} className="pt-[3px] lg:grid lg:grid-cols-[var(--sidebar-w)_minmax(0,1fr)]">
+        <aside id="sidebar" className="relative z-20 hidden border-r border-line bg-bg lg:sticky lg:top-[3px] lg:flex lg:h-[calc(100vh-3px)] lg:flex-col">
+          <span className="sr-only" aria-live="polite">{announce}</span>
+          <div className={cx("border-b border-line", rail ? "px-2 py-3" : "px-4 pt-4 pb-4")}>
+            <div className={cx("flex items-center gap-2", rail && "flex-col")}>
               <HomeMark />
-              <div className="min-w-0 flex-1">
-                <Switcher open={menu === "switcher"} onOpen={switcher} />
+              <div className={cx("min-w-0", rail ? "w-full" : "flex-1")}>
+                <Switcher open={menu === "switcher"} onOpen={switcher} rail={rail} />
+              </div>
+              <SidebarToggle collapsed={rail} onToggle={() => fold.current()} />
+            </div>
+            {!rail && <ModeTag mode={mode} className="mt-2" />}
+          </div>
+          <nav aria-label="Main" data-testid="nav-sidebar" className="flex min-h-0 flex-1 flex-col">
+            <div className={cx("flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-clip py-3", rail ? "px-2" : "px-3")}>
+              {nav.filter((g) => g.id !== "settings").map((g, i) => (
+                <Fragment key={g.id}>
+                  {rail && i > 0 && <div aria-hidden className="mx-3 my-1 h-px shrink-0 bg-line" />}
+                  <div role="group" aria-labelledby={`nav-group-${g.id}`} className="flex flex-col gap-1">
+                    <div id={`nav-group-${g.id}`} className={cx(rail ? "sr-only" : "px-3 pt-3 pb-1 text-label font-semibold tracking-wide text-muted uppercase")}>{g.label}</div>
+                    {g.items.map((item) => (
+                      <NavLink key={item.to} item={item} current={here(pathname, base, item.to)} rail={rail} />
+                    ))}
+                  </div>
+                </Fragment>
+              ))}
+            </div>
+            <div className={cx("shrink-0 border-t border-line py-2", rail ? "px-2" : "px-3")}>
+              {nav.find((g) => g.id === "settings")?.items.map((item) => (
+                <NavLink key={item.to} item={item} current={here(pathname, base, item.to)} rail={rail} />
+              ))}
+            </div>
+          </nav>
+          {rail ? (
+            <div className="flex justify-center border-t border-line p-3">
+              <Tooltip text={name} side="right">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-small font-semibold text-primary-ink">
+                  {initials(name)}
+                  <span className="sr-only">{me.user.email}</span>
+                </span>
+              </Tooltip>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3 border-t border-line p-4">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-small font-semibold text-primary-ink">{initials(name)}</span>
+              <div className="min-w-0">
+                <div className="truncate text-body font-semibold text-ink">{name}</div>
+                <div className="truncate text-small text-ink-2">{me.user.email}</div>
               </div>
             </div>
-            <ModeTag mode={mode} className="mt-2" />
-          </div>
-          <nav aria-label="Main" className="flex flex-1 flex-col gap-1 overflow-y-auto p-4">
-            {nav.map((item) => (
-              <NavLink key={item.to} item={item} current={here(pathname, base, item.to)} />
-            ))}
-          </nav>
-          <div className="flex items-center gap-3 border-t border-line p-4">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-small font-semibold text-primary-ink">{initials(name)}</span>
-            <div className="min-w-0">
-              <div className="truncate text-body font-semibold text-ink">{name}</div>
-              <div className="truncate text-small text-ink-2">{me.user.email}</div>
-            </div>
-          </div>
+          )}
         </aside>
         <div className="min-w-0">
           <header className="sticky top-[3px] z-30 flex h-16 items-center gap-3 border-b border-line bg-bg px-4 sm:px-6 lg:px-8">
@@ -356,7 +443,7 @@ function Frame({ children }: { children: ReactNode }) {
           </main>
         </div>
       </div>
-      <TabBar items={nav} pathname={pathname} base={base} />
+      <TabBar groups={nav} mode={mode} pathname={pathname} base={base} />
       <Palette
         open={palette}
         onClose={() => setPalette(false)}
@@ -372,58 +459,84 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 /**
- * On a phone the menu is a bar at the bottom: the four places people use every day, and More for the
- * rest. The badge counts are the same as the side menu's.
+ * On a phone the menu is a bar at the bottom: the four places people use every day (PHONE_TABS), and More,
+ * a sheet with the rest in the sidebar's groups. The badge counts are the same as the side menu's.
  */
-function TabBar({ items, pathname, base }: { items: (NavItem & NavName)[]; pathname: string; base: string }) {
-  const main = items.slice(0, 4);
-  const more = items.slice(4);
+function TabBar({ groups, mode, pathname, base }: { groups: NavGroup[]; mode: "job" | "customer"; pathname: string; base: string }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [pathname]);
+  const all = groups.flatMap((g) => g.items);
+  const main = PHONE_TABS[mode].map((to) => all.find((i) => i.to === to)).filter((i): i is NavItem & NavName => Boolean(i));
+  const rest = groups.map((g) => ({ ...g, items: g.items.filter((i) => !PHONE_TABS[mode].includes(i.to)) })).filter((g) => g.items.length > 0);
+  const more = rest.flatMap((g) => g.items);
   const inMore = more.some((i) => here(pathname, base, i.to));
+  const warn = all.find((i) => i.warn)?.warn;
   const tab = "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-label font-semibold";
+  const pill = (item: NavItem & NavName) =>
+    item.badge ? (
+      <span className={cx("tnum min-w-5 rounded-full px-1.5 text-center text-label leading-5 font-semibold", item.tone === "attention" ? "bg-attention-soft text-attention" : "bg-surface-3 text-ink-2")}>
+        <span aria-hidden>{badgeText(item.badge)}</span>
+        <span className="sr-only">{item.badge} {item.waiting ?? "waiting"}</span>
+      </span>
+    ) : null;
   return (
-    <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-surface lg:hidden">
-      {main.map((item) => {
-        const current = here(pathname, base, item.to);
-        return (
-          <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined} data-tour={item.tour} className={cx(tab, current ? "text-ink" : "text-muted")}>
-            {current && <span aria-hidden className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-accent-mode" />}
-            <span className="relative">
-              <item.icon className="size-5" aria-hidden />
-              {item.badge ? (
-                <span
-                  className={cx(
-                    "tnum absolute -top-1.5 left-3 min-w-4 rounded-full px-1 text-center text-label leading-4",
-                    item.tone === "attention" ? "bg-attention-soft text-attention" : "bg-surface-3 text-ink-2",
-                  )}
-                >
-                  <span aria-hidden>{badgeText(item.badge)}</span>
-                  <span className="sr-only">{item.badge} {item.waiting ?? "waiting"}</span>
-                </span>
-              ) : null}
-            </span>
-            {item.name ? <><span aria-hidden>{item.label}</span><span className="sr-only">{item.name}</span></> : item.label}
-          </Link>
-        );
-      })}
-      <details className="group relative flex flex-1">
-        <summary data-tour="nav-more" className={cx(tab, "cursor-pointer list-none", inMore ? "text-ink" : "text-muted")}>
+    <>
+      <nav aria-label="Tabs" data-testid="nav-tabs" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-surface lg:hidden">
+        {main.map((item) => {
+          const current = here(pathname, base, item.to);
+          return (
+            <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined} data-tour={item.tour} className={cx(tab, current ? "text-ink" : "text-muted")}>
+              {current && <span aria-hidden className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-accent-mode" />}
+              <span className="relative">
+                <item.icon className="size-5" aria-hidden />
+                {item.badge ? (
+                  <span
+                    className={cx(
+                      "tnum absolute -top-1.5 left-3 min-w-4 rounded-full px-1 text-center text-label leading-4",
+                      item.tone === "attention" ? "bg-attention-soft text-attention" : "bg-surface-3 text-ink-2",
+                    )}
+                  >
+                    <span aria-hidden>{badgeText(item.badge)}</span>
+                    <span className="sr-only">{item.badge} {item.waiting ?? "waiting"}</span>
+                  </span>
+                ) : null}
+              </span>
+              {item.name ? <><span aria-hidden>{item.short ?? item.label}</span><span className="sr-only">{item.name}</span></> : item.short ? <><span aria-hidden>{item.short}</span><span className="sr-only">{item.label}</span></> : item.label}
+            </Link>
+          );
+        })}
+        <button type="button" data-tour="nav-more" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className={cx(tab, inMore ? "text-ink" : "text-muted")}>
           <span className="relative">
             <Ellipsis className="size-5" aria-hidden />
-            {items.some((i) => i.warn) && <span aria-hidden className="mailbox-dot absolute -top-1 -right-1.5 size-2 rounded-full bg-attention-dot" />}
+            {warn && <span aria-hidden className="mailbox-dot absolute -top-1 -right-1.5 size-2 rounded-full bg-attention-dot" />}
           </span>
           More
-          {items.some((i) => i.warn) && <span className="sr-only">: {items.find((i) => i.warn)?.warn}</span>}
-        </summary>
-        <div className="absolute right-2 bottom-full mb-2 w-48 rounded-xl border border-line bg-surface p-1 shadow-2">
-          {more.map((item) => (
-            <Link key={item.to} to={item.to} className="group/nav flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-body font-medium text-ink-2 hover:bg-surface-2">
-              <item.icon className="size-4.5" aria-hidden />
-              {item.short ?? item.label}
-              {item.warn && <WarnDot text={item.warn} side="top" />}
-            </Link>
+          {warn && <span className="sr-only">: {warn}</span>}
+        </button>
+      </nav>
+      <Sheet open={open} title="More" onClose={() => setOpen(false)}>
+        <div className="space-y-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {rest.map((g) => (
+            <div key={g.id} role="group" aria-label={g.label}>
+              {g.id !== "settings" && <div className="px-3 pt-1 pb-1 text-label font-semibold tracking-wide text-muted uppercase">{g.label}</div>}
+              <ul>
+                {g.items.map((item) => (
+                  <li key={item.to}>
+                    <Link to={item.to} aria-current={here(pathname, base, item.to) ? "page" : undefined} onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-body font-medium text-ink-2 hover:bg-surface-2">
+                      <item.icon className="size-4.5 shrink-0" aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        {item.label}
+                        {item.warn && <span className="block text-small text-attention">{item.warn}</span>}
+                      </span>
+                      {pill(item)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
         </div>
-      </details>
-    </nav>
+      </Sheet>
+    </>
   );
 }
