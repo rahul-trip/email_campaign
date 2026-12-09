@@ -246,6 +246,18 @@ NEVER_TARGET = (
     "sales", "marketing", "software", "engineering", "engineer", "developer", "legal", "counsel",
     "intern", "trainee", "student",
 )  # fmt: skip
+# The hiring side, as the person picks them: recruiters and talent teams, then HR and people.
+# Best first: the titles that most often decide a first conversation come first.
+RECRUITING_TITLES = (
+    "Recruiter", "Technical Recruiter", "Senior Recruiter", "Talent Acquisition Partner",
+    "Talent Acquisition Manager", "Recruiting Manager", "Sourcer", "Head of Talent Acquisition",
+    "Head of Talent", "TA Lead",
+)  # fmt: skip
+HR_TITLES = (
+    "HR Business Partner", "People Partner", "HR Manager", "People Operations", "Head of HR",
+    "Head of People", "HR Head India",
+)  # fmt: skip
+HIRING_MANAGER = "Hiring Manager"
 HIRERS: dict[str, Hirers] = {
     "hr_total_rewards": Hirers(
         ("Head of Total Rewards", "Director Total Rewards", "Head of Compensation and Benefits",

@@ -31,9 +31,13 @@ from outbound.domain.candidate import (
 from outbound.domain.company_size import LABELS, SizeClass
 from outbound.domain.enums import Track
 from outbound.domain.findings import MAX_OPTIONS, Origin, cut, norm, quote_in, title_key
+from outbound.domain.ranking import DECISION_LEVELS, seniority_of
 from outbound.domain.resume_glance import glance, held_roles
 from outbound.domain.role_families import (
     HIRERS,
+    HIRING_MANAGER,
+    HR_TITLES,
+    RECRUITING_TITLES,
     close,
     families_for,
     families_in_text,
@@ -121,7 +125,7 @@ _OTHER_FUNCTIONS: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
     (re.compile(r"\bdesign", re.I), ("Head of Design",)),
     (re.compile(r"\b(sales|marketing|growth)\b", re.I), ("Head of Sales", "Head of Marketing")),
 )
-_RECRUITERS = ("Technical Recruiter", "Head of Talent")
+MAX_PRESELECTED_TITLES = 4
 USUAL_MANAGERS = "Usual hiring managers for these roles"
 
 NOTICE_ANSWERS = ("Immediately", "15 days", "30 days", "60 days", "90 days")
@@ -432,15 +436,29 @@ def mark_preselected_roles(roles: list[dict[str, Any]]) -> None:
         r["preselect"] = True
 
 
-def mark_preselected_titles(titles: list[dict[str, Any]], roles: Sequence[str]) -> None:
-    """Tick the top three people to write to for a corporate seeker: the first functional head,
-    the first India head and the first talent-acquisition title of the roles' family
-    (``role_families.HIRERS``), so the list starts full and the person removes what they dislike."""
-    families = list(dict.fromkeys(f for r in roles for f in families_of(r, Track.CORPORATE)))
-    h = HIRERS[families[0] if families else "hr_ops_hris"]
-    wanted = {*h.functional_head[:1], *h.india_head[:1], *h.talent[:1]}
+def mark_preselected_titles(
+    titles: list[dict[str, Any]], roles: Sequence[str], track: Track = Track.CORPORATE
+) -> None:
+    """Tick the usual few people to write to, never more than four: the top recruiter title,
+    the functional head of the roles' line of work (and, on the corporate track, the India
+    head), and one talent leader. Everything else is
+    offered, not ticked, and the person edits the list."""
+    values = [str(t["value"]) for t in titles]
+    if track is Track.CORPORATE:
+        families = list(dict.fromkeys(f for r in roles for f in families_of(r, Track.CORPORATE)))
+        h = HIRERS[families[0] if families else "hr_ops_hris"]
+        head = h.functional_head[0]
+        india = h.india_head[0]
+    else:
+        india = ""
+        head = next((v for v in values if v not in RECRUITING_TITLES), "")
+    recruiter = next((v for v in values if v in RECRUITING_TITLES[:3]), None)
+    leader = next(
+        (v for v in values if v in ("Head of Talent Acquisition", "Head of Talent")), None
+    )
+    wanted = [v for v in (recruiter, head, india, leader) if v]
     for t in titles:
-        if t["value"] in wanted:
+        if t["value"] in wanted[:MAX_PRESELECTED_TITLES]:
             t["preselect"] = True
 
 
@@ -475,22 +493,35 @@ def _corporate_hirers(roles: Sequence[str]) -> list[str]:
     return list(dict.fromkeys([*list(dict.fromkeys(out))[:7], *hirers[0].talent]))
 
 
-def titles_to_write_to(roles: Sequence[str], track: Track = Track.ENGINEERING) -> list[str]:
-    """The usual people to write to for the roles wanted: engineering leaders for an engineering
-    role (or when no role is known), the heads of a data, product, design or sales function when
-    the role is one, then founders and recruiters. The corporate track has its own list."""
+def titles_to_write_to(
+    roles: Sequence[str], track: Track = Track.ENGINEERING, senior: bool = False
+) -> list[str]:
+    """The usual people to write to for the roles wanted, three groups: recruiting and talent,
+    HR and people, and the leaders who hire (engineering leaders for an engineering role, the
+    heads of a data, product, design or sales function when the role is one, founders; the
+    corporate track has its own leaders). Recruiters and talent teams run most hiring, so they
+    come first, then the leaders; for a senior seeker (director and above) the leaders come
+    first."""
     if track is Track.CORPORATE:
-        return _corporate_hirers(roles)
-    joined = " ".join(roles)
-    families = {f for role in roles for f in families_of(role)}
-    out: list[str] = list(_DATA_HEADS) if families & _DATA_FAMILIES else []
-    engineering = not roles or bool(families - _NOT_ENGINEERING)
-    for pattern, titles in _OTHER_FUNCTIONS:
-        if pattern.search(joined):
-            out += titles
-    if engineering:
-        out = [*_ENGINEERING[:3], *out, _ENGINEERING[3]]
-    return list(dict.fromkeys([*out, "Founder", *_RECRUITERS]))
+        leaders = _corporate_hirers(roles)
+    else:
+        joined = " ".join(roles)
+        families = {f for role in roles for f in families_of(role)}
+        out: list[str] = list(_DATA_HEADS) if families & _DATA_FAMILIES else []
+        engineering = not roles or bool(families - _NOT_ENGINEERING)
+        for pattern, titles in _OTHER_FUNCTIONS:
+            if pattern.search(joined):
+                out += titles
+        if engineering:
+            out = [*_ENGINEERING[:3], *out, _ENGINEERING[3]]
+        leaders = [*out, "Founder"]
+    leaders.append(HIRING_MANAGER)
+    groups = (
+        [leaders, [*RECRUITING_TITLES], [*HR_TITLES]]
+        if senior
+        else [[*RECRUITING_TITLES], leaders, [*HR_TITLES]]
+    )
+    return list(dict.fromkeys(t for g in groups for t in g))
 
 
 _STAGE_SCAN: tuple[tuple[SizeClass, re.Pattern[str]], ...] = (
@@ -765,15 +796,15 @@ def build_suggestions(
         _sug(t, reason=f"Related to your current role: {why}", group="related")
         for t, why in related_lines_of(now)
     ]
+    senior = bool(held) and seniority_of(held[0][0], track) in DECISION_LEVELS
     roles = _dedupe(roles, title_key)
     mark_preselected_roles(roles)
     suggestions["roles_sought"] = roles
     want_roles = [str(s["value"]) for s in roles] or list(current["roles_sought"] or [])
     suggestions["target_titles"] = [
-        _sug(t, reason=USUAL_MANAGERS) for t in titles_to_write_to(want_roles, track)
+        _sug(t, reason=USUAL_MANAGERS) for t in titles_to_write_to(want_roles, track, senior)
     ]
-    if track is Track.CORPORATE:
-        mark_preselected_titles(suggestions["target_titles"], want_roles)
+    mark_preselected_titles(suggestions["target_titles"], want_roles, track)
 
     places: list[dict[str, Any]] = []
     home = str(where[0]["value"]) if where else str(profile.get("location") or "")

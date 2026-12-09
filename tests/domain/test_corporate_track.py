@@ -132,7 +132,11 @@ def test_an_engineer_who_lists_workday_and_sap_gets_no_hr_roles() -> None:
 
 def test_corporate_contacts() -> None:
     wanted = titles_to_write_to(["Total Rewards Manager"], CORPORATE)
-    assert wanted[0] == "Head of Total Rewards"
+    assert wanted[0] == "Recruiter" and "Head of Total Rewards" in wanted  # recruiters first
+    assert wanted.index("Head of Total Rewards") < wanted.index("Head of HR")
+    assert titles_to_write_to(["Total Rewards Manager"], CORPORATE, senior=True)[0] == (
+        "Head of Total Rewards"
+    )
     assert "Chief Human Resources Officer" in wanted and "Talent Acquisition Manager" in wanted
     how = {"seeker": True, "track": CORPORATE}
     assert wanted_index("CHRO", wanted, **how) < len(wanted)  # type: ignore[arg-type]

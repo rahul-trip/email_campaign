@@ -62,14 +62,27 @@ export const useWhen = () => useSay()(when, moment);
 /** A job seeker's line of work, worked out by the server from their résumé. */
 export type Track = "engineering" | "corporate";
 
+/** Who to write to, in three groups. Recruiters and talent teams run most hiring, so they come first. */
+const RECRUITING = ["Recruiter", "Technical Recruiter", "Senior Recruiter", "Talent Acquisition Partner", "Talent Acquisition Manager", "Recruiting Manager", "Sourcer", "Head of Talent Acquisition", "Head of Talent", "TA Lead"];
+const HR_PEOPLE = ["HR Business Partner", "People Partner", "HR Manager", "People Operations", "Head of HR", "Head of People", "HR Head India"];
+const ENGINEERING_LEADERS = ["CTO", "VP Engineering", "Head of Engineering", "Director of Engineering", "Engineering Manager", "Head of AI", "Tech Lead", "Founder", "Co-founder", "Hiring Manager"];
+const CORPORATE_LEADERS = ["Head of HR India", "Chief Human Resources Officer", "Head of Total Rewards", "Head of HR Operations", "Head of Learning and Development", "Hiring Manager"];
+export type TitleGroup = { label: string; options: string[] };
+const titleGroups = (leaders: string[]): TitleGroup[] => [
+  { label: "Recruiting and talent", options: RECRUITING },
+  { label: "HR and people", options: HR_PEOPLE },
+  { label: "Leaders who hire", options: leaders },
+];
+
 const ENGINEERING = {
   roles: ["Backend Engineer", "Full-stack Engineer", "Frontend Engineer", "Senior Software Engineer", "Staff Software Engineer", "Platform Engineer", "DevOps Engineer", "Site Reliability Engineer", "AI/ML Engineer", "Data Engineer", "Engineering Manager", "Tech Lead"],
   gateRoles: ["Backend Engineer", "Full-stack Engineer", "Frontend Engineer", "Senior Software Engineer", "Staff Software Engineer", "Platform Engineer", "DevOps Engineer", "Site Reliability Engineer", "AI/ML Engineer", "LLM/GenAI Engineer", "Data Engineer", "Engineering Manager", "Tech Lead"],
-  writeTo: ["CTO", "VP Engineering", "Head of Engineering", "Founder"],
-  titleOptions: ["CTO", "VP Engineering", "Head of Engineering", "Director of Engineering", "Engineering Manager", "Head of AI", "Tech Lead", "Founder", "Co-founder", "Technical Recruiter", "Talent Acquisition", "Head of Talent"],
+  writeTo: ["Recruiter", "Head of Engineering", "Head of Talent Acquisition"],
+  titleGroups: titleGroups(ENGINEERING_LEADERS),
+  titleOptions: [...RECRUITING, ...ENGINEERING_LEADERS, ...HR_PEOPLE],
   questions: ["Are they hiring engineers now? For which roles?", "What is their technical stack?"],
-  findRoles: ["Founder", "CEO", "CTO", "Head of Engineering", "Engineering Manager", "Recruiter", "Head of Talent"],
-  recordRoles: ["Founder", "Co-founder", "CEO", "CTO", "Head of Engineering", "Engineering Manager", "Recruiter", "Head of Talent"],
+  findRoles: ["Founder", "CEO", "CTO", "Head of Engineering", "Engineering Manager", "Recruiter", "Technical Recruiter", "Talent Acquisition Manager", "Head of Talent", "HR Manager"],
+  recordRoles: ["Founder", "Co-founder", "CEO", "CTO", "Head of Engineering", "Engineering Manager", "Recruiter", "Technical Recruiter", "Talent Acquisition Manager", "Head of Talent", "HR Manager"],
   places: ["Remote", "India", "United States", "Europe", "Germany", "Netherlands", "Ireland", "United Kingdom", "France", "Spain", "Portugal", "Sweden", "Poland", "Switzerland"],
   mustExample: "e.g. Async-first engineering culture",
   skills: "Stack",
@@ -88,7 +101,7 @@ const ENGINEERING = {
   profileTask: { source: "github", title: "Add your GitHub", action: "Add GitHub", body: "Notes can point to your public work." },
 };
 
-const CORPORATE_PEOPLE = ["Head of HR India", "Chief Human Resources Officer", "Head of Total Rewards", "Head of HR Operations", "Head of Learning and Development", "Talent Acquisition Manager", "Head of Talent Acquisition"];
+const CORPORATE_PEOPLE = [...RECRUITING, ...HR_PEOPLE, ...CORPORATE_LEADERS];
 const CORPORATE_ROLES = ["Total Rewards Manager", "Compensation and Benefits Manager", "HR Operations Manager", "HRIS Manager", "HR Business Partner", "Process Excellence Manager", "Operational Excellence Lead", "Learning and Development Manager", "Training Manager", "Talent Development Manager"];
 
 export const TRACK_WORDS: Record<Track, typeof ENGINEERING> = {
@@ -96,7 +109,8 @@ export const TRACK_WORDS: Record<Track, typeof ENGINEERING> = {
   corporate: {
     roles: CORPORATE_ROLES,
     gateRoles: CORPORATE_ROLES,
-    writeTo: ["Head of HR India", "Chief Human Resources Officer", "Talent Acquisition Manager", "Head of Talent Acquisition"],
+    writeTo: ["Talent Acquisition Manager", "Head of HR India", "Head of Talent Acquisition"],
+    titleGroups: titleGroups(CORPORATE_LEADERS),
     titleOptions: CORPORATE_PEOPLE,
     questions: ["Are they hiring for roles like mine now? Which ones?", "Do they have a team where I want to work, or hire remotely?"],
     findRoles: CORPORATE_PEOPLE,

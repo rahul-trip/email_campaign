@@ -173,9 +173,12 @@ def test_code_derives_the_places_titles_and_sizes() -> None:
     assert place_for("Pune, India") == "India" and place_for("Leeds") == "United Kingdom"
     assert place_for("Berlin") == "Germany" and place_for("Vienna, Austria") == "Europe"
     assert place_for("Nowhereville") is None
-    assert titles_to_write_to(["Backend Engineer"])[:3] == [
+    # Recruiters run most hiring, so they come first; a senior seeker's list leads with leaders.
+    assert titles_to_write_to(["Backend Engineer"])[:2] == ["Recruiter", "Technical Recruiter"]
+    assert titles_to_write_to(["Backend Engineer"], senior=True)[:3] == [
         "CTO", "VP Engineering", "Head of Engineering",
     ]  # fmt: skip
+    assert "HR Business Partner" in titles_to_write_to(["Backend Engineer"])
     assert "Head of Product" in titles_to_write_to(["Product Manager"])
     assert "Founder" in titles_to_write_to([]) and "Technical Recruiter" in titles_to_write_to([])
     found = dict(sizes_in_text("Acme (120 employees)\nBigco, Nasdaq listed\nSeed-stage Foo"))
@@ -375,13 +378,14 @@ def test_a_corporate_city_is_ticked_and_remote_only_offered() -> None:
 
 
 def test_top_three_hirers_are_ticked_for_a_corporate_resume() -> None:
-    from outbound.domain.role_families import HIRERS
+    from outbound.domain.role_families import HIRERS, RECRUITING_TITLES
 
     f = _fields(HR_CV, {"location": "Gurugram, India"})
     ticked = [s["value"] for s in f["target_titles"]["suggestions"] if s.get("preselect")]
     if f["target_titles"]["suggestions"]:
-        assert 1 <= len(ticked) <= 3
+        assert 1 <= len(ticked) <= 4
         assert all(
-            any(t in h.functional_head + h.india_head + h.talent for h in HIRERS.values())
+            t in RECRUITING_TITLES
+            or any(t in h.functional_head + h.india_head + h.talent for h in HIRERS.values())
             for t in ticked
         )

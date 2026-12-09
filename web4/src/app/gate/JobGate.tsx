@@ -312,6 +312,7 @@ function WantForm({ data, track }: { data: GateData; track: ReturnType<typeof us
                   values={want.titles}
                   onChange={(v) => set("titles", v)}
                   options={track.titleOptions}
+                  groups={track.titleGroups}
                   max={12}
                   placeholder="Search titles, or type your own"
                 />

@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from outbound.domain.entities import Contact
 from outbound.domain.enums import ContactSource, Track
 from outbound.domain.role_families import NEVER_TARGET
+from outbound.domain.title_match import match_title
 
 _ABBREVIATIONS = {
     "ceo": "chief executive officer",
@@ -244,6 +245,9 @@ def is_decision_maker(
         return False
     if wanted_index(title, wanted, seeker=seeker, track=track) < len(wanted):
         return True
+    # Synonyms, abbreviations and word order count too (``title_match``).
+    if seeker and any(match_title(t, title).matches for t in wanted):
+        return True
     # A job seeker's commercial or recruiting title decides nothing about engineers.
     corporate = seeker and track is Track.CORPORATE
     level = seniority_of(title, track if corporate else Track.ENGINEERING)
@@ -315,7 +319,7 @@ def rank_contacts(
     def key(contact: Contact) -> tuple[int, ...]:
         chosen = contact.source is ContactSource.OPERATOR or contact.id in chosen_ids
         if chosen:
-            return (0, 0, 0, contact.rank, 0, 0)
+            return (0, 0, 0, contact.rank, 0, 0, 0, 0)
         level = _level_index(seniority_of(contact.title, reading))
         if seeker and _outranked(contact.title, corporate):
             level = _level_index(OTHER)  # founders and CTOs come first, whoever else was found
@@ -325,7 +329,17 @@ def rank_contacts(
         # ones nobody asked for (IT, HR, finance, legal ...), then seniority.
         matched = 0 if wanted < len(wanted_titles) else 1
         off = 0 if seeker else int(bool(_back_office(contact.title) - asked))
-        return (1, tier, matched if not seeker else 0, off, wanted, level, contact.rank)
+        # A founder is a full match for any wish, so founders still lead the other chiefs.
+        close = (
+            -100
+            if seeker and _FOUNDER.search(normalise_title(contact.title or ""))
+            else (
+                -max((match_title(t, contact.title).score for t in wanted_titles), default=0)
+                if seeker
+                else 0
+            )
+        )
+        return (1, tier, matched if not seeker else 0, off, wanted, level, close, contact.rank)
 
     ordered = sorted(contacts, key=key)
     return [

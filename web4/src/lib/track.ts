@@ -50,6 +50,9 @@ export function useTrack() {
   /** The ones the server ticks for the person (rules in `domain/suggestions.py`), corporate only. */
   const picked = (key: string): string[] =>
     corporate ? (suggested.data?.sections ?? []).flatMap((s) => s.fields).filter((f) => f.key === key).flatMap((f) => f.suggestions.filter((x) => x.preselect).map((x) => String(x.value))) : [];
+  // The few titles the server ticks, on either track (never more than four).
+  const ticked = (key: string): string[] =>
+    (suggested.data?.sections ?? []).flatMap((s) => s.fields).filter((f) => f.key === key).flatMap((f) => f.suggestions.filter((x) => x.preselect).map((x) => String(x.value)));
   const words = TRACK_WORDS[track];
   return {
     suggested: values,
@@ -60,7 +63,8 @@ export function useTrack() {
     pending: suggested.isLoading || profile.isLoading,
     privateTerms: termsOf(saved?.private_terms),
     roles: (base: string[]) => [...new Set([...values("roles_sought"), ...base])],
-    writeTo: values("target_titles").length ? values("target_titles") : words.writeTo,
+    writeTo: ticked("target_titles").length ? ticked("target_titles") : words.writeTo,
     titleOptions: [...new Set([...values("target_titles"), ...words.titleOptions])],
+    titleGroups: words.titleGroups,
   };
 }
