@@ -52,7 +52,7 @@ On a catch-all domain nothing is resolved by itself. A lead with a LinkedIn mess
 ## Open
 
 - No Workday or SmartRecruiters adapter (the `robots.txt` and terms checks above).
-- The employer-group domains (`outbound/providers/data/corporate_groups.json`) are partly unverified.
+- The employer-group domains (`outbound/providers/data/corporate_groups.json`) were checked on 2026-12-09 with `scripts/check_corporate_groups.py` (DNS A/MX and one home-page GET of the employer's own site, never a job site): all 72 resolve; 11 big-company sites refuse automated page reads (DNS-verified only). A domain with no DNS answer moves, with `--write`, to the group's `unverified` list, which is kept for the record and never proposed. Re-run by hand now and then.
 - web4 does not show the server's quick answers for years, kind of company and what to avoid.
 - Production has not been checked for companies saved as `bank.in` before it became a suffix.
 - No Postgres test run.
