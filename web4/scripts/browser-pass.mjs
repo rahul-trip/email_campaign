@@ -72,11 +72,11 @@ await flow("archive + undo (WRITE)", async () => {
   if (!(after === before - 1 && restored === before)) throw new Error(`counts ${before} ${after} ${restored}`);
   return `archive buttons ${before}->${after}->${restored}`;
 });
-await flow("command palette opens and finds Reports", async () => {
+await flow("command palette opens and finds Scoreboard", async () => {
   await page.goto(B + "/w/default/"); await page.waitForTimeout(1500);
   await page.keyboard.press("Meta+k"); await page.waitForTimeout(500);
-  await page.keyboard.type("Reports"); await page.waitForTimeout(400); await page.keyboard.press("Enter"); await page.waitForTimeout(1500);
-  const h1 = await page.locator("h1").first().innerText(); if (h1 !== "Reports") throw new Error("landed on " + h1); return "ok";
+  await page.keyboard.type("Scoreboard"); await page.waitForTimeout(400); await page.keyboard.press("Enter"); await page.waitForTimeout(1500);
+  const h1 = await page.locator("h1").first().innerText(); if (h1 !== "Scoreboard") throw new Error("landed on " + h1); return "ok";
 });
 await flow("bell opens with notices", async () => {
   await page.goto(B + "/w/default/"); await page.waitForTimeout(1500);
