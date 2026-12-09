@@ -39,7 +39,7 @@ export function ForgotPassword() {
     <PublicFrame title="Reset your password" subtitle="We email you a link that works once, for 30 minutes.">
       {ask.isSuccess ? (
         <Notice tone="good" title="Check your email">
-          If {email.trim()} has an account, a reset link is on its way. It can take a minute or two; look in spam as well.
+          If {email.trim()} can sign in or has an invitation, we have emailed it. It can take a minute or two; look in spam as well.
         </Notice>
       ) : (
         <form onSubmit={submit} noValidate className="space-y-4">

@@ -487,7 +487,10 @@ class IdentityService:
             return
         with self._identity() as ids:
             user = ids.users.by_email(email)
-            if user is None or user.status is not UserStatus.ACTIVE:
+            if user is None:
+                self._reinvite(email)
+                return
+            if user.status is not UserStatus.ACTIVE:
                 return
             token, token_hash = new_token()
             ids.tokens.revoke_open(AuthTokenPurpose.RESET, user.email)
@@ -512,7 +515,10 @@ class IdentityService:
             return
         with self._identity() as ids:
             user = ids.users.by_email(email)
-            if user is None or not _may_use_a_link(user):
+            if user is None:
+                self._reinvite(email)
+                return
+            if not _may_use_a_link(user):
                 return
             token, token_hash = new_token()
             expires = utcnow() + SIGN_IN_TTL
@@ -665,6 +671,27 @@ class IdentityService:
             ids.commit()
         self._send_invite(workspace_id, address, token, by=by, role=role)
         return invitation
+
+    def _reinvite(self, email: str) -> None:
+        """Someone with no account asked for a reset or a link: if a workspace invitation to
+        them is still open, send it again with a fresh link (the old one stops working). Says
+        nothing to the caller and never raises, so it cannot reveal that an invitation exists."""
+        with self._identity() as ids:
+            open_ones = [t for t in ids.tokens.open_invites_for(email, utcnow()) if t.workspace_id]
+            if not open_ones:
+                return
+            invitation = open_ones[-1]
+            token, token_hash = new_token()
+            ids.tokens.replace_hash(invitation.id, token_hash, utcnow() + INVITE_TTL)
+            ids.commit()
+        log.info("invitation_resent_on_request", invitation_id=invitation.id)
+        with contextlib.suppress(IdentityError):
+            self._send_invite(
+                invitation.workspace_id or "",
+                invitation.email,
+                token,
+                role=invitation.role or None,
+            )
 
     def resend(self, workspace_id: str, invitation_id: str, *, by: str | None) -> None:
         with self._identity() as ids:

@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import Engine, text, update
 
 from outbound.api.deps import Services
+from outbound.db.models import AuthTokenRow
+from outbound.db.types import utcnow
 from outbound.domain.enums import MembershipRole, PlatformRole, UserStatus
 from outbound.providers.adapters.transactional_email import LogEmail
 from tests.api.conftest import ADMIN, HEADERS, PASSWORD, Api, add_user, sign_in
@@ -380,3 +382,55 @@ def test_the_emails_people_get_are_multipart_with_one_link_and_a_greeting(
     reset = outbox.sent[-1]
     assert reset.subject == "Reset your Outbound password"
     assert "reset-password?token=" in reset.text and "Your password stays the same." in reset.text
+
+
+# ------------------------------------------------------------------ invitation sent again
+
+FORGOT = "/api/auth/password/forgot"
+LINK = "/api/auth/sign-in-link"
+
+
+@pytest.mark.parametrize("path", [FORGOT, LINK])
+def test_asking_for_a_reset_or_link_sends_a_waiting_invitation_again(
+    app: FastAPI, api: Api, outbox: LogEmail, path: str
+) -> None:
+    api.post("/api/team/invitations", json={"email": "pat@customer.example"})
+    first = link_token(outbox, "invite")
+    sent = len(outbox.sent)
+    other = TestClient(app).post(path, json={"email": "nobody@customer.example"}, headers=HEADERS)
+    asked = TestClient(app).post(path, json={"email": "pat@customer.example"}, headers=HEADERS)
+    assert (asked.status_code, asked.json()) == (other.status_code, other.json())
+    assert len(outbox.sent) == sent + 1 and outbox.sent[-1].to == "pat@customer.example"
+    second = link_token(outbox, "invite")
+    assert second != first
+    assert TestClient(app).get(f"/api/auth/invitations/{first}").status_code == 400
+    assert TestClient(app).get(f"/api/auth/invitations/{second}").status_code == 200
+
+
+@pytest.mark.parametrize("path", [FORGOT, LINK])
+def test_an_expired_invitation_is_not_sent_on_request(
+    app: FastAPI, api: Api, outbox: LogEmail, engine: Engine, path: str
+) -> None:
+    api.post("/api/team/invitations", json={"email": "pat@customer.example"})
+    with engine.begin() as conn:
+        conn.execute(update(AuthTokenRow).values(expires_at=utcnow() - timedelta(minutes=1)))
+    sent = len(outbox.sent)
+    TestClient(app).post(path, json={"email": "pat@customer.example"}, headers=HEADERS)
+    assert len(outbox.sent) == sent
+
+
+def test_the_reset_limit_also_covers_the_invitation(
+    app: FastAPI, api: Api, outbox: LogEmail
+) -> None:
+    api.post("/api/team/invitations", json={"email": "pat@customer.example"})
+    sent = len(outbox.sent)
+    for _ in range(8):
+        TestClient(app).post(FORGOT, json={"email": "pat@customer.example"}, headers=HEADERS)
+    assert 1 <= len(outbox.sent) - sent < 8
+
+
+def test_an_account_holder_still_gets_a_reset_link_not_an_invitation(
+    app: FastAPI, outbox: LogEmail
+) -> None:
+    TestClient(app).post(FORGOT, json={"email": ADMIN}, headers=HEADERS)
+    assert "reset-password?token=" in outbox.sent[-1].text
