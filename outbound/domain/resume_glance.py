@@ -136,11 +136,22 @@ def employer_name(text: str, track: Track = Track.ENGINEERING) -> str:
     return name
 
 
+# A phrase that ends in one of these words names a function or a job, not a company.
+_FUNCTION_END = re.compile(
+    r"\b(administration|operations|support|management|executive|analyst|officer|specialist|"
+    r"associate|coordinator|assistant|manager)\s*$",
+    re.IGNORECASE,
+)
+
+
 def looks_like_title(name: str) -> bool:
-    """A job title or function, not a private employer term ("Stock administration")."""
+    """A job title or function, not a private employer term ("Stock administration"). Read after
+    Unicode NFKC, so a ligature ("Oﬃcer") is read as the word it spells."""
+    name = unicodedata.normalize("NFKC", name)
     return bool(
         _is_title_phrase(name)
         or _TITLE_NOUN.search(name)
+        or _FUNCTION_END.search(name.strip(" .,;"))
         or _role_words(Track.CORPORATE).search(name)
     )
 

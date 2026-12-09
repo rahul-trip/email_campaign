@@ -67,6 +67,7 @@ export function DraftPanel({
   compact,
   mailboxes,
   onAdvance,
+  onRewrite,
   onSkip,
 }: {
   item: ReviewItem;
@@ -79,6 +80,8 @@ export function DraftPanel({
   compact: boolean;
   /** The draft has left the queue (approved, rejected or sent back): move on. */
   onAdvance: () => void;
+  /** Sent back to be written again: the list keeps the note, saying it is being rewritten. */
+  onRewrite?: () => void;
   onSkip: () => void;
 }) {
   const { mode, words } = useMode();
@@ -179,7 +182,8 @@ export function DraftPanel({
       writeDraft(id, null);
       finish();
       toast({ message: `Sent back to be written again · ${name}` });
-      onAdvance();
+      if (onRewrite) onRewrite();
+      else onAdvance();
     },
   });
   const [instructions, setInstructions] = useState("");
@@ -586,6 +590,24 @@ export function DraftPanel({
               ))}
             </ul>
           )}
+        </div>
+      )}
+      {job && !item.flagged && (issues.length > 0 || item.proof_page_reason === "no_https") && (
+        <div aria-label="To look at" className="mt-4 border-t border-line pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-small font-semibold text-attention">To look at</span>
+            {!edited && issues.length > 0 && (
+              <Button size="sm" variant="secondary" ai busy={rewrite.isPending} disabled={readOnly} {...ro} onClick={() => rewrite.mutate()}>
+                Rewrite this note
+              </Button>
+            )}
+          </div>
+          <ul className="mt-2 list-disc space-y-0.5 pl-5 text-small text-ink-2 [overflow-wrap:anywhere]">
+            {issues.map((i) => (
+              <FlagReason key={i.rule + i.message} text={plainError(i.message)} />
+            ))}
+            {item.proof_page_reason === "no_https" && <li>No page link: the note stays private. Rewriting cannot add one; this app needs an https address first.</li>}
+          </ul>
         </div>
       )}
       {compactJob && <div className="mt-4 border-t border-line pt-3">{toneRow}</div>}

@@ -8,7 +8,9 @@ import { useCurrent } from "../app/session";
 import { useMode } from "../mode/ModeContext";
 import { Button, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
 import { MasterDetail } from "../ui/nav";
+import { ThinkingDots } from "../ui/Thinking";
 import { useToast } from "../ui/overlay";
+import type { ReviewItem } from "../lib/cards";
 import { DraftPanel } from "./review/Panel";
 import { matchesOnly, NarrowChips, ONLY, Queue, QueueSkeleton, ReviewedToday, type Reviewed, type Sort } from "./review/Queue";
 import { readSkipped, useWide, writeSkipped } from "./review/local";
@@ -58,9 +60,15 @@ export function ReviewPage() {
   const skipped = useMemo(() => new Set(skippedIds), [skippedIds]);
 
   // Best fit first (hot ones lead a tie); drafts skipped for now sink to the end.
+  // A note sent back to be written again stays in the list as "Rewriting…" until its new draft arrives.
+  const [rewriting, setRewriting] = useState<ReviewItem[]>([]);
+  const waiting = useMemo(() => {
+    const here = new Set((queue.data ?? []).map((i) => i.company.id));
+    return rewriting.filter((r) => !here.has(r.company.id));
+  }, [rewriting, queue.data]);
   const items = useMemo(
     () =>
-      [...(queue.data ?? [])]
+      [...(queue.data ?? []), ...waiting]
         .filter((i) => matchesOnly(i, only))
         .sort(
           (a, b) =>
@@ -69,7 +77,7 @@ export function ReviewPage() {
               ? (b.company.fit_score ?? -1) - (a.company.fit_score ?? -1) || Number(b.company.hot) - Number(a.company.hot)
               : ((a.message.created_at ?? "") < (b.message.created_at ?? "") ? -1 : 1) * (sort === "oldest" ? 1 : -1)),
         ),
-    [queue.data, skipped, sort, only],
+    [queue.data, waiting, skipped, sort, only],
   );
   const setOnly = (o: string | undefined) => void navigate({ search: (p: Record<string, unknown>) => ({ ...p, only: o }), replace: true } as never);
   const index = Math.max(
@@ -134,7 +142,14 @@ export function ReviewPage() {
       : "Nothing is waiting for you."
     : undefined;
 
-  const panel = current && (
+  const panel = current && waiting.some((r) => r.message.id === current.message.id) ? (
+    <div role="status" data-testid="rewriting" className="rounded-card border border-line bg-surface p-5">
+      <p className="flex items-center gap-2 text-body font-semibold text-ink">
+        <ThinkingDots /> Rewriting…
+      </p>
+      <p className="mt-1 text-small text-muted">{current.company.name ?? current.company.domain}: the new note appears here when it is written.</p>
+    </div>
+  ) : current && (
     <DraftPanel
       key={current.message.id}
       item={current}
@@ -147,6 +162,7 @@ export function ReviewPage() {
       readOnly={!workspace.role}
       compact={!wide}
       onAdvance={advance}
+      onRewrite={() => setRewriting((r) => [...r, current])}
       onSkip={skip}
     />
   );

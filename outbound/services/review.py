@@ -17,7 +17,13 @@ from typing import Any
 from outbound.db.errors import ConcurrencyConflict, NotFound
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import AUTO, OPERATOR
-from outbound.domain.copy_lint import LintRules, lint
+from outbound.domain.copy_lint import LintRules, core_of, lint
+from outbound.domain.corporate_note_lint import (
+    award_opener_issues,
+    current_employer_issues,
+    role_match_issues,
+    stock_phrase_issues,
+)
 from outbound.domain.editing import edit_distance
 from outbound.domain.entities import (
     Company,
@@ -34,10 +40,12 @@ from outbound.domain.enums import (
     EntityType,
     MessageState,
     ProofPageState,
+    Track,
     UsageStep,
     WorkspaceKind,
 )
 from outbound.domain.footer import split_footer
+from outbound.domain.job_roles import roles_for_note
 from outbound.domain.policies import CountryRules
 from outbound.domain.private_terms import found_in, strings_of
 from outbound.domain.profile_lists import (
@@ -62,11 +70,13 @@ from outbound.domain.proof_page import (
     proof_address,
 )
 from outbound.domain.sender_claims import claim_issues
+from outbound.domain.track import track_of
 from outbound.domain.words import say
 from outbound.metering.metered import call_scope
 from outbound.providers.ports import LlmClient
 from outbound.services.voice import kind_in, say_in
 from outbound.stages.copy.graph import Revision, revise_email
+from outbound.stages.copy.stage import WRITER_FINGERPRINT_VERSION
 from outbound.stages.policy import country_rules
 
 
@@ -156,6 +166,7 @@ BLOCKING_RULES = frozenset(
         "jargon",
         "weak_opener",
         "sender_claim",
+        "current_employer",
     }
 )
 
@@ -190,10 +201,50 @@ def _stale_checked(message: Message, profile: Mapping[str, Any], seeker: bool) -
     return dataclasses.replace(message, lint_report={**report, "flagged": True, "issues": issues})
 
 
-def _checked(message: Message, workspace: Any) -> Message:
+def _flag(message: Message, found: list[dict[str, str]]) -> Message:
+    report = dict(message.lint_report or {})
+    have = {(i.get("rule"), i.get("message")) for i in report.get("issues") or []}
+    issues = list(report.get("issues") or [])
+    issues += [i for i in found if (i["rule"], i["message"]) not in have]
+    return dataclasses.replace(message, lint_report={**report, "flagged": True, "issues": issues})
+
+
+def _corporate_checked(
+    message: Message,
+    profile: Mapping[str, Any],
+    seeker: bool,
+    research: Mapping[str, Any] | None,
+) -> Message:
+    """A corporate seeker's stored note gets the corporate lints again (the stock triad, an
+    award opener, "my current employer", the wrong role against the posting), and a note written
+    under older writing rules is flagged: both were only checked when a note was written.
+    Sellers and engineers: never."""
+    if not seeker or track_of(profile) is not Track.CORPORATE:
+        return message
+    body = core_of(message.generated_body)
+    found = [
+        *stock_phrase_issues(body),
+        *award_opener_issues(body),
+        *current_employer_issues(f"{message.subject}\n{body}"),
+    ]
+    roles = roles_for_note(research) if research else None
+    found += role_match_issues(body, roles)
+    issues = [{"rule": i.rule, "message": i.message} for i in found]
+    if (message.snippets or {}).get("writer_version") != WRITER_FINGERPRINT_VERSION:
+        issues.append({"rule": "writer_old", "message": OLD_RULES_REASON})
+    return _flag(message, issues) if issues else message
+
+
+OLD_RULES_REASON = "Written under older writing rules. Rewrite this note."
+
+
+def _checked(
+    message: Message, workspace: Any, research: Mapping[str, Any] | None = None
+) -> Message:
     profile = workspace.sender_profile if workspace else {}
     seeker = bool(workspace) and workspace.kind is WorkspaceKind.JOB_SEEKER
-    return _stale_checked(_privacy_checked(message, profile), profile, seeker)
+    checked = _stale_checked(_privacy_checked(message, profile), profile, seeker)
+    return _corporate_checked(checked, profile, seeker, research)
 
 
 def _privacy_checked(message: Message, profile: Mapping[str, Any]) -> Message:
@@ -254,8 +305,11 @@ class ReviewService:
         with self._uow(self._workspace_id) as uow:
             messages = uow.messages.in_state(MessageState.GENERATED, limit, best_first=best_first)
             workspace = uow.workspace()
-            messages = [_checked(m, workspace) for m in messages]
             companies = uow.companies.get_many({m.company_id for m in messages})
+            messages = [
+                _checked(m, workspace, getattr(companies.get(m.company_id), "research", None))
+                for m in messages
+            ]
             contacts = uow.contacts.get_many({m.contact_id for m in messages})
             addresses = uow.emails.get_many({m.contact_email_id for m in messages})
             rules = country_rules(uow)
@@ -775,8 +829,8 @@ class ReviewService:
 
     def _item(self, uow: UnitOfWork, message: Message) -> QueueItem:
         workspace = uow.workspace()
-        message = _checked(message, workspace)
         company = uow.companies.get(message.company_id)
+        message = _checked(message, workspace, company.research)
         contact = uow.contacts.get(message.contact_id)
         address = uow.emails.get(message.contact_email_id)
         skips = _skips(
