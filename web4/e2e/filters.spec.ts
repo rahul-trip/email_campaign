@@ -113,3 +113,18 @@ test("To approve on a phone: the chips are there and nothing scrolls sideways", 
   await expect(page).toHaveURL(/only=flagged/);
   expect(await fits(page)).toBeTruthy();
 });
+
+test("Menu: LinkedIn messages sits right under To approve, and the badges are read out", async ({ page }) => {
+  await signIn(page);
+  await page.route(/\/api\/linkedin\?/, (route) =>
+    route.fulfill({ json: { items: [], total: 120, showing: 0, offset: 0, limit: 1, next_offset: null, truncated: false, note: null } }),
+  );
+  await page.goto("/w/default");
+  await expect(page.getByRole("link", { name: /^To approve/ }).first()).toBeVisible();
+  const names = await page.getByRole("navigation", { name: "Main" }).first().getByRole("link").allInnerTexts();
+  const labels = names.map((n) => n.trim());
+  const at = labels.findIndex((n) => n.startsWith("To approve"));
+  expect(labels[at + 1]).toMatch(/^LinkedIn messages/);
+  await expect(page.getByRole("link", { name: /LinkedIn messages/ }).first()).toContainText("99+");
+  await expect(page.getByRole("link", { name: /LinkedIn messages/ }).first()).toContainText("120 LinkedIn messages waiting");
+});

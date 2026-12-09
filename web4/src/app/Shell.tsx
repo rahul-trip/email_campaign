@@ -14,7 +14,7 @@ import { Bell } from "./Bell";
 import { CampaignGate } from "./gate/CampaignGate";
 import { useGate } from "./gate/useGate";
 import { initials, ModeTag, type MenuName } from "./menus";
-import { here, useNav, type NavItem } from "./nav";
+import { badgeText, here, useNav, type NavItem } from "./nav";
 import { MOD, Palette, Shortcuts, typing } from "./Palette";
 import { isViewing, useCurrent } from "./session";
 import { useSetup } from "../lib/setup";
@@ -153,7 +153,8 @@ function NavLink({ item, current }: { item: NavItem; current: boolean }) {
             item.tone === "attention" ? "bg-attention-soft text-attention" : "bg-surface-3 text-ink-2",
           )}
         >
-          {item.badge}
+          <span aria-hidden>{badgeText(item.badge)}</span>
+          <span className="sr-only">{item.badge} {item.waiting ?? "waiting"}</span>
         </span>
       ) : null}
     </Link>
@@ -296,7 +297,8 @@ function TabBar({ items, pathname, base }: { items: NavItem[]; pathname: string;
                     item.tone === "attention" ? "bg-attention-soft text-attention" : "bg-surface-3 text-ink-2",
                   )}
                 >
-                  {item.badge}
+                  <span aria-hidden>{badgeText(item.badge)}</span>
+                  <span className="sr-only">{item.badge} {item.waiting ?? "waiting"}</span>
                 </span>
               ) : null}
             </span>

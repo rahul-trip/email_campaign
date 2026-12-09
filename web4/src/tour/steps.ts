@@ -43,7 +43,7 @@ export function tourSteps(mode: Mode, words: Words, mod: string): TourStep[] {
     },
     {
       id: "records",
-      targets: ["nav-leads"],
+      targets: ["nav-leads", "nav-more"],
       title: `Every ${words.record.toLowerCase()} in one list`,
       body: `Filter by status and ${words.score.toLowerCase()}; the filters stay in the link. Open one to see its research and why it ${job ? "fits you" : "fits"}.`,
     },
