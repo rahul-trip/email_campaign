@@ -4774,6 +4774,11 @@ export interface components {
          * @description The open role that best matches the person, for the line above a note.
          */
         BestRoleOut: {
+            /**
+             * Listed On
+             * @default
+             */
+            listed_on?: string;
             /** Place */
             place: string;
             /** Title */
@@ -7042,6 +7047,11 @@ export interface components {
             contact?: "ready" | "searching" | "none";
             /** Domain */
             domain: string;
+            /**
+             * Listed On
+             * @default
+             */
+            listed_on?: string;
             /** Place */
             place: string;
             /** Published */

@@ -469,6 +469,7 @@ class OpenRoleItemOut(Out):
     # Someone to write to at the company: found, still being looked for, or nobody.
     contact: Literal["ready", "searching", "none"] = "none"
     why: str = ""  # why the role suits the person ("Same line of work: AI application engineering")
+    listed_on: str = ""  # the board page that listed it: the link when it has none of its own
 
 
 class YcJobsOut(Out):
@@ -939,6 +940,7 @@ class BestRoleOut(Out):
     title: str
     place: str
     url: str
+    listed_on: str = ""
 
 
 class ReviewItemOut(Out):

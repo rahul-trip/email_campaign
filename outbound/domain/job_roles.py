@@ -428,6 +428,7 @@ def build_roles(
     source: str,
     hosts: Iterable[str],
     company_domain: str,
+    listed_on: str = "",
 ) -> list[dict[str, Any]]:
     """The stored list: matches first (the strongest first, a feed's order within a strength),
     at most ``MAX_ROLES``. A title is kept once per place."""
@@ -455,6 +456,9 @@ def build_roles(
                     "source": source,
                     "match": strength > 0,
                     "why": matched.why,
+                    # The board's public page that listed the role: the link when it has none of
+                    # its own. Left out unless set, so older records stay as they were.
+                    **({"listed_on": listed_on} if listed_on else {}),
                 },
             )
         )
@@ -578,11 +582,14 @@ def best_role(research: Mapping[str, Any] | None) -> dict[str, str] | None:
     if not shown:
         return None
     first = shown[0]
-    return {
+    shown_role = {
         "title": str(first.get("title") or ""),
         "place": str(first.get("place") or ""),
         "url": str(first.get("url") or ""),
     }
+    if first.get("listed_on"):
+        shown_role["listed_on"] = str(first["listed_on"])
+    return shown_role
 
 
 def roles_evidence(research_roles: object, limit: int = 15) -> str:

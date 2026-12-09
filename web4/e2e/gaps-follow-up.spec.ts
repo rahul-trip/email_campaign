@@ -699,7 +699,7 @@ test("job-seeker record: Open roles card and What came of it outcome saving", { 
   // Open roles card
   const rolesCard = page.locator('section[aria-labelledby="open-roles"]');
   await expect(rolesCard.getByText("1 of 2 match you")).toBeVisible();
-  await expect(rolesCard.getByText("Senior Backend Engineer — London, Remote")).toBeVisible();
+  await expect(rolesCard.getByRole("link", { name: /Senior Backend Engineer/ })).toBeVisible();
   await rolesCard.getByRole("button", { name: "Check again" }).click();
   await expect.poll(() => rolesRefreshed).toBe(1);
   await expect(page.getByText("Open roles checked again.")).toBeVisible();

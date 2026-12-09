@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, CircleCheck, RefreshCw } from "lucide-react";
+import { CircleCheck, RefreshCw } from "lucide-react";
 import type { components } from "../../api/schema";
 import { shortDay } from "../../lib/format";
 import { StatusBadge } from "../../ui/badges";
 import { buttonClass } from "../../ui/core";
 import { LeadIcon } from "../../ui/LeadIcon";
+import { RoleTitleLink } from "../../ui/RoleLink";
 
 export type Role = components["schemas"]["OpenRoleItemOut"];
 
@@ -32,7 +33,7 @@ export function RoleRow({ role, draft }: { role: Role; draft: string | undefined
         <LeadIcon domain={role.domain} name={role.company_name} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <span className="text-title font-semibold text-ink">{role.title}</span>
+            <RoleTitleLink title={role.title} url={role.url} fallbackUrl={role.listed_on} fallbackLabel={role.source === "page" ? "Listed on their careers page" : role.source === "search_link" ? "Listed on the employer's page" : "Listed on their job board"} className="text-title font-semibold text-ink" />
             <Closeness value={role.closeness} />
             {role.company_id ? (
               <Link to="/leads/$companyId" params={{ companyId: role.company_id }} className="text-body text-ink-2 hover:text-ink hover:underline">
@@ -48,12 +49,6 @@ export function RoleRow({ role, draft }: { role: Role; draft: string | undefined
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
         <Contact contact={role.contact} draft={draft} />
-        {role.url && (
-          <a href={role.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-small font-medium text-ink-2 hover:text-ink hover:underline">
-            Open the role <ArrowUpRight className="size-3.5" aria-hidden />
-            <span className="sr-only">(opens in a new tab)</span>
-          </a>
-        )}
       </div>
     </li>
   );
