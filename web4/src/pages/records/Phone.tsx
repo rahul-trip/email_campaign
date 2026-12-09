@@ -303,6 +303,7 @@ export function PhoneCard({ row }: { row: Row }) {
                 {roles} {roles === 1 ? "role" : "roles"}
               </span>
             )}
+            {row.fit_score == null && <span className="text-small text-ink-2">Not scored yet</span>}
             {row.fit_score != null && (
               <span className="tnum inline-flex min-h-6 items-center rounded-full bg-surface-2 px-2 text-label font-semibold text-ink-2">
                 Fit {row.fit_score}

@@ -1,3 +1,4 @@
+import { isViewing, useCurrent } from "../app/session";
 import { count } from "../mode/dictionary";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -23,6 +24,7 @@ const TIMES = ["", "once", "twice", "three times", "four times", "five times", "
  */
 export function SearchesPage() {
   const { words } = useMode();
+  const { workspace } = useCurrent();
   const runs = useRuns();
   const engine = useEngine();
   const campaigns = useQuery({ queryKey: ["campaigns"], queryFn: () => ok(client.GET("/api/settings/campaigns")) });
@@ -42,9 +44,11 @@ export function SearchesPage() {
         title={words.searches}
         subtitle={`Where new ${words.records.toLowerCase()} come from.${often}`}
         actions={
-          <a href="#start-title" className={buttonClass("secondary")}>
-            Start a search
-          </a>
+          isViewing(workspace) ? undefined : (
+            <a href="#start-title" className={buttonClass("secondary")}>
+              Start a search
+            </a>
+          )
         }
       />
       <div className="space-y-6">

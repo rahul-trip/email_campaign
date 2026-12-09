@@ -71,7 +71,8 @@ export function FilterBar({
   const plan = query.plan_due === true && !query.plan ? "due" : (query.plan ?? (query.plan_due === undefined ? "" : "due"));
   const fits = [60, 70, 80, 90, ...(query.min_fit !== undefined && ![60, 70, 80, 90].includes(query.min_fit) ? [query.min_fit] : [])];
 
-  const toggle = (key: "hot" | "roles", label: string, on: boolean, count: number | undefined, reason: string) => (
+  const toggle = (key: "hot" | "roles", label: string, on: boolean, count: number | undefined, reason: string) =>
+    !on && count === 0 ? null : (
     <FilterPill label={label} selected={on} count={on ? counts?.total : count} onToggle={() => set(on ? CLEAR[key] : { ...CLEAR[key], [key]: true })} disabledReason={reason} />
   );
 
