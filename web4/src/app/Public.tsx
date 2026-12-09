@@ -1,6 +1,6 @@
 // Import useEffect and captureAttribution to record first-touch marketing attribution on public routes.
 import { useEffect } from "react";
-import { ForgotPassword, Invitation, RemoveMyData, ResetPassword, SignInLink } from "../pages/public/Account";
+import { ForgotPassword, PageNotFound, Invitation, RemoveMyData, ResetPassword, SignInLink } from "../pages/public/Account";
 import { ChatAppsHelp } from "../pages/public/ChatApps";
 import { ConnectApp, OAuthReturn } from "../pages/public/Connect";
 import { Landing } from "../pages/public/Landing";
@@ -34,5 +34,6 @@ export function PublicApp() {
   if (path === "/workspaces/join") return <GetStartedApp page="join" />;
   const invite = path.match(/^\/invite\/([^/]+)$/);
   if (invite) return <Invitation token={decodeURIComponent(invite[1]!)} />;
+  if (path !== "/") return <PageNotFound />;
   return <Home />;
 }

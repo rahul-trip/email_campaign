@@ -78,7 +78,7 @@ export function Safety({ go, finish }: { go: (n: number) => void; finish: () => 
               <div className="text-body font-semibold text-ink">New drafts per day</div>
               <p className="text-small text-muted">Start low; raise after two clean weeks. {sender ? "Set per mailbox by your plan; it cannot be changed here yet." : "Shown once a mailbox is connected."}</p>
             </div>
-            <span className="tnum min-w-16 rounded-control border border-line bg-surface-2 px-3 py-2 text-center text-body font-semibold text-ink">{sender ? sender.daily_cap : "Not known"}</span>
+            <span className="tnum min-w-16 whitespace-nowrap rounded-control border border-line bg-surface-2 px-3 py-2 text-center text-body font-semibold text-ink">{sender ? sender.daily_cap : "Set after you connect"}</span>
           </div>
           <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
             <div>

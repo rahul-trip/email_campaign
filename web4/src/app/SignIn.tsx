@@ -8,6 +8,16 @@ import { inputClass } from "../ui/form";
 import { readAttribution } from "./attribution";
 import { go } from "./session";
 import { safeNext, saveLinkTarget } from "./signInLink";
+import { Wordmark } from "../pages/public/shared";
+
+/** "/w/acme-co" becomes "acme-co"; anything else says nothing. */
+const workspaceOf = (next: string) => decodeURIComponent(next.match(/^\/w\/([^/?#]+)/)?.[1] ?? "");
+
+const Brand = () => (
+  <a href="/" className="mb-4 inline-flex min-h-11 items-center" aria-label="Outbound, home">
+    <Wordmark />
+  </a>
+);
 
 const RESEND_SECONDS = 30;
 const OTHER: Record<Mode, Mode> = { job: "customer", customer: "job" };
@@ -27,6 +37,8 @@ export function SignIn() {
   const [email, setEmail] = useState(params.get("email") ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [capsOn, setCapsOn] = useState(false);
+  const target = workspaceOf(next);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -81,7 +93,8 @@ export function SignIn() {
   // The server answers the same whether or not anything was sent, so this never says it was.
   if (sentTo)
     return (
-      <main className="flex min-h-screen items-center justify-center bg-bg-tint px-4 py-10">
+      <main className="flex min-h-screen flex-col items-center bg-bg-tint px-4 py-6">
+        <Brand />
         <div className="card w-full max-w-[440px] space-y-4 p-6" role="status">
           {badge}
           <h1 className="text-page font-semibold text-ink">Check your email</h1>
@@ -107,10 +120,12 @@ export function SignIn() {
       </main>
     );
   return (
-    <main className="flex min-h-screen items-center justify-center bg-bg-tint px-4 py-10">
-      <form onSubmit={submit} noValidate className="card w-full max-w-[440px] space-y-4 p-6">
+    <main className="flex min-h-screen flex-col items-center bg-bg-tint px-4 py-6">
+      <Brand />
+      <form onSubmit={submit} method="post" noValidate className="card w-full max-w-[440px] space-y-4 p-6">
         {badge}
         <h1 className="text-page font-semibold text-ink">{mode ? HEADING[mode] : "Sign in"}</h1>
+        {target && <p className="text-small text-muted">Sign in to open workspace <strong className="font-semibold text-ink">{target}</strong>.</p>}
         <label className="block">
           <span className="mb-1 block text-small font-semibold text-ink-2">Work or personal email</span>
           <input
@@ -118,6 +133,7 @@ export function SignIn() {
             type="email"
             autoFocus={!params.get("email")}
             autoComplete="username"
+            name="email"
             placeholder="name@company.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -146,6 +162,9 @@ export function SignIn() {
               ref={passwordRef}
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
+              name="password"
+              onKeyUp={(e) => setCapsOn(e.getModifierState("CapsLock"))}
+              onBlur={() => setCapsOn(false)}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               aria-invalid={refused !== null}
@@ -160,6 +179,7 @@ export function SignIn() {
               {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
             </button>
           </span>
+          {capsOn && <span className="mt-1 block text-small text-muted">Caps Lock is on.</span>}
         </div>
         {refused && (
           <p role="alert" className="flex items-start gap-1.5 text-small text-error">
@@ -170,8 +190,13 @@ export function SignIn() {
         <Button type="submit" variant="primary" busy={login.isPending} className="w-full" disabled={!email || !password}>
           Sign in
         </Button>
+        <div className="flex items-center gap-3 text-small text-muted" aria-hidden>
+          <span className="h-px flex-1 bg-line" />
+          or
+          <span className="h-px flex-1 bg-line" />
+        </div>
         <Button variant="secondary" className="w-full" busy={link.isPending} onClick={askForLink}>
-          Email me a sign-in link
+          Email a sign-in link instead
         </Button>
         {linkProblem && (
           <p role="alert" className="flex items-start gap-1.5 text-small text-error">
@@ -188,9 +213,9 @@ export function SignIn() {
           </p>
         )}
         <p className="text-small text-muted">
-          Accounts are by invitation. If you have one, open its link; it brings you straight back here. No account?{" "}
+          New here? Accounts are by invitation.{" "}
           <a href="https://thehumanfriend.com/#contact" className="font-semibold text-ink underline underline-offset-2">
-            Ask for an invitation
+            Ask for one
           </a>
         </p>
       </form>
