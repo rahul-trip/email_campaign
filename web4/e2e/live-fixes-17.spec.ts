@@ -34,6 +34,8 @@ test("a rewrite stays in place as Rewriting until the earlier note comes back", 
     polls += 1;
     return route.fulfill({ json: polls < 2 ? [] : [back] });
   });
+  // The panel reads the selected note's own detail: serve the restored note's too.
+  await page.route(/\/api\/review\/stand-in-2$/, (route) => route.fulfill({ json: { item: back, notes: [], history: [] } }));
   await page.route(/\/api\/review\/stand-in-1\/rewrite$/, (route) => {
     rewritten = true;
     return route.fulfill({ json: first.company });
