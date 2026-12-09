@@ -1,7 +1,18 @@
+import json
+
 import pytest
 
 from outbound.domain.domains import registrable_domain
-from outbound.providers.corporate_groups import group_for, load_groups, normalise_name
+from outbound.providers.corporate_groups import DATA_FILE, group_for, load_groups, normalise_name
+
+
+def test_every_group_has_a_domain_or_an_explicit_unverified_list() -> None:
+    for row in json.loads(DATA_FILE.read_text(encoding="utf-8"))["groups"]:
+        assert row["domains"] or row.get("unverified"), row["name"]
+        assert not set(row["domains"]) & set(row.get("unverified", [])), row["name"]
+        # An unverified domain is kept for the record and never proposed.
+        proposed = {p.domain for p in group_for(row["name"])}
+        assert not proposed & set(row.get("unverified", []))
 
 
 @pytest.mark.parametrize(
