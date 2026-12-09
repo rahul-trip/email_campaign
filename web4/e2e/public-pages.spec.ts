@@ -15,7 +15,7 @@ test("a reset link sets a new password once, signs in, and then cannot be used a
   await track(page);
   await page.goto("/forgot-password");
   await page.getByRole("textbox", { name: "Email" }).fill(person);
-  await page.getByRole("button", { name: "Email me a link" }).click();
+  await page.getByRole("button", { name: "Email me a reset link" }).click();
   await expect(page.getByText("Check your email")).toBeVisible();
   const sent = (await (await page.request.get("/e2e/outbox")).json()) as { to: string; text: string }[];
   const link = sent.filter((m) => m.to === person).at(-1)?.text.match(/https?:\/\/\S+\/reset-password\?token=[\w-]+/)?.[0];
