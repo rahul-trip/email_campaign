@@ -10,6 +10,8 @@ import { count } from "../mode/dictionary";
 import { useMode } from "../mode/ModeContext";
 import { Block, Button, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
 import { Tabs } from "../ui/nav";
+import { ScrollTabs } from "../ui/phone";
+import { usePhone } from "../ui/usePhone";
 import { ConfirmDialog } from "../ui/overlay";
 import { findEmailAgain, useAct } from "./needsyou/act";
 import { apply, NeedsFilter, OPEN, type Narrow } from "./needsyou/Filter";
@@ -34,6 +36,7 @@ export function NeedsYouPage() {
   const stopped = !engine.loading && !engine.running;
   const search = useSearch({ strict: false }) as SearchBag;
   const navigate = useNavigate();
+  const phone = usePhone();
   const refresh = useRefreshAll();
   const act = useAct();
   const [question, setQuestion] = useState<Question | null>(null);
@@ -160,7 +163,11 @@ export function NeedsYouPage() {
           )
         }
       />
-      <Tabs label="Kind" value={tab} onChange={(t) => void navigate({ to: ".", search: ((p: SearchBag) => ({ ...p, tab: t })) as never, replace: true })} tabs={tabs} />
+      {phone ? (
+        <ScrollTabs label="Kind" value={tab} onChange={(t) => void navigate({ to: ".", search: ((p: SearchBag) => ({ ...p, tab: t })) as never, replace: true })} tabs={tabs} />
+      ) : (
+        <Tabs label="Kind" value={tab} onChange={(t) => void navigate({ to: ".", search: ((p: SearchBag) => ({ ...p, tab: t })) as never, replace: true })} tabs={tabs} />
+      )}
       <div className="mt-6">
         {failedRead ? (
           <ErrorState onRetry={() => void Promise.all(reads.map((q) => q.refetch()))} />

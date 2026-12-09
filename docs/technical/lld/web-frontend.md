@@ -197,6 +197,10 @@ The production image builds `web2` in a Node 22 stage and copies `dist` into the
 
 Filters live in the link, so a reload, a shared link and the back button keep them. Records and LinkedIn ready have a filter bar of their own (`pages/records/FilterBar.tsx`, `pages/linkedin/filters.tsx`). `ui/FilterMenu.tsx` gives the other lists a `QuickChips` row (one scrolling line, `FilterPill`s) and a `FilterMenu` ("Filters" button with a count, one choice per group, Apply and Clear). Jobs uses `remote`, `posted` and `contact` (server params of `GET /api/roles`, because the list is paged); Records adds `added=1|7|30` (server `added_days`) as an "Added this week" chip and a Filters menu group; no company row carries an industry or a size class (size classes belong to the brief, `domain/company_size.py`), so those two filters are not offered. Needs you keeps its in-page filters and gains a hold-reason select (its state is not in the link). To approve (chips on the phone layout too) narrows the loaded queue with `only=flagged|hot` (the queue is not paged, so a client filter is true).
 
+### Phone lists (2026-12-09)
+
+Below `sm` (640px, `ui/usePhone.ts`) Records (`pages/Records.tsx`, `pages/records/Phone.tsx`) and Your call (`pages/needsyou/Filter.tsx`, `ScrollTabs`) swap the wrapping tab, select and pill stack for `ui/phone.tsx`: `PhoneControls` (search, Filters with a count badge, Sort), `ScrollTabs` (one row, zero-count tabs hidden), `ActiveChips`, and bottom `Sheet`s on the native dialog (focus kept inside, Escape, scroll lock, safe-area padding) with `SheetSelect`, `Segmented`, `SwitchRow` and `SortSheet` (direction words per key; Records' are in `PHONE_SORTS`, true to the server's `_SORTS` default order). Filters apply as they are chosen; the footer count is the counts endpoint's total. Desktop and the shared `Tabs` are unchanged; the other list pages (LinkedIn ready, To approve, Jobs, Searches) keep their layout. Spec: `e2e/phone-lists.spec.ts`.
+
 ## Known limitations
 
 - `lib/status.ts` cites a "design brief, Section 7" that does not exist ([R-19](../tech-debt-and-risks.md#r-19--p3--housekeeping-stale-references-and-inconsistent-versions)).
