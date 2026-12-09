@@ -449,6 +449,22 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Mitigation:** a note that still fails is flagged and rewritten from the copy step, never shown as ready.
 - **Next:** the 6l gate's check that no private term appears.
 
+### R-93 · P3 · Operations: no service worker yet, so no installable app or offline shell — open
+
+- **Risk:** a PWA is queued but nothing registers a service worker (`web4/` has none); phones get the plain site.
+- **Next:** build it with a cache that never holds `/api` answers.
+
+### R-94 · P2 · Cost: lints on stored notes and a writer-version bump rewrite drafts at once — open
+
+- **Risk:** stored corporate notes are linted when read, and raising `outbound/stages/copy/stage.py::WRITER_FINGERPRINT_VERSION` flags every workspace's drafts as old; **Rewrite** on all of them is one batch of model calls (two writes at most per note on the stored path, `CopyInput.max_writes`).
+- **Mitigation:** the flag is shown, not acted on; a person starts each rewrite.
+- **Next:** bump the version only when a prompt change needs it; count the bump's cost first.
+
+### R-95 · P3 · Web: tooltip copy lives in one file and phone sheets stop at 640px — open
+
+- **Risk:** every hint is in `web4/src/lib/hints.ts` (12 words at most, nothing checks it); the phone list sheets (`web4/src/ui/phone.tsx`) apply only below 640px, so a tablet in portrait gets the desktop controls.
+- **Next:** a test that counts words; decide the tablet width from use.
+
 ## Closed entries
 
 ### R-78 · P2 · Reports: AI credits showed 0 for all work since per-lead pricing — closed 2026-12-07

@@ -161,6 +161,13 @@ An email body is shown as paper (`.email-paper`): 16px with a 1.7 line height an
 - **Space:** a 4px grid. Cards pad 16px on a phone and 20px from `sm`. The sidebar is 264px and fixed from `lg`, and slides over a scrim below that. Content is centred up to 1360px.
 - **Touch:** on a coarse pointer every control is at least 44 × 44px (`styles.css`). A deliberate exception carries `data-bare`.
 
+## Patterns
+
+- **Phone list:** below 640px a list page shows one search row with **Filters** (count badge) and **Sort**, each opening a bottom sheet; one scrollable tab row with empty tabs hidden; active filters as removable chips; the empty and no-result states right under the controls (`ui/phone.tsx`).
+- **Tooltips:** only where a label is cryptic; one sentence of 12 words at most (`lib/hints.ts`); on hover, focus and a touch hold; Escape closes; the control keeps its own name.
+- **Pulse:** a calm dot for a state worth a glance (the engine idle, a mailbox to connect); slow, never a modal or a red banner, off under `prefers-reduced-motion`.
+- **Rhythm:** spacing steps of 8, 12, 16 and 24px; pills and chips 32px tall; touch targets 44px; one 16px side gutter on a phone.
+
 ## Motion
 
 | Token | Use |

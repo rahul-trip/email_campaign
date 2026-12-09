@@ -167,6 +167,8 @@ Corporate job-seeker notes (`tests/stages/test_rewrite_cost.py` counts them with
 
 How: `build_copy_graph::code_fixed` mends the code-fixable faults on every try before any model is asked, keeping a fix only if it leaves fewer failing checks, adds none, and keeps at least half the words. A corporate note that fails code checks is never shown to the critic (`_judge` is for sellers and engineers only). The checks run on the default model (`CopyStage(critic_llm=...)`, `run_copy(..., critic_llm)`), so the writer model only writes. `verdicts_for` judges up to five notes in one call; no caller holds several candidates yet. `max_writes` has no caller either: no bulk "rewrite all flagged" exists, so every rewrite today keeps the full limit.
 
+A note that comes out too short is never shown as clean: `too_short` is a blocking flag, and a code cut must leave the note whole. Stored drafts are linted when read; `WRITER_FINGERPRINT_VERSION` flags older ones ([R-94](../tech-debt-and-risks.md)).
+
 Provider prompt caching: not used. `outbound/providers/adapters/llm.py` sends plain OpenAI-compatible chat requests with no cache-control field, and DeepInfra's DeepSeek route does not take one; the system prompt plus profile block is already the stable start of each request, so a provider that caches by prefix will hit it without a change.
 
 ## Known limitations
