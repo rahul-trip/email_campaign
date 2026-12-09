@@ -101,5 +101,23 @@ def test_quick_answers_need_no_kept_draft(jo: Api) -> None:
     assert body["track"] in ("engineering", "corporate")
 
 
+def test_quick_answers_for_a_corporate_seeker_with_a_resume(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str
+) -> None:
+    cv = (
+        "Asha Verma\nTotal Rewards Manager\nPune, India\n"
+        "Skills: Compensation, Benefits, Payroll, Workday\n"
+        "2015 - Present Hooli Systems\nRan the annual pay review.\n"
+    )
+    with factory(seeker_ws) as uow:
+        uow.candidate_sources.save(
+            Kind.RESUME, url=None, filename="cv.pdf", text=cv, facts={}, error=None, actor="t"
+        )
+        uow.commit()
+    body = jo.get("/api/setup/quick-answers").json()
+    assert body["track"] == "corporate"
+    assert body["answers"]["years"] and body["answers"]["kind"] and body["answers"]["avoid"]
+
+
 def test_a_seller_has_no_quick_answers(api: Api) -> None:
     assert api.get("/api/setup/quick-answers").status_code == 404

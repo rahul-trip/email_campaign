@@ -17,6 +17,16 @@ const onEnter = (add: () => void) => (e: KeyboardEvent) => {
   add();
 };
 
+const FUNCTION_END = /\b(administration|operations|support|management|executive|analyst|officer|specialist|associate|coordinator|assistant|manager)\s*$/i;
+
+/** An entry with no website that ends in a function or job word is a job title, not a company (read after NFKC, so a
+ * ligature spells its word). Only labelled: the person's saved data is never removed for them. */
+export const looksLikeTitle = (name: string): boolean => FUNCTION_END.test(name.normalize("NFKC").trim().replace(/[.,;]+$/, ""));
+
+function TitleLabel() {
+  return <span className="rounded-full bg-surface-2 px-2 text-small text-muted">Looks like a job title</span>;
+}
+
 function AddCompany({ values, onChange }: { values: AvoidCompany[]; onChange: (v: AvoidCompany[]) => void }) {
   const [name, setName] = useState("");
   const [domain, setDomain] = useState("");
@@ -87,7 +97,13 @@ export function DontContact({ values, proposals = [], onChange }: { values: Avoi
               <input id={`${id}-${i}`} type="checkbox" className="size-4 accent-primary" checked={c.avoid} onChange={(e) => set(i, { avoid: e.target.checked })} />
               {c.name}
               {c.domain && <span className="text-small text-muted">{c.domain}</span>}
+              {!c.domain && looksLikeTitle(c.name) && <TitleLabel />}
             </label>
+            {!c.domain && looksLikeTitle(c.name) && (
+              <Button type="button" variant="tertiary" size="sm" aria-label={`Remove ${c.name}`} onClick={() => onChange(values.filter((_, j) => j !== i))}>
+                Remove
+              </Button>
+            )}
             <Select className="basis-36" aria-label={W.relationFor(c.name)} value={c.relation} onChange={(e) => set(i, { relation: e.target.value as AvoidCompany["relation"] })}>
   <option value="current">{W.relation.current}</option>
   <option value="former">{W.relation.former}</option>
@@ -142,6 +158,7 @@ export function KeepPrivate({ values, onChange }: { values: PrivateTerm[]; onCha
         {values.map((t, i) => (
           <li key={t.term} className="flex flex-wrap items-center gap-2">
             <span className="min-w-0 basis-32 text-body break-words text-ink">{t.term}</span>
+            {looksLikeTitle(t.term) && <TitleLabel />}
             <Input className="min-w-0 flex-1 basis-48" aria-label={W.safeLabel(t.term)} value={t.safe_phrase} maxLength={160} onChange={(e) => onChange(values.map((x, j) => (j === i ? { ...x, safe_phrase: e.target.value } : x)))} />
             <button type="button" aria-label={W.remove(t.term)} onClick={() => onChange(values.filter((_, j) => j !== i))} className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2 pointer-coarse:size-11">
               <X className="size-4" aria-hidden />

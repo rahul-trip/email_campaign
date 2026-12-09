@@ -221,6 +221,7 @@ class CopyStage:
         if kind is WorkspaceKind.JOB_SEEKER and track_of(profile) is Track.CORPORATE:
             # Review flags this note once the profile it was written from changes.
             stamped[PROFILE_STAMP] = profile_stamp(profile)
+            stamped["writer_version"] = WRITER_FINGERPRINT_VERSION
         output = dataclasses.replace(output, snippets=stamped)
         if token and not page_url and not standing:  # a note with no https address has no page
             output = dataclasses.replace(

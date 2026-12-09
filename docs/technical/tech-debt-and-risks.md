@@ -418,6 +418,14 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Mitigation:** exact single match only; proposals are unticked.
 - **Next:** try more employers in the 6l gate.
 
+### R-90 · P3 · Quality: stored corporate notes were never re-checked (fixed 2026-12-09)
+
+The corporate lints ran only when a note was written, so older notes showed "All pass". `outbound/services/review.py::_corporate_checked` now runs them on every stored corporate note and flags notes without the current `writer_version` (`writer_old`). Live check of the Rewrite flow is open.
+
+### R-91 · P3 · Privacy: function phrases and ligature spellings passed the title filter (fixed 2026-12-09)
+
+`outbound/domain/resume_glance.py::looks_like_title` reads NFKC and treats a phrase ending in a function word as a title; Settings labels such entries and offers Remove (saved data is never auto-deleted).
+
 ### R-89 · P3 · Security: composition rules are weaker than long passphrases, and passwords are not checked against breaches — open
 
 - **Risk:** the owner chose the common rule (8 to 128 characters, four kinds of character, 2026-12-09). NIST SP 800-63B-4 prefers length and breached-password checks to composition rules, and "Password1!" style choices still pass the shape check. Only a short common list is bundled.
