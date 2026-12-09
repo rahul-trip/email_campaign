@@ -134,7 +134,7 @@ export function ReportsPage() {
           <WritingPanel query={writing} days={days} />
         </div>
 
-        {mode === "job" && q?.outcomes && <OutcomesPanel outcomes={q.outcomes} />}
+        {q?.outcomes && (mode === "job" || q.outcomes.contacted > 0) && <OutcomesPanel outcomes={q.outcomes} />}
 
         {staff && c && f && <VendorDetail cost={c} funnel={f} days={days} />}
       </div>

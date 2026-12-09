@@ -45,7 +45,7 @@ export function SearchesPage() {
         subtitle={`Where new ${words.records.toLowerCase()} come from.${often}`}
         actions={
           isViewing(workspace) ? undefined : (
-            <a href="#start-title" className={buttonClass("secondary")}>
+            <a href="#start-title" className={buttonClass("primary")}>
               Start a search
             </a>
           )
