@@ -5,6 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { client, ok } from "../api/client";
 import { useCurrent, useIsAdmin } from "../app/session";
+import { quickAnswers, type QuickSource } from "./quick";
 import { useSetup } from "./setup";
 import { TRACK_WORDS, type Track } from "./words";
 
@@ -16,7 +17,7 @@ export type PrivateTerm = { term: string; safe_phrase: string; quote: string; [k
 export const avoidOf = (v: unknown): AvoidCompany[] => (Array.isArray(v) ? (v as AvoidCompany[]) : []);
 export const termsOf = (v: unknown): PrivateTerm[] => (Array.isArray(v) ? (v as PrivateTerm[]) : []);
 
-type Suggested = { track?: Track; sections?: { fields: { key: string; suggestions: { value: unknown; preselect?: boolean }[] }[] }[] };
+type Suggested = { track?: Track; sections?: { fields: { key: string; suggestions: { value: unknown; preselect?: boolean }[]; quick_answers?: { value: unknown; label?: string }[] | null }[] }[] } & QuickSource;
 
 /** The private terms a text says: whole words, any case, as the server matches them. */
 export function saidIn(text: string, terms: PrivateTerm[]): string[] {
@@ -60,6 +61,8 @@ export function useTrack() {
     track,
     corporate,
     words,
+    /** One-tap answers for a field the draft left blank (years, kind of company, avoid). */
+    quick: (key: string) => quickAnswers(suggested.data, key),
     pending: suggested.isLoading || profile.isLoading,
     privateTerms: termsOf(saved?.private_terms),
     roles: (base: string[]) => [...new Set([...values("roles_sought"), ...base])],

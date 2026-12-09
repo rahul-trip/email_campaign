@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiProblem, client, ok } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { Block, Button } from "../../../ui/core";
+import { Thinking } from "../../../ui/Thinking";
 import { ChipEditor, Textarea } from "../../../ui/form";
 import { Notice } from "../../../ui/Notice";
 import { activeOf, mergeBrief, readBrief, useCampaigns, useDraftBrief, useSaveSearch, type Brief, type Campaign } from "../api";
@@ -65,6 +66,7 @@ export function BriefStep({ go, rail }: { go: (n: number) => void; rail: (node: 
     return (
       <>
         <StepTitle title="Who should we look for?">{drafted.isPending ? "Drafting this from your company profile. It can take up to a minute; you can stay on this page." : "Getting your search ready."}</StepTitle>
+        <Thinking active={drafted.isPending} steps={["Reading your company profile", "Writing who to look for"]} every={10000} delayMs={0} showElapsed />
         <div className="space-y-3" aria-busy="true">
           <Block className="h-28" />
           <Block className="h-28" />

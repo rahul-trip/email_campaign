@@ -12,6 +12,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { client, ok, type Schemas } from "../../api/client";
 import { useMode } from "../../mode/ModeContext";
 import { Button } from "../../ui/core";
+import { Thinking } from "../../ui/Thinking";
 import { ChipToggle, Input, Segmented } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
 
@@ -115,12 +116,13 @@ export function FindPeopleDialog({ targets, onClose }: { targets: { id: string; 
               />
             </div>
             <p className="text-small text-muted">Each {words.record.toLowerCase()} searched uses a few AI credits.</p>
+            <Thinking active={search.isPending} steps={["Looking for people with those roles", "Checking who works there now", ...(reach === "none" ? [] : [job ? "Finding their work addresses" : "Looking for their contact details"])]} every={6000} showElapsed />
             {search.isError && <Notice tone="error" title="The search didn't run. Nothing was changed." />}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={onClose} disabled={search.isPending}>
                 Cancel
               </Button>
-              <Button busy={search.isPending} onClick={() => search.mutate()}>
+              <Button ai busy={search.isPending} onClick={() => search.mutate()}>
                 Search {targets.length} {records}
               </Button>
             </div>

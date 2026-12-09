@@ -18,3 +18,10 @@ test("saved values are kept", () => {
 test("a refused save names the field in plain words", () => {
   assert.match(refusedFields([{ field: "years", message: "x" }, { field: "roles_sought.3", message: "y" }]) ?? "", /Roles you want/);
 });
+
+test("the field is the latest title without level or employer, else a saved role or search title", () => {
+  assert.equal(withDerived({ signature_title: "Senior Payroll Manager at Acme" }, null).industry, "Payroll Manager");
+  assert.equal(withDerived({ signature_title: "Head of" }, "Roles I want: Pay Analyst.").industry, "Pay Analyst");
+  assert.equal(withDerived({}, null, ["Senior Reward Partner"]).industry, "Reward Partner");
+  assert.equal(withDerived({ industry: "Pay" }, null, ["X"]).industry, "Pay");
+});

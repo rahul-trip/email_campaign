@@ -59,7 +59,7 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
   const [otherNotice, setOtherNotice] = useState(false);
   const sizes = track.corporate ? SIZES_CORPORATE : SIZES;
   // Only offered, never added: a city or an arrangement the person ticks must not write a must-have.
-  const must = track.corporate ? [track.words.mustExample.replace(/^e\.g\. /, "")] : [];
+  const must = [...(track.corporate ? [track.words.mustExample.replace(/^e\.g\. /, "")] : []), ...track.quick("kind").map((a) => a.value)];
   // The home city, once the résumé's location has loaded (the draft above starts only once).
   const placed = useRef(false);
   useEffect(() => {
@@ -70,7 +70,7 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
     set({ places: home });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seeker.location, track.corporate]);
-  const breakers = track.corporate ? ["No agencies or consultancies", "No staffing firms"] : [];
+  const breakers = [...(track.corporate ? ["No agencies or consultancies", "No staffing firms"] : []), ...track.quick("avoid").map((a) => a.value)];
   const offer = (all: string[], have: string[], add: (v: string) => void, label: string) => {
     const left = all.filter((x) => !have.includes(x)).slice(0, 4);
     return left.length ? (
