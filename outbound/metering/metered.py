@@ -62,7 +62,7 @@ FINDER_TTL = timedelta(days=90)
 VERIFIER_TTL = timedelta(days=90)
 RESOLVER_TTL = timedelta(days=90)
 SEARCH_TTL = timedelta(days=30)
-CODE_HOST_TTL = timedelta(days=1)
+CODE_HOST_TTL = timedelta(days=7)
 JOB_BOARD_TTL = timedelta(hours=6)  # open roles change daily; a re-check asks fresh
 NEWS_TTL = timedelta(days=7)  # "recent" must stay recent when a lead is researched again
 # Sources of who is hiring now are kept no longer than the hiring they report.
@@ -592,7 +592,7 @@ class MeteredLeadSource:
 
 
 class MeteredCodeHost:
-    """A person's public code profile, cached for a day (a profile changes slowly, and the
+    """A person's public code profile, cached for a week (a profile changes slowly, and the
     same person is read again when they confirm or redraft). Free, but on the ledger."""
 
     def __init__(self, inner: CodeHost, meter: Meter, *, ttl: timedelta = CODE_HOST_TTL) -> None:
