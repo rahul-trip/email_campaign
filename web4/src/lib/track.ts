@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { client, ok } from "../api/client";
 import { useCurrent, useIsAdmin } from "../app/session";
-import { quickAnswers, type QuickSource } from "./quick";
+import { quickAnswers, quickFromReply, type QuickSource } from "./quick";
 import { useSetup } from "./setup";
 import { TRACK_WORDS, type Track } from "./words";
 
@@ -73,7 +73,7 @@ export function useTrack() {
     quick: (key: string) => {
       const drafted = quickAnswers(suggested.data, key);
       if (drafted.length) return drafted;
-      return (quickAnswersQuery.data?.answers?.[key] ?? []).map((a) => ({ value: String(a.value), label: a.label ?? String(a.value) }));
+      return quickFromReply(quickAnswersQuery.data, key);
     },
     pending: suggested.isLoading || profile.isLoading,
     privateTerms: termsOf(saved?.private_terms),

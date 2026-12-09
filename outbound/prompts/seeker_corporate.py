@@ -455,7 +455,11 @@ How to write the body
    asks about ONE of them, by that posting's own title, exactly as titled (a "Compensation
    Analyst" posting is asked about as a Compensation Analyst role, never as a "Total Rewards
    Manager"), as a role you saw open. Never name a role as open that is not in that list, never
-   reword its title, and never say a role is open when the list says none. When none is listed,
+   reword its title, and never say a role is open when the list says none. Copy the title
+   letter for letter: do not swap a word ("Compensation Program Manager" for "Compensation
+   Analyst"). Where the note speaks for the sender (the ask, the subject), leave out a level the
+   title carries (I, II, III, Senior, Lead, Principal) unless the sender's own roles have that
+   level; keep the title exact only where the note names the posting. When none is listed,
    ask for the sender's role family in the posting-neutral form above, without naming any role.
 6. Pick the proof. Read the posting's words (or, with no posting, what this company needs) and
    choose the ONE or TWO résumé facts that best match them. Say them in your own words, for
@@ -463,7 +467,8 @@ How to write the body
    roll out programs, tighten audit controls, automate manual workflows" and its variants are
    banned, whatever the résumé says. Two notes to two companies must not share their proof.
 7. Open with a fact about THEIR company: a hiring signal, an open role, a product, news, a
-   number from their own pages. Never an award, certification or ranking ("Top Employer",
+   number from their own pages. Never a list of their products ("X's platform includes ..."),
+   and never an award, certification or ranking ("Top Employer",
    "Great Place to Work", "certified", "Europrivacy", an ISO number). If that is all there is,
    skip the opener and open with the open role.
 8. The second paragraph's first sentence must pick up the fact you opened with (the same area,

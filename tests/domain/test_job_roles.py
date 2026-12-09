@@ -415,3 +415,20 @@ def test_the_roles_own_link_is_used_when_the_page_has_one() -> None:
         links=[("Backend Engineer", "https://acmegrid.io/careers/backend-engineer-4")],
     )
     assert role["url"] == "https://acmegrid.io/careers/backend-engineer-4"
+
+
+def test_a_board_role_remembers_the_page_that_listed_it() -> None:
+    posting = Posting(title="Backend Engineer", url="", place="Berlin")
+    listed = build_roles(
+        [posting],
+        BACKEND,
+        source="board",
+        hosts=["boards.greenhouse.io"],
+        company_domain="acme.example",
+        listed_on="https://boards.greenhouse.io/acme",
+    )
+    assert listed[0]["listed_on"] == "https://boards.greenhouse.io/acme"
+    best = best_role({"open_roles": listed})
+    assert best is not None and best["listed_on"] == "https://boards.greenhouse.io/acme"
+    plain = build_roles([posting], BACKEND, source="board", hosts=[], company_domain="acme.example")
+    assert "listed_on" not in plain[0]

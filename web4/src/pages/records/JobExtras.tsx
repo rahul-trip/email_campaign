@@ -16,8 +16,9 @@ import { Block, Button, buttonClass, Card } from "../../ui/core";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
 import { useAct } from "./act";
 import type { Company } from "./data";
+import { RoleTitleLink, safeHttp } from "../../ui/RoleLink";
 
-type Role = { title?: string; place?: string; remote?: "yes" | "no" | "unknown"; published?: string; url?: string; source?: "board" | "page" | "search_link"; match?: boolean };
+type Role = { title?: string; place?: string; remote?: "yes" | "no" | "unknown"; published?: string; url?: string; listed_on?: string; source?: "board" | "page" | "search_link"; match?: boolean };
 type ResearchRoles = { open_roles?: Role[]; open_roles_read_at?: string; open_roles_board?: unknown };
 
 const rolesOf = (company: Pick<Company, "research">) => (company.research ?? {}) as ResearchRoles;
@@ -49,6 +50,16 @@ export function OpenRolesCard({ company, readOnly, ycJobsUrl }: { company: Compa
   const board = Boolean(research.open_roles_board);
   const from = roles[0]?.source === "search_link" ? "found by search" : roles[0]?.source === "page" ? "from their careers page" : "from their job board";
   const matching = roles.filter((r) => r.match).length;
+  // Only what research stored: a board address, or the careers page a role was read from. Never built here.
+  const boardUrl = typeof research.open_roles_board === "string" && safeHttp(research.open_roles_board) ? research.open_roles_board : null;
+  const pageUrl = roles.find((r) => r.source === "page" && safeHttp(r.url))?.url ?? null;
+  // Order: the role's own link, the page that listed it, then the company's board or careers page.
+  const fallbackOf = (r: Role): { url: string | null; label: string } =>
+    safeHttp(r.listed_on)
+      ? { url: r.listed_on ?? null, label: r.source === "page" ? "Listed on their careers page" : r.source === "search_link" ? "Listed on the employer's page" : "Listed on their job board" }
+      : boardUrl
+        ? { url: boardUrl, label: "Listed on their job board" }
+        : { url: pageUrl, label: "Listed on their careers page" };
   return (
     <Card as="section" aria-labelledby="open-roles" className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -91,14 +102,9 @@ export function OpenRolesCard({ company, readOnly, ycJobsUrl }: { company: Compa
                     <Check className="size-3.5" aria-hidden /> Match
                   </span>
                 )}
-                {[r.title, where(r), r.published ? `posted ${shortDay(r.published)}` : ""].filter(Boolean).join(" — ")}
+                <RoleTitleLink title={r.title ?? ""} url={r.url} fallbackUrl={fallbackOf(r).url} fallbackLabel={fallbackOf(r).label} className="font-medium" />
+                {[where(r), r.published ? `posted ${shortDay(r.published)}` : ""].filter(Boolean).map((x) => ` — ${x}`).join("")}
               </span>
-              {r.url && (
-                <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center gap-1 text-small font-semibold text-primary hover:underline">
-                  {r.source === "search_link" ? "On the employer's page" : "On their job board"} <ExternalLink className="size-3.5" aria-hidden />
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
-              )}
             </li>
           ))}
         </ul>

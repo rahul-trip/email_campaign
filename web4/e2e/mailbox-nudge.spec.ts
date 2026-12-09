@@ -55,14 +55,13 @@ test("the sidebar's Settings carries a dot whose tooltip shows on hover and on f
   await expect(page.getByTestId("nav-warn")).toHaveCount(0);
 });
 
-test("the dot pulses, and stands still under reduced motion", async ({ page }) => {
+test("the dot stands still, with no animation", async ({ page }) => {
   await track(page);
   await signIn(page);
   await serve(page, []);
   await page.goto("/w/default/leads", { waitUntil: "networkidle" });
   const dot = page.locator('[data-testid="mailbox-chip"]:visible').locator(".mailbox-dot");
-  await expect(dot).toHaveCSS("animation-name", "mailbox-pulse");
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(dot).toBeVisible();
   await expect(dot).toHaveCSS("animation-name", "none");
 });
 

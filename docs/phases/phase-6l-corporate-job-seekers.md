@@ -57,6 +57,9 @@ On a catch-all domain nothing is resolved by itself. A lead with a LinkedIn mess
 - web4 shows the server's quick answers (years, kind of company, what to avoid) as chips and a Thinking line on drafts (`web4/src/lib/quick.ts::quickAnswers`).
 - Onboarding step 4 says the search is real, points at Skip after 12 seconds, and phase popups fit a phone; the bell counts only notes still waiting (`outbound/services/activity_notices.py`).
 - `scripts/check_corporate_groups.py` checks the employer-group domains.
+- Stored drafts get the same lints as new ones; a draft from an older writer version is flagged and can be rewritten (`outbound/stages/copy/stage.py::WRITER_FINGERPRINT_VERSION`). A note that is too short (`too_short`) blocks approval, and a cut must keep the note whole. Approve says why it is off, and `POST /api/review/{id}/check` re-checks edited text.
+- A rewrite mends what code can first and asks the critic once, never on a draft that still fails ([stage-copy](../technical/lld/stage-copy.md), "LLM calls per note"). `GET /api/setup/quick-answers` gives the chips with no kept draft.
+- Job Search pages carry their own names (Your desk, Network, Your call, and the rest); phone list sheets, tooltips, the logo mark and the mailbox chip are shared with sellers ([web-frontend](../technical/lld/web-frontend.md)). **Set up again** reopens the five steps with answers kept.
 
 ## Open
 
@@ -64,6 +67,11 @@ On a catch-all domain nothing is resolved by itself. A lead with a LinkedIn mess
 - The employer-group domains (`outbound/providers/data/corporate_groups.json`) were checked on 2026-12-09 with `scripts/check_corporate_groups.py` (DNS A/MX and one home-page GET of the employer's own site, never a job site): all 72 resolve; 11 big-company sites refuse automated page reads (DNS-verified only). A domain with no DNS answer moves, with `--write`, to the group's `unverified` list, which is kept for the record and never proposed. Re-run by hand now and then.
 - Production has not been checked for companies saved as `bank.in` before it became a suffix. **Owner decision 2026-12-09: out of scope.**
 - Salary floor stays optional (owner decision 2026-12-09).
+- Bug 11 (owner to check): a vendor key answers `ProviderAuthError` and another hits its cap in the email waterfall; find which in the admin Vendors page.
+- Bug 30: the Settings page overflows on a phone; the fix waits on branch `phase-6/settings-overflow`.
+- Bug 1: a former employer reads "current" again after a reload; the fix waits on branch `phase-6/employer-label`.
+- Review speed: waits on branch `phase-6/review-speed`.
+- Queued: a PWA (a service worker is not built, [R-93](../technical/tech-debt-and-risks.md)), a proof page for sellers, and a seller-side UI pass (names, Today, onboarding, Review; a seller's prompts and screens stay as they are until then).
 - No Postgres test run.
 - The live gate.
 

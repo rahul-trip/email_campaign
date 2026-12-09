@@ -194,3 +194,28 @@ def test_a_former_employer_stays_former_after_saving_and_reading_again(
     shown = ready.get(PATH).json()
     assert shown["avoid_companies"] == rows
     assert "avoid_proposals" not in shown
+
+
+def test_group_rows_keep_their_relation_through_every_save(
+    ready: Api,
+    seeker_ws: str,  # noqa: F811
+) -> None:
+    """One current employer with several group domains, a former one, flipped and saved twice."""
+    rows = [
+        {"name": "Acme", "domain": "acme-synthetic.com", "relation": "current", "avoid": True},
+        {
+            "name": "Acme Retail",
+            "domain": "acme-retail-synthetic.com",
+            "relation": "current",
+            "avoid": True,
+        },
+        {"name": "Globex", "domain": "", "relation": "former", "avoid": False},
+    ]
+    save(ready, avoid_companies=rows)
+    flipped = [{**rows[0], "relation": "former"}, rows[1], rows[2]]
+    assert save(ready, avoid_companies=flipped)["avoid_companies"] == flipped
+    again = save(ready, avoid_companies=ready.get(PATH).json()["avoid_companies"])
+    assert again["avoid_companies"] == flipped
+    shown = ready.get(PATH).json()
+    assert shown["avoid_companies"] == flipped
+    assert "avoid_proposals" not in shown  # a saved list is never re-proposed over

@@ -38,11 +38,14 @@ from outbound.domain.corporate_note_lint import (
     award_opener_issues,
     current_employer_issues,
     is_award_opener,
+    posting_level_issues,
     role_match_issues,
     stock_phrase_issues,
     trimmed_subject,
+    with_posting_title,
     without_award_opener,
     without_current_employer,
+    without_posting_level,
     without_stock_phrases,
 )
 from outbound.domain.entities import CandidateSource
@@ -720,6 +723,22 @@ def _with_body(draft: Draft, body: str | None) -> Draft | None:
     return draft.model_copy(update={"body": body}) if body else None
 
 
+def _given(inp: CopyInput) -> str:
+    """What the sender's own profile says about their level: roles sought and current title."""
+    roles = " ".join(str(r) for r in inp.sender.get("roles_sought") or [])
+    return f"{roles} {inp.sender.get('signature_title') or ''}"
+
+
+def _with_posting_level(draft: Draft, roles: Any, given: str) -> Draft | None:
+    body = without_posting_level(draft.body, roles, given)
+    subject = without_posting_level(draft.subject, roles, given)
+    if body is None and subject is None:
+        return None
+    return draft.model_copy(
+        update={"body": body or draft.body, "subject": subject or draft.subject}
+    )
+
+
 def _with_subject(draft: Draft, subject: str | None) -> Draft | None:
     return draft.model_copy(update={"subject": subject}) if subject else None
 
@@ -830,6 +849,9 @@ def build_copy_graph(  # type: ignore[no-untyped-def]
                 *award_opener_issues(draft.body),
                 *current_employer_issues(f"{draft.subject}\n{draft.body}"),
                 *role_match_issues(draft.body, roles_for_note(inp.research)),
+                *posting_level_issues(
+                    f"{draft.subject}\n{draft.body}", roles_for_note(inp.research), _given(inp)
+                ),
             ]
         if employers:
             extra += [
@@ -875,6 +897,14 @@ def build_copy_graph(  # type: ignore[no-untyped-def]
                     if not current_employer_issues(d.subject)
                     else None
                 ),
+            ),
+            (
+                "role_match" in rules_failed,
+                lambda d: _with_body(d, with_posting_title(d.body, roles_for_note(inp.research))),
+            ),
+            (
+                "posting_level" in rules_failed,
+                lambda d: _with_posting_level(d, roles_for_note(inp.research), _given(inp)),
             ),
             (
                 "subject" in rules_failed,

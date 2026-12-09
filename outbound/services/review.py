@@ -21,6 +21,7 @@ from outbound.domain.copy_lint import LintRules, core_of, lint
 from outbound.domain.corporate_note_lint import (
     award_opener_issues,
     current_employer_issues,
+    posting_level_issues,
     role_match_issues,
     stock_phrase_issues,
 )
@@ -230,6 +231,9 @@ def _corporate_checked(
     ]
     roles = roles_for_note(research) if research else None
     found += role_match_issues(body, roles)
+    given = " ".join(str(r) for r in profile.get("roles_sought") or [])
+    given += f" {profile.get('signature_title') or ''}"
+    found += posting_level_issues(f"{message.subject}\n{body}", roles, given)
     issues = [{"rule": i.rule, "message": i.message} for i in found]
     if (message.snippets or {}).get("writer_version") != WRITER_FINGERPRINT_VERSION:
         issues.append({"rule": "writer_old", "message": OLD_RULES_REASON})

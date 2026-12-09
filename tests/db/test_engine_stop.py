@@ -109,7 +109,12 @@ def test_upkeep_runs_only_the_mailbox_jobs(factory: UnitOfWorkFactory, ws: str) 
 
     names = ("catch_all_poll", "sent_sync", "inbox_sync", "mailbox_health", "auto_approve",
              "credit_resume")  # fmt: skip
-    tick = Tick(factory, ws, cast(Any, None), [Named(n) for n in names])
+
+    class NoRunner:
+        def recover_stale_rewrites(self) -> int:
+            return 0
+
+    tick = Tick(factory, ws, cast(Any, NoRunner()), [Named(n) for n in names])
     report = tick.upkeep()
     assert ran == ["sent_sync", "inbox_sync", "mailbox_health"]
     assert report.pipeline is None and report.retried == 0

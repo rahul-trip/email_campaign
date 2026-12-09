@@ -181,7 +181,7 @@ test("corporate job seeker: private lists, corporate choices, and LinkedIn for a
   await again.click();
   expect((await retried).ok()).toBe(true);
 
-  // ---- A note edited by hand that says a private word: warned, and still free to approve
+  // ---- A note edited by hand that says a private word: warned, and Approve stays off
   const other = unique("corpmail");
   await api.write("/api/targets", { website: other, country: "US" });
   await runEngine(api);
@@ -198,7 +198,8 @@ test("corporate job seeker: private lists, corporate choices, and LinkedIn for a
   await expect(warning).toHaveCount(0);
   await editor.fill(`I ran project  falcon for two years.\n\n${await editor.inputValue()}`);
   await expect(warning).toBeVisible();
-  await expect(page.getByRole("button", { name: /Approve/ }).first()).toBeEnabled();
+  const approve = page.getByRole("button", { name: /Approve/ }).first();
+  await expect(approve).toBeDisabled();
   await fits(page, "9-warning");
 });
 

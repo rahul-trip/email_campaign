@@ -79,6 +79,7 @@ class OpenRoles:
             source="board",
             hosts=[board.page_host],
             company_domain=company.domain,
+            listed_on=board.page_url,
         )
         return self._save(company_id, roles, moment)
 

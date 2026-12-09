@@ -8,7 +8,7 @@ import { useCurrent } from "../app/session";
 import { useMode } from "../mode/ModeContext";
 import { Button, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
 import { MasterDetail } from "../ui/nav";
-import { ThinkingDots } from "../ui/Thinking";
+import { RewritingNote } from "./review/Rewriting";
 import { useToast } from "../ui/overlay";
 import type { ReviewItem } from "../lib/cards";
 import { DraftPanel } from "./review/Panel";
@@ -39,7 +39,7 @@ export function ReviewPage() {
   const sort: Sort = sortParam === "oldest" || sortParam === "newest" ? sortParam : "fit";
   const queue = useQuery({
     queryKey: ["review"],
-    queryFn: () => ok(client.GET("/api/review")),
+    queryFn: () => ok(client.GET("/api/review", { params: { query: { slim: true } } })),
     refetchInterval: 15_000,
   });
   const boxes = useQuery({
@@ -63,12 +63,23 @@ export function ReviewPage() {
   // A note sent back to be written again stays in the list as "Rewriting…" until its new draft arrives.
   const [rewriting, setRewriting] = useState<ReviewItem[]>([]);
   const waiting = useMemo(() => {
-    const here = new Set((queue.data ?? []).map((i) => i.company.id));
-    return rewriting.filter((r) => !here.has(r.company.id));
+    // Kept until the queue holds a different note for the company: its new draft, or the earlier note restored.
+    const here = new Map((queue.data ?? []).map((i) => [i.company.id, i.message.id]));
+    return rewriting.filter((r) => here.get(r.company.id) === undefined || here.get(r.company.id) === r.message.id);
   }, [rewriting, queue.data]);
+  useEffect(() => {
+    // The new note (or the earlier one, restored) arrived: the selection follows it, not the list's top.
+    const done = rewriting.filter((r) => !waiting.includes(r));
+    if (!done.length) return;
+    const gone = done.find((r) => r.message.id === message);
+    const next = gone && (queue.data ?? []).find((i) => i.company.id === gone.company.id);
+    if (next) pick(next.message.id);
+    setRewriting((all) => all.filter((r) => waiting.includes(r)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting]);
   const items = useMemo(
     () =>
-      [...(queue.data ?? []), ...waiting]
+      [...(queue.data ?? []).filter((i) => !waiting.some((r) => r.message.id === i.message.id)), ...waiting]
         .filter((i) => matchesOnly(i, only))
         .sort(
           (a, b) =>
@@ -143,12 +154,7 @@ export function ReviewPage() {
     : undefined;
 
   const panel = current && waiting.some((r) => r.message.id === current.message.id) ? (
-    <div role="status" data-testid="rewriting" className="rounded-card border border-line bg-surface p-5">
-      <p className="flex items-center gap-2 text-body font-semibold text-ink">
-        <ThinkingDots /> Rewriting…
-      </p>
-      <p className="mt-1 text-small text-muted">{current.company.name ?? current.company.domain}: the new note appears here when it is written.</p>
-    </div>
+    <RewritingNote name={current.company.name ?? current.company.domain} />
   ) : current && (
     <DraftPanel
       key={current.message.id}
