@@ -15271,6 +15271,9 @@ export interface operations {
             query?: {
                 closeness?: "close" | "related" | "all";
                 q?: string | null;
+                remote?: ("yes" | "no" | "unknown") | null;
+                posted_days?: number | null;
+                contact?: ("ready" | "searching" | "none") | null;
                 limit?: number;
                 offset?: number;
             };

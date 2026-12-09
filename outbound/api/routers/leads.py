@@ -394,6 +394,9 @@ def open_roles_list(
     svc: Annotated[Services, Depends(services)],
     closeness: Literal["close", "related", "all"] = "all",
     q: Annotated[str | None, Query(max_length=200)] = None,
+    remote: Literal["yes", "no", "unknown"] | None = None,
+    posted_days: Annotated[int | None, Query(ge=1, le=365)] = None,
+    contact: Literal["ready", "searching", "none"] | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> OpenRolesListOut:
@@ -401,7 +404,15 @@ def open_roles_list(
     Closeness is worked out now from the roles they look for. A seller's workspace is "not
     found"."""
     return OpenRolesListOut.model_validate(
-        svc.roles.list(closeness=closeness, text=q, limit=limit, offset=offset)
+        svc.roles.list(
+            closeness=closeness,
+            text=q,
+            remote=remote,
+            posted_days=posted_days,
+            contact=contact,
+            limit=limit,
+            offset=offset,
+        )
     )
 
 
