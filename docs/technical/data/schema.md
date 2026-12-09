@@ -210,6 +210,7 @@ CREATE TABLE suppressions (
 | `track` | `engineering` or `corporate`; absent reads as `engineering` | the server on save (`outbound/domain/track.py::with_track`) |
 | `family` | the role family code, or empty (`outbound/domain/role_families.py::BY_CODE`) | the server on save |
 | `track_locked` | `true`: staff set `track` and `family`, and a save leaves them | staff |
+| `timezone` | the person's own IANA zone (`Asia/Kolkata`) or empty; only shown and filled in, never read by a search, ranking or model prompt; checked against `zoneinfo.available_timezones()` | the person (setup step 2, Settings → Your profile); proposed from `location` (`outbound/domain/timezones.py::zone_for`) |
 | `private_terms` | rows of `{term, safe_phrase, quote}` (limits below) | `PUT /api/settings/sender-profile` (`outbound/domain/profile_lists.py::private_terms`) |
 | `avoid_companies` | the **Don't contact** list: rows of `{name, domain, relation, avoid, added_here}` | the same (`outbound/domain/profile_lists.py::avoid_companies`); `added_here` by the server only |
 

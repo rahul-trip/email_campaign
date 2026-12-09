@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
+from zoneinfo import available_timezones
 
 from outbound.db.errors import NotFound
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
@@ -40,6 +41,7 @@ from outbound.domain.profile_lists import (
     private_terms,
     shown_profile,
 )
+from outbound.domain.timezones import MAX_ZONE_LENGTH
 from outbound.domain.track import track_of, with_track
 from outbound.domain.words import say
 from outbound.providers.ports import LlmClient
@@ -68,15 +70,16 @@ SENDER_FIELDS = frozenset(
 # Only a job seeker's profile has these (phase 6j); a seller sending one is refused as unknown.
 SEEKER_FIELDS = frozenset(
     {
-        "years", "notice_period", "overlap_hours", "roles_sought", "location",
+        "years", "notice_period", "overlap_hours", "roles_sought", "location", "timezone",
         PRIVATE_TERMS, AVOID_COMPANIES,  # sensitive: never in the profile file
     }
 )  # fmt: skip
 SEEKER_TEMPLATE_FIELDS: dict[str, Any] = {
     "years": None, "notice_period": "", "overlap_hours": "", "roles_sought": [], "location": "",
+    "timezone": "",
 }  # fmt: skip
 SEEKER_PREFERENCE_FIELDS = frozenset(
-    {"roles_sought", "notice_period", "overlap_hours", "geographic_focus"}
+    {"roles_sought", "notice_period", "overlap_hours", "geographic_focus", "timezone"}
 )
 PREFERENCE_LIMITS = {"notice_period": 80, "overlap_hours": 80, "geographic_focus": 200}
 NEEDS_SOURCES = "Add your résumé first (or two of website, LinkedIn and GitHub)."
@@ -90,6 +93,18 @@ TEMPLATE_FIELDS: dict[str, Any] = {
     "value_propositions": [], "technologies": [], "target_verticals": [], "case_studies": [],
     "outreach_goal": "", "style_examples": [],
 }  # fmt: skip
+
+
+def valid_timezone(value: Any) -> bool:
+    """Empty clears it; otherwise a real IANA zone name such as Asia/Kolkata."""
+    if value == "":
+        return True
+    return (
+        isinstance(value, str) and len(value) <= MAX_ZONE_LENGTH and value in available_timezones()
+    )
+
+
+TIMEZONE_REFUSED = "Choose a timezone from the list, such as Asia/Kolkata or Europe/London."
 
 
 def valid_privacy_url(value: Any) -> bool:
@@ -210,6 +225,8 @@ class SettingsService:
             unknown = set(changes) - (SENDER_FIELDS | SEEKER_FIELDS if seeker else SENDER_FIELDS)
             if unknown:
                 raise SettingsError(f"unknown sender profile field(s): {sorted(unknown)}")
+            if "timezone" in changes and not valid_timezone(changes["timezone"]):
+                raise SettingsError(TIMEZONE_REFUSED)
             if "privacy_url" in changes:
                 if seeker:
                     raise SettingsError("a job seeker's profile has no privacy policy link")
@@ -285,6 +302,8 @@ class SettingsService:
             or any(not isinstance(r, str) or len(r) > 120 for r in roles)
         ):
             raise SettingsError("roles sought: up to 10 short roles")
+        if "timezone" in changes and not valid_timezone(changes["timezone"]):
+            raise SettingsError(TIMEZONE_REFUSED)
         for key, limit in PREFERENCE_LIMITS.items():
             value = changes.get(key)
             if value is not None and (not isinstance(value, str) or len(value) > limit):

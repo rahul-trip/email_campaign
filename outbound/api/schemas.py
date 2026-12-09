@@ -1061,6 +1061,7 @@ class SenderProfileIn(In):
     notice_period: str | None = Field(default=None, max_length=200)
     overlap_hours: str | None = Field(default=None, max_length=200)
     location: str | None = Field(default=None, max_length=200)  # where they live now
+    timezone: str | None = Field(default=None, max_length=64)  # IANA name; shown, never searched on
     roles_sought: list[str] | None = Field(default=None, max_length=10)
     private_terms: list[PrivateTermIn] | None = Field(default=None, max_length=200)
     avoid_companies: list[AvoidCompanyIn] | None = Field(default=None, max_length=200)
@@ -1076,6 +1077,7 @@ class SeekerPreferencesIn(In):
     notice_period: str | None = Field(default=None, max_length=80)
     overlap_hours: str | None = Field(default=None, max_length=80)
     geographic_focus: str | None = Field(default=None, max_length=500)
+    timezone: str | None = Field(default=None, max_length=64)
 
 
 # ------------------------------------------------------------------ privacy

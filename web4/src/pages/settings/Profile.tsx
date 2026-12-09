@@ -9,6 +9,7 @@ import { avoidOf, termsOf, useTrack } from "../../lib/track";
 import { useSay } from "../../lib/words";
 import { Block, Button, ErrorState } from "../../ui/core";
 import { Field, Input, Select, Textarea } from "../../ui/form";
+import { TimezoneField } from "../../ui/TimezoneField";
 import { Notice } from "../../ui/Notice";
 import { useToast } from "../../ui/overlay";
 import { DontContact, KeepPrivate } from "../../ui/PrivacyLists";
@@ -190,6 +191,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
                   <Field label="Where you want to work" hint="In your words. Your notes say this.">{(p) => <Input {...p} value={text("geographic_focus")} onChange={set("geographic_focus")} />}</Field>
                   <Field label="Your field">{(p) => <Input {...p} value={text("industry")} onChange={set("industry")} />}</Field>
                   <Field label="The work you want, in one sentence" className="sm:col-span-2">{(p) => <Input {...p} value={text("mission")} onChange={set("mission")} />}</Field>
+                  <TimezoneField value={text("timezone")} onChange={(z) => set("timezone")({ target: { value: z } })} />
                   <Field label={trackWords.overlapOffer}>{(p) => <Input {...p} value={text("overlap_hours")} onChange={set("overlap_hours")} />}</Field>
                   {(rulesOn || Boolean(text("postal_address"))) && (
                     <Field label="Postal address" hint="Printed in the footer where a country asks for it." className="sm:col-span-2">
