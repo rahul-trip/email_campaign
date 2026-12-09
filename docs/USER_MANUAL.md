@@ -114,7 +114,7 @@ Waiting work continues **by itself** as soon as credits are back: when the month
 
 ### 3.4 The guided tour
 
-The first time you open a workspace on a browser, once setup is done (and no campaign gate or read-only staff view is active), a short tour opens by itself on **Today** (never over another page, so opening a link to a company or Settings is never blocked): six steps, one for each place in the menu (**Today**, **To approve**, **Needs you**, your **Accounts** or **Companies**, **Searches**, and your **ICP brief** or **Target profile**). Each step dims the page, rings the menu item and says what that place is for.
+The first time you open a workspace on a browser, once setup is done (and no campaign gate or read-only staff view is active), a short tour opens by itself on **Today** (never over another page, so opening a link to a company or Settings is never blocked): six steps, one for each place in the menu (**Today**, called **Your desk** in Job Search, **To approve**, **Needs you**, your **Accounts** or **Companies**, **Searches**, and your **ICP brief** or **Target profile**). Each step dims the page, rings the menu item and says what that place is for.
 
 - **Next** (or **→**, **↓**, **Enter**) goes on; **Back** (or **←**, **↑**) goes back; **Skip tour** or **Escape** closes it; the last step says **Done**.
 - On a phone it points at the bottom bar; **Searches** and the **ICP brief** / **Target profile** sit under **More**.
@@ -139,7 +139,7 @@ It opens once per browser for each kind of workspace (`localStorage` only). To s
 
 ## 5. The screens
 
-The menu on the left groups the screens by what you do there: **Today**, **To approve**, **LinkedIn messages**, **Needs you**, **Accounts** (Customer Search) or **Companies** (Job Search), **Jobs** (Job Search only), **Searches**, **ICP brief** (Customer Search) or **Target profile** (Job Search), **What to do next**, **Reports**, and **Settings**. The numbers next to **To approve**, **LinkedIn messages** (messages not yet sent), **Needs you** and **Accounts**/**Companies** (added since you last opened that page; kept in this browser, and shown as 99+ past ninety-nine) are how many items wait for you there; the second counts only what a person can unblock, so a company the engine screened out is never in it.
+The menu on the left groups the screens by what you do there: **Today** (**Your desk** in Job Search), **To approve**, **LinkedIn messages**, **Needs you**, **Accounts** (Customer Search) or **Companies** (Job Search), **Jobs** (Job Search only), **Searches**, **ICP brief** (Customer Search) or **Target profile** (Job Search), **What to do next**, **Reports**, and **Settings**. The numbers next to **To approve**, **LinkedIn messages** (messages not yet sent), **Needs you** and **Accounts**/**Companies** (added since you last opened that page; kept in this browser, and shown as 99+ past ninety-nine) are how many items wait for you there; the second counts only what a person can unblock, so a company the engine screened out is never in it.
 
 Across the top:
 
@@ -151,7 +151,7 @@ Across the top:
 - The **bell** and **your account** (your initials): your account settings, **Take the tour**, **Connect a chat app** (or **Use Outbound from a chat app** for members), the **Theme** switch (**Light**, **Dark**, or **System**), **Admin console** for staff, and **Sign out**.
 - A banner reminds you while setup steps remain open, when country rules are switched off, when credits are low or access is ending, or when the engine is stopped.
 
-On a narrow screen the sidebar becomes a bottom bar with the first four places (**Today**, **To approve**, **LinkedIn messages**, **Needs you**) and **More** for the rest.
+On a narrow screen the sidebar becomes a bottom bar with the first four places (**Today**, or **Your desk** in Job Search, **To approve**, **LinkedIn messages**, **Needs you**) and **More** for the rest.
 
 ### 5.1 Dashboard
 
@@ -782,11 +782,11 @@ Your résumé is the one thing asked for. Everything else is read from it and **
    **Your timezone** (on the roles step and in Settings → Your profile) starts from your browser, or from where your résumé says you live; change it from the list if it is wrong. It is only shown and filled in for you and does not change who we search for. The overlap choices name it, for example *At least 4 hours with Asia/Kolkata*.
 4. **Mailbox** (optional). It can wait: notes are written without it, and it is asked for again when you approve.
 
-Then **Today**, where *Start search* finds your first companies (up to 10 that fit; a search starts only once your profile is confirmed), and a company you already have in mind can be added by its website. This stays on Today for the visit, so what the search found does not vanish. If a search finds nothing, it says how many companies were looked at and why they were left out. The step you are on stays in the address, so the browser's Back moves one step back and a reload opens the same step; the list at the side shows which steps are done, which you are on and which still need something.
+Then **Your desk**, where *Start search* finds your first companies (up to 10 that fit; a search starts only once your profile is confirmed), and a company you already have in mind can be added by its website. This stays on Today for the visit, so what the search found does not vanish. If a search finds nothing, it says how many companies were looked at and why they were left out. The step you are on stays in the address, so the browser's Back moves one step back and a reload opens the same step; the list at the side shows which steps are done, which you are on and which still need something.
 
 ### Every day
 
-- **Today** shows what is ready and the next step. If you left setup before your profile was confirmed, opening Today takes you back to the step that is open (once per visit); after *Save and finish later*, Today shows **Finish setting up** with one button (*Continue setup: What we suggest*, say). Once your résumé, profile and job search are done it leads with what is ready (for example a note to read), and a missing mailbox is one line with its button. The short tour starts then. A member of the workspace who is not its admin sees that the admin is finishing setup.
+- **Your desk** (Job Search's name for Today) shows what is ready and the next step. If you left setup before your profile was confirmed, opening Today takes you back to the step that is open (once per visit); after *Save and finish later*, Today shows **Finish setting up** with one button (*Continue setup: What we suggest*, say). Once your résumé, profile and job search are done it leads with what is ready (for example a note to read), and a missing mailbox is one line with its button. The short tour starts then. A member of the workspace who is not its admin sees that the admin is finishing setup.
 - **Notes ready** shows each note with its page beside it. Read both, then approve. Approving saves a draft in your mailbox **and makes the page public**. A note ends with your name, city and LinkedIn link from your profile under the opt-out line. Written to someone who does not hire (an engineer rather than a manager or recruiter), a note asks who the right person is instead of asking them if they are hiring; recruiters and engineering managers are chosen first when they can be found. Without a connected mailbox the screen says so before and after you approve: the note is kept and saved as a draft once a mailbox is connected. A note flagged by the checker needs your tick.
 - **LinkedIn ready** holds messages to paste yourself, first choice first.
 - A company's **Fit** tab shows its **open roles**, matches first, with *Check again*. No open role does not count against a company: many small ones hire without posting.
@@ -826,7 +826,7 @@ Job Search also covers corporate work, not only engineering: HR and Total Reward
 
 ### The tour
 
-Six steps, once per browser, after setup is done: **Today**, **To approve**, **Needs you**, **Companies**, **Searches**, and **Target profile** (on a phone, the last two sit under **More**). Open it again from **⌘K** (**Ctrl+K**) → **Take the tour**, or from **Take the tour** in your account menu.
+Six steps, once per browser, after setup is done: **Today** (**Your desk** in Job Search), **To approve**, **Needs you**, **Companies**, **Searches**, and **Target profile** (on a phone, the last two sit under **More**). Open it again from **⌘K** (**Ctrl+K**) → **Take the tour**, or from **Take the tour** in your account menu.
 
 ## 15. Glossary
 
@@ -854,5 +854,7 @@ Six steps, once per browser, after setup is done: **Today**, **To approve**, **N
 On the roles step, the roles your résumé holds (up to five), the city it names and the people to write to start ticked; untick what you do not want. Current title and years are read from your résumé when blank. The salary floor has a currency (INR is chosen when your timezone is in India), the notice period is a list with Other, and suggested must-haves and deal-breakers appear as chips you tap to add.
 
 ## Today: the welcome
+
+In Job Search this page is called **Your desk**; the address and everything on it are the same.
 
 Above Today's usual content, a greeting ("Good morning, <first name>", from your computer's clock), one summary line, and a **Your next step** card with one button. The step is chosen in this order: finish setup; review the notes or emails waiting in To approve; send waiting LinkedIn messages; add the most useful missing profile detail; start a search; otherwise "You're all caught up" with no button. Beside it, your profile (or, for a company search, your company) shows what we know, with **Edit**. Rows marked "Needs check" have an **Add** link. Job Search also shows which of the four source kinds (résumé, LinkedIn, GitHub, website) were read; at least two are needed. The salary floor is read from your search's text. The bar counts filled details only. If the profile cannot be read, the rest of Today still shows.

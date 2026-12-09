@@ -27,7 +27,7 @@ export function tourSteps(mode: Mode, words: Words, mod: string): TourStep[] {
       id: "today",
       targets: ["nav-today"],
       title: "Start each day here",
-      body: `Today shows the best ${messages} ready to approve, what needs you and what the engine did lately.`,
+      body: `${words.home} shows the best ${messages} ready to approve, what needs you and what the engine did lately.`,
     },
     {
       id: "review",

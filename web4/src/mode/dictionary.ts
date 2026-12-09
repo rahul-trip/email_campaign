@@ -27,6 +27,8 @@ export type Words = {
   toApprove: string;
   needsYou: string;
   searches: string;
+  /** The first page: the route stays /today-style "/", only the name differs. */
+  home: string;
 };
 
 export const DICTIONARY: Record<Mode, Words> = {
@@ -43,6 +45,7 @@ export const DICTIONARY: Record<Mode, Words> = {
     toApprove: "To approve",
     needsYou: "Needs you",
     searches: "Searches",
+    home: "Your desk",
   },
   customer: {
     name: "Customer Search",
@@ -57,6 +60,7 @@ export const DICTIONARY: Record<Mode, Words> = {
     toApprove: "To approve",
     needsYou: "Needs you",
     searches: "Searches",
+    home: "Today",
   },
 };
 
