@@ -103,7 +103,7 @@ test("corporate job seeker: private lists, corporate choices, and LinkedIn for a
   await expect(wanted.first()).toBeVisible();
   expect(await wanted.count()).toBeLessThanOrEqual(5);
   // (The fake drafting model reads no location, so the city is ticked by hand here; the rule is unit-tested.)
-  await page.getByRole("button", { name: "Delhi NCR" }).click();
+  await page.getByRole("button", { name: "Delhi NCR" }).first().click();
   await expect(page.getByLabel("Salary currency")).toHaveValue("INR");
   await expect(page.getByRole("group", { name: "Company size" }).getByRole("button").first()).toContainText("Large companies");
   await expect(page.getByRole("group", { name: "Suggested deal-breakers" })).toBeVisible();
@@ -214,7 +214,7 @@ test("corporate job seeker: the job gate offers corporate choices", { tag: ["@on
   });
   await page.goto(`${home(made.slug)}/`);
   await expect(page.getByRole("heading", { level: 1, name: "What are you looking for?" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Delhi NCR" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delhi NCR" }).first()).toBeVisible();
   await expect(page.getByText("Head of HR India")).toBeVisible();
   await expect(page.getByText("Start from an example")).toBeHidden();
   await expect(page.getByText("Company stage")).toHaveCount(0);
