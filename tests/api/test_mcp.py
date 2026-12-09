@@ -569,6 +569,7 @@ NO_TOOL = {
     "/api/setup/profile-draft": "a job seeker's drafted profile kept for the setup screen",
     "/api/setup/findings": "what a job seeker's sources say, shown only in the setup screen",
     "/api/setup/suggestions": "what to suggest a job seeker, shown only in the setup screen",
+    "/api/setup/quick-answers": "one-tap answers for the profile form, shown only in the web app",
     "/api/setup/regions-for": "places to look for where a job seeker lives, for the setup screen",
     "/api/runs/{run_id}/screening": "why a job seeker's first search found nothing, for setup",
     "/api/companies/{company_id}/proof-page/choices": "the edit form's choices, in the web app",

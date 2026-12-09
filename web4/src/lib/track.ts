@@ -39,6 +39,14 @@ export function useTrack() {
     retry: false,
     staleTime: 60_000,
   });
+  // One-tap answers need no draft: the suggestions are 204 once the draft is gone.
+  const quickAnswersQuery = useQuery({
+    queryKey: ["setup-quick-answers", workspace.id],
+    queryFn: async () => ((await ok(client.GET("/api/setup/quick-answers"))) as { answers?: Record<string, { value: unknown; label?: string }[]> } | undefined) ?? null,
+    enabled: seeker && admin,
+    retry: false,
+    staleTime: 60_000,
+  });
   const profile = useQuery({ queryKey: ["sender"], queryFn: () => ok(client.GET("/api/settings/sender-profile")), enabled: seeker });
   const setup = useSetup(); // the stored track, which outlasts the draft
   const saved = profile.data as Record<string, unknown> | undefined;
@@ -62,7 +70,11 @@ export function useTrack() {
     corporate,
     words,
     /** One-tap answers for a field the draft left blank (years, kind of company, avoid). */
-    quick: (key: string) => quickAnswers(suggested.data, key),
+    quick: (key: string) => {
+      const drafted = quickAnswers(suggested.data, key);
+      if (drafted.length) return drafted;
+      return (quickAnswersQuery.data?.answers?.[key] ?? []).map((a) => ({ value: String(a.value), label: a.label ?? String(a.value) }));
+    },
     pending: suggested.isLoading || profile.isLoading,
     privateTerms: termsOf(saved?.private_terms),
     roles: (base: string[]) => [...new Set([...values("roles_sought"), ...base])],

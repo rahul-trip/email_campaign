@@ -9,6 +9,7 @@ import { tallyOf, type ReviewItem } from "../../lib/cards";
 import { criteriaOf, tallyWords } from "../../lib/criteria";
 import { useMode } from "../../mode/ModeContext";
 import { CriteriaList } from "../../ui/Criteria";
+import { approveBlockers, failsChecks, hasBlockingIssue, REASON_MAILBOX } from "./approve";
 import { Notice } from "../../ui/Notice";
 import { StatusBadge } from "../../ui/badges";
 import { LeadIcon } from "../../ui/LeadIcon";
@@ -23,7 +24,6 @@ import { EmailBadge, emailOf } from "./Queue";
 import { ChecksFold, Fold, Kbd, ResearchFold, RoleLine } from "./Parts";
 import { addressTrouble, linkedIn, PagePreview, pageHint, ProofPane, usePageGate } from "./ProofPane";
 
-const BLOCKING = ["reading_level", "jargon", "weak_opener", "sender_claim"];
 type Lint = { word_count?: number; reading_grade?: number; issues?: { rule: string; message: string }[] };
 
 const TONES = {
@@ -136,7 +136,7 @@ export function DraftPanel({
   const skips = item.skips ?? [];
   const [flagRead, setFlagRead] = useState(false);
   const [skipsRead, setSkipsRead] = useState(false);
-  const blocking = issues.some((i) => BLOCKING.includes(i.rule));
+  const blocking = hasBlockingIssue(issues);
   // A job seeker's edited words are checked again by the server; Approve waits for it to say they pass.
   const [settled, setSettled] = useState(text);
   useEffect(() => {
@@ -149,7 +149,7 @@ export function DraftPanel({
     queryFn: () => ok(client.POST("/api/review/{message_id}/check", { params: { path: { message_id: id } }, body: { body: settled } })),
   });
   const editFails = job && edited && (settled !== text || recheck.isPending || recheck.data?.passes === false);
-  const blockedByFlag = (item.flagged && !edited && (!flagRead || blocking)) || editFails;
+  const blockedByFlag = failsChecks({ flagged: item.flagged, edited, flagRead, issues, editFails });
   const blockedBySkips = skips.length > 0 && !skipsRead;
   const hasFooter = /\n\n-- ?\n/.test(original);
   const criteria = useMemo(() => criteriaOf(company.research), [company.research]);
@@ -223,7 +223,12 @@ export function DraftPanel({
     },
   });
 
-  const canApprove = !readOnly && !approve.isPending && !blockedByFlag && !blockedBySkips && !unseen && (job || Boolean(sender));
+  const blockers = approveBlockers({ readOnly, failingChecks: blockedByFlag, skipsUnread: blockedBySkips, pageUnseen: unseen, needsMailbox: !job && !sender && !mailboxes.pending });
+  const canApprove = !approve.isPending && blockers.length === 0 && (job || Boolean(sender));
+  // Said next to the button and in its tooltip: a flagged note and a clean one must not look the same. A job seeker's
+  // note can still be approved with no mailbox, but when something else blocks it the mailbox is named too.
+  const why = readOnly || canApprove || approve.isPending ? [] : !job || sender || mailboxes.pending ? blockers : [...blockers, REASON_MAILBOX];
+  const whyText = why.length ? `Approve is off: ${why.join(". ")}.` : undefined;
   const approveNow = () => {
     if (canApprove) approve.mutate();
   };
@@ -780,7 +785,7 @@ export function DraftPanel({
   /** The one primary action: approve, worded for where the draft goes. */
   const primary = (className: string, lead: string) =>
     sender ? (
-      <Button variant="primary" className={className} busy={approve.isPending} disabled={!canApprove} {...ro} onClick={approveNow}>
+      <Button variant="primary" className={className} busy={approve.isPending} disabled={!canApprove} title={whyText} {...ro} onClick={approveNow}>
         <span className="min-w-0 text-center">
           {lead} <span className="[overflow-wrap:anywhere]">{sender}</span>
         </span>
@@ -790,7 +795,7 @@ export function DraftPanel({
         Checking your mailbox…
       </Button>
     ) : job ? (
-      <Button variant="primary" className={className} busy={approve.isPending} disabled={!canApprove} {...ro} onClick={approveNow}>
+      <Button variant="primary" className={className} busy={approve.isPending} disabled={!canApprove} title={whyText} {...ro} onClick={approveNow}>
         <span className="text-center">Approve — saves when you connect a mailbox</span>
       </Button>
     ) : mailboxes.error ? (
@@ -832,6 +837,11 @@ export function DraftPanel({
           {address?.email && <p className="truncate text-small text-muted">To {address.email}</p>}
           {primary("w-full", "Approve & save to")}
         </div>
+      )}
+      {whyText && (
+        <p data-testid="approve-why" className="mt-2 text-small font-semibold text-ink-2">
+          {whyText}
+        </p>
       )}
       <p id={readOnly ? READ_ONLY_NOTE : undefined} className="mt-2 text-small text-muted">
         {readOnly ? (

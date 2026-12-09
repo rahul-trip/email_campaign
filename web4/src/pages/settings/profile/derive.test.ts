@@ -36,3 +36,10 @@ test("the field is the latest title without level or employer, else a saved role
   assert.equal(withDerived({}, null, ["Senior Reward Partner"]).industry, "Reward Partner");
   assert.equal(withDerived({ industry: "Pay" }, null, ["X"]).industry, "Pay");
 });
+
+test("The About suggestion never names an employer or a private term", () => {
+  const about = "I ran payroll at Examplecorp for six years. Looks for mid-level work in Operations Management. Based in Pune. Gridco Atlas helped.";
+  const got = aboutFromRoles(about, ["Total Rewards Manager"], ["Examplecorp", "Gridco Atlas"]);
+  assert.equal(got?.text, "Looks for Total Rewards Manager work. Based in Pune.");
+  assert.doesNotMatch(got?.text ?? "", /Examplecorp|Gridco/);
+});

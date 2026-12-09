@@ -10698,6 +10698,29 @@
         "title": "QuickAnswerOut",
         "type": "object"
       },
+      "QuickAnswersOut": {
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/QuickAnswerOut"
+              },
+              "type": "array"
+            },
+            "title": "Answers",
+            "type": "object"
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          }
+        },
+        "required": [
+          "track",
+          "answers"
+        ],
+        "title": "QuickAnswersOut",
+        "type": "object"
+      },
       "ReachedPersonOut": {
         "properties": {
           "confirmed": {
@@ -26157,6 +26180,28 @@
           }
         },
         "summary": "Profile Draft",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/quick-answers": {
+      "get": {
+        "description": "The one-tap answers for years, kind of company and avoid, for the profile's track. Needs\nno kept draft (the suggestions are 204 without one). Reads and saves nothing; 404 for a\nseller.",
+        "operationId": "quick_answers_api_setup_quick_answers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickAnswersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Quick Answers",
         "tags": [
           "setup"
         ]

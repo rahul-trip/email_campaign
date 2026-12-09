@@ -427,17 +427,17 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 ### R-90 · P2 · Quality: draft reuse depends on a hand-bumped writer version — open
 
 - **Risk:** a lead run again keeps its draft when `outbound/stages/copy/stage.py::writer_fingerprint` is unchanged. The fingerprint covers the input, not the prompt text, so a prompt change without a bump of `WRITER_FINGERPRINT_VERSION` leaves old-prompt notes in place. A note with a proof page or an asked-for rewrite never reuses (`outbound/db/repositories/messages.py::Messages.mark_rewrite_asked`).
-- **Mitigation:** the constant's comment; bump it in every PR that changes a writer prompt.
+- **Mitigation:** the constant's comment; bump it in every PR that changes a writer prompt (now "3": live fixes 15 changed the corporate note rules).
 - **Next:** hash the prompt text into the fingerprint.
 
 ### R-91 · P3 · Review: two new flags, `profile_changed` and `check_unmet`, can block approval wording — open
 
-- **Risk:** `profile_changed` (`outbound/services/review.py::_stale_checked`, stamp from `outbound/domain/profile_lists.py::profile_stamp`) marks a corporate note flagged when anything the writer is told changes, even a harmless edit; older notes with no stamp are judged by the profile's confirmation time. `check_unmet` (`outbound/stages/copy/graph.py`) marks a note that still fails reading grade or opener after every try. Both apply to corporate seekers only and need a rewrite or an edit.
+- **Risk:** `profile_changed` (`outbound/services/review.py::_stale_checked`, stamp from `outbound/domain/profile_lists.py::profile_stamp`) marks a corporate note flagged when anything the writer is told changes, even a harmless edit; older notes with no stamp are judged by the profile's confirmation time. `check_unmet` (`outbound/stages/copy/graph.py`) marks a note that still fails reading grade or opener after every try (since live fixes 15 also a paragraph over three sentences, or a subject over six words); `current_employer` ("my current employer") blocks. `stock_phrase` (the "set up and roll out programs, tighten audit controls, automate manual workflows" triad) and `role_match` (the ask must use the matched posting's own title) are advisory and steer the rewrite (`outbound/domain/corporate_note_lint.py`); an award or certification opener is `weak_opener`. All apply to corporate seekers only and need a rewrite or an edit.
 - **Next:** watch how often each fires in the live gate; narrow the stamp if it is noisy.
 
 ### R-92 · P2 · Privacy: employer names are scrubbed by text match — open
 
-- **Risk:** private employer terms are removed from prompts and outputs by matching (`outbound/domain/profile_lists.py::for_prompt`, `outbound/stages/copy/graph.py::_without_private`). A spelling, abbreviation or subsidiary the list does not hold can pass. A sentence naming an employer is cut, which can leave a thinner note.
+- **Risk:** private employer terms are removed from prompts and outputs by matching (`outbound/domain/profile_lists.py::for_prompt`, `outbound/stages/copy/graph.py::_without_private`). A spelling, abbreviation or subsidiary the list does not hold can pass. A sentence naming an employer is cut, which can leave a thinner note. Saved private-list entries that read as job titles are filtered on read, in prompts, and dropped on the next save (`profile_lists.without_title_terms`, `resume_glance.looks_like_title`); the About suggestion in Settings drops any sentence naming a private term or employer.
 - **Mitigation:** a note that still fails is flagged and rewritten from the copy step, never shown as ready.
 - **Next:** the 6l gate's check that no private term appears.
 

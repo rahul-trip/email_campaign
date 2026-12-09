@@ -132,7 +132,7 @@ It opens once per browser for each kind of workspace (`localStorage` only). To s
 2. **Campaigns:** set the wanted job titles (best first) and describe your ideal customer.
 3. **Add leads:** add a company, for example just a website.
 4. **Runs:** press **Start run**. Watch the row until it says *Succeeded*.
-5. **Review:** read the email, change anything you like, then **Approve**.
+5. **Review:** read the email, change anything you like, then **Approve**. When Approve is off, the line beside it says why: **Fix the failing checks first**, **Connect a mailbox first**, or both. In a Job Search workspace the note may still be approved with no mailbox: it waits until you connect one. The **Network** tabs count every message in their state, whatever filters are on. Settings → Profile shows one-tap answers (years, kind of company, deal-breakers) for blank fields, and its "From your roles" About suggestion never names an employer or a private word. Saved Keep private entries that look like job titles are left out quietly.
 6. **Runs:** press **Start run** again. This run saves the approved email as a draft.
 7. Open your mail program, find the draft in **Drafts**, check it and press Send.
 

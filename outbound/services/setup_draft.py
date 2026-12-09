@@ -36,10 +36,11 @@ from outbound.domain.profile_lists import (
     PRIVATE_TERMS,
     for_prompt,
     terms_of,
+    without_title_terms,
 )
 from outbound.domain.resume_glance import employer_name, employers_in, glance
 from outbound.domain.sender_claims import remove_claims
-from outbound.domain.suggestions import build_suggestions
+from outbound.domain.suggestions import build_suggestions, quick_answers_for
 from outbound.domain.timezones import zone_for
 from outbound.domain.track import TRACK_KEY, assign_track, track_of
 from outbound.logging import get_logger
@@ -334,7 +335,7 @@ class SetupDrafts:
         if drafted_as is Track.CORPORATE:
             raw = _resume_of(usable) or ""  # a quote is checked against what the person wrote
             found = verified_terms(reply.private_terms, raw)
-            terms = parse_terms([asdict(t) for t in (*private, *found)])
+            terms = without_title_terms(parse_terms([asdict(t) for t in (*private, *found)]))
             fields = scrubbed(fields, terms)
             fields[PRIVATE_TERMS] = [asdict(t) for t in terms]
             fields[AVOID_COMPANIES] = _avoid_proposals(reply.employers, raw, self._groups)
@@ -399,6 +400,20 @@ class SetupDrafts:
                 draft, event.created_at, signature, found if isinstance(found, dict) else None
             )
         return None
+
+    def quick_answers(self) -> dict[str, Any]:
+        """The one-tap answers (years, kind, avoid) for the track the profile has, with or
+        without a kept draft: the Settings profile page shows them for blank fields."""
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+            usable = [s for s in uow.candidate_sources.all() if s.usable]
+        profile = dict(workspace.sender_profile) if workspace else {}
+        track = (
+            track_of(profile)
+            if TRACK_KEY in profile
+            else assign_track(profile, _resume_of(usable), utcnow().year)[0]
+        )
+        return {"track": track, "answers": quick_answers_for(track)}
 
     def suggestions(self) -> dict[str, Any] | None:
         """Every onboarding field with what to suggest for it (``domain.suggestions``), from the

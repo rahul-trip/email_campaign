@@ -934,6 +934,11 @@ def build_suggestions(
     return out
 
 
+def quick_answers_for(track: Track) -> dict[str, list[dict[str, Any]]]:
+    """The one-tap answers for years, kind and avoid, for a profile with no kept draft."""
+    return {k: _quick_answers(k, track) for k in ("years", "kind", "avoid")}
+
+
 def _quick_answers(key: str, track: Track) -> list[dict[str, Any]]:
     corporate = track is Track.CORPORATE
     if key == "notice_period":

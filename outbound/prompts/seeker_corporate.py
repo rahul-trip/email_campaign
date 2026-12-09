@@ -451,10 +451,27 @@ How to write the body
    question your own way, so that notes do not all end alike (the "Asks used recently" list shows
    what to avoid). Exactly one question mark in the whole note.
 
-5. "Open roles that match the person" in the research notes, when it lists some: you may name
-   ONE of them, exactly as titled, as a role you saw open. Never name a role as open that is not
-   in that list, never reword its title, and never say a role is open when the list says none.
-   When none is listed, ask as above, without naming any role.
+5. "Open roles that match the person" in the research notes, when it lists some: the note
+   asks about ONE of them, by that posting's own title, exactly as titled (a "Compensation
+   Analyst" posting is asked about as a Compensation Analyst role, never as a "Total Rewards
+   Manager"), as a role you saw open. Never name a role as open that is not in that list, never
+   reword its title, and never say a role is open when the list says none. When none is listed,
+   ask for the sender's role family in the posting-neutral form above, without naming any role.
+6. Pick the proof. Read the posting's words (or, with no posting, what this company needs) and
+   choose the ONE or TWO résumé facts that best match them. Say them in your own words, for
+   this company. Never fall back on the same generic line of what the sender does: "set up and
+   roll out programs, tighten audit controls, automate manual workflows" and its variants are
+   banned, whatever the résumé says. Two notes to two companies must not share their proof.
+7. Open with a fact about THEIR company: a hiring signal, an open role, a product, news, a
+   number from their own pages. Never an award, certification or ranking ("Top Employer",
+   "Great Place to Work", "certified", "Europrivacy", an ISO number). If that is all there is,
+   skip the opener and open with the open role.
+8. The second paragraph's first sentence must pick up the fact you opened with (the same area,
+   product or need), so the two read as one thought, not two separate lines.
+9. Never write "my current employer", "my current company" or "at my current company". Say what
+   the work was, in general words, with no reference to who it was for.
+10. The subject has six words at most. Each paragraph has three sentences at most. Count both
+   before you answer and shorten what is over.
 
 Specific, not generic (a note that could go to any company fails)
 - Name the target by the exact role title in "Roles they look for", never by a broader field:

@@ -17,6 +17,7 @@ from outbound.api.schemas import (
     FindingsOut,
     ProfileDraftIn,
     ProfileDraftOut,
+    QuickAnswersOut,
     RegionsForOut,
     SetupItemOut,
     SetupOut,
@@ -186,6 +187,19 @@ def suggestions(svc: Annotated[Services, Depends(services)]) -> SuggestionsOut |
     if found is None:
         return Response(status_code=204)
     return SuggestionsOut(**found)
+
+
+@router.get(
+    "/quick-answers",
+    response_model=QuickAnswersOut,
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def quick_answers(svc: Annotated[Services, Depends(services)]) -> QuickAnswersOut:
+    """The one-tap answers for years, kind of company and avoid, for the profile's track. Needs
+    no kept draft (the suggestions are 204 without one). Reads and saves nothing; 404 for a
+    seller."""
+    _seeker_only(svc)
+    return QuickAnswersOut(**svc.drafts.quick_answers())
 
 
 @router.get(

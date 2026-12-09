@@ -3983,6 +3983,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup/quick-answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quick Answers
+         * @description The one-tap answers for years, kind of company and avoid, for the profile's track. Needs
+         *     no kept draft (the suggestions are 204 without one). Reads and saves nothing; 404 for a
+         *     seller.
+         */
+        get: operations["quick_answers_api_setup_quick_answers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup/regions-for": {
         parameters: {
             query?: never;
@@ -7938,6 +7960,14 @@ export interface components {
             label: string;
             /** Value */
             value: unknown;
+        };
+        /** QuickAnswersOut */
+        QuickAnswersOut: {
+            /** Answers */
+            answers: {
+                [key: string]: components["schemas"]["QuickAnswerOut"][];
+            };
+            track: components["schemas"]["Track"];
         };
         /** ReachedPersonOut */
         ReachedPersonOut: {
@@ -16576,6 +16606,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quick_answers_api_setup_quick_answers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickAnswersOut"];
                 };
             };
         };
