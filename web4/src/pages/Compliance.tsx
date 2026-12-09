@@ -6,7 +6,6 @@ import { client, ok, type Schemas } from "../api/client";
 import { useCurrent } from "../app/session";
 import { words as plainWords } from "../lib/format";
 import { useSay, useWhen } from "../lib/words";
-import { StatusBadge } from "../ui/badges";
 import { Block, Button, buttonClass, Empty, ErrorState } from "../ui/core";
 import { Field, Input, Textarea } from "../ui/form";
 import { FilterPill } from "../ui/nav";
@@ -54,15 +53,23 @@ export function CompliancePage() {
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   // The Policies page exists only while the country rules apply (staff switch them on; decision 47).
   // Asked for while they do not, it falls back to Do not contact.
+  if (view === "policies" && settings.data && settings.data.country_rules !== "on") {
+    return (
+      <SettingsLayout active="dnc" subtitle="Who is never contacted.">
+        <Notice tone="warn" title="Country rules are off for this workspace">There are no country rules to show here.</Notice>
+        <DoNotContact />
+      </SettingsLayout>
+    );
+  }
   if (view === "policies" && settings.data?.country_rules === "on") {
     return (
-      <SettingsLayout active="policies" title="Policies & privacy" subtitle="Country rules decide who may be emailed and which footer each email carries. A lawyer should review each one.">
+      <SettingsLayout active="policies" subtitle="Country rules decide who may be emailed and which footer each email carries. A lawyer should review each one.">
         <PoliciesBody can={admin && !viewing} />
       </SettingsLayout>
     );
   }
   return (
-    <SettingsLayout active="dnc" title="Do not contact & privacy" subtitle={say("Who is never contacted, what happens when someone opts out, and erasure on request.", "Who is never written to, what happens when someone says no, and erasure on request.")}>
+    <SettingsLayout active="dnc" subtitle={say("Who is never contacted, what happens when someone opts out, and erasure on request.", "Who is never written to, what happens when someone says no, and erasure on request.")}>
       <DoNotContact />
       <OptOutHandling />
       <DataRequests />
@@ -238,19 +245,16 @@ function DoNotContact() {
 function OptOutHandling() {
   const say = useSay();
   return (
-    <Panel title="Automatic opt-out handling" subtitle="Always on. It reads every connected mailbox's inbox, so nobody has to remember to add these.">
+    <Panel title="Automatic opt-out handling" subtitle="Always on, for every list below. It reads every connected mailbox's inbox, so nobody has to remember to add these.">
       <Rows>
         <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <span className="text-body text-ink">Replies saying no or unsubscribe are added to Do not contact</span>
-          <StatusBadge kind="pass" />
         </li>
         <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <span className="text-body text-ink">Hard bounces mark the address invalid, so it is not tried again</span>
-          <StatusBadge kind="pass" />
         </li>
         <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <span className="text-body text-ink">{say("Anyone on the list is checked again right before every draft", "Anyone on the list is checked again right before every note is drafted")}</span>
-          <StatusBadge kind="pass" />
         </li>
       </Rows>
     </Panel>

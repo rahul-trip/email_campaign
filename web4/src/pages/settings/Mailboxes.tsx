@@ -371,7 +371,7 @@ function DomainSafety({ boxes, may, onChange }: { boxes: Box[]; may: boolean; on
                   <span className="text-small text-muted">{records ? `${passed} of ${records.length} checks pass` : "Not checked yet"}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {records ? <StatusBadge kind={failing.length === 0 ? "pass" : "check"} label={failing.length === 0 ? "All pass" : "Needs check"} /> : <StatusBadge kind="unknown" label="Not checked" />}
+                  {records ? <StatusBadge kind={failing.length === 0 ? "pass" : "check"} label={failing.length === 0 ? "All pass" : "Needs check"} /> : null}
                   {may && (
                     <Button variant="secondary" size="sm" busy={check.isPending && check.variables === box.id} onClick={() => check.mutate(box.id)}>
                       <RefreshCw className="size-3.5" aria-hidden /> {records ? "Check again" : "Check now"}
