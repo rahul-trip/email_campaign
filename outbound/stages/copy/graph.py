@@ -40,7 +40,14 @@ from outbound.domain.footer import FOOTER_MARK, signature_block, split_footer
 from outbound.domain.job_roles import role_issues, roles_for_note
 from outbound.domain.opener import borrowed_names, opening_sentence, retells, tells_own_news
 from outbound.domain.private_terms import PrivateTerm, scrubbed, scrubbed_sources
-from outbound.domain.profile_lists import for_prompt, terms_of, without_sensitive
+from outbound.domain.profile_lists import (
+    employer_issues,
+    employer_names,
+    for_prompt,
+    terms_of,
+    without_employer_sentences,
+    without_sensitive,
+)
 from outbound.domain.proof_page import (
     ProofPageContent,
     ProofPageError,
@@ -499,6 +506,11 @@ def _known_text(inp: CopyInput) -> str:
     )
 
 
+def _source_texts(inp: CopyInput) -> list[str]:
+    """The person's own sources (résumé, site, LinkedIn): where their employers are named."""
+    return [s.text for s in inp.proof.sources if s.text] if inp.proof else []
+
+
 def _without_private(inp: CopyInput, terms: Sequence[PrivateTerm]) -> CopyInput:
     """The input as the model may see it: the person's private terms replaced everywhere their
     own words come from, and the lists of terms and employers gone."""
@@ -507,7 +519,7 @@ def _without_private(inp: CopyInput, terms: Sequence[PrivateTerm]) -> CopyInput:
         proof = dataclasses.replace(proof, sources=scrubbed_sources(proof.sources, terms))
     return dataclasses.replace(
         inp,
-        sender=for_prompt(inp.sender),
+        sender=for_prompt(inp.sender, _source_texts(inp)),
         notes=scrubbed(inp.notes, terms),
         examples=scrubbed(inp.examples, terms),
         proof=proof,
@@ -516,6 +528,7 @@ def _without_private(inp: CopyInput, terms: Sequence[PrivateTerm]) -> CopyInput:
 
 def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped-def]
     private = terms_of(inp.sender)
+    employers = employer_names(inp.sender, _source_texts(inp))  # kept out of the note itself
     inp = _without_private(inp, private)
     low, high = inp.rules.first_touch_words
     known = _known_text(inp)
@@ -596,6 +609,15 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 LintIssue("open_role", why)
                 for why in role_issues(draft.body, roles_for_note(inp.research))
             ]
+        if employers:
+            extra += [
+                LintIssue(
+                    "employer_named",
+                    "The note names an employer of the sender. Leave it out: say"
+                    " 'my current employer' only if it matters.",
+                )
+                for _ in employer_issues(f"{draft.subject}\n{draft.body}", employers)[:1]
+            ]
         if extra:
             report = LintReport((*report.issues, *extra), report.word_count, report.reading_grade)
         return report
@@ -627,6 +649,15 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             after = checked(candidate, assemble_email(inp, candidate))
             if len(after.issues) < len(report.issues):
                 draft, body, report = candidate, assemble_email(inp, candidate), after
+        if last and any(i.rule == "employer_named" for i in report.issues):
+            # the last try: cut the sentences that name an employer; a note that still names one
+            # stays flagged and is never ready
+            cut = without_employer_sentences(draft.body, employers)
+            if cut is not None and not employer_issues(draft.subject, employers):
+                candidate = draft.model_copy(update={"body": cut})
+                after = checked(candidate, assemble_email(inp, candidate))
+                if len(after.issues) <= len(report.issues):
+                    draft, body, report = candidate, assemble_email(inp, candidate), after
         if report.issues:  # style issues steer the rewrite too, though they never block approval
             # The last attempt is judged by the model too, so a draft is never saved unchecked.
             if last:

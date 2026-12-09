@@ -118,8 +118,9 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
       if (privacy) return Promise.reject(new Error(privacy));
       const listed = Object.fromEntries(lists.map(([key]) => [key, lines(typed[key] ?? "")]));
       const years = text("years").trim() === "" ? null : Number(text("years"));
+      const { avoid_proposals: _proposed, ...sendable } = draft;
       const body = {
-        ...draft,
+        ...sendable,
         ...listed,
         ...(seeker ? { years: Number.isNaN(years) ? null : years } : {}),
         style_examples: examples.map((e) => e.trim()).filter(Boolean),
@@ -224,7 +225,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
           {seeker && (corporate || avoid.length > 0 || hasTerms) && (
             <Panel title="Private" subtitle="Who not to write to, and what not to name.">
               <div className="space-y-4">
-                {(corporate || avoid.length > 0) && <DontContact values={avoid} onChange={(v) => setList("avoid_companies", v)} />}
+                {(corporate || avoid.length > 0) && <DontContact values={avoid} proposals={avoidOf(loaded.avoid_proposals)} onChange={(v) => setList("avoid_companies", v)} />}
                 {(corporate || hasTerms) && <KeepPrivate values={terms} onChange={(v) => setList("private_terms", v)} />}
               </div>
             </Panel>

@@ -430,7 +430,10 @@ How to write the body
    these bears on the role, leave them all out.
 4. The last paragraph says plainly, in one sentence, that the sender is looking for a role and
    which kind: take the kind from "Roles they look for", else "What they want", else "Current or
-   latest title", in the sender's own terms. Never name a kind of work, or a side of the work
+   latest title", in the sender's own terms: use that line's own words for the function (a
+   "Total Rewards manager" looks for total rewards or equity work, never for a generic "process
+   management role"), and never add a level such as "mid-level" or "senior" that none of the
+   three lines gives. Never name a kind of work, or a side of the work
    (for example one process or one specialism), that none of those three lines gives. Then ask
    ONE direct question they can answer in a line. Who you ask depends on the recipient's title
    (see "Recipient"). A manager, head, director, VP, CHRO, CFO, COO, CEO, founder, recruiter or

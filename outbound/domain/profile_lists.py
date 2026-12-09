@@ -6,7 +6,9 @@ person in the web app only, never in the profile file or to a chat app."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import UTC, datetime
 from typing import Any
 
 from outbound.domain.domains import is_free_mail, is_platform, registrable_domain
@@ -21,7 +23,9 @@ from outbound.domain.private_terms import (
     found_in,
     parse_terms,
     scrubbed,
+    strings_of,
 )
+from outbound.domain.resume_glance import employer_name, employers_in, glance
 from outbound.domain.track import public_profile, track_of
 
 PRIVATE_TERMS = "private_terms"
@@ -129,16 +133,97 @@ def terms_of(profile: Mapping[str, Any]) -> list[PrivateTerm]:
     return parse_terms(profile.get(PRIVATE_TERMS))
 
 
-def for_prompt(profile: Mapping[str, Any]) -> dict[str, Any]:
+def for_prompt(profile: Mapping[str, Any], extra_texts: Iterable[str] = ()) -> dict[str, Any]:
     """A profile as a model, a search or a claim check may see it: without the two lists, and
-    then with the private terms replaced in everything else."""
+    then with the private terms replaced in everything else. A corporate seeker's employers are
+    hidden too: those in the Don't contact list, and those the text itself names (an older
+    profile has no list); ``extra_texts`` is more of the person's own text to read them from."""
     terms = terms_of(profile)
-    if track_of(profile) is Track.CORPORATE:  # a corporate seeker's employers are not named either
-        terms = [*terms, *_employer_terms(profile, terms)]
+    if track_of(profile) is Track.CORPORATE:
+        terms = [*terms, *_employer_terms(profile, terms, extra_texts)]
     return dict(scrubbed(without_sensitive(profile), terms))
 
 
-def _employer_terms(profile: Mapping[str, Any], known: Sequence[PrivateTerm]) -> list[PrivateTerm]:
+_SAYS_AT = re.compile(
+    r"\b(?:I|I['\u2019]m|I am|I['\u2019]ve|I have)\b[^.\n]{0,100}?\b(?:at|for|with|@)\s+"
+    r"((?:[A-Z][\w&'-]*)(?:\s+[A-Z][\w&'-]*){0,3})"
+)
+
+
+def derived_employers(
+    profile: Mapping[str, Any], extra_texts: Iterable[str] = ()
+) -> list[tuple[str, bool]]:
+    """The employers the profile's own text (and ``extra_texts``, such as the résumé) names, as
+    ``(name, current)``, read by code: dated jobs, the latest job and "I ... at Name". Only for
+    a corporate seeker. A profile confirmed before the list was filled in has this and no list."""
+    if track_of(profile) is not Track.CORPORATE:
+        return []
+    text = "\n".join([*strings_of(without_sensitive(profile)), *extra_texts])
+    year = datetime.now(UTC).year
+    found = employers_in(text, year)
+    if not any(current for _, current in found):
+        latest = glance(text, year, track=Track.CORPORATE).employer
+        if latest and all(latest.casefold() != n.casefold() for n, _ in found):
+            found.insert(0, (latest, True))
+    for match in _SAYS_AT.finditer(text):
+        name = employer_name(match.group(1), Track.CORPORATE)
+        if name and all(name.casefold() != n.casefold() for n, _ in found):
+            found.append((name, True))
+    return found
+
+
+def employer_names(profile: Mapping[str, Any], extra_texts: Iterable[str] = ()) -> list[str]:
+    """Every employer to keep out of a note: the stored list and the derived ones."""
+    if track_of(profile) is not Track.CORPORATE:
+        return []
+    names: dict[str, str] = {}
+    rows = profile.get(AVOID_COMPANIES)
+    for row in rows if isinstance(rows, list) else []:
+        name = _line(row.get("name")) if isinstance(row, Mapping) else ""
+        if len(name) >= MIN_TERM_CHARS:
+            names.setdefault(name.casefold(), name)
+    for name, _ in derived_employers(profile, extra_texts):
+        if len(name) >= MIN_TERM_CHARS:
+            names.setdefault(name.casefold(), name)
+    return sorted(names.values(), key=lambda n: -len(n))
+
+
+def proposed_employers(profile: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """What to propose for Don't contact when the saved list is empty: the employers the text
+    names. Proposals only: nothing is ticked, the person confirms (and gives the website)."""
+    rows = profile.get(AVOID_COMPANIES)
+    if isinstance(rows, list) and rows:
+        return []
+    return [
+        {"name": name, "domain": "", "relation": "current" if current else "former", "avoid": False}
+        for name, current in derived_employers(profile)
+    ][:MAX_COMPANIES]
+
+
+def employer_issues(text: str, names: Sequence[str]) -> list[str]:
+    """The employers a finished text still names."""
+    return found_in(text, [PrivateTerm(n, "an employer") for n in names])
+
+
+def without_employer_sentences(text: str, names: Sequence[str]) -> str | None:
+    """``text`` without the sentences that name an employer, or None when that leaves nothing
+    or would cut a question (the ask of a note)."""
+    if not employer_issues(text, names):
+        return text
+    kept: list[str] = []
+    for part in re.split(r"(?<=[.!?])\s+", text):
+        if employer_issues(part, names):
+            if part.rstrip().endswith("?"):
+                return None
+            continue
+        kept.append(part)
+    out = " ".join(kept).strip()
+    return out or None
+
+
+def _employer_terms(
+    profile: Mapping[str, Any], known: Sequence[PrivateTerm], extra_texts: Iterable[str] = ()
+) -> list[PrivateTerm]:
     """The employers in the Don't contact list as terms, so the About text and everything else
     says "my current employer" or "a former employer" instead. Longest name first."""
     said = {t.term.casefold() for t in known}
@@ -152,4 +237,8 @@ def _employer_terms(profile: Mapping[str, Any], known: Sequence[PrivateTerm]) ->
                 "my current employer" if row.get("relation") == "current" else "a former employer"
             )
             out.append(PrivateTerm(name, phrase))
+    for name, current in derived_employers(profile, extra_texts):
+        if len(name) >= MIN_TERM_CHARS and name.casefold() not in said:
+            said.add(name.casefold())
+            out.append(PrivateTerm(name, "my current employer" if current else "a former employer"))
     return sorted(out, key=lambda t: -len(t.term))

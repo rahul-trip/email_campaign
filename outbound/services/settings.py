@@ -39,6 +39,7 @@ from outbound.domain.profile_lists import (
     ListRefused,
     avoid_companies,
     private_terms,
+    proposed_employers,
     shown_profile,
 )
 from outbound.domain.timezones import MAX_ZONE_LENGTH, canonical_overlap, canonical_zone
@@ -201,7 +202,12 @@ class SettingsService:
     def sender_profile(self) -> dict[str, Any]:
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
-        return shown_profile(workspace.sender_profile) if workspace else {}
+        if not workspace:
+            return {}
+        shown = shown_profile(workspace.sender_profile)
+        proposals = proposed_employers(workspace.sender_profile)
+        # Employers the text names, for the person to confirm: read-only, never saved by us.
+        return {**shown, "avoid_proposals": proposals} if proposals else shown
 
     def kind(self) -> WorkspaceKind | None:
         with self._uow(self._workspace_id) as uow:

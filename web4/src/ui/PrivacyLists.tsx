@@ -64,7 +64,7 @@ function AddTerm({ values, onChange }: { values: PrivateTerm[]; onChange: (v: Pr
   );
 }
 
-export function DontContact({ values, onChange }: { values: AvoidCompany[]; onChange: (v: AvoidCompany[]) => void }) {
+export function DontContact({ values, proposals = [], onChange }: { values: AvoidCompany[]; proposals?: AvoidCompany[]; onChange: (v: AvoidCompany[]) => void }) {
   const id = useId();
   // Rows being given their website here keep the box while it is typed in.
   const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
@@ -98,6 +98,22 @@ export function DontContact({ values, onChange }: { values: AvoidCompany[]; onCh
           </li>
         ))}
       </ul>
+      {proposals.some((c) => !values.some((v) => v.name === c.name)) && (
+        <div className="mt-2" data-testid="avoid-proposals">
+          <p className="text-small text-muted">From your résumé. Confirm the ones you work or worked for, then add their website.</p>
+          <ul>
+            {proposals.filter((c) => !values.some((v) => v.name === c.name)).map((c) => (
+              <li key={c.name} className="flex flex-wrap items-center gap-2">
+                <span className="text-body text-ink">{c.name}</span>
+                <span className="text-small text-muted">{W.relation[c.relation]}</span>
+                <Button type="button" variant="secondary" onClick={() => onChange([...values, { ...c, avoid: true }])}>
+                  Confirm
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <AddCompany values={values} onChange={onChange} />
     </fieldset>
   );
