@@ -22,7 +22,7 @@ export function useUrlState() {
 }
 
 /** A search box that writes `q` to the link a moment after typing stops. */
-export function SearchField({ label, placeholder }: { label: string; placeholder: string }) {
+export function SearchField({ label, placeholder, phone = false }: { label: string; placeholder: string; phone?: boolean }) {
   const { search, set } = useUrlState();
   const current = str(search.q) ?? "";
   const [typed, setTyped] = useState(current);
@@ -34,14 +34,14 @@ export function SearchField({ label, placeholder }: { label: string; placeholder
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [typed]);
   return (
-    <div className="relative min-w-56 flex-1 sm:max-w-sm">
-      <Search className="pointer-events-none absolute top-3 left-3 size-4 text-faint" aria-hidden />
+    <div className={phone ? "relative min-w-0 flex-1" : "relative min-w-56 flex-1 sm:max-w-sm"}>
+      <Search className={phone ? "pointer-events-none absolute top-3.5 left-3 size-4 text-faint" : "pointer-events-none absolute top-3 left-3 size-4 text-faint"} aria-hidden />
       <input
         aria-label={label}
         value={typed}
         onChange={(e) => setTyped(e.target.value)}
         placeholder={placeholder}
-        className="min-h-10 w-full rounded-control border border-line-strong bg-surface pr-3 pl-9 text-body text-ink placeholder:text-faint hover:border-ink-2 focus-visible:border-primary pointer-coarse:min-h-11"
+        className={phone ? "min-h-11 w-full rounded-control border border-line-strong bg-surface pr-3 pl-9 text-body text-ink placeholder:text-faint focus-visible:border-primary" : "min-h-10 w-full rounded-control border border-line-strong bg-surface pr-3 pl-9 text-body text-ink placeholder:text-faint hover:border-ink-2 focus-visible:border-primary pointer-coarse:min-h-11"}
       />
     </div>
   );
