@@ -65,7 +65,7 @@ export function useNav(): NavItem[] {
   const items: NavItem[] = [
     { to: "/", label: words.home, icon: CalendarDays, tour: "nav-today" },
     { to: "/review", label: words.toApprove, icon: CircleCheckBig, badge: review, waiting: "waiting for approval", tone: "plain", tour: "nav-review" },
-    { to: "/linkedin", label: words.linkedin, icon: MessageSquare, badge: linkedin.data ?? 0, waiting: "LinkedIn messages waiting", tone: "plain" },
+    { to: "/linkedin", label: words.linkedin, icon: MessageSquare, badge: linkedin.data ?? 0, waiting: mode === "job" ? "LinkedIn notes waiting" : "LinkedIn messages waiting", tone: "plain" },
     { to: "/attention", label: words.needsYou, icon: TriangleAlert, badge: needsYou, waiting: "need you", tone: "attention", tour: "nav-attention" },
     { to: "/leads", label: words.leads, icon: Building2, badge: fresh, waiting: "new since you last looked", tour: "nav-leads" },
     { to: "/runs", label: words.searches, icon: Search, tour: "nav-runs" },

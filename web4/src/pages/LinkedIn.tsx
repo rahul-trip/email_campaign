@@ -151,7 +151,7 @@ export function LinkedInPage() {
 
   return (
     <>
-      <PageHeader title={words.linkedin} subtitle="Copy the message, send it on LinkedIn yourself, then mark it sent." />
+      <PageHeader title={words.linkedin} subtitle={mode === "job" ? "Connect with the right people to grow your network. Copy the note, send it on LinkedIn yourself, then mark it sent." : "Copy the message, send it on LinkedIn yourself, then mark it sent."} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           label="State"
@@ -240,14 +240,14 @@ export function LinkedInPage() {
           </div>
         ) : state === "drafted" ? (
           <Empty
-            title="No LinkedIn messages yet"
+            title={mode === "job" ? "No one to connect with yet" : "No LinkedIn messages yet"}
             action={
               <Link to="/runs" className={buttonClass("secondary")}>
                 See {words.searches.toLowerCase()}
               </Link>
             }
           >
-            A message is written when research finds {a(words.contact.toLowerCase())} with a LinkedIn profile at {a(words.record.toLowerCase())}. It appears here by itself; you approve nothing first. Start a search or add {words.records.toLowerCase()} to get some.
+            A message is written when research finds {a(words.contact.toLowerCase())} with a LinkedIn profile at {a(words.record.toLowerCase())}. It appears here by itself; you approve nothing first.{mode === "job" ? " It is where you connect with relevant people to grow your network." : ""} Start a search or add {words.records.toLowerCase()} to get some.
           </Empty>
         ) : (
           <Empty title={state === "sent" ? "Nothing marked as sent yet" : "Nothing skipped"}>{state === "sent" ? "When you paste a message into LinkedIn and mark it as sent, it is listed here." : "A message you skip is kept here, and you can use it again."}</Empty>
