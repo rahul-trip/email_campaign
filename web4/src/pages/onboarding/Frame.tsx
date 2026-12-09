@@ -35,13 +35,13 @@ export function OnboardingFrame({ steps, step, reach, onGoto, children, rail }: 
       <header className="sticky top-0 z-20 border-t-[3px] border-t-accent-mode border-b border-line bg-surface">
         <TopBarRow saved={saved} />
         <nav aria-label="Setup steps" className="mx-auto max-w-6xl px-4 pb-3">
-          <ol className="grid grid-cols-5 gap-2 sm:gap-4">
+          <ol className="flex items-center gap-2 sm:grid sm:grid-cols-5 sm:gap-4">
             {steps.map((s) => {
               const here = s.id === step;
               const done = s.id < reach;
               const open = s.id <= reach || here;
               return (
-                <li key={s.id} className="min-w-0">
+                <li key={s.id} className={cx("min-w-0", here ? "flex-1" : "shrink-0 sm:shrink")}>
                   <button
                     type="button"
                     disabled={!open}
@@ -71,7 +71,7 @@ export function OnboardingFrame({ steps, step, reach, onGoto, children, rail }: 
           </ol>
         </nav>
       </header>
-      <main className={cx("mx-auto grid max-w-6xl gap-6 px-4 py-6 pb-28", rail ? "lg:grid-cols-[minmax(0,1fr)_20rem]" : "")}>
+      <main className={cx("mx-auto grid max-w-6xl gap-6 px-4 py-6 pb-40 sm:pb-28", rail ? "lg:grid-cols-[minmax(0,1fr)_20rem]" : "")}>
         <div className="min-w-0">
           <div ref={heading} tabIndex={-1} className="mb-1 text-label font-semibold text-muted outline-none">
             Step {step} of {steps.length}
@@ -102,7 +102,7 @@ function TopBarRow({ saved, finishLater = true }: { saved?: Date | null | false;
       {saved !== false && (
         <span className="ml-auto inline-flex items-center gap-1.5 text-small text-muted" role="status" aria-live="polite">
           <CloudCheck className="size-4 text-good" aria-hidden />
-          Saved automatically{saved ? ` · ${clock(saved)}` : ""}
+          <span className="sr-only sm:not-sr-only">Saved automatically{saved ? ` · ${clock(saved)}` : ""}</span>
         </span>
       )}
       {finishLater && (
@@ -146,7 +146,7 @@ function SaveStatus() {
 /** Back, quietly, and the step's one forward button. */
 export function StepFooter({ onBack, children, note }: { onBack?: () => void; children?: ReactNode; note?: ReactNode }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 backdrop-blur">
+    <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
         {onBack ? (
           <Button variant="tertiary" onClick={onBack}>
@@ -155,7 +155,7 @@ export function StepFooter({ onBack, children, note }: { onBack?: () => void; ch
         ) : (
           <span />
         )}
-        {note && <span className="min-w-0 flex-1 text-small text-muted">{note}</span>}
+        {note && <span className="order-last min-w-0 basis-full text-small text-muted sm:order-none sm:flex-1 sm:basis-auto">{note}</span>}
         <SaveStatus />
         <div className={cx("flex items-center gap-2", !note && "ml-auto")}>{children}</div>
       </div>
