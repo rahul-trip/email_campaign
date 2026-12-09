@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import timedelta
 from functools import partial
 
 from outbound.bootstrap import Container
@@ -105,6 +106,10 @@ from outbound.stages.research.stage import ResearchStage
 from outbound.stages.sync import SentSync
 
 log = get_logger(__name__)
+
+# Deterministic model tasks (screening, brief, research reading) are reusable; drafting, critic
+# and planning are never (a re-ask wants a new answer).
+REUSABLE_LLM_TTL = timedelta(days=30)
 
 
 @dataclass(frozen=True)
@@ -256,7 +261,7 @@ def assemble(
     llm = MeteredLlm(providers.llm, meter, prices=llm_prices)
     writer = MeteredLlm(providers.copy_llm, meter, prices=llm_prices) if providers.copy_llm else llm
     reader = (
-        MeteredLlm(providers.extract_llm, meter, prices=llm_prices)
+        MeteredLlm(providers.extract_llm, meter, prices=llm_prices, ttl=REUSABLE_LLM_TTL)
         if providers.extract_llm
         else llm
     )
@@ -324,13 +329,13 @@ def assemble(
         meter=meter,
         search=search,
         llm=llm,
-        screen_llm=MeteredLlm(providers.screen_llm, meter, prices=llm_prices)
+        screen_llm=MeteredLlm(providers.screen_llm, meter, prices=llm_prices, ttl=REUSABLE_LLM_TTL)
         if providers.screen_llm
         else None,
         plan_llm=MeteredLlm(providers.plan_llm, meter, prices=llm_prices)
         if providers.plan_llm
         else None,
-        brief_llm=MeteredLlm(providers.brief_llm, meter, prices=llm_prices)
+        brief_llm=MeteredLlm(providers.brief_llm, meter, prices=llm_prices, ttl=REUSABLE_LLM_TTL)
         if providers.brief_llm
         else None,
         company_sources=[MeteredLeadSource(s, meter) for s in providers.company_sources]

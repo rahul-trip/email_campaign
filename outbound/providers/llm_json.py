@@ -98,7 +98,15 @@ def _ask[T](
     here, because the shared HTTP client already handles those."""
 
     def once(prompt: str) -> T:
-        return read(llm.complete(system, prompt, json_mode=True, temperature=temperature).text)
+        text = llm.complete(system, prompt, json_mode=True, temperature=temperature).text
+        try:
+            return read(text)
+        except ProviderError:
+            # A reusable reply the caller could not use must not be replayed (MeteredLlm).
+            discard = getattr(llm, "discard_last", None)
+            if discard is not None:
+                discard()
+            raise
 
     try:
         return once(user)
