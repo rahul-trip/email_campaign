@@ -64,6 +64,7 @@ from outbound.api.schemas import (
     LlmProviderOut,
     LlmSettingsIn,
     MemberOut,
+    NoticeOut,
     OverrideIn,
     OverrideOut,
     OverviewOut,
@@ -105,6 +106,7 @@ from outbound.domain.enums import (
 )
 from outbound.domain.permissions import PLATFORM_PERMISSIONS
 from outbound.domain.permissions import Permission as P
+from outbound.domain.platform_issues import issue_words
 from outbound.domain.platform_settings import LLM_PROVIDERS, LlmModel, PlatformSettings
 from outbound.providers.adapters.llm import PRESETS
 from outbound.services.admin import (
@@ -305,6 +307,27 @@ def overview(_: Reader, service: Admin) -> OverviewOut:
         ],
         activity=[_audit(a) for a in found.activity],
     )
+
+
+@router.get("/notice-board", response_model=list[NoticeOut])
+def notice_board(_: Reader, service: Admin) -> list[NoticeOut]:
+    """Internal platform issues that need staff, newest first, each with what to do."""
+    out = []
+    for i in service.notice_board():
+        title, advice = issue_words(i.kind, i.model, i.step, i.max_tokens)
+        out.append(
+            NoticeOut(
+                id=i.id, kind=i.kind, title=title, advice=advice, model=i.model, step=i.step,
+                count=i.count, first_at=i.first_at, last_at=i.last_at,
+            )
+        )  # fmt: skip
+    return out
+
+
+@router.post("/notice-board/{notice_id}/dismiss", status_code=204)
+def dismiss_notice(notice_id: str, staff: Writer, service: Admin) -> Response:
+    service.dismiss_notice(notice_id, by=staff.user.id)
+    return Response(status_code=204)
 
 
 @router.get("/customers", response_model=list[CustomerRowOut])
@@ -807,6 +830,7 @@ def _vendors(service: VendorService) -> VendorsOut:
         default_model=catalog.default_model,
         writer_model=catalog.writer_model,
         extract_model=catalog.extract_model,
+        draft_model=catalog.draft_model,
         providers=[
             LlmProviderOut(
                 code=code,
@@ -903,7 +927,11 @@ def update_llm(body: LlmSettingsIn, staff: KeyHolder, service: Vendors) -> Vendo
 def choose_models(body: ChooseModelsIn, staff: KeyHolder, service: Vendors) -> VendorsOut:
     """The model every call uses, the one that writes emails and the one that reads sites."""
     service.choose_models(
-        body.default_model, body.writer_model, body.extract_model, by=staff.user.id
+        body.default_model,
+        body.writer_model,
+        body.extract_model,
+        body.draft_model,
+        by=staff.user.id,
     )
     return _vendors(service)
 

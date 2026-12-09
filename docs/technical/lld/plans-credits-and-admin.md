@@ -156,6 +156,12 @@ Platform vendor keys and workspace entitlements are platform data with `ADMIN_KE
 | `tests/api/test_admin.py` | Superadmin-only plans and credit rate; grants in AI credits; model charges; staff see dollar cost |
 | `tests/api/test_customer_deletion.py` | Typed confirmation, closed at once, restore, the purge after the grace period keeps only the books, members keep accounts and ask staff for a new workspace |
 
+## Notice board and the draft model
+
+- **Draft model:** `platform_settings.draft_model` is chosen like the writer model (`VendorService.choose_models`, same provider and address as the default, audited in `models_chosen`). `_model_update` sets `llm_draft_model`; `pipeline.drafter_or_none` builds it and `ServicesFactory` gives it, metered, to `SetupDrafts` only. Unset: the writer model, as before. Its temperature, max tokens and reasoning effort are the default model's.
+- **Reply events:** `providers/llm_json.py::_ask` reports every reply it asked for again through a sink set once in `bootstrap.container_for` (providers may not import the database). The event (`domain/platform_issues.py::ReplyIssue`) holds the kind (`reply_cut_off`, `reply_misshaped`), model, step, token limit and workspace id; never text. `PlatformIssueRepository.record` groups by kind, model and step.
+- **Board:** `GET /api/admin/notice-board` (`ADMIN_READ`), dismissed with `POST .../{id}/dismiss` (`ADMIN_WRITE`); the card is on `web4/src/admin/Overview.tsx::NoticeBoard`. Worker, vendor caps and attention items keep their own cards.
+
 ## Known limitations
 
 - Calls made before migration 0029 have no AI credits; a period that spans the migration counts only later calls.

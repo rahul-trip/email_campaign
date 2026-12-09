@@ -1923,6 +1923,12 @@
             "title": "Default Model",
             "type": "string"
           },
+          "draft_model": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Draft Model",
+            "type": "string"
+          },
           "extract_model": {
             "default": "",
             "maxLength": 60,
@@ -6029,6 +6035,10 @@
             "title": "Default Model",
             "type": "string"
           },
+          "draft_model": {
+            "title": "Draft Model",
+            "type": "string"
+          },
           "extract_model": {
             "title": "Extract Model",
             "type": "string"
@@ -6099,6 +6109,7 @@
           "default_model",
           "writer_model",
           "extract_model",
+          "draft_model",
           "providers",
           "added",
           "already_there"
@@ -7653,6 +7664,61 @@
           "created_at"
         ],
         "title": "NoteOut",
+        "type": "object"
+      },
+      "NoticeOut": {
+        "properties": {
+          "advice": {
+            "title": "Advice",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "first_at": {
+            "format": "date-time",
+            "title": "First At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "advice",
+          "model",
+          "step",
+          "count",
+          "first_at",
+          "last_at"
+        ],
+        "title": "NoticeOut",
         "type": "object"
       },
       "NotificationOut": {
@@ -13901,6 +13967,10 @@
             "title": "Default Model",
             "type": "string"
           },
+          "draft_model": {
+            "title": "Draft Model",
+            "type": "string"
+          },
           "extract_model": {
             "title": "Extract Model",
             "type": "string"
@@ -13971,6 +14041,7 @@
           "default_model",
           "writer_model",
           "extract_model",
+          "draft_model",
           "providers"
         ],
         "title": "VendorsOut",
@@ -17438,6 +17509,67 @@
           }
         },
         "summary": "Test Model",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/notice-board": {
+      "get": {
+        "description": "Internal platform issues that need staff, newest first, each with what to do.",
+        "operationId": "notice_board_api_admin_notice_board_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NoticeOut"
+                  },
+                  "title": "Response Notice Board Api Admin Notice Board Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Notice Board",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/notice-board/{notice_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_notice_api_admin_notice_board__notice_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notice_id",
+            "required": true,
+            "schema": {
+              "title": "Notice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Notice",
         "tags": [
           "admin"
         ]

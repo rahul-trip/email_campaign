@@ -38,6 +38,7 @@ SQL assumes the Supabase SQL editor, or `psql` through Doppler. Always filter by
 | `429 too_many_attempts`; sign-in appears to succeed but the next page asks again (cookie not kept); `login_throttled` for every client at once | [The operator cannot sign in](login-throttle-or-cookie.md) | SEV-3 |
 | `migrate` exited non-zero with an Alembic or database error (not `Can't locate revision`, which is [R-01](deploy-failed-or-rollback.md)) | [A migration failed during a deploy](migration-failed.md) | SEV-2 |
 | Leads in `failed` with a past `next_action_at`; `held` catch-all leads never released; no `sync` runs in the Runs list | [Scheduled work is not happening](tick-not-running.md) | SEV-3 |
+| The admin Notice board shows "reply was cut off" or "wrong shape" for a model | [A model reply is cut off](reply-cut-off.md) | SEV-3 |
 | A chat app says an Outbound tool "was renamed or removed in an update", misses a tool, or keeps reconnecting; `http_request` 404s on `/mcp` | [A chat app shows old tools, keeps reconnecting, or says a tool is gone](mcp-chat-app-errors.md) | SEV-3 |
 | A new engineer is to be invited, or a job seeker's page must come down | [Invite an engineer](invite-an-engineer.md) | — |
 | A person asks for their account and data to be deleted, or a test account must go | [Delete a person and everything they own](delete-a-person.md) | — |
