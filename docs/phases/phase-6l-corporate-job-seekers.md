@@ -49,12 +49,21 @@ Built, not released (PLAN decision 87).
 
 On a catch-all domain nothing is resolved by itself. A lead with a LinkedIn message belongs in **LinkedIn ready**, not Failed. **Find address again** is optional and on demand. Finders and the verifier still run, so other domains get emails as before. Assumption to confirm: this means catch-all domains, not every corporate lead.
 
+## Shipped since the first release (2026-12-09, PRs #190-#197 and the docs batch)
+
+- The note's voice follows the open role's family (`outbound/prompts/seeker_corporate.py`); a lead run again with nothing that shapes the note changed keeps its draft (`outbound/stages/copy/stage.py::writer_fingerprint`, `WRITER_FINGERPRINT_VERSION`), except a note with a proof page or an asked-for rewrite.
+- Review flags a note written before the profile changed (`profile_changed`, `outbound/services/review.py::_stale_checked`) and a note whose reading grade or opener still fails after every try (`check_unmet`, `outbound/stages/copy/graph.py`); a privacy-flagged note is rewritten straight from the copy step.
+- The employer relation (current or former) the person picks is kept; the About text is checked against confirmed roles (`web4/src/pages/settings/profile/derive.ts::aboutFromRoles`); the field of work is filled from the latest title; a refused field is named with its limit.
+- web4 shows the server's quick answers (years, kind of company, what to avoid) as chips and a Thinking line on drafts (`web4/src/lib/quick.ts::quickAnswers`).
+- Onboarding step 4 says the search is real, points at Skip after 12 seconds, and phase popups fit a phone; the bell counts only notes still waiting (`outbound/services/activity_notices.py`).
+- `scripts/check_corporate_groups.py` checks the employer-group domains.
+
 ## Open
 
-- No Workday or SmartRecruiters adapter (the `robots.txt` and terms checks above).
+- No Workday or SmartRecruiters adapter (the `robots.txt` and terms checks above). **Owner decision 2026-12-09: out of scope.**
 - The employer-group domains (`outbound/providers/data/corporate_groups.json`) were checked on 2026-12-09 with `scripts/check_corporate_groups.py` (DNS A/MX and one home-page GET of the employer's own site, never a job site): all 72 resolve; 11 big-company sites refuse automated page reads (DNS-verified only). A domain with no DNS answer moves, with `--write`, to the group's `unverified` list, which is kept for the record and never proposed. Re-run by hand now and then.
-- web4 does not show the server's quick answers for years, kind of company and what to avoid.
-- Production has not been checked for companies saved as `bank.in` before it became a suffix.
+- Production has not been checked for companies saved as `bank.in` before it became a suffix. **Owner decision 2026-12-09: out of scope.**
+- Salary floor stays optional (owner decision 2026-12-09).
 - No Postgres test run.
 - The live gate.
 

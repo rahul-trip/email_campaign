@@ -106,6 +106,8 @@ Services are the operator's use cases: add targets, review an email, edit a lead
 
 ## Review
 
+`services/review.py::_checked` runs two read-time checks on a queue or shown message: `_privacy_checked` and `_stale_checked`. The latter adds the issue `profile_changed` to a corporate seeker's note written before the profile changed (`domain/profile_lists.py::written_before_profile_changed`); sellers and engineers never get it. A rewrite asked for through `ReviewService` marks the message with `Messages.mark_rewrite_asked` so the writer never reuses it. `services/activity_notices.py` counts a lead as *ready* only while its status is still draft-waiting.
+
 - `queue()` lists `generated` step-0 messages with their lead, contact, address, lint flag and skips.
 - `resolve(ref)` accepts a short id prefix and refuses an ambiguous one.
 - `approve(message_id, edited_body, expected_version, acknowledge_skips)`, in one transaction:

@@ -94,7 +94,7 @@ A new workspace starts **empty**: your company's name and website, the country r
 1. **Your company:** the sender profile (what the writer may truthfully say, the legal name and postal address the footers print, who signs). Nothing is written until you confirm it.
 2. **A mailbox:** where approved emails are saved as drafts. You can skip it and connect one later.
 3. **Who to reach:** the job titles you want and your ideal customer. This step cannot be skipped: until the workspace has an active campaign with job titles and an ideal customer, every page except Settings and this setup shows **Create your campaign** (a member sees a note that an admin has to do it). The first campaign is the active one; see 5.8.
-4. **Your first leads.** *Find 10 companies now* starts a discovery run (or bring your own list). While it works the step shows **Deep research in progress, check back soon**, with what it is doing (*Looking for companies*, *Checking fit*, *Researching the leads*) and how many companies it has checked and added so far, and lists the companies as they arrive, each with its decision. You do not have to wait on this page.
+4. **Your first leads.** *Find 10 companies now* starts a discovery run (or bring your own list). While it works the step shows **Deep research in progress, check back soon**, with what it is doing (*Looking for companies*, *Checking fit*, *Researching the leads*) and how many companies it has checked and added so far, and lists the companies as they arrive, each with its decision. You do not have to wait on this page. The step says the search is real (no made-up examples) and can take a few minutes; after about 12 seconds it points at **Skip**, which leaves the search running and tells you on the bell when it is done. The phase boxes (*Looking for companies*, *Checking fit*, *Researching the leads*) open a short explanation and fit a phone.
 
 A tick appears as soon as a step is done, wherever you did it. The **Setup check** in Settings shows the same list: *missing* items stop emails being written; *worth a look* items (DNS, country-rule review, no leads yet) do not.
 
@@ -802,6 +802,14 @@ Each note links one page written for that company: what you noticed, what you ha
 - **Views** count mail scanners as well as people.
 
 ### Corporate roles
+
+Notes, flags and suggestions for corporate job seekers (2026-12-09):
+
+- **Rewrite this note.** A note flagged *This was written before your profile changed* (you changed roles, About or voice after it was written) or *This note still fails a check* (reading grade or a weak opening, after every try) is never shown as ready. Press **Rewrite** and it is written again from your profile as it is now. A note whose privacy check failed is rewritten for you from the copy step. Run a lead again with nothing changed and its note is kept, so nothing is paid for twice.
+- **From your roles.** In Settings → Profile, if your About text asks for a level or work your confirmed roles do not match, a notice **From your roles** suggests a replacement sentence. **Use this** puts it in the box; nothing changes until you save.
+- **From your résumé.** For each employer proposed from your résumé, choose *current* or *former*; your choice is kept with the next save. A refused field is named with its limit, for example *Headline is too long (max 200 characters)*.
+- **Quick answers.** Where a suggestion could not fill *Years of experience*, *Kind of company* or *What to avoid*, tap a chip to use the server's answer. While a model drafts your profile, people search or brief, a **Thinking** line shows.
+- **The bell** says drafts are ready only for notes still waiting for you; one already approved or sent is not counted.
 
 Job Search also covers corporate work, not only engineering: HR and Total Rewards, HR operations, process excellence and training, searched together. The app reads which kind you are from the job titles you look for and have held.
 
