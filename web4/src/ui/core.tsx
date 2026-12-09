@@ -6,6 +6,7 @@
 import { AlertCircle, Loader2 } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "../lib/cx";
+import { ThinkingDots } from "./Thinking";
 
 type Variant = "primary" | "secondary" | "tertiary" | "danger";
 type Size = "sm" | "md";
@@ -34,14 +35,16 @@ export function Button({
   variant = "secondary",
   size = "md",
   busy,
+  ai,
   className,
   children,
   type = "button",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; busy?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; busy?: boolean; ai?: boolean }) {
   return (
     <button type={type} className={buttonClass(variant, size, className)} {...props} disabled={busy || props.disabled} aria-busy={busy || undefined}>
-      {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
+      {busy && ai && <ThinkingDots className="mr-2" />}
+      {busy && !ai && <Loader2 className="size-4 animate-spin" aria-hidden />}
       {children}
     </button>
   );

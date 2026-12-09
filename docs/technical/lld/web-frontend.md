@@ -222,3 +222,7 @@ grep -rn "refetchInterval" src
 grep -n "\"scripts\"" -A6 package.json
 npm run typecheck && npx playwright test --list
 ```
+
+## Waiting on a model (`web4/src/ui/Thinking.tsx`)
+
+`Thinking` shows pulsing dots and a short status line (`steps`, rotating, or `at` for a real phase) with `role="status"`; it appears only after `delayMs` (400 by default), keeps its height, and shows still dots and no ellipsis under `prefers-reduced-motion`. `showElapsed` adds seconds. `Button ai` swaps the spinner for the dots on AI waits only. Used in: the setup résumé draft (`onboarding/job/Resume.tsx`), the preview search phases (`onboarding/Preview.tsx::SearchPhases`), and the `ai` buttons for brief draft (`pages/Brief.tsx`) and revise / Write it again (`pages/review/Panel.tsx`). Test: `web4/e2e/thinking.spec.ts`.
