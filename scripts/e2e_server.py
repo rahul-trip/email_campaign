@@ -113,6 +113,7 @@ def build() -> tuple[FastAPI, Worker]:
         email=outbox,
     )
     _serve_outbox(app, outbox)
+    _serve_mailbox(app, factory, platform)
     app.state.vendors.llm_client = _stand_in_model_provider()
     with factory(workspace.id) as uow:  # a mailbox to look after in the browser (no real server)
         uow.mailboxes.create("sam@quantra-e2e.example", "quantra-e2e.example")
@@ -159,6 +160,29 @@ def _serve_outbox(app: FastAPI, outbox: LogEmail) -> None:
         return JSONResponse(
             [{"to": m.to, "subject": m.subject, "text": m.text} for m in outbox.sent]
         )
+
+
+def _serve_mailbox(
+    app: FastAPI, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    """``POST /e2e/mailbox?name=<workspace name>``: give a workspace made during a run a mailbox to
+    look after (no real server), so the screenshot pass can show a workspace with one. Test only."""
+
+    @app.middleware("http")
+    async def mailbox_route(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.url.path != "/e2e/mailbox":
+            return await call_next(request)
+        name = request.query_params.get("name", "")
+        with platform() as directory:
+            found = directory.workspaces.by_name(name)
+        if found is None:
+            return JSONResponse({"error": "no such workspace"}, status_code=404)
+        with factory(found.id) as uow:
+            uow.mailboxes.create("sam@quantra-e2e.example", "quantra-e2e.example")
+            uow.commit()
+        return JSONResponse({"ok": True})
 
 
 def main() -> None:
