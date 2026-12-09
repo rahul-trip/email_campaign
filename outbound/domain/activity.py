@@ -38,6 +38,7 @@ class ActivityEvent(StrEnum):
     CANDIDATE_SOURCE_ADDED = "candidate_source_added"
     CANDIDATE_SOURCE_REMOVED = "candidate_source_removed"
     ONBOARDING_COMPLETED = "onboarding_completed"
+    SETUP_REOPENED = "setup_reopened"
     CAMPAIGN_CREATED = "campaign_created"
     CAMPAIGN_UPDATED = "campaign_updated"
     CAMPAIGN_BRIEF_DRAFTED = "campaign_brief_drafted"
@@ -93,6 +94,7 @@ SEEKER_PREFERENCES_SAVED: Final[str] = ActivityEvent.SEEKER_PREFERENCES_SAVED.va
 CANDIDATE_SOURCE_ADDED: Final[str] = ActivityEvent.CANDIDATE_SOURCE_ADDED.value
 CANDIDATE_SOURCE_REMOVED: Final[str] = ActivityEvent.CANDIDATE_SOURCE_REMOVED.value
 ONBOARDING_COMPLETED: Final[str] = ActivityEvent.ONBOARDING_COMPLETED.value
+SETUP_REOPENED: Final[str] = ActivityEvent.SETUP_REOPENED.value
 CAMPAIGN_CREATED: Final[str] = ActivityEvent.CAMPAIGN_CREATED.value
 CAMPAIGN_UPDATED: Final[str] = ActivityEvent.CAMPAIGN_UPDATED.value
 CAMPAIGN_BRIEF_DRAFTED: Final[str] = ActivityEvent.CAMPAIGN_BRIEF_DRAFTED.value

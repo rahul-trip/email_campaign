@@ -1567,6 +1567,9 @@ class SetupOut(Out):
     next: SetupItemOut | None
     # A job seeker's track, for the lists and words the web app shows. Left out for a seller.
     track: Track | None = Field(default=None, exclude_if=lambda v: v is None)
+    # The person reopened the guided setup (job seekers). Left out unless true, so a
+    # seller's answers do not change.
+    reopened: bool = Field(default=False, exclude_if=lambda v: not v)
 
 
 class ProfileDraftIn(In):

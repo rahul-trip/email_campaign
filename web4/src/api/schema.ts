@@ -3390,8 +3390,8 @@ export interface paths {
          * Rewrite
          * @description Throw this email away and have the next run write a new one to the same person.
          *
-         *     The email is cancelled and the lead goes back to the email step, which reuses the address it
-         *     already has at no cost; the copy step then writes it again under the current rules and news.
+         *     The email is cancelled and the lead goes straight back to the copy step (same person and
+         *     address, nothing searched again), which writes it again under the current profile rules.
          */
         post: operations["rewrite_api_review__message_id__rewrite_post"];
         delete?: never;
@@ -3980,6 +3980,46 @@ export interface paths {
         get: operations["regions_for_api_setup_regions_for_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen
+         * @description Open the guided setup again from step 1. Deletes nothing. Job-seeker workspaces only.
+         */
+        post: operations["reopen_api_setup_reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/reopen/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Reopen
+         * @description The person finished the repeated setup: the reopened state is cleared.
+         */
+        post: operations["finish_reopen_api_setup_reopen_finish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8354,6 +8394,11 @@ export interface components {
             /** Items */
             items: components["schemas"]["SetupItemOut"][];
             next: components["schemas"]["SetupItemOut"] | null;
+            /**
+             * Reopened
+             * @default false
+             */
+            reopened?: boolean;
             track?: components["schemas"]["Track"] | null;
         };
         /** SignInAnswerIn */
@@ -16495,6 +16540,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_api_setup_reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupOut"];
+                };
+            };
+        };
+    };
+    finish_reopen_api_setup_reopen_finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupOut"];
                 };
             };
         };

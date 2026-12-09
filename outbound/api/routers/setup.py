@@ -47,7 +47,33 @@ def setup(svc: Annotated[Services, Depends(services)]) -> SetupOut:
         if report.next
         else None,
         track=report.track,
+        reopened=svc.setup.reopened(),
     )
+
+
+@router.post(
+    "/reopen",
+    response_model=SetupOut,
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def reopen(svc: Annotated[Services, Depends(services)]) -> SetupOut:
+    """Open the guided setup again from step 1. Deletes nothing. Job-seeker workspaces only."""
+    _seeker_only(svc)
+    svc.setup.set_reopened(True)
+    record_activity(svc, act.SETUP_REOPENED, ActivityCategory.ONBOARDING)
+    return setup(svc)
+
+
+@router.post(
+    "/reopen/finish",
+    response_model=SetupOut,
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def finish_reopen(svc: Annotated[Services, Depends(services)]) -> SetupOut:
+    """The person finished the repeated setup: the reopened state is cleared."""
+    _seeker_only(svc)
+    svc.setup.set_reopened(False)
+    return setup(svc)
 
 
 @router.post(

@@ -1,11 +1,14 @@
 /** Settings → Setup check: the server's list of what is still to set up, one action per row. */
-import { Link } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { client, ok } from "../../api/client";
+import { clearLocalDrafts } from "../onboarding/store";
 import { isViewing, useCurrent } from "../../app/session";
 import { useSetup, type SetupItem } from "../../lib/setup";
 import { useSay } from "../../lib/words";
 import { useMode } from "../../mode/ModeContext";
 import { StatusBadge, type StatusKind } from "../../ui/badges";
-import { Block, buttonClass, Card, ErrorState } from "../../ui/core";
+import { Block, Button, buttonClass, Card, ErrorState } from "../../ui/core";
 
 const RANK: Record<SetupItem["status"], number> = { missing: 0, warning: 1, ok: 2 };
 const PILL: Record<SetupItem["status"], { kind: StatusKind; word: string }> = {
@@ -126,6 +129,32 @@ export function SetupCheck() {
           ))}
         </ul>
       </Card>
+      {workspace.kind === "job_seeker" && admin && !viewing && <SetUpAgain />}
     </>
+  );
+}
+
+/** Reopen the five guided steps from step 1. Nothing is deleted; every step is filled from what is saved. */
+function SetUpAgain() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const reopen = useMutation({
+    mutationFn: () => ok(client.POST("/api/setup/reopen")),
+    onSuccess: async () => {
+      clearLocalDrafts(workspace.id);
+      await qc.invalidateQueries({ queryKey: ["setup"] });
+      void navigate({ to: "/onboarding", search: { step: 1 } as never });
+    },
+  });
+  const { workspace } = useCurrent();
+  return (
+    <Card className="mt-4 flex flex-wrap items-center justify-between gap-3 p-5">
+      <div>
+        <h3 className="text-heading font-semibold text-ink">Set up again</h3>
+        <p className="text-small text-muted">Go through the 5 setup steps again. Nothing is deleted.</p>
+        {reopen.isError && <p role="alert" className="mt-1 text-small text-error">We could not open setup just now. Try again.</p>}
+      </div>
+      <Button variant="secondary" busy={reopen.isPending} onClick={() => reopen.mutate()}>Set up again</Button>
+    </Card>
   );
 }

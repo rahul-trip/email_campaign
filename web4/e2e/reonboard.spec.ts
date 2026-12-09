@@ -1,0 +1,47 @@
+/**
+ * "Set up again": a job seeker reopens the five setup steps from Settings → Setup check. The server's
+ * job-seeker side is stood in for here (the e2e workspace is a seller's): the setup answer carries
+ * `reopened`, and the two new routes flip it. The server rules are tested in
+ * tests/api/test_reopen_setup.py.
+ */
+import type { Page } from "@playwright/test";
+import { asJobSeeker, expect, signIn, test, track } from "./helpers";
+
+async function standIn(page: Page) {
+  const state = { reopened: false, calls: [] as string[] };
+  await page.route("**/api/setup", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), reopened: state.reopened } });
+  });
+  await page.route("**/api/setup/reopen", async (route) => {
+    state.reopened = true;
+    state.calls.push("reopen");
+    await route.fulfill({ json: { items: [], done: true, next: null, reopened: true } });
+  });
+  await page.route("**/api/setup/reopen/finish", async (route) => {
+    state.reopened = false;
+    state.calls.push("finish");
+    await route.fulfill({ json: { items: [], done: true, next: null, reopened: false } });
+  });
+  return state;
+}
+
+test("Set up again opens step 1, step 4 offers Skip, and finishing clears it", { tag: ["@onboarding"] }, async ({ page }) => {
+  await track(page);
+  await signIn(page);
+  await asJobSeeker(page);
+  const state = await standIn(page);
+
+  await page.goto("/w/default/settings?tab=setup", { waitUntil: "networkidle" });
+  await expect(page.getByText("Go through the 5 setup steps again. Nothing is deleted.")).toBeVisible();
+  await page.getByRole("button", { name: "Set up again" }).click();
+  await expect(page).toHaveURL(/onboarding\?step=1/);
+  expect(state.calls).toEqual(["reopen"]);
+
+  // Every step is open, so step 4 can be reached, and it says what the search will do.
+  await page.goto("/w/default/onboarding?step=4", { waitUntil: "networkidle" });
+  await expect(page.getByTestId("again-note")).toContainText("already have");
+  await page.getByRole("button", { name: /^Skip for now/ }).click();
+  await expect.poll(() => state.calls).toEqual(["reopen", "finish"]);
+});

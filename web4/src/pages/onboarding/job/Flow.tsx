@@ -43,7 +43,8 @@ export function JobFlow() {
   const raw = useRawStep();
   if (raw === DONE) return <AllSet />;
   // Welcome only for a fresh start: no step in the address, nothing done on the server, nothing typed here.
-  if (setup.data && raw === undefined && resumeStep(setup.data.items) === 1 && !hasLocalDraft(workspace.id))
+  const again = setup.data?.reopened === true;
+  if (setup.data && raw === undefined && !again && resumeStep(setup.data.items) === 1 && !hasLocalDraft(workspace.id))
     return <Welcome steps={STEPS} onStart={() => void navigate({ to: "/onboarding", search: { step: 1 } as never })} />;
   if (!setup.data || !profile.data)
     return (
@@ -51,12 +52,13 @@ export function JobFlow() {
         <Block className="h-72" />
       </div>
     );
-  return <Steps resume={resumeStep(setup.data.items)} initial={seekerOf(profile.data)} />;
+  // Set up again: start at step 1 with every step open, each filled from what is saved.
+  return <Steps resume={again ? 5 : resumeStep(setup.data.items)} start={again ? 1 : undefined} initial={seekerOf(profile.data)} />;
 }
 
-function Steps({ resume, initial }: { resume: number; initial: Seeker }) {
+function Steps({ resume, start, initial }: { resume: number; start?: number; initial: Seeker }) {
   const { workspace } = useCurrent();
-  const [first] = useState(resume);
+  const [first] = useState(start ?? resume);
   const [step, go] = useStepParam(STEPS.length, first);
   // One form for steps 1-3; what the person typed is kept on this device and wins over the server's copy.
   const [seeker, set] = useDraft<Seeker>(`ob.seeker.${workspace.id}`, initial);
