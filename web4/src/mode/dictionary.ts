@@ -53,7 +53,7 @@ export const DICTIONARY: Record<Mode, Words> = {
     needsYou: "Your call",
     searches: "Discover",
     home: "Your desk",
-    linkedin: "LinkedIn network",
+    linkedin: "Network",
     jobs: "Open roles",
     next: "Game plan",
     reports: "Scoreboard",

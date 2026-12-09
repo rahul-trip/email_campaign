@@ -151,7 +151,7 @@ export function LinkedInPage() {
 
   return (
     <>
-      <PageHeader title={words.linkedin} subtitle={mode === "job" ? "Connect with the right people to grow your network. Copy the note, send it on LinkedIn yourself, then mark it sent." : "Copy the message, send it on LinkedIn yourself, then mark it sent."} />
+      <PageHeader title={words.linkedin} subtitle={mode === "job" ? "Connect with the right people on LinkedIn to grow your network. Copy the note, send it on LinkedIn yourself, then mark it sent." : "Copy the message, send it on LinkedIn yourself, then mark it sent."} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           label="State"
