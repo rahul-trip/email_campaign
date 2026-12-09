@@ -88,6 +88,8 @@ export type Want = {
   stages: string[];
   sizes: string[];
   salary: string;
+  /** ISO code of the salary floor; absent or blank in a value saved before currencies: the amount stands as typed. */
+  currency?: string;
   must: string[];
   signs: string[];
   breakers: string[];
@@ -108,6 +110,41 @@ export const briefOf = (w: Want): Brief => ({
   remote: w.arrangement === "remote",
 });
 
+/** The offered city a typed location names (same names as `CORPORATE_CITIES` in `domain/suggestions.py`), for when the server has not read one. */
+const CITY_WORDS: [string, RegExp][] = [
+  ["Delhi NCR", /\b(delhi|ncr|gurugram|gurgaon|noida)\b/i],
+  ["Bengaluru", /\b(bengaluru|bangalore)\b/i],
+  ["Mumbai", /\b(mumbai|thane)\b/i],
+  ["Hyderabad", /\bhyderabad\b/i],
+  ["Pune", /\bpune\b/i],
+  ["Chennai", /\bchennai\b/i],
+];
+export const cityOf = (location: string): string[] => CITY_WORDS.filter(([, re]) => re.test(location)).map(([c]) => c).slice(0, 1);
+
+export const CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "CAD", "AUD", "JPY", "CHF", "SAR", "QAR"];
+
+/** The currency to start from: the person's own zone or place when it says India, else dollars. */
+export function defaultCurrency(timezone: string, location = ""): string {
+  return /^Asia\/(Kolkata|Calcutta)$/.test(timezone) || /\bindia\b/i.test(location) ? "INR" : "USD";
+}
+
+/** An amount for reading: digits grouped the way the currency is written (lakhs for INR); anything else stays as typed. */
+export function formatAmount(amount: string, currency: string): string {
+  const plain = amount.trim().replace(/[,\s]/g, "");
+  if (!/^\d+$/.test(plain)) return amount.trim();
+  return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { maximumFractionDigits: 0 }).format(Number(plain));
+}
+
+/** The floor as the search text says it: `INR 25,00,000`, or the old amount as typed. */
+export const salaryText = (w: Pick<Want, "salary" | "currency">) => (w.salary.trim() ? (w.currency ? `${w.currency} ${formatAmount(w.salary, w.currency)}` : w.salary.trim()) : "");
+
+/** Reads a floor back from a saved search's text (`Salary floor: INR 25,00,000 (a note ...`). */
+export function salaryFrom(text: string | null | undefined): { salary: string; currency: string } | null {
+  const m = /Salary floor: (?:([A-Z]{3}) )?(.+?) \(a note for me/.exec(text ?? "");
+  if (!m) return null;
+  return CURRENCIES.includes(m[1] ?? "") ? { currency: m[1], salary: m[2] } : { currency: "", salary: (m[1] ? `${m[1]} ` : "") + m[2] };
+}
+
 const oneLine = (t: string) => t.replace(/\s*\n\s*/g, "; ").trim();
 /** The readable text the search keeps (`icp_description`): one labelled line per answer. */
 export function compose(w: Want, skills: string[]): string {
@@ -119,7 +156,7 @@ export function compose(w: Want, skills: string[]): string {
     ["Where", [...(w.arrangement === "remote" ? ["Remote"] : []), ...w.places.filter((p) => p !== "Remote")].join(", ")],
     ["Avoid", w.breakers.join("; ")],
   ];
-  const extra = [w.arrangement !== "remote" ? `Work arrangement: ${w.arrangement === "hybrid" ? "hybrid" : "on site"}.` : "", w.salary.trim() ? `Salary floor: ${oneLine(w.salary)} (a note for me; it is not scored).` : ""];
+  const extra = [w.arrangement !== "remote" ? `Work arrangement: ${w.arrangement === "hybrid" ? "hybrid" : "on site"}.` : "", salaryText(w) ? `Salary floor: ${oneLine(salaryText(w))} (a note for me; it is not scored).` : ""];
   return ["Companies that could hire me.", ...lines.filter(([, v]) => v).map(([k, v]) => `${k}: ${oneLine(v)}.`), ...extra].filter(Boolean).join("\n");
 }
 

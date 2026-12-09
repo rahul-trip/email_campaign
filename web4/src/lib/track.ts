@@ -16,7 +16,7 @@ export type PrivateTerm = { term: string; safe_phrase: string; quote: string; [k
 export const avoidOf = (v: unknown): AvoidCompany[] => (Array.isArray(v) ? (v as AvoidCompany[]) : []);
 export const termsOf = (v: unknown): PrivateTerm[] => (Array.isArray(v) ? (v as PrivateTerm[]) : []);
 
-type Suggested = { track?: Track; sections?: { fields: { key: string; suggestions: { value: unknown }[] }[] }[] };
+type Suggested = { track?: Track; sections?: { fields: { key: string; suggestions: { value: unknown; preselect?: boolean }[] }[] }[] };
 
 /** The private terms a text says: whole words, any case, as the server matches them. */
 export function saidIn(text: string, terms: PrivateTerm[]): string[] {
@@ -47,8 +47,13 @@ export function useTrack() {
   /** The server's suggestions for one field, on the corporate track only. */
   const values = (key: string): string[] =>
     corporate ? (suggested.data?.sections ?? []).flatMap((s) => s.fields).filter((f) => f.key === key).flatMap((f) => f.suggestions.map((x) => String(x.value))) : [];
+  /** The ones the server ticks for the person (rules in `domain/suggestions.py`), corporate only. */
+  const picked = (key: string): string[] =>
+    corporate ? (suggested.data?.sections ?? []).flatMap((s) => s.fields).filter((f) => f.key === key).flatMap((f) => f.suggestions.filter((x) => x.preselect).map((x) => String(x.value))) : [];
   const words = TRACK_WORDS[track];
   return {
+    suggested: values,
+    picked,
     track,
     corporate,
     words,

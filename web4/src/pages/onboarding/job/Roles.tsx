@@ -16,7 +16,7 @@ import { activeOf, useCampaigns, useSaveSearch } from "../api";
 import { SaveError, StepFooter, StepTitle } from "../Frame";
 import { BriefRail, Facet, PickList, RowList } from "../Parts";
 import { useDraft } from "../store";
-import { briefOf, compose, emptyWant, type Seeker, type Want } from "./form";
+import { briefOf, compose, CURRENCIES, cityOf, defaultCurrency, emptyWant, salaryFrom, type Seeker, type Want } from "./form";
 
 const STAGES = ["Seed", "Series A", "Series B", "Series C or later", "Public"];
 const SIZES = [
@@ -24,6 +24,10 @@ const SIZES = [
   { id: "scaleup", label: "Scale-ups", hint: "200 to 2,000" },
   { id: "large", label: "Large companies", hint: "over 2,000" },
 ];
+/** Corporate seekers mostly look at large employers, so those come first (nothing is ticked for them). */
+const SIZES_CORPORATE = [SIZES[2], SIZES[1], SIZES[0]];
+const NOTICES = ["Immediate", "15 days", "30 days", "60 days", "90 days", "More than 90 days"];
+const OTHER = "__other";
 
 type Props = { go: (n: number) => void; rail: (node: React.ReactNode) => void; seeker: Seeker; set?: (p: Partial<Seeker>) => void };
 
@@ -38,7 +42,31 @@ export function Roles(props: Props) {
 function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & { active: ReturnType<typeof activeOf>; track: ReturnType<typeof useTrack> }) {
   const options = track.roles(track.words.roles);
   const { workspace } = useCurrent();
-  const [w, set] = useDraft<Want>(`ob.want.${workspace.id}`, { ...emptyWant(seeker.roles.length ? seeker.roles : [seeker.title || options[0]], track.writeTo), ...(active?.target_titles.length ? { titles: active.target_titles } : {}) });
+  // What starts ticked (every one traces to the résumé or the role-family rules, see
+  // `domain/suggestions.py::mark_preselected_roles`): up to five roles, a city, three people to write to.
+  const tickedRoles = [...new Set([...track.picked("roles_sought"), ...seeker.roles])].slice(0, 7);
+  const tickedTitles = track.picked("target_titles");
+  const saved = salaryFrom(active?.icp_description);
+  const [w, set] = useDraft<Want>(`ob.want.${workspace.id}`, {
+    ...emptyWant(tickedRoles.length ? tickedRoles : [seeker.title || options[0]], tickedTitles.length ? tickedTitles : track.writeTo),
+    places: track.picked("regions").length ? track.picked("regions") : track.corporate ? cityOf(seeker.location) : [],
+    currency: saved?.currency ?? defaultCurrency(seeker.timezone || browserZone(), seeker.location),
+    ...(saved ? { salary: saved.salary } : {}),
+    ...(active?.target_titles.length ? { titles: active.target_titles } : {}),
+  });
+  const noticeKnown = NOTICES.includes(seeker.notice);
+  const [otherNotice, setOtherNotice] = useState(false);
+  const sizes = track.corporate ? SIZES_CORPORATE : SIZES;
+  const must = track.corporate ? [track.words.mustExample.replace(/^e\.g\. /, ""), ...(w.places[0] ? [`Remote or ${w.places[0]}`] : [])] : [];
+  const breakers = track.corporate ? ["No agencies or consultancies", "No staffing firms"] : [];
+  const offer = (all: string[], have: string[], add: (v: string) => void, label: string) => {
+    const left = all.filter((x) => !have.includes(x)).slice(0, 4);
+    return left.length ? (
+      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={label}>
+        {left.map((x) => <ChipToggle key={x} picked={false} onToggle={() => add(x)}>{x}</ChipToggle>)}
+      </div>
+    ) : null;
+  };
   const overlap = seeker.overlap;
   const setOverlap = (v: string) => setSeeker?.({ overlap: v });
   const zone = seeker.timezone ?? "";
@@ -122,7 +150,16 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
               )}
             </Field>
             <Field label="Notice period (optional)">
-              {(p) => <Input {...p} value={seeker.notice} maxLength={80} placeholder="e.g. 30 days" onChange={(e) => setSeeker?.({ notice: e.target.value })} />}
+              {(p) => (
+                <>
+                  <Select {...p} value={otherNotice || (seeker.notice && !noticeKnown) ? OTHER : seeker.notice} onChange={(e) => (e.target.value === OTHER ? (setOtherNotice(true), undefined) : (setOtherNotice(false), setSeeker?.({ notice: e.target.value })))}>
+                    <option value="">Choose</option>
+                    {NOTICES.map((n) => <option key={n} value={n}>{n}</option>)}
+                    <option value={OTHER}>{seeker.notice && !noticeKnown && !otherNotice ? `Other: ${seeker.notice}` : "Other"}</option>
+                  </Select>
+                  {(otherNotice || (seeker.notice && !noticeKnown)) && <Input className="mt-2" aria-label="Notice period, in your words" value={noticeKnown ? "" : seeker.notice} maxLength={80} placeholder="e.g. 45 days" onChange={(e) => setSeeker?.({ notice: e.target.value })} />}
+                </>
+              )}
             </Field>
             <div>
               <div className="mb-1 text-small font-semibold text-ink-2">Locations</div>
@@ -139,18 +176,25 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
         )}
         <Facet title="Company size" hint="None picked means any size.">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Company size">
-            {SIZES.map((s) => (
+            {sizes.map((s) => (
               <ChipToggle key={s.id} picked={w.sizes.includes(s.id)} onToggle={() => toggle("sizes", s.id)}>{s.label} <span className="font-normal text-muted">{s.hint}</span></ChipToggle>
             ))}
           </div>
         </Facet>
       </div>
       <Facet title="Salary floor" hint="Minimum base pay. Kept as a note on your search; it is not used to score companies.">
-        <Input value={w.salary} onChange={(e) => set({ salary: e.target.value })} inputMode="text" placeholder="e.g. $150,000" aria-label="Salary floor" className="max-w-xs" />
+        <div className="flex max-w-md gap-2">
+          <Select aria-label="Salary currency" value={w.currency ?? ""} onChange={(e) => set({ currency: e.target.value })} className="w-28 shrink-0">
+            {!w.currency && <option value="">As typed</option>}
+            {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </Select>
+          <Input value={w.salary} onChange={(e) => set({ salary: e.target.value })} inputMode="text" placeholder={w.currency === "INR" ? "e.g. 2500000" : "e.g. 150000"} aria-label="Salary floor" />
+        </div>
       </Facet>
       <div className="grid gap-4 md:grid-cols-2">
         <Facet title="Must-haves" aside={`${w.must.length} active`}>
           <RowList label="Must-haves" icon={Check} values={w.must} onChange={(v) => set({ must: v })} placeholder={track.words.mustExample} />
+          {offer(must, w.must, (x) => set({ must: [...w.must, x] }), "Suggested must-haves")}
         </Facet>
         <Facet title="Good signs" aside="Signals">
           <RowList label="Good signs" icon={TrendingUp} values={w.signs} onChange={(v) => set({ signs: v })} placeholder="e.g. Recently raised" />
@@ -158,6 +202,7 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
       </div>
       <Facet title="Deal-breakers" hint="We filter out companies that match these.">
         <RowList label="Deal-breakers" icon={Ban} tone="error" values={w.breakers} onChange={(v) => set({ breakers: v })} placeholder="e.g. No agencies or consultancies" />
+        {offer(breakers, w.breakers, (x) => set({ breakers: [...w.breakers, x] }), "Suggested deal-breakers")}
       </Facet>
       <SaveError message={fail} />
       <StepFooter onBack={() => go(1)}>
