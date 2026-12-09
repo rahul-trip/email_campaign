@@ -449,11 +449,26 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Mitigation:** a note that still fails is flagged and rewritten from the copy step, never shown as ready.
 - **Next:** the 6l gate's check that no private term appears.
 
-### R-93 · P2 · Reliability: a rewrite lost with a restart left the lead working with no note — mitigated
+### R-96 · P2 · Reliability: a rewrite lost with a restart left the lead working with no note — mitigated
 
 - **Risk:** a rewrite cancels the waiting note and sends the lead back to the copy step. If the worker restarted or the writer failed, the lead stayed at `email_ready` with no draft (live run 10, bug 31).
 - **Mitigation:** the earlier note is never changed. `outbound/runner/runner.py::Runner._restore_rewrite` writes it back as a new waiting draft, flagged *The rewrite did not finish; your earlier note is kept*, when the copy stage fails; `Runner.recover_stale_rewrites` (every tick) does the same for a rewrite asked more than 20 minutes ago (`messages.rewrite_asked_at`, `MessageRepository.restore_rewritten`).
 - **Next:** none known; the restored note is flagged, and a person may ask again.
+### R-93 · P3 · Operations: no service worker yet, so no installable app or offline shell — open
+
+- **Risk:** a PWA is queued but nothing registers a service worker (`web4/` has none); phones get the plain site.
+- **Next:** build it with a cache that never holds `/api` answers.
+
+### R-94 · P2 · Cost: lints on stored notes and a writer-version bump rewrite drafts at once — open
+
+- **Risk:** stored corporate notes are linted when read, and raising `outbound/stages/copy/stage.py::WRITER_FINGERPRINT_VERSION` flags every workspace's drafts as old; **Rewrite** on all of them is one batch of model calls (two writes at most per note on the stored path, `CopyInput.max_writes`).
+- **Mitigation:** the flag is shown, not acted on; a person starts each rewrite.
+- **Next:** bump the version only when a prompt change needs it; count the bump's cost first.
+
+### R-95 · P3 · Web: tooltip copy lives in one file and phone sheets stop at 640px — open
+
+- **Risk:** every hint is in `web4/src/lib/hints.ts` (12 words at most, nothing checks it); the phone list sheets (`web4/src/ui/phone.tsx`) apply only below 640px, so a tablet in portrait gets the desktop controls.
+- **Next:** a test that counts words; decide the tablet width from use.
 
 ## Closed entries
 
