@@ -10,6 +10,7 @@ import { useKind, type Kind } from "../../lib/words";
 import type { Mode } from "../../mode/dictionary";
 import { useMode } from "../../mode/ModeContext";
 import { ScoreChip, StatusBadge } from "../../ui/badges";
+import { FitRing } from "../../ui/FitRing";
 import { Button, buttonClass } from "../../ui/core";
 import { LeadIcon } from "../../ui/LeadIcon";
 import { FAMILY_KIND, plainStatus, type Row } from "./data";
@@ -152,7 +153,7 @@ function RecordRow({ row, selected, onSelect, readOnly, busy, onArchive }: RowPr
         {select("")}
         {name("text-body")}
         {status}
-        <span className="tnum text-body font-semibold text-ink">{row.fit_score ?? <Nothing say="Not scored" />}</span>
+        <FitRing score={row.fit_score} size="sm" />
         <div className="min-w-0">{plan}</div>
         {mode === "job" && <div className="min-w-0">{outcome}</div>}
         <div className="text-right text-body text-ink">{used}</div>
