@@ -77,7 +77,7 @@ const titleGroups = (leaders: string[]): TitleGroup[] => [
 const ENGINEERING = {
   roles: ["Backend Engineer", "Full-stack Engineer", "Frontend Engineer", "Senior Software Engineer", "Staff Software Engineer", "Platform Engineer", "DevOps Engineer", "Site Reliability Engineer", "AI/ML Engineer", "Data Engineer", "Engineering Manager", "Tech Lead"],
   gateRoles: ["Backend Engineer", "Full-stack Engineer", "Frontend Engineer", "Senior Software Engineer", "Staff Software Engineer", "Platform Engineer", "DevOps Engineer", "Site Reliability Engineer", "AI/ML Engineer", "LLM/GenAI Engineer", "Data Engineer", "Engineering Manager", "Tech Lead"],
-  writeTo: ["Recruiter", "Head of Engineering", "Head of Talent Acquisition"],
+  writeTo: ["CTO", "VP Engineering", "Head of Engineering", "Founder"],
   titleGroups: titleGroups(ENGINEERING_LEADERS),
   titleOptions: [...RECRUITING, ...ENGINEERING_LEADERS, ...HR_PEOPLE],
   questions: ["Are they hiring engineers now? For which roles?", "What is their technical stack?"],
