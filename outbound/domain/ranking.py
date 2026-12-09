@@ -271,7 +271,11 @@ def is_decision_maker(
     # A job seeker's commercial or recruiting title decides nothing about engineers.
     corporate = seeker and track is Track.CORPORATE
     level = seniority_of(title, track if corporate else Track.ENGINEERING)
-    if corporate and _PEOPLE_FUNCTION.search(normalise_title(title or "", Track.CORPORATE)):
+    if (
+        corporate
+        and _PEOPLE_FUNCTION.search(normalise_title(title or "", Track.CORPORATE))
+        and "business partner" not in (title or "").lower()
+    ):
         # HR, talent, rewards and people-operations staff (a manager, a lead, a recruiter) are
         # who a corporate seeker writes to, whatever their level.
         return not never_target(title)
