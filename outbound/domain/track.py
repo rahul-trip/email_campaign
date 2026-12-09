@@ -18,7 +18,7 @@ from typing import Any
 
 from outbound.domain.enums import Track
 from outbound.domain.resume_glance import held_roles
-from outbound.domain.role_families import families_of
+from outbound.domain.role_families import families_for, families_in_text, families_of
 
 TRACK_KEY = "track"
 FAMILY_KEY = "family"
@@ -61,6 +61,24 @@ def _judge(titles: Sequence[str]) -> tuple[Track, str] | None:
     return None
 
 
+def _judge_text(resume: str) -> tuple[Track, str] | None:
+    """Second signal: the whole résumé's corporate-family phrases against its engineering nouns
+    and families. Corporate only with at least three hits and twice the engineering score; a
+    tie is engineering."""
+    corporate_hits = engineering_hits = 0
+    families: Counter[str] = Counter()
+    text = " ".join(re.sub(r"[^\w+#&]+", " ", resume.lower()).split())
+    for family in families_for(Track.CORPORATE):
+        count = sum(text.count(p.lower()) for p in (*family.phrases, *family.skills))
+        corporate_hits += count
+        families[family.code] += count
+    for line in resume.splitlines():
+        engineering_hits += len(_ENGINEERING_NOUNS.findall(line)) + len(families_in_text(line))
+    if corporate_hits >= 3 and corporate_hits >= 2 * engineering_hits:
+        return Track.CORPORATE, families.most_common(1)[0][0]
+    return None
+
+
 def assign_track(
     profile: Mapping[str, Any], resume: str | None = None, year: int | None = None
 ) -> tuple[Track, str]:
@@ -73,9 +91,19 @@ def assign_track(
     held = held_roles(resume, year or date.today().year, Track.CORPORATE)
     latest = [j.title for j in held if j.end >= held[0].end - 1]
     headline = str(profile.get("signature_title") or "")
-    for titles in (sought, [t for t in (headline, *latest) if t], [j.title for j in held]):
+    groups = (sought, [t for t in (headline, *latest) if t], [j.title for j in held])
+    for at, titles in enumerate(groups):
         if judged := _judge(titles):
+            if (
+                judged[0] is Track.ENGINEERING
+                and at
+                and resume
+                and (by_text := _judge_text(resume))
+            ):
+                return by_text
             return judged
+    if resume and (by_text := _judge_text(resume)):
+        return by_text
     return Track.ENGINEERING, ""
 
 

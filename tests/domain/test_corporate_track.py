@@ -170,3 +170,51 @@ def test_indian_cities_are_offered_and_matched_for_corporate_only() -> None:
     words = "Hybrid in Gurugram or Bangalore, India"
     assert places_in(words) == ["India"]
     assert places_in(words, Track.CORPORATE) == ["Delhi NCR", "Bengaluru", "India"]
+
+
+HR_RESUME = """Alex Example
+Total Rewards | Global Equity | Stock Administration
+
+Manager \N{EN DASH} Total Rewards (Global Equity)    Apr 2021 \N{EN DASH} Present
+Led equity administration and compensation and benefits reviews.
+Analyst II \N{EN DASH} Total Rewards (Global Equity)    Nov 2019 \N{EN DASH} Apr 2021
+Global HR Operations Specialist (Stock Admin)    Jun 2015 \N{EN DASH} Oct 2019
+Senior Customer Support Officer \N{EN DASH} Example Bank    Jun 2006 \N{EN DASH} Jul 2013
+Skills: payroll, HRIS, talent acquisition, process excellence
+"""
+DATED_ENGINEER_RESUME = """Sam Sample
+Senior Software Engineer    Jan 2020 \N{EN DASH} Present
+Backend engineer building APIs in Python. Skills: Python, Go, Kubernetes
+Software Engineer \N{EN DASH} Gridco    Jun 2015 \N{EN DASH} Dec 2019
+"""
+MIXED_RESUME = DATED_ENGINEER_RESUME + "Worked with payroll and HRIS vendors.\n"
+
+
+def test_dated_corporate_lines_keep_the_whole_title() -> None:
+    from outbound.domain.resume_glance import held_roles
+
+    titles = [r.title for r in held_roles(HR_RESUME, 2026, CORPORATE)]
+    assert "Manager \N{EN DASH} Total Rewards (Global Equity)" in titles
+    assert len(titles) == 4
+
+
+def test_hr_resume_with_real_job_lines_is_corporate() -> None:
+    track, family = assign_track({}, HR_RESUME, 2026)
+    assert track is CORPORATE and family
+
+
+def test_text_signal_rescues_untitled_resume() -> None:
+    text = "Alex\nTotal rewards, compensation and benefits, payroll, HRIS, equity administration\n"
+    assert assign_track({}, text, 2026)[0] is CORPORATE
+
+
+def test_engineer_and_mixed_stay_engineering() -> None:
+    assert assign_track({}, DATED_ENGINEER_RESUME, 2026)[0] is Track.ENGINEERING
+    assert assign_track({}, MIXED_RESUME, 2026)[0] is Track.ENGINEERING
+
+
+def test_the_draft_uses_the_corporate_prompts_for_the_hr_resume() -> None:
+    from outbound.prompts import seeker_corporate
+    from outbound.prompts.tracks import profile_for
+
+    assert profile_for(assign_track({}, HR_RESUME, 2026)[0]) is seeker_corporate
