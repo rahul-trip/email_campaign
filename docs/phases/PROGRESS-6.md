@@ -1,6 +1,6 @@
 # Phase 6 build progress
 
-A running note of what is built and what is left, updated with every commit. The phase documents say what each step must do; this file says where the build stands. Last updated: 2026-12-08.
+A running note of what is built and what is left, updated with every commit. The phase documents say what each step must do; this file says where the build stands. Last updated: 2026-12-09.
 
 Branches (each built on the one before): `phase-6/tenancy-foundation` (6a) → `phase-6/identity-and-access` (6b) → `phase-6/onboarding-and-mailboxes` (6c) → `phase-6/plans-limits-admin` (6d, then 4a and 6g on the same line of work). Nothing has been pushed unless noted.
 
@@ -300,7 +300,9 @@ Merged (PR #188) and **deployed 2026-12-08**; public health check only. Live gat
 
 **Done:** stored track and role family; Don't contact and Keep private (proposed by the profile draft, checked on save, scrubbed from prompts and outputs, publish refused); corporate prompts chosen by track; discovery by track with the employer excluded before screening; LinkedIn first, held catch-all leads counting as LinkedIn ready; web4 lists, including a website box for a proposed employer with none.
 
-**Not built or open:** note voice from the lead's open-role family; Workday and SmartRecruiters adapters (blocked by the `robots.txt` and terms checks); employer-group domains partly unverified; web4 does not show the server's years, kind and avoid quick answers; live gate; production check for companies saved as `bank.in`; no Postgres run; public proof page headings unchanged for corporate seekers.
+**Since (2026-12-09, PRs #190-#197 and the docs batch):** voice by open-role family, draft reuse by writer fingerprint, `profile_changed` and `check_unmet` flags, About checked against roles, quick-answer chips and Thinking lines, step-4 search note with Skip hint, phone-fit phase popups, bell counts waiting notes only. Owner decisions: salary floor optional; Workday, SmartRecruiters and `bank.in` out of scope.
+
+**Not built or open:** employer-group domains partly unverified (11 sites refuse page reads); live gate; no Postgres run; public proof page headings unchanged for corporate seekers.
 
 ## After the alpha
 

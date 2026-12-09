@@ -26,7 +26,9 @@ def finished_run(
     with factory(ws) as uow:
         run_id = uow.runs.start(RunKind.PIPELINE, {})
         company = uow.companies.create(domain=domain, source=CompanySource.MANUAL)
-        uow.session.get(CompanyRow, company.id).fit_score = score  # type: ignore[union-attr]
+        row = uow.session.get(CompanyRow, company.id)
+        row.fit_score = score  # type: ignore[union-attr]
+        row.status = to  # type: ignore[union-attr]
         uow.events.append(
             EntityType.COMPANY,
             company.id,

@@ -78,7 +78,7 @@ export function describe(n: Notice, kind: Schemas["WorkspaceKind"] | undefined):
         };
       return {
         title: "Search finished",
-        detail: `${count(num(d.moved), words.record.toLowerCase(), records)} checked,${count(num(d.drafts), draft[0], draft[1])} written`,
+        detail: `${count(num(d.moved), words.record.toLowerCase(), records)} checked, ${count(num(d.drafts), draft[0], draft[1])} written`,
         icon: SearchCheck,
         tone: "working",
         to: { path: run ? `/runs/${run}` : "/runs" },

@@ -9,14 +9,14 @@ import { lines, when } from "../../lib/format";
 import { avoidOf, termsOf, useTrack } from "../../lib/track";
 import { useSay } from "../../lib/words";
 import { Block, Button, ErrorState } from "../../ui/core";
-import { Field, Input, Select, Textarea } from "../../ui/form";
+import { ChipToggle, Field, Input, Select, Textarea } from "../../ui/form";
 import { TimezoneField } from "../../ui/TimezoneField";
 import { Notice } from "../../ui/Notice";
 import { useToast } from "../../ui/overlay";
 import { DontContact, KeepPrivate } from "../../ui/PrivacyLists";
 import { TrueCheck } from "../onboarding/Parts";
 import { activeOf, useCampaigns } from "../onboarding/api";
-import { refusedFields, withDerived } from "./profile/derive";
+import { aboutFromRoles, refusedFields, refusedKeys, withDerived } from "./profile/derive";
 import { ApiProblem } from "../../api/client";
 import { Details, Panel, Problem, ReadOnly, useAdmin, useViewing } from "./parts";
 import { JobProfile } from "./profile/JobProfile";
@@ -95,7 +95,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
   const campaigns = useCampaigns();
   const given = (query.data ?? {}) as Draft;
   // A job seeker's roles, field and wish may sit only in the saved search: show them (saved with the next save).
-  const stored = seeker ? withDerived(given, activeOf(campaigns.data)?.icp_description) : given;
+  const stored = seeker ? withDerived(given, activeOf(campaigns.data)?.icp_description, activeOf(campaigns.data)?.target_titles ?? []) : given;
   // An older saved choice may name a zone by its old name ("Asia/Calcutta"): show the current one.
   const loaded: Draft = typeof stored.overlap_hours === "string" ? { ...stored, overlap_hours: canonicalOverlap(stored.overlap_hours) } : stored;
   const draft: Draft = { ...loaded, ...edits?.fields };
@@ -116,8 +116,9 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
   const text = (key: string) => String(draft[key] ?? "");
   const set = (key: string) => (e: { target: { value: string } }) => keep({ ...edits, fields: { ...edits?.fields, [key]: e.target.value } });
   const privacy = privacyProblem(draft.privacy_url);
+  const aboutSuggestion = seeker ? aboutFromRoles(draft.narrative, Array.isArray(draft.roles_sought) ? (draft.roles_sought as string[]) : []) : null;
   const setList = (key: string, value: unknown) => keep({ ...edits, fields: { ...edits?.fields, [key]: value } });
-  const { corporate, words: trackWords } = useTrack();
+  const { corporate, words: trackWords, quick } = useTrack();
   const avoid = avoidOf(draft.avoid_companies);
   const terms = termsOf(draft.private_terms);
   // Kept on screen while the last term is removed and not yet saved.
@@ -142,6 +143,19 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
         ...("privacy_url" in draft ? { privacy_url: text("privacy_url").trim() } : {}),
       };
       return ok(client.PUT("/api/settings/sender-profile", { body: body as never }));
+    },
+    onError: (error) => {
+      // What the server refused is not kept for the next visit (it would only be refused again).
+      if (!(error instanceof ApiProblem) || error.status !== 422 || !edits) return;
+      const refused = refusedKeys(error.fields);
+      const fields = Object.fromEntries(Object.entries(edits.fields ?? {}).filter(([k]) => !refused.includes(k)));
+      const lists = Object.fromEntries(Object.entries(edits.lists ?? {}).filter(([k]) => !refused.includes(k)));
+      try {
+        if (Object.keys(fields).length || Object.keys(lists).length || edits.examples) window.localStorage.setItem(storeKey, JSON.stringify({ ...edits, fields, lists }));
+        else window.localStorage.removeItem(storeKey);
+      } catch {
+        // storage refused: nothing was kept anyway
+      }
     },
     onSuccess: async () => {
       // the saved profile is read again first, so the old values never flash back
@@ -202,7 +216,12 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
               {seeker && (
                 <>
                   <Field label="Where you live">{(p) => <Input {...p} value={text("location")} onChange={set("location")} />}</Field>
-                  <Field label="Years of experience">{(p) => <Input {...p} type="number" min={0} value={text("years")} onChange={set("years")} />}</Field>
+                  <Field label="Years of experience" hint={text("years").trim() ? undefined : "Pick one, or type it."}>{(p) => <Input {...p} type="number" min={0} value={text("years")} onChange={set("years")} />}</Field>
+                  {!text("years").trim() && can && quick("years").length > 0 && (
+                    <div className="flex flex-wrap gap-2 sm:col-span-2" role="group" aria-label="Years of experience: quick answers">
+                      {quick("years").slice(0, 8).map((a) => <ChipToggle key={a.value} picked={false} onToggle={() => set("years")({ target: { value: a.value } })}>{a.label}</ChipToggle>)}
+                    </div>
+                  )}
                   <Field label="Notice period">{(p) => <Input {...p} value={text("notice_period")} onChange={set("notice_period")} />}</Field>
                   <Field label="Where you want to work" hint="In your words. Your notes say this.">{(p) => <Input {...p} value={text("geographic_focus")} onChange={set("geographic_focus")} />}</Field>
                   <Field label="Your field">{(p) => <Input {...p} value={text("industry")} onChange={set("industry")} />}</Field>
@@ -231,6 +250,16 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
                   {(p) => <Textarea {...p} rows={4} value={typed[key] ?? ""} onChange={(e) => setTyped(key, e.target.value)} />}
                 </Field>
               ))}
+              {seeker && can && aboutSuggestion && (
+                <div className="sm:col-span-2" data-testid="about-from-roles">
+                  <Notice tone="warn" title="From your roles">
+                    Your About text says &ldquo;{aboutSuggestion.was}&rdquo;, which does not match the roles you confirmed. Suggested: &ldquo;{aboutSuggestion.text}&rdquo; Nothing changes until you use it and save.{" "}
+                    <Button size="sm" variant="tertiary" onClick={() => set("narrative")({ target: { value: aboutSuggestion.text } })}>
+                      Use this
+                    </Button>
+                  </Notice>
+                </div>
+              )}
               <Field label={seeker ? "About you" : "About you and the company"} hint="Background, voice and what sets you apart. The writer reads all of it." className="sm:col-span-2">
                 {(p) => <Textarea {...p} rows={5} value={text("narrative")} onChange={set("narrative")} />}
               </Field>

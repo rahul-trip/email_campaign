@@ -11,7 +11,7 @@ import { ApiProblem, asUpload, client, multipart, ok, type Schemas } from "../..
 import { cx } from "../../../lib/cx";
 import { StatusBadge } from "../../../ui/badges";
 import { Block, Button, Card } from "../../../ui/core";
-import { ChipEditor, Field, Input, Segmented, Textarea } from "../../../ui/form";
+import { ChipEditor, ChipToggle, Field, Input, Segmented, Textarea } from "../../../ui/form";
 import { Notice } from "../../../ui/Notice";
 import { useSetup } from "../../../lib/setup";
 import { isDone, itemsOf, useProfile, useSaveProfile } from "../api";
@@ -70,7 +70,7 @@ function useChange() {
 
 export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: Seeker; set: (p: Partial<Seeker>) => void }) {
   const sources = useSources();
-  const { words, corporate, suggested } = useTrack();
+  const { words, corporate, suggested, quick } = useTrack();
   const profile = useProfile();
   const setup = useSetup();
   const change = useChange();
@@ -250,6 +250,11 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
               <Field label="Current title">{(p) => <Input {...p} value={seeker.title} onChange={(e) => set({ title: e.target.value })} />}</Field>
               <Field label="Years">{(p) => <Input {...p} inputMode="numeric" value={seeker.years} onChange={(e) => set({ years: e.target.value.replace(/\D/g, "").slice(0, 2) })} />}</Field>
             </div>
+            {!seeker.years.trim() && quick("years").length > 0 && (
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Years: quick answers">
+                {quick("years").slice(0, 8).map((a) => <ChipToggle key={a.value} picked={false} onToggle={() => set({ years: a.value })}>{a.label}</ChipToggle>)}
+              </div>
+            )}
             <div>
               <div className={label}>{words.skills}</div>
               <ChipEditor label={words.skills} values={seeker.skills} onChange={(v) => set({ skills: v })} placeholder="Add a skill" />

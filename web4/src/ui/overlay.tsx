@@ -122,7 +122,7 @@ export function ConfirmDialog({
       aria-labelledby={titleId}
       className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-card border border-line bg-surface p-0 text-ink shadow-3 backdrop:bg-scrim"
     >
-      <div className="space-y-3 p-6">
+      <div className="space-y-3 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
         <h2 id={titleId} className="text-heading font-semibold">
           {title}
         </h2>
@@ -163,15 +163,15 @@ export function InfoDialog({ open, title, children, onClose }: { open: boolean; 
       }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
       aria-labelledby={titleId}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-card border border-line-strong bg-surface p-0 text-ink shadow-3 backdrop:bg-scrim"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-card border border-line-strong bg-surface p-0 text-ink shadow-3 backdrop:bg-scrim"
     >
       <div className="space-y-3 p-6">
         <h2 id={titleId} className="text-heading font-semibold">
           {title}
         </h2>
         <div className="space-y-3 text-body-lg text-ink">{children}</div>
-        <div className="flex justify-end pt-2">
-          <Button variant="primary" onClick={onClose}>
+        <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end bg-surface px-5 pt-2 pb-5 sm:static sm:m-0 sm:p-0 sm:pt-2">
+          <Button variant="primary" className="w-full pointer-coarse:min-h-11 sm:w-auto" onClick={onClose}>
             Close
           </Button>
         </div>

@@ -1,3 +1,4 @@
+import { Thinking } from "../ui/Thinking";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Building2, FileText, Globe, Info, ListChecks, PencilLine, SlidersHorizontal, Sparkles, ThumbsUp, UserRound, X, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -323,6 +324,7 @@ function Editor({ campaign }: { campaign: Campaign }) {
               <ul className="list-disc pl-4">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
             </Notice>
           )}
+          <Thinking active={draft.isPending} steps={["Reading your company profile", "Writing who to look for"]} every={8000} showElapsed className="mb-2" />
           <Button variant="secondary" size="sm" busy={draft.isPending} ai disabled={dirty} onClick={() => draft.mutate()} title={dirty ? "Save first: drafting again replaces the fields" : undefined}>
             <Sparkles className="size-4" aria-hidden /> {empty ? "Draft it" : "Draft again"}
           </Button>

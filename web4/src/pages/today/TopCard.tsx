@@ -86,6 +86,7 @@ export function TopCard({
           <Link
             to="/review"
             search={{ message: item.message.id, notafit: 1 }}
+            title="Tell us this company isn't right; we'll stop it and learn from it."
             className={buttonClass("tertiary")}
           >
             Not a fit

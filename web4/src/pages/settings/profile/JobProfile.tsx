@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { client, ok } from "../../../api/client";
 import { useMode } from "../../../mode/ModeContext";
 import { Button } from "../../../ui/core";
+import { Thinking } from "../../../ui/Thinking";
 import { Problem, ReadOnly } from "../parts";
 import { AssistantCard, useTemplate, type Proposal } from "./Assistant";
 import { diff, type Profile } from "./changes";
@@ -66,7 +67,7 @@ export function JobProfile({ can, form }: { can: boolean; form: ReactNode }) {
         </div>
         {can && (
           <div className="flex max-w-xs flex-col items-start gap-1 sm:items-end sm:text-right">
-            <Button variant="primary" busy={draft.isPending} disabled={!ready} onClick={() => draft.mutate()}>
+            <Button variant="primary" ai busy={draft.isPending} disabled={!ready} onClick={() => draft.mutate()}>
               Draft my profile again
             </Button>
             <p className="text-small text-muted">{ready ? "Drafts from your sources. You check every change before it is saved." : "Add a source below first."}</p>
@@ -74,6 +75,7 @@ export function JobProfile({ can, form }: { can: boolean; form: ReactNode }) {
         )}
       </div>
       {!can && <ReadOnly what="change the profile" />}
+      <Thinking active={draft.isPending} steps={["Reading your sources", "Checking facts against them", "Drafting your profile"]} every={15000} showElapsed />
       <Problem error={draft.error} />
       {nothing && <p className="text-small text-muted" role="status">Nothing new: the draft says what your profile already says.</p>}
       <SourcesCard can={can} />

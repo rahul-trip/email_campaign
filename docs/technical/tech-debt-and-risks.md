@@ -424,6 +424,23 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Mitigation now:** Argon2id, throttled sign-in, the common and too-simple list, no use of the email's name; session and token revocation on a change.
 - **Next (not built):** a breached-password check with the haveibeenpwned range API (k-anonymity: only the first five characters of a SHA-1 are sent), refusing known-breached passwords on set and change.
 
+### R-90 · P2 · Quality: draft reuse depends on a hand-bumped writer version — open
+
+- **Risk:** a lead run again keeps its draft when `outbound/stages/copy/stage.py::writer_fingerprint` is unchanged. The fingerprint covers the input, not the prompt text, so a prompt change without a bump of `WRITER_FINGERPRINT_VERSION` leaves old-prompt notes in place. A note with a proof page or an asked-for rewrite never reuses (`outbound/db/repositories/messages.py::Messages.mark_rewrite_asked`).
+- **Mitigation:** the constant's comment; bump it in every PR that changes a writer prompt.
+- **Next:** hash the prompt text into the fingerprint.
+
+### R-91 · P3 · Review: two new flags, `profile_changed` and `check_unmet`, can block approval wording — open
+
+- **Risk:** `profile_changed` (`outbound/services/review.py::_stale_checked`, stamp from `outbound/domain/profile_lists.py::profile_stamp`) marks a corporate note flagged when anything the writer is told changes, even a harmless edit; older notes with no stamp are judged by the profile's confirmation time. `check_unmet` (`outbound/stages/copy/graph.py`) marks a note that still fails reading grade or opener after every try. Both apply to corporate seekers only and need a rewrite or an edit.
+- **Next:** watch how often each fires in the live gate; narrow the stamp if it is noisy.
+
+### R-92 · P2 · Privacy: employer names are scrubbed by text match — open
+
+- **Risk:** private employer terms are removed from prompts and outputs by matching (`outbound/domain/profile_lists.py::for_prompt`, `outbound/stages/copy/graph.py::_without_private`). A spelling, abbreviation or subsidiary the list does not hold can pass. A sentence naming an employer is cut, which can leave a thinner note.
+- **Mitigation:** a note that still fails is flagged and rewritten from the copy step, never shown as ready.
+- **Next:** the 6l gate's check that no private term appears.
+
 ## Closed entries
 
 ### R-78 · P2 · Reports: AI credits showed 0 for all work since per-lead pricing — closed 2026-12-07

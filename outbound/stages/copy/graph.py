@@ -86,6 +86,9 @@ EXTRA_REWRITES = 1
 # A rewrite that leaves as many failing checks as the one before is not going to get there, and
 # style-only issues (advisory, they never flag) get one rewrite at most: the draft is settled.
 STYLE_ATTEMPTS = 2
+# A corporate seeker's note keeps being rewritten while its reading grade is over the limit or
+# its opening is weak, up to this many writes; then it stays flagged (rule ``check_unmet``).
+HARD_ATTEMPTS = 5
 GREETINGS = ("Hi", "Hello", "Dear")
 
 
@@ -353,15 +356,9 @@ _LISTS = re.compile(
 )
 
 
-def company_claim_issues(draft: Draft, inp: CopyInput) -> list[LintIssue]:
-    """For a corporate seeker's note, two checks in code:
-
-    - a sentence saying what the company sells, offers or provides must be in what research read
-      (its summary, products and site lines); a hook idea is not evidence (rule ``grounded``);
-    - an opening that only restates the company's size or lists what it sells is a weak opening
-      (rule ``weak_opener``, advisory: it steers the rewrite)."""
-    out: list[LintIssue] = []
-    sentences = sentences_of(draft.body)
+def _ungrounded_sentence(draft: Draft, inp: CopyInput) -> str | None:
+    """The first sentence that says what the company sells or offers without the research
+    saying it, or None."""
     evidence = " ".join(
         [
             str(inp.research.get("summary") or ""),
@@ -372,7 +369,7 @@ def company_claim_issues(draft: Draft, inp: CopyInput) -> list[LintIssue]:
     ).lower()
     known = {_stem(w) for w in re.findall(r"[a-z]{4,}", evidence)}
     name_words = set(re.findall(r"[a-z]{4,}", inp.company_name.lower()))
-    for sentence in sentences:
+    for sentence in sentences_of(draft.body):
         if re.match(r"(?:I|My|I\u2019m|I'm|I've)\b", sentence) or not _SELLS.search(sentence):
             continue
         words = [
@@ -381,15 +378,28 @@ def company_claim_issues(draft: Draft, inp: CopyInput) -> list[LintIssue]:
             if w not in _FILLER and w not in name_words and not _SELLS.fullmatch(w)
         ]
         if words and sum(1 for w in words if _stem(w) in known) / len(words) < 0.6:
-            out.append(
-                LintIssue(
-                    "grounded",
-                    "The note says what the company sells or offers, but nothing the research"
-                    " read says that. State only what a line under 'From their own site' or"
-                    " 'Products' says, or drop the claim.",
-                )
+            return sentence
+    return None
+
+
+def company_claim_issues(draft: Draft, inp: CopyInput) -> list[LintIssue]:
+    """For a corporate seeker's note, two checks in code:
+
+    - a sentence saying what the company sells, offers or provides must be in what research read
+      (its summary, products and site lines); a hook idea is not evidence (rule ``grounded``);
+    - an opening that only restates the company's size or lists what it sells is a weak opening
+      (rule ``weak_opener``, advisory: it steers the rewrite)."""
+    out: list[LintIssue] = []
+    sentences = sentences_of(draft.body)
+    if _ungrounded_sentence(draft, inp) is not None:
+        out.append(
+            LintIssue(
+                "grounded",
+                "The note says what the company sells or offers, but nothing the research"
+                " read says that. State only what a line under 'From their own site' or"
+                " 'Products' says, or drop the claim.",
             )
-            break
+        )
     if sentences and (_SIZE_OPENER.search(sentences[0]) or _LISTS.search(sentences[0])):
         out.append(
             LintIssue(
@@ -399,6 +409,26 @@ def company_claim_issues(draft: Draft, inp: CopyInput) -> list[LintIssue]:
             )
         )
     return out
+
+
+def without_company_claims(draft: Draft, inp: CopyInput) -> str | None:
+    """The body without the unsupported "sells" sentence and a weak size-or-list opening, when
+    at least two sentences are left and none cut was a question; else None."""
+    sentences = sentences_of(draft.body)
+    cut = []
+    if (bad := _ungrounded_sentence(draft, inp)) is not None:
+        cut.append(bad)
+    if sentences and (_SIZE_OPENER.search(sentences[0]) or _LISTS.search(sentences[0])):
+        cut.append(sentences[0])
+    if not cut or any(c.rstrip().endswith("?") for c in cut):
+        return None
+    body = draft.body
+    for sentence in cut:
+        body = body.replace(sentence, "", 1)
+    body = re.sub(r"[ \t]{2,}", " ", body)
+    body = "\n".join(line.strip() for line in body.split("\n"))
+    body = re.sub(r"\n{3,}", "\n\n", body).strip()
+    return body if len(sentences_of(body)) >= 2 else None
 
 
 def opener_grounding_issues(draft: Draft, inp: CopyInput) -> list[LintIssue]:
@@ -466,6 +496,7 @@ class CopyState(TypedDict, total=False):
     problem_rule: str
     failing: int  # how many checks the last draft failed, to stop when a rewrite does not help
     settled: bool  # no further rewrite: it would not help
+    hard: bool  # a corporate note's grade or opening still fails: try again until HARD_ATTEMPTS
     proof_tries: int
     proof_content: ProofPageContent | None
     proof_problem: str
@@ -732,7 +763,13 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 or (not report.flagged and not _too_hard(report))
             )
         )
-        last = attempt > MAX_REWRITES or settled
+        corporate = seeker_note and track_of(inp.sender) is Track.CORPORATE
+        hard = corporate and (
+            _too_hard(report) or any(i.rule == "weak_opener" for i in report.issues)
+        )
+        if hard and attempt < HARD_ATTEMPTS:
+            settled = False  # a grade or opening that fails is tried again, not given up on
+        last = (attempt >= HARD_ATTEMPTS if hard else attempt > MAX_REWRITES) or settled
         if (
             last
             and inp.kind is WorkspaceKind.JOB_SEEKER
@@ -743,6 +780,16 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             after = checked(candidate, assemble_email(inp, candidate))
             if len(after.issues) < len(report.issues):
                 draft, body, report = candidate, assemble_email(inp, candidate), after
+        if (
+            last
+            and corporate
+            and any(i.rule in ("grounded", "weak_opener") for i in report.issues)
+            and (trimmed := without_company_claims(draft, inp)) is not None
+        ):  # the last try: cut the unsupported "sells" sentence and a weak opening
+            candidate = draft.model_copy(update={"body": trimmed})
+            after = checked(candidate, assemble_email(inp, candidate))
+            if len(after.issues) <= len(report.issues):
+                draft, body, report = candidate, assemble_email(inp, candidate), after
         if last and any(i.rule == "employer_named" for i in report.issues):
             # the last try: cut the sentences that name an employer; a note that still names one
             # stays flagged and is never ready
@@ -752,6 +799,23 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 after = checked(candidate, assemble_email(inp, candidate))
                 if len(after.issues) <= len(report.issues):
                     draft, body, report = candidate, assemble_email(inp, candidate), after
+        if last and corporate:
+            # A grade or opening that still fails after every try is never shown as ready.
+            unmet = [i for i in report.issues if i.rule in ("reading_level", "weak_opener")]
+            if unmet:
+                report = LintReport(
+                    (
+                        *report.issues,
+                        LintIssue(
+                            "check_unmet",
+                            "This note still fails a check ("
+                            + unmet[0].message.split(".")[0]
+                            + "). Rewrite it, or edit it, before approving.",
+                        ),
+                    ),
+                    report.word_count,
+                    report.reading_grade,
+                )
         if report.issues:  # style issues steer the rewrite too, though they never block approval
             # The last attempt is judged by the model too, so a draft is never saved unchecked.
             if last:
@@ -770,6 +834,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 "problem_rule": "",
                 "failing": failing,
                 "settled": settled,
+                "hard": bool(hard and not last),
             }
         verdict = _verdict(llm, draft, inp)
         if verdict.grounded and verdict.human:
@@ -822,6 +887,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
     def route(state: CopyState) -> Literal["actor", "proof_write", "__end__"]:
         attempt = state["attempt"]
         done: Literal["proof_write", "__end__"] = "proof_write" if proof_possible else "__end__"
+        if state.get("hard") and not state["passed"] and not state.get("settled"):
+            return "actor"  # attempts are bounded by HARD_ATTEMPTS in the critic
         if state["passed"] or state.get("settled") or attempt > MAX_REWRITES + EXTRA_REWRITES:
             return done
         if attempt > MAX_REWRITES:

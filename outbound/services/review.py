@@ -46,6 +46,7 @@ from outbound.domain.profile_lists import (
     for_prompt,
     terms_of,
     without_sensitive,
+    written_before_profile_changed,
 )
 from outbound.domain.proof_edit import (
     Choice,
@@ -147,6 +148,33 @@ def flag_texts(message: Message) -> list[str]:
     return [str(i.get("message")) for i in issues if i.get("message")] or ["see the flag"]
 
 
+def _stale_checked(message: Message, profile: Mapping[str, Any], seeker: bool) -> Message:
+    """A corporate seeker's note written before the profile (roles, about, voice) changed is
+    flagged, never shown as ready; the person rewrites it. Sellers and engineers: never."""
+    if not seeker or not written_before_profile_changed(
+        profile, message.snippets, message.created_at
+    ):
+        return message
+    report = dict(message.lint_report or {})
+    issues = list(report.get("issues") or [])
+    if any(i.get("rule") == "profile_changed" for i in issues):
+        return message
+    issues.append(
+        {
+            "rule": "profile_changed",
+            "message": "This was written before your profile changed. Rewrite it so it uses"
+            " what your profile says now.",
+        }
+    )
+    return dataclasses.replace(message, lint_report={**report, "flagged": True, "issues": issues})
+
+
+def _checked(message: Message, workspace: Any) -> Message:
+    profile = workspace.sender_profile if workspace else {}
+    seeker = bool(workspace) and workspace.kind is WorkspaceKind.JOB_SEEKER
+    return _stale_checked(_privacy_checked(message, profile), profile, seeker)
+
+
 def _privacy_checked(message: Message, profile: Mapping[str, Any]) -> Message:
     """A draft written before the person's privacy settings changed may still say what they now
     keep private, or name an employer of theirs: it is flagged, never shown as ready. Only a
@@ -205,8 +233,7 @@ class ReviewService:
         with self._uow(self._workspace_id) as uow:
             messages = uow.messages.in_state(MessageState.GENERATED, limit, best_first=best_first)
             workspace = uow.workspace()
-            profile = workspace.sender_profile if workspace else {}
-            messages = [_privacy_checked(m, profile) for m in messages]
+            messages = [_checked(m, workspace) for m in messages]
             companies = uow.companies.get_many({m.company_id for m in messages})
             contacts = uow.contacts.get_many({m.contact_id for m in messages})
             addresses = uow.emails.get_many({m.contact_email_id for m in messages})
@@ -438,6 +465,7 @@ class ReviewService:
                 expected_version=message.row_version,
                 actor=actor,
             )
+            uow.messages.mark_rewrite_asked(message.id)
             uow.events.append(EntityType.MESSAGE, message.id, "rewrite_asked", actor, {})
             updated = uow.companies.transition(
                 company.id,
@@ -676,7 +704,7 @@ class ReviewService:
 
     def _item(self, uow: UnitOfWork, message: Message) -> QueueItem:
         workspace = uow.workspace()
-        message = _privacy_checked(message, workspace.sender_profile if workspace else {})
+        message = _checked(message, workspace)
         company = uow.companies.get(message.company_id)
         contact = uow.contacts.get(message.contact_id)
         address = uow.emails.get(message.contact_email_id)

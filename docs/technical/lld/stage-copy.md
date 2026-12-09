@@ -151,6 +151,8 @@ No events of its own. The run log shows `stage_done` with the reason "written in
 | `tests/db/test_copy_stage.py` | Message saved with its working; country footer filled; a blank sender field fails with the field names; placeholder signature; unsafe address; flagged handover; examples from the same campaign; zero examples; the profile gate; a fresh email after a withdrawal; default footer when the rule is skipped; footers switched off |
 | `tests/domain/test_copy_lint.py` | Every lint rule |
 
+**Draft reuse and flags (2026-12-09).** `stages/copy/stage.py::writer_fingerprint` hashes everything that shapes the note (not the recent closing questions) with `WRITER_FINGERPRINT_VERSION`; a re-run with the same fingerprint and no proof page keeps the draft through `db/repositories/messages.py::Messages.reusable_draft` and `stages/copy/stage.py::_keep`, charging the lead as reached. Bump the version after a prompt change. A corporate seeker's snippets carry `profile_stamp` (`domain/profile_lists.py::profile_stamp`). In `stages/copy/graph.py`, a reading grade or opener that fails every try adds the issue `check_unmet`; employer sentences are cut and a privacy-flagged note is rewritten straight from the copy step. Voice follows the open role's family (`prompts/seeker_corporate.py`). See R-90 to R-92.
+
 ## Known limitations
 
 - Writer and critic use the same model as research (Phase 3b D4).

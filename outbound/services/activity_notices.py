@@ -57,7 +57,7 @@ class ActivityNotifier:
         """Say what a finished run did. A run started by a person always gets a line back, even
         an empty one; the engine's own runs say something only when there is something."""
         leads = RunService(self._uow, workspace_id).leads(run_id)
-        drafts = [lead for lead in leads if any(s.to_status == _DRAFT_STATUS for s in lead.steps)]
+        written = [lead for lead in leads if any(s.to_status == _DRAFT_STATUS for s in lead.steps)]
         held = failed = (
             0  # only leads that now wait on a person; a retry or a screen-out is not news
         )
@@ -66,6 +66,12 @@ class ActivityNotifier:
         # themselves, so the run did not "move them on" and nobody needs to act.
         waiting = sum(1 for lead in leads if _waiting_on_service(lead))
         with self._uow(workspace_id) as uow:
+            # Only notes still waiting for the person: one approved or sent since is not "ready".
+            drafts = [
+                lead
+                for lead in written
+                if str(uow.companies.get(lead.company_id).status) == _DRAFT_STATUS
+            ]
             for lead in leads:
                 if lead.outcome in ("held", "failed") and _needs_a_person(
                     uow, uow.companies.get(lead.company_id)
