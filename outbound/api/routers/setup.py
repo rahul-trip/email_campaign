@@ -48,7 +48,7 @@ def setup(svc: Annotated[Services, Depends(services)]) -> SetupOut:
         if report.next
         else None,
         track=report.track,
-        reopened=svc.setup.reopened(),
+        reopened=report.reopened,
     )
 
 
