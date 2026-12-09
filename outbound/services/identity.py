@@ -242,6 +242,8 @@ class IdentityService:
         self._throttle = throttle or AccountThrottle()
         self._reset_limit = LinkRequestLimit()
         self._sign_in_limit = LinkRequestLimit()
+        # Checking a reset link: a page load or two per token, many more per client.
+        self._reset_check_limit = LinkRequestLimit(per_address=20, per_client=60)
         self._staff_reset_limit = LinkRequestLimit()  # per address only: staff are signed in
         self.activity = ActivityRecorder(identity)
 
@@ -665,6 +667,20 @@ class IdentityService:
                 data={"hash": hash_value(found.email)},
             )  # fmt: skip
             directory.commit()
+
+    def reset_link_usable(self, token: str, *, client: str | None = None) -> bool:
+        """Whether a reset link could still be used, without using it. The answer is a bare
+        yes or no for whoever holds the token: it names no account, and a made-up token costs the
+        same single lookup as a real one. Over the limit it refuses (429), never says "no"."""
+        if not self._reset_check_limit.allow(hash_token(token)[:16], client):
+            log.warning("reset_check_limited", client_ip=client)
+            raise IdentityError(429, "too_many_attempts", "Too many tries. Wait a minute.")
+        with self._identity() as ids:
+            try:
+                found = self._usable(ids, token, AuthTokenPurpose.RESET)
+            except IdentityError:
+                return False
+            return ids.users.by_email(found.email) is not None
 
     def reset(self, token: str, new: str) -> SignedIn:
         with self._identity() as ids:
@@ -1366,11 +1382,15 @@ class IdentityService:
 
     # ------------------------------------------------------------------ notifications
 
-    def notifications(self, current: CurrentUser) -> tuple[list[Notification], int]:
+    def notifications(
+        self, current: CurrentUser, workspace_id: str | None = None
+    ) -> tuple[list[Notification], int]:
+        """A person's notices and the unread count, both from one source. With a workspace, only
+        that workspace's notices (and the person's own, which name none) count."""
         with self._identity() as ids:
             return (
-                ids.notifications.for_user(current.user.id),
-                ids.notifications.unread_count(current.user.id),
+                ids.notifications.for_user(current.user.id, workspace_id=workspace_id),
+                ids.notifications.unread_count(current.user.id, workspace_id=workspace_id),
             )
 
     def mark_notifications_read(self, current: CurrentUser, notification_id: str | None) -> None:

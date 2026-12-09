@@ -50,6 +50,10 @@ class Permission(StrEnum):
 
 P = Permission
 
+# Do not contact: adding an address or a domain only ever stops mail, so a member may
+# (SUPPRESSIONS_WRITE, in WORK). Erasing a person deletes data and is an admin's (PRIVACY_FORGET).
+# The web app says so on the page; tests/api/test_wave3_checks.py pins both halves.
+
 READ: frozenset[Permission] = frozenset(
     {P.LEADS_READ, P.RUNS_READ, P.REVIEW_READ, P.REPORTS_READ, P.SETTINGS_READ, P.TEAM_READ}
 )

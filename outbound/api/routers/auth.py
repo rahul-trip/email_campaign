@@ -22,6 +22,7 @@ from outbound.api.schemas import (
     MyWorkspace,
     RemovalConfirmIn,
     RemovalIn,
+    ResetCheckOut,
     ResetIn,
     SignInLinkIn,
     SignInLinkUseIn,
@@ -143,6 +144,17 @@ def use_sign_in_link(body: SignInLinkUseIn, request: Request, response: Response
     except IdentityError as error:
         raise _refuse(error) from None
     return _signed_in(request, response, ids, signed)
+
+
+@router.get("/password/reset/{token}", response_model=ResetCheckOut)
+def reset_check(token: str, request: Request, ids: Ids) -> ResetCheckOut:
+    """Public. Whether a reset link can still be used, without using it up, so the page can show
+    a dead link before a person types a password. The answer is only ``valid`` true or false and
+    names no account. Rate-limited per token and per client."""
+    try:
+        return ResetCheckOut(valid=ids.reset_link_usable(token, client=_client(request)))
+    except IdentityError as error:
+        raise _refuse(error) from None
 
 
 @router.post("/password/reset", response_model=Me)

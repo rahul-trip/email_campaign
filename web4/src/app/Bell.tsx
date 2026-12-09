@@ -48,8 +48,13 @@ export function Bell({ open, onOpen }: MenuProps) {
   const close = useCallback(() => onOpen(false), [onOpen]);
   useDismiss(root, open, close);
   const notices = useQuery({
-    queryKey: ["notifications"],
-    queryFn: () => ok(client.GET("/api/me/notifications")),
+    queryKey: ["notifications", workspace?.id ?? null],
+    queryFn: () =>
+      ok(
+        client.GET("/api/me/notifications", {
+          params: { query: { workspace_id: workspace?.id ?? null } },
+        }),
+      ),
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });

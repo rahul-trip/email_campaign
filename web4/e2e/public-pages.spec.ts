@@ -47,14 +47,16 @@ test("a reset link sets a new password once, signs in, and then cannot be used a
   expect((await login(fresh)).ok()).toBe(true);
   expect((await login(PASSWORD)).ok()).toBe(false);
 
-  // A second use of the same link is refused, and says so.
+  // A second use of the same link: the page checks it on load and shows the dead-link card at once,
+  // with no form to fill in first.
   await page.context().clearCookies();
   await page.goto(path);
-  await page.getByLabel("New password", { exact: true }).fill(`${fresh}-again`);
-  await page.getByLabel("New password again", { exact: true }).fill(`${fresh}-again`);
-  await save.click();
-  await expect(page.getByText("This link cannot be used")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This link cannot be used" })).toBeVisible();
+  await expect(page.getByLabel("New password", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Email me a new reset link" })).toBeVisible();
   expect((await login(fresh)).ok()).toBe(true);
+  await page.goto("/reset-password?token=made-up-token-not-real");
+  await expect(page.getByRole("link", { name: "Email me a new reset link" })).toBeVisible();
 });
 
 test("a reset link with no code asks for a new one and sends nothing", { tag: ["@public"] }, async ({ page }) => {

@@ -96,8 +96,10 @@ def request_to_join(body: JoinIn, user: User, ids: Ids) -> MyJoinRequestOut:
 
 
 @router.get("/notifications", response_model=NotificationsOut)
-def notifications(user: User, ids: Ids) -> NotificationsOut:
-    items, unread = ids.notifications(user)
+def notifications(user: User, ids: Ids, workspace_id: str | None = None) -> NotificationsOut:
+    """The person's notices. With ``workspace_id``, only that workspace's (it only ever filters
+    their own notices), and ``unread`` counts the same set."""
+    items, unread = ids.notifications(user, workspace_id)
     return NotificationsOut(
         items=[
             NotificationOut(

@@ -10,7 +10,7 @@ import { readAttribution } from "../../app/attribution";
 import { forgetLinkTarget, linkTarget } from "../../app/signInLink";
 import { DICTIONARY } from "../../mode/dictionary";
 import { go, homeFor, inWorkspace, rememberWorkspace, useMe, type Me } from "../../app/session";
-import { Button } from "../../ui/core";
+import { Button, buttonClass } from "../../ui/core";
 import { Field } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
 import { FrameLoading, PasswordField, PublicFrame, QuietLink, passwordMeetsRule, TextInput, isDeadLink, problemMessage } from "./shared";
@@ -67,8 +67,29 @@ export function ResetPassword({ token }: { token: string }) {
     onSuccess: (me) => go(landing(me)),
     onError: (error) => (isDeadLink(error) ? undefined : passwordRef.current?.focus()),
   });
+  // Ask first whether the link still works, so a dead one never shows the form. If that check
+  // itself fails (offline, or asked too often) the form shows as before and the save still says.
+  const check = useQuery({
+    queryKey: ["reset-link", token],
+    queryFn: () => ok(client.GET("/api/auth/password/reset/{token}", { params: { path: { token } } })),
+    enabled: Boolean(token),
+    retry: false,
+    staleTime: Infinity,
+  });
   const mismatch = again !== "" && again !== password;
   const dead = reset.isError && isDeadLink(reset.error);
+  if (token && check.isPending) return <FrameLoading title="Checking your reset link" />;
+  if (token && check.data?.valid === false)
+    return (
+      <PublicFrame title="This link cannot be used">
+        <Notice tone="error" title="This reset link has run out">
+          Reset links work once and expire after 30 minutes. This one was used or has run out. Your password has not changed.
+        </Notice>
+        <a href="/forgot-password" className={buttonClass("primary", "md", "w-full text-center")}>
+          Email me a new reset link
+        </a>
+      </PublicFrame>
+    );
   if (!token)
     return (
       <PublicFrame title="This link is incomplete">

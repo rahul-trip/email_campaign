@@ -301,7 +301,7 @@ function DataRequests() {
           </form>
         </>
       ) : (
-        <p className="text-body text-muted">{viewing ? "Read-only access: nobody can be erased from here." : "Only workspace admins erase people. Ask one of them."}</p>
+        <p className="text-body text-muted">{viewing ? "Read-only access: nobody can be erased from here." : "Members can add to Do not contact; only workspace admins erase people. Ask one of them."}</p>
       )}
       {result && (
         <Notice tone={result.drafts_left.length ? "warn" : "good"} title={result.found ? "Done" : "That address was not in the system, but it is now on Do not contact"} className="mt-4">

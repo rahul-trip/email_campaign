@@ -44,9 +44,15 @@ export function NeedsYouPage() {
   const [resumeId, setResumeId] = useState<string | null | undefined>(undefined);
   const [narrow, setNarrow] = useState<Narrow>(OPEN);
 
+  // Held and failed are read apart, so each tab's number is that list's real total (cards show up to 200).
   const decision = useQuery({
-    queryKey: ["companies", "needs", "decision"],
-    queryFn: () => ok(client.GET("/api/companies", { params: { query: { bucket: "decision", include: "summary", sort: "fit", limit: 200 } } })),
+    queryKey: ["companies", "needs", "decision", "held"],
+    queryFn: () => ok(client.GET("/api/companies", { params: { query: { bucket: "decision", status: "held", include: "summary", sort: "fit", limit: 200 } } })),
+    refetchInterval: 15_000,
+  });
+  const failures = useQuery({
+    queryKey: ["companies", "needs", "decision", "failed"],
+    queryFn: () => ok(client.GET("/api/companies", { params: { query: { bucket: "decision", status: "failed", include: "summary", sort: "fit", limit: 200 } } })),
     refetchInterval: 15_000,
   });
   // An address being checked waits for the engine, not a person, so it is not in that bucket.
@@ -62,11 +68,10 @@ export function NeedsYouPage() {
   });
   const waiting = useQuery({ queryKey: ["waiting"], queryFn: () => ok(client.GET("/api/targets/waiting")) });
   const usage = useQuery({ queryKey: ["usage"], queryFn: () => ok(client.GET("/api/usage")) });
-  const reads = [decision, checking, parked, waiting];
+  const reads = [decision, failures, checking, parked, waiting];
 
-  const items = decision.data?.items ?? [];
-  const allHeld = [...items.filter((c) => c.status === "held"), ...(checking.data?.items ?? [])];
-  const allFailed = items.filter((c) => c.status === "failed");
+  const allHeld = [...(decision.data?.items ?? []), ...(checking.data?.items ?? [])];
+  const allFailed = failures.data?.items ?? [];
   const allCredits = parked.data?.items ?? [];
   // The tab counts stay whole; the search, filters and sort narrow and order the cards shown.
   const held = apply(allHeld, narrow);
@@ -74,7 +79,7 @@ export function NeedsYouPage() {
   const credits = apply(allCredits, narrow);
   const sites = waiting.data ?? [];
   const addedWaiting = usage.data?.waiting_rows ?? 0;
-  const counts: Record<Tab, number> = { held: allHeld.length, failed: allFailed.length, credits: allCredits.length + addedWaiting, website: sites.length };
+  const counts: Record<Tab, number> = { held: (decision.data?.total ?? 0) + (checking.data?.total ?? 0), failed: failures.data?.total ?? 0, credits: (parked.data?.total ?? 0) + addedWaiting, website: sites.length };
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
   const loading = reads.some((q) => q.isPending);
   const failedRead = reads.some((q) => q.isError);
@@ -197,7 +202,7 @@ export function NeedsYouPage() {
                 onChange={setNarrow}
                 rows={tab === "held" ? allHeld : tab === "failed" ? allFailed : allCredits}
                 shown={(tab === "held" ? held : tab === "failed" ? failed : credits).length}
-                total={(tab === "held" ? allHeld : tab === "failed" ? allFailed : allCredits).length}
+                total={counts[tab]}
               />
             )}
             {bulk && (
@@ -207,9 +212,9 @@ export function NeedsYouPage() {
                 </Button>
               </div>
             )}
-            {(decision.data?.total ?? 0) > items.length && (tab === "held" || tab === "failed") && (
+            {(tab === "held" || tab === "failed") && counts[tab] > (tab === "held" ? allHeld : allFailed).length && (
               <p className="mb-3 text-small text-muted">
-                Showing {items.length} of {decision.data?.total}. Counts here are for those shown.
+                Showing {(tab === "held" ? allHeld : allFailed).length} of {counts[tab]}.
               </p>
             )}
             {tab === "failed" && !readOnly && byStep.length > 1 && (

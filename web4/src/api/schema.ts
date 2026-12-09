@@ -1393,6 +1393,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/password/reset/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reset Check
+         * @description Public. Whether a reset link can still be used, without using it up, so the page can show
+         *     a dead link before a person types a password. The answer is only ``valid`` true or false and
+         *     names no account. Rate-limited per token and per client.
+         */
+        get: operations["reset_check_api_auth_password_reset__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/remove-my-data": {
         parameters: {
             query?: never;
@@ -3013,7 +3035,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Notifications */
+        /**
+         * Notifications
+         * @description The person's notices. With ``workspace_id``, only that workspace's (it only ever filters
+         *     their own notices), and ``unread`` counts the same set.
+         */
         get: operations["notifications_api_me_notifications_get"];
         put?: never;
         post?: never;
@@ -4351,7 +4377,8 @@ export interface paths {
          * @description Every hot lead, best fit first, with one next action (approve the email, fix a flagged
          *     one, send the LinkedIn message, add a person, retry, wait, skip by the person's plan, done),
          *     why, who to contact, what is ready, and the page where the action is done; and how many
-         *     have each action. The same rows the chat tool ``outbound_triage_hot_leads`` gives.
+         *     have each action. ``with_domain`` adds each company's website. The same rows the chat tool
+         *     ``outbound_triage_hot_leads`` gives.
          */
         get: operations["hot_leads_api_triage_hot_leads_get"];
         put?: never;
@@ -8042,6 +8069,11 @@ export interface components {
              */
             note?: string;
         };
+        /** ResetCheckOut */
+        ResetCheckOut: {
+            /** Valid */
+            valid: boolean;
+        };
         /** ResetIn */
         ResetIn: {
             /** Password */
@@ -8842,6 +8874,8 @@ export interface components {
             contact?: string | null;
             /** Do It At */
             do_it_at?: string | null;
+            /** Domain */
+            domain?: string | null;
             /** Email */
             email?: string | null;
             /** Email Waiting */
@@ -11996,6 +12030,37 @@ export interface operations {
             };
         };
     };
+    reset_check_api_auth_password_reset__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     request_removal_api_auth_remove_my_data_post: {
         parameters: {
             query?: never;
@@ -14881,7 +14946,9 @@ export interface operations {
     };
     notifications_api_me_notifications_get: {
         parameters: {
-            query?: never;
+            query?: {
+                workspace_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -14895,6 +14962,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -17168,7 +17244,9 @@ export interface operations {
     };
     hot_leads_api_triage_hot_leads_get: {
         parameters: {
-            query?: never;
+            query?: {
+                with_domain?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17182,6 +17260,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TriageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
