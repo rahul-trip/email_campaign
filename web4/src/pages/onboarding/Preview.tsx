@@ -257,6 +257,8 @@ function FoundSoFar({ live }: { live: boolean }) {
 
 type Run = components["schemas"]["RunOut"];
 type PhaseState = "done" | "active" | "waiting";
+/** How long a search runs before the page points at Skip. */
+const SLOW_MS = 12_000;
 const PHASES = ["looking", "screening", "researching"] as const;
 
 /** What the small search is doing now, phase by phase, from the run's own phase and counts (Today's Live pipeline tiles). */
@@ -272,6 +274,12 @@ function SearchPhases({ run }: { run: Run }) {
     return `Writing a sample ${words.message.toLowerCase()} for each`;
   };
   const [info, setInfo] = useState<number | null>(null);
+  // After a while a person may wonder if anything is happening: say that skipping leaves the search running.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(t);
+  }, []);
   const about = (i: number): { title: string; body: string[] } => {
     const who = mode === "job" ? "companies that could hire you" : "companies that could become your customers";
     const note = words.message.toLowerCase();
@@ -315,6 +323,11 @@ function SearchPhases({ run }: { run: Run }) {
     <InfoDialog open={info !== null} title={info === null ? "" : about(info).title} onClose={() => setInfo(null)}>
       {info !== null && about(info).body.map((t) => <p key={t}>{t}</p>)}
     </InfoDialog>
+    <p data-testid="live-run-note" className="mb-2 text-small text-ink-2">
+      {mode === "job"
+        ? "This is a real search running now. We are looking at real job openings and checking each company against what you told us. Nothing here is a made-up example. It can take a few minutes, so it is fine to wait or come back later."
+        : `This is a real search running now. We are looking for real ${words.records.toLowerCase()} and checking each one against what you told us. Nothing here is a made-up example. It can take a few minutes, so it is fine to wait or come back later.`}
+    </p>
     <Thinking steps={PHASES.map((p) => phaseLabel(p, kind) ?? p)} at={at < 0 ? undefined : at} delayMs={0} className="mb-2" />
     <ol aria-label="Search progress" aria-live="polite" className="grid gap-2 sm:grid-cols-3">
       {PHASES.map((p, i) => {
@@ -322,7 +335,7 @@ function SearchPhases({ run }: { run: Run }) {
         const Icon: LucideIcon = state === "done" ? Check : state === "active" ? Loader2 : CircleDashed;
         return (
           <li key={p} aria-current={state === "active" ? "step" : undefined} className="contents">
-          <button type="button" onClick={() => setInfo(i)} aria-haspopup="dialog" className={cx("flex min-h-11 min-w-0 animate-rise cursor-pointer flex-col gap-1 rounded-xl border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", state === "active" ? "border-primary-line bg-surface" : "border-line bg-surface-2", state === "waiting" && "text-muted")}>
+          <button type="button" onClick={() => setInfo(i)} aria-haspopup="dialog" className={cx("flex min-h-14 min-w-0 animate-rise cursor-pointer flex-col gap-1 rounded-xl border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", state === "active" ? "border-primary-line bg-surface" : "border-line bg-surface-2", state === "waiting" && "text-muted")}>
             <div className="flex items-center justify-between gap-2">
               <Icon className={cx("size-4", state === "done" ? "text-good" : state === "active" ? "animate-spin text-working" : "text-muted")} aria-hidden />
               <span className="tnum text-label text-muted">{i + 1}/{PHASES.length}</span>
@@ -334,6 +347,11 @@ function SearchPhases({ run }: { run: Run }) {
         );
       })}
     </ol>
+    {slow && (
+      <p data-testid="skip-hint" className="mt-2 text-small font-semibold text-primary-on-soft">
+        Taking long? You can skip. We will keep searching and tell you when it is done.
+      </p>
+    )}
     </>
   );
 }
