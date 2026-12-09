@@ -4,6 +4,7 @@
  * rule-out) and a Too broad / Spot on / Too narrow control that proposes a change the person confirms.
  * Nothing is sent: drafts wait for a person, and the mailbox is asked for only when one is approved.
  */
+import { Thinking } from "../../ui/Thinking";
 import { a } from "../../mode/dictionary";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -239,6 +240,8 @@ function SearchPhases({ run }: { run: Run }) {
     return `Writing a sample ${words.message.toLowerCase()} for each`;
   };
   return (
+    <>
+    <Thinking steps={PHASES.map((p) => phaseLabel(p, kind) ?? p)} at={at < 0 ? undefined : at} delayMs={0} className="mb-2" />
     <ol aria-label="Search progress" aria-live="polite" className="grid gap-2 sm:grid-cols-3">
       {PHASES.map((p, i) => {
         const state: PhaseState = i < at ? "done" : i === at ? "active" : "waiting";
@@ -255,6 +258,7 @@ function SearchPhases({ run }: { run: Run }) {
         );
       })}
     </ol>
+    </>
   );
 }
 

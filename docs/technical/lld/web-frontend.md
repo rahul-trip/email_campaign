@@ -224,7 +224,6 @@ grep -n "\"scripts\"" -A6 package.json
 npm run typecheck && npx playwright test --list
 ```
 
-## Pasted lists and chat-assistant answers
+## Waiting on a model (`web4/src/ui/Thinking.tsx`)
 
-- `web4/src/lib/lists.ts` is the one splitter for pasted lists (comma, semicolon, line, bullets, numbering; commas inside brackets stay; case-insensitive de-duplication; `max`/`maxLen` limits with a plain note). `ui/form.tsx::useListDraft` wires it into `ChipEditor` and `onboarding/Parts.tsx` (`MustHaves`, `RowList`): paste splits, typing adds one item on Enter or blur.
-- `settings/profile/lenient.ts` is a tolerant reader (no `eval`) for a chat answer; `changes.ts::readAnswer` maps it onto the profile with per-key errors and ignored keys, and `promptFor` asks for a JSON object with only the changed keys. Unit tests: `npm run test:unit` (node's own runner on `src/lib/lists.test.ts` and `changes.test.ts`).
+`Thinking` shows pulsing dots and a short status line (`steps`, rotating, or `at` for a real phase) with `role="status"`; it appears only after `delayMs` (400 by default), keeps its height, and shows still dots and no ellipsis under `prefers-reduced-motion`. `showElapsed` adds seconds. `Button ai` swaps the spinner for the dots on AI waits only. Used in: the setup résumé draft (`onboarding/job/Resume.tsx`), the preview search phases (`onboarding/Preview.tsx::SearchPhases`), and the `ai` buttons for brief draft (`pages/Brief.tsx`) and revise / Write it again (`pages/review/Panel.tsx`). Test: `web4/e2e/thinking.spec.ts`.

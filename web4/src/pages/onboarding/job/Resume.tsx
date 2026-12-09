@@ -4,6 +4,7 @@
  * reading could not find is an amber "Needs check" row with the box to fix it.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Thinking } from "../../../ui/Thinking";
 import { ArrowRight, Check, FileText, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiProblem, asUpload, client, multipart, ok, type Schemas } from "../../../api/client";
@@ -220,7 +221,7 @@ export function Resume({ go, seeker, set }: { go: (n: number) => void; seeker: S
         {!ready ? (
           <Notice title="Nothing read yet">{sources.isPending ? "Looking at your sources…" : "Add your résumé on the left and what we find appears here."}</Notice>
         ) : draft.isPending ? (
-          <div className="space-y-3" aria-busy="true" role="status"><p className="text-small text-muted">Reading your sources. This takes up to a minute.</p><Block className="h-10" /><Block className="h-10" /><Block className="h-28" /></div>
+          <div className="space-y-3" aria-busy="true" role="status"><p className="text-small text-muted">Reading your sources. This takes up to a few minutes.</p><Thinking steps={["Reading your résumé","Checking facts against it","Drafting your profile"]} every={20000} delayMs={0} showElapsed /><Block className="h-10" /><Block className="h-10" /><Block className="h-28" /></div>
         ) : (
           <div className="space-y-5">
             {draft.error && <Notice tone="warn" title={draft.error instanceof DraftFailed ? draft.error.title : "We could not read your sources"}>{msg(draft.error)}</Notice>}
