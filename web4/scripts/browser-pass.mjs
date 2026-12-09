@@ -50,7 +50,7 @@ async function check(page, url, name, shot = `${OUT}/${name}.png`) {
   };
   const onRes = (r) => r.status() >= 400 && r.url().includes("/api/") && !/auth\/me|sign-in-link\/use/.test(r.url()) && errs.push(`${r.status()} ${r.request().method()} ${r.url().replace(/^https?:\/\/[^/]+/, "")}`);
   page.on("pageerror", onErr); page.on("console", onCon); page.on("response", onRes);
-  await page.goto(B + url); await page.waitForLoadState("networkidle").catch(() => {}); await page.waitForTimeout(STATES ? 500 : 2200);
+  await page.goto(B + url); await page.waitForLoadState("networkidle").catch(() => {}); if (STATES) await page.locator("main, h1").first().waitFor({ timeout: 3000 }).catch(() => {}); else await page.waitForTimeout(2200);
   const m = await page.evaluate(() => {
     const over = document.documentElement.scrollWidth - innerWidth;
     const small = [...document.querySelectorAll("body *")].filter((e) => e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12 && e.offsetParent).length;
@@ -103,7 +103,9 @@ const MATRIX = [
   { flow: "F3-records", route: "/leads/$lead", scenarios: ["cs"], accounts: ["viewer"], deep: "lead" },
   ...[1, 2, 3, 4, 5].map((n) => ({ flow: "F4-setup", route: `/onboarding?step=${n}`, scenarios: ["cs", "js", "empty", "jsempty"], accounts: WHO })),
   ...["/workspaces", "/workspaces/new", "/workspaces/join"].map((route) => ({ flow: "F4-setup", route, scenarios: [null], accounts: ["operator", "member"] })),
-  ...SETTINGS.map((route) => ({ flow: "F5-settings", route, scenarios: ["cs", "js"], accounts: WHO })),
+  ...SETTINGS.map((route) => ({ flow: "F5-settings", route, scenarios: ["cs", "js", "held"], accounts: WHO })),
+  ...SETTINGS.map((route) => ({ flow: "F5-settings", route, scenarios: ["held", "js"], accounts: ["member"] })),
+  ...["/", "/review", "/leads"].map((route) => ({ flow: "F5-settings", route, scenarios: ["held", "js"], accounts: ["member"] })),
   ...SETTINGS.map((route) => ({ flow: "F5-settings", route, scenarios: ["cs"], accounts: ["member", "viewer"] })),
   ...["/compliance", "/compliance?view=policies"].map((route) => ({ flow: "F5-settings", route, scenarios: ["cs", "held", "js"], accounts: ROLES })),
 ];
@@ -192,7 +194,7 @@ if (STATES) {
   for (const FLOW of ["F0-shell", "F1-daily", "F2-find", "F3-records", "F4-setup", "F5-settings"]) {
   for (const scheme of SCHEMES) for (const width of WIDTHS) for (const account of ROLES) {
     const jobs = MATRIX.filter((m) => m.flow === FLOW && m.accounts.includes(account) && (!SCEN || m.scenarios.some((x) => x && SCEN.includes(SC[x])))); if (!jobs.length) continue;
-    const { ctx, page } = await session(scheme, width, account);
+    let { ctx, page } = await session(scheme, width, account);
     if (account === "operator") OPIDS = await wsIds(page);
     const ids = OPIDS; // the viewer (staff) belongs to none: it opens the operator's workspaces read-only
     for (const m of jobs) for (const sc of m.scenarios) {
@@ -204,7 +206,14 @@ if (STATES) {
         if (slug === "cs-running" && ["/", "/runs"].includes(route)) await page.request.post(B + "/api/runs", { data: { mode: "manual" }, headers: { "X-Requested-With": "outbound", "X-Workspace-Id": ids[slug] } }).catch(() => {});
         const url = slug ? `/w/${slug}${route}` : route;
         const label = `${slug ?? "account"}__${nm}`;
-        if (!(await check(page, url, `${m.flow}/${label}-${account}-${scheme}-${width}`, shotPath(m.flow, label, account, scheme, width)))) continue;
+        let shot;
+        try { shot = await check(page, url, `${m.flow}/${label}-${account}-${scheme}-${width}`, shotPath(m.flow, label, account, scheme, width)); }
+        catch (e) { // one page failing must not end the pass: note it, and open a fresh browser context if this one was closed
+          report.interactions.push({ name: `${m.flow} ${url} ${account} ${scheme} ${width}`, ok: false, note: String(e).slice(0, 160) });
+          if (page.isClosed()) { try { await ctx.close(); } catch {} ({ ctx, page } = await session(scheme, width, account)); }
+          continue;
+        }
+        if (!shot) continue;
         const last = report.pages.at(-1); last.flow = m.flow; last.account = account; last.scheme = scheme; last.width = width; last.slug = slug;
         if (width === 390 && last.ratio !== null) report.ratios.push({ page: `${m.flow} ${route}`, scenario: slug ?? "-", account, scheme, ratio: last.ratio });
       }
@@ -218,9 +227,15 @@ if (STATES) {
   // Signed-out pages (F6) and the admin console (F7).
   for (const scheme of SCHEMES) for (const width of WIDTHS) {
     const ctx = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, colorScheme: scheme }); const page = await ctx.newPage();
-    for (const p of PUBLIC.filter((x) => !["/workspaces", "/workspaces/new", "/workspaces/join", "/admin"].includes(x)).concat(["/", "/sign-in?next=%2Fw%2Fdefault%2F", "/no-such-page"])) {
+    for (const p of PUBLIC.filter((x) => !["/workspaces", "/workspaces/new", "/workspaces/join", "/admin"].includes(x)).concat(["/", "/sign-in?next=%2Fw%2Fdefault%2F", "/no-such-page", "/remove-my-data", "/reset-password?token=bad", "/connect?client_id=demo-app&redirect_uri=https%3A%2F%2Fexample.com%2Fcb&response_type=code&state=x&code_challenge=abc&code_challenge_method=S256"])) {
       const label = slugify(p); if (!(await check(page, p, `F6-public/${label}-signedout-${scheme}-${width}`, shotPath("F6-public", label, "signedout", scheme, width)))) continue;
       Object.assign(report.pages.at(-1), { flow: "F6-public", account: "signedout", scheme, width });
+    }
+    { // the dead email-link page: press its button and shoot the error that follows
+      const f = shotPath("F6-public", "sign-in-link_token_bad-pressed", "signedout", scheme, width);
+      if (!existsSync(f)) { try { await page.goto(B + "/sign-in-link?token=bad"); const btn = page.getByRole("button", { name: /sign me in|continue|sign in/i }).first();
+        await Promise.all([page.waitForResponse((r) => r.url().includes("sign-in-link/use"), { timeout: 5000 }).catch(() => {}), btn.click({ timeout: 4000 })]); await page.locator("[role=alert], main").first().waitFor({ timeout: 3000 }).catch(() => {});
+        await page.screenshot({ path: f, fullPage: width > 700 }); } catch (e) { report.interactions.push({ name: `dead-link pressed ${scheme} ${width}`, ok: false, note: String(e).slice(0, 140) }); } }
     }
     await ctx.close();
     const s = await session(scheme, width, "viewer");

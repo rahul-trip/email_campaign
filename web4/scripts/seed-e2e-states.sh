@@ -118,6 +118,17 @@ if "alex-job-search" in [w["slug"] for w in op.me["workspaces"]] and not op.call
 for name in ("Alex Job Search", "cs-noresults", "cs-stopped", "cs-held", "cs-running", "cs-many"):
     try: urllib.request.urlopen(urllib.request.Request(API + "/e2e/mailbox?name=" + name.replace(" ", "%20"), method="POST", data=b""))
     except urllib.error.HTTPError as e: print("mailbox", name, e.code)
+# member@e2e.example also joins cs-held and alex-job-search (an existing account accepts the invitation signed in)
+mem = None
+for slug in ("cs-held", "alex-job-search"):
+    wid = [w["id"] for w in op.me["workspaces"] if w["slug"] == slug]
+    if not wid: continue
+    r = op.call("POST", "/api/team/invitations", {"email": "member@e2e.example", "role": "member"}, wid[0])
+    if r.get("_status"): print("member invite", slug, r["_status"], r["_body"][:60]); continue
+    mail = json.loads(urllib.request.urlopen(API + "/e2e/outbox").read())
+    tok = [re.search(r"/invite/([\w-]+)", m["text"]).group(1) for m in mail if m["to"] == "member@e2e.example"][-1]
+    mem = mem or S("member@e2e.example")
+    print("member accept", slug, mem.call("POST", f"/api/auth/invitations/{tok}/accept", {"name": "Mia", "password": PW, "accept_terms": True}).get("_status", "ok"))
 # member@e2e.example joins the default workspace
 default = [w["id"] for w in op.me["workspaces"] if w["slug"] == "default"][0]
 inv = op.call("POST", "/api/team/invitations", {"email": "member@e2e.example", "role": "member"}, default)
