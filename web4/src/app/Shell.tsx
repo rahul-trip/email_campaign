@@ -14,7 +14,7 @@ import { Bell } from "./Bell";
 import { CampaignGate } from "./gate/CampaignGate";
 import { useGate } from "./gate/useGate";
 import { initials, ModeTag, type MenuName } from "./menus";
-import { badgeText, here, useNav, type NavItem } from "./nav";
+import { badgeText, here, useNav, type NavItem, type PhoneShort } from "./nav";
 import { MOD, Palette, Shortcuts, typing } from "./Palette";
 import { isViewing, useCurrent } from "./session";
 import { useSetup } from "../lib/setup";
@@ -276,7 +276,7 @@ function Frame({ children }: { children: ReactNode }) {
  * On a phone the menu is a bar at the bottom: the four places people use every day, and More for the
  * rest. The badge counts are the same as the side menu's.
  */
-function TabBar({ items, pathname, base }: { items: NavItem[]; pathname: string; base: string }) {
+function TabBar({ items, pathname, base }: { items: (NavItem & PhoneShort)[]; pathname: string; base: string }) {
   const main = items.slice(0, 4);
   const more = items.slice(4);
   const inMore = more.some((i) => here(pathname, base, i.to));
@@ -302,7 +302,8 @@ function TabBar({ items, pathname, base }: { items: NavItem[]; pathname: string;
                 </span>
               ) : null}
             </span>
-            {item.label}
+            {item.short ? <span aria-hidden>{item.short}</span> : item.label}
+            {item.short && <span className="sr-only">{item.label}</span>}
           </Link>
         );
       })}

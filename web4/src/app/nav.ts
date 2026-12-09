@@ -9,6 +9,9 @@ import { useMode } from "../mode/ModeContext";
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; badge?: number; /** What the badge counts, said after the number to a screen reader ("12 LinkedIn messages waiting"). */ waiting?: string; tone?: "plain" | "attention"; /** Its `data-tour` name (src/tour/steps.ts). */ tour?: string };
 
+/** A shorter name for the phone bar only (the full name stays its accessible name). */
+export type PhoneShort = { short?: string };
+
 /** "99+" past ninety-nine, so the badge never grows. */
 export const badgeText = (n: number) => (n > 99 ? "99+" : String(n));
 
@@ -51,7 +54,7 @@ function useNewCompanies(onPage: boolean): number {
 }
 
 /** The menu's places, in the workspace's words. Everything else is reached from inside them. */
-export function useNav(): NavItem[] {
+export function useNav(): (NavItem & PhoneShort)[] {
   const { words, mode } = useMode();
   const { review, needsYou } = useCounts();
   const onPage = useRouterState({ select: (s) => /\/leads(\/|$)/.test(s.location.pathname.replace(/^\/w\/[^/]+/, "")) && !/\/leads\/[^/]+/.test(s.location.pathname.replace(/^\/w\/[^/]+/, "")) });
@@ -62,10 +65,10 @@ export function useNav(): NavItem[] {
     refetchInterval: 20_000,
     refetchIntervalInBackground: false,
   });
-  const items: NavItem[] = [
+  const items: (NavItem & PhoneShort)[] = [
     { to: "/", label: words.home, icon: CalendarDays, tour: "nav-today" },
     { to: "/review", label: words.toApprove, icon: CircleCheckBig, badge: review, waiting: "waiting for approval", tone: "plain", tour: "nav-review" },
-    { to: "/linkedin", label: words.linkedin, icon: MessageSquare, badge: linkedin.data ?? 0, waiting: mode === "job" ? "LinkedIn notes waiting" : "LinkedIn messages waiting", tone: "plain" },
+    { to: "/linkedin", label: words.linkedin, short: mode === "job" ? "Network" : undefined, icon: MessageSquare, badge: linkedin.data ?? 0, waiting: mode === "job" ? "LinkedIn notes waiting" : "LinkedIn messages waiting", tone: "plain" },
     { to: "/attention", label: words.needsYou, icon: TriangleAlert, badge: needsYou, waiting: "need you", tone: "attention", tour: "nav-attention" },
     { to: "/leads", label: words.leads, icon: Building2, badge: fresh, waiting: "new since you last looked", tour: "nav-leads" },
     { to: "/runs", label: words.searches, icon: Search, tour: "nav-runs" },
