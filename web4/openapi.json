@@ -1131,6 +1131,11 @@
       "BestRoleOut": {
         "description": "The open role that best matches the person, for the line above a note.",
         "properties": {
+          "listed_on": {
+            "default": "",
+            "title": "Listed On",
+            "type": "string"
+          },
           "place": {
             "title": "Place",
             "type": "string"
@@ -7990,6 +7995,11 @@
           },
           "domain": {
             "title": "Domain",
+            "type": "string"
+          },
+          "listed_on": {
+            "default": "",
+            "title": "Listed On",
             "type": "string"
           },
           "place": {
