@@ -24,6 +24,7 @@ import { useMode } from "../../mode/ModeContext";
 import { needsLook, PagePreview, usePageGate } from "../review/ProofPane";
 import { ScoreChip, StatusBadge } from "../../ui/badges";
 import { Block, Button, buttonClass, Card } from "../../ui/core";
+import { InfoDialog } from "../../ui/overlay";
 import { CriteriaList } from "../../ui/Criteria";
 import { Input, Segmented } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
@@ -239,21 +240,53 @@ function SearchPhases({ run }: { run: Run }) {
     if (i === 1) return ff ? `${ff.fit} fit so far` : "Against your must-haves";
     return `Writing a sample ${words.message.toLowerCase()} for each`;
   };
+  const [info, setInfo] = useState<number | null>(null);
+  const about = (i: number): { title: string; body: string[] } =>
+    [
+      {
+        title: `${phaseLabel("looking", kind)}: asking the sources`,
+        body: [
+          mode === "job"
+            ? "We ask several places for companies that could hire you: job boards, hiring posts, company career pages and web search."
+            : "We ask several places for companies that look like your best customers: startup lists, company registers and web search.",
+          ff ? `So far ${ff.found} found.` : "Nothing is back yet. This usually takes a minute or two.",
+        ],
+      },
+      {
+        title: `${phaseLabel("screening", kind)}: against your must-haves`,
+        body: [
+          "Each company is read against the must-haves and deal-breakers you chose. Only the ones that fit go further.",
+          ff ? `So far ${ff.fit} fit.` : "Counts appear here as the first companies are checked.",
+        ],
+      },
+      {
+        title: `${phaseLabel("researching", kind)}: a sample for each`,
+        body: [
+          `For each company that fits, we research it, find a person to write to and write a sample ${words.message.toLowerCase()}.`,
+          "These are samples only. Nothing is sent, and nothing is saved to a mailbox.",
+        ],
+      },
+    ][i]!;
   return (
     <>
+    <InfoDialog open={info !== null} title={info === null ? "" : about(info).title} onClose={() => setInfo(null)}>
+      {info !== null && about(info).body.map((t) => <p key={t}>{t}</p>)}
+    </InfoDialog>
     <Thinking steps={PHASES.map((p) => phaseLabel(p, kind) ?? p)} at={at < 0 ? undefined : at} delayMs={0} className="mb-2" />
     <ol aria-label="Search progress" aria-live="polite" className="grid gap-2 sm:grid-cols-3">
       {PHASES.map((p, i) => {
         const state: PhaseState = i < at ? "done" : i === at ? "active" : "waiting";
         const Icon: LucideIcon = state === "done" ? Check : state === "active" ? Loader2 : CircleDashed;
         return (
-          <li key={p} aria-current={state === "active" ? "step" : undefined} className={cx("flex min-w-0 animate-rise flex-col gap-1 rounded-xl border p-3", state === "active" ? "border-primary-line bg-surface" : "border-line bg-surface-2", state === "waiting" && "text-muted")}>
+          <li key={p} aria-current={state === "active" ? "step" : undefined} className="contents">
+          <button type="button" onClick={() => setInfo(i)} aria-haspopup="dialog" className={cx("flex min-h-11 min-w-0 animate-rise cursor-pointer flex-col gap-1 rounded-xl border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", state === "active" ? "border-primary-line bg-surface" : "border-line bg-surface-2", state === "waiting" && "text-muted")}>
             <div className="flex items-center justify-between gap-2">
               <Icon className={cx("size-4", state === "done" ? "text-good" : state === "active" ? "animate-spin text-working" : "text-muted")} aria-hidden />
               <span className="tnum text-label text-muted">{i + 1}/{PHASES.length}</span>
             </div>
             <span className={cx("text-small font-semibold", state === "waiting" ? "text-muted" : "text-ink")}>{phaseLabel(p, kind)}</span>
             <span className={cx("tnum text-small", state === "waiting" ? "text-muted" : "font-semibold text-primary-on-soft")}>{detail(i, state)}</span>
+          </button>
           </li>
         );
       })}

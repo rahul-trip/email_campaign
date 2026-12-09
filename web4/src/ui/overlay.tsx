@@ -139,3 +139,43 @@ export function ConfirmDialog({
     </dialog>
   );
 }
+
+// ------------------------------------------------------------------ info
+
+/** A plain explanation opened from a control: a title, some words and one Close button. Nothing to confirm. */
+export function InfoDialog({ open, title, children, onClose }: { open: boolean; title: string; children: ReactNode; onClose: () => void }) {
+  const ref = useMemo(() => ({ current: null as HTMLDialogElement | null }), []);
+  const titleId = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open, ref]);
+  return (
+    <dialog
+      ref={(el) => {
+        ref.current = el;
+      }}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      aria-labelledby={titleId}
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-card border border-line bg-surface p-0 text-ink shadow-3 backdrop:bg-scrim"
+    >
+      <div className="space-y-3 p-6">
+        <h2 id={titleId} className="text-heading font-semibold">
+          {title}
+        </h2>
+        <div className="space-y-2 text-body text-ink-2">{children}</div>
+        <div className="flex justify-end pt-2">
+          <Button variant="primary" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
