@@ -153,6 +153,22 @@ No events of its own. The run log shows `stage_done` with the reason "written in
 
 **Draft reuse and flags (2026-12-09).** `stages/copy/stage.py::writer_fingerprint` hashes everything that shapes the note (not the recent closing questions) with `WRITER_FINGERPRINT_VERSION`; a re-run with the same fingerprint and no proof page keeps the draft through `db/repositories/messages.py::Messages.reusable_draft` and `stages/copy/stage.py::_keep`, charging the lead as reached. Bump the version after a prompt change. A corporate seeker's snippets carry `profile_stamp` (`domain/profile_lists.py::profile_stamp`). In `stages/copy/graph.py`, a reading grade or opener that fails every try adds the issue `check_unmet`; employer sentences are cut and a privacy-flagged note is rewritten straight from the copy step. Voice follows the open role's family (`prompts/seeker_corporate.py`). See R-90 to R-92.
 
+## LLM calls per note
+
+Corporate job-seeker notes (`tests/stages/test_rewrite_cost.py` counts them with a fake model; each call is one `provider_calls` row, operation `llm`, with its tokens and `credits_milli`, see [metering](metering.md)). Writer = `seeker_actor` call, critic = `seeker_critic` call (the privacy rewrite and the bulk critic are not separate calls: private terms are scrubbed in code).
+
+| Case | Writer | Critic | Before (2026-12-09) |
+|---|---|---|---|
+| Clean first try | 1 | 1 | 1 + 1 |
+| One fault code can fix (award opener, stock triad, "my current employer", subject over the limit) | 1 | 1 | 5 + 0 (code cut only on try 5) |
+| Fault code cannot fix (paragraph over 3 sentences) | 5 | 0 | 5 + 1 (`_judge` on the last try) |
+| Same, bulk or stored-note path (`CopyInput.max_writes=2`) | 2 | 0 | 5 + 1 |
+| Critic objects, rewrite passes | 2 | 2 | 2 + 2 |
+
+How: `build_copy_graph::code_fixed` mends the code-fixable faults on every try before any model is asked, keeping a fix only if it leaves fewer failing checks, adds none, and keeps at least half the words. A corporate note that fails code checks is never shown to the critic (`_judge` is for sellers and engineers only). The checks run on the default model (`CopyStage(critic_llm=...)`, `run_copy(..., critic_llm)`), so the writer model only writes. `verdicts_for` judges up to five notes in one call; no caller holds several candidates yet. `max_writes` has no caller either: no bulk "rewrite all flagged" exists, so every rewrite today keeps the full limit.
+
+Provider prompt caching: not used. `outbound/providers/adapters/llm.py` sends plain OpenAI-compatible chat requests with no cache-control field, and DeepInfra's DeepSeek route does not take one; the system prompt plus profile block is already the stable start of each request, so a provider that caches by prefix will hit it without a change.
+
 ## Known limitations
 
 - Writer and critic use the same model as research (Phase 3b D4).

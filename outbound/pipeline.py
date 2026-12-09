@@ -285,7 +285,7 @@ def assemble(
         GateStage(),
         ContactsStage(writer),
         EmailStage(EmailDeps(finders, verifier, resolver)),
-        CopyStage(writer, public_base_url=settings.app_base_url),
+        CopyStage(writer, public_base_url=settings.app_base_url, critic_llm=llm),
     ]
     jobs: list[Job] = []
     if resolver is not None:

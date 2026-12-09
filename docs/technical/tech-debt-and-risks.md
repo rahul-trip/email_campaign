@@ -420,7 +420,7 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 
 ### R-90 · P3 · Quality: stored corporate notes were never re-checked (fixed 2026-12-09)
 
-The corporate lints ran only when a note was written, so older notes showed "All pass". `outbound/services/review.py::_corporate_checked` now runs them on every stored corporate note and flags notes without the current `writer_version` (`writer_old`). Live check of the Rewrite flow is open.
+The corporate lints ran only when a note was written, so older notes showed "All pass". `outbound/services/review.py::_corporate_checked` now runs them on every stored corporate note and flags notes without the current `writer_version` (`writer_old`). Live check of the Rewrite flow is open. Cost follow-up (`phase-6/rewrite-cost`): a rewrite no longer burns five writes on a code-fixable fault, see [LLM calls per note](lld/stage-copy.md#llm-calls-per-note); `max_writes` waits for a bulk caller.
 
 ### R-91 · P3 · Privacy: function phrases and ligature spellings passed the title filter (fixed 2026-12-09)
 
@@ -441,7 +441,7 @@ The corporate lints ran only when a note was written, so older notes showed "All
 ### R-91 · P3 · Review: two new flags, `profile_changed` and `check_unmet`, can block approval wording — open
 
 - **Risk:** `profile_changed` (`outbound/services/review.py::_stale_checked`, stamp from `outbound/domain/profile_lists.py::profile_stamp`) marks a corporate note flagged when anything the writer is told changes, even a harmless edit; older notes with no stamp are judged by the profile's confirmation time. `check_unmet` (`outbound/stages/copy/graph.py`) marks a note that still fails reading grade or opener after every try (since live fixes 15 also a paragraph over three sentences, or a subject over six words); `current_employer` ("my current employer") blocks. `stock_phrase` (the "set up and roll out programs, tighten audit controls, automate manual workflows" triad) and `role_match` (the ask must use the matched posting's own title) are advisory and steer the rewrite (`outbound/domain/corporate_note_lint.py`); an award or certification opener is `weak_opener`. All apply to corporate seekers only and need a rewrite or an edit.
-- **Next:** watch how often each fires in the live gate; narrow the stamp if it is noisy.
+- **Next:** watch how often each fires in the live gate; narrow the stamp if it is noisy. Award openers, the stock triad, "my current employer" and a long subject are now mended in code on every try, so they rarely reach `check_unmet`.
 
 ### R-92 · P2 · Privacy: employer names are scrubbed by text match — open
 

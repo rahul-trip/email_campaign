@@ -105,6 +105,55 @@ def without_current_employer(body: str) -> str | None:
     return out if len(sentences_of(out)) >= 2 else None
 
 
+def _without_sentences(body: str, cut: Sequence[str]) -> str | None:
+    """The body without these sentences, tidied, when two or more are left and no question was
+    cut; else None."""
+    if not cut or any(c.rstrip().endswith("?") for c in cut):
+        return None
+    out = body
+    for sentence in cut:
+        out = out.replace(sentence, "", 1)
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    out = "\n".join(line.strip() for line in out.split("\n"))
+    out = re.sub(r"\n{3,}", "\n\n", out).strip()
+    return out if len(sentences_of(out)) >= 2 else None
+
+
+def without_award_opener(body: str) -> str | None:
+    """The body without an award or certification opening sentence; None when it has none or
+    cutting it leaves fewer than two sentences."""
+    sentences = sentences_of(body)
+    if not sentences or not is_award_opener(sentences[0]):
+        return None
+    return _without_sentences(body, sentences[:1])
+
+
+def without_stock_phrases(body: str) -> str | None:
+    """The body without the sentences that carry the stock triad (only when the note repeats
+    it, i.e. ``stock_phrase_issues`` fires); None when nothing can be cut cleanly."""
+    if not stock_phrase_issues(body):
+        return None
+    cut = [s for s in sentences_of(body) if any(p in s.lower() for p in STOCK_PHRASES)]
+    return _without_sentences(body, cut)
+
+
+_DANGLING = {"a", "an", "the", "of", "for", "to", "in", "at", "on", "with", "and", "or", "by"}
+
+
+def trimmed_subject(subject: str, limit: int = 6) -> str | None:
+    """The subject cut to its first ``limit`` words, when it is longer and still ends on a
+    meaningful word (not a dangling "for" or "the"); else None."""
+    words = subject.split()
+    if len(words) <= limit:
+        return None
+    kept = words[:limit]
+    while kept and kept[-1].strip(",;:-").lower() in _DANGLING:
+        kept.pop()
+    if len(kept) < 2:
+        return None
+    return " ".join(kept).rstrip(",;:-")
+
+
 def _squash(text: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split())
 
