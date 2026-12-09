@@ -7,6 +7,7 @@ import { PLAN_CHOICES, planChoice } from "../../lib/plan";
 import { describe, describeHold, HOLD_REASONS, LEAD_STATUSES, leadStatus } from "../../lib/status";
 import { useKind } from "../../lib/words";
 import { useMode } from "../../mode/ModeContext";
+import { FilterMenu } from "../../ui/FilterMenu";
 import { FilterPill } from "../../ui/nav";
 import type { SearchBag } from "./data";
 import { countryName, countryOptions } from "./fields";
@@ -15,7 +16,11 @@ import { CLEAR, listQuery, SOURCES, type FilterKey } from "./query";
 export type ActiveFilter = { key: FilterKey; label: string; off: SearchBag };
 
 /** A job seeker's records only: the server keeps no outcomes for a seller. */
-const OUTCOME_WORDS: Record<string, string> = { any: "Any recorded", none: "Contacted, none recorded", ...OUTCOME_LABELS };
+const OUTCOME_WORDS: Record<string, string> = {
+  any: "Any recorded",
+  none: "Contacted, none recorded",
+  ...OUTCOME_LABELS,
+};
 
 /** Each filter that is on (the tab and the search box aside), with its words and how to remove it. */
 export function useActiveFilters(search: SearchBag): ActiveFilter[] {
@@ -23,8 +28,7 @@ export function useActiveFilters(search: SearchBag): ActiveFilter[] {
   const kind = useKind();
   const query = listQuery(search);
   const plan = query.plan === "any" ? "has a plan" : query.plan ? planChoice(query.plan, kind) : undefined;
-  const planned =
-    query.plan_due === true ? (plan && query.plan !== "any" ? `${plan}, due now` : "Due now") : query.plan_due === false ? `${plan ?? "has a plan"}, not due` : plan;
+  const planned = query.plan_due === true ? (plan && query.plan !== "any" ? `${plan}, due now` : "Due now") : query.plan_due === false ? `${plan ?? "has a plan"}, not due` : plan;
   const labels: [FilterKey, string | undefined][] = [
     ["status", query.status && `Status: ${describe(leadStatus, query.status, kind).label}`],
     ["hold", query.hold_reason && `Hold: ${describeHold(query.hold_reason, kind).label}`],
@@ -34,6 +38,7 @@ export function useActiveFilters(search: SearchBag): ActiveFilter[] {
     ["source", query.source && `Source: ${SOURCES[query.source]}`],
     ["fit", query.min_fit !== undefined ? `Fit ${query.min_fit}+` : undefined],
     ["hot", query.hot ? (mode === "job" ? "Best matches" : "Hot") : undefined],
+    ["added", query.added_days ? `Added ${query.added_days === 1 ? "today" : `in ${query.added_days} days`}` : undefined],
     ["roles", query.matching_roles ? "Matching roles" : undefined],
   ];
   return labels.flatMap(([key, label]) => (label ? [{ key, label, off: CLEAR[key] }] : []));
@@ -43,7 +48,19 @@ export function useActiveFilters(search: SearchBag): ActiveFilter[] {
  * One wrapping row of filters. A number is shown only where the server counts that choice
  * (`/api/companies/counts`: Hot, fit 70+, found by a search, matching roles).
  */
-export function FilterBar({ search, active, counts, set, children }: { search: SearchBag; active: ActiveFilter[]; counts?: Schemas["FilterCountsOut"]; set: (change: SearchBag) => void; children?: ReactNode }) {
+export function FilterBar({
+  search,
+  active,
+  counts,
+  set,
+  children,
+}: {
+  search: SearchBag;
+  active: ActiveFilter[];
+  counts?: Schemas["FilterCountsOut"];
+  set: (change: SearchBag) => void;
+  children?: ReactNode;
+}) {
   const { mode } = useMode();
   const kind = useKind();
   const query = listQuery(search);
@@ -115,6 +132,24 @@ export function FilterBar({ search, active, counts, set, children }: { search: S
       </SelectPill>
       {toggle("hot", mode === "job" ? "Best matches" : "Hot", !!query.hot, counts?.hot, "None is a strong match right now")}
       {(mode === "job" || query.matching_roles) && toggle("roles", "Matching roles", !!query.matching_roles, counts?.matching_roles, "None has a matching open role")}
+      <FilterPill label="Added this week" selected={query.added_days === 7} onToggle={() => set(query.added_days === 7 ? CLEAR.added : { ...CLEAR.added, added: 7 })} />
+      <FilterMenu
+        groups={[
+          {
+            key: "added",
+            label: "Added",
+            options: [
+              { value: "1", label: "Today" },
+              { value: "7", label: "This week" },
+              { value: "30", label: "This month" },
+            ],
+          },
+        ]}
+        values={{
+          added: query.added_days === undefined ? undefined : String(query.added_days),
+        }}
+        onApply={(v) => set({ added: v.added ? Number(v.added) : undefined })}
+      />
       {children}
     </div>
   );
@@ -134,7 +169,12 @@ function SelectPill({ name, on, value, onChange, children }: { name: string; on?
         {on ?? `${name}: Any`}
       </span>
       <ChevronDown className="size-3.5 shrink-0" aria-hidden />
-      <select aria-label={on ? `${name} (now ${on})` : name} value={value} onChange={(e) => onChange(e.target.value || undefined)} className="absolute inset-0 size-full cursor-pointer appearance-none rounded-full bg-surface text-ink opacity-0">
+      <select
+        aria-label={on ? `${name} (now ${on})` : name}
+        value={value}
+        onChange={(e) => onChange(e.target.value || undefined)}
+        className="absolute inset-0 size-full cursor-pointer appearance-none rounded-full bg-surface text-ink opacity-0"
+      >
         <option value="">Any</option>
         {children}
       </select>

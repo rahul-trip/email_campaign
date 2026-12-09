@@ -12,7 +12,7 @@ write to at the company: ``ready``, ``searching`` (a lead still at work) or ``no
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from outbound.db.errors import NotFound
@@ -98,6 +98,9 @@ class RolesList:
         *,
         closeness: Literal["close", "related", "all"] = "all",
         text: str | None = None,
+        remote: Literal["yes", "no", "unknown"] | None = None,
+        posted_days: int | None = None,
+        contact: Contact | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> RolesPage:
@@ -113,6 +116,7 @@ class RolesList:
             yc_pages = uow.candidates.yc_jobs()
             archived = uow.companies.archived()
         needle = (text or "").strip().casefold()
+        since = datetime.now() - timedelta(days=posted_days) if posted_days else None
         found: list[RoleItem] = []
         read: list[str] = []
         seen: dict[tuple[str, str, str], int] = {}  # company, title, place -> where it is
@@ -131,11 +135,11 @@ class RolesList:
             sources.append((lead, candidate.name, candidate.domain or "", list(candidate.roles)))
         for lead_id, shown, domain, roles in sources:
             company_key = (domain or shown).casefold()
-            contact: Contact = "none"
+            _contact: Contact = "none"
             if lead_id in buckets:  # a lead that found nobody yet says so, even between tries
                 bucket = buckets[lead_id]
                 nobody_yet = lead_id in nobody and bucket is not Bucket.READY
-                contact = "none" if nobody_yet else _CONTACT[bucket]
+                _contact = "none" if nobody_yet else _CONTACT[bucket]
             for role in roles:
                 if not isinstance(role, dict):
                     continue
@@ -153,8 +157,17 @@ class RolesList:
                     continue
                 if needle and needle not in title.casefold() and needle not in shown.casefold():
                     continue
+                role_remote = role.get("remote")
+                role_remote = role_remote if role_remote in REMOTE else "unknown"
+                if remote is not None and role_remote != remote:
+                    continue
+                if contact is not None and contact != _contact:
+                    continue
+                if since is not None:  # undated roles are not "posted within"
+                    moment = _stamp(_text(role.get("published")))
+                    if moment is None or moment.replace(tzinfo=None) < since:
+                        continue
                 seen[key] = len(found)
-                remote = role.get("remote")
                 found.append(
                     RoleItem(
                         company_id=lead_id,
@@ -162,13 +175,13 @@ class RolesList:
                         domain=domain,
                         title=title,
                         place=_text(role.get("place")),
-                        remote=remote if remote in REMOTE else "unknown",
+                        remote=role_remote,
                         team=_text(role.get("team")),
                         published=_text(role.get("published")),
                         url=url,
                         source=_source(role.get("source")),
                         closeness="close" if strength == 3 else "related",
-                        contact=contact,
+                        contact=_contact,
                         why=matched.why,
                     )
                 )

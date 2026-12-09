@@ -191,6 +191,10 @@ The production image builds `web2` in a Node 22 stage and copies `dist` into the
 | `e2e/screens.spec.ts` | Every screen opens without errors on a laptop and a phone; add leads (check-only, upload preview, website confirmation); header search; settings, policies and privacy, campaigns and mailboxes; the country-rules switch and banner; not-found page |
 | `e2e/tour.spec.ts` | Every tour step points at something that exists; navigation |
 
+## List filters
+
+Filters live in the link, so a reload, a shared link and the back button keep them. Records and LinkedIn ready have a filter bar of their own (`pages/records/FilterBar.tsx`, `pages/linkedin/filters.tsx`). `ui/FilterMenu.tsx` gives the other lists a `QuickChips` row (one scrolling line, `FilterPill`s) and a `FilterMenu` ("Filters" button with a count, one choice per group, Apply and Clear). Jobs uses `remote`, `posted` and `contact` (server params of `GET /api/roles`, because the list is paged); Records adds `added=1|7|30` (server `added_days`) as an "Added this week" chip and a Filters menu group; no company row carries an industry or a size class (size classes belong to the brief, `domain/company_size.py`), so those two filters are not offered. Needs you keeps its in-page filters and gains a hold-reason select (its state is not in the link). To approve (chips on the phone layout too) narrows the loaded queue with `only=flagged|hot` (the queue is not paged, so a client filter is true).
+
 ## Known limitations
 
 - `lib/status.ts` cites a "design brief, Section 7" that does not exist ([R-19](../tech-debt-and-risks.md#r-19--p3--housekeeping-stale-references-and-inconsistent-versions)).

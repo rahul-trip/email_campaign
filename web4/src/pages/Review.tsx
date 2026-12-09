@@ -10,7 +10,7 @@ import { Button, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
 import { MasterDetail } from "../ui/nav";
 import { useToast } from "../ui/overlay";
 import { DraftPanel } from "./review/Panel";
-import { Queue, QueueSkeleton, ReviewedToday, type Reviewed, type Sort } from "./review/Queue";
+import { matchesOnly, NarrowChips, ONLY, Queue, QueueSkeleton, ReviewedToday, type Reviewed, type Sort } from "./review/Queue";
 import { readSkipped, useWide, writeSkipped } from "./review/local";
 
 /**
@@ -24,32 +24,73 @@ export function ReviewPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const wide = useWide();
-  const { message, sort: sortParam } = useSearch({ strict: false }) as { message?: string; sort?: Sort };
+  const {
+    message,
+    sort: sortParam,
+    only: onlyParam,
+  } = useSearch({ strict: false }) as {
+    message?: string;
+    sort?: Sort;
+    only?: string;
+  };
+  const only = ONLY.find((o) => o === onlyParam);
   const sort: Sort = sortParam === "oldest" || sortParam === "newest" ? sortParam : "fit";
-  const queue = useQuery({ queryKey: ["review"], queryFn: () => ok(client.GET("/api/review")), refetchInterval: 15_000 });
-  const boxes = useQuery({ queryKey: ["mailboxes"], queryFn: () => ok(client.GET("/api/mailboxes")) });
-  const daily = useQuery({ queryKey: ["daily", 14], queryFn: () => ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })) });
-  const reviewed: Reviewed = { count: daily.data?.days.at(-1)?.reviewed, pending: daily.isPending, error: daily.isError, retry: () => void daily.refetch() };
+  const queue = useQuery({
+    queryKey: ["review"],
+    queryFn: () => ok(client.GET("/api/review")),
+    refetchInterval: 15_000,
+  });
+  const boxes = useQuery({
+    queryKey: ["mailboxes"],
+    queryFn: () => ok(client.GET("/api/mailboxes")),
+  });
+  const daily = useQuery({
+    queryKey: ["daily", 14],
+    queryFn: () => ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })),
+  });
+  const reviewed: Reviewed = {
+    count: daily.data?.days.at(-1)?.reviewed,
+    pending: daily.isPending,
+    error: daily.isError,
+    retry: () => void daily.refetch(),
+  };
   const [skippedIds, setSkippedIds] = useState<string[]>(readSkipped);
   const skipped = useMemo(() => new Set(skippedIds), [skippedIds]);
 
   // Best fit first (hot ones lead a tie); drafts skipped for now sink to the end.
   const items = useMemo(
     () =>
-      [...(queue.data ?? [])].sort(
-        (a, b) =>
-          Number(skipped.has(a.message.id)) - Number(skipped.has(b.message.id)) ||
-          (sort === "fit"
-            ? (b.company.fit_score ?? -1) - (a.company.fit_score ?? -1) || Number(b.company.hot) - Number(a.company.hot)
-            : ((a.message.created_at ?? "") < (b.message.created_at ?? "") ? -1 : 1) * (sort === "oldest" ? 1 : -1)),
-      ),
-    [queue.data, skipped, sort],
+      [...(queue.data ?? [])]
+        .filter((i) => matchesOnly(i, only))
+        .sort(
+          (a, b) =>
+            Number(skipped.has(a.message.id)) - Number(skipped.has(b.message.id)) ||
+            (sort === "fit"
+              ? (b.company.fit_score ?? -1) - (a.company.fit_score ?? -1) || Number(b.company.hot) - Number(a.company.hot)
+              : ((a.message.created_at ?? "") < (b.message.created_at ?? "") ? -1 : 1) * (sort === "oldest" ? 1 : -1)),
+        ),
+    [queue.data, skipped, sort, only],
   );
-  const index = Math.max(0, items.findIndex((i) => i.message.id === message));
+  const setOnly = (o: string | undefined) => void navigate({ search: (p: Record<string, unknown>) => ({ ...p, only: o }), replace: true } as never);
+  const index = Math.max(
+    0,
+    items.findIndex((i) => i.message.id === message),
+  );
   const current = items[index];
   const sender = (boxes.data?.find((b) => b.is_default && b.status === "active") ?? boxes.data?.find((b) => b.status === "active"))?.address ?? null;
 
-  const pick = useCallback((id: string | undefined) => void navigate({ search: (p: Record<string, unknown>) => ({ ...p, message: id, notafit: undefined }), replace: true } as never), [navigate]);
+  const pick = useCallback(
+    (id: string | undefined) =>
+      void navigate({
+        search: (p: Record<string, unknown>) => ({
+          ...p,
+          message: id,
+          notafit: undefined,
+        }),
+        replace: true,
+      } as never),
+    [navigate],
+  );
   const step = useCallback(
     (by: number) => {
       if (items.length) pick(items[(index + by + items.length) % items.length]!.message.id);
@@ -94,17 +135,54 @@ export function ReviewPage() {
     : undefined;
 
   const panel = current && (
-    <DraftPanel key={current.message.id} item={current} sender={sender} mailboxes={{ pending: boxes.isPending, error: boxes.isError, retry: () => void boxes.refetch() }} readOnly={!workspace.role} compact={!wide} onAdvance={advance} onSkip={skip} />
+    <DraftPanel
+      key={current.message.id}
+      item={current}
+      sender={sender}
+      mailboxes={{
+        pending: boxes.isPending,
+        error: boxes.isError,
+        retry: () => void boxes.refetch(),
+      }}
+      readOnly={!workspace.role}
+      compact={!wide}
+      onAdvance={advance}
+      onSkip={skip}
+    />
   );
 
   return (
     // Wrap the whole review page (including PageHeader) as the review shortcut context.
     <div data-review-context>
-      {wide && mode === "job" ? <h1 className="sr-only">To approve</h1> : <PageHeader title={wide ? "To approve" : `To approve${items.length ? ` · ${index + 1} of ${items.length}` : ""}`} subtitle={wide ? subtitle : undefined} />}
+      {wide && mode === "job" ? (
+        <h1 className="sr-only">To approve</h1>
+      ) : (
+        <PageHeader title={wide ? "To approve" : `To approve${items.length ? ` · ${index + 1} of ${items.length}` : ""}`} subtitle={wide ? subtitle : undefined} />
+      )}
       {queue.isError ? (
         <ErrorState onRetry={() => void queue.refetch()} />
       ) : !queue.data ? (
         <QueueSkeleton />
+      ) : items.length === 0 && only && queue.data.length ? (
+        <Empty
+          title={`No ${only === "flagged" ? "flagged" : "hot"} ${words.messages.toLowerCase()}`}
+          action={
+            <Button
+              onClick={() =>
+                void navigate({
+                  search: (p: Record<string, unknown>) => ({
+                    ...p,
+                    only: undefined,
+                  }),
+                } as never)
+              }
+            >
+              Show all {queue.data.length}
+            </Button>
+          }
+        >
+          The filter hides all {queue.data.length} waiting.
+        </Empty>
       ) : items.length === 0 ? (
         <Empty
           title={`No ${words.messages.toLowerCase()} are waiting`}
@@ -117,9 +195,39 @@ export function ReviewPage() {
           New ones appear here as the engine finishes writing them. Approved ones are saved as drafts in your mailbox within 15 minutes.
         </Empty>
       ) : wide ? (
-        <MasterDetail list={<Queue items={items} current={current?.message.id} skipped={skipped} onPick={pick} sort={sort} reviewed={reviewed} onSort={(next) => void navigate({ search: (p: Record<string, unknown>) => ({ ...p, sort: next === "fit" ? undefined : next }), replace: true } as never)} />} detail={panel} />
+        <MasterDetail
+          list={
+            <Queue
+              all={queue.data}
+              only={only}
+              onOnly={(o) =>
+                void navigate({
+                  search: (p: Record<string, unknown>) => ({ ...p, only: o }),
+                  replace: true,
+                } as never)
+              }
+              items={items}
+              current={current?.message.id}
+              skipped={skipped}
+              onPick={pick}
+              sort={sort}
+              reviewed={reviewed}
+              onSort={(next) =>
+                void navigate({
+                  search: (p: Record<string, unknown>) => ({
+                    ...p,
+                    sort: next === "fit" ? undefined : next,
+                  }),
+                  replace: true,
+                } as never)
+              }
+            />
+          }
+          detail={panel}
+        />
       ) : (
         <div className="flex flex-col gap-3">
+          <NarrowChips all={queue.data} only={only} onOnly={setOnly} />
           <div className="flex items-center justify-between">
             <span className="flex flex-col">
               {/* Job Search on a phone says "1 of 5" once, in the title (screen 6e). */}

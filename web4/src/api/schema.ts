@@ -12195,6 +12195,7 @@ export interface operations {
                 matching_roles?: boolean | null;
                 outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
                 archived?: boolean;
+                added_days?: number | null;
                 sort?: "newest" | "fit" | "updated" | "name" | "status" | "country" | "source" | "priority";
                 direction?: ("asc" | "desc") | null;
                 include?: "summary" | null;
@@ -12278,6 +12279,7 @@ export interface operations {
                 matching_roles?: boolean | null;
                 outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
                 archived?: boolean;
+                added_days?: number | null;
             };
             header?: never;
             path?: never;
@@ -15393,6 +15395,9 @@ export interface operations {
             query?: {
                 closeness?: "close" | "related" | "all";
                 q?: string | null;
+                remote?: ("yes" | "no" | "unknown") | null;
+                posted_days?: number | null;
+                contact?: ("ready" | "searching" | "none") | null;
                 limit?: number;
                 offset?: number;
             };

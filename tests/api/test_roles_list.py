@@ -194,3 +194,38 @@ def test_companies_without_research_are_skipped(
         "read_at": None,
         "yc_jobs": [],
     }
+
+
+def test_remote_posted_and_contact_filters(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str
+) -> None:
+    from datetime import date, timedelta
+
+    with factory(seeker_ws) as uow:
+        uow.own_workspace.set_sender_profile({"roles_sought": ["Backend Engineer"]})
+        uow.commit()
+    recent = (date.today() - timedelta(days=3)).isoformat()
+    old = (date.today() - timedelta(days=60)).isoformat()
+    company(
+        factory,
+        seeker_ws,
+        "acme.example",
+        research={
+            "open_roles": [
+                role("Backend Engineer", recent, remote="yes"),
+                role("Senior Backend Engineer", old, remote="no"),
+                role("Staff Backend Engineer", ""),
+            ]
+        },
+    )
+
+    def got(**p: Any) -> set[str]:
+        return {i["title"] for i in jo.get("/api/roles", params=p).json()["items"]}
+
+    assert got(remote="no") == {"Senior Backend Engineer"}
+    assert got(posted_days=7) == {"Backend Engineer"}  # undated is not "within"
+    assert got(posted_days=90) == {"Backend Engineer", "Senior Backend Engineer"}
+    assert got(contact="ready") == set()
+    assert got(remote="yes", posted_days=7) == {"Backend Engineer"}
+    assert jo.get("/api/roles", params={"remote": "maybe"}).status_code == 422
+    assert jo.get("/api/roles", params={"posted_days": 0}).status_code == 422

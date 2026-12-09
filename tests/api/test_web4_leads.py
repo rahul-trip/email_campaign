@@ -10,6 +10,7 @@ import pytest
 from fastapi import FastAPI
 
 from outbound.api.deps import Services
+from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.brief import MAX_ITEMS, Brief
 from outbound.domain.enums import (
@@ -290,3 +291,46 @@ def test_counts_of_everything_and_of_the_archive(
 def test_a_superadmin_may_read_the_counts(app: FastAPI, ws: str) -> None:
     add_user(app, STAFF, platform_role=PlatformRole.SUPERADMIN)
     assert sign_in(app, STAFF, ws).get("/api/companies/counts").status_code == 200
+
+
+def test_added_within_days_filters_the_list_and_the_counts(
+    api: Api, factory: UnitOfWorkFactory, ws: str
+) -> None:
+    from datetime import timedelta
+
+    from outbound.db.models import CompanyRow
+    from outbound.db.types import utcnow
+
+    fresh = lead(factory, ws, "fresh.example")
+    week = lead(factory, ws, "week.example")
+    old = lead(factory, ws, "old.example")
+    with factory(ws) as uow:
+        for company_id, days in ((week, 5), (old, 40)):
+            row = uow.session.get(CompanyRow, company_id)
+            assert row is not None
+            row.created_at = utcnow() - timedelta(days=days)
+        uow.commit()
+
+    def ids(days: int) -> set[str]:
+        body = api.get("/api/companies", params={"added_days": days}).json()
+        return {i["id"] for i in body["items"]}
+
+    assert ids(1) == {fresh}
+    assert ids(7) == {fresh, week}
+    assert ids(30) == {fresh, week}
+    assert ids(60) == {fresh, week, old}
+    assert api.get("/api/companies/counts", params={"added_days": 7}).json()["total"] == 2
+    assert api.get("/api/companies", params={"added_days": 0}).status_code == 422
+    assert api.get("/api/companies", params={"added_days": 999}).status_code == 422
+
+
+def test_added_within_days_never_shows_another_workspaces_companies(
+    api: Api, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str
+) -> None:
+    from outbound.services.workspaces import create_workspace
+
+    lead(factory, ws, "mine.example")
+    other = create_workspace(factory, platform, "Other").id
+    lead(factory, other, "theirs.example")
+    items = api.get("/api/companies", params={"added_days": 7}).json()["items"]
+    assert [i["domain"] for i in items] == ["mine.example"]

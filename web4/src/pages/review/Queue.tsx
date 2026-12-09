@@ -6,11 +6,20 @@ import { useMode } from "../../mode/ModeContext";
 import { StatusBadge } from "../../ui/badges";
 import { Block } from "../../ui/core";
 import { Select } from "../../ui/form";
+import { QuickChips } from "../../ui/FilterMenu";
+import { FilterPill } from "../../ui/nav";
 import { LeadIcon } from "../../ui/LeadIcon";
 
 export const emailOf = (item: ReviewItem) => item.contact.emails.find((e) => e.is_primary) ?? item.contact.emails[0];
 
-const WORD = { verified: "Verified", fail: "Invalid", check: "Needs check", unknown: "No address", pass: "Pass", working: "Working" } as const;
+const WORD = {
+  verified: "Verified",
+  fail: "Invalid",
+  check: "Needs check",
+  unknown: "No address",
+  pass: "Pass",
+  working: "Working",
+} as const;
 
 /** The email's state as a badge: icon and word. */
 export function EmailBadge({ item }: { item: ReviewItem }) {
@@ -20,9 +29,18 @@ export function EmailBadge({ item }: { item: ReviewItem }) {
 }
 
 export type Sort = "fit" | "oldest" | "newest";
+/** `?only=`: what the queue is narrowed to, kept in the link. Counted on the whole queue. */
+export type Only = "flagged" | "hot";
+export const ONLY: readonly Only[] = ["flagged", "hot"];
+export const matchesOnly = (item: ReviewItem, only: Only | undefined) => only === undefined || (only === "flagged" ? item.flagged : item.company.hot);
 
 /** Today's reviewed count, as GET /api/reports/daily gives it, with its loading and failed states. */
-export type Reviewed = { count: number | undefined; pending: boolean; error: boolean; retry: () => void };
+export type Reviewed = {
+  count: number | undefined;
+  pending: boolean;
+  error: boolean;
+  retry: () => void;
+};
 
 /** "N reviewed today": a placeholder while it loads, a quiet Try again when it failed. */
 export function ReviewedToday({ reviewed }: { reviewed: Reviewed }) {
@@ -31,7 +49,11 @@ export function ReviewedToday({ reviewed }: { reviewed: Reviewed }) {
     return (
       <span className="text-label text-muted">
         Today&rsquo;s count did not load ·{" "}
-        <button type="button" onClick={reviewed.retry} className="rounded font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <button
+          type="button"
+          onClick={reviewed.retry}
+          className="rounded font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
           Try again
         </button>
       </span>
@@ -44,8 +66,41 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: "newest", label: "Newest first" },
 ];
 
+/** Flagged and Hot, counted on the whole queue; one tap narrows, a second takes it off. */
+export function NarrowChips({ all, only, onOnly, className }: { all: ReviewItem[]; only: Only | undefined; onOnly: (o: Only | undefined) => void; className?: string }) {
+  return (
+    <QuickChips label="Narrow the queue" className={className}>
+      {ONLY.map((o) => (
+        <FilterPill key={o} label={o === "flagged" ? "Flagged" : "Hot"} count={all.filter((i) => matchesOnly(i, o)).length} selected={only === o} onToggle={() => onOnly(only === o ? undefined : o)} />
+      ))}
+    </QuickChips>
+  );
+}
+
 /** The left column: one card holding every draft waiting, best fit first, one button per row. */
-export function Queue({ items, current, skipped, onPick, sort, onSort, reviewed }: { items: ReviewItem[]; current: string | undefined; skipped: Set<string>; onPick: (id: string) => void; sort: Sort; onSort: (s: Sort) => void; reviewed: Reviewed }) {
+export function Queue({
+  items,
+  current,
+  skipped,
+  onPick,
+  sort,
+  onSort,
+  reviewed,
+  all,
+  only,
+  onOnly,
+}: {
+  all: ReviewItem[];
+  only: Only | undefined;
+  onOnly: (o: Only | undefined) => void;
+  items: ReviewItem[];
+  current: string | undefined;
+  skipped: Set<string>;
+  onPick: (id: string) => void;
+  sort: Sort;
+  onSort: (s: Sort) => void;
+  reviewed: Reviewed;
+}) {
   const { mode, words } = useMode();
   const job = mode === "job";
   return (
@@ -65,6 +120,7 @@ export function Queue({ items, current, skipped, onPick, sort, onSort, reviewed 
           ))}
         </Select>
       </div>
+      <NarrowChips all={all} only={only} onOnly={onOnly} className="border-b border-line px-4 py-2" />
       <ul className="divide-y divide-line">
         {items.map((item) => {
           const active = item.message.id === current;
