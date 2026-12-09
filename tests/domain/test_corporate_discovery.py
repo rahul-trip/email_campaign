@@ -53,6 +53,13 @@ def test_start_up_sources_are_left_out_only_for_corporate() -> None:
     assert {HIRING_BOARDS, ARTICLES} <= set(corporate)
 
 
+def test_a_corporate_seeker_who_chose_start_ups_gets_the_start_up_lists() -> None:
+    brief = Brief.from_json({"regions": ["Germany"], "company_type": "startup"})
+    corporate = plan_sources(brief, available=SOURCE_ORDER, kind=SEEKER, track=Track.CORPORATE)
+    assert {YC, TECHEU} <= set(corporate)
+    assert HN_HIRING not in corporate
+
+
 def test_the_required_searches_follow_the_track() -> None:
     assert any("software engineers" in q for q in required_regional(INDIA, []))
     corporate = required_regional(INDIA, [], Track.CORPORATE)
