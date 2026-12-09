@@ -190,6 +190,7 @@ The mark is **The Infinite Vector** (Stitch project `538951827606035367`, board 
 - **Detail by size:** from 56px the loop carries a faint inner swirl; from 40px it curls round to meet the arrow; below 40px it is the plain open loop with a heavier stroke, which stays clear at 16px.
 - **Favicon:** `web4/public/favicon.svg` is the small version, written by `scripts/theme.py` from `theme/theme.toml` `[favicon]` (loop `primary`, arrow `teal`), switching for a dark browser. The owner chose to keep the teal arrow. `favicon-32.png` and `apple-touch-icon.png` (on the `surface` tile, for a phone's home screen) are fallbacks for browsers that cannot use the SVG; the same command renders them with web4's Playwright and the machine's Chrome and stamps each with what it was made from, so `--check` knows a stale one.
 - Use it bare, not in a coloured square.
+- **In the app:** `web4/src/app/Shell.tsx::HomeMark` shows it (28px, no wordmark) at the top left of the signed-in app, left of the workspace switcher on desktop and on the phone top bar; it links to Today.
 
 ## Collapsible cards
 

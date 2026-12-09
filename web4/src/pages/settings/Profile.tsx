@@ -219,9 +219,9 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
                 <>
                   <Field label="Where you live">{(p) => <Input {...p} value={text("location")} onChange={set("location")} />}</Field>
                   <Field label="Years of experience" hint={text("years").trim() ? undefined : "Pick one, or type it."}>{(p) => <Input {...p} type="number" min={0} value={text("years")} onChange={set("years")} />}</Field>
-                  {!text("years").trim() && can && quick("years").length > 0 && (
+                  {can && quick("years").length > 0 && (
                     <div className="flex flex-wrap gap-2 sm:col-span-2" role="group" aria-label="Years of experience: quick answers">
-                      {quick("years").slice(0, 8).map((a) => <ChipToggle key={a.value} picked={false} onToggle={() => set("years")({ target: { value: a.value } })}>{a.label}</ChipToggle>)}
+                      {quick("years").slice(0, 8).map((a) => <ChipToggle key={a.value} picked={text("years").trim() === a.value} onToggle={() => set("years")({ target: { value: a.value } })}>{a.label}</ChipToggle>)}
                     </div>
                   )}
                   <Field label="Notice period">{(p) => <Input {...p} value={text("notice_period")} onChange={set("notice_period")} />}</Field>

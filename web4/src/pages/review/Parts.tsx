@@ -186,6 +186,15 @@ export function ChecksFold({ job, lint, flagged, company, rulesOn }: { job: bool
           );
         })}
       </ul>
+      {lint && issues.some((i) => !list.some(([rule]) => rule === i.rule)) && (
+        <ul aria-label="Other things to look at" className="mt-2 list-disc space-y-0.5 pl-5 text-small text-ink-2">
+          {issues
+            .filter((i) => !list.some(([rule]) => rule === i.rule))
+            .map((i) => (
+              <li key={i.rule + i.message}>{i.message}</li>
+            ))}
+        </ul>
+      )}
       <dl className="mt-3 space-y-1 border-t border-line pt-3 text-small">
         <div className="flex justify-between gap-2">
           <dt className="text-muted">Country</dt>

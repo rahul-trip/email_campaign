@@ -21,7 +21,22 @@ import { useSetup } from "../lib/setup";
 import { useMailboxState } from "../lib/mailboxState";
 import { buttonClass } from "../ui/core";
 import { Switcher } from "./Switcher";
+import { LogoMark } from "../ui/Logo";
 import { Tour } from "../tour/Tour";
+
+/** The logo mark, bare, linking to the home page (Today). */
+function HomeMark({ phone = false }: { phone?: boolean }) {
+  return (
+    <Link
+      to="/"
+      aria-label="Outbound home"
+      data-testid={phone ? "logo-phone" : "logo-desktop"}
+      className={cx("flex shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", phone ? "-ml-2 size-11" : "size-9")}
+    >
+      <LogoMark size={28} />
+    </Link>
+  );
+}
 
 /**
  * One line, never wrapped: running with the next search's time, a search running, waiting its turn,
@@ -269,7 +284,12 @@ function Frame({ children }: { children: ReactNode }) {
       <div className="pt-[3px] lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
         <aside className="hidden border-r border-line bg-bg lg:sticky lg:top-[3px] lg:flex lg:h-[calc(100vh-3px)] lg:flex-col">
           <div className="border-b border-line px-4 pt-4 pb-4">
-            <Switcher open={menu === "switcher"} onOpen={switcher} />
+            <div className="flex items-center gap-2">
+              <HomeMark />
+              <div className="min-w-0 flex-1">
+                <Switcher open={menu === "switcher"} onOpen={switcher} />
+              </div>
+            </div>
             <ModeTag mode={mode} className="mt-2" />
           </div>
           <nav aria-label="Main" className="flex flex-1 flex-col gap-1 overflow-y-auto p-4">
@@ -287,7 +307,8 @@ function Frame({ children }: { children: ReactNode }) {
         </aside>
         <div className="min-w-0">
           <header className="sticky top-[3px] z-30 flex h-16 items-center gap-3 border-b border-line bg-bg px-4 sm:px-6 lg:px-8">
-            <div className="mr-auto min-w-0 lg:hidden">
+            <div className="mr-auto flex min-w-0 items-center gap-1 lg:hidden">
+              <HomeMark phone />
               <Switcher open={menu === "phone-switcher"} onOpen={phoneSwitcher} compact />
             </div>
             <TopSearch
