@@ -842,3 +842,7 @@ Six steps, once per browser, after setup is done: **Today**, **To approve**, **N
 ### Job seekers: what setup fills in for you
 
 On the roles step, the roles your résumé holds (up to five), the city it names and the people to write to start ticked; untick what you do not want. Current title and years are read from your résumé when blank. The salary floor has a currency (INR is chosen when your timezone is in India), the notice period is a list with Other, and suggested must-haves and deal-breakers appear as chips you tap to add.
+
+## Today: the welcome
+
+Above Today's usual content, a greeting ("Good morning, <first name>", from your computer's clock), one summary line, and a **Your next step** card with one button. The step is chosen in this order: finish setup; review the notes or emails waiting in To approve; send waiting LinkedIn messages; add the most useful missing profile detail; start a search; otherwise "You're all caught up" with no button. Beside it, your profile (or, for a company search, your company) shows what we know, with **Edit**. Rows marked "Needs check" have an **Add** link. Job Search also shows which of the four source kinds (résumé, LinkedIn, GitHub, website) were read; at least two are needed. The salary floor is read from your search's text. The bar counts filled details only. If the profile cannot be read, the rest of Today still shows.

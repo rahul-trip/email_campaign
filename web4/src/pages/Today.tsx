@@ -19,6 +19,7 @@ import { NumberCard, NumberStrip } from "./today/Numbers";
 import { Panel } from "./today/parts";
 import { PlansDue } from "./today/PlansDue";
 import { TopCard } from "./today/TopCard";
+import { Welcome } from "./today/Welcome";
 import { inSentence } from "./finding/common";
 
 /**
@@ -75,6 +76,7 @@ export function Today() {
   if (firstDay)
     return (
       <>
+        <Welcome />
         <PageHeader title="Today" subtitle={subtitle} />
         <FirstDay>{sections}</FirstDay>
       </>
@@ -82,6 +84,7 @@ export function Today() {
 
   return (
     <>
+      <Welcome />
       <PageHeader title="Today" subtitle={subtitle} />
 
       {!job && <NumberStrip />}

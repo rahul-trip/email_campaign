@@ -231,3 +231,7 @@ npm run typecheck && npx playwright test --list
 ## Waiting on a model (`web4/src/ui/Thinking.tsx`)
 
 `Thinking` shows pulsing dots and a short status line (`steps`, rotating, or `at` for a real phase) with `role="status"`; it appears only after `delayMs` (400 by default), keeps its height, and shows still dots and no ellipsis under `prefers-reduced-motion`. `showElapsed` adds seconds. `Button ai` swaps the spinner for the dots on AI waits only. Used in: the setup résumé draft (`onboarding/job/Resume.tsx`), the preview search phases (`onboarding/Preview.tsx::SearchPhases`), and the `ai` buttons for brief draft (`pages/Brief.tsx`) and revise / Write it again (`pages/review/Panel.tsx`). Test: `web4/e2e/thinking.spec.ts`.
+
+## Today welcome (2026-12-09)
+
+`web4/src/pages/today/Welcome.tsx` sits above Today's content (`data-tour="welcome"`); its rules are pure and unit-tested in `today/nextStep.ts::nextStep`, `completeness`, `facts`, `greeting`. Each card reads and fails on its own (profile, setup, status, LinkedIn drafts, sources). Salary floor is parsed from the active campaign's `icp_description` (`onboarding/job/form.ts::salaryFrom`); sources come from `GET /api/candidate/sources` (chips for four kinds, minimum two). Completeness is "N of M details filled" over `JOB_FIELDS` or `CUSTOMER_FIELDS`. Spec: `web4/e2e/today-welcome.spec.ts`.
