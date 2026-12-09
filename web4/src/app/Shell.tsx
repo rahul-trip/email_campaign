@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Ellipsis, Hourglass, LoaderCircle, Pause, Plus, Search, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
 import { ago, shortDay } from "../lib/format";
@@ -20,6 +20,8 @@ import { isViewing, useCurrent } from "./session";
 import { useSetup } from "../lib/setup";
 import { useMailboxState } from "../lib/mailboxState";
 import { buttonClass } from "../ui/core";
+import { Tooltip } from "../ui/Tooltip";
+import { hint, navHint, type HintKey } from "../lib/hints";
 import { Switcher } from "./Switcher";
 import { LogoMark } from "../ui/Logo";
 import { Tour } from "../tour/Tour";
@@ -60,22 +62,27 @@ function EngineChip({ compact = false }: { compact?: boolean }) {
         : run.queued
           ? { text: "Engine waiting its turn", look: "border border-line-strong bg-surface text-ink", icon: <Hourglass className="size-4 text-ink-2" aria-hidden /> }
           : { text: `Engine running${next ? ` · next search ${next}` : ""}`, look: "border border-line-strong bg-surface text-ink", icon: <span aria-hidden className="size-2 rounded-full bg-good-dot" /> };
+  const tip: HintKey = !engine.running ? "engine.stopped" : run.stuck ? "engine.stuck" : run.running ? "engine.search" : run.queued ? "engine.waiting" : "engine.running";
   // On a phone the chip is its icon alone (its words are its name), and only when something is not normal.
   if (compact) {
     if (engine.running && !run.stuck && !run.running && !run.queued) return null;
     return (
-      <Link to="/runs" aria-label={state.text} title={state.text} className={cx("flex size-10 items-center justify-center rounded-full", state.look)}>
-        {state.icon}
-      </Link>
+      <Tooltip text={hint(tip)}>
+        <Link to="/runs" aria-label={state.text} className={cx("flex size-10 items-center justify-center rounded-full", state.look)}>
+          {state.icon}
+        </Link>
+      </Tooltip>
     );
   }
   return (
-    <Link to="/runs" className="inline-flex min-h-6 items-center rounded-full hover:opacity-90">
-      <span className={cx(chip, state.look)}>
-        {state.icon}
-        {state.text}
-      </span>
-    </Link>
+    <Tooltip text={hint(tip)}>
+      <Link to="/runs" className="inline-flex min-h-6 items-center rounded-full hover:opacity-90">
+        <span className={cx(chip, state.look)}>
+          {state.icon}
+          {state.text}
+        </span>
+      </Link>
+    </Tooltip>
   );
 }
 
@@ -85,17 +92,18 @@ function MailboxChip({ compact = false }: { compact?: boolean }) {
   if (!state || state === "ok") return null;
   const text = state === "none" ? "Mailbox not connected" : "Mailbox needs attention";
   return (
-    <Link
-      to="/settings"
-      search={{ tab: "mailboxes" } as never}
-      data-testid="mailbox-chip"
-      aria-label={text}
-      title={text}
-      className="inline-flex min-h-9 items-center gap-2 rounded-full bg-attention-soft px-3 text-small font-medium whitespace-nowrap text-attention hover:opacity-90"
-    >
-      <span aria-hidden className="mailbox-dot size-2 shrink-0 rounded-full bg-attention-dot" />
-      {compact ? "Mailbox" : text}
-    </Link>
+    <Tooltip text={hint("mailbox")}>
+      <Link
+        to="/settings"
+        search={{ tab: "mailboxes" } as never}
+        data-testid="mailbox-chip"
+        aria-label={text}
+        className="inline-flex min-h-9 items-center gap-2 rounded-full bg-attention-soft px-3 text-small font-medium whitespace-nowrap text-attention hover:opacity-90"
+      >
+        <span aria-hidden className="mailbox-dot size-2 shrink-0 rounded-full bg-attention-dot" />
+        {compact ? "Mailbox" : text}
+      </Link>
+    </Tooltip>
   );
 }
 
@@ -106,10 +114,12 @@ function Credits() {
   if (left == null) return null;
   const renew = usage.data?.period_end ? shortDay(usage.data.period_end) : null;
   return (
-    <Link to="/settings" search={{ tab: "plan" } as never} className="tnum inline-flex min-h-9 items-center rounded-lg px-2 text-body whitespace-nowrap text-ink-2 hover:bg-surface-2 hover:text-ink" title={renew ? `AI credits left. They renew ${renew}.` : "AI credits left"}>
-      {Math.floor(left / 1000).toLocaleString()} credits
-      {renew && <span className="ml-1 hidden text-small text-muted 2xl:inline">· renew {renew}</span>}
-    </Link>
+    <Tooltip text={hint("credits")}>
+      <Link to="/settings" search={{ tab: "plan" } as never} className="tnum inline-flex min-h-9 items-center rounded-lg px-2 text-body whitespace-nowrap text-ink-2 hover:bg-surface-2 hover:text-ink">
+        {Math.floor(left / 1000).toLocaleString()} credits
+        {renew && <span className="ml-1 hidden text-small text-muted 2xl:inline">· renew {renew}</span>}
+      </Link>
+    </Tooltip>
   );
 }
 
@@ -134,10 +144,12 @@ function AddButton() {
   if (mode === "job" && (!items || items.some((i) => ["sources", "profile", "campaign"].includes(i.key) && i.status === "missing"))) return null;
   const label = `Add ${words.records.toLowerCase()}`;
   return (
-    <Link to="/targets" className={buttonClass("secondary", "sm")} aria-label={label} title={label}>
-      <Plus className="size-4" aria-hidden />
-      <span className="hidden lg:inline">{label}</span>
-    </Link>
+    <Tooltip text={hint("add")}>
+      <Link to="/targets" className={buttonClass("secondary", "sm")} aria-label={label}>
+        <Plus className="size-4" aria-hidden />
+        <span className="hidden lg:inline">{label}</span>
+      </Link>
+    </Tooltip>
   );
 }
 
@@ -204,12 +216,14 @@ function WarnDot({ text, side = "right" }: { text: string; side?: "right" | "top
 }
 
 function NavLink({ item, current }: { item: NavItem & NavName; current: boolean }) {
-  return (
+  const { mode } = useMode();
+  const text = item.hint ?? navHint(mode, item.to);
+  const wrap = (el: ReactElement<{ "aria-describedby"?: string }>) => (text && !item.warn ? <Tooltip text={text}>{el}</Tooltip> : el);
+  return wrap(
     <Link
       to={item.to}
       aria-current={current ? "page" : undefined}
       data-tour={item.tour}
-      title={item.hint}
       className={cx(
         "group/nav relative flex min-h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-body whitespace-nowrap transition-colors duration-150",
         current ? "bg-surface-2 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-surface-2 hover:text-ink",
@@ -230,7 +244,7 @@ function NavLink({ item, current }: { item: NavItem & NavName; current: boolean 
           <span className="sr-only">{item.badge} {item.waiting ?? "waiting"}</span>
         </span>
       ) : null}
-    </Link>
+    </Link>,
   );
 }
 
@@ -371,7 +385,7 @@ function TabBar({ items, pathname, base }: { items: (NavItem & NavName)[]; pathn
       {main.map((item) => {
         const current = here(pathname, base, item.to);
         return (
-          <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined} data-tour={item.tour} title={item.hint} className={cx(tab, current ? "text-ink" : "text-muted")}>
+          <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined} data-tour={item.tour} className={cx(tab, current ? "text-ink" : "text-muted")}>
             {current && <span aria-hidden className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-accent-mode" />}
             <span className="relative">
               <item.icon className="size-5" aria-hidden />

@@ -142,9 +142,9 @@ export function PhoneControls({
 }: {
   search: ReactNode;
   onFilters: () => void;
-  onSort: () => void;
+  onSort?: () => void;
   filterCount: number;
-  sortLabel: string;
+  sortLabel?: string;
 }) {
   return (
     <div className="flex items-center gap-2">
@@ -166,15 +166,17 @@ export function PhoneControls({
           </span>
         )}
       </button>
-      <button
-        type="button"
-        onClick={onSort}
-        aria-haspopup="dialog"
-        aria-label={`Sort: ${sortLabel}`}
-        className={ICON_BUTTON}
-      >
-        <ArrowDownUp className="size-5" aria-hidden />
-      </button>
+      {onSort && (
+        <button
+          type="button"
+          onClick={onSort}
+          aria-haspopup="dialog"
+          aria-label={`Sort: ${sortLabel}`}
+          className={ICON_BUTTON}
+        >
+          <ArrowDownUp className="size-5" aria-hidden />
+        </button>
+      )}
     </div>
   );
 }

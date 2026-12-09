@@ -1,3 +1,5 @@
+import { Tooltip } from "../../ui/Tooltip";
+import { hint, ruleHint } from "../../lib/hints";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { saidIn, useTrack } from "../../lib/track";
 import { PRIVACY_WORDS } from "../../lib/words";
@@ -322,7 +324,7 @@ export function DraftPanel({
         <Notice tone="warn" title="The checker flagged this draft">
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             {issues.map((i) => (
-              <FlagReason key={i.rule + i.message} text={plainError(i.message)} />
+              <FlagReason key={i.rule + i.message} text={plainError(i.message)} rule={i.rule} />
             ))}
           </ul>
           {edited ? (
@@ -579,7 +581,7 @@ export function DraftPanel({
           </div>
           <ul aria-label="What the checker flagged" className="mt-2 list-disc space-y-0.5 pl-5 text-small text-ink-2 [overflow-wrap:anywhere]">
             {issues.map((i) => (
-              <FlagReason key={i.rule + i.message} text={plainError(i.message)} />
+              <FlagReason key={i.rule + i.message} text={plainError(i.message)} rule={i.rule} />
             ))}
           </ul>
           {edited && recheck.data?.passes !== false && <p className="mt-2 text-small text-muted">You edited the text, which counts as reading this.</p>}
@@ -595,7 +597,7 @@ export function DraftPanel({
       {job && !item.flagged && (issues.length > 0 || item.proof_page_reason === "no_https") && (
         <div aria-label="To look at" className="mt-4 border-t border-line pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-small font-semibold text-attention">To look at</span>
+            <Tooltip text={hint("to.look.at")}><span tabIndex={0} className="text-small font-semibold text-attention">To look at</span></Tooltip>
             {!edited && issues.length > 0 && (
               <Button size="sm" variant="secondary" ai busy={rewrite.isPending} disabled={readOnly} {...ro} onClick={() => rewrite.mutate()}>
                 Rewrite this note
@@ -604,7 +606,7 @@ export function DraftPanel({
           </div>
           <ul className="mt-2 list-disc space-y-0.5 pl-5 text-small text-ink-2 [overflow-wrap:anywhere]">
             {issues.map((i) => (
-              <FlagReason key={i.rule + i.message} text={plainError(i.message)} />
+              <FlagReason key={i.rule + i.message} text={plainError(i.message)} rule={i.rule} />
             ))}
             {item.proof_page_reason === "no_https" && <li>No page link: the note stays private. Rewriting cannot add one; this app needs an https address first.</li>}
           </ul>
@@ -613,7 +615,15 @@ export function DraftPanel({
       {compactJob && <div className="mt-4 border-t border-line pt-3">{toneRow}</div>}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line pt-3 text-small text-muted">
         <span className="tnum">
-          {compactJob ? (lint.reading_grade != null ? `Grade ${lint.reading_grade}` : "") : `${wordCount(head)} words${lint.reading_grade != null ? ` · grade ${lint.reading_grade}` : ""}`}
+          {compactJob ? "" : `${wordCount(head)} words`}
+          {lint.reading_grade != null && (
+            <Tooltip text={hint("note.grade")}>
+              <span tabIndex={0} data-testid="note-grade">
+                {compactJob ? "" : " · "}
+                {compactJob ? `Grade ${lint.reading_grade}` : `grade ${lint.reading_grade}`}
+              </span>
+            </Tooltip>
+          )}
           {edited && <span className="ml-2 font-semibold text-ink-2">Edited by you</span>}
         </span>
         <span className="flex items-center gap-3">
@@ -658,7 +668,7 @@ export function DraftPanel({
         <Notice tone="warn" title="The rewrite does not pass every check" className="mt-2">
           <ul className="list-disc pl-4">
             {revisedLint.issues?.map((i) => (
-              <FlagReason key={i.rule + i.message} text={plainError(i.message)} />
+              <FlagReason key={i.rule + i.message} text={plainError(i.message)} rule={i.rule} />
             ))}
           </ul>
           You can still approve it: your instructions come first.
@@ -1072,12 +1082,19 @@ export function DraftPanel({
 export type { Schemas };
 
 /** One flagged reason: a long one shows its first line, with "More" for the rest. */
-function FlagReason({ text }: { text: string }) {
+function FlagReason({ text, rule }: { text: string; rule?: string }) {
   const [open, setOpen] = useState(false);
+  const tip = text.startsWith("Written under older writing rules") ? ruleHint("old_rules") : rule ? ruleHint(rule) : undefined;
   const long = text.length > 110;
   return (
     <li>
-      <span className={long && !open ? "line-clamp-1" : undefined}>{text}</span>
+      {tip ? (
+        <Tooltip text={tip}>
+          <span tabIndex={0} className={long && !open ? "line-clamp-1" : undefined}>{text}</span>
+        </Tooltip>
+      ) : (
+        <span className={long && !open ? "line-clamp-1" : undefined}>{text}</span>
+      )}
       {long && (
         <button type="button" className="min-h-6 font-semibold underline" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "Less" : "More"}

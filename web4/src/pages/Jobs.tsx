@@ -3,10 +3,22 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { client, ok } from "../api/client";
 import { useMode } from "../mode/ModeContext";
-import { Block, Button, buttonClass, Card, Empty, ErrorState, PageHeader } from "../ui/core";
+import {
+  Block,
+  Button,
+  buttonClass,
+  Card,
+  Empty,
+  ErrorState,
+  PageHeader,
+} from "../ui/core";
 import { Input, Segmented } from "../ui/form";
 import { FilterMenu, QuickChips, type FilterGroup } from "../ui/FilterMenu";
 import { FilterPill } from "../ui/nav";
+import { ActiveChips, PhoneControls, ScrollTabs } from "../ui/phone";
+import { PhoneFilterSheet } from "./jobs/Phone";
+import { usePhone } from "../ui/usePhone";
+import { Search } from "lucide-react";
 import { RoleRow } from "./jobs/RoleRow";
 import { StartupCard } from "./jobs/StartupCard";
 
@@ -40,7 +52,10 @@ const GROUPS: readonly FilterGroup[] = [
     ],
   },
 ];
-const pickOf = <T extends string>(allowed: readonly T[], v: unknown): T | undefined => allowed.find((x) => x === String(v));
+const pickOf = <T extends string>(
+  allowed: readonly T[],
+  v: unknown,
+): T | undefined => allowed.find((x) => x === String(v));
 
 /** "today 09:10", "yesterday 18:02", or "3 Dec 09:10". */
 function checked(iso: string): string {
@@ -65,6 +80,8 @@ function checked(iso: string): string {
 export function JobsPage() {
   const { mode, words } = useMode();
   const navigate = useNavigate();
+  const phone = usePhone();
+  const [sheet, setSheet] = useState(false);
   const search = useSearch({ strict: false }) as {
     closeness?: Closeness;
     q?: string;
@@ -72,7 +89,10 @@ export function JobsPage() {
     posted?: string;
     contact?: string;
   };
-  const closeness: Closeness = search.closeness === "close" || search.closeness === "related" ? search.closeness : "all";
+  const closeness: Closeness =
+    search.closeness === "close" || search.closeness === "related"
+      ? search.closeness
+      : "all";
   const remote = pickOf(REMOTES, search.remote);
   const posted = pickOf(POSTED, search.posted);
   const contact = pickOf(CONTACTS, search.contact);
@@ -83,7 +103,8 @@ export function JobsPage() {
       () =>
         void navigate({
           to: ".",
-          search: (s: Record<string, unknown>) => ({ ...s, q: q.trim() || undefined }) as never,
+          search: (s: Record<string, unknown>) =>
+            ({ ...s, q: q.trim() || undefined }) as never,
           replace: true,
         }),
       300,
@@ -128,7 +149,9 @@ export function JobsPage() {
   });
   const drafts = useMemo(() => {
     const byCompany = new Map<string, string>();
-    for (const i of queue.data ?? []) if (!byCompany.has(i.company.id)) byCompany.set(i.company.id, i.message.id);
+    for (const i of queue.data ?? [])
+      if (!byCompany.has(i.company.id))
+        byCompany.set(i.company.id, i.message.id);
     return byCompany;
   }, [queue.data]);
 
@@ -136,7 +159,10 @@ export function JobsPage() {
     return (
       <>
         <PageHeader title="Jobs" />
-        <Empty title="Jobs belong to Job Search">This page lists open roles for a person looking for work. A {words.name} workspace does not have it.</Empty>
+        <Empty title="Jobs belong to Job Search">
+          This page lists open roles for a person looking for work. A{" "}
+          {words.name} workspace does not have it.
+        </Empty>
       </>
     );
 
@@ -146,7 +172,8 @@ export function JobsPage() {
   const setCloseness = (c: Closeness) =>
     void navigate({
       to: ".",
-      search: (s: Record<string, unknown>) => ({ ...s, closeness: c === "all" ? undefined : c }) as never,
+      search: (s: Record<string, unknown>) =>
+        ({ ...s, closeness: c === "all" ? undefined : c }) as never,
       replace: true,
     });
   const setFilters = (change: Record<string, string | undefined>) =>
@@ -168,43 +195,159 @@ export function JobsPage() {
   const read = first?.read_at ? checked(first.read_at) : "";
   return (
     <>
-      <PageHeader title={words.jobs} subtitle={`Open roles at your companies, read from their job boards and careers pages.${read ? ` Checked ${read}.` : ""}`} />
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <Segmented
-          label="How close to your target"
-          value={closeness}
-          onChange={setCloseness}
-          options={[
-            {
-              value: "close",
-              label: first ? `Close match · ${first.close}` : "Close match",
-            },
-            {
-              value: "related",
-              label: first ? `Related · ${first.related}` : "Related",
-            },
-            {
-              value: "all",
-              label: first ? `All · ${first.close + first.related}` : "All",
-            },
-          ]}
-        />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search roles or companies" aria-label="Search roles or companies" className="w-full sm:ml-auto sm:max-w-64" />
-      </div>
-      <div className="mb-4 flex items-center gap-2">
-        <QuickChips label="Quick filters" className="min-w-0 flex-1">
-          <FilterPill label="Remote" selected={remote === "yes"} onToggle={() => setFilters({ remote: remote === "yes" ? undefined : "yes" })} />
-          <FilterPill label="Posted this week" selected={posted === "7"} onToggle={() => setFilters({ posted: posted === "7" ? undefined : "7" })} />
-          <FilterPill label="Posted this month" selected={posted === "30"} onToggle={() => setFilters({ posted: posted === "30" ? undefined : "30" })} />
-          <FilterPill label="Someone to write to" selected={contact === "ready"} onToggle={() => setFilters({ contact: contact === "ready" ? undefined : "ready" })} />
-        </QuickChips>
-        <FilterMenu groups={GROUPS} values={{ remote, posted, contact }} onApply={setFilters} />
-        {filters > 0 && (
-          <Button variant="tertiary" size="sm" onClick={clearAll}>
-            {filters} {filters === 1 ? "filter" : "filters"} · Clear all
-          </Button>
-        )}
-      </div>
+      {phone ? (
+        <div className="space-y-0.5">
+          <header className="mb-3">
+            <h1 className="text-page font-semibold text-ink">{words.jobs}</h1>
+          </header>
+          <PhoneControls
+            filterCount={filters}
+            onFilters={() => setSheet(true)}
+            search={
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute top-3.5 left-3 size-4 text-faint"
+                  aria-hidden
+                />
+                <input
+                  type="search"
+                  aria-label="Search roles or companies"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Search roles"
+                  className="min-h-11 w-full rounded-control border border-line-strong bg-surface pr-3 pl-9 text-body text-ink placeholder:text-faint hover:border-ink-2 focus-visible:border-primary"
+                />
+              </div>
+            }
+          />
+          <ScrollTabs<Closeness>
+            label="How close to your target"
+            value={closeness}
+            always={["all"]}
+            onChange={setCloseness}
+            tabs={[
+              {
+                value: "all",
+                label: "All",
+                count: first ? first.close + first.related : undefined,
+              },
+              { value: "close", label: "Close match", count: first?.close },
+              { value: "related", label: "Related", count: first?.related },
+            ]}
+          />
+          <ActiveChips
+            chips={GROUPS.flatMap((g) => {
+              const v = { remote, posted, contact }[
+                g.key as "remote" | "posted" | "contact"
+              ];
+              const label = g.options.find((o) => o.value === v)?.label;
+              return v && label
+                ? [
+                    {
+                      key: g.key,
+                      label: `${g.label}: ${label}`,
+                      onRemove: () => setFilters({ [g.key]: undefined }),
+                    },
+                  ]
+                : [];
+            })}
+          />
+          <PhoneFilterSheet
+            open={sheet}
+            onClose={() => setSheet(false)}
+            groups={GROUPS}
+            values={{ remote, posted, contact }}
+            onChange={setFilters}
+            onClear={() =>
+              setFilters({
+                remote: undefined,
+                posted: undefined,
+                contact: undefined,
+              })
+            }
+            total={first ? total : undefined}
+          />
+        </div>
+      ) : (
+        <>
+          <PageHeader
+            title={words.jobs}
+            subtitle={`Open roles at your companies, read from their job boards and careers pages.${read ? ` Checked ${read}.` : ""}`}
+          />
+          <div className="mb-6 flex flex-wrap items-center gap-3">
+            <Segmented
+              label="How close to your target"
+              value={closeness}
+              onChange={setCloseness}
+              options={[
+                {
+                  value: "close",
+                  label: first ? `Close match · ${first.close}` : "Close match",
+                },
+                {
+                  value: "related",
+                  label: first ? `Related · ${first.related}` : "Related",
+                },
+                {
+                  value: "all",
+                  label: first ? `All · ${first.close + first.related}` : "All",
+                },
+              ]}
+            />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search roles or companies"
+              aria-label="Search roles or companies"
+              className="w-full sm:ml-auto sm:max-w-64"
+            />
+          </div>
+          <div className="mb-4 flex items-center gap-2">
+            <QuickChips label="Quick filters" className="min-w-0 flex-1">
+              <FilterPill
+                label="Remote"
+                selected={remote === "yes"}
+                onToggle={() =>
+                  setFilters({ remote: remote === "yes" ? undefined : "yes" })
+                }
+              />
+              <FilterPill
+                label="Posted this week"
+                selected={posted === "7"}
+                onToggle={() =>
+                  setFilters({ posted: posted === "7" ? undefined : "7" })
+                }
+              />
+              <FilterPill
+                label="Posted this month"
+                selected={posted === "30"}
+                onToggle={() =>
+                  setFilters({ posted: posted === "30" ? undefined : "30" })
+                }
+              />
+              <FilterPill
+                label="Someone to write to"
+                selected={contact === "ready"}
+                onToggle={() =>
+                  setFilters({
+                    contact: contact === "ready" ? undefined : "ready",
+                  })
+                }
+              />
+            </QuickChips>
+            <FilterMenu
+              groups={GROUPS}
+              values={{ remote, posted, contact }}
+              onApply={setFilters}
+            />
+            {filters > 0 && (
+              <Button variant="tertiary" size="sm" onClick={clearAll}>
+                {filters} {filters === 1 ? "filter" : "filters"} · Clear all
+              </Button>
+            )}
+          </div>
+        </>
+      )}
       {roles.isError ? (
         <ErrorState onRetry={() => void roles.refetch()} />
       ) : !first ? (
@@ -215,8 +358,13 @@ export function JobsPage() {
         </div>
       ) : items.length === 0 ? (
         search.q || closeness !== "all" || filters > 0 ? (
-          <Empty title="No roles match" action={<Button onClick={clearAll}>Show all roles</Button>}>
-            {search.q ? `Nothing matches "${search.q}"` : "Nothing in this group"}
+          <Empty
+            title="No roles match"
+            action={<Button onClick={clearAll}>Show all roles</Button>}
+          >
+            {search.q
+              ? `Nothing matches "${search.q}"`
+              : "Nothing in this group"}
             {filters > 0
               ? ` with the ${filters === 1 ? "filter" : "filters"} on (${[remote && "where", posted && "posted within", contact && "person to write to"].filter(Boolean).join(", ")}).`
               : search.q && closeness !== "all"
@@ -231,13 +379,18 @@ export function JobsPage() {
                 <Link to="/runs" className={buttonClass("secondary")}>
                   See {words.searches.toLowerCase()}
                 </Link>
-                <Link to="/settings" search={{ tab: "profile" } as never} className={buttonClass("tertiary")}>
+                <Link
+                  to="/settings"
+                  search={{ tab: "profile" } as never}
+                  className={buttonClass("tertiary")}
+                >
                   Check your profile
                 </Link>
               </div>
             }
           >
-            Roles appear here as companies are researched and their job boards are read.
+            Roles appear here as companies are researched and their job boards
+            are read.
           </Empty>
         )
       ) : (
@@ -245,19 +398,27 @@ export function JobsPage() {
           <Card className="overflow-hidden">
             <ul className="divide-y divide-line">
               {items.map((r) => (
-                <RoleRow key={`${r.company_id ?? r.company_name}|${r.url || r.title}`} role={r} draft={r.company_id ? drafts.get(r.company_id) : undefined} />
+                <RoleRow
+                  key={`${r.company_id ?? r.company_name}|${r.url || r.title}`}
+                  role={r}
+                  draft={r.company_id ? drafts.get(r.company_id) : undefined}
+                />
               ))}
             </ul>
           </Card>
           <div className="mt-4 flex flex-wrap items-center gap-4">
             {roles.hasNextPage && (
-              <Button busy={roles.isFetchingNextPage} onClick={() => void roles.fetchNextPage()}>
+              <Button
+                busy={roles.isFetchingNextPage}
+                onClick={() => void roles.fetchNextPage()}
+              >
                 Show more
               </Button>
             )}
             <span className="tnum text-small text-ink-2">
               Showing {items.length} of {total}
-              {first.companies > 0 && ` at ${first.companies} ${first.companies === 1 ? "company" : "companies"}`}
+              {first.companies > 0 &&
+                ` at ${first.companies} ${first.companies === 1 ? "company" : "companies"}`}
             </span>
           </div>
         </>
