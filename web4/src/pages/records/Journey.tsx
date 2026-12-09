@@ -121,9 +121,8 @@ function JourneyBody({ journey, waterfall, contacts }: { journey: Journey; water
       <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Tile label="Stages done" value={`${done} of ${journey.stages.length}`} />
         <Tile label={`Credits used on this ${record}`} value={credits(journey.total_credits_milli)} />
-        <p className="col-span-2 self-center text-small text-ink-2">
-          {credits(journey.lead_charges_milli ?? 0)} per-{record} charges, {credits(callCredits)} on calls
-        </p>
+        <Tile label={`Per-${record} charges`} value={credits(journey.lead_charges_milli ?? 0)} />
+        <Tile label="Credits on calls" value={credits(callCredits)} />
       </dl>
 
       <ol className="space-y-2" aria-label={`Stages of this ${record}`}>
