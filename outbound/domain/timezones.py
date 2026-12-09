@@ -4,6 +4,8 @@ checked by the service that saves it."""
 
 from __future__ import annotations
 
+import re
+
 MAX_ZONE_LENGTH = 64
 _IST = "Asia/Kolkata"
 _CET = "Europe/Berlin"
@@ -71,3 +73,8 @@ def canonical_zone(name: str) -> str:
     if not isinstance(name, str):
         return name
     return ALIASES.get(name.strip().lower(), name.strip())
+
+
+def canonical_overlap(text: str) -> str:
+    """An overlap choice with any old zone name in it made current."""
+    return re.sub(r"[A-Za-z]+/[A-Za-z_]+", lambda m: canonical_zone(m.group(0)), text)

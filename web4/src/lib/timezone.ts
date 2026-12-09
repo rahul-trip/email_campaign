@@ -32,3 +32,6 @@ export const overlapOptions = (rawZone: string) => {
   const mine = zone || "my timezone";
   return ["", "No preference", `At least 4 hours with ${mine}`, `At least 2 hours with ${mine}`, zone ? `Same timezone as ${zone} (within 1 hour)` : "Same timezone (within 1 hour)"];
 };
+
+/** A saved overlap choice with any old zone name in it made current ("with Asia/Calcutta" becomes "with Asia/Kolkata"). */
+export const canonicalOverlap = (text: string) => text.replace(/[A-Za-z]+\/[A-Za-z_]+/g, (z) => canonicalZone(z));

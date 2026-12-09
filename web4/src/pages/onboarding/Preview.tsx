@@ -31,6 +31,7 @@ import { Notice } from "../../ui/Notice";
 import { activeOf, mergeBrief, readBrief, useCampaigns, useSaveSearch, type Brief, type Campaign } from "./api";
 import { SaveError, StepFooter } from "./Frame";
 import { useDraft } from "./store";
+import { serviceWaitNote } from "../../lib/serviceWait";
 
 export const pendingKey = (workspaceId: string) => `ob.approve.${workspaceId}`;
 export const setPending = (workspaceId: string, id: string | null) => {
@@ -87,6 +88,8 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
   const runs = useQuery({ queryKey: ["runs"], queryFn: () => ok(client.GET("/api/runs")), refetchInterval: 5000 });
   const liveRun = runs.data?.find((r) => r.status === "queued" || r.status === "running");
   const live = !!liveRun;
+  const stuck = useQuery({ queryKey: ["companies", "service-wait"], queryFn: () => ok(client.GET("/api/companies", { params: { query: { status: "failed", limit: 10 } } })), refetchInterval: 15000 });
+  const serviceWait = serviceWaitNote(stuck.data?.items.map((c) => c.last_error));
   const { q, items } = useSamples(mode === "job" ? 3 : 5, live);
   const [chosen, setChosen] = useState<string | null>(null);
   const current = items.find((i) => i.company.id === chosen) ?? items[0];
@@ -154,6 +157,7 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
               : `A small search finds ${ask} real ${words.records.toLowerCase()} against your ${words.criteria.toLowerCase()} and writes a sample ${words.message.toLowerCase()} for each. It uses AI credits for every ${words.record.toLowerCase()} that passes; nothing is sent.`}
           </p>
           {liveRun && <SearchPhases run={liveRun} />}
+          {serviceWait && <Notice tone="warn" title={serviceWait.title}>{serviceWait.body}</Notice>}
           {!live && (
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="secondary" busy={start.isPending} disabled={noCredit} onClick={() => start.mutate(ask)}>Find {ask} {words.records.toLowerCase()}</Button>

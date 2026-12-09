@@ -28,3 +28,13 @@ def test_old_zone_names_become_the_current_ones() -> None:
     assert canonical_zone(" asia/calcutta ") == "Asia/Kolkata"
     assert canonical_zone("Europe/London") == "Europe/London"
     assert canonical_zone("Mars/Olympus") == "Mars/Olympus"
+
+
+def test_an_overlap_choice_names_the_current_zone() -> None:
+    from outbound.domain.timezones import canonical_overlap
+
+    assert (
+        canonical_overlap("At least 4 hours with Asia/Calcutta")
+        == "At least 4 hours with Asia/Kolkata"
+    )
+    assert canonical_overlap("No preference") == "No preference"

@@ -12,7 +12,7 @@ import { isLive, useRuns } from "../finding/runs-ui";
 import { PAGE } from "../linkedin/data";
 import { activeOf, readBrief, useCampaigns, useProfile, type Profile } from "../onboarding/api";
 import { salaryFrom } from "../onboarding/job/form";
-import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, SOURCE_KINDS, type Target } from "./nextStep";
+import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, rolesFromSearch, SOURCE_KINDS, type Target } from "./nextStep";
 
 const KIND_LABEL: Record<(typeof SOURCE_KINDS)[number], string> = { resume: "Résumé", linkedin: "LinkedIn", github: "GitHub", website: "Website" };
 const tap = "inline-flex min-h-8 items-center pointer-coarse:min-h-11";
@@ -66,7 +66,7 @@ function useFacts(job: boolean, profile: ReturnType<typeof useProfile>) {
   const salary = job ? salaryFrom(active?.icp_description) : null;
   const salaryText = salary ? [salary.currency, salary.salary].filter(Boolean).join(" ") : "";
   const segments = !job && active ? readBrief(active.icp_brief).segments : [];
-  const fs = profile.data ? facts(job ? "job" : "customer", profile.data as Profile, { salary: salaryText, segments }) : null;
+  const fs = profile.data ? facts(job ? "job" : "customer", profile.data as Profile, { salary: salaryText, segments, roles: job ? rolesFromSearch(active?.icp_description) : [] }) : null;
   const have = job && sources.data ? haveKinds(sources.data.counted_kinds.concat(sources.data.sources.map((s) => s.kind))) : null;
   return { fs, have, sources, loading: !!profile.isPending || campaigns.isPending };
 }
@@ -157,7 +157,7 @@ function SnapshotBody({ job, fs, have, edit }: { job: boolean; fs: NonNullable<R
               ),
             )}
           </ul>
-          <p className="mt-2 text-small text-muted">{kinds} of 4 kinds read (at least 2 are needed)</p>
+          <p className="mt-2 text-small text-muted">{have.resume ? `${kinds} of 4 kinds read (a résumé alone is enough)` : `${kinds} of 4 kinds read (a résumé alone, or at least 2 kinds, is needed)`}</p>
         </div>
       )}
       <div className="mt-4 border-t border-line pt-3">

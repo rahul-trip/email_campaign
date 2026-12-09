@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiProblem, client, ok } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { useTrack } from "../../../lib/track";
-import { browserZone, canonicalZone, overlapOptions } from "../../../lib/timezone";
+import { browserZone, canonicalZone, canonicalOverlap, overlapOptions } from "../../../lib/timezone";
 import { Block, Button } from "../../../ui/core";
 import { TimezoneField } from "../../../ui/TimezoneField";
 import { ChipEditor, ChipToggle, Field, Input, Segmented, Select } from "../../../ui/form";
@@ -79,7 +79,7 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
       </div>
     ) : null;
   };
-  const overlap = seeker.overlap;
+  const overlap = canonicalOverlap(seeker.overlap);
   const setOverlap = (v: string) => setSeeker?.({ overlap: v });
   const zone = canonicalZone(seeker.timezone ?? "");
   // Nothing saved yet: start from the browser's own zone (the person can change it).

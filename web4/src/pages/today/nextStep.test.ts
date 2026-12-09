@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, type NextInput } from "./nextStep.ts";
+import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, rolesFromSearch, type NextInput } from "./nextStep.ts";
 
 const base: NextInput = { setupDone: true, review: 0, linkedin: 0, missing: null, searching: true, looked: 5, nouns: { message: "intro note", messages: "intro notes" } };
 
@@ -47,4 +47,10 @@ test("most valuable missing asks for sources first, for job seekers", () => {
   assert.equal(mostValuableMissing("job", fs, haveKinds(["resume"]))?.label, "your LinkedIn profile");
   assert.equal(mostValuableMissing("job", fs, haveKinds(["resume", "linkedin", "github"]))?.label, "current role");
   assert.equal(mostValuableMissing("customer", facts("customer", {}, { salary: "", segments: [] }), null)?.label, "company");
+});
+
+test("roles come from the saved search when the profile lacks them", () => {
+  const search = "Companies that could hire me.\nRoles I want: Product Manager, Programme Manager.\nWhere: Pune.";
+  const fs = facts("job", {}, { salary: "", segments: [], roles: rolesFromSearch(search) });
+  assert.equal(fs.find((f) => f.key === "roles")?.value, "Product Manager, Programme Manager");
 });
