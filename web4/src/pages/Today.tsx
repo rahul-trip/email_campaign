@@ -77,7 +77,7 @@ export function Today() {
     return (
       <>
         <Welcome>
-          <PageHeader title="Today" subtitle={subtitle} />
+          <PageHeader title={words.home} subtitle={subtitle} />
         </Welcome>
         <FirstDay>{sections}</FirstDay>
       </>
@@ -86,7 +86,7 @@ export function Today() {
   return (
     <>
       <Welcome>
-        <PageHeader title="Today" subtitle={subtitle} />
+        <PageHeader title={words.home} subtitle={subtitle} />
       </Welcome>
 
       {!job && <NumberStrip />}

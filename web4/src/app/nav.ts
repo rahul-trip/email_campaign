@@ -63,7 +63,7 @@ export function useNav(): NavItem[] {
     refetchIntervalInBackground: false,
   });
   const items: NavItem[] = [
-    { to: "/", label: "Today", icon: CalendarDays, tour: "nav-today" },
+    { to: "/", label: words.home, icon: CalendarDays, tour: "nav-today" },
     { to: "/review", label: words.toApprove, icon: CircleCheckBig, badge: review, waiting: "waiting for approval", tone: "plain", tour: "nav-review" },
     { to: "/linkedin", label: "LinkedIn messages", icon: MessageSquare, badge: linkedin.data ?? 0, waiting: "LinkedIn messages waiting", tone: "plain" },
     { to: "/attention", label: words.needsYou, icon: TriangleAlert, badge: needsYou, waiting: "need you", tone: "attention", tour: "nav-attention" },
