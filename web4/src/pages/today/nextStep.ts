@@ -53,7 +53,7 @@ export const CUSTOMER_FIELDS = [
 
 export type Labels = { skills?: string };
 
-export function facts(mode: Mode, p: Profile, extra: { salary: string; segments: string[] }): Fact[] {
+export function facts(mode: Mode, p: Profile, extra: { salary: string; segments: string[]; roles?: string[] }): Fact[] {
   const make = (key: string, label: string, value: string): Fact => ({ key, label, value, missing: !value });
   if (mode === "job") {
     const years = text(p.years);
@@ -62,7 +62,8 @@ export function facts(mode: Mode, p: Profile, extra: { salary: string; segments:
       make("experience", "Experience", years ? `${years} ${years === "1" ? "year" : "years"}` : ""),
       make("location", "Location", text(p.location)),
       make("timezone", "Timezone", text(p.timezone)),
-      make("roles", "Roles sought", list(p.roles_sought).join(", ")),
+      // The profile's own list, else the roles saved with the search ("Roles I want" in its text).
+      make("roles", "Roles sought", (list(p.roles_sought).length ? list(p.roles_sought) : extra.roles ?? []).join(", ")),
       make("notice", "Notice period", text(p.notice_period)),
       make("salary", "Salary floor", extra.salary.trim()),
     ];
@@ -153,4 +154,10 @@ export function nextStep(i: NextInput): Step {
   if (!i.searching && i.looked === 0)
     return { key: "search", title: "Start a search", detail: "Nothing has been found yet.", primary: { label: "Start a search", target: { to: "/runs" } } };
   return { key: "caught_up", title: "You're all caught up", detail: "Nothing needs you right now. New work appears here as it is found.", secondary: { label: "See what was found", target: { to: "/leads" } } };
+}
+
+/** The roles a saved search lists ("Roles I want: A, B."), for a profile that does not hold them itself. */
+export function rolesFromSearch(text: string | null | undefined): string[] {
+  const m = /^Roles I want: (.+?)\.?$/m.exec(text ?? "");
+  return m ? m[1].split(",").map((r) => r.trim()).filter(Boolean) : [];
 }

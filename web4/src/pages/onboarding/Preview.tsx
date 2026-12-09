@@ -31,6 +31,7 @@ import { Notice } from "../../ui/Notice";
 import { activeOf, mergeBrief, readBrief, useCampaigns, useSaveSearch, type Brief, type Campaign } from "./api";
 import { SaveError, StepFooter } from "./Frame";
 import { useDraft } from "./store";
+import { serviceWaitNote } from "../../lib/serviceWait";
 
 export const pendingKey = (workspaceId: string) => `ob.approve.${workspaceId}`;
 export const setPending = (workspaceId: string, id: string | null) => {
@@ -87,6 +88,8 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
   const runs = useQuery({ queryKey: ["runs"], queryFn: () => ok(client.GET("/api/runs")), refetchInterval: 5000 });
   const liveRun = runs.data?.find((r) => r.status === "queued" || r.status === "running");
   const live = !!liveRun;
+  const stuck = useQuery({ queryKey: ["companies", "service-wait"], queryFn: () => ok(client.GET("/api/companies", { params: { query: { status: "failed", limit: 10 } } })), refetchInterval: 15000 });
+  const serviceWait = serviceWaitNote(stuck.data?.items.map((c) => c.last_error));
   const { q, items } = useSamples(mode === "job" ? 3 : 5, live);
   const [chosen, setChosen] = useState<string | null>(null);
   const current = items.find((i) => i.company.id === chosen) ?? items[0];
@@ -154,6 +157,7 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
               : `A small search finds ${ask} real ${words.records.toLowerCase()} against your ${words.criteria.toLowerCase()} and writes a sample ${words.message.toLowerCase()} for each. It uses AI credits for every ${words.record.toLowerCase()} that passes; nothing is sent.`}
           </p>
           {liveRun && <SearchPhases run={liveRun} />}
+          {serviceWait && <Notice tone="warn" title={serviceWait.title}>{serviceWait.body}</Notice>}
           {!live && (
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="secondary" busy={start.isPending} disabled={noCredit} onClick={() => start.mutate(ask)}>Find {ask} {words.records.toLowerCase()}</Button>
@@ -241,32 +245,44 @@ function SearchPhases({ run }: { run: Run }) {
     return `Writing a sample ${words.message.toLowerCase()} for each`;
   };
   const [info, setInfo] = useState<number | null>(null);
-  const about = (i: number): { title: string; body: string[] } =>
-    [
-      {
-        title: `${phaseLabel("looking", kind)}: asking the sources`,
+  const about = (i: number): { title: string; body: string[] } => {
+    const who = mode === "job" ? "companies that could hire you" : "companies that could become your customers";
+    const note = words.message.toLowerCase();
+    const found = ff?.found ?? 0;
+    const fit = ff?.fit ?? 0;
+    const state: PhaseState = i < at ? "done" : i === at ? "active" : "waiting";
+    if (i === 0)
+      return {
+        title: phaseLabel("looking", kind) ?? "Looking",
         body: [
-          mode === "job"
-            ? "We ask several places for companies that could hire you: job boards, hiring posts, company career pages and web search."
-            : "We ask several places for companies that look like your best customers: startup lists, company registers and web search.",
-          ff ? `So far ${ff.found} found.` : "Nothing is back yet. This usually takes a minute or two.",
+          state === "done"
+            ? `Done. We asked ${mode === "job" ? "job boards, hiring posts, company career pages and web search" : "startup lists, company registers and web search"} and found ${found} ${found === 1 ? "company" : "companies"}.`
+            : state === "active"
+              ? `Right now we are asking ${mode === "job" ? "job boards, hiring posts, company career pages and web search" : "startup lists, company registers and web search"} for ${who}. ${found > 0 ? `${found} ${found === 1 ? "has" : "have"} turned up so far.` : "Nothing has come back yet; this usually takes a minute or two."}`
+              : "This starts as soon as the search gets its turn. We will ask several places for " + who + ".",
+          "Next, each one is checked against what you told us you want.",
         ],
-      },
-      {
-        title: `${phaseLabel("screening", kind)}: against your must-haves`,
+      };
+    if (i === 1)
+      return {
+        title: phaseLabel("screening", kind) ?? "Checking",
         body: [
-          "Each company is read against the must-haves and deal-breakers you chose. Only the ones that fit go further.",
-          ff ? `So far ${ff.fit} fit.` : "Counts appear here as the first companies are checked.",
+          state === "waiting"
+            ? `Once companies come back, we read each one against the must-haves and deal-breakers you chose. Only the ones that fit go further.`
+            : `We are reading each company against the must-haves and deal-breakers you chose. ${found > 0 ? `${fit} of ${found} fit so far.` : "Counts show here as the first ones are checked."}`,
+          `Next, for every company that fits we research it and write a sample ${note}.`,
         ],
-      },
-      {
-        title: `${phaseLabel("researching", kind)}: a sample for each`,
-        body: [
-          `For each company that fits, we research it, find a person to write to and write a sample ${words.message.toLowerCase()}.`,
-          "These are samples only. Nothing is sent, and nothing is saved to a mailbox.",
-        ],
-      },
-    ][i]!;
+      };
+    return {
+      title: phaseLabel("researching", kind) ?? "Researching",
+      body: [
+        state === "waiting"
+          ? `For each company that fits, we will research it, find a person to write to and write a sample ${note}.`
+          : `We are researching each company that fit${fit > 0 ? ` (${fit} so far)` : ""}, finding a person to write to and writing a sample ${note}.`,
+        `These are samples only. Nothing is sent. You will see them here to check, and nothing is saved to a mailbox until you approve one.`,
+      ],
+    };
+  };
   return (
     <>
     <InfoDialog open={info !== null} title={info === null ? "" : about(info).title} onClose={() => setInfo(null)}>

@@ -23,8 +23,9 @@ from outbound.domain.outcomes import Bucket, bucket_of
 from outbound.domain.qualification import is_hot
 from outbound.domain.track import track_of
 from outbound.logging import get_logger
+from outbound.runner.failures import customer_error
 from outbound.runner.tick import TickReport
-from outbound.services.runs import RunService
+from outbound.services.runs import RunLead, RunService
 
 log = get_logger(__name__)
 
@@ -61,6 +62,9 @@ class ActivityNotifier:
             0  # only leads that now wait on a person; a retry or a screen-out is not news
         )
         hot: list[tuple[str, str, int]] = []
+        # Leads that stopped because a service is at its limit or did not answer: they retry by
+        # themselves, so the run did not "move them on" and nobody needs to act.
+        waiting = sum(1 for lead in leads if _waiting_on_service(lead))
         with self._uow(workspace_id) as uow:
             for lead in leads:
                 if lead.outcome in ("held", "failed") and _needs_a_person(
@@ -98,7 +102,12 @@ class ActivityNotifier:
             self._tell(
                 workspace_id,
                 NotificationKind.RUN_FINISHED,
-                {"run_id": run_id, "drafts": len(drafts), "moved": len(leads)},
+                {
+                    "run_id": run_id,
+                    "drafts": len(drafts),
+                    "moved": len(leads) - waiting,
+                    "waiting": waiting,
+                },
             )
 
     def after_tick(self, workspace_id: str, report: TickReport) -> None:
@@ -178,6 +187,14 @@ def _ready_on_linkedin(uow: UnitOfWork, company: Company) -> bool:
         and track_of(workspace.sender_profile) is Track.CORPORATE
         and bool(uow.companies.with_linkedin_messages([company.id]))
     )
+
+
+def _waiting_on_service(lead: RunLead) -> bool:
+    """The run stopped this lead because a service was at its limit or did not answer (the stored
+    text says it will be tried again; ``customer_error`` words it without the vendor)."""
+    if lead.outcome != "failed":
+        return False
+    return "We'll try again" in (customer_error(lead.steps[-1].detail) or "")
 
 
 def _needs_a_person(uow: UnitOfWork, company: Company) -> bool:

@@ -126,3 +126,28 @@ def test_every_kind_the_notifier_writes_is_a_known_kind() -> None:
         "drafts_ready", "hot_lead", "needs_attention", "auto_approved",
         "run_finished", "run_failed", "discovery_paused", "account",
     }  # fmt: skip
+
+
+def test_a_run_stopped_by_a_service_limit_says_it_is_waiting_not_moved_on(
+    api: Api, container: Container, factory: UnitOfWorkFactory, ws: str
+) -> None:
+    with factory(ws) as uow:
+        run_id = uow.runs.start(RunKind.PIPELINE, {})
+        company = uow.companies.create(domain="wait.example", source=CompanySource.MANUAL)
+        uow.events.append(
+            EntityType.COMPANY,
+            company.id,
+            "status_changed",
+            "system",
+            {
+                "from": "discovered",
+                "to": "failed",
+                "error": "tavily: POST /search: 432 usage limit exceeded",
+                "run_id": run_id,
+            },
+        )
+        uow.runs.finish(run_id, RunStatus.SUCCEEDED, {})
+        uow.commit()
+    notifier(container).after_run(ws, run_id, by_person=True)
+    [done] = of(api, "run_finished")
+    assert done["data"]["waiting"] == 1 and done["data"]["moved"] == 0
