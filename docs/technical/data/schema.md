@@ -576,13 +576,14 @@ CREATE TABLE lead_plans (                          -- migration 0039, ADR 0041
 -- lead_plan_set / lead_plan_cleared on the company. Deleted with the lead and the workspace.
 -- Row-level security as for every tenant table.
 
-CREATE TABLE lead_outcomes (                       -- migration 0049, job seekers only
+CREATE TABLE lead_outcomes (                       -- migration 0049; 0058 adds meeting, not_now
   company_id   TEXT NOT NULL,                      -- tenant-bound FK, ON DELETE CASCADE; one per lead
                                                    -- (UNIQUE workspace_id, company_id)
-  outcome      TEXT NOT NULL CHECK (outcome IN ('replied','interview','not_here','no')),
+  outcome      TEXT NOT NULL CHECK (outcome IN ('replied','interview','not_here','no','meeting','not_now')),
   set_by       TEXT NOT NULL                       -- the actor, e.g. user:<id>
 );
--- What came of a company, as the person recorded it ('not_here': not hiring in my country). The
+-- What came of a company, as the person recorded it ('not_here': not hiring in my country; a job
+-- seeker records replied/interview/not_here/no, a seller replied/meeting/not_now/no). The
 -- engine never reads it. Events lead_outcome_set / lead_outcome_cleared keep the history. Deleted
 -- with the lead and the workspace. Row-level security as for every tenant table.
 

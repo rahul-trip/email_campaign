@@ -46,6 +46,7 @@ Drafting one: `outbound.db.migrate.generate(url, message)` runs Alembic autogene
 | `0052` | 2026-12-04 | `discovery_candidates.roles` (JSON, default empty): open roles a source confirmed | Additive | Drops the column |
 | `0053` | 2026-12-07 | Adds `companies.archived_at` (nullable). Code from before it ignores the column, so after a rollback archived leads are listed and worked on again | Add column | Drops the column: archived leads come back |
 | `0054` | 2026-12-07 | `auth_tokens.purpose` also allows `sign_in` | Widen | Deletes sign-in links, then narrows |
+| `0058` | 2026-12-10 | `lead_outcomes.outcome` also allows `meeting` and `not_now` (a seller's outcomes) | Widen | Maps meeting to interview and not_now to no, then narrows |
 
 All five are compatible with the release before them: old code runs on the new schema. 0002 drops a constraint, but only a stricter one that old code never relied on to be absent.
 

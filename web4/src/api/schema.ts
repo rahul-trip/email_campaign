@@ -1983,9 +1983,10 @@ export interface paths {
         get?: never;
         /**
          * Set Outcome
-         * @description Record what came of a company (replied, interview, not hiring in my country, a no), or
-         *     clear it with ``outcome`` null. Only for a job-seeker workspace. The engine does not read
-         *     it and nothing is sent.
+         * @description Record what came of a company, or clear it with ``outcome`` null. A job seeker records
+         *     replied, interview, not_here or no; a seller replied, meeting, not_now or no (another
+         *     kind's value is 409 ``outcome_not_for_workspace``). The engine does not read it and
+         *     nothing is sent.
          */
         put: operations["set_outcome_api_companies__company_id__outcome_put"];
         post?: never;
@@ -6461,11 +6462,11 @@ export interface components {
         };
         /**
          * LeadOutcome
-         * @description What came of a company, for a job seeker (``lead_outcomes``). A note the person keeps;
-         *     nothing reads it but the reports.
+         * @description What came of a company (``lead_outcomes``). A note the person keeps; nothing reads it but
+         *     the reports. A job seeker records ``SEEKER_OUTCOMES``, a seller ``SELLER_OUTCOMES``.
          * @enum {string}
          */
-        LeadOutcome: "replied" | "interview" | "not_here" | "no";
+        LeadOutcome: "replied" | "interview" | "not_here" | "no" | "meeting" | "not_now";
         /** LeadSummaryOut */
         LeadSummaryOut: {
             /** Contact Name */
@@ -7118,11 +7119,15 @@ export interface components {
             /** Contacted */
             contacted: number;
             /** Interview */
-            interview: number;
+            interview?: number | null;
+            /** Meeting */
+            meeting?: number | null;
             /** No */
             no: number;
             /** Not Here */
-            not_here: number;
+            not_here?: number | null;
+            /** Not Now */
+            not_now?: number | null;
             /** Replied */
             replied: number;
             /** Waiting */
@@ -12337,7 +12342,7 @@ export interface operations {
                 plan?: ("any" | "approve" | "linkedin" | "add_person" | "retry" | "wait" | "skip") | null;
                 plan_due?: boolean | null;
                 matching_roles?: boolean | null;
-                outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
+                outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no" | "meeting" | "not_now") | null;
                 archived?: boolean;
                 added_days?: number | null;
                 sort?: "newest" | "fit" | "updated" | "name" | "status" | "country" | "source" | "priority";
@@ -12421,7 +12426,7 @@ export interface operations {
                 plan?: ("any" | "approve" | "linkedin" | "add_person" | "retry" | "wait" | "skip") | null;
                 plan_due?: boolean | null;
                 matching_roles?: boolean | null;
-                outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
+                outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no" | "meeting" | "not_now") | null;
                 archived?: boolean;
                 added_days?: number | null;
             };

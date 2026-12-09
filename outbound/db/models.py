@@ -1113,8 +1113,8 @@ class LeadPlanRow(Mutable, Base):
 
 
 class LeadOutcomeRow(Mutable, Base):
-    """What came of a company, for a job seeker (migration 0049): one per company, apart from
-    ``companies`` so recording it never bumps the lead's ``row_version``."""
+    """What came of a company (migration 0049; 0058 adds the seller's two): one per company, apart
+    from ``companies`` so recording it never bumps the lead's ``row_version``."""
 
     __tablename__ = "lead_outcomes"
     __table_args__ = (

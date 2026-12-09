@@ -9,9 +9,12 @@ export const OUTCOME_LABELS: Record<OutcomeValue, string> = {
   interview: "Interview",
   not_here: "Not hiring in my country",
   no: "No",
+  meeting: "Meeting booked",
+  not_now: "Not now",
 };
 
-export const OUTCOMES = Object.keys(OUTCOME_LABELS) as OutcomeValue[];
+/** The job seeker's four; the seller's (meeting, not now) get their screens later. */
+export const OUTCOMES: OutcomeValue[] = ["replied", "interview", "not_here", "no"];
 
 /** The same on a small chip, where no question stands beside it. */
 export const OUTCOME_CHIP: Record<OutcomeValue, string> = { ...OUTCOME_LABELS, not_here: "Not in my country", no: "Said no" };

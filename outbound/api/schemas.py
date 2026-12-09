@@ -1263,9 +1263,12 @@ class OutcomeCountsOut(Out):
     contacted: int  # companies reached by a sent email or LinkedIn message, or with an outcome
     waiting: int  # contacted, no outcome yet
     replied: int
-    interview: int
-    not_here: int
     no: int
+    # A job seeker's two and a seller's two; the other kind's are left out of the answer.
+    interview: int | None = Field(default=None, exclude_if=lambda v: v is None)
+    not_here: int | None = Field(default=None, exclude_if=lambda v: v is None)
+    meeting: int | None = Field(default=None, exclude_if=lambda v: v is None)
+    not_now: int | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class QualityOut(Out):
@@ -1278,7 +1281,7 @@ class QualityOut(Out):
     unedited_share: float | None
     flag_rate: float | None
     catch_all_share: float | None
-    # A job seeker's outcomes, in companies; left out for a seller, so the answer is as it was.
+    # The outcomes of the workspace's kind, in companies.
     outcomes: OutcomeCountsOut | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
