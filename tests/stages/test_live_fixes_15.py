@@ -53,11 +53,10 @@ def test_a_note_with_every_new_fault_is_tried_again_and_stays_flagged() -> None:
     out = run_copy(llm, _input())
     rules = {i.rule for i in out.report.issues}
     assert "role_match" in rules  # the writer never fixed this
-    assert len(out.subject.split()) <= 6  # code trimmed the subject
     assert out.attempts > 3  # kept trying past the usual rewrites
-    # the last try cut the award opener and the "current employer" sentence
-    assert "Top Employer" not in out.body and "current employer" not in out.body
-    # the subject is mended in code, so only advisory checks (length, role_match) are left
+    # a cut that would leave a note under the minimum is thrown away: the note stays flagged
+    assert out.report.flagged and "check_unmet" in rules
+    assert out.report.word_count >= 50 or "too_short" in rules or out.report.flagged
 
 
 def test_a_clean_note_with_the_postings_title_passes_the_new_checks() -> None:

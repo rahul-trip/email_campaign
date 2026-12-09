@@ -112,7 +112,7 @@ CORPORATE_HARD_RULES = (
     "role_match",
     "current_employer",
 )
-CORPORATE_UNMET_RULES = ("reading_level", "weak_opener", "structure", "subject")
+CORPORATE_UNMET_RULES = ("reading_level", "weak_opener", "structure", "subject", "too_short")
 GREETINGS = ("Hi", "Hello", "Dear")
 
 
@@ -847,6 +847,13 @@ def build_copy_graph(  # type: ignore[no-untyped-def]
     # Only a job seeker's note stops rewriting early; a seller's graph is exactly what it was.
     seeker_note = inp.kind is WorkspaceKind.JOB_SEEKER
 
+    def whole(before: str, after: LintReport, after_body: str) -> bool:
+        """A corporate note's cut is kept only when the note is still whole: at least the
+        minimum length, and still asking its question if it asked one."""
+        if not (seeker_note and track_of(inp.sender) is Track.CORPORATE):
+            return True
+        return after.word_count >= low and ("?" in after_body or "?" not in before)
+
     def code_fixed(draft: Draft, body: str, report: LintReport) -> tuple[Draft, str, LintReport]:
         """A corporate note's faults that code can mend (an award opener, the stock triad, "my
         current employer", a subject over six words), mended on every try, each kept only when
@@ -889,6 +896,7 @@ def build_copy_graph(  # type: ignore[no-untyped-def]
                 len(after.issues) < len(report.issues)
                 and {i.rule for i in after.issues} <= before_rules
                 and after.word_count * 2 >= report.word_count
+                and whole(body, after, new_body)
             ):
                 draft, body, report = candidate, new_body, after  # fewer, and nothing new
         return draft, body, report
@@ -930,7 +938,9 @@ def build_copy_graph(  # type: ignore[no-untyped-def]
         ):  # the last try: cut the sentence that says what the profile does not, if that is clean
             candidate = draft.model_copy(update={"body": cleaned})
             after = checked(candidate, assemble_email(inp, candidate))
-            if len(after.issues) < len(report.issues):
+            if len(after.issues) < len(report.issues) and whole(
+                body, after, assemble_email(inp, candidate)
+            ):
                 draft, body, report = candidate, assemble_email(inp, candidate), after
         if (
             last
@@ -940,7 +950,9 @@ def build_copy_graph(  # type: ignore[no-untyped-def]
         ):  # the last try: cut the unsupported "sells" sentence and a weak opening
             candidate = draft.model_copy(update={"body": trimmed})
             after = checked(candidate, assemble_email(inp, candidate))
-            if len(after.issues) <= len(report.issues):
+            if len(after.issues) <= len(report.issues) and whole(
+                body, after, assemble_email(inp, candidate)
+            ):
                 draft, body, report = candidate, assemble_email(inp, candidate), after
         if last and any(i.rule == "employer_named" for i in report.issues):
             # the last try: cut the sentences that name an employer; a note that still names one
@@ -949,7 +961,7 @@ def build_copy_graph(  # type: ignore[no-untyped-def]
             if cut is not None and not employer_issues(draft.subject, employers):
                 candidate = draft.model_copy(update={"body": cut})
                 after = checked(candidate, assemble_email(inp, candidate))
-                if len(after.issues) <= len(report.issues):
+                if len(after.issues) <= len(report.issues):  # privacy beats length
                     draft, body, report = candidate, assemble_email(inp, candidate), after
         if last and corporate and any(i.rule == "current_employer" for i in report.issues):
             # the last try: cut the sentence that says "my current employer"
@@ -957,11 +969,23 @@ def build_copy_graph(  # type: ignore[no-untyped-def]
             if cut is not None and not current_employer_issues(draft.subject):
                 candidate = draft.model_copy(update={"body": cut})
                 after = checked(candidate, assemble_email(inp, candidate))
-                if len(after.issues) <= len(report.issues):
+                if len(after.issues) <= len(report.issues):  # privacy beats length
                     draft, body, report = candidate, assemble_email(inp, candidate), after
         if last and corporate:
             # A grade, opening, structure or subject that still fails after every try is never
             # shown as ready.
+            if report.word_count < low:  # a note this short is never sendable
+                report = LintReport(
+                    (
+                        *report.issues,
+                        LintIssue(
+                            "too_short",
+                            f"The note is {report.word_count} words; it needs at least {low}.",
+                        ),
+                    ),
+                    report.word_count,
+                    report.reading_grade,
+                )
             unmet = [i for i in report.issues if i.rule in CORPORATE_UNMET_RULES]
             if unmet:
                 report = LintReport(

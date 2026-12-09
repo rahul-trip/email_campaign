@@ -8,7 +8,7 @@ test("a clean note can be approved and a flagged one cannot", () => {
   assert.deepEqual(approveBlockers(open), []);
   assert.equal(failsChecks({ flagged: false, edited: false, flagRead: false, issues: [], editFails: false }), false);
   // a blocking rule: never, even once read
-  for (const rule of ["reading_level", "weak_opener", "check_unmet", "current_employer"]) {
+  for (const rule of ["reading_level", "weak_opener", "check_unmet", "current_employer", "too_short"]) {
     assert.equal(failsChecks({ flagged: true, edited: false, flagRead: true, issues: [{ rule }], editFails: false }), true, rule);
   }
   // flagged, not blocking: read first

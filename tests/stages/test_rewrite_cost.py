@@ -102,3 +102,17 @@ def test_capped_writes_stop_early_and_stay_flagged() -> None:
     out, count = _run(GOOD.replace("I ran", LONG + " I ran"), max_writes=2)
     assert count["seeker_actor"] == 2 and count["seeker_critic"] <= 1
     assert "check_unmet" in {i.rule for i in out.report.issues}
+
+
+def test_a_cut_that_would_shrink_the_note_below_the_minimum_is_not_kept() -> None:
+    from outbound.services.review import BLOCKING_RULES
+
+    short = (
+        "Hooli is a Top Employer for 2026.\n\n"
+        "I am looking for the Compensation Analyst role. Is your team hiring for that work?"
+    )
+    out, _ = _run(short)
+    rules = {i.rule for i in out.report.issues}
+    assert "Top Employer" in out.body  # the cut was thrown away
+    assert out.report.flagged and "check_unmet" in rules and "too_short" in rules
+    assert "too_short" in BLOCKING_RULES
