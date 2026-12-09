@@ -6,7 +6,7 @@ API="${API_URL:-http://127.0.0.1:8765}"
 JAR="$(mktemp)"
 trap 'rm -f "$JAR"' EXIT
 H="-H X-Requested-With:outbound -H Content-Type:application/json"
-me=$(curl -s -c "$JAR" $H -d '{"email":"operator@e2e.example","password":"e2e-password-1234567"}' "$API/api/auth/login")
+me=$(curl -s -c "$JAR" $H -d '{"email":"operator@e2e.example","password":"E2e-password-1234567!"}' "$API/api/auth/login")
 WS=$(printf '%s' "$me" | python3 -c "import sys,json; print([w['id'] for w in json.load(sys.stdin)['workspaces'] if w['slug']=='default'][0])")
 add() {
   row=$(curl -s -b "$JAR" $H -H "X-Workspace-Id: $WS" -d "{\"company\":\"$1\",\"person\":\"$2\",\"title\":\"$3\"}" "$API/api/targets" |
