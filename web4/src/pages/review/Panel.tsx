@@ -145,7 +145,7 @@ export function DraftPanel({
   }, [text]);
   const recheck = useQuery({
     queryKey: ["review-check", id, settled],
-    enabled: job && edited,
+    enabled: job && edited && !readOnly,
     queryFn: () => ok(client.POST("/api/review/{message_id}/check", { params: { path: { message_id: id } }, body: { body: settled } })),
   });
   const editFails = job && edited && (settled !== text || recheck.isPending || recheck.data?.passes === false);
@@ -573,7 +573,7 @@ export function DraftPanel({
               <FlagReason key={i.rule + i.message} text={plainError(i.message)} />
             ))}
           </ul>
-          {edited && !job && <p className="mt-2 text-small text-muted">You edited the text, which counts as reading this.</p>}
+          {edited && recheck.data?.passes !== false && <p className="mt-2 text-small text-muted">You edited the text, which counts as reading this.</p>}
           {edited && job && recheck.data?.passes === false && (
             <ul aria-label="What your edit still fails" className="mt-2 list-disc space-y-0.5 pl-5 text-small text-ink-2 [overflow-wrap:anywhere]">
               {recheck.data.reasons.map((r) => (
