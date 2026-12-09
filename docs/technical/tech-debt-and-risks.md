@@ -449,6 +449,12 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Mitigation:** a note that still fails is flagged and rewritten from the copy step, never shown as ready.
 - **Next:** the 6l gate's check that no private term appears.
 
+### R-93 · P2 · Reliability: a rewrite lost with a restart left the lead working with no note — mitigated
+
+- **Risk:** a rewrite cancels the waiting note and sends the lead back to the copy step. If the worker restarted or the writer failed, the lead stayed at `email_ready` with no draft (live run 10, bug 31).
+- **Mitigation:** the earlier note is never changed. `outbound/runner/runner.py::Runner._restore_rewrite` writes it back as a new waiting draft, flagged *The rewrite did not finish; your earlier note is kept*, when the copy stage fails; `Runner.recover_stale_rewrites` (every tick) does the same for a rewrite asked more than 20 minutes ago (`messages.rewrite_asked_at`, `MessageRepository.restore_rewritten`).
+- **Next:** none known; the restored note is flagged, and a person may ask again.
+
 ## Closed entries
 
 ### R-78 · P2 · Reports: AI credits showed 0 for all work since per-lead pricing — closed 2026-12-07

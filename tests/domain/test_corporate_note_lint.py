@@ -74,3 +74,39 @@ def test_the_ask_uses_the_matched_postings_title() -> None:
     assert role_match_issues(wrong, []) == []
     assert role_match_issues(wrong, None) == []
     assert isinstance(role_match_issues(wrong, roles)[0], LintIssue)
+
+
+def test_a_near_miss_of_the_posting_title_is_flagged_and_mended() -> None:
+    from outbound.domain.corporate_note_lint import with_posting_title
+
+    roles = [{"title": "Compensation Analyst", "match": True}]
+    body = "Northfield hires.\n\nI saw your Compensation Program Manager posting. Is it open?"
+    found = role_match_issues(body, roles)
+    assert [i.rule for i in found] == ["role_match"]
+    fixed = with_posting_title(body, roles)
+    assert fixed is not None and "your Compensation Analyst posting" in fixed
+    assert role_match_issues(fixed, roles) == []
+    assert with_posting_title(fixed, roles) is None
+
+
+def test_a_posting_level_is_cut_from_the_ask_but_kept_where_the_posting_is_named() -> None:
+    from outbound.domain.corporate_note_lint import posting_level_issues, without_posting_level
+
+    roles = [{"title": "Compensation Analyst III", "match": True}]
+    body = (
+        "I saw your Compensation Analyst III posting.\n\n"
+        "I would like to be considered as a Compensation Analyst III."
+    )
+    assert [i.rule for i in posting_level_issues(body, roles, "Pay Analyst")] == ["posting_level"]
+    fixed = without_posting_level(body, roles, "Pay Analyst")
+    assert fixed is not None
+    assert "your Compensation Analyst III posting" in fixed
+    assert "considered as a Compensation Analyst." in fixed
+    assert role_match_issues(fixed, roles) == []
+    # the person's own level lets it stand
+    assert posting_level_issues(body, roles, "Compensation Analyst III") == []
+
+
+def test_a_product_list_opener_is_weak() -> None:
+    found = award_opener_issues("Northfield's platform includes payroll, tax and time.\n\nOk.")
+    assert [i.rule for i in found] == ["weak_opener"]

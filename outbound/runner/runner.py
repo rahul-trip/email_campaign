@@ -116,6 +116,9 @@ def vendor_reset(error: BaseException) -> datetime | None:
     return None
 
 
+STALE_REWRITE = timedelta(minutes=20)  # a rewrite takes minutes; older than this was lost
+
+
 class Runner:
     def __init__(
         self,
@@ -512,6 +515,9 @@ class Runner:
                     worded=LEAD_WORDED,
                     bare=(StageFailure,),
                 )[:MAX_ERROR_LENGTH]
+                if stage.name == "copy" and self._restore_rewrite(uow, current, "copy failed"):
+                    uow.commit()
+                    return Outcome.FAILED
                 if stage.name in STAGE_INPUT_STATUS:
                     self._fail(
                         uow,
@@ -606,6 +612,46 @@ class Runner:
             if run_id := _current_run.get():
                 detail["run_id"] = run_id
             uow.events.append(EntityType.COMPANY, company.id, "deferred", SYSTEM, detail)
+
+    @staticmethod
+    def _restore_rewrite(uow: UnitOfWork, company: Company, why: str) -> bool:
+        """A rewrite that did not finish: the earlier note comes back, flagged, and the lead is
+        reviewable again. Nothing is lost; the person may ask for the rewrite once more."""
+        if company.status is not CompanyStatus.EMAIL_READY:
+            return False
+        if uow.messages.restore_rewritten(company.id) is None:
+            return False
+        uow.companies.transition(
+            company.id,
+            CompanyStatus.COPY_READY,
+            expected_version=company.row_version,
+            actor=SYSTEM,
+            reason=f"rewrite did not finish ({why}): the earlier note is kept",
+            next_action_at=None,
+        )
+        return True
+
+    def recover_stale_rewrites(self, *, older: timedelta = STALE_REWRITE) -> int:
+        """Leads left at ``email_ready`` by a rewrite that never finished (a restart, a deploy)
+        get their earlier note back once the rewrite is older than ``older``."""
+        cutoff = self._now() - older
+        recovered = 0
+        with self._uow(self._workspace_id) as uow:
+            for company in uow.companies.due(CompanyStatus.EMAIL_READY, 200, self._now()):
+                pending = uow.messages.rewrite_pending(company.id)
+                if pending is None:
+                    continue
+                asked = (pending.snippets or {}).get("rewrite_asked_at")
+                if asked and datetime.fromisoformat(str(asked)) > cutoff:
+                    continue
+                try:
+                    recovered += self._restore_rewrite(uow, company, "stale")
+                except ConcurrencyConflict:
+                    continue
+            uow.commit()
+        if recovered:
+            log.info("stale_rewrites_recovered", count=recovered)
+        return recovered
 
     def has_due_work(self) -> bool:
         """Whether any stage has a lead waiting; a tick skips the pipeline run otherwise."""
