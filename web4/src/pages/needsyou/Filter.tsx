@@ -3,13 +3,33 @@ import { Flame, X } from "lucide-react";
 import { countryName } from "../records/fields";
 import { SOURCES } from "../records/query";
 import type { Row } from "../records/data";
+import { describeHold } from "../../lib/status";
+import { useKind } from "../../lib/words";
 import { useMode } from "../../mode/ModeContext";
 import { Button } from "../../ui/core";
 import { ChipToggle, Input, Select } from "../../ui/form";
 
-export type Narrow = { q: string; hot: boolean; fit: number; step: string; source: string; country: string; sort: Sort };
+export type Narrow = {
+  q: string;
+  hot: boolean;
+  fit: number;
+  step: string;
+  source: string;
+  country: string;
+  reason: string;
+  sort: Sort;
+};
 type Sort = "fit" | "oldest" | "newest" | "name";
-export const OPEN: Narrow = { q: "", hot: false, fit: 0, step: "", source: "", country: "", sort: "fit" };
+export const OPEN: Narrow = {
+  q: "",
+  hot: false,
+  fit: 0,
+  step: "",
+  source: "",
+  country: "",
+  reason: "",
+  sort: "fit",
+};
 
 const STEPS = ["research", "gate", "contacts", "email", "copy", "deliver"] as const;
 const time = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : 0);
@@ -20,7 +40,7 @@ const SORTS: Record<Sort, (a: Row, b: Row) => number> = {
   name: (a, b) => (a.name ?? a.domain).localeCompare(b.name ?? b.domain),
 };
 
-export const narrowed = (n: Narrow) => n.q.trim() !== "" || n.hot || n.fit > 0 || n.step !== "" || n.source !== "" || n.country !== "";
+export const narrowed = (n: Narrow) => n.q.trim() !== "" || n.hot || n.fit > 0 || n.step !== "" || n.source !== "" || n.country !== "" || n.reason !== "";
 
 /** The rows that pass, in the chosen order. */
 export function apply(rows: Row[], n: Narrow): Row[] {
@@ -33,7 +53,8 @@ export function apply(rows: Row[], n: Narrow): Row[] {
         (c.fit_score ?? 0) >= n.fit &&
         (!n.step || c.failed_stage === n.step || c.credit_wait_step === n.step) &&
         (!n.source || c.source === n.source) &&
-        (!n.country || c.country_code === n.country),
+        (!n.country || c.country_code === n.country) &&
+        (!n.reason || c.hold_reason === n.reason),
     )
     .sort(SORTS[n.sort]);
 }
@@ -41,8 +62,10 @@ export function apply(rows: Row[], n: Narrow): Row[] {
 export function NeedsFilter({ value, onChange, rows, shown, total }: { value: Narrow; onChange: (n: Narrow) => void; rows: Row[]; shown: number; total: number }) {
   const { mode, words } = useMode();
   const job = mode === "job";
+  const kind = useKind();
   const set = (part: Partial<Narrow>) => onChange({ ...value, ...part });
   const countries = [...new Set(rows.map((c) => c.country_code).filter((c): c is string => !!c))].sort();
+  const reasons = [...new Set(rows.map((c) => c.hold_reason).filter((r): r is NonNullable<typeof r> => !!r))].sort();
   const stepWord: Record<(typeof STEPS)[number], string> = {
     research: "Research",
     gate: job ? "The fit check" : "Qualification",
@@ -95,6 +118,16 @@ export function NeedsFilter({ value, onChange, rows, shown, total }: { value: Na
             {countries.map((c) => (
               <option key={c} value={c}>
                 {countryName(c)}
+              </option>
+            ))}
+          </Select>
+        )}
+        {reasons.length > 1 && (
+          <Select aria-label="Hold reason" value={value.reason} onChange={(e) => set({ reason: e.target.value })} className="!w-auto max-w-full">
+            <option value="">Any reason</option>
+            {reasons.map((r) => (
+              <option key={r} value={r}>
+                {describeHold(r, kind).label}
               </option>
             ))}
           </Select>

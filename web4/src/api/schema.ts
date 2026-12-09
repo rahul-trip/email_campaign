@@ -12073,6 +12073,7 @@ export interface operations {
                 matching_roles?: boolean | null;
                 outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
                 archived?: boolean;
+                added_days?: number | null;
                 sort?: "newest" | "fit" | "updated" | "name" | "status" | "country" | "source" | "priority";
                 direction?: ("asc" | "desc") | null;
                 include?: "summary" | null;
@@ -12156,6 +12157,7 @@ export interface operations {
                 matching_roles?: boolean | null;
                 outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
                 archived?: boolean;
+                added_days?: number | null;
             };
             header?: never;
             path?: never;

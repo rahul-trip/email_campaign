@@ -192,7 +192,7 @@ The production image builds `web2` in a Node 22 stage and copies `dist` into the
 
 ## List filters
 
-Filters live in the link, so a reload, a shared link and the back button keep them. Records and LinkedIn ready have a filter bar of their own (`pages/records/FilterBar.tsx`, `pages/linkedin/filters.tsx`). `ui/FilterMenu.tsx` gives the other lists a `QuickChips` row (one scrolling line, `FilterPill`s) and a `FilterMenu` ("Filters" button with a count, one choice per group, Apply and Clear). Jobs uses `remote`, `posted` and `contact` (server params of `GET /api/roles`, because the list is paged); To approve narrows the loaded queue with `only=flagged|hot` (the queue is not paged, so a client filter is true).
+Filters live in the link, so a reload, a shared link and the back button keep them. Records and LinkedIn ready have a filter bar of their own (`pages/records/FilterBar.tsx`, `pages/linkedin/filters.tsx`). `ui/FilterMenu.tsx` gives the other lists a `QuickChips` row (one scrolling line, `FilterPill`s) and a `FilterMenu` ("Filters" button with a count, one choice per group, Apply and Clear). Jobs uses `remote`, `posted` and `contact` (server params of `GET /api/roles`, because the list is paged); Records adds `added=1|7|30` (server `added_days`) as an "Added this week" chip and a Filters menu group; no company row carries an industry or a size class (size classes belong to the brief, `domain/company_size.py`), so those two filters are not offered. Needs you keeps its in-page filters and gains a hold-reason select (its state is not in the link). To approve (chips on the phone layout too) narrows the loaded queue with `only=flagged|hot` (the queue is not paged, so a client filter is true).
 
 ## Known limitations
 

@@ -154,6 +154,7 @@ def companies(
     matching_roles: bool | None = None,
     outcome: Literal["any", "none", "replied", "interview", "not_here", "no"] | None = None,
     archived: bool = False,
+    added_days: Annotated[int | None, Query(ge=1, le=366)] = None,
     sort: Literal[
         "newest", "fit", "updated", "name", "status", "country", "source", "priority"
     ] = "newest",
@@ -178,6 +179,7 @@ def companies(
         matching_roles=matching_roles,
         outcome=outcome,
         archived=archived,
+        added_days=added_days,
         sort=sort,
         direction=direction,
         limit=limit,
@@ -224,6 +226,7 @@ def company_counts(
     matching_roles: bool | None = None,
     outcome: Literal["any", "none", "replied", "interview", "not_here", "no"] | None = None,
     archived: bool = False,
+    added_days: Annotated[int | None, Query(ge=1, le=366)] = None,
 ) -> FilterCountsOut:
     """How many leads ``GET /api/companies`` matches with these filters, and how many it would
     with one of the filters the list offers set as well (or instead of its current value)."""
@@ -244,6 +247,7 @@ def company_counts(
             matching_roles=matching_roles,
             outcome=outcome,
             archived=archived,
+            added_days=added_days,
         )
     )
 

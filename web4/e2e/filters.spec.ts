@@ -13,10 +13,34 @@ test("Jobs: chips and the menu write the link, the rows follow, a reload keeps t
     const url = new URL(route.request().url());
     asked.push(url.search);
     const remote = url.searchParams.get("remote");
-    const item = (title: string, r: string) => ({ company_id: null, company_name: "Acme", domain: "acme.example", title, place: "Delhi", remote: r, team: "", published: "", url: `https://jobs.example/${title}`, source: "board", closeness: "close", contact: "none", why: "" });
+    const item = (title: string, r: string) => ({
+      company_id: null,
+      company_name: "Acme",
+      domain: "acme.example",
+      title,
+      place: "Delhi",
+      remote: r,
+      team: "",
+      published: "",
+      url: `https://jobs.example/${title}`,
+      source: "board",
+      closeness: "close",
+      contact: "none",
+      why: "",
+    });
     const all = [item("Backend Engineer", "yes"), item("Onsite Engineer", "no")];
     const items = remote ? all.filter((i) => i.remote === remote) : all;
-    return route.fulfill({ json: { items, total: items.length, close: 2, related: 0, companies: 1, read_at: null, yc_jobs: [] } });
+    return route.fulfill({
+      json: {
+        items,
+        total: items.length,
+        close: 2,
+        related: 0,
+        companies: 1,
+        read_at: null,
+        yc_jobs: [],
+      },
+    });
   });
   await page.goto("/w/default/jobs");
   await expect(page.getByText("Onsite Engineer")).toBeVisible();
@@ -42,7 +66,7 @@ test("To approve: Flagged and Hot narrow the queue and say when they hide everyt
   await track(page);
   const [template] = await makeDrafts(api, [unique("filters")]);
   const items: ReviewItem[] = [standIn(template!, 1, { flagged: true }), standIn(template!, 2), standIn(template!, 3)];
-  items.forEach((i) => (i.company.hot = false));
+  items.forEach((i) => Object.assign(i.company, { hot: false }));
   await serveQueue(page, items);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/w/default/review");
@@ -57,4 +81,35 @@ test("To approve: Flagged and Hot narrow the queue and say when they hide everyt
   await expect(page.getByText("The filter hides all 3 waiting.")).toBeVisible();
   await page.getByRole("button", { name: "Show all 3" }).click();
   await expect(page).not.toHaveURL(/only=/);
+});
+
+const fits = (page: import("@playwright/test").Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+test("Records: Added this week and the menu write the link; a phone does not scroll sideways", async ({ page }) => {
+  const api = await signIn(page);
+  await track(page);
+  await makeDrafts(api, [unique("added")]);
+  await page.goto("/w/default/leads");
+  await page.getByRole("button", { name: "Added this week" }).click();
+  await expect(page).toHaveURL(/added=7/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Added this week" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await page.getByRole("dialog", { name: "Filters" }).getByRole("button", { name: "This month" }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/added=30/);
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await fits(page)).toBeTruthy();
+});
+
+test("To approve on a phone: the chips are there and nothing scrolls sideways", async ({ page }) => {
+  const api = await signIn(page);
+  await track(page);
+  const [template] = await makeDrafts(api, [unique("phone")]);
+  await serveQueue(page, [standIn(template!, 1, { flagged: true }), standIn(template!, 2)]);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/w/default/review");
+  await page.getByRole("button", { name: /^Flagged/ }).click();
+  await expect(page).toHaveURL(/only=flagged/);
+  expect(await fits(page)).toBeTruthy();
 });

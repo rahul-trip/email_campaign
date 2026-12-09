@@ -256,6 +256,7 @@ class LeadService:
         matching_roles: bool | None = None,
         outcome: str | None = None,
         archived: bool = False,
+        added_days: int | None = None,
         sort: str = "newest",
         direction: str | None = None,
         limit: int = 50,
@@ -278,6 +279,7 @@ class LeadService:
                 matching_roles=matching_roles,
                 outcome=outcome,
                 archived=archived,
+                added_days=added_days,
                 sort=sort,
                 direction=direction,
                 limit=limit,
@@ -302,6 +304,7 @@ class LeadService:
         matching_roles: bool | None = None,
         outcome: str | None = None,
         archived: bool = False,
+        added_days: int | None = None,
     ) -> FilterCounts:
         """The counts beside the list's filters (``CompanyRepository.filter_counts``)."""
         with self._uow(self._workspace_id) as uow:
@@ -321,6 +324,7 @@ class LeadService:
                 matching_roles=matching_roles,
                 outcome=outcome,
                 archived=archived,
+                added_days=added_days,
             )
 
     def set_archived(

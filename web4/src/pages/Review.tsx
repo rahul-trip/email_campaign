@@ -10,15 +10,7 @@ import { Button, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
 import { MasterDetail } from "../ui/nav";
 import { useToast } from "../ui/overlay";
 import { DraftPanel } from "./review/Panel";
-import {
-  matchesOnly,
-  ONLY,
-  Queue,
-  QueueSkeleton,
-  ReviewedToday,
-  type Reviewed,
-  type Sort,
-} from "./review/Queue";
+import { matchesOnly, NarrowChips, ONLY, Queue, QueueSkeleton, ReviewedToday, type Reviewed, type Sort } from "./review/Queue";
 import { readSkipped, useWide, writeSkipped } from "./review/local";
 
 /**
@@ -42,8 +34,7 @@ export function ReviewPage() {
     only?: string;
   };
   const only = ONLY.find((o) => o === onlyParam);
-  const sort: Sort =
-    sortParam === "oldest" || sortParam === "newest" ? sortParam : "fit";
+  const sort: Sort = sortParam === "oldest" || sortParam === "newest" ? sortParam : "fit";
   const queue = useQuery({
     queryKey: ["review"],
     queryFn: () => ok(client.GET("/api/review")),
@@ -55,8 +46,7 @@ export function ReviewPage() {
   });
   const daily = useQuery({
     queryKey: ["daily", 14],
-    queryFn: () =>
-      ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })),
+    queryFn: () => ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })),
   });
   const reviewed: Reviewed = {
     count: daily.data?.days.at(-1)?.reviewed,
@@ -74,27 +64,20 @@ export function ReviewPage() {
         .filter((i) => matchesOnly(i, only))
         .sort(
           (a, b) =>
-            Number(skipped.has(a.message.id)) -
-              Number(skipped.has(b.message.id)) ||
+            Number(skipped.has(a.message.id)) - Number(skipped.has(b.message.id)) ||
             (sort === "fit"
-              ? (b.company.fit_score ?? -1) - (a.company.fit_score ?? -1) ||
-                Number(b.company.hot) - Number(a.company.hot)
-              : ((a.message.created_at ?? "") < (b.message.created_at ?? "")
-                  ? -1
-                  : 1) * (sort === "oldest" ? 1 : -1)),
+              ? (b.company.fit_score ?? -1) - (a.company.fit_score ?? -1) || Number(b.company.hot) - Number(a.company.hot)
+              : ((a.message.created_at ?? "") < (b.message.created_at ?? "") ? -1 : 1) * (sort === "oldest" ? 1 : -1)),
         ),
     [queue.data, skipped, sort, only],
   );
+  const setOnly = (o: string | undefined) => void navigate({ search: (p: Record<string, unknown>) => ({ ...p, only: o }), replace: true } as never);
   const index = Math.max(
     0,
     items.findIndex((i) => i.message.id === message),
   );
   const current = items[index];
-  const sender =
-    (
-      boxes.data?.find((b) => b.is_default && b.status === "active") ??
-      boxes.data?.find((b) => b.status === "active")
-    )?.address ?? null;
+  const sender = (boxes.data?.find((b) => b.is_default && b.status === "active") ?? boxes.data?.find((b) => b.status === "active"))?.address ?? null;
 
   const pick = useCallback(
     (id: string | undefined) =>
@@ -110,22 +93,13 @@ export function ReviewPage() {
   );
   const step = useCallback(
     (by: number) => {
-      if (items.length)
-        pick(items[(index + by + items.length) % items.length]!.message.id);
+      if (items.length) pick(items[(index + by + items.length) % items.length]!.message.id);
     },
     [items, index, pick],
   );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        (e.target as HTMLElement).closest(
-          "input, textarea, select, [contenteditable], dialog",
-        )
-      )
-        return;
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable], dialog")) return;
       if (e.key === "j") step(1);
       if (e.key === "k") step(-1);
     };
@@ -137,9 +111,7 @@ export function ReviewPage() {
     if (!current) return;
     const id = current.message.id;
     const name = current.company.name ?? current.company.domain;
-    const next =
-      items.find((i) => i.message.id !== id && !skipped.has(i.message.id)) ??
-      items.find((i) => i.message.id !== id);
+    const next = items.find((i) => i.message.id !== id && !skipped.has(i.message.id)) ?? items.find((i) => i.message.id !== id);
     const after = [...skippedIds, id];
     setSkippedIds(after);
     writeSkipped(after);
@@ -154,8 +126,7 @@ export function ReviewPage() {
       },
     });
   };
-  const advance = () =>
-    pick((items[index + 1] ?? items[index - 1])?.message.id);
+  const advance = () => pick((items[index + 1] ?? items[index - 1])?.message.id);
 
   const subtitle = queue.data
     ? items.length
@@ -186,14 +157,7 @@ export function ReviewPage() {
       {wide && mode === "job" ? (
         <h1 className="sr-only">To approve</h1>
       ) : (
-        <PageHeader
-          title={
-            wide
-              ? "To approve"
-              : `To approve${items.length ? ` · ${index + 1} of ${items.length}` : ""}`
-          }
-          subtitle={wide ? subtitle : undefined}
-        />
+        <PageHeader title={wide ? "To approve" : `To approve${items.length ? ` · ${index + 1} of ${items.length}` : ""}`} subtitle={wide ? subtitle : undefined} />
       )}
       {queue.isError ? (
         <ErrorState onRetry={() => void queue.refetch()} />
@@ -228,8 +192,7 @@ export function ReviewPage() {
             </Link>
           }
         >
-          New ones appear here as the engine finishes writing them. Approved
-          ones are saved as drafts in your mailbox within 15 minutes.
+          New ones appear here as the engine finishes writing them. Approved ones are saved as drafts in your mailbox within 15 minutes.
         </Empty>
       ) : wide ? (
         <MasterDetail
@@ -264,6 +227,7 @@ export function ReviewPage() {
         />
       ) : (
         <div className="flex flex-col gap-3">
+          <NarrowChips all={queue.data} only={only} onOnly={setOnly} />
           <div className="flex items-center justify-between">
             <span className="flex flex-col">
               {/* Job Search on a phone says "1 of 5" once, in the title (screen 6e). */}
@@ -275,20 +239,10 @@ export function ReviewPage() {
               <ReviewedToday reviewed={reviewed} />
             </span>
             <span className="flex gap-1">
-              <Button
-                variant="secondary"
-                size="sm"
-                aria-label="Previous (K)"
-                onClick={() => step(-1)}
-              >
+              <Button variant="secondary" size="sm" aria-label="Previous (K)" onClick={() => step(-1)}>
                 <ChevronLeft className="size-4" />
               </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                aria-label="Next (J)"
-                onClick={() => step(1)}
-              >
+              <Button variant="secondary" size="sm" aria-label="Next (J)" onClick={() => step(1)}>
                 <ChevronRight className="size-4" />
               </Button>
             </span>
