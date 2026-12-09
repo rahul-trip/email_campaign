@@ -39,7 +39,16 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
   } });
   const [errors, setErrors] = useState<{ name?: string; proof?: string }>({});
   const [fail, setFail] = useState<string | null>(null);
-  const [sure, setSure] = useState(false);
+  // What was saved last time is remembered as a fingerprint: unchanged answers keep the brief and the tick.
+  const fpKey = `ob.fp.job.${workspace.id}`;
+  const stored = () => {
+    try {
+      return window.localStorage.getItem(fpKey);
+    } catch {
+      return null;
+    }
+  };
+  const [sure, setSure] = useState(() => stored() !== null);
   const box = useRef<HTMLFormElement>(null);
   const { words } = useTrack();
   const tone = TONES.find((t) => t.value === d.tone)!;
@@ -75,8 +84,7 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
     setFail(null);
     const rest = seeker.proof.filter((p) => !d.picked.includes(p));
     const n = Number(seeker.years);
-    save.mutate(
-      {
+    const body = {
         company_name: seeker.name.trim(),
         signature_name: seeker.name.trim(),
         signature_title: seeker.title.trim(),
@@ -92,9 +100,27 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
         ...listsOf(seeker),
         greeting: tone.greeting,
         outreach_goal: "a short chat about whether my background fits",
-      },
+    };
+    let print = "";
+    try {
+      print = JSON.stringify([body, window.localStorage.getItem(`ob.want.${workspace.id}`)]);
+    } catch {
+      /* no storage: always save */
+    }
+    if (print && stored() === print && activeOf(campaigns.data)) return go(4);
+    save.mutate(
+      body,
       {
-        onSuccess: () => brief.mutate(undefined, { onSettled: () => go(4) }),
+        onSuccess: () => {
+          if (print) {
+            try {
+              window.localStorage.setItem(fpKey, print);
+            } catch {
+              /* kept only for this visit */
+            }
+          }
+          brief.mutate(undefined, { onSettled: () => go(4) });
+        },
         onError: (er) => setFail(er instanceof ApiProblem ? er.message : "We could not save this just now. What you picked is still here; try again."),
       },
     );

@@ -2710,3 +2710,12 @@ class DiscoveryPlanOut(Out):
     # Both a job seeker's only: left out of a seller's answer.
     places: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
     looking_in: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
+
+
+class CheckIn(In):
+    body: str = Field(max_length=20000)
+
+
+class CheckOut(Out):
+    passes: bool
+    reasons: list[str]

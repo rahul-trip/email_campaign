@@ -27,12 +27,21 @@ export type Words = {
   toApprove: string;
   needsYou: string;
   searches: string;
+  /** The first page: the route stays /today-style "/", only the name differs. */
+  home: string;
+  /** The other menu names that are not already a noun above. */
+  linkedin: string;
+  jobs: string;
+  next: string;
+  reports: string;
+  /** The list of every record, as the menu and its page name it. */
+  leads: string;
 };
 
 export const DICTIONARY: Record<Mode, Words> = {
   job: {
     name: "Job Search",
-    criteria: "Target profile",
+    criteria: "Ideal role",
     record: "Company",
     records: "Companies",
     contact: "Hiring manager",
@@ -40,9 +49,15 @@ export const DICTIONARY: Record<Mode, Words> = {
     message: "Intro note",
     messages: "Intro notes",
     slots: ["Role focus", "Remote / timezone", "Salary / stage", "Hiring signal"],
-    toApprove: "To approve",
-    needsYou: "Needs you",
-    searches: "Searches",
+    toApprove: "Approve",
+    needsYou: "Your call",
+    searches: "Discover",
+    home: "Your desk",
+    linkedin: "Network",
+    jobs: "Open roles",
+    next: "Game plan",
+    reports: "Scoreboard",
+    leads: "Target list",
   },
   customer: {
     name: "Customer Search",
@@ -57,6 +72,12 @@ export const DICTIONARY: Record<Mode, Words> = {
     toApprove: "To approve",
     needsYou: "Needs you",
     searches: "Searches",
+    home: "Today",
+    linkedin: "LinkedIn messages",
+    jobs: "Jobs",
+    next: "What to do next",
+    reports: "Reports",
+    leads: "Accounts",
   },
 };
 

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
+import type { ReactNode } from "react";
 import { client, ok } from "../../api/client";
 import { useCurrent } from "../../app/session";
 import { cx } from "../../lib/cx";
@@ -22,7 +23,7 @@ const go = (t: Target) => ({ to: t.to, search: t.search as never });
  * The welcome above Today: a greeting, the one next step, and a snapshot of the profile.
  * Each card reads and fails on its own; the page below never waits for it.
  */
-export function Welcome() {
+export function Welcome({ children }: { children?: ReactNode }) {
   const { mode, words } = useMode();
   const { me, workspace } = useCurrent();
   const job = mode === "job";
@@ -37,6 +38,7 @@ export function Welcome() {
           <Summary />
         </div>
         <NextStepCard job={job} nouns={{ message: words.message.toLowerCase(), messages: words.messages.toLowerCase() }} profile={profile} kind={workspace.kind} />
+        {children}
       </div>
       <div className="min-w-0 lg:col-span-4">
         <Snapshot job={job} profile={profile} />

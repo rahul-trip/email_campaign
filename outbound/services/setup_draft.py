@@ -564,7 +564,13 @@ def _avoid_proposals(
             )
     if registry is not None:
         _add_registered(out, [n for n, current in named.items() if current], registry)
-    return list(out.values())[:MAX_AVOID]
+    merged: dict[tuple[str, str], dict[str, Any]] = {}  # exact duplicates only: name and domain
+    for row in out.values():
+        key = (normalise_name(row["name"]), str(row["domain"]).lower())
+        kept = merged.setdefault(key, row)
+        if kept is not row:
+            kept["avoid"] = kept["avoid"] or row["avoid"]
+    return list(merged.values())[:MAX_AVOID]
 
 
 def _add_registered(

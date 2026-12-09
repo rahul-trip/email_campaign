@@ -168,7 +168,7 @@ export function JobsPage() {
   const read = first?.read_at ? checked(first.read_at) : "";
   return (
     <>
-      <PageHeader title="Jobs" subtitle={`Open roles at your companies, read from their job boards and careers pages.${read ? ` Checked ${read}.` : ""}`} />
+      <PageHeader title={words.jobs} subtitle={`Open roles at your companies, read from their job boards and careers pages.${read ? ` Checked ${read}.` : ""}`} />
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <Segmented
           label="How close to your target"

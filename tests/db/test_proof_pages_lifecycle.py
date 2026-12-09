@@ -615,3 +615,21 @@ def test_the_public_reader_cannot_find_a_page_through_another_workspace(
     publish(factory, seeker.id, message_id)
     assert pages.read(other.slug, TOKEN, count=True) is None
     assert live(pages, seeker)
+
+
+def test_an_edit_that_still_fails_a_check_is_checked_and_not_approved(
+    factory: UnitOfWorkFactory, seeker: Workspace
+) -> None:
+    _, message_id = draft_page(factory, seeker.id)
+    hard = (
+        "Notwithstanding organisational interoperability considerations, institutional "
+        "infrastructure responsibilities necessitate comprehensive multidisciplinary "
+        "collaboration, notwithstanding unprecedented administrative complexities.\n\n"
+        + note_with_link()
+    )
+    svc = ReviewService(factory, seeker.id)
+    assert svc.check_text(message_id, hard)  # the check says what to change
+    with pytest.raises(Exception, match="still fails a check"):
+        svc.approve(message_id, edited_body=hard)
+    with factory(seeker.id) as uow:
+        assert uow.messages.get(message_id).state is MessageState.GENERATED

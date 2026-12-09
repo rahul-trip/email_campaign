@@ -1914,6 +1914,42 @@
         "title": "ChangePasswordIn",
         "type": "object"
       },
+      "CheckIn": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 20000,
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "CheckIn",
+        "type": "object"
+      },
+      "CheckOut": {
+        "properties": {
+          "passes": {
+            "title": "Passes",
+            "type": "boolean"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "passes",
+          "reasons"
+        ],
+        "title": "CheckOut",
+        "type": "object"
+      },
       "ChooseModelsIn": {
         "additionalProperties": false,
         "properties": {
@@ -24401,6 +24437,59 @@
           }
         },
         "summary": "Approve",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/review/{message_id}/check": {
+      "post": {
+        "description": "Re-run the checks on a person's edited text. Nothing is saved or refused here.",
+        "operationId": "check_api_review__message_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check",
         "tags": [
           "review"
         ]

@@ -14,10 +14,11 @@ import { Bell } from "./Bell";
 import { CampaignGate } from "./gate/CampaignGate";
 import { useGate } from "./gate/useGate";
 import { initials, ModeTag, type MenuName } from "./menus";
-import { badgeText, here, useNav, type NavItem } from "./nav";
+import { badgeText, here, useNav, type NavItem, type NavName } from "./nav";
 import { MOD, Palette, Shortcuts, typing } from "./Palette";
 import { isViewing, useCurrent } from "./session";
 import { useSetup } from "../lib/setup";
+import { useMailboxState } from "../lib/mailboxState";
 import { buttonClass } from "../ui/core";
 import { Switcher } from "./Switcher";
 import { Tour } from "../tour/Tour";
@@ -59,6 +60,26 @@ function EngineChip({ compact = false }: { compact?: boolean }) {
         {state.icon}
         {state.text}
       </span>
+    </Link>
+  );
+}
+
+/** Shown on every page while no mailbox works: a calm tinted chip with a gently pulsing dot. */
+function MailboxChip({ compact = false }: { compact?: boolean }) {
+  const state = useMailboxState();
+  if (!state || state === "ok") return null;
+  const text = state === "none" ? "Mailbox not connected" : "Mailbox needs attention";
+  return (
+    <Link
+      to="/settings"
+      search={{ tab: "mailboxes" } as never}
+      data-testid="mailbox-chip"
+      aria-label={text}
+      title={text}
+      className="inline-flex min-h-9 items-center gap-2 rounded-full bg-attention-soft px-3 text-small font-medium whitespace-nowrap text-attention hover:opacity-90"
+    >
+      <span aria-hidden className="mailbox-dot size-2 shrink-0 rounded-full bg-attention-dot" />
+      {compact ? "Mailbox" : text}
     </Link>
   );
 }
@@ -132,20 +153,57 @@ function TopSearch({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-function NavLink({ item, current }: { item: NavItem; current: boolean }) {
+/** A pulsing dot with a tooltip (hover, keyboard focus; Escape closes). The link around it names it. */
+function WarnDot({ text, side = "right" }: { text: string; side?: "right" | "top" }) {
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setGone(true);
+    const reopen = () => setGone(false);
+    window.addEventListener("keydown", close);
+    window.addEventListener("mouseover", reopen);
+    window.addEventListener("focusin", reopen);
+    return () => {
+      window.removeEventListener("keydown", close);
+      window.removeEventListener("mouseover", reopen);
+      window.removeEventListener("focusin", reopen);
+    };
+  }, []);
+  return (
+    <span data-testid="nav-warn" className="relative inline-flex">
+      <span aria-hidden className="mailbox-dot size-2 rounded-full bg-attention-dot" />
+      <span className="sr-only">{text}</span>
+      {!gone && (
+        <span
+          aria-hidden
+          data-testid="nav-warn-tip"
+          className={cx(
+            "pointer-events-none absolute z-50 hidden w-48 whitespace-normal rounded-lg border border-line bg-surface px-2.5 py-1.5 text-small font-medium text-ink shadow-2 group-hover/nav:block group-focus-visible/nav:block",
+            side === "right" ? "top-full -right-3 mt-3" : "bottom-full left-1/2 mb-3 -translate-x-1/2",
+          )}
+        >
+          {text}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function NavLink({ item, current }: { item: NavItem & NavName; current: boolean }) {
   return (
     <Link
       to={item.to}
       aria-current={current ? "page" : undefined}
       data-tour={item.tour}
+      title={item.hint}
       className={cx(
-        "relative flex min-h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-body whitespace-nowrap transition-colors duration-150",
+        "group/nav relative flex min-h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-body whitespace-nowrap transition-colors duration-150",
         current ? "bg-surface-2 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-surface-2 hover:text-ink",
       )}
     >
       {current && <span aria-hidden className="absolute inset-y-1.5 -left-4 w-[3px] rounded-r-full bg-accent-mode" />}
       <item.icon className="size-4.5 shrink-0" aria-hidden />
-      <span className="flex-1">{item.label}</span>
+      <span className="flex-1">{item.name ? <><span aria-hidden>{item.label}</span><span className="sr-only">{item.name}</span></> : item.label}</span>
+      {item.warn && <WarnDot text={item.warn} />}
       {item.badge ? (
         <span
           className={cx(
@@ -240,6 +298,12 @@ function Frame({ children }: { children: ReactNode }) {
             />
             {!gated && <AddButton />}
             <div className="hidden md:block">
+              <MailboxChip />
+            </div>
+            <div className="md:hidden">
+              <MailboxChip compact />
+            </div>
+            <div className="hidden md:block">
               <EngineChip />
             </div>
             <div className="md:hidden">
@@ -276,7 +340,7 @@ function Frame({ children }: { children: ReactNode }) {
  * On a phone the menu is a bar at the bottom: the four places people use every day, and More for the
  * rest. The badge counts are the same as the side menu's.
  */
-function TabBar({ items, pathname, base }: { items: NavItem[]; pathname: string; base: string }) {
+function TabBar({ items, pathname, base }: { items: (NavItem & NavName)[]; pathname: string; base: string }) {
   const main = items.slice(0, 4);
   const more = items.slice(4);
   const inMore = more.some((i) => here(pathname, base, i.to));
@@ -286,7 +350,7 @@ function TabBar({ items, pathname, base }: { items: NavItem[]; pathname: string;
       {main.map((item) => {
         const current = here(pathname, base, item.to);
         return (
-          <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined} data-tour={item.tour} className={cx(tab, current ? "text-ink" : "text-muted")}>
+          <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined} data-tour={item.tour} title={item.hint} className={cx(tab, current ? "text-ink" : "text-muted")}>
             {current && <span aria-hidden className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-accent-mode" />}
             <span className="relative">
               <item.icon className="size-5" aria-hidden />
@@ -302,20 +366,25 @@ function TabBar({ items, pathname, base }: { items: NavItem[]; pathname: string;
                 </span>
               ) : null}
             </span>
-            {item.label}
+            {item.name ? <><span aria-hidden>{item.label}</span><span className="sr-only">{item.name}</span></> : item.label}
           </Link>
         );
       })}
       <details className="group relative flex flex-1">
         <summary data-tour="nav-more" className={cx(tab, "cursor-pointer list-none", inMore ? "text-ink" : "text-muted")}>
-          <Ellipsis className="size-5" aria-hidden />
+          <span className="relative">
+            <Ellipsis className="size-5" aria-hidden />
+            {items.some((i) => i.warn) && <span aria-hidden className="mailbox-dot absolute -top-1 -right-1.5 size-2 rounded-full bg-attention-dot" />}
+          </span>
           More
+          {items.some((i) => i.warn) && <span className="sr-only">: {items.find((i) => i.warn)?.warn}</span>}
         </summary>
         <div className="absolute right-2 bottom-full mb-2 w-48 rounded-xl border border-line bg-surface p-1 shadow-2">
           {more.map((item) => (
-            <Link key={item.to} to={item.to} className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-body font-medium text-ink-2 hover:bg-surface-2">
+            <Link key={item.to} to={item.to} className="group/nav flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-body font-medium text-ink-2 hover:bg-surface-2">
               <item.icon className="size-4.5" aria-hidden />
               {item.label}
+              {item.warn && <WarnDot text={item.warn} side="top" />}
             </Link>
           ))}
         </div>

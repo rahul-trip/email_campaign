@@ -105,7 +105,7 @@ export function RecordsPage() {
     <>
       <header className="relative mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-page font-semibold text-ink">{words.records}</h1>
+          <h1 className="text-page font-semibold text-ink">{words.leads}</h1>
           {/* A view replaces the filters; the order stays. */}
           <ViewMenu search={search} onPick={(v) => void navigate({ to: ".", search: { sort: search.sort, ...v.search } as never, replace: true })} />
         </div>

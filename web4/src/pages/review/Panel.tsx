@@ -23,6 +23,7 @@ import { EmailBadge, emailOf } from "./Queue";
 import { ChecksFold, Fold, Kbd, ResearchFold, RoleLine } from "./Parts";
 import { addressTrouble, linkedIn, PagePreview, pageHint, ProofPane, usePageGate } from "./ProofPane";
 
+const BLOCKING = ["reading_level", "jargon", "weak_opener", "sender_claim"];
 type Lint = { word_count?: number; reading_grade?: number; issues?: { rule: string; message: string }[] };
 
 const TONES = {
@@ -135,7 +136,20 @@ export function DraftPanel({
   const skips = item.skips ?? [];
   const [flagRead, setFlagRead] = useState(false);
   const [skipsRead, setSkipsRead] = useState(false);
-  const blockedByFlag = item.flagged && !edited && !flagRead;
+  const blocking = issues.some((i) => BLOCKING.includes(i.rule));
+  // A job seeker's edited words are checked again by the server; Approve waits for it to say they pass.
+  const [settled, setSettled] = useState(text);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(text), 500);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+  const recheck = useQuery({
+    queryKey: ["review-check", id, settled],
+    enabled: job && edited && !readOnly,
+    queryFn: () => ok(client.POST("/api/review/{message_id}/check", { params: { path: { message_id: id } }, body: { body: settled } })),
+  });
+  const editFails = job && edited && (settled !== text || recheck.isPending || recheck.data?.passes === false);
+  const blockedByFlag = (item.flagged && !edited && (!flagRead || blocking)) || editFails;
   const blockedBySkips = skips.length > 0 && !skipsRead;
   const hasFooter = /\n\n-- ?\n/.test(original);
   const criteria = useMemo(() => criteriaOf(company.research), [company.research]);
@@ -306,7 +320,7 @@ export function DraftPanel({
             <p className="mt-2">You edited the text, which counts as reading this.</p>
           ) : (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              {issues.some((i) => ["privacy_changed", "profile_changed"].includes(i.rule)) && (
+              {issues.length > 0 && (
                 <Button size="sm" variant="primary" ai busy={rewrite.isPending} disabled={readOnly} {...ro} onClick={() => rewrite.mutate()}>
                   Rewrite this {words.message.toLowerCase()}
                 </Button>
@@ -534,7 +548,7 @@ export function DraftPanel({
             </span>
             {!edited && (
               <span className="flex gap-1">
-                {issues.some((i) => ["privacy_changed", "profile_changed"].includes(i.rule)) && (
+                {issues.length > 0 && (
                   <Button size="sm" variant="primary" ai busy={rewrite.isPending} disabled={readOnly} {...ro} onClick={() => rewrite.mutate()}>
                     Rewrite this note
                   </Button>
@@ -559,7 +573,14 @@ export function DraftPanel({
               <FlagReason key={i.rule + i.message} text={plainError(i.message)} />
             ))}
           </ul>
-          {edited && <p className="mt-2 text-small text-muted">You edited the text, which counts as reading this.</p>}
+          {edited && recheck.data?.passes !== false && <p className="mt-2 text-small text-muted">You edited the text, which counts as reading this.</p>}
+          {edited && job && recheck.data?.passes === false && (
+            <ul aria-label="What your edit still fails" className="mt-2 list-disc space-y-0.5 pl-5 text-small text-ink-2 [overflow-wrap:anywhere]">
+              {recheck.data.reasons.map((r) => (
+                <li key={r}>{plainError(r)}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {compactJob && <div className="mt-4 border-t border-line pt-3">{toneRow}</div>}
@@ -816,7 +837,7 @@ export function DraftPanel({
         {readOnly ? (
           "You are viewing this workspace read-only."
         ) : blockedByFlag ? (
-          "Read what was flagged, or edit the text, to approve."
+          editFails ? "Your edit still fails a check, or is being checked. Change what is listed to approve." : blocking ? "This note fails a check. Rewrite it or edit the text to approve." : "Read what was flagged, or edit the text, to approve."
         ) : blockedBySkips ? (
           "Tick the box about skipped checks to approve."
         ) : unseen ? (

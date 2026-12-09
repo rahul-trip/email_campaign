@@ -100,7 +100,7 @@ function TopBarRow({ saved, finishLater = true }: { saved?: Date | null | false;
         </span>
       </div>
       {saved !== false && (
-        <span className="ml-auto inline-flex items-center gap-1.5 text-small text-muted" role="status" aria-live="polite">
+        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2 py-1 text-small text-muted sm:px-3" role="status" aria-live="polite">
           <CloudCheck className="size-4 text-good" aria-hidden />
           <span className="sr-only sm:not-sr-only">Saved automatically{saved ? ` · ${clock(saved)}` : ""}</span>
         </span>

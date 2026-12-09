@@ -325,8 +325,8 @@ function Editor({ campaign }: { campaign: Campaign }) {
             </Notice>
           )}
           <Thinking active={draft.isPending} steps={["Reading your company profile", "Writing who to look for"]} every={8000} showElapsed className="mb-2" />
-          <Button variant="secondary" size="sm" busy={draft.isPending} ai disabled={dirty} onClick={() => draft.mutate()} title={dirty ? "Save first: drafting again replaces the fields" : undefined}>
-            <Sparkles className="size-4" aria-hidden /> {empty ? "Draft it" : "Draft again"}
+          <Button variant="secondary" size="sm" busy={draft.isPending} ai disabled={dirty} onClick={() => draft.mutate()} title={dirty ? "Save first: regenerating replaces the fields" : "Writes a new brief from your company profile; it replaces the fields above"}>
+            <Sparkles className="size-4" aria-hidden /> {empty ? "Draft it" : "Regenerate brief"}
           </Button>
         </Card>
         {!viewing && (

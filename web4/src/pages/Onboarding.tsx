@@ -16,7 +16,7 @@ export function OnboardingPage() {
         <Notice tone="info" title="Setup is for admins">
           {job ? "Setting up the workspace is for its admins. Ask one of them." : "Setting up the workspace is for admins. Ask one of yours."}
         </Notice>
-        <Link to="/" className={buttonClass("secondary")}>Back to Today</Link>
+        <Link to="/" className={buttonClass("secondary")}>Back to {job ? "Your desk" : "Today"}</Link>
       </main>
     );
   return job ? <JobFlow /> : <CustomerFlow />;

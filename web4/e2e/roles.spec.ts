@@ -59,6 +59,7 @@ async function liveControls(page: Page): Promise<string[]> {
       const found: string[] = [];
       for (const el of main.querySelectorAll<HTMLElement>("button, input[type=submit], input[type=file], [role=switch]")) {
         if (el.matches(":disabled") || el.getAttribute("aria-disabled") === "true") continue;
+        if (el.closest("nav")) continue; // a queue row only chooses which item is shown
         const file = el instanceof HTMLInputElement && el.type === "file";
         if (!file && !el.checkVisibility()) continue;
         const name = (el.getAttribute("aria-label") || el.textContent || (el as HTMLInputElement).value || "").trim().replace(/\s+/g, " ");
@@ -115,6 +116,7 @@ for (const path of VIEWER_PATHS) {
     await open(page, path.replace("$lead", lead).replace("$skipped", skipped).replace("$run", run));
     if (path === "/review") {
       await expect(page.getByText("You are viewing this workspace read-only.")).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Approve/ }).first()).toBeDisabled(); // the panel has settled
       await page.keyboard.press("a");
       expect(await writes(page)).toEqual([]);
     }

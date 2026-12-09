@@ -187,7 +187,7 @@ test("job campaign gate: saving search sends seeker preferences and campaign, th
   expect(campaignBody.target_titles).toEqual(["CTO", "VP Engineering", "Head of Engineering", "Founder"]);
   expect(campaignBody.icp_description).toContain("Roles I want: Backend Engineer.");
 
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your desk" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "What are you looking for?" })).toHaveCount(0);
 });
 
