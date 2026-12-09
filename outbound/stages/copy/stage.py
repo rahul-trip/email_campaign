@@ -54,9 +54,15 @@ class CopyStage:
     needs_profile = True  # waits (in the guards) until the sender profile is confirmed
 
     def __init__(
-        self, llm: LlmClient, *, examples: int | None = None, public_base_url: str = ""
+        self,
+        llm: LlmClient,
+        *,
+        examples: int | None = None,
+        public_base_url: str = "",
+        critic_llm: LlmClient | None = None,
     ) -> None:
         self._llm = llm
+        self._critic = critic_llm  # a corporate note's checks, on the default model
         self._examples = examples
         self._public_base_url = public_base_url  # a job seeker's proof page lives under it
 
@@ -216,7 +222,7 @@ class CopyStage:
                     write=lambda uow: _keep(uow, company.id, contact, address, kept, mailbox_id),
                     charges=(LeadChargePart.REACHED,),
                 )
-        output = run_copy(self._llm, copy_input)
+        output = run_copy(self._llm, copy_input, self._critic)
         stamped = {**output.snippets, "fingerprint": fingerprint}
         if kind is WorkspaceKind.JOB_SEEKER and track_of(profile) is Track.CORPORATE:
             # Review flags this note once the profile it was written from changes.

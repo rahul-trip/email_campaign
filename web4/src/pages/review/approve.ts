@@ -23,7 +23,7 @@ export function approveBlockers(s: ApproveState): string[] {
 }
 
 /** Rules that keep Approve off until the note is rewritten or edited (the person cannot tick past them). */
-export const BLOCKING = ["reading_level", "jargon", "weak_opener", "sender_claim", "check_unmet", "current_employer", "employer_named"];
+export const BLOCKING = ["reading_level", "jargon", "weak_opener", "sender_claim", "check_unmet", "current_employer", "employer_named", "too_short"];
 
 /** Whether a note's failing checks make Approve unavailable, however much the person has read. */
 export const hasBlockingIssue = (issues: { rule: string }[]): boolean => issues.some((i) => BLOCKING.includes(i.rule));

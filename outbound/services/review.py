@@ -167,6 +167,7 @@ BLOCKING_RULES = frozenset(
         "weak_opener",
         "sender_claim",
         "current_employer",
+        "too_short",
     }
 )
 

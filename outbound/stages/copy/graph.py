@@ -18,7 +18,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
 
@@ -40,7 +40,10 @@ from outbound.domain.corporate_note_lint import (
     is_award_opener,
     role_match_issues,
     stock_phrase_issues,
+    trimmed_subject,
+    without_award_opener,
     without_current_employer,
+    without_stock_phrases,
 )
 from outbound.domain.entities import CandidateSource
 from outbound.domain.enums import Track, WorkspaceKind
@@ -83,6 +86,7 @@ from outbound.domain.track import public_profile, track_of
 from outbound.prompts import copy as prompts
 from outbound.prompts import proof as proof_prompts
 from outbound.prompts.tracks import proof_for, seeker_for
+from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_json as ask
 from outbound.providers.ports import LlmClient
 
@@ -108,7 +112,7 @@ CORPORATE_HARD_RULES = (
     "role_match",
     "current_employer",
 )
-CORPORATE_UNMET_RULES = ("reading_level", "weak_opener", "structure", "subject")
+CORPORATE_UNMET_RULES = ("reading_level", "weak_opener", "structure", "subject", "too_short")
 GREETINGS = ("Hi", "Hello", "Dear")
 
 
@@ -138,6 +142,9 @@ class CopyInput:
     kind: WorkspaceKind = WorkspaceKind.SELLER  # a job seeker's note, not a sales email
     proof: ProofSeed | None = None  # a job seeker's note may link a proof page
     recent_asks: tuple[str, ...] = ()  # how this workspace's latest drafts ended
+    # A corporate note started from a bulk or stored-note path is written at most this many times
+    # and stays flagged (``check_unmet``) rather than burning more calls; None: the usual limit.
+    max_writes: int | None = None
 
 
 @dataclass(frozen=True)
@@ -576,8 +583,12 @@ def _verdict(llm: LlmClient, draft: Draft, inp: CopyInput) -> _Verdict:
         )(inp.company_name, inp.sender, inp.research, draft.body, draft.based_on, inp.notes),
         _Verdict,
     )
+    return _seeker_verdict(verdict, seeker)
+
+
+def _seeker_verdict(verdict: _Verdict, seeker: bool) -> _Verdict:
     if seeker and (loose := unsupported_lines(verdict)):  # a claim with no profile line behind it
-        said = "; ".join(f"\u201c{c}\u201d" for c in loose[:4])
+        said = "; ".join(f"“{c}”" for c in loose[:4])
         verdict = verdict.model_copy(
             update={
                 "grounded": False,
@@ -596,6 +607,55 @@ def _verdict(llm: LlmClient, draft: Draft, inp: CopyInput) -> _Verdict:
             }
         )
     return verdict
+
+
+class _BatchVerdicts(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    verdicts: list[_Verdict]
+
+
+BATCH_LIMIT = 5
+_BATCH_ASK = (
+    "\n\nSeveral notes follow, each under its own === NOTE n === line. Judge every one on its "
+    "own by the rules above and answer once, as JSON of the form "
+    '{"verdicts": [<one answer object per note, in order>]}.'
+)
+
+
+def verdicts_for(llm: LlmClient, drafts: Sequence[Draft], inp: CopyInput) -> list[_Verdict]:
+    """One critic call that judges up to ``BATCH_LIMIT`` notes, one verdict per note in order.
+    For a caller that already holds several candidates (none does yet); a lone note, or a reply
+    with the wrong number of verdicts, falls back to one call per note."""
+    if len(drafts) > BATCH_LIMIT:
+        out: list[_Verdict] = []
+        for i in range(0, len(drafts), BATCH_LIMIT):
+            out += verdicts_for(llm, drafts[i : i + BATCH_LIMIT], inp)
+        return out
+    if len(drafts) < 2:
+        return [_verdict(llm, d, inp) for d in drafts]
+    seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+    seeker_prompts = seeker_for(track_of(inp.sender))
+    build = (
+        seeker_prompts.build_seeker_critic_user_prompt
+        if seeker
+        else prompts.build_critic_user_prompt
+    )
+    user = "\n\n".join(
+        f"=== NOTE {n} ===\n"
+        + build(inp.company_name, inp.sender, inp.research, d.body, d.based_on, inp.notes)
+        for n, d in enumerate(drafts, 1)
+    )
+    system = (
+        seeker_prompts.SEEKER_CRITIC_SYSTEM_PROMPT if seeker else prompts.CRITIC_SYSTEM_PROMPT
+    ) + _BATCH_ASK
+    try:
+        batch: _BatchVerdicts | None = ask(llm, system, user, _BatchVerdicts)
+    except ProviderError:
+        batch = None
+    if batch is None or len(batch.verdicts) != len(drafts):
+        return [_verdict(llm, d, inp) for d in drafts]
+    return [_seeker_verdict(v, seeker) for v in batch.verdicts]
 
 
 def _judge(llm: LlmClient, draft: Draft, inp: CopyInput) -> LintIssue | None:
@@ -656,7 +716,18 @@ def _without_private(inp: CopyInput, terms: Sequence[PrivateTerm]) -> CopyInput:
     )
 
 
-def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped-def]
+def _with_body(draft: Draft, body: str | None) -> Draft | None:
+    return draft.model_copy(update={"body": body}) if body else None
+
+
+def _with_subject(draft: Draft, subject: str | None) -> Draft | None:
+    return draft.model_copy(update={"subject": subject}) if subject else None
+
+
+def build_copy_graph(  # type: ignore[no-untyped-def]
+    llm: LlmClient, inp: CopyInput, critic_llm: LlmClient | None = None
+):
+    judge_llm = critic_llm or llm  # a corporate note's checks may use a cheaper model
     private = terms_of(inp.sender)
     employers = employer_names(inp.sender, _source_texts(inp))  # kept out of the note itself
     inp = _without_private(inp, private)
@@ -776,9 +847,66 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
     # Only a job seeker's note stops rewriting early; a seller's graph is exactly what it was.
     seeker_note = inp.kind is WorkspaceKind.JOB_SEEKER
 
+    def whole(before: str, after: LintReport, after_body: str) -> bool:
+        """A corporate note's cut is kept only when the note is still whole: at least the
+        minimum length, and still asking its question if it asked one."""
+        if not (seeker_note and track_of(inp.sender) is Track.CORPORATE):
+            return True
+        return after.word_count >= low and ("?" in after_body or "?" not in before)
+
+    def code_fixed(draft: Draft, body: str, report: LintReport) -> tuple[Draft, str, LintReport]:
+        """A corporate note's faults that code can mend (an award opener, the stock triad, "my
+        current employer", a subject over six words), mended on every try, each kept only when
+        it leaves fewer failing checks. A paragraph over three sentences is the model's."""
+        rules_failed = {i.rule for i in report.issues}
+        steps: list[tuple[bool, Callable[[Draft], Draft | None]]] = [
+            (
+                "weak_opener" in rules_failed,
+                lambda d: _with_body(d, without_award_opener(d.body)),
+            ),
+            (
+                "stock_phrase" in rules_failed,
+                lambda d: _with_body(d, without_stock_phrases(d.body)),
+            ),
+            (
+                "current_employer" in rules_failed,
+                lambda d: (
+                    _with_body(d, without_current_employer(d.body))
+                    if not current_employer_issues(d.subject)
+                    else None
+                ),
+            ),
+            (
+                "subject" in rules_failed,
+                lambda d: _with_subject(
+                    d, trimmed_subject(d.subject, min(6, rules.subject_words[1]))
+                ),
+            ),
+        ]
+        for wanted, fix in steps:
+            if not wanted:
+                continue
+            candidate = fix(draft)
+            if candidate is None:
+                continue
+            new_body = assemble_email(inp, candidate)
+            after = checked(candidate, new_body)
+            before_rules = {i.rule for i in report.issues}
+            if (
+                len(after.issues) < len(report.issues)
+                and {i.rule for i in after.issues} <= before_rules
+                and after.word_count * 2 >= report.word_count
+                and whole(body, after, new_body)
+            ):
+                draft, body, report = candidate, new_body, after  # fewer, and nothing new
+        return draft, body, report
+
     def critic(state: CopyState) -> CopyState:
         draft, body = state["draft"], state["body"]
         report = checked(draft, body)
+        corporate = seeker_note and track_of(inp.sender) is Track.CORPORATE
+        if corporate and report.issues:  # what code can fix is fixed before any model is asked
+            draft, body, report = code_fixed(draft, body, report)
         attempt, before = state.get("attempt", 0), state.get("failing")
         failing = len(report.issues)
         # A job seeker's note stops when a rewrite did not cut the failing checks, or when only
@@ -793,13 +921,15 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 or (not report.flagged and not _too_hard(report))
             )
         )
-        corporate = seeker_note and track_of(inp.sender) is Track.CORPORATE
         hard = corporate and (
             _too_hard(report) or any(i.rule in CORPORATE_HARD_RULES for i in report.issues)
         )
         if hard and attempt < HARD_ATTEMPTS:
             settled = False  # a grade or opening that fails is tried again, not given up on
         last = (attempt >= HARD_ATTEMPTS if hard else attempt > MAX_REWRITES) or settled
+        capped = corporate and inp.max_writes is not None and attempt >= inp.max_writes
+        if capped:  # a bulk or stored-note rewrite stops here and stays flagged for a person
+            settled = last = True
         if (
             last
             and inp.kind is WorkspaceKind.JOB_SEEKER
@@ -808,7 +938,9 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
         ):  # the last try: cut the sentence that says what the profile does not, if that is clean
             candidate = draft.model_copy(update={"body": cleaned})
             after = checked(candidate, assemble_email(inp, candidate))
-            if len(after.issues) < len(report.issues):
+            if len(after.issues) < len(report.issues) and whole(
+                body, after, assemble_email(inp, candidate)
+            ):
                 draft, body, report = candidate, assemble_email(inp, candidate), after
         if (
             last
@@ -818,7 +950,9 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
         ):  # the last try: cut the unsupported "sells" sentence and a weak opening
             candidate = draft.model_copy(update={"body": trimmed})
             after = checked(candidate, assemble_email(inp, candidate))
-            if len(after.issues) <= len(report.issues):
+            if len(after.issues) <= len(report.issues) and whole(
+                body, after, assemble_email(inp, candidate)
+            ):
                 draft, body, report = candidate, assemble_email(inp, candidate), after
         if last and any(i.rule == "employer_named" for i in report.issues):
             # the last try: cut the sentences that name an employer; a note that still names one
@@ -827,7 +961,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             if cut is not None and not employer_issues(draft.subject, employers):
                 candidate = draft.model_copy(update={"body": cut})
                 after = checked(candidate, assemble_email(inp, candidate))
-                if len(after.issues) <= len(report.issues):
+                if len(after.issues) <= len(report.issues):  # privacy beats length
                     draft, body, report = candidate, assemble_email(inp, candidate), after
         if last and corporate and any(i.rule == "current_employer" for i in report.issues):
             # the last try: cut the sentence that says "my current employer"
@@ -835,11 +969,23 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             if cut is not None and not current_employer_issues(draft.subject):
                 candidate = draft.model_copy(update={"body": cut})
                 after = checked(candidate, assemble_email(inp, candidate))
-                if len(after.issues) <= len(report.issues):
+                if len(after.issues) <= len(report.issues):  # privacy beats length
                     draft, body, report = candidate, assemble_email(inp, candidate), after
         if last and corporate:
             # A grade, opening, structure or subject that still fails after every try is never
             # shown as ready.
+            if report.word_count < low:  # a note this short is never sendable
+                report = LintReport(
+                    (
+                        *report.issues,
+                        LintIssue(
+                            "too_short",
+                            f"The note is {report.word_count} words; it needs at least {low}.",
+                        ),
+                    ),
+                    report.word_count,
+                    report.reading_grade,
+                )
             unmet = [i for i in report.issues if i.rule in CORPORATE_UNMET_RULES]
             if unmet:
                 report = LintReport(
@@ -857,8 +1003,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 )
         if report.issues:  # style issues steer the rewrite too, though they never block approval
             # The last attempt is judged by the model too, so a draft is never saved unchecked.
-            if last:
-                judged = _judge(llm, draft, inp)
+            if last and not corporate:  # a corporate note that fails code checks is not judged
+                judged = _judge(judge_llm, draft, inp)
                 if judged is not None:
                     report = LintReport(
                         (*report.issues, judged), report.word_count, report.reading_grade
@@ -875,7 +1021,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                 "settled": settled,
                 "hard": bool(hard and not last),
             }
-        verdict = _verdict(llm, draft, inp)
+        verdict = _verdict(judge_llm, draft, inp)
         if verdict.grounded and verdict.human:
             return {
                 "draft": draft,
@@ -901,7 +1047,7 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             # the critic's problem survived a rewrite that had only that problem to fix; a
             # corporate note is rewritten until HARD_ATTEMPTS rather than settled for
             "settled": (
-                attempt >= HARD_ATTEMPTS
+                attempt >= HARD_ATTEMPTS or capped
                 if corporate
                 else seeker_note
                 and attempt > 1
@@ -1075,8 +1221,8 @@ def _has_research(research: dict[str, Any]) -> bool:
     return any(research.get(k) for k in ("summary", "products", "hooks", "news", "news_items"))
 
 
-def run_copy(llm: LlmClient, inp: CopyInput) -> CopyOutput:
-    state: CopyState = build_copy_graph(llm, inp).invoke({"attempt": 0})
+def run_copy(llm: LlmClient, inp: CopyInput, critic_llm: LlmClient | None = None) -> CopyOutput:
+    state: CopyState = build_copy_graph(llm, inp, critic_llm).invoke({"attempt": 0})
     draft = state["draft"]
     report = state["report"]
     if state.get("problem"):  # the lint passed, but the critic found a fact or the voice wrong
