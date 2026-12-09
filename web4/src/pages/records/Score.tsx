@@ -5,6 +5,7 @@ import { criteriaOf, type Criterion } from "../../lib/criteria";
 import { ago } from "../../lib/format";
 import { useMode } from "../../mode/ModeContext";
 import { StatusBadge } from "../../ui/badges";
+import { FitRing } from "../../ui/FitRing";
 import { Button, Card } from "../../ui/core";
 import { ExternalLink, Plus } from "lucide-react";
 import { ConfirmDialog } from "../../ui/overlay";
@@ -33,6 +34,7 @@ export function ScoreCard({ company, minimum, readOnly, canRuleOut, judgedAt }: 
   return (
     <Card as="section" aria-labelledby="score" className="p-5">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line pb-3">
+        <FitRing score={score} minimum={minimum} size="lg" />
         <h2 id="score" className="text-title font-semibold text-ink">
           {words.score} <span className="tnum text-primary-on-soft">{score ?? "—"}</span>
         </h2>

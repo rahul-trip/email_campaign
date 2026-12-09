@@ -309,3 +309,14 @@
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
 }
+
+@keyframes fit-ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-len);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fit-ring-arc {
+    animation: fit-ring-draw 0.7s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+}
