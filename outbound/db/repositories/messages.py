@@ -234,6 +234,29 @@ class MessageRepository(ScopedRepository):
         )
         return int(self._session.scalar(stmt) or 0)
 
+    def mark_rewrite_asked(self, message_id: str) -> None:
+        """A person asked for this draft to be written again: it is never reused."""
+        row = self._row(MessageRow, message_id)
+        row.snippets = {**(row.snippets or {}), "rewrite_asked": True}
+        self._flush()
+
+    def reusable_draft(self, company_id: str, contact_id: str, fingerprint: str) -> Message | None:
+        """The newest first-touch draft for this contact that was written from exactly these
+        inputs, was not edited, rejected or asked to be rewritten, and was never sent."""
+        for message in reversed(self.for_company(company_id)):
+            snippets = message.snippets or {}
+            if (
+                message.step == 0
+                and message.contact_id == contact_id
+                and message.state
+                in (MessageState.GENERATED, MessageState.APPROVED, MessageState.CANCELLED)
+                and message.final_body is None
+                and snippets.get("fingerprint") == fingerprint
+                and not snippets.get("rewrite_asked")
+            ):
+                return message
+        return None
+
     def add_flag(self, message_id: str, rule: str, text: str, *, actor: str = SYSTEM) -> bool:
         """Add one issue to a waiting email's checker report and flag it. False when the email
         already carries that rule; the text and the engine's draft are not touched."""

@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
+import json
 from typing import Any
 
 from outbound.db.repositories.workspaces import MailboxView
 from outbound.db.uow import UnitOfWork
 from outbound.domain.actors import SYSTEM
 from outbound.domain.copy_lint import LintRules, core_of, sentences_of
-from outbound.domain.entities import Contact, ContactEmail, LinkedInMessage
+from outbound.domain.entities import Contact, ContactEmail, LinkedInMessage, Message
 from outbound.domain.enums import (
     WORKABLE_CONTACT_STATUSES,
     CompanyStatus,
@@ -179,26 +181,41 @@ class CopyStage:
         rules = _rules(ctx.workspace.settings, kind)
         if proof:
             rules = dataclasses.replace(rules, allowed_url=proof.url)
-        output = run_copy(
-            self._llm,
-            CopyInput(
-                sender=sender,
-                first_name=contact.first_name
-                or next(iter((contact.full_name or "").split()), "there"),
-                title=contact.title or "",
-                company_name=company.name or company.domain,
-                research=company.research or {},
-                answers={k: str(v) for k, v in (company.research_answers or {}).items()},
-                notes=notes,
-                examples=tuple(
-                    (m.generated_body, m.final_body) for m in shots if m.final_body is not None
-                ),
-                footer=footer,
-                rules=rules,
-                kind=kind,
-                proof=proof,
-                recent_asks=asks,
+        copy_input = CopyInput(
+            sender=sender,
+            first_name=contact.first_name or next(iter((contact.full_name or "").split()), "there"),
+            title=contact.title or "",
+            company_name=company.name or company.domain,
+            research=company.research or {},
+            answers={k: str(v) for k, v in (company.research_answers or {}).items()},
+            notes=notes,
+            examples=tuple(
+                (m.generated_body, m.final_body) for m in shots if m.final_body is not None
             ),
+            footer=footer,
+            rules=rules,
+            kind=kind,
+            proof=proof,
+            recent_asks=asks,
+        )
+        # A lead run again with nothing that shapes the note changed keeps its draft: the writer
+        # is not paid twice. A note with a proof page is always written fresh (its page goes
+        # with it), and an asked-for rewrite never reuses (``Messages.mark_rewrite_asked``).
+        fingerprint = writer_fingerprint(copy_input)
+        if proof is None:
+            kept = ctx.read(
+                lambda uow: uow.messages.reusable_draft(company.id, contact.id, fingerprint)
+            )
+            if kept is not None:
+                return StageResult(
+                    CompanyStatus.COPY_READY,
+                    reason="draft kept: nothing that shapes it has changed",
+                    write=lambda uow: _keep(uow, company.id, contact, address, kept, mailbox_id),
+                    charges=(LeadChargePart.REACHED,),
+                )
+        output = run_copy(self._llm, copy_input)
+        output = dataclasses.replace(
+            output, snippets={**output.snippets, "fingerprint": fingerprint}
         )
         if token and not page_url and not standing:  # a note with no https address has no page
             output = dataclasses.replace(
@@ -210,6 +227,27 @@ class CopyStage:
             write=lambda uow: _save(uow, company.id, contact, address, output, mailbox_id),
             charges=(LeadChargePart.REACHED,),  # its first email draft
         )
+
+
+WRITER_FINGERPRINT_VERSION = "1"  # bump when the writer's prompts change in a way to rewrite for
+
+
+def _plain(value: Any) -> Any:
+    if isinstance(value, (set, frozenset)):
+        return sorted(map(str, value))
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return dataclasses.asdict(value)
+    return str(value)
+
+
+def writer_fingerprint(inp: CopyInput) -> str:
+    """A hash of everything that shapes the note (profile, person, research, answers, notes,
+    examples, footer, rules). Not the latest closing questions: they change with every send."""
+    shaped = dataclasses.replace(inp, recent_asks=())
+    text = json.dumps(
+        [WRITER_FINGERPRINT_VERSION, dataclasses.asdict(shaped)], default=_plain, sort_keys=True
+    )
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def _closing_asks(messages: list[Any]) -> tuple[str, ...]:
@@ -279,6 +317,27 @@ def _sending_mailbox(uow: UnitOfWork, campaign_id: str | None) -> MailboxView | 
         if campaign.mailbox_id:
             return uow.mailboxes.get(campaign.mailbox_id)
     return uow.mailboxes.default()
+
+
+def _keep(
+    uow: UnitOfWork,
+    company_id: str,
+    contact: Contact,
+    address: ContactEmail,
+    kept: Message,
+    mailbox_id: str | None,
+) -> None:
+    uow.messages.create(
+        company_id=company_id,
+        contact_id=contact.id,
+        contact_email_id=address.id,
+        step=0,
+        subject=kept.subject,
+        generated_body=kept.generated_body,
+        snippets=kept.snippets,
+        lint_report=kept.lint_report,
+        mailbox_id=mailbox_id,
+    )
 
 
 def _save(
