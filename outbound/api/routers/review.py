@@ -128,11 +128,10 @@ def approve(
 def rewrite(message_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
     """Throw this email away and have the next run write a new one to the same person.
 
-    The email is cancelled and the lead goes back to the email step, which reuses the address it
-    already has at no cost; the copy step then writes it again under the current rules and news.
+    The email is cancelled and the lead goes straight back to the copy step (same person and
+    address, nothing searched again), which writes it again under the current profile rules.
     """
-    item = svc.review.show(message_id).item
-    return CompanyOut.model_validate(svc.leads.change_recipient(item.company.id, item.contact.id))
+    return CompanyOut.model_validate(svc.review.rewrite(message_id))
 
 
 @router.post(

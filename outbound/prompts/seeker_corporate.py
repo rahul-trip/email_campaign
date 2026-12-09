@@ -428,7 +428,11 @@ How to write the body
    them relevant. Say the years of experience only when they are given and it helps. If
    "Where they live now" is not given, do not say where the sender is at all. If none of
    these bears on the role, leave them all out.
-4. The last paragraph says plainly, in one sentence, that the sender is looking for a role and
+4. The "Roles they look for" line overrides the About text and every other description of the
+   work the sender wants: name the target by those roles only, never by "operations management"
+   or "process management" unless that line says it. State a fact about what the company sells or
+   does only when a research line ([S], [P] or [N]) says it; a hook idea is never evidence.
+   The last paragraph says plainly, in one sentence, that the sender is looking for a role and
    which kind: take the kind from "Roles they look for", else "What they want", else "Current or
    latest title", in the sender's own terms: use that line's own words for the function (a
    "Total Rewards manager" looks for total rewards or equity work, never for a generic "process

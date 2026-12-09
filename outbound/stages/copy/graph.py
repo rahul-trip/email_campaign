@@ -69,6 +69,7 @@ from outbound.domain.proof_rich import (
     build_rich_content,
     evidence_from,
 )
+from outbound.domain.role_focus import without_conflicting_functions
 from outbound.domain.sender_claims import claim_issues, remove_claims
 from outbound.domain.track import public_profile, track_of
 from outbound.prompts import copy as prompts
@@ -337,6 +338,69 @@ def _stem(word: str) -> str:
     return word[:5]
 
 
+def _too_hard(report: LintReport) -> bool:
+    return any(i.rule == "reading_level" for i in report.issues)
+
+
+_SELLS = re.compile(r"\b(?:sells?|selling|offers?|provides?|supplies|supplying)\b", re.IGNORECASE)
+_SIZE_OPENER = re.compile(
+    r"\b\d[\d,.]*\+?\s+(?:employees|people|staff|team members|colleagues)\b"
+    r"|\b(?:large|mid-?sized|small|growing|global|leading)\s+(?:company|business|organi[sz]ation|group)\b",
+    re.IGNORECASE,
+)
+_LISTS = re.compile(
+    r"\b(?:sells?|offers?|provides?|supplies|makes|runs)\b[^.]*?(?:,|\band\b)", re.I
+)
+
+
+def company_claim_issues(draft: Draft, inp: CopyInput) -> list[LintIssue]:
+    """For a corporate seeker's note, two checks in code:
+
+    - a sentence saying what the company sells, offers or provides must be in what research read
+      (its summary, products and site lines); a hook idea is not evidence (rule ``grounded``);
+    - an opening that only restates the company's size or lists what it sells is a weak opening
+      (rule ``weak_opener``, advisory: it steers the rewrite)."""
+    out: list[LintIssue] = []
+    sentences = sentences_of(draft.body)
+    evidence = " ".join(
+        [
+            str(inp.research.get("summary") or ""),
+            *map(str, inp.research.get("products") or []),
+            *map(str, inp.research.get("news") or []),
+            *_texts(inp.research.get("news_items"), "headline", "detail"),
+        ]
+    ).lower()
+    known = {_stem(w) for w in re.findall(r"[a-z]{4,}", evidence)}
+    name_words = set(re.findall(r"[a-z]{4,}", inp.company_name.lower()))
+    for sentence in sentences:
+        if re.match(r"(?:I|My|I\u2019m|I'm|I've)\b", sentence) or not _SELLS.search(sentence):
+            continue
+        words = [
+            w
+            for w in re.findall(r"[a-z]{4,}", sentence.lower())
+            if w not in _FILLER and w not in name_words and not _SELLS.fullmatch(w)
+        ]
+        if words and sum(1 for w in words if _stem(w) in known) / len(words) < 0.6:
+            out.append(
+                LintIssue(
+                    "grounded",
+                    "The note says what the company sells or offers, but nothing the research"
+                    " read says that. State only what a line under 'From their own site' or"
+                    " 'Products' says, or drop the claim.",
+                )
+            )
+            break
+    if sentences and (_SIZE_OPENER.search(sentences[0]) or _LISTS.search(sentences[0])):
+        out.append(
+            LintIssue(
+                "weak_opener",
+                "The opening only gives the company's size or lists what it sells. Open with one"
+                " specific thing the sender's work connects to (a centre, a scale, a change).",
+            )
+        )
+    return out
+
+
 def opener_grounding_issues(draft: Draft, inp: CopyInput) -> list[LintIssue]:
     """What the opener rests on, checked in code (rule ``grounded``, which blocks approval):
 
@@ -521,8 +585,11 @@ def _without_private(inp: CopyInput, terms: Sequence[PrivateTerm]) -> CopyInput:
         proof = dataclasses.replace(proof, sources=scrubbed_sources(proof.sources, terms))
     sender = for_prompt(inp.sender, _source_texts(inp))
     if track_of(sender) is Track.CORPORATE:  # a level the person wrote is not the writer's to say
+        roles = sender.get("roles_sought") or []
         sender = {
-            k: without_levels(v) if k in ("narrative", "mission") and isinstance(v, str) else v
+            k: without_conflicting_functions(without_levels(v), roles)
+            if k in ("narrative", "mission") and isinstance(v, str)
+            else v
             for k, v in sender.items()
         }
     return dataclasses.replace(
@@ -630,6 +697,8 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
                         " Name the kind of work only.",
                     )
                 )
+        if track_of(inp.sender) is Track.CORPORATE and inp.kind is WorkspaceKind.JOB_SEEKER:
+            extra += company_claim_issues(draft, inp)
         if employers:
             extra += [
                 LintIssue(
@@ -657,7 +726,11 @@ def build_copy_graph(llm: LlmClient, inp: CopyInput):  # type: ignore[no-untyped
             seeker_note
             and failing > 0
             and attempt >= STYLE_ATTEMPTS
-            and ((before is not None and failing >= before) or not report.flagged)
+            and (
+                (before is not None and failing >= before)
+                # style alone settles a draft, but never a reading grade over the limit
+                or (not report.flagged and not _too_hard(report))
+            )
         )
         last = attempt > MAX_REWRITES or settled
         if (

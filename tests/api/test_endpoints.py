@@ -1078,7 +1078,7 @@ def test_an_email_can_be_thrown_away_and_written_again_to_the_same_person(
 ) -> None:
     cid, mid = seed_review(factory, ws)
     moved = api.post(f"/api/review/{mid}/rewrite")
-    assert moved.status_code == 200 and moved.json()["status"] == "contacts_found"
+    assert moved.status_code == 200 and moved.json()["status"] == "email_ready"
     assert api.get("/api/review").json() == []  # nothing is waiting for review any more
     lead = api.get(f"/api/companies/{cid}").json()
     assert [m["state"] for m in lead["messages"]] == ["cancelled"]

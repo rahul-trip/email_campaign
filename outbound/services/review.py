@@ -421,6 +421,35 @@ class ReviewService:
             uow.commit()
         return revision
 
+    def rewrite(self, message_id: str, *, actor: str | None = None) -> Company:
+        """Throw a waiting draft away and have the copy step write it again, now, under the
+        profile's current rules (what is kept private, the roles wanted). The person and address
+        stay; nothing is researched or searched again. The new draft replaces the old flag."""
+        actor = actor or self._actor
+        with self._uow(self._workspace_id) as uow:
+            message = self._pending(uow, message_id)
+            company = uow.companies.get(message.company_id)
+            if company.status is not CompanyStatus.COPY_READY:
+                raise ReviewError(f"the company is {company.status.value}, not copy_ready")
+            uow.usage.charge(UsageStep.REWRITE, message.company_id)
+            uow.messages.transition(
+                message.id,
+                MessageState.CANCELLED,
+                expected_version=message.row_version,
+                actor=actor,
+            )
+            uow.events.append(EntityType.MESSAGE, message.id, "rewrite_asked", actor, {})
+            updated = uow.companies.transition(
+                company.id,
+                CompanyStatus.EMAIL_READY,
+                expected_version=company.row_version,
+                actor=actor,
+                reason="rewrite",
+                next_action_at=None,
+            )
+            uow.commit()
+            return updated
+
     def reject(self, message_id: str, reason: str, *, actor: str | None = None) -> Message:
         actor = actor or self._actor
         with self._uow(self._workspace_id) as uow:

@@ -71,14 +71,14 @@ export function describe(n: Notice, kind: Schemas["WorkspaceKind"] | undefined):
       if (num(d.waiting) > 0)
         return {
           title: "Search paused: waiting on a service limit",
-          detail: `${count(num(d.waiting), words.record.toLowerCase(), records)} will be tried again automatically${num(d.moved) ? `; ${count(num(d.moved), words.record.toLowerCase(), records)} moved on, ${count(num(d.drafts), draft[0], draft[1])} written` : ""}`,
+          detail: `${count(num(d.waiting), words.record.toLowerCase(), records)} will be tried again automatically${num(d.moved) ? `; ${count(num(d.moved), words.record.toLowerCase(), records)} checked, ${count(num(d.drafts), draft[0], draft[1])} written` : ""}`,
           icon: SearchCheck,
           tone: "attention",
           to: { path: run ? `/runs/${run}` : "/runs" },
         };
       return {
         title: "Search finished",
-        detail: `${count(num(d.moved), words.record.toLowerCase(), records)} moved on, ${count(num(d.drafts), draft[0], draft[1])} written`,
+        detail: `${count(num(d.moved), words.record.toLowerCase(), records)} checked,${count(num(d.drafts), draft[0], draft[1])} written`,
         icon: SearchCheck,
         tone: "working",
         to: { path: run ? `/runs/${run}` : "/runs" },

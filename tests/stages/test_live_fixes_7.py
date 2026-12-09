@@ -97,7 +97,7 @@ def test_the_writer_never_sees_a_level_and_a_note_naming_one_is_flagged() -> Non
         ),
     )
     seen = "\n".join(llm.seen)
-    assert "Looks for mid-level" not in seen and "Looks for work in Operations" in seen
+    assert "Looks for mid-level" not in seen and "Operations Management" not in seen
     assert Track.CORPORATE.value == "corporate"
     assert any(i.rule == "level_named" for i in out.report.issues)
 

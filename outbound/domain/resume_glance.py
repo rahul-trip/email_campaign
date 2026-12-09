@@ -167,7 +167,10 @@ def employers_in(
                     found.append((end, int(match.group(1)), name, current))
                 break
     found.sort(key=lambda r: (-r[0], -r[1]))
-    return [(name, current) for _, _, name, current in found]
+    out = [(name, current) for _, _, name, current in found]
+    # Only the newest open-ended job is current; every other employer is a former one.
+    first = next((i for i, (_, cur) in enumerate(out) if cur), None)
+    return [(n, i == first) for i, (n, _) in enumerate(out)]
 
 
 def _role(lines: list[str], name: str, track: Track) -> tuple[str, str]:

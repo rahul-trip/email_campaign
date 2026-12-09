@@ -94,7 +94,10 @@ COMPANY = StateMachine(
             C.FAILED,
             C.SUPPRESSED,
         ),
-        C.COPY_READY: _row(C.NEW, C.APPROVED, C.CONTACTS_FOUND, C.HELD, C.REJECTED, C.SUPPRESSED),
+        # EMAIL_READY: the note is written again with the current profile rules (a rewrite).
+        C.COPY_READY: _row(
+            C.NEW, C.APPROVED, C.CONTACTS_FOUND, C.EMAIL_READY, C.HELD, C.REJECTED, C.SUPPRESSED
+        ),
         C.APPROVED: _row(C.NEW, C.IN_SEQUENCE, C.CONTACTS_FOUND, C.HELD, C.REJECTED, C.SUPPRESSED),
         # A bounce or a referral sends the lead back for the next contact.
         C.IN_SEQUENCE: _row(C.REPLIED, C.COMPLETED, C.CONTACTS_FOUND, C.SUPPRESSED),

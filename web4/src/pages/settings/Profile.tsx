@@ -15,6 +15,9 @@ import { Notice } from "../../ui/Notice";
 import { useToast } from "../../ui/overlay";
 import { DontContact, KeepPrivate } from "../../ui/PrivacyLists";
 import { TrueCheck } from "../onboarding/Parts";
+import { activeOf, useCampaigns } from "../onboarding/api";
+import { refusedFields, withDerived } from "./profile/derive";
+import { ApiProblem } from "../../api/client";
 import { Details, Panel, Problem, ReadOnly, useAdmin, useViewing } from "./parts";
 import { JobProfile } from "./profile/JobProfile";
 
@@ -89,7 +92,10 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
       // private windows may refuse storage: the form still works, it is just not kept
     }
   };
-  const stored = (query.data ?? {}) as Draft;
+  const campaigns = useCampaigns();
+  const given = (query.data ?? {}) as Draft;
+  // A job seeker's roles, field and wish may sit only in the saved search: show them (saved with the next save).
+  const stored = seeker ? withDerived(given, activeOf(campaigns.data)?.icp_description) : given;
   // An older saved choice may name a zone by its old name ("Asia/Calcutta"): show the current one.
   const loaded: Draft = typeof stored.overlap_hours === "string" ? { ...stored, overlap_hours: canonicalOverlap(stored.overlap_hours) } : stored;
   const draft: Draft = { ...loaded, ...edits?.fields };
@@ -99,6 +105,12 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
   };
   const sent = (loaded.style_examples as string[] | undefined) ?? [];
   const examples = edits?.examples ?? [0, 1, 2, 3].map((i) => sent[i] ?? "");
+  // A kept draft that matches the saved profile is not "unsaved".
+  const savedList = (k: string) => ((loaded[k] as string[] | undefined) ?? []).join("\n").trim();
+  const differs =
+    Object.entries(edits?.fields ?? {}).some(([k, v]) => JSON.stringify(v ?? "") !== JSON.stringify(loaded[k] ?? "")) ||
+    Object.entries(edits?.lists ?? {}).some(([k, v]) => v.trim() !== savedList(k)) ||
+    (edits?.examples ? edits.examples.map((e) => e.trim()).filter(Boolean).join("\u0000") !== sent.join("\u0000") : false);
   const setTyped = (k: string, value: string) => keep({ ...edits, lists: { ...edits?.lists, [k]: value } });
   const setExamples = (next: string[]) => keep({ ...edits, examples: next });
   const text = (key: string) => String(draft[key] ?? "");
@@ -158,7 +170,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
           {say("Emails", "Notes")} are not written until the profile is read and saved. Every statement here ends up in {say("emails", "notes")} under your name, so keep only what is true and can be shown.
         </Notice>
       )}
-      {can && edits && (
+      {can && edits && differs && (
         <Notice tone="warn" title="Not saved yet">
           What you typed is kept in this browser until you save it.{" "}
           <Button size="sm" variant="tertiary" onClick={() => keep(null)}>
@@ -288,7 +300,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
             </Panel>
           )}
         </fieldset>
-        <Problem error={save.error} />
+        <Problem error={save.error instanceof ApiProblem && save.error.status === 422 ? new Error(refusedFields(save.error.fields) ?? "Some of what you typed could not be saved. Check the fields and try again.") : save.error} />
         {can && (
           <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface/95 px-4 py-3 backdrop-blur">
             {seeker && <TrueCheck checked={sure} onChange={setSure} about="Saving confirms every part." />}
