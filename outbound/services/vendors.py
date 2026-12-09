@@ -239,10 +239,21 @@ class VendorService:
         for lack of credit back in at once if the new key has some."""
         self._balances_at = None
         clear_aside(vendor)  # the pool tries every key again
+        self._release_waits()
         with self._platform() as p:
             current, _ = p.settings.get()
         if vendor in current.paused_for_credit and vendor in HAS_BALANCE:
             self.handle_credit(only={vendor})
+
+    def _release_waits(self) -> None:
+        """Leads that wait on a vendor's limit are tried again at once (the worker reads this)."""
+        with self._platform() as p:
+            current, version = p.settings.get()
+            p.settings.save(
+                replace(current, vendors_released_at=self._now().isoformat()),
+                expected_version=version,
+            )
+            p.commit()
 
     def handle_credit(self, *, only: set[str] | None = None) -> tuple[list[str], list[str]]:
         """Pause finders whose accounts ran out of credit, and resume the ones that have credit
@@ -379,6 +390,8 @@ class VendorService:
                 data={"cap_credits": cap_credits},
             )  # fmt: skip
             p.commit()
+        if cap_credits is None or cap_credits > 0:
+            self._release_waits()
 
     def enforce_caps(self) -> list[str]:
         """Pause every vendor whose calls used its monthly cap of AI credits. Returns the ones

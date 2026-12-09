@@ -74,6 +74,9 @@ class PlatformSettings:
     screening_model: str = ""  # judges candidate companies against the brief
     planning_model: str = ""  # writes discovery's search queries
     brief_model: str = ""  # drafts a campaign's brief
+    # When a key was last added or replaced, or a vendor cap changed (ISO time): leads that wait
+    # on a vendor's limit and failed before then are tried again at once.
+    vendors_released_at: str = ""
 
     def charge(self, model_name: str) -> tuple[float, float] | None:
         """What a call to this provider model name uses: a catalog model's charge first."""
@@ -160,6 +163,7 @@ def to_json(settings: PlatformSettings) -> dict[str, Any]:
         "screening_model": settings.screening_model,
         "planning_model": settings.planning_model,
         "brief_model": settings.brief_model,
+        "vendors_released_at": settings.vendors_released_at,
     }
 
 
@@ -197,6 +201,7 @@ def from_json(data: dict[str, Any]) -> PlatformSettings:
         screening_model=str(data.get("screening_model") or ""),
         planning_model=str(data.get("planning_model") or ""),
         brief_model=str(data.get("brief_model") or ""),
+        vendors_released_at=str(data.get("vendors_released_at") or ""),
     )
 
 
