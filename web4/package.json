@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "test:unit": "node --test src/lib/lists.test.ts src/pages/settings/profile/changes.test.ts",
     "gen:api": "cd .. && uv run python -m scripts.export_openapi > web4/openapi.json && cd web4 && openapi-typescript openapi.json --default-non-nullable false -o src/api/schema.ts",
     "check:tokens": "node scripts/check-tokens.mjs",
     "test:e2e": "playwright test"

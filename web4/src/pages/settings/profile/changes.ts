@@ -4,6 +4,9 @@
  * rows and only those are sent (PUT /api/settings/sender-profile).
  */
 
+import { splitList } from "../../../lib/lists.ts";
+import { readLoose, ReadError } from "./lenient.ts";
+
 export type Profile = { [key: string]: unknown };
 export type Change = { key: string; label: string; now: unknown; next: unknown };
 
@@ -55,41 +58,106 @@ export function diff(current: Profile, proposed: Profile, order: string[]): Chan
     .filter((c) => !same(blank(c.now) ? null : c.now, c.next));
 }
 
+export type Read = { profile: Profile; unknown: string[]; errors: { key: string; message: string }[]; notes: string[] };
+
+const stripTags = (t: string) => t.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
+/** One known key's value in the shape the profile takes, or an Error saying what is wrong. */
+function fit(key: string, value: unknown, want: unknown, notes: string[]): unknown {
+  const name = `“${label(key)}”`;
+  if (key === "years") {
+    const n = typeof value === "string" ? (/\d/.test(value) ? Number(value.replace(/[^\d.]/g, "")) : NaN) : value;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > 60) throw new Error(`${name} must be a whole number from 0 to 60.`);
+    return n;
+  }
+  if (Array.isArray(want) || key === "avoid_companies" || key === "private_terms") {
+    const objects = key === "avoid_companies" || key === "private_terms" || (Array.isArray(want) && typeof want[0] === "object" && want[0] !== null);
+    const list = typeof value === "string" ? splitList(value).items : value;
+    if (!Array.isArray(list)) throw new Error(`${name} must be a list.`);
+    if (objects) {
+      return list.map((v) => {
+        if (v && typeof v === "object") return v;
+        if (key === "avoid_companies" && typeof v === "string") return { name: stripTags(v), avoid: true };
+        throw new Error(`${name} needs each entry written as the prompt's example shows.`);
+      });
+    }
+    const flat = list.flatMap((v) => (typeof v === "string" ? [v] : typeof v === "number" ? [String(v)] : [null]));
+    if (flat.includes(null)) throw new Error(`${name} must be a list of text.`);
+    const kept = (flat as string[]).map(stripTags).filter(Boolean);
+    const seen = new Set<string>();
+    const out = kept.filter((v) => !seen.has(v.toLowerCase()) && (seen.add(v.toLowerCase()), true));
+    if (out.length < kept.length) notes.push(`${name}: repeated items were dropped.`);
+    return out;
+  }
+  const text = Array.isArray(value) && value.every((v) => typeof v === "string") ? value.join(", ") : typeof value === "number" ? String(value) : value;
+  if (typeof text !== "string") throw new Error(`${name} must be text.`);
+  const plain = stripTags(text);
+  if (key === "greeting" && plain) {
+    const g = GREETINGS.find((x) => x.toLowerCase() === plain.replace(/[^a-z]/gi, "").toLowerCase());
+    if (!g) throw new Error("Greeting must be Hi, Hello or Dear.");
+    return g;
+  }
+  return plain;
+}
+
 /**
- * Read a pasted answer as the profile file. Returns the object, or throws an Error with one plain
- * sentence. `template` is the server's file: its keys and the kind of value each one takes.
+ * Read a pasted answer as the profile file, leniently (see lenient.ts). Wrong values are reported
+ * per key and left out; unknown keys are listed and ignored. Throws one plain sentence only when
+ * the answer cannot be read at all. `template` is the server's file.
  */
-export function parseAnswer(text: string, template: Profile): Profile {
-  const trimmed = text
-    .trim()
-    .replace(/^```[a-z]*\s*/i, "")
-    .replace(/\s*```$/, "")
-    .trim();
-  if (!trimmed) throw new Error("Paste the answer first.");
+export function readAnswer(text: string, template: Profile): Read {
+  if (!text.trim()) throw new Error("Paste the answer first.");
   let parsed: unknown;
   try {
-    parsed = JSON.parse(trimmed);
-  } catch {
-    throw new Error("That is not the profile JSON. Paste only the answer's JSON, from { to }.");
+    parsed = readLoose(text);
+  } catch (e) {
+    throw new Error(e instanceof ReadError ? `${e.message}. Paste the answer again, from { to }.` : "That answer could not be read.");
+  }
+  const known = (o: object) => Object.keys(o).filter((k) => k in template).length;
+  for (let depth = 0; depth < 3; depth++) {
+    if (Array.isArray(parsed)) {
+      const objs = parsed.filter((v) => v && typeof v === "object" && !Array.isArray(v));
+      if (objs.length !== 1) throw new Error("The answer is a list. Send one JSON object with the profile fields.");
+      parsed = objs[0];
+    }
+    const o = parsed as Profile;
+    if (known(o)) break;
+    const inner = Object.values(o).filter((v) => v && typeof v === "object");
+    if (inner.length !== 1) break;
+    parsed = inner[0];
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("The answer must be one JSON object, like the one in the prompt.");
   const answer = parsed as Profile;
-  const unknown = Object.keys(answer).filter((k) => !(k in template) && k !== "reviewed_at");
-  if (unknown.length) throw new Error(`These are not profile fields: ${unknown.join(", ")}. Keep the keys from the prompt.`);
+  const out: Read = { profile: {}, unknown: [], errors: [], notes: [] };
   for (const [key, value] of Object.entries(answer)) {
-    if (value === null || key === "reviewed_at") continue;
-    const want = template[key];
-    if (key === "years") {
-      if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 60) throw new Error("Years of experience must be a whole number from 0 to 60.");
-    } else if (Array.isArray(want)) {
-      if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) throw new Error(`“${label(key)}” must be a list of text.`);
-    } else if (typeof value !== "string") {
-      throw new Error(`“${label(key)}” must be text.`);
-    } else if (key === "greeting" && value.trim() && !GREETINGS.includes(value.trim())) {
-      throw new Error("Greeting must be Hi, Hello or Dear.");
+    if (key === "reviewed_at") continue;
+    if (!(key in template)) {
+      out.unknown.push(key);
+      continue;
+    }
+    if (value === null) continue;
+    try {
+      out.profile[key] = fit(key, value, template[key], out.notes);
+    } catch (e) {
+      out.errors.push({ key, message: (e as Error).message });
     }
   }
-  return answer;
+  return out;
+}
+
+/** The profile from an answer, or an Error in plain words when nothing in it can be used. */
+export function parseAnswer(text: string, template: Profile): Profile {
+  const r = readAnswer(text, template);
+  if (!Object.keys(r.profile).length && r.errors.length) throw new Error(r.errors.map((e) => e.message).join(" "));
+  if (!Object.keys(r.profile).length && r.unknown.length) throw new Error(`These are not profile fields: ${r.unknown.join(", ")}. Keep the keys from the prompt.`);
+  return r.profile;
+}
+
+/** A line for what was ignored or refused in an answer, or "". */
+export function readNote(r: Read): string {
+  const parts = [...r.errors.map((e) => e.message), ...r.notes];
+  if (r.unknown.length) parts.push(`Ignored (not profile fields): ${r.unknown.join(", ")}.`);
+  return parts.join(" ");
 }
 
 /** One item of a list: the private lists hold objects. */
@@ -106,20 +174,25 @@ export function show(value: unknown): string {
   return String(value);
 }
 
-/** The prompt a person copies into their own chat assistant, with the profile file in it. */
+/** The prompt a person copies into their own chat assistant, with the profile as it is now. */
 export function promptFor(template: Profile, links: string[]): string {
+  const kinds = Object.entries(template)
+    .filter(([k]) => k !== "reviewed_at")
+    .map(([k, v]) => `${k}: ${k === "years" ? "whole number 0-60" : k === "greeting" ? "Hi, Hello or Dear" : Array.isArray(v) ? (v.some((x) => x && typeof x === "object") ? "list of objects shaped like the current ones" : "list of strings") : "text"}`);
   return [
-    "Fill in my job-seeker profile as JSON. I will attach my résumé" + (links.length ? ", and these are my links:" : "."),
+    "Update my job-seeker profile from my résumé" + (links.length ? " and these links:" : " (attached)."),
     ...links.map((l) => `- ${l}`),
     "",
-    "Rules:",
-    "- Answer with only the JSON object below: the same keys, nothing before or after it.",
-    "- Use only what my résumé and links say. Never invent a fact, a number or a name.",
-    "- Leave a value empty (\"\", [] or null) when you do not know it.",
-    "- \"years\" is a whole number. \"greeting\" is Hi, Hello or Dear.",
-    "- Keep lists short: one item per entry.",
+    "Reply with ONLY one JSON object: no words before or after, no markdown fences, no comments, no trailing commas, double quotes, plain text with no HTML.",
+    "- Include only the keys you want to change or fill in. Leave out every key that stays as it is.",
+    "- Use only what my résumé and links say. Never invent a fact, number or name. When unsure, leave the key out.",
+    "- Keys and types:",
+    ...kinds.map((k) => `  ${k}`),
+    "- Keep each list item short, one fact per item.",
     "",
-    "The profile as it is now:",
+    'Example: {"signature_title": "Backend engineer", "years": 6, "technologies": ["Python", "PostgreSQL"]}',
+    "",
+    "My profile now:",
     JSON.stringify(template, null, 2),
   ].join("\n");
 }

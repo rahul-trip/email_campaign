@@ -1,6 +1,7 @@
 import { AlertTriangle, Check, Plus, X } from "lucide-react";
 import { useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cx } from "../lib/cx";
+import { admit, droppedNote, oneItem, pieces, splitList, type ListLimits } from "../lib/lists";
 
 export const inputClass =
   "min-h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-body text-ink placeholder:text-faint hover:border-ink-2 focus-visible:border-primary disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted aria-[invalid=true]:border-error pointer-coarse:min-h-11";
@@ -92,17 +93,42 @@ export function ChipToggle({ picked, onToggle, children, disabled }: { picked: b
   );
 }
 
+
+/**
+ * The add box of a list: Enter or the plus adds what is typed as one item; pasting several
+ * (commas, semicolons, lines, bullets, numbering) adds each as its own. `note` says what was left out.
+ */
+export function useListDraft(existing: string[], addItems: (items: string[]) => void, limits: ListLimits = {}) {
+  const [draft, setDraft] = useState("");
+  const [note, setNote] = useState("");
+  const take = (items: string[], dropped: ReturnType<typeof splitList>["dropped"]) => {
+    if (items.length) addItems(items);
+    setNote(droppedNote(dropped, limits));
+  };
+  const add = () => {
+    const text = oneItem(draft);
+    setDraft("");
+    if (!text) return;
+    const r = admit([text], existing, limits);
+    take(r.items, r.dropped);
+  };
+  const onPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData.getData("text");
+    if (pieces(text).length < 2 && !/[\r\n]/.test(text)) return; // one item: the box takes it as typed
+    e.preventDefault();
+    const { items, dropped } = splitList(draft ? `${draft}\n${text}` : text, existing, limits);
+    setDraft("");
+    take(items, dropped);
+  };
+  return { draft, setDraft, add, onPaste, note };
+}
+
 /**
  * Parsed or typed values as editable chips: each can be removed, more can be added, and one the
  * parser was unsure of is marked amber with "Needs check" so a person looks at it.
  */
-export function ChipEditor({ values, onChange, label, doubtful = [], placeholder = "Add" }: { values: string[]; onChange: (values: string[]) => void; label: string; doubtful?: string[]; placeholder?: string }) {
-  const [draft, setDraft] = useState("");
-  const add = () => {
-    const v = draft.trim();
-    if (v && !values.includes(v)) onChange([...values, v]);
-    setDraft("");
-  };
+export function ChipEditor({ values, onChange, label, doubtful = [], placeholder = "Add", max, maxLen }: { values: string[]; onChange: (values: string[]) => void; label: string; doubtful?: string[]; placeholder?: string; max?: number; maxLen?: number }) {
+  const { draft, setDraft, add, onPaste, note } = useListDraft(values, (items) => onChange([...values, ...items]), { max, maxLen });
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label}>
       {values.map((v) => {
@@ -122,6 +148,8 @@ export function ChipEditor({ values, onChange, label, doubtful = [], placeholder
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          onPaste={onPaste}
+          onBlur={add}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -136,6 +164,11 @@ export function ChipEditor({ values, onChange, label, doubtful = [], placeholder
           <Plus className="size-4" aria-hidden />
         </button>
       </span>
+      {note && (
+        <p role="status" className="basis-full text-small text-muted">
+          {note}
+        </p>
+      )}
     </div>
   );
 }
