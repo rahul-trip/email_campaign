@@ -306,6 +306,11 @@ export function DraftPanel({
             <p className="mt-2">You edited the text, which counts as reading this.</p>
           ) : (
             <div className="mt-3 flex flex-wrap items-center gap-2">
+              {issues.some((i) => i.rule === "privacy_changed") && (
+                <Button size="sm" variant="primary" ai busy={rewrite.isPending} disabled={readOnly} {...ro} onClick={() => rewrite.mutate()}>
+                  Rewrite this {words.message.toLowerCase()}
+                </Button>
+              )}
               <Button size="sm" variant="secondary" onClick={editText}>
                 Remove: edit the text
               </Button>
@@ -529,6 +534,11 @@ export function DraftPanel({
             </span>
             {!edited && (
               <span className="flex gap-1">
+                {issues.some((i) => i.rule === "privacy_changed") && (
+                  <Button size="sm" variant="primary" ai busy={rewrite.isPending} disabled={readOnly} {...ro} onClick={() => rewrite.mutate()}>
+                    Rewrite this note
+                  </Button>
+                )}
                 <Button size="sm" variant="secondary" disabled={readOnly} {...ro} onClick={removeClaim}>
                   {removable ? "Remove" : "Remove: edit the text"}
                 </Button>
