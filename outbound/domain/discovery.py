@@ -88,7 +88,7 @@ def sources_found_in(sources: Sequence[str]) -> str:
 
 
 STARTUP_SOURCES = frozenset({YC, TECHEU})
-# Never asked on the corporate track: indexes of start-ups and of engineering jobs.
+# Not asked on the corporate track: indexes of start-ups (unless chosen) and of engineering jobs.
 NOT_CORPORATE_SOURCES = STARTUP_SOURCES | {HN_HIRING}
 # Sources of companies that are hiring: asked for a job seeker only, whatever the brief says.
 SEEKER_SOURCES = frozenset({ROLE_SEARCH, HN_HIRING, HIRING_BOARDS})
@@ -217,7 +217,11 @@ def plan_sources(
     else:
         usable -= SEEKER_SOURCES
     if track is Track.CORPORATE:
-        usable -= NOT_CORPORATE_SOURCES
+        # Start-up lists are asked only when the person chose start-ups; the engineers' hiring
+        # thread never is.
+        usable -= (
+            NOT_CORPORATE_SOURCES if brief.company_type is not CompanyType.STARTUP else {HN_HIRING}
+        )
     if brief.company_type not in {CompanyType.STARTUP, CompanyType.ANY}:
         usable -= STARTUP_SOURCES
     if not (brief.industry_codes and is_uk(brief.regions)):

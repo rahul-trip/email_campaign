@@ -4,20 +4,31 @@ export const COMMON_ZONES = [
   "America/Chicago", "America/Los_Angeles", "Asia/Dubai", "Asia/Singapore", "Australia/Sydney", "UTC",
 ];
 
+const ALIASES: Record<string, string> = {
+  "asia/calcutta": "Asia/Kolkata", "asia/saigon": "Asia/Ho_Chi_Minh", "asia/katmandu": "Asia/Kathmandu",
+  "asia/rangoon": "Asia/Yangon", "asia/dacca": "Asia/Dhaka", "europe/kiev": "Europe/Kyiv",
+  "us/pacific": "America/Los_Angeles", "us/eastern": "America/New_York", "us/central": "America/Chicago",
+  "us/mountain": "America/Denver", ist: "Asia/Kolkata",
+};
+
+/** The current IANA name for a zone or an old alias (Asia/Calcutta becomes Asia/Kolkata). */
+export const canonicalZone = (name: string) => ALIASES[name.trim().toLowerCase()] ?? name.trim();
+
 /** The browser's zone, or "" when it does not say. */
 export function browserZone(): string {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    return canonicalZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
   } catch {
     return "";
   }
 }
 
 /** The common zones, with the person's own first when it is not among them. */
-export const zoneOptions = (current: string) => [...new Set([current, ...COMMON_ZONES].filter(Boolean))];
+export const zoneOptions = (current: string) => [...new Set([canonicalZone(current), ...COMMON_ZONES].filter(Boolean))];
 
 /** The overlap choices, naming the zone when it is known. */
-export const overlapOptions = (zone: string) => {
+export const overlapOptions = (rawZone: string) => {
+  const zone = canonicalZone(rawZone);
   const mine = zone || "my timezone";
   return ["", "No preference", `At least 4 hours with ${mine}`, `At least 2 hours with ${mine}`, zone ? `Same timezone as ${zone} (within 1 hour)` : "Same timezone (within 1 hour)"];
 };

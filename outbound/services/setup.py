@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Literal
 
 from outbound.db.uow import UnitOfWorkFactory
@@ -17,7 +18,7 @@ from outbound.domain.candidate import enough_sources
 from outbound.domain.enums import CampaignStatus, MailboxStatus, PolicyRule, Track, WorkspaceKind
 from outbound.domain.policies import CountryRules
 from outbound.domain.sender import sender_for
-from outbound.domain.track import track_of
+from outbound.domain.track import TRACK_KEY, assign_track, track_of, with_track
 from outbound.domain.words import say
 from outbound.services.candidate import counted_sources
 from outbound.stages.policy import country_rules
@@ -73,6 +74,21 @@ class SetupService:
         self._uow = uow_factory
         self._workspace_id = workspace_id
 
+    def _keep_track(self, profile: Mapping[str, Any], resume: str | None) -> Track:
+        """Judge an older profile's track once and store it (never over a stored one), so every
+        stage reads the same value."""
+        track = assign_track(profile, resume, date.today().year)[0]
+        if not (resume or profile.get("roles_sought") or profile.get("signature_title")):
+            return track  # nothing to judge from yet: not stored, so a later save still decides
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+            if workspace is not None and TRACK_KEY not in workspace.sender_profile:
+                uow.own_workspace.set_sender_profile(
+                    with_track(workspace.sender_profile, resume, date.today().year)
+                )
+                uow.commit()
+        return track
+
     def report(self) -> SetupReport:
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
@@ -85,6 +101,10 @@ class SetupService:
             kind = workspace.kind if workspace else None
             seeker = kind is WorkspaceKind.JOB_SEEKER
             sources = uow.candidate_sources.all() if seeker else []
+            # An older profile has no stored track: judge it now, as a save would.
+            resume = (
+                uow.candidate_sources.resume_text() if seeker and TRACK_KEY not in profile else None
+            )
 
         default = next((m for m in mailboxes if m.is_default), None) or next(iter(mailboxes), None)
         sender = sender_for(profile, default.sender if default else None)
@@ -118,6 +138,9 @@ class SetupService:
                 "settings:mailboxes",
             )  # fmt: skip
 
+        track = track_of(profile)
+        if seeker and TRACK_KEY not in profile:
+            track = self._keep_track(profile, resume)
         if seeker:  # a job seeker's list: no legal, country-rule or DNS items
             given = counted_sources(sources)
             return SetupReport([
@@ -145,7 +168,7 @@ class SetupService:
                          "Filled in.",
                          "Country footers print it; a footer with a gap stops the note.",
                          "settings:profile")] if rules_on else []),
-            ], track_of(profile))  # fmt: skip
+            ], track)  # fmt: skip
 
         return SetupReport([
             _item("profile", "Company profile confirmed", bool(profile.get("reviewed_at")),
