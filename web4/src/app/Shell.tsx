@@ -49,7 +49,7 @@ function EngineChip({ compact = false }: { compact?: boolean }) {
   const run = useActiveRun();
   const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 60_000 });
   if (engine.loading) return compact ? null : <span aria-hidden className="shimmer h-9 w-52 rounded-full" />;
-  const chip = "inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-small font-medium whitespace-nowrap";
+  const chip = "inline-flex min-h-9 items-center gap-2 rounded-full px-2.5 text-small font-medium whitespace-nowrap xl:px-3.5";
   const at = nextSearchAt(auto.data);
   const next = at ? new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
   const since = run.active?.started_at ?? run.active?.created_at;
@@ -79,7 +79,7 @@ function EngineChip({ compact = false }: { compact?: boolean }) {
       <Link to="/runs" className="inline-flex min-h-6 items-center rounded-full hover:opacity-90">
         <span className={cx(chip, state.look)}>
           {state.icon}
-          {state.text}
+          <span className="sr-only xl:not-sr-only">{state.text}</span>
         </span>
       </Link>
     </Tooltip>
@@ -101,7 +101,7 @@ function MailboxChip({ compact = false }: { compact?: boolean }) {
         className="inline-flex min-h-9 items-center gap-2 rounded-full bg-attention-soft px-3 text-small font-medium whitespace-nowrap text-attention hover:opacity-90"
       >
         <span aria-hidden className="mailbox-dot size-2 shrink-0 rounded-full bg-attention-dot" />
-        {compact ? "Mailbox" : text}
+        {compact ? "Mailbox" : <span>Mailbox<span className="sr-only xl:not-sr-only"> {text.slice(8)}</span></span>}
       </Link>
     </Tooltip>
   );
@@ -116,7 +116,7 @@ function Credits() {
   return (
     <Tooltip text={hint("credits")}>
       <Link to="/settings" search={{ tab: "plan" } as never} className="tnum inline-flex min-h-9 items-center rounded-lg px-2 text-body whitespace-nowrap text-ink-2 hover:bg-surface-2 hover:text-ink">
-        {Math.floor(left / 1000).toLocaleString()} credits
+        {Math.floor(left / 1000).toLocaleString()}<span className="sr-only xl:not-sr-only xl:ml-1">credits</span>
         {renew && <span className="ml-1 hidden text-small text-muted 2xl:inline">· renew {renew}</span>}
       </Link>
     </Tooltip>
@@ -162,7 +162,7 @@ function TopSearch({ onOpen }: { onOpen: () => void }) {
         onClick={onOpen}
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
-        className="mr-auto hidden min-h-10 w-full max-w-[420px] items-center gap-2.5 rounded-control border border-line-strong bg-surface px-3 text-left text-body text-faint hover:border-ink-2 md:flex"
+        className="mr-auto hidden min-h-10 min-w-0 w-full max-w-[420px] flex-1 shrink items-center gap-2.5 rounded-control border border-line-strong bg-surface px-3 text-left text-body text-faint hover:border-ink-2 md:flex"
       >
         <Search className="size-4.5 shrink-0 text-ink-2" aria-hidden />
         <span className="flex-1 truncate">Search {words.records.toLowerCase()} and pages…</span>
@@ -332,23 +332,23 @@ function Frame({ children }: { children: ReactNode }) {
               }}
             />
             {!gated && <AddButton />}
-            <div className="hidden md:block">
+            <div className="hidden shrink-0 md:block">
               <MailboxChip />
             </div>
             <div className="md:hidden">
               <MailboxChip compact />
             </div>
-            <div className="hidden md:block">
+            <div className="hidden shrink-0 md:block">
               <EngineChip />
             </div>
             <div className="md:hidden">
               <EngineChip compact />
             </div>
-            <div className="hidden sm:block">
+            <div className="hidden shrink-0 sm:block">
               <Credits />
             </div>
-            <Bell open={menu === "bell"} onOpen={bell} />
-            <AccountMenu open={menu === "account"} onOpen={account} />
+            <div className="shrink-0"><Bell open={menu === "bell"} onOpen={bell} /></div>
+            <div className="shrink-0"><AccountMenu open={menu === "account"} onOpen={account} /></div>
           </header>
           <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1360px] focus:outline-none px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-6">
             <Banner gated={Boolean(gated)} />
