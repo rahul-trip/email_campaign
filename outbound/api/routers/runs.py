@@ -24,10 +24,12 @@ from outbound.api.schemas import (
     PromoteIn,
     QualityOut,
     RunCallOut,
+    RunExplanationOut,
     RunIn,
     RunLeadOut,
     RunOut,
     RunScreeningOut,
+    SearchReasonOut,
     SourceYieldOut,
     StatusOut,
     VendorErrorsOut,
@@ -187,6 +189,94 @@ def run_screening(run_id: str, svc: Annotated[Services, Depends(services)]) -> R
         if c.verdict in reasons:
             left_out[reasons[c.verdict]] += 1
     return RunScreeningOut(looked_at=len(found), left_out=left_out)
+
+
+@router.get(
+    "/runs/{run_id}/explanation",
+    response_model=RunExplanationOut,
+    dependencies=[Depends(require(P.RUNS_READ))],
+)
+def run_explanation(run_id: str, svc: Annotated[Services, Depends(services)]) -> RunExplanationOut:
+    """Sellers: why a search added few or no companies, in the likely reasons (ICP too narrow,
+    nothing in the region or sources, all already contacted). Worked out from the run's stored
+    candidates, nothing new is read. A job seeker's workspace answers 409 (it has
+    ``/screening``)."""
+    if svc.settings.is_job_seeker():
+        raise ApiError(409, "not_seller", "This is only for a seller workspace.")
+    found = svc.candidates.for_run(run_id)
+    tally = dict.fromkeys(CandidateVerdict, 0)
+    for c in found:
+        tally[c.verdict] += 1
+    left_out = {
+        "not_a_fit": tally[CandidateVerdict.REJECTED],
+        "already_known": tally[CandidateVerdict.ALREADY_LEAD],
+        "no_website": tally[CandidateVerdict.UNRESOLVED],
+        "over_limit": tally[CandidateVerdict.OVER_LIMIT],
+        "not_judged": tally[CandidateVerdict.UNSCREENED],
+    }
+    added = tally[CandidateVerdict.ACCEPTED]
+    reasons: list[SearchReasonOut] = []
+    if not found:
+        reasons.append(
+            SearchReasonOut(
+                code="none_in_region",
+                text="No companies turned up in your regions or sources. Widen the regions or "
+                "add sources, then search again.",
+            )
+        )
+    elif not added:
+        known, rejected = left_out["already_known"], left_out["not_a_fit"]
+        if known == len(found):
+            reasons.append(
+                SearchReasonOut(
+                    code="all_contacted",
+                    count=known,
+                    text="Every company it found is already in your list.",
+                )
+            )
+        elif rejected * 2 >= len(found):
+            reasons.append(
+                SearchReasonOut(
+                    code="too_narrow",
+                    count=rejected,
+                    text=f"{rejected} did not fit your ideal customer. It may be too narrow: "
+                    "loosen a must-have or a rule-out and search again.",
+                )
+            )
+        else:
+            if known:
+                reasons.append(
+                    SearchReasonOut(
+                        code="all_contacted",
+                        count=known,
+                        text=f"{known} were already in your list.",
+                    )
+                )
+            if rejected:
+                reasons.append(
+                    SearchReasonOut(
+                        code="too_narrow",
+                        count=rejected,
+                        text=f"{rejected} did not fit your ideal customer.",
+                    )
+                )
+        if left_out["over_limit"]:
+            reasons.append(
+                SearchReasonOut(
+                    code="over_limit",
+                    count=left_out["over_limit"],
+                    text=f"{left_out['over_limit']} fit but were over this search's limit.",
+                )
+            )
+        if left_out["not_judged"]:
+            reasons.append(
+                SearchReasonOut(
+                    code="not_judged",
+                    count=left_out["not_judged"],
+                    text=f"{left_out['not_judged']} could not be judged yet; a later search will.",
+                )
+            )
+    return RunExplanationOut(looked_at=len(found), added=added, left_out=left_out, reasons=reasons)
 
 
 @router.get(

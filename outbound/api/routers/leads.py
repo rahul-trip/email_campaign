@@ -54,6 +54,7 @@ from outbound.api.schemas import (
     RuleOutIn,
     RuleOutOut,
     RuleOutUndoIn,
+    SignalsListOut,
     SkipCheckIn,
     TimelineOut,
     WaterfallOut,
@@ -421,6 +422,24 @@ def open_roles_list(
             limit=limit,
             offset=offset,
         )
+    )
+
+
+@router.get(
+    "/signals", response_model=SignalsListOut, dependencies=[Depends(require(P.LEADS_READ))]
+)
+def signals_list(
+    svc: Annotated[Services, Depends(services)],
+    kind: Literal["news", "trigger", "hiring", "tech", "hook"] | None = None,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    since_days: Annotated[int | None, Query(ge=1, le=365)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> SignalsListOut:
+    """Buying signals across every company: dated news and market triggers, then hiring,
+    technology and hooks research noted. Newest first, undated last. Read only."""
+    return SignalsListOut.model_validate(
+        svc.signals.list(kind=kind, text=q, since_days=since_days, limit=limit, offset=offset)
     )
 
 

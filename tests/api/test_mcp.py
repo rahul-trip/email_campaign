@@ -572,6 +572,8 @@ NO_TOOL = {
     "/api/setup/quick-answers": "one-tap answers for the profile form, shown only in the web app",
     "/api/setup/regions-for": "places to look for where a job seeker lives, for the setup screen",
     "/api/runs/{run_id}/screening": "why a job seeker's first search found nothing, for setup",
+    "/api/runs/{run_id}/explanation": "why a seller's search added nothing, shown on its page",
+    "/api/signals": "buying signals across companies, shown on the Signals page of the web app",
     "/api/companies/{company_id}/proof-page/choices": "the edit form's choices, in the web app",
 }
 

@@ -59,6 +59,7 @@ from outbound.services.runs import RunService
 from outbound.services.settings import SettingsService
 from outbound.services.setup import SetupService
 from outbound.services.setup_draft import SetupDrafts
+from outbound.services.signals import Signals
 from outbound.services.usage import UsageService
 from outbound.services.webhook import WebhookService
 from outbound.stages.mailboxes import Mailboxes
@@ -94,6 +95,7 @@ class Services:
     engine: EngineService
     open_roles: OpenRoles
     roles: RolesList
+    signals: Signals
     activity: ActivityRecorder
     # Who acts, for the activity log; set per request by ``services`` and by the MCP server.
     user_id: str | None = None
@@ -170,6 +172,7 @@ def build_services(
         engine=EngineService(uow, workspace_id),
         open_roles=OpenRoles(uow, workspace_id, job_board),
         roles=RolesList(uow, workspace_id),
+        signals=Signals(uow, workspace_id),
         activity=ActivityRecorder(container.identity),
         user_id=actor.removeprefix("user:") if actor.startswith("user:") else None,
         mailboxes=MailboxService(

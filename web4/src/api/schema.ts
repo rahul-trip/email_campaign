@@ -3582,6 +3582,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Explanation
+         * @description Sellers: why a search added few or no companies, in the likely reasons (ICP too narrow,
+         *     nothing in the region or sources, all already contacted). Worked out from the run's stored
+         *     candidates, nothing new is read. A job seeker's workspace answers 409 (it has
+         *     ``/screening``).
+         */
+        get: operations["run_explanation_api_runs__run_id__explanation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/leads": {
         parameters: {
             query?: never;
@@ -4084,6 +4107,27 @@ export interface paths {
          *     204 when there is no recent draft; 404 for a seller.
          */
         get: operations["suggestions_api_setup_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signals List
+         * @description Buying signals across every company: dated news and market triggers, then hiring,
+         *     technology and hooks research noted. Newest first, undated last. Read only.
+         */
+        get: operations["signals_list_api_signals_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8227,6 +8271,22 @@ export interface components {
             /** Reused */
             reused: number;
         };
+        /**
+         * RunExplanationOut
+         * @description A seller's search that added nothing: what it looked at and the likely reasons.
+         */
+        RunExplanationOut: {
+            /** Added */
+            added: number;
+            /** Left Out */
+            left_out: {
+                [key: string]: number;
+            };
+            /** Looked At */
+            looked_at: number;
+            /** Reasons */
+            reasons: components["schemas"]["SearchReasonOut"][];
+        };
         /** RunIn */
         RunIn: {
             /**
@@ -8346,6 +8406,21 @@ export interface components {
             kind: string;
             /** To Status */
             to_status: string | null;
+        };
+        /** SearchReasonOut */
+        SearchReasonOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "too_narrow" | "none_in_region" | "all_contacted" | "over_limit" | "not_judged";
+            /**
+             * Count
+             * @default 0
+             */
+            count?: number;
+            /** Text */
+            text: string;
         };
         /**
          * SeekerPreferencesIn
@@ -8526,6 +8601,60 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+        };
+        /** SignalOut */
+        SignalOut: {
+            /** Company Id */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /**
+             * Date
+             * @default
+             */
+            date?: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail?: string;
+            /** Domain */
+            domain: string;
+            /** Headline */
+            headline: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "news" | "trigger" | "hiring" | "tech" | "hook";
+            /**
+             * Matters
+             * @default
+             */
+            matters?: string;
+            /**
+             * Seen
+             * @default
+             */
+            seen?: string;
+            /**
+             * Url
+             * @default
+             */
+            url?: string;
+        };
+        /** SignalsListOut */
+        SignalsListOut: {
+            /** By Kind */
+            by_kind: {
+                [key: string]: number;
+            };
+            /** Companies */
+            companies: number;
+            /** Items */
+            items: components["schemas"]["SignalOut"][];
+            /** Total */
+            total: number;
         };
         /** SkipCheckIn */
         SkipCheckIn: {
@@ -15839,6 +15968,37 @@ export interface operations {
             };
         };
     };
+    run_explanation_api_runs__run_id__explanation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunExplanationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_leads_api_runs__run_id__leads_get: {
         parameters: {
             query?: never;
@@ -16740,6 +16900,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    signals_list_api_signals_get: {
+        parameters: {
+            query?: {
+                kind?: ("news" | "trigger" | "hiring" | "tech" | "hook") | null;
+                q?: string | null;
+                since_days?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalsListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

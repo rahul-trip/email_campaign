@@ -473,6 +473,27 @@ class OpenRoleItemOut(Out):
     listed_on: str = Field(default="", exclude_if=lambda v: not v)
 
 
+class SignalOut(Out):
+    company_id: str
+    company_name: str
+    domain: str
+    kind: Literal["news", "trigger", "hiring", "tech", "hook"]
+    headline: str
+    detail: str = ""
+    matters: str = ""  # why it matters to the sale, when research said
+    url: str = ""
+    date: str = ""  # YYYY-MM-DD; empty when research gave none
+    seen: str = ""  # when the company's research last changed
+
+
+class SignalsListOut(Out):
+    items: list[SignalOut]
+    total: int
+    companies: int
+    # Counts per kind under the text and date filters, before the kind filter; all kinds present.
+    by_kind: dict[str, int]
+
+
 class YcJobsOut(Out):
     company_id: str
     company_name: str
@@ -1752,6 +1773,21 @@ class RunScreeningOut(Out):
     # Counts by reason a company did not become a lead: not_a_fit, already_known, no_website,
     # over_limit, not_judged. Every key is always present.
     left_out: dict[str, int]
+
+
+class SearchReasonOut(Out):
+    code: Literal["too_narrow", "none_in_region", "all_contacted", "over_limit", "not_judged"]
+    count: int = 0
+    text: str  # plain words for the person
+
+
+class RunExplanationOut(Out):
+    """A seller's search that added nothing: what it looked at and the likely reasons."""
+
+    looked_at: int
+    added: int
+    left_out: dict[str, int]  # same keys as RunScreeningOut.left_out
+    reasons: list[SearchReasonOut]
 
 
 class ProfileDraftOut(Out):
