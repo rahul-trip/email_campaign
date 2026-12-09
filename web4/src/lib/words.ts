@@ -67,6 +67,8 @@ const RECRUITING = ["Recruiter", "Technical Recruiter", "Senior Recruiter", "Tal
 const HR_PEOPLE = ["HR Business Partner", "People Partner", "HR Manager", "People Operations", "Head of HR", "Head of People", "HR Head India"];
 const ENGINEERING_LEADERS = ["CTO", "VP Engineering", "Head of Engineering", "Director of Engineering", "Engineering Manager", "Head of AI", "Tech Lead", "Founder", "Co-founder", "Hiring Manager"];
 const CORPORATE_LEADERS = ["Head of HR India", "Chief Human Resources Officer", "Head of Total Rewards", "Head of HR Operations", "Head of Learning and Development", "Hiring Manager"];
+/** Who hires in a start-up: offered to a corporate seeker who chose start-ups (`STARTUP_HIRERS` on the server). */
+export const STARTUP_TITLES = ["Founder", "Co-founder", "CEO", "COO", "Head of People", "Chief of Staff"];
 export type TitleGroup = { label: string; options: string[] };
 const titleGroups = (leaders: string[]): TitleGroup[] => [
   { label: "Recruiting and talent", options: RECRUITING },
@@ -100,6 +102,18 @@ const ENGINEERING = {
   subjectRole: "Engineering",
   profileTask: { source: "github", title: "Add your GitHub", action: "Add GitHub", body: "Notes can point to your public work." },
 };
+
+/** A corporate seeker's lists with the start-up hirers added, when start-ups are chosen. */
+export const withStartups = <T extends { titleOptions: string[]; titleGroups: TitleGroup[]; findRoles: string[]; recordRoles: string[] }>(words: T, startups: boolean, corporate: boolean): T =>
+  startups && corporate
+    ? {
+        ...words,
+        titleOptions: [...new Set([...words.titleOptions, ...STARTUP_TITLES])],
+        titleGroups: words.titleGroups.map((g) => (g.label === "Leaders who hire" ? { ...g, options: [...new Set([...g.options, ...STARTUP_TITLES])] } : g)),
+        findRoles: [...new Set([...words.findRoles, ...STARTUP_TITLES])],
+        recordRoles: [...new Set([...words.recordRoles, ...STARTUP_TITLES])],
+      }
+    : words;
 
 const CORPORATE_PEOPLE = [...RECRUITING, ...HR_PEOPLE, ...CORPORATE_LEADERS];
 const CORPORATE_ROLES = ["Total Rewards Manager", "Compensation and Benefits Manager", "HR Operations Manager", "HRIS Manager", "HR Business Partner", "Process Excellence Manager", "Operational Excellence Lead", "Learning and Development Manager", "Training Manager", "Talent Development Manager"];

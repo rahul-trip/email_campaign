@@ -19,6 +19,7 @@ import { Notice } from "../../ui/Notice";
 import { useToast } from "../../ui/overlay";
 import { useCurrent, useIsAdmin } from "../session";
 import { existingOf, Paused } from "./shared";
+import { withStartups } from "../../lib/words";
 import { ChipPicker } from "./ChipPicker";
 import type { GateData } from "./useGate";
 import {
@@ -94,6 +95,7 @@ function WantForm({ data, track }: { data: GateData; track: ReturnType<typeof us
   const search = existingOf(data);
   const [start] = useState(() => startOf(search, data.profile, track.writeTo, track.words.places));
   const [want, setWant] = useState<Want>(start);
+  const startupWords = withStartups({ ...track.words, titleOptions: track.titleOptions, titleGroups: track.titleGroups }, want.sizes.includes("startup"), track.corporate);
   const [errors, setErrors] = useState<Errors>({});
   const [open, setOpen] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -311,8 +313,8 @@ function WantForm({ data, track }: { data: GateData; track: ReturnType<typeof us
                   ordered
                   values={want.titles}
                   onChange={(v) => set("titles", v)}
-                  options={track.titleOptions}
-                  groups={track.titleGroups}
+                  options={startupWords.titleOptions}
+                  groups={startupWords.titleGroups}
                   max={12}
                   placeholder="Search titles, or type your own"
                 />

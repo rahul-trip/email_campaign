@@ -5,6 +5,9 @@
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTrack } from "../../lib/track";
+import { withStartups } from "../../lib/words";
+import { activeOf, useCampaigns } from "../onboarding/api";
+import { sizesOf } from "../../app/gate/want";
 import { useEffect, useId, useRef, useState } from "react";
 import { client, ok, type Schemas } from "../../api/client";
 import { useMode } from "../../mode/ModeContext";
@@ -20,7 +23,9 @@ const SELLER_ROLES = ["Founder", "CEO", "CTO", "Head of Engineering", "Head of S
 export function FindPeopleDialog({ targets, onClose }: { targets: { id: string; name: string }[]; onClose: () => void }) {
   const { mode, words } = useMode();
   const job = mode === "job";
-  const trackWords = useTrack().words;
+  const trackHook = useTrack();
+  const activeSearch = activeOf(useCampaigns().data) as { icp_brief?: unknown } | undefined;
+  const trackWords = withStartups(trackHook.words, sizesOf(activeSearch?.icp_brief).includes("startup"), trackHook.corporate);
   const queryClient = useQueryClient();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();

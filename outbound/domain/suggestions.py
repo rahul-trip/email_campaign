@@ -504,8 +504,28 @@ def _corporate_hirers(roles: Sequence[str]) -> list[str]:
     return list(dict.fromkeys([*list(dict.fromkeys(out))[:7], *hirers[0].talent]))
 
 
+# Who hires in a start-up when a corporate seeker chooses start-ups: the founders and the
+# people who run the company, not a corporate HR hierarchy.
+STARTUP_HIRERS = (
+    "Founder",
+    "Co-founder",
+    "CEO",
+    "COO",
+    "Head of People",
+    "Chief of Staff",
+)
+
+
+def wants_startups(sizes: Sequence[str], kind: str = "") -> bool:
+    """Whether a search chose start-ups (a size class, or the kind of company said so)."""
+    return SizeClass.STARTUP.value in sizes or bool(re.search(r"start-?ups?", kind, re.I))
+
+
 def titles_to_write_to(
-    roles: Sequence[str], track: Track = Track.ENGINEERING, senior: bool = False
+    roles: Sequence[str],
+    track: Track = Track.ENGINEERING,
+    senior: bool = False,
+    startups: bool = False,
 ) -> list[str]:
     """The usual people to write to for the roles wanted, three groups: recruiting and talent,
     HR and people, and the leaders who hire (engineering leaders for an engineering role, the
@@ -515,6 +535,8 @@ def titles_to_write_to(
     first."""
     if track is Track.CORPORATE:
         leaders = _corporate_hirers(roles)
+        if startups:  # added after the corporate heads; the defaults do not change
+            leaders = list(dict.fromkeys([*leaders, *STARTUP_HIRERS]))
     else:
         joined = " ".join(roles)
         families = {f for role in roles for f in families_of(role)}
@@ -818,7 +840,10 @@ def build_suggestions(
     suggestions["roles_sought"] = roles
     want_roles = [str(s["value"]) for s in roles] or list(current["roles_sought"] or [])
     suggestions["target_titles"] = [
-        _sug(t, reason=USUAL_MANAGERS) for t in titles_to_write_to(want_roles, track, senior)
+        _sug(t, reason=USUAL_MANAGERS)
+        for t in titles_to_write_to(
+            want_roles, track, senior, startups=wants_startups(sizes_now, current["kind"])
+        )
     ]
     mark_preselected_titles(suggestions["target_titles"], want_roles, track)
 

@@ -393,6 +393,10 @@ Return one JSON object and nothing else:
 body: the paragraphs only, with a blank line between them. Do not write a greeting, sign-off,
 signature or footer: a program adds those.
 
+If the recipient is a founder, CEO, COO or head of a small team, write to a small team: no
+"your HR policy", "your HR function" or "your department" phrasing, and no assumption that the
+company has an HR or process team. Speak of the work that needs doing and who would do it.
+
 How to write the body
 1. Open with ONE true, specific thing about THEIR organisation that the sender's work connects to
    (a centre they run, a scale they work at, a change they are making, a system they moved to),
