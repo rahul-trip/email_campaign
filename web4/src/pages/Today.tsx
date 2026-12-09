@@ -76,16 +76,18 @@ export function Today() {
   if (firstDay)
     return (
       <>
-        <Welcome />
-        <PageHeader title="Today" subtitle={subtitle} />
+        <Welcome>
+          <PageHeader title="Today" subtitle={subtitle} />
+        </Welcome>
         <FirstDay>{sections}</FirstDay>
       </>
     );
 
   return (
     <>
-      <Welcome />
-      <PageHeader title="Today" subtitle={subtitle} />
+      <Welcome>
+        <PageHeader title="Today" subtitle={subtitle} />
+      </Welcome>
 
       {!job && <NumberStrip />}
       {job && <MailboxLine />}
