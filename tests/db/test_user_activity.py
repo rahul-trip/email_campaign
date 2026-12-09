@@ -72,7 +72,7 @@ def test_migration_0055_schema_checks_and_downgrade(fresh_url: str) -> None:
                 conn, opts={"compare_type": True, "render_as_batch": True}
             )
             # Tables made by later migrations are not in this revision yet.
-            later = {"platform_issues"}
+            later = {"platform_issues", "shared_call_cache"}
             assert [
                 d
                 for d in compare_metadata(ctx, Base.metadata)

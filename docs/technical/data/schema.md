@@ -410,6 +410,18 @@ CREATE TABLE platform_issues (         -- the admin notice board (0056); platfor
 CREATE UNIQUE INDEX uq_platform_issues_key ON platform_issues (issue_key);
 ```
 
+```sql
+CREATE TABLE shared_call_cache (       -- public vendor answers shared by every workspace (0057, ADR 0055); platform table, no RLS
+  id            TEXT PRIMARY KEY,
+  provider      TEXT NOT NULL,
+  operation     TEXT NOT NULL,
+  request_hash  TEXT NOT NULL,        -- the hash only, never the request
+  response      JSON NOT NULL,        -- a public answer: never an address, a name, a profile or workspace text
+  created_at    TIMESTAMP NOT NULL,   -- read against the call's TTL
+  UNIQUE (provider, operation, request_hash)
+);                                      -- no workspace_id: it cannot say who asked; grants SELECT, INSERT, UPDATE, DELETE
+```
+
 `audit_log` grants only `SELECT, INSERT`; `user_activity` grants `SELECT, INSERT, UPDATE, DELETE`
 so a deleted account's rows can be anonymised and old rows pruned
 ([ADR 0052](../adr/0052-a-user-activity-log-separate-from-the-audit-log.md)).

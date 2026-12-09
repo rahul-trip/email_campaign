@@ -972,6 +972,23 @@ class PlatformIssueRow(Identified, Base):
     dismissed_by: Mapped[str | None] = mapped_column(String(36))
 
 
+class SharedCallCacheRow(Identified, Base):
+    """A public vendor answer any workspace may reuse (ADR 0055). Platform table: no
+    workspace_id, no row-level security. It never holds a request, only its hash, and only the
+    answers to operations that carry no personal data or workspace content."""
+
+    __tablename__ = "shared_call_cache"
+    __table_args__ = (
+        UniqueConstraint("provider", "operation", "request_hash", name="uq_shared_call_cache_key"),
+    )
+
+    provider: Mapped[str] = mapped_column(String(60))
+    operation: Mapped[str] = mapped_column(String(60))
+    request_hash: Mapped[str] = mapped_column(String(64))
+    response: Mapped[dict[str, Any]] = mapped_column(Json)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+
+
 # ----------------------------------------------------------------------- plans and usage (6d)
 
 

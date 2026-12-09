@@ -64,7 +64,7 @@ flowchart TD
 
 - **Key:** `request_hash(provider, operation, request)`. Before hashing, the request is made canonical: strings are trimmed and case-folded, mapping keys sorted, lists kept in order. So `Jane@Example.com` and `jane@example.com ` share an entry.
 - **Lookup:** `ProviderCallRepository.cached_response` finds the newest row for the same workspace, provider, operation and hash, with outcome `hit` or `miss`, made within the TTL. A `miss` is reusable too, because "the vendor looked and found nothing" is an answer worth keeping.
-- **Scope:** the cache is per workspace (`tests/db/test_metered.py::test_the_cache_is_per_workspace`).
+- **Scope:** the cache is per workspace (`tests/db/test_metered.py::test_the_cache_is_per_workspace`), except for the public operations a wrapper is allowed to share ([ADR 0055](../adr/0055-shared-cache-for-public-vendor-answers.md)): `Meter.lookup(shared=True)` then also reads the platform table `shared_call_cache` through `SharedCallCacheRepository` (same TTL) and records a free `cache_hit` in the caller's ledger; `Meter.call(shared=True)` writes the answer there. Allowed: `MeteredSearch(shared=True)` only inside `public_data()`, `MeteredRegistry`, `MeteredLeadSource`, `MeteredJobBoard`. Never: extracts, groups, code host, finders, verifiers, resolvers, models (`tests/db/test_shared_call_cache.py`).
 - **Unreadable entries:** an entry that no longer decodes into the result model counts as a miss, not an error.
 
 | Wrapper | Operation | Request (the cache key) | TTL | Cost recorded |
