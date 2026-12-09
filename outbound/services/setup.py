@@ -15,7 +15,14 @@ from typing import Any, Literal
 
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.candidate import enough_sources
-from outbound.domain.enums import CampaignStatus, MailboxStatus, PolicyRule, Track, WorkspaceKind
+from outbound.domain.enums import (
+    CampaignStatus,
+    CandidateSourceKind,
+    MailboxStatus,
+    PolicyRule,
+    Track,
+    WorkspaceKind,
+)
 from outbound.domain.policies import CountryRules
 from outbound.domain.sender import sender_for
 from outbound.domain.track import TRACK_KEY, assign_track, track_of, with_track
@@ -40,6 +47,7 @@ class SetupItem:
 class SetupReport:
     items: list[SetupItem]
     track: Track | None = None  # a job seeker's; None for a seller
+    reopened: bool = False  # a job seeker asked to go through setup again
 
     @property
     def done(self) -> bool:
@@ -127,12 +135,13 @@ class SetupService:
             leads = uow.companies.search(archived=None)[1]
             rules_on = country_rules(uow) is not CountryRules.OFF_BY_PLATFORM
             kind = workspace.kind if workspace else None
+            reopened = bool(workspace and workspace.settings.get(REOPENED_KEY))
             seeker = kind is WorkspaceKind.JOB_SEEKER
             sources = uow.candidate_sources.all() if seeker else []
             # An older profile has no stored track: judge it now, as a save would.
-            resume = (
-                uow.candidate_sources.resume_text() if seeker and TRACK_KEY not in profile else None
-            )
+            # (from the sources already read: the oldest résumé, as ``resume_text`` finds it)
+            first = next((x for x in sources if x.kind is CandidateSourceKind.RESUME), None)
+            resume = first.text if first and first.text else None
 
         default = next((m for m in mailboxes if m.is_default), None) or next(iter(mailboxes), None)
         sender = sender_for(profile, default.sender if default else None)
@@ -196,7 +205,7 @@ class SetupService:
                          "Filled in.",
                          "Country footers print it; a footer with a gap stops the note.",
                          "settings:profile")] if rules_on else []),
-            ], track)  # fmt: skip
+            ], track, reopened)  # fmt: skip
 
         return SetupReport([
             _item("profile", "Company profile confirmed", bool(profile.get("reviewed_at")),

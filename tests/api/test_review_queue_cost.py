@@ -7,9 +7,10 @@ import os
 import time
 
 import pytest
-from sqlalchemy import Engine, MetaData, Table, select
+from sqlalchemy import Engine, MetaData, Table, select, text
 
 from outbound.db.platform import PlatformUnitOfWorkFactory
+from outbound.db.session import WORKSPACE_SETTING
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import WorkspaceKind
 from outbound.domain.ids import new_id
@@ -25,6 +26,8 @@ def _clone_waiting(engine: Engine, ws: str, copies: int) -> None:
         for n in ("companies", "contacts", "contact_emails", "messages")
     }
     with engine.begin() as conn:
+        if engine.dialect.name == "postgresql":  # row-level security: say which workspace
+            conn.execute(text("SELECT set_config(:n, :v, true)"), {"n": WORKSPACE_SETTING, "v": ws})
         message = conn.execute(
             select(tables["messages"]).where(
                 tables["messages"].c.workspace_id == ws, tables["messages"].c.state == "generated"
