@@ -94,7 +94,7 @@ export function ReportsPage() {
                   {reached} {reached === 1 ? record : records} reached, {researched} only researched
                 </div>
               )}
-              {settings.data && <div>{budget == null ? `No budget per ${record}` : `Budget per ${record}: ${budget.toLocaleString()}`}</div>}
+              {settings.data && <div>{budget == null ? `No budget per ${record}` : `${budget.toLocaleString()} credits per ${record}`}</div>}
               {budget != null && budget > 0 && c.per_prospect != null && c.prospects > 0 && (
                 <div className="mt-1 space-y-1">
                   <Bar share={Math.min(1, c.per_prospect / 1000 / budget)} tint={c.per_prospect / 1000 > budget ? "bg-error" : "bg-primary"} />
@@ -116,7 +116,7 @@ export function ReportsPage() {
           </div>
         )}
 
-        <Panel title={`Last ${CHART_DAYS} days`} aside="Whatever the period · days in UTC">
+        <Panel title={`Last ${CHART_DAYS} days`} aside="Always the last 14 days · days in UTC">
           <Loaded query={daily} tall>
             {(d) => (d.days.some((day) => day.approved || day.leads) ? <DailyChart days={d.days} records={records} /> : <p className="text-body text-muted">Nothing added or approved in the last {CHART_DAYS} days.</p>)}
           </Loaded>

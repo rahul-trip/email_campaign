@@ -208,7 +208,7 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
             <StartNow quietWhileBusy />
           </div>
           <Button variant={engineStopped ? "secondary" : "primary"} busy={start.isPending} disabled={busy || readOnly} title={readOnly ? "Read-only access" : undefined} onClick={() => start.mutate()}>
-            <Play className="size-4" aria-hidden /> Start search
+            <Play className="size-4" aria-hidden /> Find new accounts
           </Button>
         </div>
       )}
