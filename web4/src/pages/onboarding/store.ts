@@ -4,8 +4,11 @@
  * workspace is written by the step's own forward button or, for the search brief, a moment after
  * the last edit (see `api.ts`).
  */
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { client } from "../../api/client";
+import { useSetup } from "../../lib/setup";
 
 // ------------------------------------------------------------------ the "Saved automatically" stamp
 
@@ -152,13 +155,39 @@ export function hasLocalDraft(workspaceId: string): boolean {
   return false;
 }
 
-/** Where setup goes when its last step is done: the "You're all set" screen. */
+/** Forget what setup kept on this device for the workspace, so the server's saved answers fill every step. */
+export function clearLocalDrafts(workspaceId: string): void {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i) ?? "";
+      if (key.startsWith("ob.") && key.split(".").includes(workspaceId)) keys.push(key);
+    }
+    keys.forEach((k) => window.localStorage.removeItem(k));
+  } catch {
+    // storage refused: nothing kept here
+  }
+}
+
+/**
+ * Where setup goes when its last step is done: the "You're all set" screen. When the person set up
+ * again, that also clears the reopened state (nothing else changes).
+ */
 export function useFinish(): () => void {
   const navigate = useNavigate();
+  const qc = useQueryClient();
+  const reopened = useSetup().data?.reopened === true;
   return useCallback(() => {
-    void navigate({ to: "/onboarding", search: { step: DONE } as never });
-    window.scrollTo({ top: 0 });
-  }, [navigate]);
+    const go = () => {
+      void navigate({ to: "/onboarding", search: { step: DONE } as never });
+      window.scrollTo({ top: 0 });
+    };
+    if (!reopened) return go();
+    void client.POST("/api/setup/reopen/finish").finally(() => {
+      void qc.invalidateQueries({ queryKey: ["setup"] });
+      go();
+    });
+  }, [navigate, qc, reopened]);
 }
 
 /** `?step=` as written in the address, before any checking. */

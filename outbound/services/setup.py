@@ -69,6 +69,9 @@ def _item(
     return SetupItem(key, title, status, good if ok else bad, where)
 
 
+REOPENED_KEY = "setup_reopened"  # workspace setting: the person reopened the guided setup
+
+
 class SetupService:
     def __init__(self, uow_factory: UnitOfWorkFactory, workspace_id: str) -> None:
         self._uow = uow_factory
@@ -88,6 +91,31 @@ class SetupService:
                 )
                 uow.commit()
         return track
+
+    def reopened(self) -> bool:
+        """Whether the person asked to go through setup again (a job seeker only)."""
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+            return bool(
+                workspace
+                and workspace.kind is WorkspaceKind.JOB_SEEKER
+                and workspace.settings.get(REOPENED_KEY)
+            )
+
+    def set_reopened(self, value: bool) -> bool:
+        """Mark setup as reopened, or finished again. Deletes nothing: only this one setting
+        changes. A seller's workspace never has it."""
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+            if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
+                return False
+            settings = {k: v for k, v in workspace.settings.items() if k != REOPENED_KEY}
+            if value:
+                settings[REOPENED_KEY] = True
+            if settings != workspace.settings:
+                uow.own_workspace.set_settings(settings)
+                uow.commit()
+        return value
 
     def report(self) -> SetupReport:
         with self._uow(self._workspace_id) as uow:

@@ -12253,6 +12253,11 @@
               }
             ]
           },
+          "reopened": {
+            "default": false,
+            "title": "Reopened",
+            "type": "boolean"
+          },
           "track": {
             "anyOf": [
               {
@@ -24561,7 +24566,7 @@
     },
     "/api/review/{message_id}/rewrite": {
       "post": {
-        "description": "Throw this email away and have the next run write a new one to the same person.\n\nThe email is cancelled and the lead goes back to the email step, which reuses the address it\nalready has at no cost; the copy step then writes it again under the current rules and news.",
+        "description": "Throw this email away and have the next run write a new one to the same person.\n\nThe email is cancelled and the lead goes straight back to the copy step (same person and\naddress, nothing searched again), which writes it again under the current profile rules.",
         "operationId": "rewrite_api_review__message_id__rewrite_post",
         "parameters": [
           {
@@ -26108,6 +26113,50 @@
           }
         },
         "summary": "Regions For",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/reopen": {
+      "post": {
+        "description": "Open the guided setup again from step 1. Deletes nothing. Job-seeker workspaces only.",
+        "operationId": "reopen_api_setup_reopen_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reopen",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/reopen/finish": {
+      "post": {
+        "description": "The person finished the repeated setup: the reopened state is cleared.",
+        "operationId": "finish_reopen_api_setup_reopen_finish_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Finish Reopen",
         "tags": [
           "setup"
         ]

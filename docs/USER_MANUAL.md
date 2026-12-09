@@ -110,6 +110,8 @@ When the AI credits run out nothing is lost and nothing fails:
 
 Waiting work continues **by itself** as soon as credits are back: when the month renews, when the team who runs the service gives you extra credits or a larger plan, or when they extend your access. **Resume** (on a lead, or **Resume all now**) tries at once; without credits it says when they renew. Past the **access date** the workspace is read-only: you can read everything, but nothing can be added or run until access is extended. **Settings → Plan and usage** has **Ask for more AI credits** (say how many if you know), which works even then.
 
+**Set up again (job seekers).** In Settings → Setup check, **Set up again** reopens the five setup steps from step 1: "Go through the 5 setup steps again. Nothing is deleted." Your leads, notes, outcomes, proof pages, mailbox and answers stay, and every step is filled in from what is saved. Step 4 shows how many companies you already have; its search leaves those out and adds only new ones, using AI credits for each new match that passes, and **Skip for now** leaves it alone. Finishing, or skipping, ends the repeat.
+
 ### 3.4 The guided tour
 
 The first time you open a workspace on a browser, once setup is done (and no campaign gate or read-only staff view is active), a short tour opens by itself on **Today** (never over another page, so opening a link to a company or Settings is never blocked): six steps, one for each place in the menu (**Today**, **To approve**, **Needs you**, your **Accounts** or **Companies**, **Searches**, and your **ICP brief** or **Target profile**). Each step dims the page, rings the menu item and says what that place is for.

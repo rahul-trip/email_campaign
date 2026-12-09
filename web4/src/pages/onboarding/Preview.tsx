@@ -18,6 +18,7 @@ import { useCurrent } from "../../app/session";
 import { criteriaOf, tallyWords } from "../../lib/criteria";
 import { cx } from "../../lib/cx";
 import { credits } from "../../lib/format";
+import { useSetup } from "../../lib/setup";
 import { useUsage } from "../../lib/usage";
 import { emailKind, type ReviewItem } from "../../lib/cards";
 import { useMode } from "../../mode/ModeContext";
@@ -90,6 +91,9 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
   const live = !!liveRun;
   const stuck = useQuery({ queryKey: ["companies", "service-wait"], queryFn: () => ok(client.GET("/api/companies", { params: { query: { status: "failed", limit: 10 } } })), refetchInterval: 15000 });
   const serviceWait = serviceWaitNote(stuck.data?.items.map((c) => c.last_error));
+  const again = useSetup().data?.reopened === true;
+  const have = useQuery({ queryKey: ["companies", "existing-count"], enabled: again, queryFn: () => ok(client.GET("/api/companies", { params: { query: { limit: 1 } } })) });
+  const existing = again ? (have.data?.total ?? 0) : 0;
   const { q, items } = useSamples(mode === "job" ? 3 : 5, live);
   const [chosen, setChosen] = useState<string | null>(null);
   const current = items.find((i) => i.company.id === chosen) ?? items[0];
@@ -165,6 +169,7 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
               {why && <span className="text-small text-muted">{why}</span>}
             </div>
           )}
+          {again && <p data-testid="again-note" className="text-small text-ink-2">You already have {existing} {existing === 1 ? words.record.toLowerCase() : words.records.toLowerCase()}. The search leaves those out and adds only new ones; a new one uses AI credits only if it passes.</p>}
           <SaveError message={start.error instanceof ApiProblem ? start.error.message : null} />
           <p className="text-small text-muted">{live ? "You don't have to wait here: skip, and the search keeps going. Your matches appear on Today." : "You can also skip this and calibrate later from Searches."}</p>
         </Card>
@@ -212,8 +217,8 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
         </Card>
       )}
       {n > 0 && <Calibrate n={n} />}
-      <StepFooter onBack={() => go(3)} note={full.isError ? "The search could not start. Try again." : live && n === 0 ? "The search keeps running if you skip." : undefined}>
-        {n === 0 && (
+      <StepFooter onBack={() => go(3)} note={full.isError ? "The search could not start. Try again." : live && n === 0 ? "The search keeps running if you skip." : again && !live && n > 0 ? "A full search skips what you already have and uses AI credits for each new match. Skip leaves the search alone." : undefined}>
+        {(n === 0 || (again && mode === "job")) && (
           // Nothing to judge yet: skipping is the way on, and the running search carries on without the person.
           <Button variant={live ? "primary" : "tertiary"} onClick={() => (mode === "job" ? finish() : go(5))}>
             Skip for now <ArrowRight className="size-4" aria-hidden />

@@ -26,7 +26,7 @@ def test_activity_enums_and_event_constants() -> None:
     assert ActivityChannel.SYSTEM.value == "system"
     assert len(ActivityChannel) == 6
 
-    assert len(ActivityEvent) == 53
+    assert len(ActivityEvent) == 54
     assert USER_SIGNED_IN == ActivityEvent.USER_SIGNED_IN.value == "user_signed_in"
     assert USER_SIGN_IN_FAILED == ActivityEvent.USER_SIGN_IN_FAILED.value == "user_sign_in_failed"
     assert all(e.value == e.value.lower() and " " not in e.value for e in ActivityEvent)
