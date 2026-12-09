@@ -502,6 +502,8 @@ sections of this manual still mention older screen names (`Emails ready`, `Faile
 
 Lists have a row of quick filters: tap one to turn it on, tap it again to turn it off. On Jobs they are Remote, Posted this week, Posted this month and Someone to write to; on Records there is Added this week (and a Filters menu with Today, This week, This month); on To approve they are Flagged and Hot, with how many each holds. The **Filters** button on Jobs opens more choices (where, posted within, a person to write to); pick some and press **Apply**, or **Clear**. A count on the button and "N filters · Clear all" show what is on. The choices are kept in the page address, so a reload or a shared link shows the same list. If filters hide every row, the page says so and offers one button to show everything.
 
+**On a phone**, Records (Accounts or Target list) and Your call keep their controls to one search row with two buttons: **Filters** (a badge says how many are on) opens a sheet with every filter and a button that says how many {accounts or companies} it shows, with **Clear all**; **Sort** opens a list of orders and the direction in words ("Newest first", "A to Z"). Status tabs are one swipeable row (empty ones are hidden), and the filters that are on appear as chips you tap to remove.
+
 ## 6. What happens to a company, step by step
 
 | # | Step | What it does | Where it can stop |

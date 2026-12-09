@@ -1,5 +1,6 @@
 /** Needs you's search, filters and sort, over the held, failed and credit cards already read. */
 import { Flame, X } from "lucide-react";
+import { useState } from "react";
 import { countryName } from "../records/fields";
 import { SOURCES } from "../records/query";
 import type { Row } from "../records/data";
@@ -8,6 +9,8 @@ import { useKind } from "../../lib/words";
 import { useMode } from "../../mode/ModeContext";
 import { Button } from "../../ui/core";
 import { ChipToggle, Input, Select } from "../../ui/form";
+import { ActiveChips, PhoneControls, Segmented, Sheet, SheetSelect, SortSheet, SwitchRow } from "../../ui/phone";
+import { usePhone } from "../../ui/usePhone";
 
 export type Narrow = {
   q: string;
@@ -64,6 +67,8 @@ export function NeedsFilter({ value, onChange, rows, shown, total }: { value: Na
   const job = mode === "job";
   const kind = useKind();
   const set = (part: Partial<Narrow>) => onChange({ ...value, ...part });
+  const phone = usePhone();
+  const [sheet, setSheet] = useState<"filters" | "sort" | null>(null);
   const countries = [...new Set(rows.map((c) => c.country_code).filter((c): c is string => !!c))].sort();
   const reasons = [...new Set(rows.map((c) => c.hold_reason).filter((r): r is NonNullable<typeof r> => !!r))].sort();
   const stepWord: Record<(typeof STEPS)[number], string> = {
@@ -74,6 +79,103 @@ export function NeedsFilter({ value, onChange, rows, shown, total }: { value: Na
     copy: job ? "Writing the note" : "Writing the email",
     deliver: "The mailbox",
   };
+  if (phone) {
+    const sourceName = (v: string) => SOURCES[v as keyof typeof SOURCES] ?? v;
+    type Chip = { key: string; label: string; off: Partial<Narrow> };
+    const chips = ([
+      value.hot && { key: "hot", label: job ? "Best matches" : "Hot", off: { hot: false } },
+      value.fit > 0 && { key: "fit", label: `Fit ${value.fit}+`, off: { fit: 0 } },
+      value.step && { key: "step", label: `Step: ${stepWord[value.step as (typeof STEPS)[number]] ?? value.step}`, off: { step: "" } },
+      value.source && { key: "source", label: `Source: ${sourceName(value.source)}`, off: { source: "" } },
+      value.country && { key: "country", label: `Country: ${countryName(value.country)}`, off: { country: "" } },
+      value.reason && { key: "reason", label: `Reason: ${describeHold(value.reason as never, kind).label}`, off: { reason: "" } },
+    ] as (Chip | false | "")[]).filter((c): c is Chip => !!c);
+    const filtersOn = chips.length;
+    const sorts = [
+      { value: "fit", label: "Best fit" },
+      { value: "oldest", label: "Waiting longest" },
+      { value: "newest", label: "Newest" },
+      { value: "name", label: "A to Z" },
+    ];
+    return (
+      <div className="mb-4 space-y-0.5" role="search" aria-label={`Filter ${words.records.toLowerCase()}`}>
+        <PhoneControls
+          filterCount={filtersOn}
+          sortLabel={sorts.find((o) => o.value === value.sort)?.label ?? "Best fit"}
+          onFilters={() => setSheet("filters")}
+          onSort={() => setSheet("sort")}
+          search={<Input type="search" value={value.q} onChange={(e) => set({ q: e.target.value })} placeholder={`Search ${words.records.toLowerCase()}`} aria-label="Search" className="min-h-11 w-full" />}
+        />
+        <ActiveChips chips={chips.map((c) => ({ key: c.key, label: c.label, onRemove: () => set(c.off) }))} />
+        {narrowed(value) && (
+          <p className="px-1 pt-1 text-small text-muted" role="status">
+            Showing {shown} of {total}.
+          </p>
+        )}
+        <Sheet
+          open={sheet === "filters"}
+          title="Filters"
+          onClose={() => setSheet(null)}
+          footer={
+            <>
+              <Button variant="secondary" disabled={!filtersOn} onClick={() => onChange({ ...OPEN, q: value.q, sort: value.sort })}>
+                Clear all
+              </Button>
+              <Button variant="primary" className="min-w-0 flex-1" onClick={() => setSheet(null)}>
+                Show {shown} {(shown === 1 ? words.record : words.records).toLowerCase()}
+              </Button>
+            </>
+          }
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <SheetSelect name="Step" on={value.step ? stepWord[value.step as (typeof STEPS)[number]] : undefined} value={value.step} onChange={(v) => set({ step: v ?? "" })}>
+              {STEPS.map((s) => (
+                <option key={s} value={s}>
+                  {stepWord[s]}
+                </option>
+              ))}
+            </SheetSelect>
+            <SheetSelect name="Source" on={value.source ? sourceName(value.source) : undefined} value={value.source} onChange={(v) => set({ source: v ?? "" })}>
+              {Object.entries(SOURCES).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </SheetSelect>
+            {countries.length > 1 && (
+              <SheetSelect name="Country" on={value.country ? countryName(value.country) : undefined} value={value.country} onChange={(v) => set({ country: v ?? "" })}>
+                {countries.map((c) => (
+                  <option key={c} value={c}>
+                    {countryName(c)}
+                  </option>
+                ))}
+              </SheetSelect>
+            )}
+            {reasons.length > 1 && (
+              <SheetSelect name="Reason" on={value.reason ? describeHold(value.reason as never, kind).label : undefined} value={value.reason} onChange={(v) => set({ reason: v ?? "" })}>
+                {reasons.map((r) => (
+                  <option key={r} value={r}>
+                    {describeHold(r, kind).label}
+                  </option>
+                ))}
+              </SheetSelect>
+            )}
+          </div>
+          <p className="mt-6 mb-2 text-small font-semibold text-ink-2">Fit: N or more</p>
+          <Segmented
+            label="Fit"
+            value={String(value.fit)}
+            onChange={(v) => set({ fit: Number(v) })}
+            options={[{ value: "0", label: "Any" }, ...[60, 70, 80, 90].map((n) => ({ value: String(n), label: `${n}+` }))]}
+          />
+          <div className="mt-4">
+            <SwitchRow label={job ? "Best matches only" : "Hot only"} on={value.hot} onChange={(v) => set({ hot: v })} />
+          </div>
+        </Sheet>
+        <SortSheet open={sheet === "sort"} onClose={() => setSheet(null)} keys={sorts} sort={value.sort} onSort={(k) => set({ sort: k as Sort })} />
+      </div>
+    );
+  }
   return (
     <div className="mb-4 rounded-card border border-line bg-surface p-3 sm:p-4" role="search" aria-label={`Filter ${words.records.toLowerCase()}`}>
       <div className="flex flex-wrap items-center gap-2">
