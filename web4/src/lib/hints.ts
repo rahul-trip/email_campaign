@@ -54,9 +54,7 @@ export const HINTS = {
   "rule.length": "The note is longer or shorter than your word limits.",
   "rule.structure": "Too many paragraphs or sentences per paragraph.",
   "rule.old_rules": "Checked under earlier rules; rewrite it to meet today's.",
-  "to.look.at": "These checks flagged the note; fix them or approve anyway.",
-  "report.score": "Fit score range for this group of companies.",
-  "report.number": "How many companies fall in the range.",
+  "to.look.at": "These checks flagged the note; rewrite it or edit the text.",
 } as const;
 
 export type HintKey = keyof typeof HINTS;
