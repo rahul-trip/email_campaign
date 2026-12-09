@@ -161,6 +161,7 @@ export const PRIVACY_WORDS = {
   addSite: "Company website",
   siteFor: (name: string) => `Website of ${name}`,
   addRelation: "Is it a current or former employer",
+  relationFor: (name: string) => `Current or former employer: ${name}`,
   addCompany: "Add company",
   addTermLabel: "Word or name",
   addPhrase: "Write this instead",

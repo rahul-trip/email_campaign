@@ -137,3 +137,16 @@ def test_the_prompt_profile_hides_employers_in_the_about_text() -> None:
     assert "my current employer" in seen["narrative"]
     engineer = for_prompt({**profile, "track": "engineering"})
     assert "Acme Corp" in engineer["narrative"]
+
+
+def test_only_the_newest_open_job_is_current() -> None:
+    from outbound.domain.resume_glance import employers_in
+
+    text = (
+        "Total Rewards Manager | Acme Industries | 2022 - Present\n"
+        "Compensation Analyst | Globex | 2018 - Present\n"
+        "Analyst | Initech | 2015 - 2018\n"
+    )
+    got = employers_in(text, 2026)
+    assert [c for _, c in got].count(True) == 1
+    assert got[0][1] is True

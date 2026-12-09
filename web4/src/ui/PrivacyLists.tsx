@@ -68,6 +68,7 @@ export function DontContact({ values, proposals = [], onChange }: { values: Avoi
   const id = useId();
   // Rows being given their website here keep the box while it is typed in.
   const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
+  const [kind, setKind] = useState<Record<string, AvoidCompany["relation"]>>({});
   const set = (i: number, change: Partial<AvoidCompany>) => onChange(values.map((x, j) => (j === i ? { ...x, ...change } : x)));
   return (
     <fieldset className="min-w-0">
@@ -79,8 +80,12 @@ export function DontContact({ values, proposals = [], onChange }: { values: Avoi
             <label htmlFor={`${id}-${i}`} className="flex min-h-8 cursor-pointer flex-wrap items-center gap-2 text-body text-ink pointer-coarse:min-h-11">
               <input id={`${id}-${i}`} type="checkbox" className="size-4 accent-primary" checked={c.avoid} onChange={(e) => set(i, { avoid: e.target.checked })} />
               {c.name}
-              <span className="text-small text-muted">{[c.domain, W.relation[c.relation]].filter(Boolean).join(" · ")}</span>
+              {c.domain && <span className="text-small text-muted">{c.domain}</span>}
             </label>
+            <Select className="basis-36" aria-label={W.relationFor(c.name)} value={c.relation} onChange={(e) => set(i, { relation: e.target.value as AvoidCompany["relation"] })}>
+  <option value="current">{W.relation.current}</option>
+  <option value="former">{W.relation.former}</option>
+</Select>
             {c.avoid && (!c.domain || typed.has(c.name)) && (
               <Input
                 className="min-w-0 flex-1 basis-40"
@@ -105,8 +110,11 @@ export function DontContact({ values, proposals = [], onChange }: { values: Avoi
             {proposals.filter((c) => !values.some((v) => v.name === c.name)).map((c) => (
               <li key={c.name} className="flex flex-wrap items-center gap-2">
                 <span className="text-body text-ink">{c.name}</span>
-                <span className="text-small text-muted">{W.relation[c.relation]}</span>
-                <Button type="button" variant="secondary" onClick={() => onChange([...values, { ...c, avoid: true }])}>
+                <Select className="basis-36" aria-label={W.relationFor(c.name)} value={kind[c.name] ?? c.relation} onChange={(e) => setKind({ ...kind, [c.name]: e.target.value as AvoidCompany["relation"] })}>
+  <option value="current">{W.relation.current}</option>
+  <option value="former">{W.relation.former}</option>
+</Select>
+                <Button type="button" variant="secondary" onClick={() => onChange([...values, { ...c, relation: kind[c.name] ?? c.relation, avoid: true }])}>
                   Confirm
                 </Button>
               </li>
