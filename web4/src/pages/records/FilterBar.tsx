@@ -31,8 +31,8 @@ export function useActiveFilters(search: SearchBag): ActiveFilter[] {
   const planned = query.plan_due === true ? (plan && query.plan !== "any" ? `${plan}, due now` : "Due now") : query.plan_due === false ? `${plan ?? "has a plan"}, not due` : plan;
   const labels: [FilterKey, string | undefined][] = [
     ["status", query.status && `Status: ${describe(leadStatus, query.status, kind).label}`],
-    ["hold", query.hold_reason && `Hold: ${describeHold(query.hold_reason, kind).label}`],
-    ["plan", planned && `Plan: ${planned}`],
+    ["hold", query.hold_reason && `Paused: ${describeHold(query.hold_reason, kind).label}`],
+    ["plan", planned && `Next step: ${planned}`],
     ["outcome", query.outcome && `Outcome: ${OUTCOME_WORDS[query.outcome]}`],
     ["country", query.country && `Country: ${countryName(query.country)}`],
     ["source", query.source && `Source: ${SOURCES[query.source]}`],
@@ -71,7 +71,8 @@ export function FilterBar({
   const plan = query.plan_due === true && !query.plan ? "due" : (query.plan ?? (query.plan_due === undefined ? "" : "due"));
   const fits = [60, 70, 80, 90, ...(query.min_fit !== undefined && ![60, 70, 80, 90].includes(query.min_fit) ? [query.min_fit] : [])];
 
-  const toggle = (key: "hot" | "roles", label: string, on: boolean, count: number | undefined, reason: string) => (
+  const toggle = (key: "hot" | "roles", label: string, on: boolean, count: number | undefined, reason: string) =>
+    !on && count === 0 ? null : (
     <FilterPill label={label} selected={on} count={on ? counts?.total : count} onToggle={() => set(on ? CLEAR[key] : { ...CLEAR[key], [key]: true })} disabledReason={reason} />
   );
 
@@ -84,14 +85,14 @@ export function FilterBar({
           </option>
         ))}
       </SelectPill>
-      <SelectPill name="Hold" on={labelOf("hold")} value={query.hold_reason ?? ""} onChange={(v) => pick("hold", "hold", v)}>
+      <SelectPill name="Paused" on={labelOf("hold")} value={query.hold_reason ?? ""} onChange={(v) => pick("hold", "hold", v)}>
         {HOLD_REASONS.map((h) => (
           <option key={h} value={h}>
             {describeHold(h, kind).label}
           </option>
         ))}
       </SelectPill>
-      <SelectPill name="Plan" on={labelOf("plan")} value={plan} onChange={(v) => pick("plan", "plan", v)}>
+      <SelectPill name="Next step" on={labelOf("plan")} value={plan} onChange={(v) => pick("plan", "plan", v)}>
         <option value="due">Due now</option>
         <option value="any">Has a plan</option>
         {PLAN_CHOICES.map((c) => (

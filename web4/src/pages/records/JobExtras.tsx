@@ -147,12 +147,12 @@ export function OutcomeCard({ companyId, outcome, readOnly }: { companyId: strin
           <button
             key={c.label}
             type="button"
-            aria-pressed={picked === c.value}
+            aria-pressed={c.value === null ? picked === null && !!outcome : picked === c.value}
             disabled={readOnly}
             onClick={() => setPicked(c.value)}
             className={cx(
               "min-h-10 rounded-control border px-4 text-body transition-colors duration-150 disabled:cursor-not-allowed",
-              picked === c.value ? "border-line-strong bg-surface-3 font-semibold text-ink" : "border-line bg-surface text-ink-2 hover:bg-surface-2",
+              (c.value === null ? picked === null && !!outcome : picked === c.value) ? "border-line-strong bg-surface-3 font-semibold text-ink" : "border-line bg-surface text-ink-2 hover:bg-surface-2",
             )}
           >
             {c.label}
@@ -163,9 +163,8 @@ export function OutcomeCard({ companyId, outcome, readOnly }: { companyId: strin
         {outcome?.updated_at && <span className="text-small text-ink-2">Saved {shortDay(outcome.updated_at)}</span>}
         {!readOnly && (
           <Button
-            variant="tertiary"
+            variant="secondary"
             size="sm"
-            className="text-primary"
             busy={is("outcome")}
             disabled={picked === saved}
             onClick={() => void run("outcome", () => put(picked), { done: "Saved. Reports counts it.", undo: () => put(saved) })}

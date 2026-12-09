@@ -290,29 +290,29 @@ export function RecordPage() {
 
       <RecordStepper company={company} words={words} />
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-5">
-          {job && <OpenRolesCard company={company} readOnly={locked} ycJobsUrl={lead.data.yc_jobs_url} />}
-          {job && <OutcomeCard companyId={company.id} outcome={lead.data.outcome} readOnly={readOnly} />}
-          <ResearchCard company={company} />
-          <ScoreCard company={company} minimum={campaign?.min_fit_score ?? null} readOnly={locked} canRuleOut={!readOnly} judgedAt={researchedAt ?? null} />
-          <LinkedInCard companyId={company.id} contacts={contacts} archived={archived} />
-          <JourneyCard key={`journey-${company.id}`} companyId={company.id} contacts={contacts} />
-          <DetailsFold company={company} events={events} eventsState={timeline} messages={messages} names={names} campaigns={campaignNames} archived={archived} />
-          {!readOnly && <DangerZone key={company.id} company={company} />}
+      <div className="flex flex-col gap-5 lg:grid lg:items-start lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="min-w-0 max-lg:contents lg:space-y-5">
+          <div className="empty:hidden max-lg:order-5">{job && <OpenRolesCard company={company} readOnly={locked} ycJobsUrl={lead.data.yc_jobs_url} />}</div>
+          <div className="empty:hidden max-lg:order-3">{job && <OutcomeCard companyId={company.id} outcome={lead.data.outcome} readOnly={readOnly} />}</div>
+          <div className="empty:hidden max-lg:order-4"><ResearchCard company={company} /></div>
+          <div className="empty:hidden max-lg:order-4"><ScoreCard company={company} minimum={campaign?.min_fit_score ?? null} readOnly={locked} canRuleOut={!readOnly} judgedAt={researchedAt ?? null} /></div>
+          <div className="empty:hidden max-lg:order-6"><LinkedInCard companyId={company.id} contacts={contacts} archived={archived} /></div>
+          <div className="empty:hidden max-lg:order-7"><JourneyCard key={`journey-${company.id}`} companyId={company.id} contacts={contacts} /></div>
+          <div className="empty:hidden max-lg:order-8"><DetailsFold company={company} events={events} eventsState={timeline} messages={messages} names={names} campaigns={campaignNames} archived={archived} /></div>
+          <div className="empty:hidden max-lg:order-20">{!readOnly && <DangerZone key={company.id} company={company} />}</div>
         </div>
-        <div className="min-w-0 space-y-5">
-          {job && <ProofCard company={company} readOnly={readOnly} archived={archived} />}
-          <Card as="section" aria-labelledby="people" className="p-5">
+        <div className="min-w-0 max-lg:contents lg:space-y-5">
+          <div className="empty:hidden max-lg:order-6">{job && <ProofCard company={company} readOnly={readOnly} archived={archived} />}</div>
+          <div className="empty:hidden max-lg:order-1"><Card as="section" aria-labelledby="people" className="p-5">
             <h2 id="people" className="mb-4 text-title font-semibold text-ink">
               People
             </h2>
             <PeopleCard key={company.id} company={company} contacts={contacts} readOnly={locked} liveRecipient={liveRecipient} />
-          </Card>
-          <CountryRuleCard key={company.id} company={company} events={events} locked={locked} />
-          {notes.length > 0 && <NotesCard title={job ? "Also known" : "Notes"} notes={notes} />}
-          <PlanCard key={`plan-${company.id}`} companyId={company.id} plan={lead.data.plan} readOnly={readOnly} />
-          <DirectoryCard companyId={company.id} contacts={contacts} readOnly={locked} />
+          </Card></div>
+          <div className="empty:hidden max-lg:order-9"><CountryRuleCard key={company.id} company={company} events={events} locked={locked} /></div>
+          <div className="empty:hidden max-lg:order-9">{notes.length > 0 && <NotesCard title={job ? "Also known" : "Notes"} notes={notes} />}</div>
+          <div className="empty:hidden max-lg:order-2"><PlanCard key={`plan-${company.id}`} companyId={company.id} plan={lead.data.plan} readOnly={readOnly} /></div>
+          <div className="empty:hidden max-lg:order-9"><DirectoryCard companyId={company.id} contacts={contacts} readOnly={locked} /></div>
         </div>
       </div>
 

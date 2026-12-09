@@ -8,7 +8,7 @@
 import type { Page } from "@playwright/test";
 import { asJobSeeker, expect, leadOf, makeDrafts, signIn, test, track, unique, writes, type ReviewItem, type Schemas, type Session } from "./helpers";
 
-const SELLER_STAGES = ["Intake", "Research", "Qualification", "People", "Email address", "Copy", "Review", "Draft and outreach"] as const;
+const SELLER_STAGES = ["Intake", "Research", "Fit check", "People", "Email address", "Email", "Review", "Draft and outreach"] as const;
 const SEEKER_STAGES = ["Added", "Research", "Fit check", "People", "Work address", "Note", "Your check", "Draft in your mailbox"] as const;
 
 // Ignore any in-flight route.fetch() triggered by background query invalidations during teardown.

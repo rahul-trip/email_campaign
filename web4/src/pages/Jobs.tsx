@@ -1,3 +1,4 @@
+import { cx } from "../lib/cx";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -294,7 +295,7 @@ export function JobsPage() {
             />
           </div>
           <div className="mb-4 flex items-center gap-2">
-            <QuickChips label="Quick filters" className="min-w-0 flex-1">
+            <QuickChips label="Quick filters" className={cx("min-w-0 flex-1", total === 0 && !search.q && filters === 0 && "hidden")}>
               <FilterPill
                 label="Remote"
                 selected={remote === "yes"}
@@ -367,13 +368,13 @@ export function JobsPage() {
             title="No open roles found yet"
             action={
               <div className="flex flex-wrap justify-center gap-2">
-                <Link to="/runs" className={buttonClass("secondary")}>
-                  See {words.searches.toLowerCase()}
+                <Link to="/runs" className={buttonClass("primary")}>
+                  Open {words.searches}
                 </Link>
                 <Link
                   to="/settings"
                   search={{ tab: "profile" } as never}
-                  className={buttonClass("tertiary")}
+                  className={buttonClass("secondary")}
                 >
                   Check your profile
                 </Link>

@@ -22,11 +22,11 @@ import { matchedRole } from "./JobExtras";
 function columns(mode: Mode): { key: string; width: string }[] {
   return [
     { key: "select", width: "1.5rem" },
-    { key: "record", width: "minmax(9rem,1.8fr)" },
+    { key: "record", width: "minmax(14rem,2.6fr)" },
     { key: "status", width: "13.5rem" },
     { key: "fit", width: "2.5rem" },
-    { key: "plan", width: "minmax(9rem,1.2fr)" },
-    ...(mode === "job" ? [{ key: "outcome", width: "minmax(5rem,1fr)" }] : []),
+    { key: "plan", width: "minmax(6rem,0.7fr)" },
+    ...(mode === "job" ? [{ key: "outcome", width: "minmax(5rem,0.6fr)" }] : []),
     { key: "credits", width: "4.5rem" },
     { key: "actions", width: "4.5rem" },
   ];
@@ -46,7 +46,7 @@ export function RecordTable({ rows, dimmed, rowProps, footer }: { rows: Row[]; d
         <span>{words.record}</span>
         <span>Status</span>
         <span title={words.score}>Fit</span>
-        <span>Plan</span>
+        <span>Next step</span>
         {mode === "job" && <span>Outcome</span>}
         <span className="inline-flex items-center justify-end gap-1" title={creditsTip}>
           Credits
@@ -143,7 +143,7 @@ function RecordRow({ row, selected, onSelect, readOnly, busy, onArchive }: RowPr
         </div>
         {status}
         <dl className={cx("grid gap-x-4 gap-y-2", mode === "job" ? "grid-cols-2" : "grid-cols-[1fr_auto]")}>
-          {fact("Plan", plan)}
+          {fact("Next step", plan)}
           {mode === "job" && fact("Outcome", outcome)}
           {fact("Credits", used)}
         </dl>
