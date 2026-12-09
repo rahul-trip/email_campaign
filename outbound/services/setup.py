@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Literal
 
 from outbound.db.uow import UnitOfWorkFactory
@@ -17,7 +18,7 @@ from outbound.domain.candidate import enough_sources
 from outbound.domain.enums import CampaignStatus, MailboxStatus, PolicyRule, Track, WorkspaceKind
 from outbound.domain.policies import CountryRules
 from outbound.domain.sender import sender_for
-from outbound.domain.track import track_of
+from outbound.domain.track import TRACK_KEY, assign_track, track_of
 from outbound.domain.words import say
 from outbound.services.candidate import counted_sources
 from outbound.stages.policy import country_rules
@@ -85,6 +86,10 @@ class SetupService:
             kind = workspace.kind if workspace else None
             seeker = kind is WorkspaceKind.JOB_SEEKER
             sources = uow.candidate_sources.all() if seeker else []
+            # An older profile has no stored track: judge it now, as a save would.
+            resume = (
+                uow.candidate_sources.resume_text() if seeker and TRACK_KEY not in profile else None
+            )
 
         default = next((m for m in mailboxes if m.is_default), None) or next(iter(mailboxes), None)
         sender = sender_for(profile, default.sender if default else None)
@@ -118,6 +123,11 @@ class SetupService:
                 "settings:mailboxes",
             )  # fmt: skip
 
+        track = (
+            track_of(profile)
+            if TRACK_KEY in profile
+            else assign_track(profile, resume, date.today().year)[0]
+        )
         if seeker:  # a job seeker's list: no legal, country-rule or DNS items
             given = counted_sources(sources)
             return SetupReport([
@@ -145,7 +155,7 @@ class SetupService:
                          "Filled in.",
                          "Country footers print it; a footer with a gap stops the note.",
                          "settings:profile")] if rules_on else []),
-            ], track_of(profile))  # fmt: skip
+            ], track)  # fmt: skip
 
         return SetupReport([
             _item("profile", "Company profile confirmed", bool(profile.get("reviewed_at")),

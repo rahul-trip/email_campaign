@@ -73,7 +73,7 @@ from outbound.domain.enums import (
 )
 from outbound.domain.private_terms import scrubbed
 from outbound.domain.profile_lists import AVOID_COMPANIES, terms_of
-from outbound.domain.track import track_of
+from outbound.domain.track import TRACK_KEY, assign_track, track_of
 from outbound.logging import get_logger
 from outbound.prompts.discovery import (
     EXTRACT_SYSTEM_PROMPT,
@@ -661,7 +661,9 @@ class Discoverer:
         places: Sequence[str] = (),
     ) -> Discovery:
         seeker = kind is WorkspaceKind.JOB_SEEKER
-        track = track_of(profile) if seeker else Track.ENGINEERING
+        track = Track.ENGINEERING
+        if seeker:  # an older profile has no stored track: judge it from the roles and headline
+            track = track_of(profile) if TRACK_KEY in profile else assign_track(profile)[0]
         # Places a person chose for this run replace the brief's for this run only.
         brief = for_places(self._brief(campaign, profile, kind), places)
         if seeker:  # a city in India is searched as India too

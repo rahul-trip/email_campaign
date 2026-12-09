@@ -873,3 +873,11 @@ def test_a_resume_alone_is_enough_to_confirm_the_profile(jo: Api) -> None:
     setup = {i["key"]: i for i in jo.get("/api/setup").json()["items"]}
     assert setup["sources"]["status"] == "ok"
     assert jo.put(PROFILE, json={"company_name": "Jo Bloggs"}).status_code == 200
+
+
+def test_an_old_timezone_name_is_saved_under_its_current_name(jo: Api) -> None:
+    jo.put(f"{SOURCES}/website", json={"url": "example.com"})
+    upload(jo, "resume", docx([RESUME_TEXT]), "cv.docx")
+    saved = jo.put(PROFILE, json={"timezone": "Asia/Calcutta"})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["timezone"] == "Asia/Kolkata"

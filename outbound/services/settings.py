@@ -41,7 +41,7 @@ from outbound.domain.profile_lists import (
     private_terms,
     shown_profile,
 )
-from outbound.domain.timezones import MAX_ZONE_LENGTH
+from outbound.domain.timezones import MAX_ZONE_LENGTH, canonical_zone
 from outbound.domain.track import track_of, with_track
 from outbound.domain.words import say
 from outbound.providers.ports import LlmClient
@@ -225,8 +225,10 @@ class SettingsService:
             unknown = set(changes) - (SENDER_FIELDS | SEEKER_FIELDS if seeker else SENDER_FIELDS)
             if unknown:
                 raise SettingsError(f"unknown sender profile field(s): {sorted(unknown)}")
-            if "timezone" in changes and not valid_timezone(changes["timezone"]):
-                raise SettingsError(TIMEZONE_REFUSED)
+            if "timezone" in changes:
+                changes = {**changes, "timezone": canonical_zone(changes["timezone"])}
+                if not valid_timezone(changes["timezone"]):
+                    raise SettingsError(TIMEZONE_REFUSED)
             if "privacy_url" in changes:
                 if seeker:
                     raise SettingsError("a job seeker's profile has no privacy policy link")
@@ -302,8 +304,10 @@ class SettingsService:
             or any(not isinstance(r, str) or len(r) > 120 for r in roles)
         ):
             raise SettingsError("roles sought: up to 10 short roles")
-        if "timezone" in changes and not valid_timezone(changes["timezone"]):
-            raise SettingsError(TIMEZONE_REFUSED)
+        if "timezone" in changes:
+            changes = {**changes, "timezone": canonical_zone(changes["timezone"])}
+            if not valid_timezone(changes["timezone"]):
+                raise SettingsError(TIMEZONE_REFUSED)
         for key, limit in PREFERENCE_LIMITS.items():
             value = changes.get(key)
             if value is not None and (not isinstance(value, str) or len(value) > limit):

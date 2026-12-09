@@ -375,6 +375,8 @@ class SetupDrafts:
             if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
                 raise InvalidInput("This is only for a job-seeker workspace.")
             events = uow.events.latest(EntityType.WORKSPACE, self._workspace_id, EVENT, DAILY_LIMIT)
+            resume = _resume_of([s for s in uow.candidate_sources.all() if s.usable])
+            profile = dict(workspace.sender_profile)
         for event in reversed(events):
             draft = event.data.get("draft")
             if not isinstance(draft, dict):
@@ -383,6 +385,16 @@ class SetupDrafts:
                 return None
             signature = str(event.data.get("sources_signature", ""))
             found = event.data.get("findings")
+            if (
+                not draft.get(AVOID_COMPANIES)
+                and not profile.get(AVOID_COMPANIES)
+                and resume
+                and assign_track({**profile, **draft}, resume, utcnow().year)[0] is Track.CORPORATE
+            ):
+                # The model named no employer: propose the résumé's latest (the person confirms).
+                proposed = _avoid_proposals([], resume)
+                if proposed:
+                    draft = {**draft, AVOID_COMPANIES: proposed}
             return StoredDraft(
                 draft, event.created_at, signature, found if isinstance(found, dict) else None
             )

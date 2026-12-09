@@ -6,6 +6,7 @@ check. A website gets one line the same way: its first sentence. No I/O."""
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 from outbound.domain.enums import Track
@@ -129,6 +130,10 @@ def _role(lines: list[str], name: str, track: Track) -> tuple[str, str]:
         part = line
         if name and line.startswith(name):
             part = line[len(name) :].strip(f" ,|{_DASH}-")
+        if (
+            track is Track.CORPORATE
+        ):  # "Role - Employer  2021 - Present": the dates are not the employer
+            part = _RANGE.sub("", part).strip(f" ,|{_DASH}-")
         pieces = re.split(rf"\s*[|•·]\s*|\s+[-{_DASH}]\s+", part)
         for at, whole in enumerate(pieces):
             halves = re.split(r"\s+(?:with|at|for|in|since|@)\s+", whole.strip(" ,."), maxsplit=1)
@@ -240,7 +245,39 @@ _MONTH_END = re.compile(
 )
 
 
+_JUNK_TITLE = re.compile(
+    r"\b(?:inc|ltd|pvt|llc|llp|plc|corp|gmbh)\b\.?|\b(?:belt|certified|certification|course)\b",
+    re.I,
+)
+
+
+def clean_corporate_title(text: str) -> str:
+    """A corporate title as the résumé reads: ligatures made plain ("\ufb00" is "ff") and a month
+    left at its end taken off ("Global HR Operations Analyst Jul" is "...Analyst")."""
+    plain = " ".join(unicodedata.normalize("NFKC", text).split())
+    return _MONTH_END.sub("", plain).strip(f" ,.|{_DASH}-")
+
+
+def is_resume_junk(text: str) -> bool:
+    """Whether a phrase read off a résumé is no job title: a company ("Walmart Inc. Global retail
+    leader"), a certificate or a skills list ("Operations Management Process Management
+    Training & Development"), or longer than seven words. Corporate track only."""
+    plain = unicodedata.normalize("NFKC", text)
+    words = re.findall(r"[\w'&]+", plain)
+    management = sum(1 for w in words if w.lower() == "management")
+    return bool(_JUNK_TITLE.search(plain)) or len(words) > 7 or management >= 2
+
+
 def _title_in(line: str, track: Track) -> str:
+    title = _title_in_raw(line, track)
+    if track is Track.CORPORATE and title:
+        title = clean_corporate_title(title)
+        if is_resume_junk(title):
+            return ""
+    return title
+
+
+def _title_in_raw(line: str, track: Track) -> str:
     """The role title written on a line, without the dates or the employer beside it. On the
     corporate track a dated line's whole title-and-department part is kept ("Manager - Total
     Rewards (Global Equity)"), where the engineering track cuts at the first separator."""

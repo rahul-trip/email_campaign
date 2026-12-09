@@ -53,3 +53,21 @@ def zone_for(location: str) -> str:
         if part in ZONE_OF:
             return ZONE_OF[part]
     return ""
+
+
+# Older names for zones, as browsers and résumés still give them.
+ALIASES: dict[str, str] = {
+    "asia/calcutta": "Asia/Kolkata", "asia/saigon": "Asia/Ho_Chi_Minh",
+    "asia/katmandu": "Asia/Kathmandu", "asia/rangoon": "Asia/Yangon",
+    "asia/dacca": "Asia/Dhaka", "europe/kiev": "Europe/Kyiv",
+    "us/pacific": "America/Los_Angeles", "us/eastern": "America/New_York",
+    "us/central": "America/Chicago", "us/mountain": "America/Denver",
+    "ist": "Asia/Kolkata",
+}  # fmt: skip
+
+
+def canonical_zone(name: str) -> str:
+    """The current IANA name for a zone name or an old alias; anything else comes back unchanged."""
+    if not isinstance(name, str):
+        return name
+    return ALIASES.get(name.strip().lower(), name.strip())
