@@ -199,7 +199,7 @@ function AskForCredits({ out }: { out: boolean }) {
         </Field>
         <Problem error={ask.error} />
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="primary" busy={ask.isPending} disabled={!ready}>
+          <Button type="submit" variant="primary" busy={ask.isPending} disabled={!ready} disabledReason="Fill in the request first.">
             Send request
           </Button>
           {!ready && <span className="text-small text-muted">Add an amount or a note.</span>}

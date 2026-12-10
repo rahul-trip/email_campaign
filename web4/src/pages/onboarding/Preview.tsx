@@ -403,7 +403,7 @@ function Detail({ item, onApprove, approving }: { item: ReviewItem; onApprove: (
       <div className="flex flex-wrap items-center justify-end gap-3">
         <span className="mr-auto inline-flex items-center gap-1.5 text-small text-muted"><Info className="size-4 shrink-0" aria-hidden /> {mode === "job" ? "We'll ask you to connect your mailbox when you approve." : "Approve is saved with the next step: a draft goes into your mailbox, so you connect a work mailbox there."}</span>
         <Link to="/review" search={{ message: item.message.id } as never} className="inline-flex min-h-10 items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-body font-semibold text-ink hover:bg-surface-2 pointer-coarse:min-h-11"><Pencil className="size-4" aria-hidden /> Edit</Link>
-        <Button variant="primary" className="max-sm:w-full" busy={approving} disabled={gate.unseen} onClick={() => onApprove(item)}>
+        <Button variant="primary" className="max-sm:w-full" busy={approving} disabled={gate.unseen} disabledReason="Read the note first." onClick={() => onApprove(item)}>
           <ShieldCheck className="size-4" aria-hidden /> {mode === "job" ? "Approve & save to drafts" : "Approve & save draft"}
         </Button>
       </div>

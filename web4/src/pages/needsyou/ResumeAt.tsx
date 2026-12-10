@@ -36,7 +36,7 @@ export function ResumeAt({ company, done, onCancel }: { company: Row; done: stri
           <Button variant="tertiary" onClick={onCancel}>
             Cancel
           </Button>
-          <Button variant="primary" busy={act.isPending} disabled={!step} onClick={() => step && act.mutate({ run: () => releaseHold(company.id, RESUME[step]), done })}>
+          <Button variant="primary" busy={act.isPending} disabled={!step} disabledReason="Choose where to resume first." onClick={() => step && act.mutate({ run: () => releaseHold(company.id, RESUME[step]), done })}>
             Resume
           </Button>
         </div>

@@ -146,7 +146,7 @@ export function Safety({ go, finish }: { go: (n: number) => void; finish: () => 
           {boxes.isError && <Notice tone="error" title="We could not read your mailboxes">Try again in a moment.</Notice>}
           <SaveError message={approve.error instanceof ApiProblem ? approve.error.message : approve.error ? "We could not approve that just now. Open it in Approve to see why." : null} />
           {item ? (
-            <Button variant="primary" className="w-full" busy={approve.isPending} disabled={!sender} onClick={onApprove}>
+            <Button variant="primary" className="w-full" busy={approve.isPending} disabled={!sender} disabledReason="Choose who the email is from." onClick={onApprove}>
               {sender ? (
                 <span>
                   Approve &amp; save draft to <span className="whitespace-nowrap">{sender.address}</span>

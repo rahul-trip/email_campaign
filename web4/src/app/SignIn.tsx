@@ -103,7 +103,7 @@ export function SignIn() {
           </p>
           <p className="text-small text-muted">Nothing after a few minutes? Check spam, or use your password. After several tries, wait 15 minutes.</p>
           {linkProblem && <p className="text-small text-error">{linkProblem}</p>}
-          <Button variant="secondary" className="w-full" busy={link.isPending} disabled={wait > 0} onClick={() => link.mutate()}>
+          <Button variant="secondary" className="w-full" busy={link.isPending} disabled={wait > 0} disabledReason="Wait a moment before asking again." onClick={() => link.mutate()}>
             {wait > 0 ? `Send again (in ${wait}s)` : "Send again"}
           </Button>
           <Button
@@ -187,7 +187,7 @@ export function SignIn() {
             {refused.status === 429 ? "Too many tries. Wait a minute, then try again." : "That email and password do not match. Check both and try again."}
           </p>
         )}
-        <Button type="submit" variant="primary" busy={login.isPending} className="w-full" disabled={!email || !password}>
+        <Button type="submit" variant="primary" busy={login.isPending} className="w-full" disabled={!email || !password} disabledReason="Enter your email and password.">
           Sign in
         </Button>
         <div className="flex items-center gap-3 text-small text-muted" aria-hidden>

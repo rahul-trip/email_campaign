@@ -139,7 +139,7 @@ function AddOne({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
         {add.isError && <Notice tone="error" title={checkOnly ? "We could not check it" : "We could not add it"}>{problemText(add.error)}</Notice>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-small text-muted">The same website is never added twice. Your do-not-contact list always wins.</span>
-          <Button type="submit" variant="primary" busy={add.isPending} disabled={!ready}>
+          <Button type="submit" variant="primary" busy={add.isPending} disabled={!ready} disabledReason="Fill in a website or name first.">
             {checkOnly ? (
               <>
                 <SearchCheck className="size-4" aria-hidden /> Check {words.record.toLowerCase()}
@@ -195,7 +195,7 @@ function UploadList({ campaigns }: { campaigns: Schemas["CampaignOut"][] }) {
         <CampaignPick campaigns={campaigns} value={campaign} onChange={setCampaign} />
         <div className="ml-auto flex items-center gap-2">
           {!previewed ? (
-            <Button variant="primary" busy={send.isPending} disabled={!file} onClick={() => send.mutate(true)}>
+            <Button variant="primary" busy={send.isPending} disabled={!file} disabledReason="Choose a file first." onClick={() => send.mutate(true)}>
               Preview
             </Button>
           ) : (

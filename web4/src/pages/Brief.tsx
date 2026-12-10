@@ -337,7 +337,7 @@ function Editor({ campaign }: { campaign: Campaign }) {
         {!viewing && (
           <div className="hidden space-y-3 lg:block">
             {save.isError && <Notice tone="error" title={problemText(save.error)} />}
-            <Button variant="primary" className="w-full" busy={save.isPending} disabled={!dirty || !canSave} onClick={() => save.mutate()}>
+            <Button variant="primary" className="w-full" busy={save.isPending} disabled={!dirty || !canSave} disabledReason="Nothing to save yet." onClick={() => save.mutate()}>
               {saveLabel}
             </Button>
             <Button variant="secondary" className="w-full" disabled={!dirty} onClick={discard}>
@@ -353,7 +353,7 @@ function Editor({ campaign }: { campaign: Campaign }) {
           <Button variant="tertiary" onClick={discard}>
             Discard
           </Button>
-          <Button variant="primary" busy={save.isPending} disabled={!canSave} onClick={() => save.mutate()}>
+          <Button variant="primary" busy={save.isPending} disabled={!canSave} disabledReason="Fill in the required fields first." onClick={() => save.mutate()}>
             Save
           </Button>
         </div>
@@ -447,7 +447,7 @@ function NewCampaign({ onDone, onCreated }: { onDone: () => void; onCreated: (id
         <Button variant="tertiary" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" variant="secondary" busy={create.isPending} disabled={!name.trim()}>
+        <Button type="submit" variant="secondary" busy={create.isPending} disabled={!name.trim()} disabledReason="Give it a name first.">
           Create
         </Button>
       </form>

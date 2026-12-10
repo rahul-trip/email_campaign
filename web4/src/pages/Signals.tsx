@@ -4,7 +4,7 @@ import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { client, ok } from "../api/client";
 import { useMode } from "../mode/ModeContext";
-import { Block, Button, buttonClass, Card, Empty, ErrorState, PageHeader } from "../ui/core";
+import { Block, Button, buttonClass, Card, Empty, ErrorState, PageHeader, ZeroResults } from "../ui/core";
 import { Input } from "../ui/form";
 import { FilterMenu, type FilterGroup } from "../ui/FilterMenu";
 import { ActiveChips, PhoneControls } from "../ui/phone";
@@ -107,10 +107,11 @@ export function SignalsPage() {
         <div className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <Block key={i} className="h-20" />)}</div>
       ) : items.length === 0 ? (
         search.q || filters > 0 ? (
-          <Empty title="No signals match" action={<Button onClick={clearAll}>Show all signals</Button>}>
-            {search.q ? `Nothing matches "${search.q}"` : "Nothing"}
-            {filters > 0 ? " with the filters on." : "."}
-          </Empty>
+          <ZeroResults
+            title="No signals match."
+            hint={`${search.q ? `Nothing matches "${search.q}"` : "Nothing"}${filters > 0 ? " with the filters on." : "."}`}
+            ways={[{ label: "Show all signals", go: clearAll }]}
+          />
         ) : (
           <Empty title="No buying signals yet" action={<Link to="/runs" className={buttonClass("primary")}>Open {words.searches}</Link>}>
             Signals appear here as accounts are researched, such as a funding round, a hire or a tool they adopt.

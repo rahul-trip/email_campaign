@@ -6,6 +6,7 @@ import { cx } from "../../lib/cx";
 import { ChipToggle, Input, Select, useListDraft } from "../../ui/form";
 import { SpecificityMeter } from "../../ui/Meter";
 import { specificity, type Brief, type Level, type Must } from "./api";
+import { Tooltip } from "../../ui/Tooltip";
 
 const WEIGHTS = [
   { value: "1", label: "Low" },
@@ -68,9 +69,9 @@ export function MustHaves({ values, onChange, placeholder, label = "Must-haves" 
           placeholder={placeholder}
           aria-label={`${label}: add`}
         />
-        <button type="button" onClick={add} aria-label={`Add to ${label}`} className="inline-flex size-10 shrink-0 items-center justify-center rounded-control border border-line-strong text-ink-2 hover:bg-surface-2 pointer-coarse:size-11">
+        <Tooltip text={`Add to ${label}`}><button type="button" onClick={add} aria-label={`Add to ${label}`} className="inline-flex size-10 shrink-0 items-center justify-center rounded-control border border-line-strong text-ink-2 hover:bg-surface-2 pointer-coarse:size-11">
           <Plus className="size-4" aria-hidden />
-        </button>
+        </button></Tooltip>
       </div>
       {note && (
         <p role="status" className="text-small text-muted">
@@ -169,9 +170,9 @@ export function RowList({ values, onChange, icon: Icon, tone = "good", placehold
           placeholder={placeholder}
           aria-label={`${label}: add`}
         />
-        <button type="button" onClick={add} aria-label={`Add to ${label}`} className="inline-flex size-10 shrink-0 items-center justify-center rounded-control border border-line-strong text-ink-2 hover:bg-surface-2 pointer-coarse:size-11">
+        <Tooltip text={`Add to ${label}`}><button type="button" onClick={add} aria-label={`Add to ${label}`} className="inline-flex size-10 shrink-0 items-center justify-center rounded-control border border-line-strong text-ink-2 hover:bg-surface-2 pointer-coarse:size-11">
           <Plus className="size-4" aria-hidden />
-        </button>
+        </button></Tooltip>
       </div>
       {note && (
         <p role="status" className="text-small text-muted">

@@ -171,7 +171,7 @@ function DoNotContact() {
             {(p) => <Textarea {...p} rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder={"name@company.com\ncompany.com"} className="font-mono" />}
           </Field>
           <div className="flex gap-2">
-            <Button type="submit" variant="secondary" disabled={!text.trim()}>
+            <Button type="submit" variant="secondary" disabled={!text.trim()} disabledReason="Type an address or a domain first.">
               Review the list
             </Button>
             <Button variant="tertiary" onClick={() => setAdding(false)}>
@@ -298,7 +298,7 @@ function DataRequests() {
           >
             <Field label="Their email address" className="min-w-64 flex-1">{(p) => <Input {...p} type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="font-mono" />}</Field>
             <div className="pt-6">
-              <Button type="submit" variant="danger" disabled={!valid}>
+              <Button type="submit" variant="danger" disabled={!valid} disabledReason="Fill in the required fields first.">
                 Erase this person
               </Button>
             </div>

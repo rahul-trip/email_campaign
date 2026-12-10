@@ -10,6 +10,7 @@ import { PROOF_WORDS } from "../../lib/words";
 import { Button } from "../../ui/core";
 import { ChipEditor, Input, Textarea, inputClass } from "../../ui/form";
 import { claimOf, type Choices, type Content, type DoneDraft, type Draft, type Figure, type Warning } from "./model";
+import { Tooltip } from "../../ui/Tooltip";
 
 // ------------------------------------------------------------------ the card
 
@@ -126,9 +127,9 @@ function ItemTools({ n, count, name, onMove, onRemove, canRemove = true }: { n: 
       <button type="button" className={tool} disabled={n === count - 1} onClick={() => onMove(n + 1)} aria-label={`Move ${name} down`}>
         <ArrowDown className="size-4" aria-hidden />
       </button>
-      <button type="button" className={tool} disabled={!canRemove} onClick={onRemove} aria-label={`Remove ${name}`}>
+      <Tooltip text={`Remove ${name}`}><button type="button" className={tool} disabled={!canRemove} onClick={onRemove} aria-label={`Remove ${name}`}>
         <Trash2 className="size-4" aria-hidden />
-      </button>
+      </button></Tooltip>
     </div>
   );
 }
@@ -375,8 +376,8 @@ export function FactsEditor({ facts, hidden, set }: { facts: Content["facts"]; h
 export function EyeToggle({ shown, name, onToggle }: { shown: boolean; name: string; onToggle: () => void }) {
   const Icon = shown ? Eye : EyeOff;
   return (
-    <button type="button" aria-pressed={!shown} aria-label={shown ? `Hide ${name}` : `Show ${name}`} onClick={onToggle} className="inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50">
+    <Tooltip text={shown ? `Hide ${name}` : `Show ${name}`}><button type="button" aria-pressed={!shown} aria-label={shown ? `Hide ${name}` : `Show ${name}`} onClick={onToggle} className="inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50">
       <Icon className="size-4.5" aria-hidden />
-    </button>
+    </button></Tooltip>
   );
 }

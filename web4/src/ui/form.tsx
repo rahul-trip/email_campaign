@@ -2,6 +2,7 @@ import { AlertTriangle, Check, Plus, X } from "lucide-react";
 import { useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cx } from "../lib/cx";
 import { admit, droppedNote, oneItem, pieces, splitList, type ListLimits } from "../lib/lists";
+import { Tooltip } from "./Tooltip";
 
 export const inputClass =
   "min-h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-body text-ink placeholder:text-faint hover:border-ink-2 focus-visible:border-primary disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted aria-[invalid=true]:border-error pointer-coarse:min-h-11";
@@ -160,9 +161,9 @@ export function ChipEditor({ values, onChange, label, doubtful = [], placeholder
           aria-label={`${label}: add`}
           className="min-h-7 w-32 rounded-full border border-dashed border-line-strong bg-transparent px-3 text-small text-ink placeholder:text-faint focus-visible:border-primary"
         />
-        <button type="button" onClick={add} aria-label={`Add to ${label}`} className="inline-flex size-7 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2">
+        <Tooltip text={`Add to ${label}`}><button type="button" onClick={add} aria-label={`Add to ${label}`} className="inline-flex size-7 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2">
           <Plus className="size-4" aria-hidden />
-        </button>
+        </button></Tooltip>
       </span>
       {note && (
         <p role="status" className="basis-full text-small text-muted">

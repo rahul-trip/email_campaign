@@ -432,7 +432,7 @@ export function TokensTab() {
               <p className="text-small text-muted">The app can read everything and change nothing: no adding companies, retrying, marking messages sent or editing the profile and campaigns.</p>
             </div>
           </div>
-          <Button type="submit" variant="primary" busy={create.isPending} disabled={!name.trim()}>
+          <Button type="submit" variant="primary" busy={create.isPending} disabled={!name.trim()} disabledReason="Give the token a name first.">
             Make a token
           </Button>
           <Problem error={create.error} />

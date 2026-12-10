@@ -198,7 +198,7 @@ function LinkForm({ kind, label, placeholder, change, onDone }: { kind: Kind; la
   return (
     <form onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && onDone()} className="flex flex-wrap gap-2">
       <Input aria-label={label} value={text} maxLength={500} autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder={placeholder} onChange={(e) => setText(e.target.value)} className="min-w-0 flex-1 basis-56" disabled={change.isPending} />
-      <Button type="submit" variant="secondary" busy={change.isPending} disabled={!text.trim()}>
+      <Button type="submit" variant="secondary" busy={change.isPending} disabled={!text.trim()} disabledReason="Add some text first.">
         Add
       </Button>
       <Button variant="tertiary" onClick={onDone} disabled={change.isPending}>

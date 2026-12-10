@@ -12,6 +12,7 @@ import {
   Empty,
   ErrorState,
   PageHeader,
+  ZeroResults,
 } from "../ui/core";
 import { Input, Segmented } from "../ui/form";
 import { FilterMenu, QuickChips, type FilterGroup } from "../ui/FilterMenu";
@@ -350,19 +351,18 @@ export function JobsPage() {
         </div>
       ) : items.length === 0 ? (
         search.q || closeness !== "all" || filters > 0 ? (
-          <Empty
-            title="No roles match"
-            action={<Button onClick={clearAll}>Show all roles</Button>}
-          >
-            {search.q
+          <ZeroResults
+            title="No roles match."
+            hint={<>{search.q
               ? `Nothing matches "${search.q}"`
               : "Nothing in this group"}
             {filters > 0
               ? ` with the ${filters === 1 ? "filter" : "filters"} on (${[remote && "where", posted && "posted within", contact && "person to write to"].filter(Boolean).join(", ")}).`
               : search.q && closeness !== "all"
                 ? " in this group."
-                : "."}
-          </Empty>
+                : "."}</>}
+            ways={[{ label: "Show all roles", go: clearAll }]}
+          />
         ) : (
           <Empty
             title="No open roles found yet"

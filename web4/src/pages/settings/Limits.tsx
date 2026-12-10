@@ -135,7 +135,7 @@ export function LimitsTab() {
       <Problem error={save.error} />
       {admin && (
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface/95 px-4 py-3 backdrop-blur">
-          <Button variant="primary" busy={save.isPending} disabled={badBudget || badLength || badDiscovery} onClick={() => save.mutate()}>
+          <Button variant="primary" busy={save.isPending} disabled={badBudget || badLength || badDiscovery} disabledReason="Fix the highlighted values first." onClick={() => save.mutate()}>
             Save limits
           </Button>
           <span className="text-small text-muted">Automatic sending is off. Approved {msg}s are saved as drafts.</span>

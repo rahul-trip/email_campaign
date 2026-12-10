@@ -9,6 +9,7 @@ import { Button, buttonClass } from "../../ui/core";
 import { Field } from "../../ui/form";
 import { useCurrent } from "../../app/session";
 import { useSavedStamp } from "./store";
+import { Tooltip } from "../../ui/Tooltip";
 
 export type StepDef = { id: number; name: string; hint?: string; /** One line for the Welcome screen. */ about?: string };
 
@@ -238,9 +239,9 @@ export function Dialog({ open, title, onClose, children, footer }: { open: boole
         <div className="space-y-4 p-6">
           <div className="flex items-start justify-between gap-3">
             <h2 className="text-heading font-semibold">{title}</h2>
-            <button type="button" onClick={onClose} aria-label="Close" className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink pointer-coarse:size-11">
+            <Tooltip text="Close"><button type="button" onClick={onClose} aria-label="Close" className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink pointer-coarse:size-11">
               <X className="size-4" aria-hidden />
-            </button>
+            </button></Tooltip>
           </div>
           {children}
           {footer && <div className="flex flex-wrap justify-end gap-2 pt-1">{footer}</div>}

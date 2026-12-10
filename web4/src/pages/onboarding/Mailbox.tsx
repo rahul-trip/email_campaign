@@ -124,7 +124,7 @@ function ImapDialog({ open, onClose, onDone }: { open: boolean; onClose: () => v
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" busy={connect.isPending} disabled={Boolean(missing)} onClick={() => connect.mutate()}>
+          <Button variant="primary" busy={connect.isPending} disabled={Boolean(missing)} disabledReason="Fill in what is missing first." onClick={() => connect.mutate()}>
             Test and connect
           </Button>
         </>

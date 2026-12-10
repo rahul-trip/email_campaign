@@ -657,7 +657,7 @@ function AddPerson({ company }: { company: Company }) {
           </p>
         )}
         <div>
-          <Button variant="secondary" size="sm" busy={add.isPending} disabled={!name.trim() || (Boolean(basis) && !evidence.trim())} onClick={() => add.mutate()}>
+          <Button variant="secondary" size="sm" busy={add.isPending} disabled={!name.trim() || (Boolean(basis) && !evidence.trim())} disabledReason="Add a name and the evidence first." onClick={() => add.mutate()}>
             {releases ? "Add and release hold" : "Add person"}
           </Button>
         </div>

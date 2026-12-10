@@ -97,7 +97,7 @@ export function SecurityTab() {
           <Field label="Current password">{(p) => <Input {...p} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}</Field>
           <PasswordField label="New password" autoComplete="new-password" value={next} onChange={setNext} rules />
           <Problem error={change.error} />
-          <Button type="submit" variant="primary" busy={change.isPending} disabled={!current || !passwordMeetsRule(next)}>
+          <Button type="submit" variant="primary" busy={change.isPending} disabled={!current || !passwordMeetsRule(next)} disabledReason="Enter your current password and a new one that meets the rule.">
             Change password
           </Button>
         </form>
