@@ -67,6 +67,7 @@ class Assessed:
     verdict: Verdict
     evidence: str = ""
     source: str = ""
+    from_site: bool = False  # evidence read on their homepage: no page to link
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,7 @@ class Qualification:
                     "verdict": i.verdict.value,
                     "evidence": i.evidence,
                     "source": i.source,
+                    **({"from_site": True} if i.from_site else {}),
                 }
                 for i in self.items
             ],
@@ -179,7 +181,13 @@ def _assess(check: Check, answer: object) -> Assessed:
         return Assessed(check, Verdict.UNKNOWN)
     raw = answer.get("verdict")
     verdict = Verdict(raw) if raw in set(Verdict) else Verdict.UNKNOWN
-    return Assessed(check, verdict, _text(answer.get("evidence")), _text(answer.get("source")))
+    return Assessed(
+        check,
+        verdict,
+        _text(answer.get("evidence")),
+        _text(answer.get("source")),
+        answer.get("from_site") is True,
+    )
 
 
 def qualify(
@@ -190,7 +198,7 @@ def qualify(
     items = tuple(_assess(c, answers.get(c.id)) for c in checks(brief))
     if kind is WorkspaceKind.JOB_SEEKER:  # a rule-out the evidence denies is not met
         items = tuple(
-            Assessed(i.check, Verdict.UNKNOWN, i.evidence, i.source)
+            Assessed(i.check, Verdict.UNKNOWN, i.evidence, i.source, i.from_site)
             if i.check.kind == "disqualifier"
             and i.verdict is Verdict.MET
             and denies(i.check.text, i.evidence)

@@ -118,7 +118,8 @@ disqualifiers (D) rule the company out when met.
 
 Return: {{"criteria": [{{"id": "<M1, S1, D1...>", "verdict": "met|not_met|unknown",
 "evidence": "<the words that show it, empty when unknown>",
-"source": "<the URL the evidence is from, if the research gives one, else empty>"}}, ...],
+"source": "<the URL of the exact page or search result the words come from, never the home
+page unless the words appear only there, empty if unsure>"}}, ...],
 "why_now": "<one sentence: why this company might buy now, or empty if nothing shows it>",
 "risks": ["<a concrete reason this company may not buy>", ...]}}
 {_JSON_ONLY}"""
@@ -197,6 +198,7 @@ def build_qualify_user_prompt(
     notes: str,
     answers: str,
     pages: str,
+    results: str = "",
 ) -> str:
     """``criteria`` are "M1. <text> (counts 3)" lines; ``notes`` include what discovery found,
     which came from the web, so they are fenced like the pages."""
@@ -207,6 +209,7 @@ def build_qualify_user_prompt(
         + untrusted("What research found", research)
         + untrusted("Notes, including where the company was found", notes)
         + untrusted("Answers to research questions", answers)
+        + (untrusted("Search results about the company", results) if results else "")
         + untrusted("Pages", pages)
     )
 

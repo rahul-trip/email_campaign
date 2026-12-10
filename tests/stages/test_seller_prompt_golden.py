@@ -225,7 +225,7 @@ GOLDEN: dict[str, str] = {
         "e3433263b0e5efad2c017b55a130951dddafa85dae64bae41e41a892bda1165b"
     ),
     "research.QUALIFY_SYSTEM_PROMPT": (
-        "a76da21e777b6a83c550a808ef632a5655081709e856c2148c5f49a5703497e9"
+        "f7f6c902627faa272cfaf43e5dd5007b26455dd438a4282797a8aaa494ab273f"
     ),
     "research.SITE_SYSTEM_PROMPT": (
         "9cdd2ea7677511ea48ddf8615912ea198e5f0416dae1783cc0466ffb685c12e1"

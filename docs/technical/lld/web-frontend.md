@@ -145,6 +145,10 @@ One map in `web4/src/lib/poll.ts`: `POLL_MS` is **counts 20 s, lists 30 s, a run
 
 **List state.** `web4/src/lib/listState.ts`: filters live in the link; a sort a person picked is kept on the device per page (`outbound.list.<page>` in localStorage) and used when the link names none (`useKeptSort`, `choose`, `keep`, `readKept`). Records (sort, direction), Review (sort) and Needs you (search, filters, sort via `useLinkFilters`) use it. Unit test `src/lib/listState.test.ts`, browser spec `e2e/list-state.spec.ts`.
 
+### Evidence links (2026-12-11)
+
+`src/lib/evidence.ts::evidenceLink` returns a link only for a specific page (third-party host, or a deep page on their own site); a bare homepage, a non-http or an unparsable URL gives null, so `pages/records/Score.tsx`, `ui/Criteria.tsx::CriteriaList` (takes `domain`) and `pages/records/Research.tsx` (news, answer sources) show the quote alone. `fromTheirSite` (old homepage sources, or `from_site`) adds the plain text " · their website".
+
 ### Zero results, hints and disabled controls (2026-12-10, X8, X9)
 
 - `ui/core.tsx::ZeroResults` is the one card for a list that filters or a search emptied (title, hint, each way out with the number it brings back, optional Clear). LinkedIn, Records, Signals and Jobs use it; `Empty` stays for "nothing yet".

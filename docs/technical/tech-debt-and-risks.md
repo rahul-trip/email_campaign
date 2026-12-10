@@ -485,6 +485,13 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Risk:** every hint is in `web4/src/lib/hints.ts` (12 words at most, nothing checks it); the phone list sheets (`web4/src/ui/phone.tsx`) apply only below 640px, so a tablet in portrait gets the desktop controls.
 - **Next:** a test that counts words; decide the tablet width from use.
 
+
+### R-101 · P2 · Fit-criterion "source" links were bare homepages, some wrong — closed 2026-12-11
+
+- **Was:** 32% of evidence links over 30 days were a company's homepage; some were invented (evidence came from a search whose snippets carry no URLs). The model's `source` was stored unchecked.
+- **Fix:** `domain/evidence.py` keeps only a read, non-homepage page, else the page holding the quote, else nothing; the app says "their website" for homepage evidence (`research-stage` LLD, `web-frontend` LLD).
+- **Follow-up (done 2026-12-11, decision 95):** the careers search hits keep their addresses and reach the news and fit prompts as `title (url): snippet`; the fit prompts ask for the exact page, never the home page. Findings lines (sector, summary, products, technology) still carry no address, so a quote taken only from them gets the page that holds the words, or nothing.
+
 ## Closed entries
 
 ### R-100 · P1 · Vendor keys: one click on Roll back swapped a live key, and a passing test did not reach the worker — closed 2026-12-11

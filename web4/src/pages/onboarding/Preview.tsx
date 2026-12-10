@@ -373,7 +373,7 @@ function Detail({ item, onApprove, approving }: { item: ReviewItem; onApprove: (
               {tallyWords(criteria)}
             </span>
           </div>
-          <CriteriaList criteria={criteria} />
+          <CriteriaList criteria={criteria} domain={item.company.domain} />
         </div>
       ) : (
         <p className="text-small text-muted">Nothing was judged against a brief for this one yet.</p>

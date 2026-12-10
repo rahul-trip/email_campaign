@@ -901,3 +901,53 @@ def test_a_namesake_and_a_foreign_profile_address_never_become_the_persons() -> 
     assert jordan.title == "Co-Founder"  # said by the snippet, for them, at this company
     assert jordan.linkedin_url is None  # the address names an occupation they do not hold
     assert joe.placement is Placement.NOT_HERE  # a namesake: the surname again
+
+
+def test_a_homepage_source_is_not_stored_as_a_link_and_a_deep_page_quote_is() -> None:
+    reply = {
+        **QUALIFY_REPLY,
+        "criteria": [
+            {"id": "M1", "verdict": "met", "evidence": "runs the Leeds grid", "source": "https://acme.co.uk"},
+            *QUALIFY_REPLY["criteria"][1:],
+        ],
+    }  # fmt: skip
+    out, _, _ = run(base(brief=BRIEF), llm=FakeLlm({"qualify": reply}))
+    first = out.research["qualification"]["criteria"][0]
+    assert first["source"] == ""
+
+
+ROLES = "two data scientist roles"
+CAREERS_HIT = "https://jobs.example.org/acme/data-scientist"
+
+
+def _careers_run(source: str, hit_url: str = CAREERS_HIT) -> tuple[dict[str, str], FakeLlm]:
+    criteria: list[dict[str, str]] = QUALIFY_REPLY["criteria"]  # type: ignore[assignment]
+    reply = {
+        **QUALIFY_REPLY,
+        "criteria": [
+            {"id": "S1", "verdict": "met", "evidence": ROLES, "source": source},
+            *criteria[1:2],
+            *criteria[3:],
+        ],
+    }  # fmt: skip
+    hit = SearchHit(url=hit_url, title="Data scientist at Acme", snippet="two data scientist roles")
+    out, llm, _ = run(
+        base(brief=BRIEF, questions=("Do they trade power?",)),
+        llm=FakeLlm({"qualify": reply}),
+        search=FakeSearch(PAGES, hits=[hit]),
+    )
+    crit = next(c for c in out.research["qualification"]["criteria"] if c["id"] == "S1")
+    return crit, llm
+
+
+def test_a_careers_result_url_the_model_cites_is_kept_and_the_prompt_lists_it() -> None:
+    crit, llm = _careers_run(CAREERS_HIT)
+    assert crit["source"] == CAREERS_HIT
+    assert f"Data scientist at Acme ({CAREERS_HIT})" in llm.users["qualify"]
+    assert f"({CAREERS_HIT})" in llm.users["news_signals"]
+
+
+def test_a_careers_result_from_a_discovery_source_is_never_linked() -> None:
+    hn = "https://news.ycombinator.com/item?id=1"
+    crit, _ = _careers_run(hn, hit_url=hn)
+    assert crit["source"] == ""

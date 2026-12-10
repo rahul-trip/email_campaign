@@ -1,3 +1,4 @@
+import { evidenceLink } from "../../lib/evidence";
 import { AlertTriangle, ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { shortDay } from "../../lib/format";
@@ -100,11 +101,11 @@ export function ResearchCard({ company }: { company: Company }) {
         <li key={i}>
           {n.date && <span className="tnum">{dayOf(n.date)} · </span>}
           {n.headline}
-          {n.url && (
+          {evidenceLink(n.url) && (
             <>
               {" "}
               <span className="text-muted">—</span>{" "}
-              <a href={n.url} target="_blank" rel="noreferrer" className="text-muted hover:text-primary hover:underline">
+              <a href={evidenceLink(n.url)?.href} target="_blank" rel="noreferrer" className="text-muted hover:text-primary hover:underline">
                 {text(n.source) || hostOf(n.url) || "source"}
               </a>
             </>
@@ -154,8 +155,8 @@ export function ResearchCard({ company }: { company: Company }) {
                   <p className="text-body font-semibold text-ink">Q: {a.q}</p>
                   <p className="text-body text-ink-2">A: {a.answer || "No answer found."}</p>
                 </div>
-                {a.source && (
-                  <a href={a.source} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center gap-1 text-small font-semibold text-primary hover:underline">
+                {evidenceLink(a.source) && (
+                  <a href={evidenceLink(a.source)?.href} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center gap-1 text-small font-semibold text-primary hover:underline">
                     Source <ExternalLink className="size-3.5" aria-hidden />
                   </a>
                 )}

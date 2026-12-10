@@ -1,4 +1,5 @@
 import type { Criterion } from "../lib/criteria";
+import { evidenceLink, fromTheirSite } from "../lib/evidence";
 import { StatusBadge } from "./badges";
 
 const KIND: Record<string, string> = { must_have: "Must-have", signal: "Good sign", disqualifier: "Rule-out" };
@@ -7,7 +8,7 @@ const KIND: Record<string, string> = { must_have: "Must-have", signal: "Good sig
  * A score is never shown alone: each criterion is a Pass, Fail or Unknown with the evidence found
  * and where it came from. Unknown stays visible (the record is still actionable), never hidden.
  */
-export function CriteriaList({ criteria }: { criteria: Criterion[] }) {
+export function CriteriaList({ criteria, domain = "" }: { criteria: Criterion[]; domain?: string }) {
   if (!criteria.length) return <p className="text-small text-muted">No brief to judge this against yet.</p>;
   return (
     <ul className="divide-y divide-line">
@@ -21,14 +22,15 @@ export function CriteriaList({ criteria }: { criteria: Criterion[] }) {
             {c.evidence && (
               <p className="text-small text-muted">
                 &ldquo;{c.evidence}&rdquo;
-                {c.source && (
+                {evidenceLink(c.source, domain) && (
                   <>
                     {" "}
-                    <a href={c.source} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">
+                    <a href={evidenceLink(c.source, domain)?.href} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">
                       source
                     </a>
                   </>
                 )}
+                {!evidenceLink(c.source, domain) && fromTheirSite(c.source, domain, c.fromSite) && " · their website"}
               </p>
             )}
           </div>

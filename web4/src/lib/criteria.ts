@@ -14,9 +14,10 @@ export type Criterion = {
   verdict: Verdict;
   evidence?: string;
   source?: string;
+  fromSite?: boolean;
 };
 
-type Raw = { id?: string; kind?: string; criterion?: string; verdict?: string; evidence?: string; source?: string };
+type Raw = { id?: string; kind?: string; criterion?: string; verdict?: string; evidence?: string; source?: string; from_site?: boolean };
 
 /** A disqualifier that is met is a fail; a must-have or signal that is met is a pass. */
 function verdictOf(kind: string, verdict: string): Verdict {
@@ -34,6 +35,7 @@ export function criteriaOf(research: { [key: string]: unknown } | null | undefin
     verdict: verdictOf(c.kind ?? "must_have", c.verdict ?? "unknown"),
     evidence: c.evidence || undefined,
     source: c.source || undefined,
+    fromSite: c.from_site === true,
   }));
 }
 
