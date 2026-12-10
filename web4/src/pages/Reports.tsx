@@ -17,7 +17,7 @@ import { VendorDetail } from "./reports/VendorDetail";
 const CHART_DAYS = 14;
 
 export function ReportsPage() {
-  const { mode, words } = useMode();
+  const { words } = useMode();
   const { me, workspace } = useCurrent();
   const staff = Boolean(me.user.platform_role);
   const kind = workspace.kind;
@@ -134,7 +134,7 @@ export function ReportsPage() {
           <WritingPanel query={writing} days={days} />
         </div>
 
-        {q?.outcomes && (mode === "job" || q.outcomes.contacted > 0) && <OutcomesPanel outcomes={q.outcomes} />}
+        {q?.outcomes && <OutcomesPanel outcomes={q.outcomes} />}
 
         {staff && c && f && <VendorDetail cost={c} funnel={f} days={days} />}
       </div>

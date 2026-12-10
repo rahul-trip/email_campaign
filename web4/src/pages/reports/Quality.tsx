@@ -3,7 +3,7 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { client, ok, type Schemas } from "../../api/client";
 import { percent } from "../../lib/format";
-import { OUTCOME_LABELS, OUTCOMES } from "../../lib/outcome";
+import { outcomeLabel, outcomesFor } from "../../lib/outcome";
 import { candidateVerdict, describe, describeHold } from "../../lib/status";
 import type { Kind } from "../../lib/words";
 import { count } from "../../mode/dictionary";
@@ -152,9 +152,9 @@ export function WritingPanel({ query, days }: { query: UseQueryResult<Schemas["W
   );
 }
 
-/** A job seeker's only: the server keeps no outcomes for a seller. Each box opens its companies. */
+/** What came of the contacted accounts or companies. Each box opens its records. */
 export function OutcomesPanel({ outcomes }: { outcomes: Schemas["OutcomeCountsOut"] }) {
-  const { words } = useMode();
+  const { words, mode } = useMode();
   const { contacted, waiting } = outcomes;
   const records = words.records.toLowerCase();
   return (
@@ -166,7 +166,7 @@ export function OutcomesPanel({ outcomes }: { outcomes: Schemas["OutcomeCountsOu
       ) : (
         <>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            {[...OUTCOMES.map((o) => ({ filter: o as string, label: OUTCOME_LABELS[o], n: outcomes[o] })), { filter: "none", label: "Still waiting", n: waiting }].map((row) => (
+            {[...outcomesFor(mode).map((o) => ({ filter: o as string, label: outcomeLabel(mode, o), n: outcomes[o] ?? 0 })), { filter: "none", label: "Still waiting", n: waiting }].map((row) => (
               <li key={row.filter}>
                 <Link to="/leads" search={{ outcome: row.filter }} className="flex h-full items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3 hover:border-primary-line hover:bg-surface-3">
                   <span className="text-body text-ink-2">{row.label}</span>

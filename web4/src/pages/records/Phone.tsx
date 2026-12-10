@@ -2,7 +2,7 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Flame } from "lucide-react";
 import { cx } from "../../lib/cx";
-import { OUTCOME_LABELS, OUTCOMES } from "../../lib/outcome";
+import { outcomeLabel, outcomesFor, type OutcomeValue } from "../../lib/outcome";
 import { PLAN_CHOICES, planChoice } from "../../lib/plan";
 import {
   describe,
@@ -179,20 +179,20 @@ export function PhoneFilterSheet({
             </option>
           ))}
         </SheetSelect>
-        {(mode === "job" || query.outcome) && (
+        {(
           <SheetSelect
             name="Outcome"
             on={labelOf("outcome")}
             value={query.outcome ?? ""}
             onChange={(v) => pick("outcome", "outcome", v)}
           >
-            {["any", "none", ...OUTCOMES].map((o) => (
+            {["any", "none", ...outcomesFor(mode)].map((o) => (
               <option key={o} value={o}>
                 {o === "any"
                   ? "Any recorded"
                   : o === "none"
                     ? "Contacted, none recorded"
-                    : OUTCOME_LABELS[o as keyof typeof OUTCOME_LABELS]}
+                    : outcomeLabel(mode, o as OutcomeValue)}
               </option>
             ))}
           </SheetSelect>

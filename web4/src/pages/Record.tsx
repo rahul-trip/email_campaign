@@ -293,7 +293,7 @@ export function RecordPage() {
       <div className="flex flex-col gap-5 lg:grid lg:items-start lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0 max-lg:contents lg:space-y-5">
           <div className="empty:hidden max-lg:order-5">{job && <OpenRolesCard company={company} readOnly={locked} ycJobsUrl={lead.data.yc_jobs_url} />}</div>
-          <div className="empty:hidden max-lg:order-3">{job && <OutcomeCard companyId={company.id} outcome={lead.data.outcome} readOnly={readOnly} />}</div>
+          <div className="empty:hidden max-lg:order-3">{<OutcomeCard companyId={company.id} outcome={lead.data.outcome} readOnly={readOnly} />}</div>
           <div className="empty:hidden max-lg:order-4"><ResearchCard company={company} /></div>
           <div className="empty:hidden max-lg:order-4"><ScoreCard company={company} minimum={campaign?.min_fit_score ?? null} readOnly={locked} canRuleOut={!readOnly} judgedAt={researchedAt ?? null} /></div>
           <div className="empty:hidden max-lg:order-6"><LinkedInCard companyId={company.id} contacts={contacts} archived={archived} /></div>
