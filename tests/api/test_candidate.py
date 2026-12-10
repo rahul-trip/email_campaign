@@ -362,7 +362,7 @@ def test_a_seller_profile_save_template_and_draft_work_as_before(api: Api) -> No
         "registration_details",
         "contact_info", "signature_name", "signature_title", "greeting", "industry", "mission",
         "narrative", "geographic_focus", "value_propositions", "technologies",
-        "target_verticals", "case_studies", "outreach_goal", "style_examples",
+        "target_verticals", "case_studies", "size_served", "outreach_goal", "style_examples",
     ]  # fmt: skip
 
     drafted = api.post("/api/setup/profile-draft", json={"website": "globex-sensors.com"})

@@ -174,6 +174,11 @@ class ProfileChanges(Changes):
         Field(max_length=30, description="Results for customers that emails may cite; only "
               "true ones." + REPLACES),
     ] = None  # fmt: skip
+    size_served: Annotated[
+        list[Annotated[str, Field(max_length=80)]] | None,
+        Field(max_length=10, description="Sellers only: the company sizes you sell to, such as "
+              "'50-500 staff'; it shapes the brief." + REPLACES),
+    ] = None  # fmt: skip
     privacy_url: Annotated[
         str | None,
         Field(max_length=300, description="Sellers only: your privacy policy page (https)."),
@@ -330,7 +335,8 @@ LABELS = {
     "registration_details": "Registration details", "contact_info": "Contact details",
     "narrative": "Story", "value_propositions": "Value propositions",
     "technologies": "Technologies", "target_verticals": "Target industries",
-    "case_studies": "Case studies", "greeting": "Greeting", "outreach_goal": "Outreach goal",
+    "case_studies": "Case studies", "size_served": "Company size served",
+    "greeting": "Greeting", "outreach_goal": "Outreach goal",
     "style_examples": "Style examples",
     "name": "Name", "target_titles": "Job titles", "icp_description": "Who it is for",
     "min_fit_score": "Minimum fit score", "research_questions": "Research questions",
