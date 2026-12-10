@@ -245,6 +245,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/customers/{workspace_id}/empty-leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empty Leads
+         * @description Delete every lead of a customer and what was found for them, to start fresh from the
+         *     profile they have now. Keeps the profile, campaigns, mailboxes, suppressions and credits.
+         *     ``confirm`` is the workspace's slug; refused while a run is active. Audited.
+         */
+        post: operations["empty_leads_api_admin_customers__workspace_id__empty_leads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers/{workspace_id}/engine": {
         parameters: {
             query?: never;
@@ -6135,6 +6157,25 @@ export interface components {
             /** Verified By */
             verified_by: string | null;
         };
+        /** EmptyLeadsIn */
+        EmptyLeadsIn: {
+            /** Confirm */
+            confirm: string;
+            /**
+             * Note
+             * @default
+             */
+            note?: string;
+        };
+        /** EmptyLeadsOut */
+        EmptyLeadsOut: {
+            /** Companies */
+            companies: number;
+            /** Removed */
+            removed: {
+                [key: string]: number;
+            };
+        };
         /** EngineIn */
         EngineIn: {
             /**
@@ -10124,6 +10165,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    empty_leads_api_admin_customers__workspace_id__empty_leads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyLeadsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyLeadsOut"];
                 };
             };
             /** @description Validation Error */

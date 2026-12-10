@@ -85,7 +85,71 @@ _PURGED = (
 )  # fmt: skip
 
 
+# A workspace's leads and what was found for them, children before parents: what staff's "Empty all
+# leads" removes. The profile and its versions, campaigns, sources, mailboxes, credentials, the
+# suppression list (opt-outs stay honoured), country policies, credits and the audit log stay.
+_LEAD_DATA = (
+    ProofPageRow, LeadPlanRow, LeadOutcomeRow, LinkedInMessageRow, MessageRow,
+    ConsentRow, ContactEmailRow, NoteRow, ImportRowRow, ImportBatchRow, ContactRow,
+    DiscoveryCandidateRow, CompanyRow, RunRow,
+)  # fmt: skip
+_LEAD_EVENTS = (
+    EntityType.COMPANY, EntityType.CONTACT, EntityType.CONTACT_EMAIL, EntityType.MESSAGE,
+    EntityType.IMPORT_ROW, EntityType.LINKEDIN_MESSAGE,
+)  # fmt: skip
+
+
 class ErasureRepository(ScopedRepository):
+    def purge_leads(self) -> dict[str, int]:
+        """Delete every lead of this workspace and everything found for them, so discovery can
+        start fresh from the profile as it is now. Vendor calls stay for the books but lose
+        their answers and every link to a lead, a person or a run; replies tied to a lead go;
+        events about leads go. Returns how many rows went from each table."""
+        ws = self._workspace_id
+        self._session.execute(
+            update(ProviderCallRow)
+            .where(ProviderCallRow.workspace_id == ws)
+            .values(run_id=None, company_id=None, contact_id=None, response=None, detail=None)
+            .execution_options(synchronize_session=False)
+        )
+        counts: dict[str, int] = {}
+
+        def gone(name: str, result: Any) -> None:
+            counts[name] = counts.get(name, 0) + int(cast(CursorResult[Any], result).rowcount or 0)
+
+        gone(
+            "inbound_messages",
+            self._session.execute(
+                delete(InboundMessageRow)
+                .where(
+                    InboundMessageRow.workspace_id == ws,
+                    (InboundMessageRow.company_id.is_not(None))
+                    | (InboundMessageRow.contact_id.is_not(None))
+                    | (InboundMessageRow.message_id.is_not(None)),
+                )
+                .execution_options(synchronize_session=False)
+            ),
+        )
+        for model in _LEAD_DATA:
+            gone(
+                model.__tablename__,
+                self._session.execute(
+                    delete(model)
+                    .where(model.workspace_id == ws)
+                    .execution_options(synchronize_session=False)
+                ),
+            )
+        gone(
+            "events",
+            self._session.execute(
+                delete(EventRow)
+                .where(EventRow.workspace_id == ws, EventRow.entity_type.in_(_LEAD_EVENTS))
+                .execution_options(synchronize_session=False)
+            ),
+        )
+        self._session.flush()
+        return counts
+
     def purge_workspace(self) -> dict[str, int]:
         """Delete everything this workspace holds about its leads, mailboxes and settings.
 

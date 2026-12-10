@@ -54,6 +54,8 @@ from outbound.api.schemas import (
     DirectorySyncOut,
     DirectorySyncRequestOut,
     DirectorySyncResultOut,
+    EmptyLeadsIn,
+    EmptyLeadsOut,
     EngineIn,
     ExtendAccessIn,
     FreeServiceOut,
@@ -451,6 +453,19 @@ def reopen_setup(
     Deletes nothing; the customer sees it next time they open the app."""
     service.reopen_setup(workspace_id, by=staff.user.id, note=body.note)
     return _detail(service.customer(workspace_id))
+
+
+@router.post("/customers/{workspace_id}/empty-leads", response_model=EmptyLeadsOut)
+def empty_leads(
+    workspace_id: str, body: EmptyLeadsIn, staff: Writer, service: Admin
+) -> EmptyLeadsOut:
+    """Delete every lead of a customer and what was found for them, to start fresh from the
+    profile they have now. Keeps the profile, campaigns, mailboxes, suppressions and credits.
+    ``confirm`` is the workspace's slug; refused while a run is active. Audited."""
+    removed = service.empty_leads(
+        workspace_id, confirm=body.confirm, by=staff.user.id, note=body.note
+    )
+    return EmptyLeadsOut(removed=removed, companies=removed.get("companies", 0))
 
 
 @router.put("/customers/{workspace_id}/review-limit", response_model=CustomerDetailOut)

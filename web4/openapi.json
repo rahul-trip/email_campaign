@@ -4858,6 +4858,48 @@
         "title": "EmailOut",
         "type": "object"
       },
+      "EmptyLeadsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "maxLength": 200,
+            "title": "Confirm",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "EmptyLeadsIn",
+        "type": "object"
+      },
+      "EmptyLeadsOut": {
+        "properties": {
+          "companies": {
+            "title": "Companies",
+            "type": "integer"
+          },
+          "removed": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Removed",
+            "type": "object"
+          }
+        },
+        "required": [
+          "removed",
+          "companies"
+        ],
+        "title": "EmptyLeadsOut",
+        "type": "object"
+      },
       "EngineIn": {
         "additionalProperties": false,
         "properties": {
@@ -16527,6 +16569,59 @@
           }
         },
         "summary": "Dismiss Request",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/empty-leads": {
+      "post": {
+        "description": "Delete every lead of a customer and what was found for them, to start fresh from the\nprofile they have now. Keeps the profile, campaigns, mailboxes, suppressions and credits.\n``confirm`` is the workspace's slug; refused while a run is active. Audited.",
+        "operationId": "empty_leads_api_admin_customers__workspace_id__empty_leads_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyLeadsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyLeadsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Empty Leads",
         "tags": [
           "admin"
         ]

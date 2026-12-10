@@ -639,6 +639,46 @@ class AdminService:
             )  # fmt: skip
             p.commit()
 
+    def empty_leads(
+        self, workspace_id: str, *, confirm: str, by: str, note: str = ""
+    ) -> dict[str, int]:
+        """Delete every lead of a workspace and what was found for them, so it starts fresh from
+        the profile it has now. Staff only, never a customer button. The profile, campaigns,
+        sources, mailboxes, suppressions (opt-outs stay honoured), credits and the audit log
+        stay. Refused while a run is waiting or working; ``confirm`` must be the workspace's
+        slug. Returns the rows removed per table."""
+        with self._platform() as p:
+            found = p.workspaces.get(workspace_id)
+            if found is None:
+                raise NotFound(f"workspace {workspace_id}")
+            if found.status is WorkspaceStatus.DELETED:
+                raise InvalidInput("this customer has been deleted")
+        if confirm.strip() != found.slug:
+            raise AdminError(
+                422,
+                "confirm_mismatch",
+                f"Type the workspace's address name, {found.slug}, to confirm.",
+            )
+        with self._uow(workspace_id) as uow:
+            if uow.runs.any_active():
+                raise AdminError(
+                    409, "run_active",
+                    "A search or run is working in this workspace. Stop its automatic work, "
+                    "wait for the run to end, then try again.",
+                )  # fmt: skip
+            counts = uow.erasure.purge_leads()
+            uow.commit()
+        removed = {table: n for table, n in counts.items() if n}
+        with self._platform() as p:
+            p.audit.record(
+                "leads_emptied", actor_user_id=by, workspace_id=workspace_id,
+                target_type="workspace", target_id=workspace_id, note=note or None,
+                data={"rows": sum(counts.values()), "companies": counts.get("companies", 0)},
+            )  # fmt: skip
+            p.commit()
+        log.info("leads_emptied", rows=sum(counts.values()), companies=counts.get("companies", 0))
+        return removed
+
     def purge(self, workspace_id: str, *, by: str | None = None) -> dict[str, int]:
         """Delete a customer whose deletion is due: its leads, mailboxes, settings, invitations
         and notifications. The workspace row stays as a ``deleted`` tombstone, with its plan,

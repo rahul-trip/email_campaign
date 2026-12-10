@@ -85,6 +85,14 @@ class RunRepository(ScopedRepository):
         )
         return self._session.scalars(stmt).first() is not None
 
+    def any_active(self) -> bool:
+        """A run of any kind waiting or working in this workspace."""
+        stmt = select(RunRow.id).where(
+            RunRow.workspace_id == self._workspace_id,
+            RunRow.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]),
+        )
+        return self._session.scalars(stmt).first() is not None
+
     def mark_running(self, run_id: str) -> None:
         row = self._row(RunRow, run_id)
         if RUN.allows(row.status, RunStatus.RUNNING):
