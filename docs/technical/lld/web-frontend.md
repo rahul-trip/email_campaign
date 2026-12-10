@@ -140,6 +140,8 @@ const leads = useQuery({
 
 One map in `web4/src/lib/poll.ts`: `POLL_MS` is **counts 20 s, lists 30 s, a running search 5 s**. A query spreads `poll.counts`, `poll.lists` or `poll.live` (or `pollWhile(isLive, idle)` for "quick while something runs"); every kind pauses in a hidden tab (`refetchIntervalInBackground: false`) and asks again when the tab returns (`refetchOnWindowFocus`). No page writes its own interval. Unit test `src/lib/poll.test.ts`, browser spec `e2e/poll-and-zero.spec.ts`.
 
+**List state.** `web4/src/lib/listState.ts`: filters live in the link; a sort a person picked is kept on the device per page (`outbound.list.<page>` in localStorage) and used when the link names none (`useKeptSort`, `choose`, `keep`, `readKept`). Records (sort, direction), Review (sort) and Needs you (search, filters, sort via `useLinkFilters`) use it. Unit test `src/lib/listState.test.ts`, browser spec `e2e/list-state.spec.ts`.
+
 ### Zero results, hints and disabled controls (2026-12-10, X8, X9)
 
 - `ui/core.tsx::ZeroResults` is the one card for a list that filters or a search emptied (title, hint, each way out with the number it brings back, optional Clear). LinkedIn, Records, Signals and Jobs use it; `Empty` stays for "nothing yet".

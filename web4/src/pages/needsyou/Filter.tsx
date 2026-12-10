@@ -5,6 +5,7 @@ import { countryName } from "../records/fields";
 import { SOURCES } from "../records/query";
 import type { Row } from "../records/data";
 import { describeHold } from "../../lib/status";
+import { choose, keep, readKept } from "../../lib/listState";
 import { useKind } from "../../lib/words";
 import { useMode } from "../../mode/ModeContext";
 import { Button } from "../../ui/core";
@@ -42,6 +43,39 @@ const SORTS: Record<Sort, (a: Row, b: Row) => number> = {
   newest: (a, b) => time(b.created_at) - time(a.created_at),
   name: (a, b) => (a.name ?? a.domain).localeCompare(b.name ?? b.domain),
 };
+
+const SORT_KEYS: readonly Sort[] = ["fit", "oldest", "newest", "name"];
+const text = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** The narrowing a link holds; the sort falls back to the one this device last chose. */
+export function narrowFromLink(s: Record<string, unknown>): Narrow {
+  const fit = Number(s.fit);
+  return {
+    q: text(s.q),
+    hot: s.hot === true || s.hot === "true",
+    fit: Number.isFinite(fit) && fit > 0 ? Math.min(100, fit) : 0,
+    step: text(s.step),
+    source: text(s.source),
+    country: text(s.country),
+    reason: text(s.reason),
+    sort: choose(s.sort, readKept("needs-you").sort, SORT_KEYS, "fit"),
+  };
+}
+
+/** The link params for a narrowing; what is open is left out, so the address stays short. */
+export function narrowToLink(n: Narrow): Record<string, unknown> {
+  keep("needs-you", "sort", n.sort === "fit" ? undefined : n.sort);
+  return {
+    q: n.q || undefined,
+    hot: n.hot || undefined,
+    fit: n.fit || undefined,
+    step: n.step || undefined,
+    source: n.source || undefined,
+    country: n.country || undefined,
+    reason: n.reason || undefined,
+    sort: n.sort === "fit" ? undefined : n.sort,
+  };
+}
 
 export const narrowed = (n: Narrow) => n.q.trim() !== "" || n.hot || n.fit > 0 || n.step !== "" || n.source !== "" || n.country !== "" || n.reason !== "";
 

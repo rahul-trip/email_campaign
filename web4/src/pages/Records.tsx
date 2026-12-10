@@ -17,6 +17,7 @@ import { useArchive } from "./records/archive";
 import { TAB_BUCKET, TAB_LABEL, TAB_ORDER, useRefreshAll, type SearchBag, type TabKey } from "./records/data";
 import { FilterBar, useActiveFilters, type ActiveFilter } from "./records/FilterBar";
 import { CLEAR, filterCounts, listQuery, PAGE_SIZE, sortOf, directionOf, tabOf, type FilterKey } from "./records/query";
+import { keep, readKept } from "../lib/listState";
 import { FindPeopleDialog, MAX_FIND } from "./records/FindPeople";
 import { defaultDirection, PHONE_SORTS, PhoneCard, PhoneFilterSheet } from "./records/Phone";
 import { RecordTable } from "./records/Table";
@@ -49,11 +50,19 @@ export function RecordsPage() {
   const phone = usePhone();
   const [sheet, setSheet] = useState<"filters" | "sort" | null>(null);
   const archive = useArchive();
-  const set = (change: SearchBag) => void navigate({ to: ".", search: ((prev: SearchBag) => ({ ...prev, page: undefined, ...change })) as never, replace: true });
+  // The sort a person picked is kept on this device; a link that names one wins.
+  const kept = readKept("records");
+  const set = (change: SearchBag) => {
+    if ("sort" in change || "dir" in change) {
+      if ("sort" in change) keep("records", "sort", typeof change.sort === "string" ? change.sort : undefined);
+      keep("records", "dir", typeof change.dir === "string" ? change.dir : undefined);
+    }
+    void navigate({ to: ".", search: ((prev: SearchBag) => ({ ...prev, page: undefined, ...change })) as never, replace: true });
+  };
 
   const tab = tabOf(search);
-  const sort = sortOf(search);
-  const direction = directionOf(search);
+  const sort = sortOf({ sort: search.sort ?? kept.sort });
+  const direction = directionOf({ dir: search.dir ?? kept.dir });
   const page = Math.max(1, Number(search.page) || 1);
   const [typed, setTyped] = useState(typeof search.q === "string" ? search.q : "");
   useEffect(() => setTyped(typeof search.q === "string" ? search.q : ""), [search.q]);
