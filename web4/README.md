@@ -37,9 +37,10 @@ npm run gen:api                        # after any API change: regenerates opena
 no setting to choose another app.
 
 CI (`.github/workflows/ci.yml`) has two jobs for it. **web4** runs on every change: the generated client must
-match the API, then `tsc`, `check-tokens` and the build. **web4-browser** runs when the app or the server
-changed: it serves the build from the fake-vendor server and runs `scripts/browser-pass.mjs` (every page, both
-kinds of workspace, and a few flows), then `npm run test:e2e` (`e2e/*.spec.ts`: the safety specs and the chat-app card).
+match the API, then `tsc`, `check-tokens` and the build. **web4-crawl** (page code changed, or a full run) serves the build from the fake-vendor server and runs
+`scripts/browser-pass.mjs` (every page, both kinds of workspace, and a few flows) in four parts (`FLOWS`), and
+**web4-specs** (the app or the server changed) runs `npm run test:e2e` (`e2e/*.spec.ts`: the safety specs and the
+chat-app card), in three shards on a whole run.
 Both use the machine's own Chrome. To run them as CI does:
 
 ```
