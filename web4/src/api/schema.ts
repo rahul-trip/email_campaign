@@ -7446,6 +7446,11 @@ export interface components {
             p50_ms?: number | null;
             /** P95 Ms */
             p95_ms?: number | null;
+            /**
+             * Provider
+             * @default
+             */
+            provider?: string;
             /** Tokens In */
             tokens_in: number;
             /** Tokens Out */
@@ -7469,6 +7474,11 @@ export interface components {
             p50_ms?: number | null;
             /** P95 Ms */
             p95_ms?: number | null;
+            /**
+             * Provider
+             * @default
+             */
+            provider?: string;
             /** Tokens In */
             tokens_in: number;
             /** Tokens Out */

@@ -2963,10 +2963,12 @@ class ModelFiguresOut(Out):
 class ModelDayOut(ModelFiguresOut):
     day: str
     model: str
+    provider: str = ""  # who serves the model (anthropic, openai_compatible…); never a model
 
 
 class ModelTotalOut(ModelFiguresOut):
     model: str
+    provider: str = ""
 
 
 class AnalyticsModelsOut(AnalyticsPeriodOut):

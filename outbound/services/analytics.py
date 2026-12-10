@@ -209,10 +209,27 @@ class AnalyticsService:
             return {"calls": 0, "errors": 0, "blocked": 0, "cache_hits": 0, "tokens_in": 0,
                     "tokens_out": 0, "cost_micro_usd": 0, "lat": []}  # fmt: skip
 
+        def named(col_model: str | None, detail: dict[str, Any] | None) -> str | None:
+            """The model a row names: its column, else the start of "model: prompt" (pre-0062)."""
+            asked = str((detail or {}).get("asked", ""))
+            return col_model or (asked.split(":")[0].strip() or None if ":" in asked else None)
+
+        # A provider is never a model: a row that names none (its detail erased by a forget, say)
+        # goes to the one model its provider used in the period, else "<provider> (model not
+        # recorded)".
+        used: dict[str, set[str]] = {}
+        for _d, provider, _o, _out, _c, _ms, detail, col_model, *_ in rows:
+            if (m := named(col_model, detail)) is not None:
+                used.setdefault(provider, set()).add(m)
+        provider_of: dict[str, str] = {}
+
         cells: dict[tuple[str, str], dict[str, Any]] = {}
         for day, provider, _op, outcome, cost, ms, detail, col_model, col_in, col_out in rows:
-            asked = str((detail or {}).get("asked", ""))
-            model = col_model or (asked.split(":")[0] if ":" in asked else provider)
+            model = named(col_model, detail)
+            if model is None:
+                only = used.get(provider, set())
+                model = next(iter(only)) if len(only) == 1 else f"{provider} (model not recorded)"
+            provider_of.setdefault(model, provider)
             c = cells.setdefault((day, model), fresh())
             if outcome is CallOutcome.CACHE_HIT:
                 c["cache_hits"] += 1
@@ -246,9 +263,12 @@ class AnalyticsService:
             for k in c:
                 t[k] = t[k] + c[k]
         return self._meta(scope, days) | {
-            "series": [{"day": d, "model": m} | cell(c) for (d, m), c in sorted(cells.items())],
+            "series": [
+                {"day": d, "model": m, "provider": provider_of[m]} | cell(c)
+                for (d, m), c in sorted(cells.items())
+            ],
             "totals": [
-                {"model": m} | cell(c)
+                {"model": m, "provider": provider_of[m]} | cell(c)
                 for m, c in sorted(by_model.items(), key=lambda kv: -kv[1]["cost_micro_usd"])
             ],
         }

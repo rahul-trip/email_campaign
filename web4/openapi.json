@@ -8469,6 +8469,11 @@
             ],
             "title": "P95 Ms"
           },
+          "provider": {
+            "default": "",
+            "title": "Provider",
+            "type": "string"
+          },
           "tokens_in": {
             "title": "Tokens In",
             "type": "integer"
@@ -8539,6 +8544,11 @@
               }
             ],
             "title": "P95 Ms"
+          },
+          "provider": {
+            "default": "",
+            "title": "Provider",
+            "type": "string"
           },
           "tokens_in": {
             "title": "Tokens In",
