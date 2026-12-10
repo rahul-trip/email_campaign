@@ -507,8 +507,8 @@ The corporate lints ran only when a note was written, so older notes showed "All
 
 ### R-107 · P3 · A brief with no profile stamp is never suggested for a redraft — open
 
-- **What:** `campaigns.brief_profile_stamp` is written only when `SettingsService.regenerate_brief` or `Discoverer._brief` drafts the brief (decision 106). Briefs drafted before migration 0063, or by onboarding or typed by a person, have none and are never flagged. Also, a person opening the Runs page is itself use, so the `idle` reason is rarely seen there; it is the worker that sees it.
-- **Next:** stamp the brief where onboarding drafts it (`services/setup_draft.py`, another branch's files) once that work lands.
+- **What:** `campaigns.brief_profile_stamp` is written only when `SettingsService.regenerate_brief` or `Discoverer._brief` drafts the brief (decision 106). Onboarding drafts through `regenerate_brief` (decision 104), so its briefs are stamped. Briefs drafted before migration 0063 have none and are never flagged; a brief a person typed (the campaign form, a chat app) has none by design, since nothing was drafted from the profile. Also, a person opening the Runs page is itself use, so the `idle` reason is rarely seen there; it is the worker that sees it.
+- **Next:** if old briefs matter, a one-off backfill could stamp them with the current profile, which would flag only later profile changes.
 
 ### R-103 · P3 · Staff analytics read at most 300,000 call rows per query — open
 
