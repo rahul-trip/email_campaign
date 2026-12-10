@@ -42,6 +42,7 @@ from outbound.domain.enums import (
     PlatformRole,
     PolicyRule,
     PolicyStage,
+    ProfileVersionKind,
     ProofPageState,
     Provenance,
     SuppressionKind,
@@ -557,3 +558,14 @@ class DiscoveryCandidate:
     def __post_init__(self) -> None:
         object.__setattr__(self, "sources", tuple(self.sources))
         object.__setattr__(self, "source_urls", tuple(self.source_urls))
+
+
+@dataclass(frozen=True)
+class ProfileVersion:
+    """What a sender profile or a campaign's who-we-look-for part held before a save."""
+
+    id: str
+    kind: ProfileVersionKind
+    campaign_id: str | None
+    data: dict[str, Any]
+    replaced_at: datetime

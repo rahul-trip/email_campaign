@@ -5,10 +5,10 @@ import { useCurrent } from "../../../app/session";
 import { useSetup } from "../../../lib/setup";
 import { Block } from "../../../ui/core";
 import { isDone, itemsOf, useProfile } from "../api";
-import { AllSet, Welcome } from "../Bookends";
+import { Again, AllSet, Welcome } from "../Bookends";
 import { OnboardingFrame, type StepDef } from "../Frame";
 import { PreviewStep } from "../Preview";
-import { DONE, hasLocalDraft, useDraft, useFinish, useRawStep, useReach, useStepParam } from "../store";
+import { DONE, hasLocalDraft, useChooseMode, useDraft, useFinish, useRawStep, useReach, useSkip, useStepParam } from "../store";
 import { seekerOf, type Seeker } from "./form";
 import { JobMailbox } from "./Mailbox";
 import { Proof } from "./Proof";
@@ -41,9 +41,13 @@ export function JobFlow() {
   const { workspace } = useCurrent();
   const navigate = useNavigate();
   const raw = useRawStep();
+  const { choose, busy } = useChooseMode(workspace.id);
+  const { skip, busy: skipping } = useSkip();
   if (raw === DONE) return <AllSet />;
   // Welcome only for a fresh start: no step in the address, nothing done on the server, nothing typed here.
   const again = setup.data?.reopened === true;
+  // Set up again, arriving without a step: keep what is saved, start fresh, or skip.
+  if (again && raw === undefined) return <Again busy={busy} onChoose={choose} onSkip={skip} skipping={skipping} />;
   if (setup.data && raw === undefined && !again && resumeStep(setup.data.items) === 1 && !hasLocalDraft(workspace.id))
     return <Welcome steps={STEPS} onStart={() => void navigate({ to: "/onboarding", search: { step: 1 } as never })} />;
   if (!setup.data || !profile.data)

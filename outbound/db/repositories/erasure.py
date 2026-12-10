@@ -32,6 +32,7 @@ from outbound.db.models import (
     MailboxRow,
     MessageRow,
     NoteRow,
+    ProfileVersionRow,
     ProofPageRow,
     ProviderCallRow,
     RunRow,
@@ -76,8 +77,8 @@ def redact(value: Any, needles: list[str]) -> Any:
 # A deleted customer's own data, children before parents. What is not here is kept on purpose:
 # the cost ledger (provider_calls, scrubbed below), usage, plan, grants and the audit log.
 _PURGED = (
-    InboundMessageRow, CandidateSourceRow, LeadPlanRow, LeadOutcomeRow, ProofPageRow,
-    LinkedInMessageRow, MessageRow,
+    InboundMessageRow, CandidateSourceRow, ProfileVersionRow, LeadPlanRow, LeadOutcomeRow,
+    ProofPageRow, LinkedInMessageRow, MessageRow,
     ConsentRow, ContactEmailRow, NoteRow, ImportRowRow, ImportBatchRow, ContactRow,
     DiscoveryCandidateRow, CompanyRow, RunRow,
     EventRow, CampaignRow, CredentialRow, MailboxRow, SuppressionRow, CountryPolicyRow,

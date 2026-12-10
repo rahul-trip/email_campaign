@@ -74,6 +74,7 @@ from outbound.domain.enums import (
     PlatformRole,
     PolicyRule,
     PolicyStage,
+    ProfileVersionKind,
     ProofPageState,
     Provenance,
     RunKind,
@@ -1117,6 +1118,24 @@ class LinkedInMessageRow(Mutable, Base):
     edited: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     sent_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     sent_by: Mapped[str | None] = mapped_column(String(100))
+
+
+class ProfileVersionRow(AppendOnly, Base):
+    """What a sender profile or a campaign's who-we-look-for part held just before a save
+    replaced it (migration 0060), so nothing a person saved is ever lost. Appended by the
+    repositories that write them; listed and restored in Settings. Holds personal data: deleted
+    with the workspace."""
+
+    __tablename__ = "profile_versions"
+    __table_args__ = (
+        _tenant_fk("profile_versions", "campaign_id", "campaigns", ondelete="CASCADE"),
+    )
+
+    kind: Mapped[ProfileVersionKind] = mapped_column(
+        enum_type(ProfileVersionKind, "profile_version_kind")
+    )
+    campaign_id: Mapped[str | None] = mapped_column(String(36))
+    data: Mapped[dict[str, Any]] = mapped_column(Json)
 
 
 class LeadPlanRow(Mutable, Base):

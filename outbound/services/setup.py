@@ -24,6 +24,7 @@ from outbound.domain.enums import (
     WorkspaceKind,
 )
 from outbound.domain.policies import CountryRules
+from outbound.domain.profile_versions import FRESH, KEEP, REOPENED_KEY, reopen_mode
 from outbound.domain.sender import sender_for
 from outbound.domain.track import TRACK_KEY, assign_track, track_of, with_track
 from outbound.domain.words import say
@@ -48,6 +49,7 @@ class SetupReport:
     items: list[SetupItem]
     track: Track | None = None  # a job seeker's; None for a seller
     reopened: bool = False  # the person asked to go through setup again
+    reopen_mode: str | None = None  # keep or fresh, while reopened
 
     @property
     def done(self) -> bool:
@@ -77,9 +79,6 @@ def _item(
     return SetupItem(key, title, status, good if ok else bad, where)
 
 
-REOPENED_KEY = "setup_reopened"  # workspace setting: the person reopened the guided setup
-
-
 class SetupService:
     def __init__(self, uow_factory: UnitOfWorkFactory, workspace_id: str) -> None:
         self._uow = uow_factory
@@ -106,16 +105,16 @@ class SetupService:
             workspace = uow.workspace()
             return bool(workspace and workspace.settings.get(REOPENED_KEY))
 
-    def set_reopened(self, value: bool) -> bool:
-        """Mark setup as reopened, or finished again. Deletes nothing: only this one setting
-        changes."""
+    def set_reopened(self, value: bool, mode: str = KEEP) -> bool:
+        """Mark setup as reopened (``keep``: build on what is saved; ``fresh``: steps open
+        blank), or finished again. Deletes nothing: only this one setting changes."""
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
             if workspace is None:
                 return False
             settings = {k: v for k, v in workspace.settings.items() if k != REOPENED_KEY}
             if value:
-                settings[REOPENED_KEY] = True
+                settings[REOPENED_KEY] = FRESH if mode == FRESH else True
             if settings != workspace.settings:
                 uow.own_workspace.set_settings(settings)
                 uow.commit()
@@ -131,7 +130,8 @@ class SetupService:
             leads = uow.companies.search(archived=None)[1]
             rules_on = country_rules(uow) is not CountryRules.OFF_BY_PLATFORM
             kind = workspace.kind if workspace else None
-            reopened = bool(workspace and workspace.settings.get(REOPENED_KEY))
+            mode = reopen_mode(workspace.settings) if workspace else None
+            reopened = mode is not None
             seeker = kind is WorkspaceKind.JOB_SEEKER
             sources = uow.candidate_sources.all() if seeker else []
             # An older profile has no stored track: judge it now, as a save would.
@@ -201,7 +201,7 @@ class SetupService:
                          "Filled in.",
                          "Country footers print it; a footer with a gap stops the note.",
                          "settings:profile")] if rules_on else []),
-            ], track, reopened)  # fmt: skip
+            ], track, reopened, mode)  # fmt: skip
 
         return SetupReport([
             _item("profile", "Company profile confirmed", bool(profile.get("reviewed_at")),
@@ -235,4 +235,4 @@ class SetupService:
                      "compliance", required=False)] if rules_on else []),
             _item("leads", "First leads added", leads > 0, f"{leads} lead(s).",
                   "Add a few companies to start.", "targets", required=False),
-        ], reopened=reopened)  # fmt: skip
+        ], reopened=reopened, reopen_mode=mode)  # fmt: skip

@@ -17,7 +17,7 @@ async function standIn(page: Page) {
   });
   await page.route("**/api/setup/reopen", async (route) => {
     state.reopened = true;
-    state.calls.push("reopen");
+    if (route.request().method() === "POST") state.calls.push("reopen"); // PUT only picks keep or fresh
     await route.fulfill({ json: { items: [], done: true, next: null, reopened: true } });
   });
   await page.route("**/api/setup/reopen/finish", async (route) => {
@@ -37,6 +37,7 @@ test("Set up again opens step 1, step 4 offers Skip, and finishing clears it", {
   await page.goto("/w/default/settings?tab=setup", { waitUntil: "networkidle" });
   await expect(page.getByText("Go through the 5 setup steps again. Nothing is deleted.")).toBeVisible();
   await page.getByRole("button", { name: "Set up again" }).click();
+  await page.getByRole("button", { name: "Keep and continue" }).click();
   await expect(page).toHaveURL(/onboarding\?step=1/);
   expect(state.calls).toEqual(["reopen"]);
 

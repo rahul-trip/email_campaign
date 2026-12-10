@@ -564,6 +564,7 @@ NO_TOOL = {
     "/api/roles": "a job seeker's open roles in one list, shown on the Jobs page of the web app",
     "/api/reports/writing": "the writer's first-try and flagged figures, shown in the web app",
     "/api/settings/sender-profile/template": "an empty form to fill in, not workspace data",
+    "/api/settings/profile-versions": "earlier profiles to restore, in the web app's Settings",
     "/api/mailboxes/options": "the choices for connecting a mailbox, which happens in the web app",
     "/api/candidate/sources": "a job seeker's own résumé and links, added during onboarding",
     "/api/setup/profile-draft": "a job seeker's drafted profile kept for the setup screen",

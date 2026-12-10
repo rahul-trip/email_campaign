@@ -56,7 +56,10 @@ const read = <T,>(key: string): Partial<T> | null => {
  * typed wins over what the server said). Every change is kept at once.
  */
 export function useDraft<T extends object>(key: string, initial: T): [T, (patch: Partial<T>) => void, () => void] {
-  const [value, setValue] = useState<T>(() => ({ ...initial, ...(read<T>(key) ?? {}) }));
+  // "Start fresh" on a repeated setup: the form opens blank. Nothing is deleted until a step is saved,
+  // and the server keeps what each save replaces as an earlier version.
+  const fresh = useSetup().data?.reopen_mode === "fresh";
+  const [value, setValue] = useState<T>(() => ({ ...(fresh ? blankOf(initial) : initial), ...(read<T>(key) ?? {}) }));
   const change = useCallback(
     (patch: Partial<T>) => {
       setValue((old) => {
@@ -80,6 +83,18 @@ export function useDraft<T extends object>(key: string, initial: T): [T, (patch:
     }
   }, [key]);
   return [value, change, clear];
+}
+
+/** The same shape with nothing in it: text empty, lists empty, nested objects blanked; numbers and switches stay. */
+export function blankOf<T extends object>(value: T): T {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (typeof v === "string") out[k] = "";
+    else if (Array.isArray(v)) out[k] = [];
+    else if (v && typeof v === "object") out[k] = blankOf(v as object);
+    else out[k] = v;
+  }
+  return out as T;
 }
 
 /** Run `fn` once, `ms` after the last change of `watch`, and never on the first render. */
@@ -112,8 +127,9 @@ export function useStepParam(total: number, fallback: number): [number, (step: n
     },
     [navigate],
   );
-  // With no step in the address, write the one chosen, so a reload stays put.
+  // With no step in the address, write the one chosen, so a reload stays put (not while leaving setup).
   useEffect(() => {
+    if (leaving) return;
     if (!(Number.isInteger(n) && n >= 1 && n <= total)) void navigate({ to: "/onboarding", search: { step: fallback } as never, replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -201,6 +217,52 @@ export function useFinish(): () => void {
       go();
     });
   }, [navigate, qc, reopened]);
+}
+
+/**
+ * Leave a repeated setup without going through it: the reopen ends, nothing changes, and the app
+ * opens. Settings → Set up again opens it later.
+ */
+let leaving = false; // a skip is under way: setup must not write a step into the address meanwhile
+
+export function useSkip(): { skip: () => void; busy: boolean } {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const skip = useCallback(() => {
+    setBusy(true);
+    leaving = true;
+    void client.POST("/api/setup/reopen/finish").then(async (r) => {
+      // The server's answer first (no longer reopened), so the app does not lead back here.
+      if (r.data) qc.setQueryData(["setup"], r.data);
+      else await qc.invalidateQueries({ queryKey: ["setup"] });
+      await navigate({ to: "/" });
+      leaving = false;
+      setBusy(false);
+    });
+  }, [navigate, qc]);
+  return { skip, busy };
+}
+
+/** Choose how a repeated setup runs, then open step 1 with nothing left over from an earlier pass. */
+export function useChooseMode(workspaceId: string): { choose: (mode: "keep" | "fresh") => void; busy: boolean } {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const choose = useCallback(
+    (mode: "keep" | "fresh") => {
+      setBusy(true);
+      clearLocalDrafts(workspaceId);
+      void client.PUT("/api/setup/reopen", { body: { mode } }).then(async (r) => {
+        if (r.data) qc.setQueryData(["setup"], r.data);
+        await qc.invalidateQueries({ queryKey: ["setup"] });
+        setBusy(false);
+        void navigate({ to: "/onboarding", search: { step: 1 } as never });
+      });
+    },
+    [navigate, qc, workspaceId],
+  );
+  return { choose, busy };
 }
 
 /** `?step=` as written in the address, before any checking. */

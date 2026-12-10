@@ -10,6 +10,9 @@ test("a seller reopens setup, sees saved answers, and finishing returns to the a
   const opened = page.waitForResponse((r) => r.url().endsWith("/api/setup/reopen") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Set up again" }).click();
   expect((await opened).status()).toBe(200);
+  // The choice comes first; keeping what is saved opens step 1.
+  await expect(page.getByRole("heading", { name: "Set up again" })).toBeVisible();
+  await page.getByRole("button", { name: "Keep and continue" }).click();
   await expect(page).toHaveURL(/onboarding\?step=1/);
   // Step 1 is filled from the saved company profile.
   await expect(page.locator("input, textarea").first()).toBeVisible();

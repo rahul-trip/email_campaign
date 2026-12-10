@@ -3,10 +3,10 @@ import { useCallback, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useCurrent } from "../../../app/session";
 import { itemsOf, isDone } from "../api";
-import { AllSet, Welcome } from "../Bookends";
+import { Again, AllSet, Welcome } from "../Bookends";
 import { OnboardingFrame, type StepDef } from "../Frame";
 import { PreviewStep } from "../Preview";
-import { DONE, hasLocalDraft, useFinish, useRawStep, useReach, useStepParam } from "../store";
+import { DONE, hasLocalDraft, useChooseMode, useFinish, useRawStep, useReach, useSkip, useStepParam } from "../store";
 import { useSetup } from "../../../lib/setup";
 import { Block } from "../../../ui/core";
 import { BriefStep } from "./Brief";
@@ -40,6 +40,8 @@ export function CustomerFlow() {
   const { workspace } = useCurrent();
   const navigate = useNavigate();
   const raw = useRawStep();
+  const { choose, busy } = useChooseMode(workspace.id);
+  const { skip, busy: skipping } = useSkip();
   if (raw === DONE) return <AllSet />;
   if (!setup.data)
     return (
@@ -49,6 +51,8 @@ export function CustomerFlow() {
     );
   // Set up again: start at step 1 with every step open, each filled from what is saved.
   const again = setup.data.reopened === true;
+  // Set up again, arriving without a step: keep what is saved, start fresh, or skip.
+  if (again && raw === undefined) return <Again busy={busy} onChoose={choose} onSkip={skip} skipping={skipping} />;
   const resume = again ? 5 : resumeStep(setup.data.items);
   // Welcome only for a fresh start: no step in the address, nothing done on the server, nothing typed here.
   if (raw === undefined && !again && resume === 1 && !hasLocalDraft(workspace.id))

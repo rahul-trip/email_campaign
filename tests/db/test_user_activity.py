@@ -77,6 +77,7 @@ def test_migration_0055_schema_checks_and_downgrade(fresh_url: str) -> None:
                 "shared_call_cache",
                 "directory_answers",
                 "directory_answer_keys",
+                "profile_versions",
             }
             assert [
                 d
