@@ -1190,6 +1190,10 @@ class EngineIn(In):
     note: str = Field(default="", max_length=500)
 
 
+class ReopenSetupIn(In):
+    note: str = Field(default="", max_length=500)
+
+
 class AutoDiscoveryOut(Out):
     reason: (
         Literal[

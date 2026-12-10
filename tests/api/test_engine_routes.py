@@ -42,3 +42,16 @@ def test_staff_stop_any_workspace_and_only_staff_lift_it(
     assert api.post("/api/runs", json={"limit": 5}).status_code == 202  # by hand still works
     assert staff.post(base, json={"running": True}).json()["row"]["engine_stop"] is None
     assert api.get("/api/engine").json()["running"] is True
+
+
+def test_staff_reopen_a_workspaces_setup_and_a_member_cannot(
+    api: Api, app_and_services: tuple[FastAPI, Services]
+) -> None:
+    app, services = app_and_services
+    add_user(app, "staff@outbound.example", platform_role=PlatformRole.ADMIN)
+    staff = sign_in(app, "staff@outbound.example")
+    url = f"/api/admin/customers/{services.workspace_id}/reopen-setup"
+    assert api.post(url, json={}).status_code in (401, 403)
+    assert staff.post(url, json={"note": "asked by email"}).status_code == 200
+    assert services.setup.reopened() is True
+    assert staff.post("/api/admin/customers/missing/reopen-setup", json={}).status_code == 404

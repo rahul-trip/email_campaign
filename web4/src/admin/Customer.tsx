@@ -528,7 +528,7 @@ const FEATURES: [string, string, string][] = [
   ["auto_send", "Automatic sending", "Later sending without a person pressing Send (not built yet)."],
 ];
 
-type Dialogs = "plan" | "review" | "country" | "takedown" | "suspend" | "pause" | "restore" | "stop-engine" | "start-engine" | "delete" | null;
+type Dialogs = "plan" | "review" | "country" | "takedown" | "suspend" | "pause" | "restore" | "stop-engine" | "start-engine" | "reopen-setup" | "delete" | null;
 
 /** Whether the worker does this customer's work by itself, and who stopped it. */
 function engineWords(row: Pick<Row, "status" | "access" | "engine_stop">): string {
@@ -583,6 +583,7 @@ function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
           {row.engine_stop && !gone && <Button variant="secondary" onClick={() => setOpen("start-engine")}>Start automatic work</Button>}
           {!row.engine_stop && row.status === "active" && <Button variant="secondary" onClick={() => setOpen("stop-engine")}>Stop automatic work</Button>}
           {row.status === "active" && <Button variant="secondary" onClick={() => setOpen("pause")}>Pause all runs</Button>}
+          <Button variant="secondary" disabled={gone} onClick={() => setOpen("reopen-setup")}>Reopen setup</Button>
           <Button variant="secondary" disabled={gone} onClick={() => setOpen("review")}>Review hold limit</Button>
           <Button variant="secondary" disabled={gone} onClick={() => setOpen("country")}>Country rules</Button>
           {row.kind === "job_seeker" && <Button variant="danger" disabled={gone} onClick={() => setOpen("takedown")}>Take down a public page</Button>}
@@ -622,6 +623,7 @@ function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
       {open === "takedown" && <TakeDown d={d} onClose={close} />}
       <StatusConfirm d={d} to={open === "restore" ? "active" : open === "suspend" ? "suspended" : open === "pause" ? "paused" : null} onClose={close} onDone={done} />
       {(open === "stop-engine" || open === "start-engine") && <EngineConfirm d={d} running={open === "start-engine"} onClose={close} onDone={done} />}
+      {open === "reopen-setup" && <ReopenSetupConfirm d={d} onClose={close} onDone={done} />}
       {open === "delete" && <DeleteConfirm d={d} onClose={close} onDone={done} />}
     </div>
   );
@@ -851,6 +853,29 @@ function EngineConfirm({ d, running, onClose, onDone }: { d: Detail; running: bo
           <span className="mt-1 block">Only staff can start it again.</span>
         </>
       )}
+      <div className="mt-3"><NoteField value={note} onChange={setNote} /></div>
+      <Problem error={change.error} className="mt-2" />
+    </ConfirmDialog>
+  );
+}
+
+/** Open a customer's guided setup again from step 1 (``AdminService.reopen_setup``). Deletes nothing. */
+function ReopenSetupConfirm({ d, onClose, onDone }: { d: Detail; onClose: () => void; onDone: () => void }) {
+  const [note, setNote] = useState("");
+  const change = useMutation({
+    mutationFn: () => ok(client.POST("/api/admin/customers/{workspace_id}/reopen-setup", { params: { path: { workspace_id: d.row.id } }, body: { note } })),
+    onSuccess: onDone,
+  });
+  return (
+    <ConfirmDialog
+      open
+      title={`Reopen setup for ${d.row.name}?`}
+      confirmLabel="Reopen setup"
+      busy={change.isPending}
+      onCancel={onClose}
+      onConfirm={() => change.mutate()}
+    >
+      Their guided setup opens again from step 1, with every step filled from what they saved. Nothing is deleted. They see it the next time they open the app.
       <div className="mt-3"><NoteField value={note} onChange={setNote} /></div>
       <Problem error={change.error} className="mt-2" />
     </ConfirmDialog>

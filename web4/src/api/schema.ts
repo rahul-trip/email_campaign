@@ -466,6 +466,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/customers/{workspace_id}/reopen-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Setup
+         * @description Open a customer's guided setup again from step 1 (job seeker or customer search).
+         *     Deletes nothing; the customer sees it next time they open the app.
+         */
+        post: operations["reopen_setup_api_admin_customers__workspace_id__reopen_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers/{workspace_id}/restore": {
         parameters: {
             query?: never;
@@ -8108,6 +8129,14 @@ export interface components {
             /** Email */
             email: string;
         };
+        /** ReopenSetupIn */
+        ReopenSetupIn: {
+            /**
+             * Note
+             * @default
+             */
+            note?: string;
+        };
         /** RequestCreditsIn */
         RequestCreditsIn: {
             /** Amount */
@@ -10365,6 +10394,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerProgressOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_setup_api_admin_customers__workspace_id__reopen_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReopenSetupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetailOut"];
                 };
             };
             /** @description Validation Error */

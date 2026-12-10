@@ -10941,6 +10941,19 @@
         "title": "RemovalIn",
         "type": "object"
       },
+      "ReopenSetupIn": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "ReopenSetupIn",
+        "type": "object"
+      },
       "RequestCreditsIn": {
         "additionalProperties": false,
         "properties": {
@@ -16926,6 +16939,59 @@
           }
         },
         "summary": "Customer Progress",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/reopen-setup": {
+      "post": {
+        "description": "Open a customer's guided setup again from step 1 (job seeker or customer search).\nDeletes nothing; the customer sees it next time they open the app.",
+        "operationId": "reopen_setup_api_admin_customers__workspace_id__reopen_setup_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenSetupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen Setup",
         "tags": [
           "admin"
         ]

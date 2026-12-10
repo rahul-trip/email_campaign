@@ -77,6 +77,7 @@ from outbound.api.schemas import (
     PlatformRoleIn,
     PlatformSettingsIn,
     PlatformSettingsOut,
+    ReopenSetupIn,
     RevealedKeyOut,
     ReviewLimitIn,
     StatusChangeIn,
@@ -435,6 +436,16 @@ def set_engine(
 ) -> CustomerDetailOut:
     """Start or stop a customer's automatic work. A stop here can only be lifted here."""
     service.set_engine(workspace_id, running=body.running, by=staff.user.id, note=body.note)
+    return _detail(service.customer(workspace_id))
+
+
+@router.post("/customers/{workspace_id}/reopen-setup", response_model=CustomerDetailOut)
+def reopen_setup(
+    workspace_id: str, body: ReopenSetupIn, staff: Writer, service: Admin
+) -> CustomerDetailOut:
+    """Open a customer's guided setup again from step 1 (job seeker or customer search).
+    Deletes nothing; the customer sees it next time they open the app."""
+    service.reopen_setup(workspace_id, by=staff.user.id, note=body.note)
     return _detail(service.customer(workspace_id))
 
 
