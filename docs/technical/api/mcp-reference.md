@@ -444,7 +444,7 @@ status.
 | Argument | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `workspace` | string or null |  |  | The workspace's slug or id. Leave it out if you are an admin of only one workspace; outbound_list_workspaces names them. |
-| `kind` | `email` \| `domain` or null |  |  | Only addresses, or only domains. |
+| `kind` | `email` \| `domain` \| `linkedin` or null |  |  | Only addresses, or only domains. |
 | `limit` | integer |  | `10` | How many to return (default 10, at most 100). |
 | `offset` | integer |  | `0` | How many to skip, to read the next page. |
 
