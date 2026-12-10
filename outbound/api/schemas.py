@@ -2361,6 +2361,9 @@ class LlmModelIn(In):
     output_credits: float = Field(default=0, ge=0, le=1_000_000)
     # None keeps the stored key; "" removes it; anything else replaces it. Never echoed back.
     api_key: str | None = Field(default=None, max_length=2_000)
+    # A copy: use this model's stored key (never sent to the browser). Only with no api_key, and
+    # only for the same provider and address, so a key never goes to another host.
+    key_from: str | None = Field(default=None, max_length=60)
 
 
 class NoticeOut(Out):

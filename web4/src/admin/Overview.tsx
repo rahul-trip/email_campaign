@@ -8,7 +8,7 @@ import { Button, Empty, PageHeader } from "../ui/core";
 import { Field, Input, Select } from "../ui/form";
 import { ConfirmDialog } from "../ui/overlay";
 import { A } from "./nav";
-import { Gate, KindBadge, KindOptions, Pill, Problem, Section, Stat, Table, Td, Th, TypedConfirm, When, healthOf, type Kind } from "./kit";
+import { Gate, KindBadge, KindOptions, Pill, PlanBadge, Problem, Section, Stat, Table, Td, Th, TypedConfirm, When, healthOf, type Kind } from "./kit";
 import { poll } from "../lib/poll";
 
 /** How long, as people say it. */
@@ -207,7 +207,7 @@ function WorkspacesTable({ rows }: { rows: Schemas["CustomerRowOut"][] }) {
                   <Td>
                     <KindBadge kind={r.kind} />
                   </Td>
-                  <Td>{r.plan_name}</Td>
+                  <Td><PlanBadge code={r.plan_code} name={r.plan_name} /></Td>
                   <Td className="tnum text-right">{r.credits.remaining_milli == null ? "No limit" : credits(r.credits.remaining_milli, false)}</Td>
                   <Td className="whitespace-nowrap text-muted">{r.last_active ? ago(r.last_active) : "Never"}</Td>
                   <Td>

@@ -45,6 +45,27 @@ export function KindBadge({ kind }: { kind?: Kind | null }) {
   );
 }
 
+/** Each plan's colour, from the theme only and never a status colour, so a plan never reads as health. */
+const PLAN_COLOURS: Record<string, string> = { free: "var(--stopped-dot)", starter: "var(--working-dot)", pro: "var(--teal)", unlimited: "var(--staff)" };
+const SPARE_COLOURS = ["var(--primary)", "var(--working)", "var(--stopped)"];
+export function planColour(code?: string | null): string {
+  if (!code) return "var(--stopped-dot)";
+  if (PLAN_COLOURS[code]) return PLAN_COLOURS[code];
+  // A plan staff added later keeps one colour everywhere: chosen from its code.
+  const sum = [...code].reduce((n, c) => n + c.charCodeAt(0), 0);
+  return SPARE_COLOURS[sum % SPARE_COLOURS.length]!;
+}
+
+/** Which plan, as a dot of the plan's colour and its name in ink. */
+export function PlanBadge({ code, name }: { code?: string | null; name: ReactNode }) {
+  return (
+    <span className="inline-flex min-h-6 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-2.5 text-label font-semibold whitespace-nowrap text-ink">
+      <span className="size-2 shrink-0 rounded-full" style={{ background: planColour(code) }} aria-hidden />
+      {name}
+    </span>
+  );
+}
+
 /** A local date, with the exact UTC time on hover. */
 export function When({ iso, time }: { iso?: string | null; time?: boolean }) {
   if (!iso) return <span className="text-muted">Not known</span>;

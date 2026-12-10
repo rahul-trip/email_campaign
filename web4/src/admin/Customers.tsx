@@ -1,95 +1,188 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, Plus, Search, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { ago, credits, usd } from "../lib/format";
 import { AccessPill } from "./Customer";
 import { Button, Empty, PageHeader } from "../ui/core";
 import { ChipToggle, Field, Input, Select } from "../ui/form";
-import { Dialog, Gate, KindBadge, KindOptions, Pill, Problem, SearchField, SortTh, Table, Td, Th, healthOf, useSort, type Kind } from "./kit";
-import { A, useParam } from "./nav";
+import { cx } from "../lib/cx";
+import { Dialog, Gate, KindBadge, KindOptions, Pill, PlanBadge, Problem, SortTh, Table, Td, Th, healthOf, useSort, type Kind } from "./kit";
+import { A, useGo, useParam } from "./nav";
 import { poll } from "../lib/poll";
 
 type Row = Schemas["CustomerRowOut"];
 
+// ------------------------------------------------------------------ groups by access, most urgent first
+
+type GroupKey = "ended" | "ending" | "held" | "open" | "deleting" | "deleted";
+const DAY = 86_400_000;
+const daysLeft = (r: Row) => (r.access_until ? (new Date(r.access_until).getTime() - Date.now()) / DAY : Infinity);
+const time = (iso?: string | null) => (iso ? new Date(iso).getTime() : 0);
+const troubled = (r: Row) => !["good", "muted"].includes(healthOf(r).tone);
+const byName = (a: Row, b: Row) => a.name.localeCompare(b.name);
+
+/** The groups in the order staff should look at them; each has its own useful default order. */
+const GROUPS: { key: GroupKey; title: string; hint: string; tone: "error" | "attention" | "good" | "muted"; order: (a: Row, b: Row) => number; folded?: boolean }[] = [
+  { key: "ended", title: "Access ended", hint: "Read-only until you extend their access. Most recently ended first.", tone: "error", order: (a, b) => time(b.access_until) - time(a.access_until) },
+  { key: "ending", title: "Ending within 7 days", hint: "Extend now or they go read-only. Soonest first.", tone: "attention", order: (a, b) => daysLeft(a) - daysLeft(b) },
+  { key: "held", title: "Suspended or paused", hint: "Stopped by staff. Restore them on their page.", tone: "attention", order: byName },
+  { key: "open", title: "Open", hint: "Working normally. Those with a problem first.", tone: "good", order: (a, b) => Number(troubled(b)) - Number(troubled(a)) || byName(a, b) },
+  { key: "deleting", title: "Waiting to be deleted", hint: "Closed; can be restored until the date. Soonest first.", tone: "muted", order: (a, b) => time(a.deletion_due_at) - time(b.deletion_due_at) },
+  { key: "deleted", title: "Deleted", hint: "Kept for the books only.", tone: "muted", order: byName, folded: true },
+];
+
+function groupOf(r: Row): GroupKey {
+  if (r.status === "deleted") return "deleted";
+  if (r.status === "pending_deletion") return "deleting";
+  if (r.status === "suspended" || r.status === "paused" || r.access === "locked") return "held";
+  if (r.access === "read_only") return "ended";
+  return daysLeft(r) <= 7 ? "ending" : "open";
+}
+
+// ------------------------------------------------------------------ quick filters
+
+const QUIET_DAYS = 14;
+/** One click each, combined with "and"; each shows how many it would leave. */
+const QUICK: { key: string; label: string; test: (r: Row) => boolean }[] = [
+  { key: "attention", label: "Needs attention", test: (r) => ["ended", "ending"].includes(groupOf(r)) || r.open_request || r.waiting > 0 || r.mailbox_problems > 0 || r.near_limit },
+  { key: "asked", label: "Asked for credits", test: (r) => r.open_request },
+  { key: "waiting", label: "Waiting for credits", test: (r) => r.waiting > 0 },
+  { key: "near", label: "Near a limit", test: (r) => r.near_limit },
+  { key: "mailbox", label: "Mailbox problem", test: (r) => r.mailbox_problems > 0 },
+  { key: "quiet", label: `Quiet ${QUIET_DAYS}+ days`, test: (r) => !["deleted", "deleting"].includes(groupOf(r)) && Date.now() - time(r.last_active) > QUIET_DAYS * DAY },
+];
+
+const words = (r: Row) => `${r.name} ${r.slug} ${r.plan_name}`.toLowerCase();
+
 export function CustomersPage() {
+  const go = useGo();
   const [q, setQ] = useParam("q");
-  const sorter = useSort<Row>({ name: (r) => r.name.toLowerCase(), kind: (r) => r.kind, plan: (r) => r.plan_name, used: (r) => r.credits.used_milli, month: (r) => r.credits_milli, active: (r) => (r.last_active ? new Date(r.last_active).getTime() : 0), health: (r) => healthOf(r).word });
+  const [text, setText] = useState(q);
   const [plan, setPlan] = useParam("plan");
-  const [access, setAccess] = useParam("access");
   const [kind, setKind] = useParam("kind");
-  const [near, setNear] = useParam("near");
-  const [waiting, setWaiting] = useParam("waiting");
-  const [mailbox, setMailbox] = useParam("mailbox");
+  const [show, setShow] = useParam("show"); // quick filters, comma separated
   const [inviting, setInviting] = useState(false);
-  const query = {
-    q: q || undefined,
-    plan: plan || undefined,
-    access: (access || undefined) as "full" | undefined,
-    kind: (kind || undefined) as Kind | undefined,
-    near_limit: near ? true : undefined,
-    waiting: waiting ? true : undefined,
-    mailbox_problem: mailbox ? true : undefined,
-  };
-  const rows = useQuery({ queryKey: ["admin", "customers", query], queryFn: () => ok(client.GET("/api/admin/customers", { params: { query } })), ...poll.lists });
+  const [opened, setOpened] = useState<Partial<Record<GroupKey, boolean>>>({});
+  const sorter = useSort<Row>({ name: (r) => r.name.toLowerCase(), kind: (r) => r.kind, plan: (r) => r.plan_name, used: (r) => r.credits.used_milli, month: (r) => r.credits_milli, active: (r) => time(r.last_active), health: (r) => healthOf(r).word });
+  const rows = useQuery({ queryKey: ["admin", "customers", "all"], queryFn: () => ok(client.GET("/api/admin/customers", { params: { query: {} } })), ...poll.lists });
   const plans = useQuery({ queryKey: ["admin", "plans"], queryFn: () => ok(client.GET("/api/admin/plans")) });
-  const filtered = Boolean(q || plan || access || kind || near || waiting || mailbox);
-  const clear = () => [setQ, setPlan, setAccess, setKind, setNear, setWaiting, setMailbox].forEach((set) => set(""));
+
+  // The search answers as you type; the address follows a moment later so a link keeps it.
+  useEffect(() => setText(q), [q]);
+  useEffect(() => {
+    if (text === q) return;
+    const t = window.setTimeout(() => setQ(text), 300);
+    return () => window.clearTimeout(t);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  // "/" jumps to the search from anywhere on the page.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName));
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        document.querySelector<HTMLInputElement>("input[data-customer-search]")?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const picked = show ? show.split(",").filter((k) => QUICK.some((f) => f.key === k)) : [];
+  const toggle = (key: string) => setShow((picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key]).join(","));
+  const needle = text.trim().toLowerCase();
+  const base = (rows.data ?? []).filter((r) => (!needle || words(r).includes(needle)) && (!plan || r.plan_code === plan) && (!kind || r.kind === kind));
+  const passes = (r: Row, keys: string[]) => keys.every((k) => QUICK.find((f) => f.key === k)!.test(r));
+  const shown = base.filter((r) => passes(r, picked));
+  const filtered = Boolean(needle || plan || kind || picked.length);
+  const clear = () => {
+    setText("");
+    [setQ, setPlan, setKind, setShow].forEach((set) => set(""));
+  };
+  const total = rows.data?.length ?? 0;
   return (
     <>
       <PageHeader
         title="Customers"
-        subtitle="Every customer on the platform. Open one to change its plan, credits or access."
+        subtitle="Grouped by access, the most urgent first. Open one to change its plan, credits or access."
         actions={
           <Button variant="primary" onClick={() => setInviting(true)}>
             <Plus className="size-4" aria-hidden /> Invite customer
           </Button>
         }
       />
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <SearchField label="Search" className="w-64" placeholder="Name or address" />
-        <Field label="Plan">
-          {(p) => (
-            <Select {...p} value={plan} onChange={(e) => setPlan(e.target.value)}>
-              <option value="">All</option>
-              {plans.data?.plans.map((pl) => (
-                <option key={pl.code} value={pl.code}>
-                  {pl.name}
-                </option>
-              ))}
-              <option value="unlimited">Unlimited</option>
-            </Select>
+      <div className="card mb-4 space-y-3 p-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Search" className="min-w-56 flex-1">
+            {(p) => (
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+                <Input
+                  {...p}
+                  data-customer-search
+                  type="search"
+                  value={text}
+                  placeholder="Name, short name or plan; Enter opens the only match"
+                  title="Press / to search from anywhere on the page"
+                  className="pr-9 pl-9"
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setText("");
+                    if (e.key === "Enter" && shown.length === 1) void go({ to: "/customers/$id", params: { id: shown[0]!.id } });
+                  }}
+                />
+                <kbd aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded border border-line bg-surface-2 px-1.5 font-mono text-label text-muted">/</kbd>
+              </div>
+            )}
+          </Field>
+          <Field label="Plan">
+            {(p) => (
+              <Select {...p} value={plan} onChange={(e) => setPlan(e.target.value)}>
+                <option value="">Every plan</option>
+                {plans.data?.plans.map((pl) => (
+                  <option key={pl.code} value={pl.code}>
+                    {pl.name}
+                  </option>
+                ))}
+                <option value="unlimited">Unlimited</option>
+              </Select>
+            )}
+          </Field>
+          <Field label="Kind">
+            {(p) => (
+              <Select {...p} value={kind} onChange={(e) => setKind(e.target.value)}>
+                <option value="">Both kinds</option>
+                <KindOptions />
+              </Select>
+            )}
+          </Field>
+        </div>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Show only">
+          <span className="text-small text-muted">Show only</span>
+          {QUICK.map((f) => {
+            const on = picked.includes(f.key);
+            const count = base.filter((r) => passes(r, on ? picked : [...picked, f.key])).length;
+            return (
+              <ChipToggle key={f.key} picked={on} disabled={!on && count === 0} onToggle={() => toggle(f.key)}>
+                {f.label} <span className="tnum text-muted">{count}</span>
+              </ChipToggle>
+            );
+          })}
+          <span role="status" className="ml-auto text-small text-muted">
+            {rows.data && (filtered ? `${shown.length} of ${total}` : `${total} ${total === 1 ? "customer" : "customers"}`)}
+          </span>
+          {filtered && (
+            <Button variant="tertiary" size="sm" onClick={clear}>
+              <X className="size-4" aria-hidden /> Clear all
+            </Button>
           )}
-        </Field>
-        <Field label="Access">
-          {(p) => (
-            <Select {...p} value={access} onChange={(e) => setAccess(e.target.value)}>
-              <option value="">All</option>
-              <option value="full">Open</option>
-              <option value="read_only">Ended (read-only)</option>
-              <option value="locked">Closed</option>
-            </Select>
-          )}
-        </Field>
-        <Field label="Kind">
-          {(p) => (
-            <Select {...p} value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="">All</option>
-              <KindOptions />
-            </Select>
-          )}
-        </Field>
-        <div className="flex flex-wrap items-center gap-2 pb-1.5" role="group" aria-label="Show only">
-          <ChipToggle picked={Boolean(near)} onToggle={() => setNear(near ? "" : "1")}>Near a limit</ChipToggle>
-          <ChipToggle picked={Boolean(waiting)} onToggle={() => setWaiting(waiting ? "" : "1")}>Waiting for credits</ChipToggle>
-          <ChipToggle picked={Boolean(mailbox)} onToggle={() => setMailbox(mailbox ? "" : "1")}>Mailbox problem</ChipToggle>
         </div>
       </div>
       <Gate query={rows} rows={6}>
-        {(all) =>
-          all.length === 0 ? (
-            <Empty title="No customer matches" action={filtered ? <Button variant="secondary" onClick={clear}>Clear the filters</Button> : <Button variant="primary" onClick={() => setInviting(true)}>Invite the first one</Button>}>
-              {filtered ? "Change or clear the filters." : "No customer has been invited yet."}
+        {() =>
+          shown.length === 0 ? (
+            <Empty title={filtered ? "No customer matches" : "No customers yet"} action={filtered ? <Button variant="secondary" onClick={clear}>Clear all</Button> : <Button variant="primary" onClick={() => setInviting(true)}>Invite the first one</Button>}>
+              {filtered ? "Change or clear the search and filters." : "No customer has been invited yet."}
             </Empty>
           ) : (
             <Table>
@@ -106,11 +199,28 @@ export function CustomersPage() {
                   <SortTh id="health" label="Health" s={sorter} />
                 </tr>
               </thead>
-              <tbody>
-                {sorter.apply(all).map((row) => (
-                  <CustomerLine key={row.id} row={row} />
-                ))}
-              </tbody>
+              {GROUPS.map((g) => {
+                const members = shown.filter((r) => groupOf(r) === g.key);
+                if (members.length === 0) return null;
+                // A search or filter opens a folded group: what was asked for is never hidden.
+                const open = opened[g.key] ?? (!g.folded || filtered);
+                const ordered = sorter.sort ? sorter.apply(members) : [...members].sort(g.order);
+                return (
+                  <tbody key={g.key} aria-label={g.title}>
+                    <tr className="bg-surface-2">
+                      <th scope="rowgroup" colSpan={9} className="border-b border-line px-3 py-2 text-left font-normal">
+                        <button type="button" aria-expanded={open} onClick={() => setOpened({ ...opened, [g.key]: !open })} className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg text-left">
+                          <ChevronDown className={cx("size-4 shrink-0 text-muted transition-transform duration-150", !open && "-rotate-90")} aria-hidden />
+                          <Pill tone={g.tone}>{g.title}</Pill>
+                          <span className="tnum text-small font-semibold text-ink">{members.length}</span>
+                          <span className="text-small text-muted">{g.hint}</span>
+                        </button>
+                      </th>
+                    </tr>
+                    {open && ordered.map((row) => <CustomerLine key={row.id} row={row} />)}
+                  </tbody>
+                );
+              })}
             </Table>
           )
         }
@@ -133,8 +243,8 @@ function CustomerLine({ row }: { row: Row }) {
       <Td label="Kind">
         <KindBadge kind={row.kind} />
       </Td>
-      <Td label="Plan">{row.plan_name}</Td>
-      <Td label="Customer">
+      <Td label="Plan"><PlanBadge code={row.plan_code} name={row.plan_name} /></Td>
+      <Td label="Access">
         <AccessPill row={row} />
       </Td>
       <Td label="AI credits used" className="tnum text-right">

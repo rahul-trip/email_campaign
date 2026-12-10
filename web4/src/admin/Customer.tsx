@@ -13,7 +13,7 @@ import { Field, Input, Segmented, Select, Textarea } from "../ui/form";
 import { Tabs } from "../ui/nav";
 import { Notice } from "../ui/Notice";
 import { ConfirmDialog } from "../ui/overlay";
-import { Check2, Dialog, Gate, KindBadge, NoteField, Pill, Problem, READ_ONLY, Section, Stat, Table, Td, Th, When, useStaff, type Kind } from "./kit";
+import { Check2, Dialog, Gate, KindBadge, NoteField, Pill, PlanBadge, Problem, READ_ONLY, Section, Stat, Table, Td, Th, When, useStaff, type Kind } from "./kit";
 import { A, useParam, useRouteId } from "./nav";
 import { SEEKER_MESSAGES, SELLER_MESSAGES, firstName, message, type Stage } from "./whatsapp";
 import { DirectorySync } from "./DirectorySync";
@@ -112,7 +112,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
             <KindBadge kind={row.kind} />
-            <Pill tone="muted">{row.plan_name}</Pill>
+            <PlanBadge code={row.plan_code} name={row.plan_name} />
             <AccessPill row={row} />
             {row.country_rules && <Pill tone="muted">Country rules {row.country_rules}</Pill>}
             {row.engine_stop && <Pill tone="attention">{row.engine_stop === "platform" ? "Automatic work stopped by staff" : "Automatic work stopped by the customer"}</Pill>}
@@ -307,12 +307,12 @@ function ExtendDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; 
 function Overview({ d, onChange }: { d: Detail; onChange: () => void }) {
   return (
     <div className="space-y-4">
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Controls d={d} onChange={onChange} />
         <CreditsCard d={d} onChange={onChange} />
       </div>
       <GettingStarted d={d} />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Totals" subtitle="Staff only: the platform cost is what vendors billed us, not what the customer pays.">
           <dl className="space-y-2 text-body">
             <Line label={say(d.row.kind, "Leads", "Companies")} value={d.row.leads} />
@@ -572,7 +572,7 @@ function Controls({ d, onChange }: { d: Detail; onChange: () => void }) {
   return (
     <Section title="Controls" subtitle="Each change asks first and is recorded in the audit log.">
       <div className="divide-y divide-line">
-        <Control label="Plan" value={row.plan_name}>
+        <Control label="Plan" value={<PlanBadge code={row.plan_code} name={row.plan_name} />}>
           <Button variant="secondary" size="sm" disabled={gone} onClick={() => setOpen("plan")}>Change plan</Button>
         </Control>
         <Control label="Access" value={<AccessPill row={row} />}>
@@ -674,7 +674,7 @@ function PlanAndLimits({ d, onChange }: { d: Detail; onChange: () => void }) {
   const gone = row.status === "deleted" || row.status === "pending_deletion";
   const overrides = d.overrides.filter((o) => o.key !== "monthly_credits").sort((a, b) => b.created_at.localeCompare(a.created_at));
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 lg:grid-cols-2">
       <Section title="Allowances" subtitle={`From the ${row.plan_name} plan, unless changed for this customer.`}>
         <Table>
           <tbody>

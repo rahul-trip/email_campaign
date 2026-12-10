@@ -6887,6 +6887,18 @@
             "title": "Input Credits",
             "type": "number"
           },
+          "key_from": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key From"
+          },
           "label": {
             "maxLength": 100,
             "minLength": 1,
@@ -18205,7 +18217,7 @@
         ]
       },
       "put": {
-        "description": "Add a model, or change one; the key is kept unless a new one (or \"\") is sent.",
+        "description": "Add a model, or change one; the key is kept unless a new one (or \"\") is sent. A copy\nnames the model whose stored key it uses (`key_from`).",
         "operationId": "save_model_api_admin_models__code__put",
         "parameters": [
           {

@@ -650,9 +650,16 @@ class VendorService:
         }
         return current, keys
 
-    def save_model(self, model: LlmModel, *, api_key: str | None, by: str | None) -> None:
-        """Add a model or change one. ``api_key`` None keeps the stored key; "" removes it."""
+    def save_model(
+        self, model: LlmModel, *, api_key: str | None, by: str | None, key_from: str | None = None
+    ) -> None:
+        """Add a model or change one. ``api_key`` None keeps the stored key; "" removes it.
+        ``key_from`` makes a copy: a new model that uses that model's stored key, read here so it
+        never goes to the browser."""
         _check_model(model)
+        copied = self._copied_key(model, key_from) if key_from and api_key is None else None
+        if copied:
+            api_key = copied
         self._probe(model, api_key)
         with self._platform() as p:
             current, version = p.settings.get()
@@ -670,9 +677,29 @@ class VendorService:
             p.audit.record(
                 "model_saved", actor_user_id=by, target_type="model", target_id=model.code,
                 data={"provider": model.provider, "model": model.model,
-                      "base_url": model.base_url, "key_changed": api_key is not None},
+                      "base_url": model.base_url, "key_changed": api_key is not None,
+                      "key_copied_from": key_from if copied else None},
             )  # fmt: skip
             p.commit()
+
+    def _copied_key(self, model: LlmModel, source: str) -> str | None:
+        """The stored key of model ``source``, for a copy of it; None when it has none of its own
+        (the copy then uses the shared key too, as the original does)."""
+        with self._platform() as p:
+            current, _ = p.settings.get()
+            keys = p.vendor_keys.current()
+        original = current.models.get(source)
+        if original is None:
+            raise InvalidInput(f"there is no model {source!r} to copy")
+        if model.code in current.models:
+            raise InvalidInput(f"a model with the code {model.code!r} already exists")
+        if (original.provider, original.base_url) != (model.provider, model.base_url):
+            raise InvalidInput(
+                "a copy uses the original's key only with the same provider and base URL; "
+                "type its own key instead"
+            )
+        found = keys.get(original.key_name)
+        return found[0] if found else None
 
     def _probe(self, model: LlmModel, api_key: str | None) -> None:
         """One tiny real call with the settings about to be saved: a provider that refuses one of

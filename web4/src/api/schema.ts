@@ -795,7 +795,8 @@ export interface paths {
         get?: never;
         /**
          * Save Model
-         * @description Add a model, or change one; the key is kept unless a new one (or "") is sent.
+         * @description Add a model, or change one; the key is kept unless a new one (or "") is sent. A copy
+         *     names the model whose stored key it uses (`key_from`).
          */
         put: operations["save_model_api_admin_models__code__put"];
         post?: never;
@@ -6832,6 +6833,8 @@ export interface components {
              * @default 0
              */
             input_credits?: number;
+            /** Key From */
+            key_from?: string | null;
             /** Label */
             label: string;
             /**

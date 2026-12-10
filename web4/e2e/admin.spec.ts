@@ -100,3 +100,53 @@ test("AI models: a suggested model and a mismatch warning appear for the faster 
   await expect(screening).toContainText("800 tokens");
   await expect(page.locator('[data-chips="slow"]')).toContainText("used for: Screening model");
 });
+
+test("AI models: Copy opens a filled form and saves a new model that reuses the original's key", { tag: ["@admin"] }, async ({ page }) => {
+  await signInStaff(page);
+  const big = { code: "big", label: "BIG", provider: "openai_compatible", model: "m/big", base_url: "https://x.example/v1", temperature: 0.5, max_tokens: 6000, reasoning_effort: "", input_credits: 30, output_credits: 110, key: "••••9876" };
+  await page.route("**/api/admin/vendors", async (route) => route.fulfill({ json: { ...(await (await route.fetch()).json()), models: [big] } }));
+  let sent: Record<string, unknown> | null = null;
+  await page.route("**/api/admin/models/big-copy", async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({ json: { ...(await (await page.request.get("/api/admin/vendors")).json()), models: [big] } });
+  });
+  await page.goto("/admin/models", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Copy BIG" });
+  await expect(dialog.getByRole("textbox", { name: "Code" })).toHaveValue("big-copy");
+  await expect(dialog).toContainText("Uses the saved key of BIG (••••9876)");
+  await dialog.getByRole("textbox", { name: "Model name at the provider" }).fill("m/big-2");
+  await dialog.getByRole("button", { name: "Save model" }).click();
+  await expect.poll(() => sent).not.toBeNull();
+  expect(sent).toMatchObject({ model: "m/big-2", base_url: "https://x.example/v1", api_key: null, key_from: "big", label: "BIG (copy)" });
+
+  // Another address: the original's key is not offered.
+  sent = null;
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  await dialog.getByRole("textbox", { name: /Base URL/ }).fill("https://elsewhere.example/v1");
+  await expect(dialog).toContainText("the original's key is not sent there");
+});
+
+test("customers: grouped by access, searched as you type, narrowed by quick filters with counts", { tag: ["@admin"] }, async ({ page }) => {
+  const { id, name } = await newCustomer(page, "List Check");
+  await page.goto("/admin/customers", { waitUntil: "networkidle" });
+  const open = page.getByRole("rowgroup", { name: "Open" });
+  await expect(open.getByRole("link", { name })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /customers$/ })).toBeVisible();
+
+  await page.keyboard.press("/");
+  await expect(page.getByRole("searchbox", { name: "Search" })).toBeFocused();
+  await page.keyboard.type(name);
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^1 of \d+$/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/admin/customers/${id}`));
+
+  await page.goto("/admin/customers?show=quiet", { waitUntil: "networkidle" });
+  const quiet = page.getByRole("button", { name: /^Quiet 14\+ days/ });
+  await expect(quiet).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name })).toBeVisible(); // a new customer has never been active
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await expect(quiet).toHaveAttribute("aria-pressed", "false");
+  await expect(page).not.toHaveURL(/show=/);
+});
