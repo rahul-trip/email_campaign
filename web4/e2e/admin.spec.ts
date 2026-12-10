@@ -16,7 +16,7 @@ async function newCustomer(page: Page, stem: string) {
 
 test("deleting a customer needs their name typed, and Cancel sends nothing", { tag: ["@admin"] }, async ({ page }) => {
   const { id, name } = await newCustomer(page, "Delete Check");
-  await page.goto(`/admin/customers/${id}?tab=access`, { waitUntil: "networkidle" });
+  await page.goto(`/admin/customers/${id}`, { waitUntil: "networkidle" });
   const dialog = page.getByRole("dialog", { name: `Delete ${name}?` });
   const confirm = dialog.getByRole("button", { name: "Delete in 30 days" });
   const typed = dialog.getByRole("textbox", { name: `Type “${name}” to confirm` });

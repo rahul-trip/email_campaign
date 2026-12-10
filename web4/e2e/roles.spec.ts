@@ -268,7 +268,7 @@ test("Try again by step asks first and retries only that step's leads", { tag: [
 test("a workspace admin who is not staff is offered nothing in the admin console", { tag: ["@roles", "@admin"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page, OPERATOR);
-  for (const path of ["/admin/vendors", `/admin/customers/${api.workspace.id}?tab=access`]) {
+  for (const path of ["/admin/vendors", `/admin/customers/${api.workspace.id}`]) {
     await page.goto(path, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: /^(Reveal|Stop automatic work|Start automatic work)$/ })).toHaveCount(0);
