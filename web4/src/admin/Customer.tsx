@@ -920,7 +920,7 @@ function EmptyLeadsConfirm({ d, onClose, onDone }: { d: Detail; onClose: () => v
     >
       <span className="block"><strong className="font-semibold">Deletes, for good:</strong> {d.row.leads.toLocaleString()} {d.row.leads === 1 ? "lead" : "leads"}, with their people, emails, drafts not yet saved to a mailbox, LinkedIn messages, notes, activity, screened companies and past runs. Published proof pages go offline.</span>
       <span className="mt-1 block"><strong className="font-semibold">Keeps:</strong> the profile and its earlier versions, campaigns and brief, résumé and links, mailboxes, settings, plan and credits, and every opt-out. Drafts already in their mailbox stay there.</span>
-      <span className="mt-1 block">Stop their automatic work first; it is refused while a run is working.</span>
+      <span className="mt-1 block">Stop their automatic work first (it is refused until then, and while a run is working), and start it again afterwards. Everyone who opted out stays suppressed, by address and LinkedIn profile.</span>
       <label className="mt-3 block text-small text-ink-2">
         Type <strong className="font-mono">{d.row.slug}</strong> to confirm
         <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} className="mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-body text-ink" aria-label={`Type ${d.row.slug} to confirm`} />

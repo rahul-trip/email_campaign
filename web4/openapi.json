@@ -13498,7 +13498,8 @@
       "SuppressionKind": {
         "enum": [
           "email",
-          "domain"
+          "domain",
+          "linkedin"
         ],
         "title": "SuppressionKind",
         "type": "string"

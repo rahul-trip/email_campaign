@@ -108,6 +108,12 @@ def linkedin_profile_url(text: str) -> str | None:
     return f"https://www.linkedin.com/in/{match.group(1)}" if match else None
 
 
+def linkedin_key(url: str) -> str:
+    """What a LinkedIn suppression is keyed on: the canonical profile address, lower-cased, or
+    the trimmed text when it is not a profile address."""
+    return (linkedin_profile_url(url) or url.strip()).lower()
+
+
 # A drafted line is cut at a clause or a sentence, never inside a word (``cut_clean``).
 _CLAUSE_END = re.compile(r",(?=\s)")
 

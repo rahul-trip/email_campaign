@@ -102,14 +102,24 @@ _LEAD_EVENTS = (
 class ErasureRepository(ScopedRepository):
     def purge_leads(self) -> dict[str, int]:
         """Delete every lead of this workspace and everything found for them, so discovery can
-        start fresh from the profile as it is now. Vendor calls stay for the books but lose
-        their answers and every link to a lead, a person or a run; replies tied to a lead go;
-        events about leads go. Returns how many rows went from each table."""
+        start fresh from the profile as it is now. Vendor calls stay for the books: a call about
+        a lead or a person loses its answer and those links; every call loses its run (the runs
+        go); a call about neither (a brief, a search) keeps its answer, so it is not paid again.
+        Replies tied to a lead go; events about leads go. Returns rows removed per table."""
         ws = self._workspace_id
         self._session.execute(
             update(ProviderCallRow)
-            .where(ProviderCallRow.workspace_id == ws)
-            .values(run_id=None, company_id=None, contact_id=None, response=None, detail=None)
+            .where(
+                ProviderCallRow.workspace_id == ws,
+                ProviderCallRow.company_id.is_not(None) | ProviderCallRow.contact_id.is_not(None),
+            )
+            .values(company_id=None, contact_id=None, response=None, detail=None)
+            .execution_options(synchronize_session=False)
+        )
+        self._session.execute(
+            update(ProviderCallRow)
+            .where(ProviderCallRow.workspace_id == ws, ProviderCallRow.run_id.is_not(None))
+            .values(run_id=None)
             .execution_options(synchronize_session=False)
         )
         counts: dict[str, int] = {}

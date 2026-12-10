@@ -9111,7 +9111,7 @@ export interface components {
          * SuppressionKind
          * @enum {string}
          */
-        SuppressionKind: "email" | "domain";
+        SuppressionKind: "email" | "domain" | "linkedin";
         /** SuppressionOut */
         SuppressionOut: {
             /**

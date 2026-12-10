@@ -22,7 +22,7 @@ from outbound.db.platform import PlatformUnitOfWork, PlatformUnitOfWorkFactory, 
 from outbound.db.repositories.reports import WritingStats
 from outbound.db.repositories.workspaces import MailboxView
 from outbound.db.types import utcnow
-from outbound.db.uow import UnitOfWorkFactory
+from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.activity import (
     CAMPAIGN_CREATED,
     CANDIDATE_SOURCE_ADDED,
@@ -52,10 +52,13 @@ from outbound.domain.entitlements import (
 from outbound.domain.enums import (
     ActivityCategory,
     ActivityChannel,
+    ContactStatus,
     CountryRulesOverride,
     EngineStop,
     PlatformRole,
     ProofPageState,
+    SuppressionKind,
+    SuppressionReason,
     UserStatus,
     WorkspaceKind,
     WorkspaceStatus,
@@ -217,6 +220,26 @@ def _kind_or_none(value: object) -> WorkspaceKind | None:
         return WorkspaceKind(str(value)) if value else None
     except ValueError:
         return None
+
+
+RUN_ACTIVE = "A search or run is working in this workspace. Wait for it to end, then try again."
+
+
+def keep_opt_outs(uow: UnitOfWork) -> int:
+    """Before a workspace's leads go: every person who opted out stays suppressed by their
+    address and their LinkedIn profile, since their contact row is about to be deleted."""
+    kept = 0
+    for contact in uow.contacts.with_status(ContactStatus.OPTED_OUT):
+        for address in uow.emails.for_contact(contact.id):
+            if address.email:
+                kept += uow.suppressions.add(
+                    SuppressionKind.EMAIL, address.email, SuppressionReason.OPT_OUT
+                )
+        if contact.linkedin_url:
+            kept += uow.suppressions.add(
+                SuppressionKind.LINKEDIN, contact.linkedin_url, SuppressionReason.OPT_OUT
+            )
+    return kept
 
 
 class AdminError(Exception):
@@ -659,28 +682,46 @@ class AdminService:
                 "confirm_mismatch",
                 f"Type the workspace's address name, {found.slug}, to confirm.",
             )
+        if found.engine_stop is None:
+            raise AdminError(
+                409, "engine_running",
+                "Stop this customer's automatic work first, so nothing starts while the leads "
+                "are emptied. Start it again afterwards.",
+            )  # fmt: skip
         with self._uow(workspace_id) as uow:
             if uow.runs.any_active():
-                raise AdminError(
-                    409, "run_active",
-                    "A search or run is working in this workspace. Stop its automatic work, "
-                    "wait for the run to end, then try again.",
-                )  # fmt: skip
-            # Everything found for the leads is shared with the directory first (ADR 0056):
-            # emptying a workspace is not saying what vendors proved is wrong.
-            shared = uow.directory.sync(None)
-            counts = uow.erasure.purge_leads()
-            uow.commit()
-        removed = {table: n for table, n in counts.items() if n}
+                raise AdminError(409, "run_active", RUN_ACTIVE)
+            leads = uow.companies.search(archived=None)[1]
+        # Written first, in its own commit: a purge never happens without a record of it.
         with self._platform() as p:
             p.audit.record(
                 "leads_emptied", actor_user_id=by, workspace_id=workspace_id,
                 target_type="workspace", target_id=workspace_id, note=note or None,
-                data={"rows": sum(counts.values()), "companies": counts.get("companies", 0)},
+                data={"companies": leads},
             )  # fmt: skip
             p.commit()
+        try:
+            with self._uow(workspace_id) as uow:
+                # Everything found for the leads is shared with the directory first (ADR 0056):
+                # emptying a workspace is not saying what vendors proved is wrong.
+                shared = uow.directory.sync(None)
+                kept = keep_opt_outs(uow)
+                if uow.runs.any_active():  # checked again, in the purge's own transaction
+                    raise AdminError(409, "run_active", RUN_ACTIVE)
+                counts = uow.erasure.purge_leads()
+                uow.commit()
+        except Exception:
+            with self._platform() as p:
+                p.audit.record(
+                    "leads_empty_failed", actor_user_id=by, workspace_id=workspace_id,
+                    target_type="workspace", target_id=workspace_id,
+                )  # fmt: skip
+                p.commit()
+            raise
+        removed = {table: n for table, n in counts.items() if n}
         log.info(
-            "leads_emptied", rows=sum(counts.values()), companies=counts.get("companies", 0),
+            "leads_emptied", workspace_id=workspace_id, rows=sum(counts.values()),
+            companies=counts.get("companies", 0), opt_outs_kept=kept,
             **{f"directory_{kind}": n for kind, n in shared.items()},
         )  # fmt: skip
         return removed

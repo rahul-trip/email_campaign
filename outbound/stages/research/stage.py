@@ -213,8 +213,11 @@ def save_people(uow: UnitOfWork, company_id: str, people: tuple[Person, ...]) ->
         if existing is not None:
             _upgrade(uow, existing, person)
             continue
-        if person.linkedin_url and uow.contacts.linkedin_taken(person.linkedin_url):
-            continue
+        if person.linkedin_url and (
+            uow.contacts.linkedin_taken(person.linkedin_url)
+            or uow.suppressions.is_linkedin_suppressed(person.linkedin_url)
+        ):
+            continue  # already here, or opted out with no address: never added again
         rank += 1
         added += 1
         first, _, last = person.name.partition(" ")
