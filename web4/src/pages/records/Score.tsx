@@ -39,11 +39,17 @@ export function ScoreCard({ company, minimum, readOnly, canRuleOut, judgedAt }: 
         <h2 id="score" className="text-title font-semibold text-ink">
           {words.score} <span className="tnum text-primary-on-soft">{score ?? "—"}</span>
         </h2>
-        {parts && <span className="tnum text-small text-ink-2">{parts}</span>}
+        {(parts || judgedAt) && (
+          <span className="tnum text-small text-ink-2">
+            {parts}
+            {parts && judgedAt && " · "}
+            {judgedAt && `Checked ${ago(judgedAt)}`}
+          </span>
+        )}
       </div>
       {criteria.length > 0 ? (
         <>
-          <Evidence criteria={criteria} domain={company.domain} judgedAt={judgedAt ?? null} weights={weightsOf(company.research)} />
+          <Evidence criteria={criteria} domain={company.domain} weights={weightsOf(company.research)} />
           {company.fit_reason && !screenedOut && <p className="mt-3 max-w-[70ch] text-body text-ink-2">{company.fit_reason}</p>}
         </>
       ) : (
@@ -98,8 +104,7 @@ const KIND: Record<string, string> = { must_have: "Must-have", signal: "Good sig
  * how old the check is. Every criterion is judged in the same research pass, so the age is that
  * pass's time; the server keeps no time per criterion.
  */
-function Evidence({ criteria, domain, judgedAt, weights }: { criteria: Criterion[]; domain: string; judgedAt: string | null; weights: (number | undefined)[] }) {
-  const age = judgedAt ? ago(judgedAt) : null;
+function Evidence({ criteria, domain, weights }: { criteria: Criterion[]; domain: string; weights: (number | undefined)[] }) {
   return (
     <ul className="divide-y divide-line">
       {criteria.map((c, i) => {
@@ -109,7 +114,7 @@ function Evidence({ criteria, domain, judgedAt, weights }: { criteria: Criterion
         return (
           <li key={c.id || c.text} className="flex items-start justify-between gap-3 py-4">
             <div className="min-w-0 flex-1">
-              <div className="text-body leading-snug font-semibold break-words text-ink">{c.text}</div>
+              <div className="text-body leading-snug font-semibold break-words text-ink first-letter:uppercase">{c.text}</div>
               <div className="mt-0.5 text-small text-muted">
                 {KIND[c.kind] ?? c.kind}
                 {weight != null && weight !== 1 && <span className="tnum"> · counts ×{weight}</span>}
@@ -127,7 +132,6 @@ function Evidence({ criteria, domain, judgedAt, weights }: { criteria: Criterion
                   </>
                 )}
                 {site && <span className="text-muted"> · their website</span>}
-                {age && <span className="text-muted"> · {age}</span>}
               </p>
             </div>
             <StatusBadge kind={c.verdict} />

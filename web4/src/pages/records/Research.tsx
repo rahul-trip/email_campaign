@@ -35,7 +35,7 @@ function answerOf(value: unknown): { answer: string; source?: string } {
 function Section({ title, children, first }: { title: string; children: ReactNode; first?: boolean }) {
   return (
     <div className={first ? "pt-1" : "border-t border-line pt-4"}>
-      <h3 className="mb-2 text-small font-semibold text-ink-2">{title}</h3>
+      <h3 className="mb-2 text-body font-semibold text-ink">{title}</h3>
       {children}
     </div>
   );
@@ -173,17 +173,17 @@ export function ResearchCard({ company }: { company: Company }) {
         <div className={first ? "grid gap-4 pt-1 sm:grid-cols-2" : "grid gap-4 border-t border-line pt-4 sm:grid-cols-2"}>
           {whyNow && (
             <div>
-              <h3 className="mb-2 text-small font-semibold text-ink-2">Why now</h3>
+              <h3 className="mb-2 text-body font-semibold text-ink">Why now</h3>
               <p className="text-body text-ink">{whyNow}</p>
             </div>
           )}
           {risks.length > 0 && (
             <div>
-              <h3 className="mb-2 text-small font-semibold text-ink-2">Risks</h3>
+              <h3 className="mb-2 text-body font-semibold text-ink">Risks</h3>
               <ul className="space-y-1">
                 {risks.map((risk) => (
-                  <li key={risk} className="flex items-start gap-2 text-body text-attention">
-                    <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> {risk}
+                  <li key={risk} className="flex items-start gap-2 text-body text-ink">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-attention" aria-hidden /> {risk}
                   </li>
                 ))}
               </ul>
