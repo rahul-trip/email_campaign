@@ -156,7 +156,7 @@ export function JobsPage() {
     return byCompany;
   }, [queue.data]);
 
-  if (mode !== "job") return <Navigate to="/leads" replace />;
+  if (mode !== "job") return <Navigate to="/signals" replace />;
 
   const first = roles.data?.pages[0];
   const items = roles.data?.pages.flatMap((p) => p.items) ?? [];
