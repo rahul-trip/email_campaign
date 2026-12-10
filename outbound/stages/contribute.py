@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from outbound.db.uow import UnitOfWork
-from outbound.domain.directory import CONTRIBUTABLE
+from outbound.domain.directory import CONTRIBUTABLE, research_facts
 from outbound.domain.entities import Company, Contact
 from outbound.domain.enums import (
     WORKABLE_CONTACT_STATUSES,
@@ -97,18 +97,6 @@ def share_profiles(uow: UnitOfWork, company: Company, now: datetime) -> int:
         )
         shared += 1
     return shared
-
-
-def research_facts(research: dict[str, Any], legal_entity_type: str | None) -> dict[str, Any]:
-    """What research read about the company that holds true for every customer: never the
-    hooks, fit or answers, which are written for one workspace's brief."""
-    return {
-        "description": str(research.get("summary") or "")[:2_000],
-        "sector": research.get("sector"),
-        "products": research.get("products"),
-        "tech": research.get("tech"),
-        "legal_entity_type": legal_entity_type if legal_entity_type != "unknown" else None,
-    }
 
 
 def share_company(

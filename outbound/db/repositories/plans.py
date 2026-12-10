@@ -37,6 +37,7 @@ from outbound.domain.platform_settings import PlatformSettings, from_json, to_js
 
 SETTINGS_ID = "platform"
 WORKER_ID = "worker"  # a second row: the worker's heartbeat, apart from the versioned settings
+DIRECTORY_SYNC_ID = "directory_sync"  # a third: syncs asked for, the last one, how far each went
 
 
 @dataclass(frozen=True)
@@ -133,6 +134,21 @@ class PlatformSettingsRepository:
             self._session.add(PlatformSettingsRow(id=WORKER_ID, data=status, version=1))
         else:
             row.data = status
+            row.updated_at = utcnow()
+        self._session.flush()
+
+    def directory_sync(self) -> dict[str, Any]:
+        """The directory sync's state (ADR 0056): what staff asked for, the last run, and how
+        far each workspace was synced. Empty when no sync was ever asked for."""
+        row = self._session.get(PlatformSettingsRow, DIRECTORY_SYNC_ID)
+        return dict(row.data or {}) if row else {}
+
+    def save_directory_sync(self, state: dict[str, Any]) -> None:
+        row = self._session.get(PlatformSettingsRow, DIRECTORY_SYNC_ID)
+        if row is None:
+            self._session.add(PlatformSettingsRow(id=DIRECTORY_SYNC_ID, data=state, version=1))
+        else:
+            row.data = dict(state)  # a new dict, so the change is saved
             row.updated_at = utcnow()
         self._session.flush()
 

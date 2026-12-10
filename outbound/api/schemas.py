@@ -2469,6 +2469,37 @@ class DirectoryResolveIn(In):
     note: str = ""
 
 
+class DirectorySyncIn(In):
+    """Share what one customer (or, with no ``workspace_id``, every customer) already holds."""
+
+    workspace_id: str | None = None
+    full: bool = False  # everything again, not only what changed since the last sync
+
+
+class DirectorySyncRequestOut(Out):
+    workspace_id: str | None
+    full: bool
+    at: str
+
+
+class DirectorySyncResultOut(Out):
+    workspace_id: str | None
+    full: bool
+    finished_at: str
+    workspaces: int
+    emails: int
+    profiles: int
+    companies: int
+    candidates: int
+    answers: int
+    failed: int
+
+
+class DirectorySyncOut(Out):
+    pending: list[DirectorySyncRequestOut]
+    last: DirectorySyncResultOut | None
+
+
 class DirectoryHistoryOut(Out):
     at: datetime
     target: str

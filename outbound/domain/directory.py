@@ -23,6 +23,9 @@ CONTRIBUTABLE = (EmailStatus.VALID, EmailStatus.CATCH_ALL_RESOLVED)
 # A domain's "accepts every address" answer is a property of its mail server, which can change;
 # an answer older than this is not used and the verifier is asked again.
 CATCH_ALL_TTL = timedelta(days=90)
+# Calls whose answers the directory never keeps: a model's reply (prompts hold profiles and
+# drafts), a job seeker's own code-host profile, the employer-group lookup (their employer).
+PRIVATE_OPERATIONS = ("complete", "profile", "group")
 # What the directory keeps about a company beyond its name and country, newest first wins.
 COMPANY_FACTS = (
     "description", "sector", "products", "tech", "tags", "founded", "size", "stage",
@@ -31,6 +34,18 @@ COMPANY_FACTS = (
 
 _EMAIL = re.compile(r"[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}", re.IGNORECASE)
 _LINKEDIN = re.compile(r"(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/in/[^\s\"'<>?#]+", re.I)
+
+
+def research_facts(research: dict[str, Any], legal_entity_type: str | None) -> dict[str, Any]:
+    """What research read about a company that holds true for every customer: never the hooks,
+    fit or answers, which are written for one workspace's brief."""
+    return {
+        "description": str(research.get("summary") or "")[:2_000],
+        "sector": research.get("sector"),
+        "products": research.get("products"),
+        "tech": research.get("tech"),
+        "legal_entity_type": legal_entity_type if legal_entity_type != "unknown" else None,
+    }
 
 
 def identifiers(text: str) -> set[str]:

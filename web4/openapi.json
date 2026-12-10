@@ -4543,6 +4543,153 @@
         "title": "DirectorySkipIn",
         "type": "object"
       },
+      "DirectorySyncIn": {
+        "additionalProperties": false,
+        "description": "Share what one customer (or, with no ``workspace_id``, every customer) already holds.",
+        "properties": {
+          "full": {
+            "default": false,
+            "title": "Full",
+            "type": "boolean"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          }
+        },
+        "title": "DirectorySyncIn",
+        "type": "object"
+      },
+      "DirectorySyncOut": {
+        "properties": {
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DirectorySyncResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "items": {
+              "$ref": "#/components/schemas/DirectorySyncRequestOut"
+            },
+            "title": "Pending",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pending",
+          "last"
+        ],
+        "title": "DirectorySyncOut",
+        "type": "object"
+      },
+      "DirectorySyncRequestOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "full": {
+            "title": "Full",
+            "type": "boolean"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "full",
+          "at"
+        ],
+        "title": "DirectorySyncRequestOut",
+        "type": "object"
+      },
+      "DirectorySyncResultOut": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "candidates": {
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "companies": {
+            "title": "Companies",
+            "type": "integer"
+          },
+          "emails": {
+            "title": "Emails",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "finished_at": {
+            "title": "Finished At",
+            "type": "string"
+          },
+          "full": {
+            "title": "Full",
+            "type": "boolean"
+          },
+          "profiles": {
+            "title": "Profiles",
+            "type": "integer"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "workspaces": {
+            "title": "Workspaces",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "full",
+          "finished_at",
+          "workspaces",
+          "emails",
+          "profiles",
+          "companies",
+          "candidates",
+          "answers",
+          "failed"
+        ],
+        "title": "DirectorySyncResultOut",
+        "type": "object"
+      },
       "DiscoveryPlanOut": {
         "properties": {
           "campaign": {
@@ -17629,6 +17776,68 @@
           }
         },
         "summary": "Directory History",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/directory/sync": {
+      "get": {
+        "description": "The sync staff asked for and the last one that ran (ADR 0056).",
+        "operationId": "directory_sync_api_admin_directory_sync_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectorySyncOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Directory Sync",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "description": "Share everything one customer, or every customer, already holds with the directory. The\nworker runs it on its next directory pass.",
+        "operationId": "request_directory_sync_api_admin_directory_sync_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectorySyncIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectorySyncOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Directory Sync",
         "tags": [
           "admin"
         ]

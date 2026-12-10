@@ -16,6 +16,7 @@ import { ConfirmDialog } from "../ui/overlay";
 import { Check2, Dialog, Gate, KindBadge, NoteField, Pill, Problem, READ_ONLY, Section, Stat, Table, Td, Th, When, useStaff, type Kind } from "./kit";
 import { A, useParam, useRouteId } from "./nav";
 import { SEEKER_MESSAGES, SELLER_MESSAGES, firstName, message, type Stage } from "./whatsapp";
+import { DirectorySync } from "./DirectorySync";
 
 type Detail = Schemas["CustomerDetailOut"];
 type Row = Schemas["CustomerRowOut"];
@@ -69,7 +70,12 @@ export function CustomerPage() {
               ]}
             />
             <div role="tabpanel" className="mt-4">
-              {current === "overview" && <Overview d={d} onChange={refresh} />}
+              {current === "overview" && (
+                <div className="space-y-4">
+                  <Overview d={d} onChange={refresh} />
+                  <DirectorySync workspaceId={d.row.id} disabled={d.row.status === "deleted"} />
+                </div>
+              )}
               {current === "access" && <Access d={d} onChange={refresh} />}
               {current === "people" && (
                 <>
