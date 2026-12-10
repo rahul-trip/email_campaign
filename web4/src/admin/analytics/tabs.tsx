@@ -711,8 +711,8 @@ function ModelsBody({ data, setCsv }: { data: Schemas["AnalyticsModelsOut"]; set
   const shown = sort.apply(sel ? data.totals.filter((t) => t.model === sel) : data.totals);
   useCsv(setCsv, {
     name: "ai-models",
-    headers: ["Model", "Calls", "Tokens in", "Tokens out", "Cost USD", "Errors", "Blocked by cap", "Reused answers", "p50 ms", "p95 ms"],
-    rows: shown.map((t) => [t.model, t.calls, t.tokens_in, t.tokens_out, (t.cost_micro_usd / 1e6).toFixed(4), t.errors, t.blocked, t.cache_hits, t.p50_ms ?? null, t.p95_ms ?? null]),
+    headers: ["Model", "Provider", "Calls", "Tokens in", "Tokens out", "Cost USD", "Errors", "Blocked by cap", "Reused answers", "p50 ms", "p95 ms"],
+    rows: shown.map((t) => [t.model, t.provider ?? "", t.calls, t.tokens_in, t.tokens_out, (t.cost_micro_usd / 1e6).toFixed(4), t.errors, t.blocked, t.cache_hits, t.p50_ms ?? null, t.p95_ms ?? null]),
   });
   return (
     <>
@@ -775,6 +775,7 @@ function ModelsBody({ data, setCsv }: { data: Schemas["AnalyticsModelsOut"]; set
         <thead>
           <tr>
             <SortTh label="Model" id="model" s={sort} />
+            <Th>Provider</Th>
             <SortTh label="Calls" id="calls" s={sort} className="text-right" />
             <SortTh label="Tokens in" id="tin" s={sort} className="text-right" />
             <SortTh label="Tokens out" id="tout" s={sort} className="text-right" />
@@ -790,6 +791,7 @@ function ModelsBody({ data, setCsv }: { data: Schemas["AnalyticsModelsOut"]; set
               <Td label="Model">
                 <Pick name={t.model} sel={sel} pick={pick} />
               </Td>
+              <Td label="Provider">{t.provider || "—"}</Td>
               <Td label="Calls" className={num}>
                 {int(t.calls)}
               </Td>

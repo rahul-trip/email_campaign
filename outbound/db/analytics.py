@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from outbound.db.models import CompanyRow, DiscoveryCandidateRow, ProviderCallRow, WorkspaceRow
@@ -82,6 +82,13 @@ class AnalyticsRepository:
             ProviderCallRow.created_at >= scope.since,
             ProviderCallRow.created_at < scope.until,
             *self._workspaces(ProviderCallRow.workspace_id, scope),
+            # Not a call: ``MeteredLlm.discard_last`` writes a marker (a miss with no latency) so
+            # an unusable reply is never replayed. Every real model call has a latency.
+            ~and_(
+                ProviderCallRow.operation == "complete",
+                ProviderCallRow.outcome == CallOutcome.MISS,
+                ProviderCallRow.latency_ms.is_(None),
+            ),
         ]
 
     # ---------------------------------------------------------------- vendor calls

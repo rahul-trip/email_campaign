@@ -222,3 +222,30 @@ def test_a_key_refusal_trend_not_counts(services: Services, staff: Api) -> None:
     key = get(staff, "keys", days=5)["keys"][0]
     assert key["daily_status"][-1]["status"] == "working"
     assert key["refusing_since"] is None and key["working_since"] is not None
+
+
+def test_a_provider_is_never_counted_as_a_model(services: Services, staff: Api) -> None:
+    """9 Dec 2026: "anthropic" showed as a model beside the model it serves. A discard marker
+    (an unusable reply, never replayed) is not a call; a row naming no model goes to its
+    provider's one model."""
+    ws = services.workspace_id
+    for _ in range(3):
+        call(services, ws, "anthropic", "complete", CallOutcome.HIT, cost=10,
+             detail={"asked": "claude-sonnet-5-5: hi", "got": "1 tokens in, 2 out"})  # fmt: skip
+    call(services, ws, "anthropic", "complete", CallOutcome.MISS, latency=None)  # discard marker
+    call(services, ws, "anthropic", "complete", CallOutcome.HIT, cost=10)  # detail erased
+    body = get(staff, "models")
+    assert [(t["model"], t["provider"], t["calls"]) for t in body["totals"]] == [
+        ("claude-sonnet-5-5", "anthropic", 4)
+    ]
+
+
+def test_two_models_of_one_provider_keep_an_unnamed_row_apart(
+    services: Services, staff: Api
+) -> None:
+    ws = services.workspace_id
+    call(services, ws, "openai_compatible", "complete", CallOutcome.HIT, model="m-a")
+    call(services, ws, "openai_compatible", "complete", CallOutcome.HIT, model="m-b")
+    call(services, ws, "openai_compatible", "complete", CallOutcome.HIT)
+    models = {t["model"] for t in get(staff, "models")["totals"]}
+    assert models == {"m-a", "m-b", "openai_compatible (model not recorded)"}
