@@ -373,7 +373,8 @@ disqualifier on the strength of an empty list.
 
 Return: {{"criteria": [{{"id": "<M1, S1, D1...>", "verdict": "met|not_met|unknown",
 "evidence": "<the words that show it, empty when unknown>",
-"source": "<the URL the evidence is from, if the research gives one, else empty>"}}, ...],
+"source": "<the URL of the exact page or search result the words come from, never the home
+page unless the words appear only there, empty if unsure>"}}, ...],
 "why_now": "<one sentence: why this company may be hiring now, or empty if nothing shows it>",
 "risks": ["<a concrete reason this company may not hire this person>", ...]}}
 {_JSON_ONLY}"""

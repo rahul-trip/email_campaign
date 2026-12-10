@@ -25,7 +25,7 @@ MIN_FRAGMENT = 12
 # Never linked: how the engine finds companies, and the shared directory (ADR 0057).
 _HIDDEN = (
     "ycombinator.com", "yc-oss", "companieshouse", "company-information.service.gov.uk",
-    "tavily.com", "exa.ai",
+    "tavily.com", "exa.ai", "news.ycombinator.com", "hn.algolia.com", "hacker-news.firebaseio.com",
 )  # fmt: skip
 
 

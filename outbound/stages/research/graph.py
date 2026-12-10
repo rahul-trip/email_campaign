@@ -365,6 +365,7 @@ class ResearchState(TypedDict, total=False):
     signal_facts: SignalFacts
     news_items: list[dict[str, str]]
     triggers: list[dict[str, str]]
+    careers_hits: list[dict[str, str]]  # title, url, snippet of the careers search
     people_found: list[Person]
     people_search_skipped: bool
     fit_facts: FitFacts | None
@@ -592,7 +593,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             else:
                 careers_hits = found[2]
         if not asks and not company_hits and not market_hits:
-            return {"news_items": [], "triggers": []}
+            return {"news_items": [], "triggers": [], "careers_hits": []}
         company_list = _numbered(company_hits)
         market_list = _numbered(market_hits, start=len(company_hits) + 1)
         picked: NewsFacts
@@ -616,7 +617,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                     market_hits=market_list,
                     questions=inp.questions,
                     pages=_joined(state["page_text"]),
-                    search_snippets="\n".join(f"- {h.title}: {h.snippet}" for h in careers_hits),
+                    search_snippets=_hit_lines(careers_hits),
                 ),
                 NewsSignalFacts,
                 temperature=EXTRACTION_TEMPERATURE,
@@ -654,6 +655,9 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         update: ResearchState = {
             "news_items": items(picked.company, company_range),
             "triggers": items(picked.market, market_range),
+            "careers_hits": [
+                {"title": h.title, "url": h.url, "snippet": h.snippet} for h in careers_hits
+            ],
         }
         if isinstance(picked, NewsSignalFacts):
             update["signal_facts"] = SignalFacts(
@@ -791,6 +795,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         known = [*pages, *(n.get("url", "") for n in state.get("news_items") or [])]
         known += [t.get("url", "") for t in state.get("triggers") or []]
         known += [r.get("url", "") for r in state.get("open_roles") or []]
+        known += [h.get("url", "") for h in state.get("careers_hits") or []]
         out: dict[str, Any] = {}
         for cid, a in answers.items():
             if not isinstance(a, dict):
@@ -835,6 +840,10 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                 notes=inp.notes,
                 answers="\n".join(f"{q}: {a}" for q, a in signals.answers.items() if a),
                 pages=_joined(state["page_text"]),
+                results="\n".join(
+                    f"- {h['title']} ({h['url']}): {h['snippet']}"
+                    for h in state.get("careers_hits") or []
+                ),
             )
             reply = ask(
                 deps.llm,
@@ -1090,6 +1099,11 @@ def _dated(hits: Sequence[SearchHit], days: int) -> list[SearchHit]:
         if 0 <= age <= days + 1:
             kept.append(hit)
     return kept
+
+
+def _hit_lines(hits: Sequence[SearchHit]) -> str:
+    """Search results as the models read them, each with the address it came from."""
+    return "\n".join(f"- {h.title} ({h.url}): {h.snippet}" for h in hits)
 
 
 def _numbered(hits: Sequence[SearchHit], *, start: int = 1) -> str:
