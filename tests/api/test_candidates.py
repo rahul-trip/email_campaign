@@ -32,7 +32,7 @@ def test_a_run_lists_the_companies_it_found_best_first(
     run_id, _, _ = _found(factory, ws)
     listed = api.get(f"/api/runs/{run_id}/candidates").json()
     assert [c["name"] for c in listed] == ["Mystery Power", "Gridcast"]
-    assert listed[1]["verdict"] == "rejected" and listed[1]["sources"] == ["yc_directory"]
+    assert listed[1]["verdict"] == "rejected" and listed[1]["sources"] == []  # ADR 0057
 
 
 def test_a_company_the_screening_left_out_can_be_made_a_lead(
@@ -54,15 +54,11 @@ def test_a_company_the_screening_left_out_can_be_made_a_lead(
     assert api.post("/api/candidates/nope/promote", json={}).status_code == 404
 
 
-def test_the_reports_say_where_good_leads_come_from(
+def test_a_customer_is_not_told_where_good_leads_come_from(
     api: Api, factory: UnitOfWorkFactory, ws: str
 ) -> None:
     _found(factory, ws)
-    rows = api.get("/api/reports/sources").json()
-    assert rows == [
-        {"source": "yc_directory", "found": 1, "leads": 0, "qualified": 0, "rate": 0.0,
-         "days": 90},
-    ]  # fmt: skip
+    assert api.get("/api/reports/sources").json() == []  # staff read it in the console (ADR 0057)
 
 
 def test_the_funnel_report_counts_what_discovery_named_and_what_became_of_it(

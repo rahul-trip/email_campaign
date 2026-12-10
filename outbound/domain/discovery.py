@@ -68,21 +68,21 @@ EXA = "exa"  # neural company search and lookalikes of example customers
 ARTICLES = "articles"  # lists, rankings and round-ups found by web search, read by a model
 # Structured indexes first: cheaper, and their data is cleaner.
 SOURCE_ORDER = (ROLE_SEARCH, YC, HN_HIRING, HIRING_BOARDS, TECHEU, CH, EXA, ARTICLES)
-# A source as a person reads it ("Found in the Y Combinator directory"), for a job seeker's notes.
+# A source as a customer reads it: never its name (ADR 0057), only what kind of place it was.
 SOURCE_NAMES = {
-    YC: "the Y Combinator directory",
+    YC: "a list of startups",
     ROLE_SEARCH: "a search of open roles",
-    HN_HIRING: "Hacker News Who is hiring",
+    HN_HIRING: "a list of companies hiring",
     HIRING_BOARDS: "a company job board",
-    TECHEU: "the Tech.eu funding explorer",
-    CH: "Companies House",
+    TECHEU: "a list of funded startups",
+    CH: "a company register",
     EXA: "a web search",
     ARTICLES: "a list found on the web",
 }
 
 
 def sources_found_in(sources: Sequence[str]) -> str:
-    """ "the Y Combinator directory and Companies House": where a company was found."""
+    """ "a list of startups and a company register": where a company was found."""
     names = [SOURCE_NAMES.get(s, s) for s in sources] or ["a search"]
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 

@@ -145,3 +145,11 @@ def api(anonymous: TestClient) -> Api:
 @pytest.fixture
 def services(app_and_services: tuple[FastAPI, Services]) -> Services:
     return app_and_services[1]
+
+
+@pytest.fixture
+def staff_api(app_and_services: tuple[FastAPI, Services]) -> Api:
+    """A superadmin looking into the workspace: the one who still sees vendors (ADR 0057)."""
+    app, found = app_and_services
+    add_user(app, "staff-view@platform.example", platform_role=PlatformRole.SUPERADMIN)
+    return sign_in(app, "staff-view@platform.example", found.workspace_id)

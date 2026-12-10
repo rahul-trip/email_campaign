@@ -539,9 +539,7 @@ class LeadService:
         when the profile's headline names the same person; None when nothing clearly fits."""
         actor = actor or self._actor
         if self._search is None:
-            raise LeadError(
-                "searching is not set up (no Tavily key), so LinkedIn cannot be looked up"
-            )
+            raise LeadError("searching is not set up, so LinkedIn cannot be looked up")
         with self._uow(self._workspace_id) as uow:
             contact = uow.contacts.get(contact_id)
             company = uow.companies.get(contact.company_id)
@@ -600,7 +598,7 @@ class LeadService:
             if wanted_index(d.title, titles, seeker=seeker, track=track) < len(titles)
         ]
         if self._search is None and not held:
-            raise LeadError("searching is not set up (no Tavily key), so people cannot be found")
+            raise LeadError("searching is not set up, so people cannot be found")
         name = search_name(company.name or "") or company.name or company.domain
         site_text = str((company.research or {}).get("summary") or "")
         with call_scope(company_id=company_id):
@@ -1092,7 +1090,7 @@ class LeadService:
         """
         actor = actor or self._actor
         if self._search is None:
-            raise LeadError("searching is not set up (no Tavily key), so people cannot be checked")
+            raise LeadError("searching is not set up, so people cannot be checked")
         with self._uow(self._workspace_id) as uow:
             company = uow.companies.get(company_id)
             people = [

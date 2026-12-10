@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from outbound.api.deps import Services, Tenant, require, services
+from outbound.api.disclosure import is_staff
 from outbound.api.schemas import (
     CreditGroupOut,
     CreditsOut,
@@ -54,7 +55,10 @@ def usage(svc: Svc) -> UsageOut:
         seats=quota.entitlements.seats,
         mailboxes=quota.entitlements.mailboxes,
         active_campaigns=quota.entitlements.active_campaigns,
-        features=sorted(quota.entitlements.features),
+        # The directory is not the customer's to know of (ADR 0057).
+        features=sorted(
+            f for f in quota.entitlements.features if f != "directory_bypass" or is_staff(svc)
+        ),
         announcement=report.announcement,
         breakdown=[
             CreditGroupOut(group=g.group.value, credits_milli=g.credits_milli, leads=g.leads)

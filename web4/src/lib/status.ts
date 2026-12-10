@@ -82,7 +82,7 @@ export const candidateVerdict: Vocabulary = {
   unscreened: s("Not judged yet", "working"),
 };
 
-/** Where discovery looked, as the run page names it. */
+/** Where discovery looked, as the run page names it. Staff only: the server sends a customer no source (ADR 0057). */
 export const discoverySource: Record<string, string> = {
   yc_directory: "Y Combinator directory",
   techeu: "Tech.eu Funding Explorer",
@@ -101,7 +101,7 @@ const SERVICE_JOB: Record<string, string> = {
   tavily: "Web search and page reading",
   mojeek: "Web search",
   gleif: "Company register",
-  directory: "Verified lead directory (free)",
+  directory: "Email finder",
   reply: "Their reply",
   zerobounce: "Email finder and checker",
   ...jobs("AI research and writing", "llm", "openai_compatible", "anthropic", "openai"),
@@ -156,7 +156,7 @@ export const holdReason: Record<string, HoldInfo> = {
   catch_all_unverified: {
     label: "Catch-all unverified",
     why: "The resolver could not prove the address, and an unproven address risks a bounce.",
-    fix: "Find email again checks it once more with fresh answers from the vendors; otherwise leave it held.",
+    fix: "Find email again checks it once more with fresh answers; otherwise leave it held.",
     action: "decide",
   },
   linkedin_contacted: {

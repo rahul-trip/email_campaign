@@ -992,14 +992,14 @@
      "emails": [
       {
        "email": "jane.doe@payco.io",
-       "found_by": "finder",
+       "found_by": null,
        "id": "<id>",
        "is_primary": true,
        "provenance": "api_database",
        "status": "valid",
        "verification_skipped": false,
        "verified_at": "<time>",
-       "verified_by": "verifier"
+       "verified_by": null
       }
      ],
      "full_name": "Jane Doe",
@@ -1058,12 +1058,13 @@
  },
  "/api/companies/<id>/directory": {
   "json": {
-   "can_skip": false,
-   "in_directory": false,
-   "skipping": false,
-   "verified_month": null
+   "code": "not_found",
+   "detail": "No such page.",
+   "status": 404,
+   "title": "not_found",
+   "type": "urn:outbound:not_found"
   },
-  "status": 200
+  "status": 404
  },
  "/api/companies/<id>/journey": {
   "json": {
@@ -1116,6 +1117,26 @@
      "credits_milli": 0,
      "facts": [
       {
+       "label": "Address pattern",
+       "value": "{first}.{last}"
+      },
+      {
+       "label": "Jane Doe",
+       "value": "jane.doe@payco.io is valid (primary); api database, checked"
+      }
+     ],
+     "incidents": [],
+     "key": "email",
+     "label": "Email address",
+     "reached_at": "<time>",
+     "state": "done",
+     "summary": "Using an address that is valid."
+    },
+    {
+     "calls": [],
+     "credits_milli": 0,
+     "facts": [
+      {
        "label": "Approved",
        "value": "<time> by operator"
       },
@@ -1130,6 +1151,46 @@
      "reached_at": "<time>",
      "state": "done",
      "summary": "Done."
+    },
+    {
+     "calls": [],
+     "credits_milli": 0,
+     "facts": [
+      {
+       "label": "Country evidence",
+       "value": "site says it is registered in England"
+      },
+      {
+       "label": "Hooks",
+       "value": "Their Leeds office opening"
+      },
+      {
+       "label": "In the news",
+       "value": "Opened a Leeds office"
+      },
+      {
+       "label": "Legal-entity evidence",
+       "value": "incorporation marker on the site: 01234567"
+      },
+      {
+       "label": "Pages read",
+       "value": "3"
+      },
+      {
+       "label": "Products",
+       "value": "Forecaster"
+      },
+      {
+       "label": "What they do",
+       "value": "Acme builds grid forecasting software for utilities."
+      }
+     ],
+     "incidents": [],
+     "key": "research",
+     "label": "Research",
+     "reached_at": "<time>",
+     "state": "done",
+     "summary": "Read 3 pages."
     },
     {
      "calls": [],
@@ -1200,197 +1261,6 @@
      "credits_milli": 0,
      "facts": [
       {
-       "label": "Touch 1 draft",
-       "value": "saved in the mailbox"
-      },
-      {
-       "label": "Touch 1",
-       "value": "drafted"
-      }
-     ],
-     "incidents": [],
-     "key": "outreach",
-     "label": "Draft and outreach",
-     "reached_at": "<time>",
-     "state": "done",
-     "summary": "Done."
-    },
-    {
-     "calls": [
-      {
-       "asked": "A search of LinkedIn: Jane Doe Payco",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "1 result",
-       "operation": "search",
-       "outcome": "hit",
-       "provider": "fake-search"
-      },
-      {
-       "asked": "A search of the web: Payco, news, last 180 days",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "0 results",
-       "operation": "search",
-       "outcome": "miss",
-       "provider": "fake-search"
-      },
-      {
-       "asked": "A search of the web: grid forecasting software regulation tender market funding acquisition, news, last 90 days",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "0 results",
-       "operation": "search",
-       "outcome": "miss",
-       "provider": "fake-search"
-      },
-      {
-       "asked": "Reading and writing with AI",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "",
-       "operation": "complete",
-       "outcome": "hit",
-       "provider": "fake-llm"
-      },
-      {
-       "asked": "Reading and writing with AI",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "",
-       "operation": "complete",
-       "outcome": "hit",
-       "provider": "fake-llm"
-      },
-      {
-       "asked": "\"Payco\"",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "no match",
-       "operation": "lookup",
-       "outcome": "miss",
-       "provider": "fake-registry"
-      },
-      {
-       "asked": "https://payco.io, https://payco.io/about, https://payco.io/contact +2 more",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "3 of 5 pages read",
-       "operation": "extract",
-       "outcome": "hit",
-       "provider": "fake-search"
-      }
-     ],
-     "credits_milli": 0,
-     "facts": [
-      {
-       "label": "Country evidence",
-       "value": "site says it is registered in England"
-      },
-      {
-       "label": "Hooks",
-       "value": "Their Leeds office opening"
-      },
-      {
-       "label": "In the news",
-       "value": "Opened a Leeds office"
-      },
-      {
-       "label": "Legal-entity evidence",
-       "value": "incorporation marker on the site: 01234567"
-      },
-      {
-       "label": "Pages read",
-       "value": "3"
-      },
-      {
-       "label": "Products",
-       "value": "Forecaster"
-      },
-      {
-       "label": "What they do",
-       "value": "Acme builds grid forecasting software for utilities."
-      }
-     ],
-     "incidents": [],
-     "key": "research",
-     "label": "Research",
-     "reached_at": "<time>",
-     "state": "done",
-     "summary": "Read 3 pages."
-    },
-    {
-     "calls": [
-      {
-       "asked": "Jane Doe at payco.io",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "address found",
-       "operation": "find",
-       "outcome": "hit",
-       "provider": "finder"
-      },
-      {
-       "asked": "Jane Doe at payco.io",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "nothing found",
-       "operation": "find",
-       "outcome": "miss",
-       "provider": "directory"
-      },
-      {
-       "asked": "jane.doe@payco.io",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "valid",
-       "operation": "verify",
-       "outcome": "hit",
-       "provider": "verifier"
-      }
-     ],
-     "credits_milli": 0,
-     "facts": [
-      {
-       "label": "Address pattern",
-       "value": "{first}.{last}"
-      },
-      {
-       "label": "Jane Doe",
-       "value": "jane.doe@payco.io is valid (primary); api database, checked"
-      }
-     ],
-     "incidents": [],
-     "key": "email",
-     "label": "Email address",
-     "reached_at": "<time>",
-     "state": "done",
-     "summary": "Using an address that is valid."
-    },
-    {
-     "calls": [
-      {
-       "asked": "Reading and writing with AI",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "",
-       "operation": "complete",
-       "outcome": "hit",
-       "provider": "fake-llm"
-      },
-      {
-       "asked": "Reading and writing with AI",
-       "at": "<time>",
-       "credits_milli": 0,
-       "got": "",
-       "operation": "complete",
-       "outcome": "hit",
-       "provider": "fake-llm"
-      }
-     ],
-     "credits_milli": 0,
-     "facts": [
-      {
        "label": "Touch 1 checks",
        "value": "55 words, reading grade 7.2; clean"
       },
@@ -1405,6 +1275,26 @@
      "reached_at": "<time>",
      "state": "done",
      "summary": "1 written."
+    },
+    {
+     "calls": [],
+     "credits_milli": 0,
+     "facts": [
+      {
+       "label": "Touch 1 draft",
+       "value": "saved in the mailbox"
+      },
+      {
+       "label": "Touch 1",
+       "value": "drafted"
+      }
+     ],
+     "incidents": [],
+     "key": "outreach",
+     "label": "Draft and outreach",
+     "reached_at": "<time>",
+     "state": "done",
+     "summary": "Done."
     }
    ],
    "total_credits_milli": 10000
@@ -1702,17 +1592,6 @@
     "actor": "system",
     "at": "<time>",
     "data": {
-     "found_by": "finder",
-     "provenance": "api_database"
-    },
-    "entity_id": "<id>",
-    "entity_type": "contact_email",
-    "type": "created"
-   },
-   {
-    "actor": "system",
-    "at": "<time>",
-    "data": {
      "from": "approved",
      "reason": "draft saved",
      "run_id": "<id>",
@@ -1802,6 +1681,16 @@
     "actor": "system",
     "at": "<time>",
     "data": {
+     "provenance": "api_database"
+    },
+    "entity_id": "<id>",
+    "entity_type": "contact_email",
+    "type": "created"
+   },
+   {
+    "actor": "system",
+    "at": "<time>",
+    "data": {
      "rank": 1,
      "source": "site"
     },
@@ -1824,140 +1713,7 @@
   "status": 200
  },
  "/api/companies/<id>/waterfall": {
-  "json": [
-   {
-    "asked": "A search of LinkedIn: Jane Doe Payco",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "1 result",
-    "latency_ms": "<varies>",
-    "operation": "search",
-    "outcome": "hit",
-    "provider": "fake-search"
-   },
-   {
-    "asked": "A search of the web: Payco, news, last 180 days",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "0 results",
-    "latency_ms": "<varies>",
-    "operation": "search",
-    "outcome": "miss",
-    "provider": "fake-search"
-   },
-   {
-    "asked": "A search of the web: grid forecasting software regulation tender market funding acquisition, news, last 90 days",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "0 results",
-    "latency_ms": "<varies>",
-    "operation": "search",
-    "outcome": "miss",
-    "provider": "fake-search"
-   },
-   {
-    "asked": "Jane Doe at payco.io",
-    "at": "<time>",
-    "contact_id": "<id>",
-    "credits_milli": 0,
-    "got": "address found",
-    "latency_ms": "<varies>",
-    "operation": "find",
-    "outcome": "hit",
-    "provider": "finder"
-   },
-   {
-    "asked": "Jane Doe at payco.io",
-    "at": "<time>",
-    "contact_id": "<id>",
-    "credits_milli": 0,
-    "got": "nothing found",
-    "latency_ms": "<varies>",
-    "operation": "find",
-    "outcome": "miss",
-    "provider": "directory"
-   },
-   {
-    "asked": "Reading and writing with AI",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "",
-    "latency_ms": "<varies>",
-    "operation": "complete",
-    "outcome": "hit",
-    "provider": "fake-llm"
-   },
-   {
-    "asked": "Reading and writing with AI",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "",
-    "latency_ms": "<varies>",
-    "operation": "complete",
-    "outcome": "hit",
-    "provider": "fake-llm"
-   },
-   {
-    "asked": "Reading and writing with AI",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "",
-    "latency_ms": "<varies>",
-    "operation": "complete",
-    "outcome": "hit",
-    "provider": "fake-llm"
-   },
-   {
-    "asked": "Reading and writing with AI",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "",
-    "latency_ms": "<varies>",
-    "operation": "complete",
-    "outcome": "hit",
-    "provider": "fake-llm"
-   },
-   {
-    "asked": "\"Payco\"",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "no match",
-    "latency_ms": "<varies>",
-    "operation": "lookup",
-    "outcome": "miss",
-    "provider": "fake-registry"
-   },
-   {
-    "asked": "https://payco.io, https://payco.io/about, https://payco.io/contact +2 more",
-    "at": "<time>",
-    "contact_id": null,
-    "credits_milli": 0,
-    "got": "3 of 5 pages read",
-    "latency_ms": "<varies>",
-    "operation": "extract",
-    "outcome": "hit",
-    "provider": "fake-search"
-   },
-   {
-    "asked": "jane.doe@payco.io",
-    "at": "<time>",
-    "contact_id": "<id>",
-    "credits_milli": 0,
-    "got": "valid",
-    "latency_ms": "<varies>",
-    "operation": "verify",
-    "outcome": "hit",
-    "provider": "verifier"
-   }
-  ],
+  "json": [],
   "status": 200
  },
  "/api/companies?include=summary": {
@@ -2929,24 +2685,8 @@
  },
  "/api/reports/cost": {
   "json": {
-   "by_provider": {
-    "directory": 0,
-    "fake-llm": 0,
-    "fake-registry": 0,
-    "fake-search": 0,
-    "finder": 0,
-    "verifier": 0,
-    "yc_directory": 0
-   },
-   "calls_by_provider": {
-    "directory": 5,
-    "fake-llm": 34,
-    "fake-registry": 3,
-    "fake-search": 38,
-    "finder": 5,
-    "verifier": 4,
-    "yc_directory": 3
-   },
+   "by_provider": {},
+   "calls_by_provider": {},
    "lead_charges": 52000,
    "outcomes": {
     "cache_hit": 6,
@@ -3165,50 +2905,7 @@
     "screened:no_email": 1,
     "screened:no_person": 1
    },
-   "vendors": [
-    {
-     "calls": 3,
-     "error_rate": 0.0,
-     "errors": 0,
-     "provider": "fake-registry"
-    },
-    {
-     "calls": 3,
-     "error_rate": 0.0,
-     "errors": 0,
-     "provider": "yc_directory"
-    },
-    {
-     "calls": 32,
-     "error_rate": 0.0,
-     "errors": 0,
-     "provider": "fake-search"
-    },
-    {
-     "calls": 34,
-     "error_rate": 0.0,
-     "errors": 0,
-     "provider": "fake-llm"
-    },
-    {
-     "calls": 4,
-     "error_rate": 0.0,
-     "errors": 0,
-     "provider": "verifier"
-    },
-    {
-     "calls": 5,
-     "error_rate": 0.0,
-     "errors": 0,
-     "provider": "directory"
-    },
-    {
-     "calls": 5,
-     "error_rate": 0.0,
-     "errors": 0,
-     "provider": "finder"
-    }
-   ],
+   "vendors": [],
    "verdicts": {
     "accepted": 3
    }
@@ -3232,24 +2929,7 @@
   "status": 200
  },
  "/api/reports/sources": {
-  "json": [
-   {
-    "days": 90,
-    "found": 1,
-    "leads": 1,
-    "qualified": 1,
-    "rate": 1.0,
-    "source": "articles"
-   },
-   {
-    "days": 90,
-    "found": 2,
-    "leads": 2,
-    "qualified": 1,
-    "rate": 0.5,
-    "source": "yc_directory"
-   }
-  ],
+  "json": [],
   "status": 200
  },
  "/api/review": {
@@ -3378,14 +3058,14 @@
      "emails": [
       {
        "email": "jane.doe@gridpay.io",
-       "found_by": "finder",
+       "found_by": null,
        "id": "<id>",
        "is_primary": true,
        "provenance": "api_database",
        "status": "valid",
        "verification_skipped": false,
        "verified_at": "<time>",
-       "verified_by": "verifier"
+       "verified_by": null
       }
      ],
      "full_name": "Jane Doe",
@@ -3557,14 +3237,14 @@
      "emails": [
       {
        "email": "jane.doe@flagged.io",
-       "found_by": "finder",
+       "found_by": null,
        "id": "<id>",
        "is_primary": true,
        "provenance": "api_database",
        "status": "valid",
        "verification_skipped": false,
        "verified_at": "<time>",
-       "verified_by": "verifier"
+       "verified_by": null
       }
      ],
      "full_name": "Jane Doe",
@@ -3774,14 +3454,14 @@
      "emails": [
       {
        "email": "jane.doe@payco.io",
-       "found_by": "finder",
+       "found_by": null,
        "id": "<id>",
        "is_primary": true,
        "provenance": "api_database",
        "status": "valid",
        "verification_skipped": false,
        "verified_at": "<time>",
-       "verified_by": "verifier"
+       "verified_by": null
       }
      ],
      "full_name": "Jane Doe",
@@ -3871,8 +3551,7 @@
      "discover": 2,
      "limit": 10,
      "mode": "discovery",
-     "only": [],
-     "skip_directory": false
+     "only": []
     },
     "phase": null,
     "started_at": "<time>",
@@ -3906,8 +3585,7 @@
      "discover": 2,
      "limit": 10,
      "mode": "discovery",
-     "only": [],
-     "skip_directory": false
+     "only": []
     },
     "phase": null,
     "started_at": "<time>",
@@ -3945,8 +3623,7 @@
      "discover": 2,
      "limit": 10,
      "mode": "discovery",
-     "only": [],
-     "skip_directory": false
+     "only": []
     },
     "phase": null,
     "started_at": "<time>",
@@ -3988,8 +3665,7 @@
     "discover": 2,
     "limit": 10,
     "mode": "discovery",
-    "only": [],
-    "skip_directory": false
+    "only": []
    },
    "phase": null,
    "started_at": "<time>",
@@ -3998,68 +3674,7 @@
   "status": 200
  },
  "/api/runs/<id>/calls": {
-  "json": [
-   {
-    "avg_latency_ms": 0,
-    "blocked": 0,
-    "calls": 1,
-    "credits_milli": 0,
-    "errors": 0,
-    "found": 0,
-    "nothing": 1,
-    "operation": "lookup",
-    "provider": "fake-registry",
-    "reused": 0
-   },
-   {
-    "avg_latency_ms": 0,
-    "blocked": 0,
-    "calls": 1,
-    "credits_milli": 0,
-    "errors": 0,
-    "found": 1,
-    "nothing": 0,
-    "operation": "extract",
-    "provider": "fake-search",
-    "reused": 0
-   },
-   {
-    "avg_latency_ms": 0,
-    "blocked": 0,
-    "calls": 1,
-    "credits_milli": 0,
-    "errors": 0,
-    "found": 1,
-    "nothing": 0,
-    "operation": "find",
-    "provider": "yc_directory",
-    "reused": 0
-   },
-   {
-    "avg_latency_ms": 0,
-    "blocked": 0,
-    "calls": 4,
-    "credits_milli": 0,
-    "errors": 0,
-    "found": 4,
-    "nothing": 0,
-    "operation": "complete",
-    "provider": "fake-llm",
-    "reused": 0
-   },
-   {
-    "avg_latency_ms": 0,
-    "blocked": 0,
-    "calls": 7,
-    "credits_milli": 0,
-    "errors": 0,
-    "found": 5,
-    "nothing": 1,
-    "operation": "search",
-    "provider": "fake-search",
-    "reused": 1
-   }
-  ],
+  "json": [],
   "status": 200
  },
  "/api/runs/<id>/candidates": {
@@ -4077,12 +3692,8 @@
     "reason": "fits the brief",
     "run_id": "<id>",
     "screen_score": 80,
-    "source_urls": [
-     "https://www.ycombinator.com/companies/lowfit"
-    ],
-    "sources": [
-     "yc_directory"
-    ],
+    "source_urls": [],
+    "sources": [],
     "verdict": "accepted"
    }
   ],
@@ -4117,53 +3728,7 @@
   "status": 200
  },
  "/api/runs/<id>/searches": {
-  "json": [
-   {
-    "already_leads": 0,
-    "angle": "directory",
-    "found": 1,
-    "new_leads": 0,
-    "pages": [],
-    "query": "grid forecasting, load forecasting",
-    "source": "yc_directory"
-   },
-   {
-    "already_leads": 0,
-    "angle": "from the brief",
-    "found": 0,
-    "new_leads": 0,
-    "pages": [],
-    "query": "load forecasting grid operators in Germany",
-    "source": "articles"
-   },
-   {
-    "already_leads": 0,
-    "angle": "from the brief",
-    "found": 0,
-    "new_leads": 0,
-    "pages": [],
-    "query": "load forecasting grid operators in UK",
-    "source": "articles"
-   },
-   {
-    "already_leads": 0,
-    "angle": "from the brief",
-    "found": 0,
-    "new_leads": 0,
-    "pages": [],
-    "query": "load forecasting utilities in Germany",
-    "source": "articles"
-   },
-   {
-    "already_leads": 0,
-    "angle": "from the brief",
-    "found": 0,
-    "new_leads": 0,
-    "pages": [],
-    "query": "load forecasting utilities in UK",
-    "source": "articles"
-   }
-  ],
+  "json": [],
   "status": 200
  },
  "/api/runs/auto-discovery": {
@@ -4181,53 +3746,7 @@
  "/api/runs/plan": {
   "json": {
    "campaign": "default",
-   "sources": [
-    {
-     "found": 1,
-     "qualified": 1,
-     "rate": 1.0,
-     "share": 1.0,
-     "source": "articles",
-     "suited": true,
-     "why_not": null
-    },
-    {
-     "found": 2,
-     "qualified": 1,
-     "rate": 0.5,
-     "share": 1.0,
-     "source": "yc_directory",
-     "suited": true,
-     "why_not": null
-    },
-    {
-     "found": null,
-     "qualified": null,
-     "rate": null,
-     "share": 0.0,
-     "source": "companies_house",
-     "suited": false,
-     "why_not": "only for a UK brief with industry (SIC) codes"
-    },
-    {
-     "found": null,
-     "qualified": null,
-     "rate": null,
-     "share": 1.0,
-     "source": "exa",
-     "suited": true,
-     "why_not": null
-    },
-    {
-     "found": null,
-     "qualified": null,
-     "rate": null,
-     "share": 1.0,
-     "source": "techeu",
-     "suited": true,
-     "why_not": null
-    }
-   ]
+   "sources": []
   },
   "status": 200
  },

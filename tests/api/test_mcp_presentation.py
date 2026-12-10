@@ -181,7 +181,7 @@ def test_candidates_reports_and_credits_use_plain_words() -> None:
          "reason": "fits; the run had found enough", "description": "# ForceAI\n## About\n**AI**"}
     )  # fmt: skip
     assert candidate["decision"].startswith("Fits; kept for the next run")
-    assert candidate["found_in"] == ["Y Combinator directory"] and "#" not in candidate["about"]
+    assert "found_in" not in candidate and "#" not in candidate["about"]
     assert "why" not in candidate
     funnel = present.report(
         "funnel",
@@ -190,10 +190,10 @@ def test_candidates_reports_and_credits_use_plain_words() -> None:
          "vendors": [{"provider": "tavily", "calls": 10, "errors": 7, "error_rate": 0.7}]},
     )  # fmt: skip
     assert funnel["where_the_leads_are_now"] == {"Stopped at research": 3}
-    assert funnel["services_with_failures"][0]["service"] == "Web search and page reading"
+    assert "services_with_failures" not in funnel and "tavily" not in json.dumps(funnel)
     cost = present.report("cost", {"total": 611052, "by_provider": {"hunter": 1000}})
     assert cost["unit"] == "AI credits" and cost["total"] == 611.1
-    assert cost["by_service"] == {"Email finder": 1.0}
+    assert "by_service" not in cost and "hunter" not in json.dumps(cost)
     assert present.credits({"used_milli": 307185, "remaining_milli": 0, "allowance": 300}) == {
         "used": 307, "left": 0, "allowance": 300, "over_allowance": 7, "unlimited": None,
     }  # fmt: skip
@@ -444,12 +444,6 @@ def test_the_senders_own_details_stay_out_of_a_concise_answer() -> None:
     )  # fmt: skip
     assert "postal_address" not in shown and "contact_info" not in shown
     assert shown["offer"] == "Agents" and "web app" in shown["contact_details"]
-
-
-def test_a_runs_calls_name_the_job_not_the_vendor() -> None:
-    row = present.call_row({"provider": "zerobounce", "operation": "find", "calls": 3,
-                            "found": 1, "nothing": 2, "credits_milli": 39000})  # fmt: skip
-    assert row["service"] == "Email finder" and "zerobounce" not in json.dumps(row)
 
 
 def test_facts_lose_their_raw_web_links() -> None:

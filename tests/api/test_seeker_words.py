@@ -83,9 +83,10 @@ def test_the_walk_holds_every_state_a_person_meets(
     linked = next(c["id"] for c in companies if c["domain"] == "linked.io")
     assert len(answers[f"/api/companies/{linked}/linkedin"]["json"]) == 2  # one of them sent
     assert any(r["json"] for p, r in answers.items() if p.endswith("/candidates"))
-    # Only a company that never got a note has no proof page; nothing else is refused.
+    # Only a company that never got a note has no proof page, and no customer has a directory
+    # page (ADR 0057); nothing else is refused.
     refused = {p: r["status"] for p, r in answers.items() if r["status"] != 200}
-    other = {p: s for p, s in refused.items() if not p.endswith("/proof-page")}
+    other = {p: s for p, s in refused.items() if not p.endswith(("/proof-page", "/directory"))}
     assert refused and other == {}, other
     assert len(answers) > 100 and found.message_ids and found.run_ids
 

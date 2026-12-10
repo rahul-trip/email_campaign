@@ -162,7 +162,7 @@ class ResearchStage:
                 search_skipped=output.people_search_skipped,
             )
             if output.people_search_skipped:
-                reason += " (people from the shared directory; people search not needed)"
+                reason += " (people already known; people search not needed)"
         return StageResult(
             CompanyStatus.RESEARCHED,
             reason=reason,

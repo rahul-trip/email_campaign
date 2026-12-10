@@ -114,7 +114,7 @@ export function OpenRolesCard({ company, readOnly, ycJobsUrl }: { company: Compa
       {ycJobsUrl && (
         <div className="mt-2 border-t border-line pt-3">
           <a href={ycJobsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center gap-1 text-body font-semibold text-primary hover:underline">
-            More roles on Work at a Startup <ExternalLink className="size-4" aria-hidden />
+            More roles on their startup jobs board <ExternalLink className="size-4" aria-hidden />
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
         </div>

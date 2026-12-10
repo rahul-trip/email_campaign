@@ -256,7 +256,7 @@ class BriefChanges(Changes):
     ] = None
     industry_codes: Annotated[
         list[Annotated[str, Field(max_length=10)]] | None,
-        Field(max_length=30, description="UK SIC codes, for the Companies House search."
+        Field(max_length=30, description="UK SIC codes, for the UK company register search."
               + REPLACES),
     ] = None  # fmt: skip
     must_haves: Annotated[

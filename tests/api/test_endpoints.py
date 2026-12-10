@@ -166,7 +166,7 @@ def test_leads_are_listed_filtered_and_paged(api: Api, factory: UnitOfWorkFactor
 
 
 def test_a_lead_has_detail_a_timeline_and_a_waterfall(
-    api: Api, factory: UnitOfWorkFactory, ws: str
+    api: Api, staff_api: Api, factory: UnitOfWorkFactory, ws: str
 ) -> None:
     cid = seed_company(factory, ws, "acme.com", C.RESEARCHED)
     with factory(ws) as uow:
@@ -189,7 +189,8 @@ def test_a_lead_has_detail_a_timeline_and_a_waterfall(
         (e["entity_type"], e["type"]) for e in api.get(f"/api/companies/{cid}/timeline").json()
     }
     assert {("company", "created"), ("contact", "created")} <= kinds
-    [step] = api.get(f"/api/companies/{cid}/waterfall").json()
+    assert api.get(f"/api/companies/{cid}/waterfall").json() == []  # customers (ADR 0057)
+    [step] = staff_api.get(f"/api/companies/{cid}/waterfall").json()
     assert (step["provider"], step["outcome"], step["credits_milli"]) == ("hunter", "hit", 2_450)
 
 
@@ -1140,7 +1141,7 @@ def test_the_operator_can_ask_for_an_email_to_be_rewritten(
 
 
 def test_a_runs_vendor_calls_are_added_up_by_vendor_and_operation(
-    api: Api, services: Services
+    api: Api, staff_api: Api, services: Services
 ) -> None:
     from outbound.domain.enums import CallOutcome
 
@@ -1163,7 +1164,7 @@ def test_a_runs_vendor_calls_are_added_up_by_vendor_and_operation(
             outcome=CallOutcome.HIT, cost_micro_usd=8_000, credits_milli=800, run_id=run["id"],
         )  # fmt: skip
         uow.commit()
-    hunter, tavily = api.get(f"/api/runs/{run['id']}/calls").json()  # costliest first
+    hunter, tavily = staff_api.get(f"/api/runs/{run['id']}/calls").json()  # costliest first
     assert (hunter["provider"], hunter["calls"], hunter["credits_milli"]) == ("hunter", 4, 4_900)
     assert (hunter["found"], hunter["nothing"], hunter["reused"], hunter["errors"]) == (1, 1, 1, 1)
     assert hunter["avg_latency_ms"] == 150

@@ -352,7 +352,7 @@ def test_a_failed_search_waits_instead_of_losing_the_row(
 def test_without_a_search_provider_name_rows_wait(factory: UnitOfWorkFactory, ws: str) -> None:
     outcome = one(service(factory, ws, None).run([{"Company": "Acme"}]))
     assert outcome.status is R.NEEDS_CONFIRMATION
-    assert "TAVILY_API_KEY" in (outcome.reason or "")
+    assert "web search is not set up" in (outcome.reason or "")
 
 
 def test_a_search_that_only_finds_platforms_does_not_pick_one(

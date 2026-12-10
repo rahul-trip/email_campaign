@@ -133,7 +133,7 @@ function JourneyBody({ journey, waterfall, contacts }: { journey: Journey; water
               number={i + 1}
               open={open.has(stage.key)}
               onToggle={(isOpen) => toggle(stage.key, isOpen)}
-              extra={stage.key === "email" ? <Waterfall stage={stage} state={waterfall} contacts={contacts} /> : null}
+              extra={stage.key === "email" ? <Waterfall state={waterfall} contacts={contacts} /> : null}
               calls={stage.key === "email" ? stage.calls.filter((c) => !EMAIL_OPS.has(c.operation)) : stage.calls}
               kind={kind}
             />
@@ -265,13 +265,14 @@ function CallList({ calls, title }: { calls: Call[]; title: string }) {
  * got and cost. The call that found the address in use is the first lookup that got a result from
  * the service the address records as its finder, for that person.
  */
-function Waterfall({ stage, state, contacts }: { stage: Stage; state: { data?: Step[]; isPending: boolean; isError: boolean; refetch: () => unknown }; contacts: Contact[] }) {
+function Waterfall({ state, contacts }: { state: { data?: Step[]; isPending: boolean; isError: boolean; refetch: () => unknown }; contacts: Contact[] }) {
   const kind = useKind();
   const seeker = kind === "job_seeker";
   if (state.isPending) return <Block className="h-24" />;
   if (state.isError) return <ErrorState title="We couldn't load the address lookups" onRetry={() => void state.refetch()} />;
   const steps = (state.data ?? []).filter((s) => EMAIL_OPS.has(s.operation));
-  if (steps.length === 0) return stage.state === "pending" ? null : <p className="text-small text-muted">No address lookups yet.</p>;
+  // Lookups are staff's to see: the server sends a customer none, so there is nothing to show.
+  if (steps.length === 0) return null;
 
   const person = (id: string | null) => (id ? contacts.find((c) => c.id === id) : undefined);
   // For each person, the service that found their address, as the address itself records it.

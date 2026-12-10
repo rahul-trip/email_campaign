@@ -48,6 +48,8 @@ export function DetailsFold({ company, events, eventsState, messages, names, cam
         <ChevronDown className={`size-5 text-muted transition-transform duration-150 ${open ? "rotate-180" : ""}`} aria-hidden />
       </summary>
       <div className="space-y-5 px-5 pb-5">
+        {/* Calls are staff's to see: the server sends a customer none, so the block is not drawn. */}
+        {calls.length > 0 && (
         <div>
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 className="text-body font-semibold text-ink">Vendor and model calls</h3>
@@ -55,13 +57,7 @@ export function DetailsFold({ company, events, eventsState, messages, names, cam
               {kind === "job_seeker" ? "How the address was found" : "How the email was found"}
             </button>
           </div>
-          {journey.isPending ? (
-            <Block className="h-24" />
-          ) : journey.isError ? (
-            <ErrorState title="We couldn't load the calls" onRetry={() => void journey.refetch()} />
-          ) : calls.length === 0 ? (
-            <p className="text-small text-muted">No calls yet.</p>
-          ) : (
+          {(
             <div className="relative overflow-x-auto rounded-lg border border-line">
               <table className="w-full min-w-[44rem] text-left text-body">
                 <thead className="bg-surface-2 text-small text-ink-2">
@@ -101,6 +97,7 @@ export function DetailsFold({ company, events, eventsState, messages, names, cam
             </div>
           )}
         </div>
+        )}
 
         {kept.length > 0 && (
           <div className="rounded-lg border border-line bg-surface-2 px-4 py-3">

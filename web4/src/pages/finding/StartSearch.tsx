@@ -1,21 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Check, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { useState } from "react";
 import { client, ok } from "../../api/client";
 import { isViewing, useCurrent } from "../../app/session";
-import { credits, percent } from "../../lib/format";
-import { serviceName } from "../../lib/status";
+import { credits } from "../../lib/format";
 import { useUsage } from "../../lib/usage";
 import { useKind } from "../../lib/words";
 import { useMode } from "../../mode/ModeContext";
 import { Block, Button, buttonClass, Card } from "../../ui/core";
-import { ChipEditor, ChipToggle, Segmented, Switch } from "../../ui/form";
+import { ChipEditor, ChipToggle, Segmented } from "../../ui/form";
 import { SpecificityMeter } from "../../ui/Meter";
 import { Notice } from "../../ui/Notice";
 import { useToast } from "../../ui/overlay";
 import { toForm, specificity, type Campaign } from "./briefModel";
-import { Details, inSentence, problemText } from "./common";
+import { inSentence, problemText } from "./common";
 import { StartNow } from "./StartNow";
 
 /** Regions a seller may point one search at; the brief's own regions come first. */
@@ -40,8 +39,6 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
   const readOnly = isViewing(useCurrent().workspace);
   const [amount, setAmount] = useState("25");
   const [places, setPlaces] = useState<string[]>([]);
-  const [skipDirectory, setSkipDirectory] = useState(false);
-  const canSkip = usage.data?.features.includes("directory_bypass") ?? false;
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const plan = useQuery({
     queryKey: ["run-plan", places],
@@ -49,16 +46,13 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
     placeholderData: (previous) => previous,
   });
   const start = useMutation({
-    mutationFn: () => ok(client.POST("/api/runs", { body: { mode: "mixed", discover: Number(amount), ...(places.length ? { places } : {}), ...(canSkip && skipDirectory ? { skip_directory: true } : {}) } })),
+    mutationFn: () => ok(client.POST("/api/runs", { body: { mode: "mixed", discover: Number(amount), ...(places.length ? { places } : {}) } })),
     onSuccess: () => {
       toast({ message: `Search started. We'll tell you when ${words.messages.toLowerCase()} are ready.` });
       for (const key of ["runs", "status"]) void queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
 
-  const suited = (plan.data?.sources ?? []).filter((s) => s.suited);
-  const rated = suited.filter((s) => s.rate != null);
-  const rate = rated.length ? rated.reduce((a, s) => a + (s.rate ?? 0), 0) / rated.length : null;
   const n = Number(amount);
   const left = usage.data?.credits.remaining_milli;
   const brief = campaign ? toForm(campaign) : null;
@@ -69,7 +63,6 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
   const extra = places.filter((p) => !offered.some((o) => o.toLowerCase() === p.toLowerCase()));
 
   const crit = inSentence(words.criteria);
-  const skipped = (plan.data?.sources ?? []).filter((s) => !s.suited);
 
   return (
     <Card as="section" className="p-5 sm:p-6" aria-labelledby="start-title">
@@ -101,47 +94,6 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
         </div>
       ) : (
         <div className="mt-5 space-y-5">
-          <div>
-            <div className="mb-2 text-small font-semibold text-ink-2" id="look-label">
-              Look in
-            </div>
-            {plan.isError ? (
-              <p className="text-small text-muted">We could not work out the sources just now. The search still picks them when it starts.</p>
-            ) : plan.isPending ? (
-              <Block className="h-9 w-80" />
-            ) : suited.length === 0 ? (
-              <p className="text-small text-muted">No source suits this yet. Add more to your {crit}.</p>
-            ) : (
-              // Sources are chosen from the brief by the server (POST /api/runs takes no source list), so these chips show, they do not toggle.
-              <ul aria-labelledby="look-label" className="flex flex-wrap gap-2">
-                {suited.map((s) => (
-                  <li key={s.source} title={s.rate != null ? `${percent(s.rate)} passed the fit check, last 90 days` : "New: no record yet"} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary bg-primary-soft px-3.5 text-small font-semibold text-primary-on-soft">
-                    <Check className="size-4" aria-hidden />
-                    {serviceName(s.source)}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {!plan.isError && !plan.isPending && (suited.length > 0 || skipped.length > 0) && (
-              <div className="mt-2">
-                <Details label="Pass rates and skipped sources">
-                  <ul className="space-y-1 text-small text-ink">
-                    {suited.map((s) => (
-                      <li key={s.source} className="flex items-baseline justify-between gap-2">
-                        <span>{serviceName(s.source)}</span>
-                        <span className="text-muted">{s.rate != null ? `${percent(s.rate)} pass, last 90 days` : "new"}</span>
-                      </li>
-                    ))}
-                    {skipped.map((s) => (
-                      <li key={s.source} className="text-ink-2">
-                        Skipped: {serviceName(s.source)}, {s.why_not ?? "does not suit this search"}
-                      </li>
-                    ))}
-                  </ul>
-                </Details>
-              </div>
-            )}
-          </div>
           {(
             <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
               <div className="mb-2 text-small font-semibold text-ink-2" id="places-label">
@@ -169,12 +121,6 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
               </div>
               <Segmented label="How many to look at" value={amount} options={AMOUNTS} onChange={setAmount} />
             </div>
-            {canSkip && (
-              <div className="flex items-center gap-3">
-                <Switch checked={skipDirectory} onChange={setSkipDirectory} disabled={readOnly} label="Find emails with paid vendors, not the shared directory" />
-                <span className="text-small text-ink-2">Find emails with paid vendors, not the shared directory</span>
-              </div>
-            )}
           </div>
         </div>
       )}
@@ -195,7 +141,7 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
                 <>
                   <span className="font-semibold">
                     Up to <span className="tnum">{n}</span> {words.records.toLowerCase()}
-                    {rate != null && <> · about <span className="tnum">{Math.max(1, Math.round(n * rate))}</span> likely fits</>} · you have{" "}
+                    {" "}· you have{" "}
                     <span className="tnum">{left == null ? "no limit" : `${credits(left)}`}</span>
                   </span>
                   <p className="mt-1 text-small text-ink-2">{words.records} screened out before research cost nothing.</p>

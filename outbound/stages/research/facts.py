@@ -152,11 +152,11 @@ def classify_legal_entity(
     if match is not None and match.company_type in CORPORATE_TYPES:
         return (
             LegalEntityType.CORPORATE_SUBSCRIBER,
-            f"active {match.company_type} at Companies House, no. {match.number}",
+            f"active {match.company_type} in the company register, no. {match.number}",
         )
     if markers.found:
         shown = markers.company_number or markers.legal_form
         return LegalEntityType.CORPORATE_SUBSCRIBER, f"incorporation marker on the site: {shown}"
     if markers.sole_trader_hint:
         return LegalEntityType.SOLE_TRADER_OR_PARTNERSHIP, "the site describes a sole trader"
-    return LegalEntityType.UNKNOWN, "no incorporation marker and no Companies House match"
+    return LegalEntityType.UNKNOWN, "no incorporation marker and no company register match"

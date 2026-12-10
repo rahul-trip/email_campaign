@@ -162,8 +162,11 @@ def test_fit_bands_cover_the_active_campaign_in_tens(
     assert body["scored"] == 3 and body["unscored"] == 1
 
 
-def test_the_discovery_plan_lists_every_source_and_says_why_one_is_skipped(api: Api) -> None:
-    body = api.get("/api/runs/plan").json()
+def test_the_discovery_plan_lists_every_source_and_says_why_one_is_skipped(
+    api: Api, staff_api: Api
+) -> None:
+    assert api.get("/api/runs/plan").json()["sources"] == []  # customers (ADR 0057)
+    body = staff_api.get("/api/runs/plan").json()
     assert "places" not in body and "looking_in" not in body  # a seller chooses no places
     names = [s["source"] for s in body["sources"]]
     assert sorted(names) == sorted(["yc_directory", "techeu", "companies_house", "exa", "articles"])
@@ -234,7 +237,7 @@ def test_reports_and_a_leads_journey_count_its_lead_charges_as_usage_does(
     used = api.get("/api/usage").json()["credits"]["used_milli"]
     cost = api.get("/api/reports/cost?days=30").json()
     assert cost["total"] == used == 10_000
-    assert cost["lead_charges"] == 10_000 and cost["by_provider"] == {"exa": 0}
+    assert cost["lead_charges"] == 10_000 and cost["by_provider"] == {}  # ADR 0057
     assert cost["prospects"] == 1 and cost["per_prospect"] == 10_000
     assert cost["outside_runs"] == 10_000  # charged outside any run
     today = api.get("/api/reports/daily?days=1").json()["days"][-1]

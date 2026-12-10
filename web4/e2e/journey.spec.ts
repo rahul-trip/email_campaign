@@ -233,7 +233,7 @@ test("email waterfall shows unmatched finder summary when no find lookup matches
 });
 
 // 5. Hold/failure incidents inside opened stage and non-pending empty waterfall message
-test("hold and failure incidents render inside opened stage and non-pending empty waterfall says No address lookups yet.", { tag: ["@journey", "@records"] }, async ({ page }) => {
+test("hold and failure incidents render inside opened stage and an empty waterfall (all a customer is sent) shows nothing.", { tag: ["@journey", "@records"] }, async ({ page }) => {
   await track(page);
   await signIn(page);
   const id = draft.company.id;
@@ -271,7 +271,7 @@ test("hold and failure incidents render inside opened stage and non-pending empt
   await expect(emailFold.getByRole("heading", { level: 4, name: "Holds, failures and overrides" })).toBeVisible();
   await expect(emailFold.getByText("contacts found to failed: Finder timed out (system)")).toBeVisible();
   await expect(emailFold.getByText("contacts found to held: Catch all unverified (system)")).toBeVisible();
-  await expect(emailFold.getByText("No address lookups yet.", { exact: true })).toBeVisible();
+  await expect(emailFold.getByText("No address lookups yet.", { exact: true })).toHaveCount(0);
 });
 
 // 6. Job-seeker mode wording in Journey

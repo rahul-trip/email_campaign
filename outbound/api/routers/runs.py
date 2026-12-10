@@ -6,6 +6,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from outbound.api.deps import Services, Tenant, record_activity, require, services
+from outbound.api.disclosure import (
+    candidate_out,
+    cost_visible,
+    funnel_visible,
+    is_staff,
+    plan_visible,
+)
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     AutoDiscoveryOut,
@@ -42,6 +49,7 @@ from outbound.domain.discovery import YIELD_DAYS, run_places
 from outbound.domain.enums import ActivityCategory, CandidateVerdict
 from outbound.domain.errors import InvalidInput
 from outbound.domain.permissions import Permission as P
+from outbound.domain.vendor_words import neutral_words
 from outbound.services.engine import EngineError, EngineState
 from outbound.services.reports import review_streak
 from outbound.services.runs import RunRequest
@@ -137,7 +145,7 @@ def discovery_plan(
     brief's own. Nothing is searched; a source whose key is missing is skipped only when the
     run starts."""
     plan = svc.reports.discovery_plan(run_places(places or []))
-    return DiscoveryPlanOut(
+    return plan_visible(svc, DiscoveryPlanOut(
         campaign=plan.campaign,
         sources=[
             PlannedSourceOut(
@@ -150,7 +158,7 @@ def discovery_plan(
         ],
         places=plan.places,
         looking_in=plan.looking_in,
-    )  # fmt: skip
+    ))  # fmt: skip
 
 
 @router.get("/runs", response_model=list[RunOut], dependencies=[Depends(require(P.RUNS_READ))])
@@ -286,7 +294,12 @@ def run_explanation(run_id: str, svc: Annotated[Services, Depends(services)]) ->
 )
 def run_leads(run_id: str, svc: Annotated[Services, Depends(services)]) -> list[RunLeadOut]:
     """Every lead the run moved, held, failed or deferred, each with its steps."""
-    return [RunLeadOut.model_validate(lead) for lead in svc.runs.leads(run_id)]
+    found = [RunLeadOut.model_validate(lead) for lead in svc.runs.leads(run_id)]
+    if not is_staff(svc):  # no vendor or source in a step's words (ADR 0057)
+        for lead in found:
+            for step in lead.steps:
+                step.detail = neutral_words(step.detail) if step.detail else step.detail
+    return found
 
 
 @router.get(
@@ -296,7 +309,8 @@ def run_leads(run_id: str, svc: Annotated[Services, Depends(services)]) -> list[
 )
 def run_calls(run_id: str, svc: Annotated[Services, Depends(services)]) -> list[RunCallOut]:
     """What the run asked of each vendor and what it cost, costliest first."""
-    return [RunCallOut.model_validate(c) for c in svc.runs.calls(run_id)]
+    found = [RunCallOut.model_validate(c) for c in svc.runs.calls(run_id)]
+    return found if is_staff(svc) else []
 
 
 @router.get(
@@ -308,7 +322,8 @@ def run_searches(
     run_id: str, svc: Annotated[Services, Depends(services)]
 ) -> list[DiscoverySearchOut]:
     """The searches a run made to find new companies, and what each found."""
-    return [DiscoverySearchOut.model_validate(x) for x in svc.runs.searches(run_id)]
+    found = [DiscoverySearchOut.model_validate(x) for x in svc.runs.searches(run_id)]
+    return found if is_staff(svc) else []
 
 
 @router.get(
@@ -323,7 +338,7 @@ def run_candidates(run_id: str, svc: Annotated[Services, Depends(services)]) -> 
     leads = svc.candidates.leads_of(found)
     out = []
     for candidate in found:
-        row = CandidateOut.model_validate(candidate)
+        row = candidate_out(svc, candidate)
         lead = leads.get(candidate.company_id or "")
         if lead is not None:
             row.lead_status, row.lead_fit = lead.status, lead.fit_score
@@ -342,7 +357,7 @@ def promote_candidate(
     """Add a company the run found, but did not add, as a lead."""
     promoted = svc.candidates.promote(candidate_id, body.domain)
     record_activity(svc, act.CANDIDATE_PROMOTED, ActivityCategory.DISCOVERY)
-    return CandidateOut.model_validate(promoted)
+    return candidate_out(svc, promoted)
 
 
 @router.post(
@@ -404,6 +419,8 @@ def writing(
 )
 def sources(svc: Annotated[Services, Depends(services)]) -> list[SourceYieldOut]:
     """Where discovery's companies came from, and how many of each source's leads qualified."""
+    if not is_staff(svc):
+        return []
     return [
         SourceYieldOut(source=name, found=y.found, leads=y.leads, qualified=y.qualified,
                        rate=round(y.rate, 3), days=YIELD_DAYS)
@@ -419,7 +436,7 @@ def funnel(
 ) -> FunnelOut:
     """From a company found to a draft in Review: what became of each, and which vendors fail."""
     report = svc.reports.funnel(days)
-    return FunnelOut(
+    return funnel_visible(svc, FunnelOut(
         days=report.days,
         named=report.named,
         judged=report.judged,
@@ -434,7 +451,7 @@ def funnel(
                             error_rate=round(v.error_rate, 3))
             for v in report.vendors
         ],
-    )  # fmt: skip
+    ))  # fmt: skip
 
 
 @router.get(
@@ -445,16 +462,19 @@ def cost(
 ) -> CostOut:
     now = utcnow()
     report = svc.reports.cost(now - timedelta(days=days), now + timedelta(seconds=1))
-    return CostOut(
-        total=report.total,
-        per_prospect=report.per_prospect,
-        prospects=report.prospects,
-        by_provider=report.by_provider,
-        calls_by_provider=report.calls_by_provider,
-        outcomes={o.value: n for o, n in report.outcomes.items()},
-        paid_calls=report.paid_calls,
-        outside_runs=report.outside_runs,
-        lead_charges=report.lead_charges,
+    return cost_visible(
+        svc,
+        CostOut(
+            total=report.total,
+            per_prospect=report.per_prospect,
+            prospects=report.prospects,
+            by_provider=report.by_provider,
+            calls_by_provider=report.calls_by_provider,
+            outcomes={o.value: n for o, n in report.outcomes.items()},
+            paid_calls=report.paid_calls,
+            outside_runs=report.outside_runs,
+            lead_charges=report.lead_charges,
+        ),
     )
 
 

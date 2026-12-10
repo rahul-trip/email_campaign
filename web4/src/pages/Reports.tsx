@@ -8,18 +8,16 @@ import { useMode } from "../mode/ModeContext";
 import { Block, ErrorState, PageHeader } from "../ui/core";
 import { Segmented } from "../ui/form";
 import { DailyChart } from "./reports/charts";
-import { FunnelPanel, SourcesPanel } from "./reports/Found";
+import { FunnelPanel } from "./reports/Found";
 import { Bar, Change, Loaded, Panel, Tile } from "./reports/parts";
 import { MAX_DAYS, periodName, PERIODS, type PeriodValue } from "./reports/period";
 import { FitPanel, NotAddedPanel, OutcomesPanel, WritingPanel } from "./reports/Quality";
-import { VendorDetail } from "./reports/VendorDetail";
 
 const CHART_DAYS = 14;
 
 export function ReportsPage() {
   const { words } = useMode();
-  const { me, workspace } = useCurrent();
-  const staff = Boolean(me.user.platform_role);
+  const { workspace } = useCurrent();
   const kind = workspace.kind;
   const navigate = useNavigate();
   const { days: asked } = useSearch({ strict: false }) as { days?: string | number };
@@ -37,7 +35,6 @@ export function ReportsPage() {
   const daily = useQuery({ queryKey: ["report-daily", CHART_DAYS], queryFn: () => ok(client.GET("/api/reports/daily", { params: { query: { days: CHART_DAYS } } })) });
   const quality = useQuery({ queryKey: ["quality"], queryFn: () => ok(client.GET("/api/reports/quality")) });
   const writing = useQuery({ queryKey: ["report-writing", days], queryFn: () => ok(client.GET("/api/reports/writing", { params: { query: { days } } })) });
-  const sources = useQuery({ queryKey: ["report-sources"], queryFn: () => ok(client.GET("/api/reports/sources")) });
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const usage = useUsage();
 
@@ -124,10 +121,8 @@ export function ReportsPage() {
 
         <div className="grid items-start gap-6 xl:grid-cols-2">
           <FunnelPanel query={funnel} days={days} kind={kind} />
-          <SourcesPanel query={sources} />
+          <FitPanel />
         </div>
-
-        <FitPanel />
 
         <div className="grid items-start gap-6 xl:grid-cols-2">
           <NotAddedPanel funnel={funnel} quality={quality} days={days} kind={kind} />
@@ -135,8 +130,6 @@ export function ReportsPage() {
         </div>
 
         {q?.outcomes && <OutcomesPanel outcomes={q.outcomes} />}
-
-        {staff && c && f && <VendorDetail cost={c} funnel={f} days={days} />}
       </div>
     </>
   );

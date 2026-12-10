@@ -45,7 +45,7 @@ export const stageOfFailure = (s: string | null | undefined): string => s ?? "ot
 export function useRefreshAll() {
   const queryClient = useQueryClient();
   return () => {
-    for (const key of ["lead", "timeline", "waterfall", "journey", "linkedin-lead", "directory", "proof-page", "companies", "status", "review", "waiting", "usage", "records", "needs"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    for (const key of ["lead", "timeline", "waterfall", "journey", "linkedin-lead", "proof-page", "companies", "status", "review", "waiting", "usage", "records", "needs"]) void queryClient.invalidateQueries({ queryKey: [key] });
   };
 }
 

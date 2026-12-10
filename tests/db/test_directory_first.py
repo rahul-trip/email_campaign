@@ -244,7 +244,9 @@ def test_a_decision_maker_from_the_directory_skips_the_paid_people_search(
         [person] = uow.contacts.for_company(cid)
         company = uow.companies.get(cid)
         reasons = [
-            e for e in uow.events.for_entity(EntityType.COMPANY, cid) if "directory" in str(e.data)
+            e
+            for e in uow.events.for_entity(EntityType.COMPANY, cid)
+            if "people already known" in str(e.data)
         ]
     assert (person.full_name, person.title) == ("Jane Doe", "CTO")
     assert person.source is ContactSource.DATABASE
