@@ -14,7 +14,8 @@ import { ScrollTabs } from "../ui/phone";
 import { usePhone } from "../ui/usePhone";
 import { ConfirmDialog } from "../ui/overlay";
 import { findEmailAgain, useAct } from "./needsyou/act";
-import { apply, NeedsFilter, OPEN, type Narrow } from "./needsyou/Filter";
+import { apply, NeedsFilter, narrowFromLink, narrowToLink } from "./needsyou/Filter";
+import { useLinkFilters } from "../lib/listState";
 import { HeldCard, type Ask } from "./needsyou/HeldCard";
 import { CreditCard, FailedCard, WebsiteRow } from "./needsyou/OtherRows";
 import { useRefreshAll, type SearchBag } from "./records/data";
@@ -43,7 +44,8 @@ export function NeedsYouPage() {
   const [question, setQuestion] = useState<Question | null>(null);
   // Which "Resume at" is open: one at a time, so there is one primary button. Undefined: the first.
   const [resumeId, setResumeId] = useState<string | null | undefined>(undefined);
-  const [narrow, setNarrow] = useState<Narrow>(OPEN);
+  // The search, filters and sort live in the link, so a reload or a shared link keeps them.
+  const [narrow, setNarrow] = useLinkFilters(narrowFromLink, narrowToLink);
 
   // Held and failed are read apart, so each tab's number is that list's real total (cards show up to 200).
   const decision = useQuery({

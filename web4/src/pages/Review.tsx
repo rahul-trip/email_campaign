@@ -15,6 +15,9 @@ import { DraftPanel } from "./review/Panel";
 import { matchesOnly, NarrowChips, ONLY, Queue, QueueSkeleton, ReviewedToday, type Reviewed, type Sort } from "./review/Queue";
 import { readSkipped, useWide, writeSkipped } from "./review/local";
 import { poll } from "../lib/poll";
+import { choose, keep, readKept } from "../lib/listState";
+
+const SORTS: readonly Sort[] = ["fit", "oldest", "newest"];
 
 /**
  * To approve: the drafts waiting for a person, best fit first. Wide screens split into the queue and
@@ -37,7 +40,7 @@ export function ReviewPage() {
     only?: string;
   };
   const only = ONLY.find((o) => o === onlyParam);
-  const sort: Sort = sortParam === "oldest" || sortParam === "newest" ? sortParam : "fit";
+  const sort: Sort = choose(sortParam, readKept("review").sort, SORTS, "fit");
   const queue = useQuery({
     queryKey: ["review"],
     queryFn: () => ok(client.GET("/api/review", { params: { query: { slim: true } } })),
@@ -241,15 +244,16 @@ export function ReviewPage() {
               onPick={pick}
               sort={sort}
               reviewed={reviewed}
-              onSort={(next) =>
+              onSort={(next) => {
+                keep("review", "sort", next === "fit" ? undefined : next);
                 void navigate({
                   search: (p: Record<string, unknown>) => ({
                     ...p,
                     sort: next === "fit" ? undefined : next,
                   }),
                   replace: true,
-                } as never)
-              }
+                } as never);
+              }}
             />
           }
           detail={panel}
