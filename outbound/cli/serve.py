@@ -232,13 +232,14 @@ def register(app: typer.Typer) -> None:
             threads=threads,
             tick_every=tick_every,
             due_check_every=timedelta(minutes=check_minutes) if check_minutes > 0 else None,
-            periodic=[
-                lambda: _enforce_caps(vendors, notices),
-                lambda: _credit_check(vendors, notices),
-                notices.run,
-                directory.run,
-                activity.prune,
-                admin.purge_due,  # customers whose 30 days to be restored are over
+            periodic=[  # each with the name staff read in an alert
+                ("vendor caps check", lambda: _enforce_caps(vendors, notices)),
+                ("vendor credit check", lambda: _credit_check(vendors, notices)),
+                ("notices job", notices.run),
+                ("lead directory upkeep", directory.run),
+                ("activity log cleanup", activity.prune),
+                # customers whose 30 days to be restored are over
+                ("purge of deleted customers", admin.purge_due),
             ],
             notifier=activity,
             alerts=StaffAlerts(container.identity),

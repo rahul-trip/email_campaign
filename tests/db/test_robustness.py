@@ -142,6 +142,31 @@ def test_the_worker_outlives_a_database_error(
     assert calls["n"] == 3  # it kept going after the first call blew up
 
 
+def test_a_failing_platform_job_is_named_in_the_alert_and_the_others_still_run(
+    engine: Engine, factory: UnitOfWorkFactory
+) -> None:
+    said: list[str] = []
+    ran: list[str] = []
+
+    class Alerts:
+        def error(self, where: str, error: BaseException, *, detail: str = "") -> int:
+            said.append(where)
+            return 1
+
+    def broken() -> None:
+        raise RuntimeError("down")
+
+    worker = Worker(
+        container(engine, factory),
+        lambda _ws: None,  # type: ignore[arg-type,return-value]
+        tick_every=None,
+        periodic=[("lead directory upkeep", broken), ("notices job", lambda: ran.append("n"))],
+        alerts=Alerts(),  # type: ignore[arg-type]
+    )
+    worker.run_periodic()
+    assert said == ["the lead directory upkeep"] and ran == ["n"]
+
+
 # ------------------------------------------------------------------ run states
 
 

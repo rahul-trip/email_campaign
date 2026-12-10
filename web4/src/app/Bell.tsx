@@ -2,12 +2,12 @@ import { Tooltip } from "../ui/Tooltip";
 import { hint } from "../lib/hints";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Bell as BellIcon, ChevronRight } from "lucide-react";
-import { useCallback, useContext, useRef } from "react";
+import { Bell as BellIcon, ChevronDown, ChevronRight } from "lucide-react";
+import { useCallback, useContext, useRef, useState } from "react";
 import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
 import { shortDay } from "../lib/format";
-import { describe, str, TONE, type Notice, type Target } from "../lib/notices";
+import { alertFacts, alertText, describe, str, TONE, type Notice, type Target } from "../lib/notices";
 import { DICTIONARY, modeOf } from "../mode/dictionary";
 import { Button } from "../ui/core";
 import { panelClass, useDismiss, type MenuProps } from "./menus";
@@ -49,6 +49,9 @@ export function Bell({ open, onOpen }: MenuProps) {
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => onOpen(false), [onOpen]);
   useDismiss(root, open, close);
+  // A staff alert opens in place: its facts are the point, and the console has no page for it.
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const notices = useQuery({
     queryKey: ["notifications", workspace?.id ?? null],
     queryFn: () =>
@@ -212,11 +215,18 @@ export function Bell({ open, onOpen }: MenuProps) {
                         .filter(Boolean)
                         .join(" · ");
                       const Icon = said.icon;
+                      const facts = alertFacts(n);
+                      const isOpen = facts !== null && expanded === n.id;
                       return (
                         <li key={n.id}>
                           <button
                             type="button"
-                            onClick={() => follow(n, said.to)}
+                            aria-expanded={facts ? isOpen : undefined}
+                            onClick={() => {
+                              if (!facts) return follow(n, said.to);
+                              if (!n.read) read.mutate(n.id);
+                              setExpanded(isOpen ? null : n.id);
+                            }}
                             className={cx(
                               "flex w-full items-center gap-3 py-3 pr-4 pl-3 text-left hover:bg-surface-3",
                               !n.read && "bg-surface-2",
@@ -248,13 +258,60 @@ export function Bell({ open, onOpen }: MenuProps) {
                                 {detail}
                               </span>
                             </span>
-                            {said.to && (
-                              <ChevronRight
-                                className="size-4 shrink-0 text-muted"
+                            {facts ? (
+                              <ChevronDown
+                                className={cx(
+                                  "size-4 shrink-0 text-muted transition-transform duration-150",
+                                  isOpen && "rotate-180",
+                                )}
                                 aria-hidden
                               />
+                            ) : (
+                              said.to && (
+                                <ChevronRight
+                                  className="size-4 shrink-0 text-muted"
+                                  aria-hidden
+                                />
+                              )
                             )}
                           </button>
+                          {isOpen && facts && (
+                            <div className="space-y-3 border-t border-line bg-surface-2 px-5 py-4">
+                              <dl className="space-y-2">
+                                {facts.map(([label, value]) => (
+                                  <div key={label}>
+                                    <dt className="text-label font-semibold tracking-wide text-muted uppercase">
+                                      {label}
+                                    </dt>
+                                    <dd
+                                      className={cx(
+                                        "text-small break-words text-ink",
+                                        (label === "Message" || label === "In the code") &&
+                                          "font-mono",
+                                      )}
+                                    >
+                                      {value}
+                                    </dd>
+                                  </div>
+                                ))}
+                              </dl>
+                              <div className="flex flex-wrap gap-2">
+                                <Button
+                                  size="sm"
+                                  onClick={() => {
+                                    void navigator.clipboard
+                                      ?.writeText(alertText(said.title, said.detail, facts))
+                                      .then(() => setCopied(n.id));
+                                  }}
+                                >
+                                  {copied === n.id ? "Copied" : "Copy details"}
+                                </Button>
+                                <Button size="sm" onClick={() => follow(n, said.to)}>
+                                  Open admin console
+                                </Button>
+                              </div>
+                            </div>
+                          )}
                         </li>
                       );
                     })}

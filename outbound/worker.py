@@ -101,7 +101,7 @@ class Worker:
         due_check_every: timedelta | None = None,
         stale_after: timedelta = timedelta(minutes=30),
         tick_limit: int = 50,
-        periodic: Sequence[Callable[[], object]] = (),
+        periodic: Sequence[tuple[str, Callable[[], object]]] = (),
         now: Callable[[], datetime] = utcnow,
         notifier: ActivityNotifier | None = None,
         alerts: StaffAlerts | None = None,
@@ -113,7 +113,7 @@ class Worker:
         self._due_check_every = due_check_every  # None: only the tick starts unqueued work
         self._stale_after = stale_after
         self._tick_limit = tick_limit
-        self._periodic = list(periodic)  # platform-wide jobs, once per tick interval
+        self._periodic = list(periodic)  # (plain name, job): platform-wide, once per tick interval
         self._notifier = notifier  # tells the workspace's people what a run or tick did
         self._alerts = alerts  # tells the platform's staff when something crashed
         self._now = now
@@ -395,14 +395,12 @@ class Worker:
 
     def run_periodic(self) -> None:
         """Platform-wide jobs (notices). A failing one is logged and does not stop the others."""
-        for job in self._periodic:
+        for name, job in self._periodic:
             try:
                 job()
             except Exception as error:
-                log.exception("periodic_failed", error_type=type(error).__name__)
-                self._alert(
-                    "a platform job", error, f"Job {getattr(job, '__qualname__', job)!s:.80}."
-                )
+                log.exception("periodic_failed", job=name, error_type=type(error).__name__)
+                self._alert(f"the {name}", error)
 
     def run_once(self) -> bool:
         """One pass in this thread (tests, scripts): every planned job, one after another.

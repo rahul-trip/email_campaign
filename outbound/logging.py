@@ -105,6 +105,11 @@ def _mask_text(text: str) -> str:
     return _AUTH_VALUE.sub(lambda m: f"{m.group(1)} {REDACTED}", text)
 
 
+def mask_text(text: str) -> str:
+    """The same masking the log uses, for text shown to staff outside the log."""
+    return _mask_text(text)
+
+
 def _is_sensitive_key(key: str) -> bool:
     lowered = key.lower()
     if lowered.endswith("tokens"):  # input_tokens, output_tokens: counts, not credentials

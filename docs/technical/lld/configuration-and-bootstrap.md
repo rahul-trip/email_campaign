@@ -40,7 +40,7 @@ This is where a process gets its settings and builds its objects. Settings come 
 | `outbound/pipeline.py::discover_companies` | function | Search for companies that fit the campaign and add them through intake |
 | `outbound/pipeline.py::metered_search_or_none` | function | Tavily behind the meter, or `None` without a key (scripts) |
 | `outbound/pipeline.py::api_vendors` | function | The raw Tavily and writer-model clients a web request may use, from the console's keys and model settings (`api/app.py::create_app_from_container` wraps it in `LiveProviders` and `checked_every(30, ...)`, so the API and the worker use the same keys) |
-| `outbound/services/staff_alerts.py::StaffAlerts` | class | Alerts in the admin console's bell for every active platform staff member: one per key (a key carries the day or the hour), never raising |
+| `outbound/services/staff_alerts.py::StaffAlerts` | class | Alerts in the admin console's bell for every active platform staff member: one per key (a key carries the day or the hour), never raising; a crash alert (`error`) carries labelled `facts`: meaning by error type, the cleaned and masked message (`error_message`), the place in `outbound/` (`code_location`), context, time and what to do |
 
 ## How settings load
 
