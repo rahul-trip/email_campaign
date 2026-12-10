@@ -666,6 +666,9 @@ class AdminService:
                     "A search or run is working in this workspace. Stop its automatic work, "
                     "wait for the run to end, then try again.",
                 )  # fmt: skip
+            # Everything found for the leads is shared with the directory first (ADR 0056):
+            # emptying a workspace is not saying what vendors proved is wrong.
+            shared = uow.directory.sync(None)
             counts = uow.erasure.purge_leads()
             uow.commit()
         removed = {table: n for table, n in counts.items() if n}
@@ -676,7 +679,10 @@ class AdminService:
                 data={"rows": sum(counts.values()), "companies": counts.get("companies", 0)},
             )  # fmt: skip
             p.commit()
-        log.info("leads_emptied", rows=sum(counts.values()), companies=counts.get("companies", 0))
+        log.info(
+            "leads_emptied", rows=sum(counts.values()), companies=counts.get("companies", 0),
+            **{f"directory_{kind}": n for kind, n in shared.items()},
+        )  # fmt: skip
         return removed
 
     def purge(self, workspace_id: str, *, by: str | None = None) -> dict[str, int]:
