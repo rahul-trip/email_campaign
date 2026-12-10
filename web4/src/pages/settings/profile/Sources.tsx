@@ -141,8 +141,8 @@ function Section({ icon, title, action, children, first }: { icon: ReactNode; ti
         <span className="flex size-6 shrink-0 items-center justify-center text-ink-2" aria-hidden>
           {icon}
         </span>
-        <h3 className="tnum min-w-0 flex-1 text-small font-semibold text-ink-2">{title}</h3>
-        {action}
+        <h3 className="tnum min-w-32 flex-1 text-small font-semibold text-ink-2">{title}</h3>
+        {action && <div className="max-[480px]:w-full max-[480px]:pl-9">{action}</div>}
       </div>
       {children && <div className="mt-2 space-y-2 pl-9">{children}</div>}
     </section>
@@ -198,7 +198,7 @@ function LinkForm({ kind, label, placeholder, change, onDone }: { kind: Kind; la
   return (
     <form onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && onDone()} className="flex flex-wrap gap-2">
       <Input aria-label={label} value={text} maxLength={500} autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder={placeholder} onChange={(e) => setText(e.target.value)} className="min-w-0 flex-1 basis-56" disabled={change.isPending} />
-      <Button type="submit" variant="secondary" busy={change.isPending} disabled={!text.trim()}>
+      <Button type="submit" variant="secondary" busy={change.isPending} disabled={!text.trim()} disabledReason="Add some text first.">
         Add
       </Button>
       <Button variant="tertiary" onClick={onDone} disabled={change.isPending}>

@@ -3,6 +3,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
+import { poll, pollWhile } from "../lib/poll";
 import { isViewing, useCurrent } from "../app/session";
 import { ago, credits, duration, plainError, words as plain } from "../lib/format";
 import { candidateVerdict, describe, discoverySource, leadStatus, runStatus, serviceName } from "../lib/status";
@@ -38,14 +39,14 @@ export function SearchPage() {
   const run = useQuery({
     queryKey: ["run", runId],
     queryFn: () => ok(client.GET("/api/runs/{run_id}", path)),
-    refetchInterval: (q) => (["queued", "running"].includes(q.state.data?.status ?? "") ? 3000 : false),
+    ...pollWhile<{ status?: string }>((d) => ["queued", "running"].includes(d?.status ?? ""), false),
   });
   const live = ["queued", "running"].includes(run.data?.status ?? "");
-  const poll = live ? 3000 : false;
-  const candidates = useQuery({ queryKey: ["run-candidates", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/candidates", path)), refetchInterval: poll });
-  const searches = useQuery({ queryKey: ["run-searches", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/searches", path)), refetchInterval: poll });
-  const leads = useQuery({ queryKey: ["run-leads", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/leads", path)), refetchInterval: poll, enabled: !!run.data });
-  const calls = useQuery({ queryKey: ["run-calls", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/calls", path)), refetchInterval: poll, enabled: !!run.data });
+  const polling = live ? poll.live : { refetchInterval: false as const };
+  const candidates = useQuery({ queryKey: ["run-candidates", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/candidates", path)), ...polling });
+  const searches = useQuery({ queryKey: ["run-searches", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/searches", path)), ...polling });
+  const leads = useQuery({ queryKey: ["run-leads", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/leads", path)), ...polling, enabled: !!run.data });
+  const calls = useQuery({ queryKey: ["run-calls", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/calls", path)), ...polling, enabled: !!run.data });
   const [show, setShow] = useUrlParam<Show>("show", "all", SHOWS);
   // Job seekers: why a search's companies did not become ones to work (sellers get 409, so it is not asked).
   const screening = useQuery({ queryKey: ["run-screening", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/screening", path)), enabled: kind === "job_seeker" && !live && !!run.data });

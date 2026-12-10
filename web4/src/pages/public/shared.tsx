@@ -126,7 +126,7 @@ export function FrameLoading({ title }: { title: string }) {
 
 /** A text link styled as the quiet action under a form. */
 export const QuietLink = ({ href, children }: { href: string; children: ReactNode }) => (
-  <a href={href} className="inline-flex min-h-8 items-center text-small font-semibold text-primary underline-offset-2 hover:underline pointer-coarse:min-h-11">
+  <a href={href} className="inline-flex min-h-8 items-center text-small font-semibold text-primary underline-offset-2 hover:underline pointer-coarse:min-h-11 max-sm:min-h-11">
     {children}
   </a>
 );

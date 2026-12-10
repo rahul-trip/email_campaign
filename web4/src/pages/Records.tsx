@@ -7,7 +7,7 @@ import { isViewing, useCurrent } from "../app/session";
 import { a } from "../mode/dictionary";
 import { useMode } from "../mode/ModeContext";
 import { ModeBadge } from "../ui/badges";
-import { Block, Button, buttonClass, Empty, ErrorState } from "../ui/core";
+import { Block, Button, buttonClass, Empty, ErrorState, ZeroResults } from "../ui/core";
 import { ActiveChips, PhoneControls, ScrollTabs, SortSheet } from "../ui/phone";
 import { usePhone } from "../ui/usePhone";
 import { Select } from "../ui/form";
@@ -21,6 +21,7 @@ import { FindPeopleDialog, MAX_FIND } from "./records/FindPeople";
 import { defaultDirection, PHONE_SORTS, PhoneCard, PhoneFilterSheet } from "./records/Phone";
 import { RecordTable } from "./records/Table";
 import { ViewMenu } from "./records/ViewMenu";
+import { poll } from "../lib/poll";
 
 const SORTS = [
   ["newest", "Newest"],
@@ -68,15 +69,15 @@ export function RecordsPage() {
     queryKey: ["companies", "records", search],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { ...query, sort, direction, include: "summary", limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE } } })),
     placeholderData: keepPreviousData,
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   const inArchive = tab === "archived";
-  const counts = useQuery({ queryKey: ["companies", "counts", query], queryFn: () => filterCounts(query), placeholderData: keepPreviousData, refetchInterval: 30_000 });
+  const counts = useQuery({ queryKey: ["companies", "counts", query], queryFn: () => filterCounts(query), placeholderData: keepPreviousData, ...poll.lists });
   // A tab keeps the other filters, so its number is counted with them.
   const liveQuery = { ...listQuery(search, "tab"), archived: undefined };
   const archivedQuery = { ...liveQuery, archived: true as const };
-  const live = useQuery({ queryKey: ["companies", "counts", liveQuery], queryFn: () => filterCounts(liveQuery), placeholderData: keepPreviousData, refetchInterval: 20_000 });
-  const archivedHere = useQuery({ queryKey: ["companies", "counts", archivedQuery], queryFn: () => filterCounts(archivedQuery), placeholderData: keepPreviousData, refetchInterval: 20_000 });
+  const live = useQuery({ queryKey: ["companies", "counts", liveQuery], queryFn: () => filterCounts(liveQuery), placeholderData: keepPreviousData, ...poll.counts });
+  const archivedHere = useQuery({ queryKey: ["companies", "counts", archivedQuery], queryFn: () => filterCounts(archivedQuery), placeholderData: keepPreviousData, ...poll.counts });
   const tabCount = (t: TabKey) => (t === "archived" ? archivedHere.data?.total : t === "all" ? live.data?.total : live.data?.buckets[TAB_BUCKET[t] as Schemas["Bucket"]]);
 
   // Selecting rows (bulk)
@@ -114,13 +115,13 @@ export function RecordsPage() {
       </span>
       {total > PAGE_SIZE && (
         <div className="flex items-center gap-2">
-          <Button size="sm" disabled={page <= 1} onClick={() => void navigate({ to: ".", search: ((p: SearchBag) => ({ ...p, page: page - 1 > 1 ? page - 1 : undefined })) as never })}>
+          <Button size="sm" disabled={page <= 1} disabledReason="You are on the first page." onClick={() => void navigate({ to: ".", search: ((p: SearchBag) => ({ ...p, page: page - 1 > 1 ? page - 1 : undefined })) as never })}>
             <ChevronLeft className="size-4" aria-hidden /> Previous
           </Button>
           <span className="tnum">
             {page} / {pages}
           </span>
-          <Button size="sm" disabled={page >= pages} onClick={() => void navigate({ to: ".", search: ((p: SearchBag) => ({ ...p, page: page + 1 })) as never })}>
+          <Button size="sm" disabled={page >= pages} disabledReason="You are on the last page." onClick={() => void navigate({ to: ".", search: ((p: SearchBag) => ({ ...p, page: page + 1 })) as never })}>
             Next <ChevronRight className="size-4" aria-hidden />
           </Button>
         </div>
@@ -153,7 +154,7 @@ export function RecordsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-page font-semibold text-ink">{words.leads}</h1>
           {/* A view replaces the filters; the order stays. */}
-          <ViewMenu search={search} onPick={(v) => void navigate({ to: ".", search: { sort: search.sort, ...v.search } as never, replace: true })} />
+          {!inArchive && <ViewMenu search={search} onPick={(v) => void navigate({ to: ".", search: { sort: search.sort, ...v.search } as never, replace: true })} />}
         </div>
         {/* Do not offer Run search / Add action links to a read-only viewer. */}
         {!readOnly && (
@@ -444,26 +445,17 @@ function Blockers({ search, tab, active, set }: { search: SearchBag; tab: TabKey
   ].filter((w) => w.matches > 0);
   const n = parts.length;
   return (
-    <div className="card flex flex-wrap items-start gap-x-8 gap-y-4 p-6">
-      <div className="min-w-64 flex-1">
-        <div className="flex items-center gap-2 text-heading font-semibold text-ink">
-          <FilterX className="size-5" aria-hidden /> No {inArchive ? "archived " : ""}
-          {words.records.toLowerCase()} match {n === 1 ? "this filter" : `all ${n} filters`}.
-        </div>
-        <p className="mt-1 text-body text-muted">{ways.length ? "Change one thing to see matches." : "Removing one filter is not enough. Clear them, or try another search."}</p>
-      </div>
-      <div className="flex min-w-64 flex-1 flex-col items-start gap-2">
-        {ways.map((w, i) => (
-          <button key={w.label} type="button" onClick={w.go} className={i === 0 ? "min-h-10 rounded-control border border-line-strong bg-surface px-4 text-body font-semibold text-ink hover:bg-surface-2" : "min-h-8 rounded-control px-2 text-body font-semibold text-ink-2 hover:bg-surface-2"}>
-            {w.label} to see <span className="tnum">{w.matches}</span> {w.matches === 1 ? "match" : "matches"}
-          </button>
-        ))}
-        {!ways.length && <Button onClick={() => set({ ...NO_FILTERS, tab: inArchive ? "archived" : undefined })}>Clear filters</Button>}
+    <ZeroResults
+      title={`No ${inArchive ? "archived " : ""}${words.records.toLowerCase()} match ${n === 1 ? "this filter" : `all ${n} filters`}.`}
+      hint={ways.length ? "Change one thing to see matches." : "Removing one filter is not enough. Clear them, or try another search."}
+      ways={ways.map((w) => ({ label: w.label, matches: w.matches, go: w.go }))}
+      clear={ways.length ? undefined : { label: "Clear filters", go: () => set({ ...NO_FILTERS, tab: inArchive ? "archived" : undefined }) }}
+      extra={
         <Link to="/campaigns" className="inline-flex min-h-8 items-center px-2 text-body font-semibold text-primary hover:underline">
           Widen {words.criteria}
         </Link>
-      </div>
-    </div>
+      }
+    />
   );
 }
 

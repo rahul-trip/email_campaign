@@ -11,6 +11,7 @@ import { Block, Card, ErrorState } from "../../ui/core";
 import { LeadIcon } from "../../ui/LeadIcon";
 import { groupByCompany, PAGE } from "../linkedin/data";
 import { LINK } from "./parts";
+import { poll } from "../../lib/poll";
 
 const NAMED = 3;
 const CHIP =
@@ -26,7 +27,7 @@ export function LinkedInReady() {
           params: { query: { state: "drafted", sort: "fit", limit: PAGE } },
         }),
       ),
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   if (drafts.isError && !drafts.data)
     return (

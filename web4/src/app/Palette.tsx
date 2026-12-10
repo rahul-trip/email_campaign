@@ -12,6 +12,7 @@ import { useNav } from "./nav";
 import { useSidebar } from "./sidebar";
 import { useCurrent } from "./session";
 import { startTour } from "../tour/start";
+import { Tooltip } from "../ui/Tooltip";
 
 /** Whether a key press happened while the person was typing, where letters are text, not shortcuts. */
 export const typing = (target: EventTarget | null) => {
@@ -205,9 +206,9 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
           placeholder={`Search pages, ${words.records.toLowerCase()} and actions`}
           className="min-h-16 flex-1 bg-transparent text-body-lg text-ink outline-none placeholder:text-faint"
         />
-        <button type="button" onClick={onClose} aria-label="Close" className="rounded-md">
+        <Tooltip text="Close"><button type="button" onClick={onClose} aria-label="Close" className="rounded-md">
           <Kbd>Esc</Kbd>
-        </button>
+        </button></Tooltip>
       </div>
       <div id={listId} role="listbox" aria-label="Results" className="max-h-[min(28rem,60dvh)] overflow-y-auto py-2">
         {groups.map((g) => {
@@ -292,9 +293,9 @@ export function Shortcuts({ open, onClose }: { open: boolean; onClose: () => voi
           <h2 id={titleId} className="text-heading font-semibold text-ink">
             Keyboard shortcuts
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-md">
+          <Tooltip text="Close"><button type="button" onClick={onClose} aria-label="Close" className="rounded-md">
             <Kbd>Esc</Kbd>
-          </button>
+          </button></Tooltip>
         </div>
         <dl className="divide-y divide-line">
           {SHORTCUTS.map((s) => (

@@ -1,12 +1,12 @@
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, FilterX, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client, ok } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
 import { cx } from "../lib/cx";
 import { useMode } from "../mode/ModeContext";
-import { Button, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
+import { Button, buttonClass, Empty, ErrorState, PageHeader, ZeroResults } from "../ui/core";
 import { Segmented, Select } from "../ui/form";
 import { FilterPill } from "../ui/nav";
 import { ActiveChips, PhoneControls, ScrollTabs, SortSheet } from "../ui/phone";
@@ -17,6 +17,7 @@ import { flag, ResetFilters, SCORE_MIN, SearchField, str, useUrlState, type Bag 
 import { GRID, Queue, Skeleton } from "./linkedin/Queue";
 import { Reader } from "./linkedin/Reader";
 import { useWide } from "./review/local";
+import { poll } from "../lib/poll";
 
 type Sort = "fit" | "newest" | "company";
 const SORTS: { value: Sort; label: string }[] = [
@@ -64,7 +65,7 @@ export function LinkedInPage() {
     queryKey: ["linkedin", "page", state, f, sort, direction, limit],
     queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state, ...f, sort, direction, limit } } })),
     placeholderData: keepPreviousData,
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   // A tab counts every message in its state, never what the filters leave: the menu's badge counts the same.
   const tabCounts = useQueries({ queries: STATES.map((s) => ({ queryKey: ["linkedin", "count", s], queryFn: () => countOf(s, filtersOf({})), staleTime: 15_000 })) });
@@ -276,24 +277,12 @@ export function LinkedInPage() {
         <Skeleton />
       ) : groups.length === 0 ? (
         filtered ? (
-          <div className="card flex flex-wrap items-start gap-x-8 gap-y-4 p-6">
-            <div className="min-w-64 flex-1">
-              <div className="flex items-center gap-2 text-heading font-semibold text-ink">
-                <FilterX className="size-5" aria-hidden /> No messages match {active.length === 1 ? "this filter" : `all ${active.length} filters`}.
-              </div>
-              <p className="mt-1 text-body text-muted">Take one away to see what is left.</p>
-            </div>
-            <div className="flex min-w-64 flex-1 flex-col items-start gap-2">
-              {active.map((a, i) => {
-                const n = blockerCounts[i]?.data;
-                return (
-                  <Button key={a.key} variant="secondary" disabled={!n} onClick={() => set({ ...a.off, draft: undefined, company: undefined })}>
-                    Remove {a.label} to see {n ?? "…"} {n === 1 ? "message" : "messages"}
-                  </Button>
-                );
-              })}
-            </div>
-          </div>
+          <ZeroResults
+            title={`No messages match ${active.length === 1 ? "this filter" : `all ${active.length} filters`}.`}
+            hint="Take one away to see what is left."
+            noun={["message", "messages"]}
+            ways={active.map((a, k) => ({ label: `Remove ${a.label}`, matches: blockerCounts[k]?.data ?? undefined, go: () => set({ ...a.off, draft: undefined, company: undefined }) }))}
+          />
         ) : state === "drafted" ? (
           <Empty
             title={mode === "job" ? "No one to connect with yet" : "No LinkedIn messages yet"}

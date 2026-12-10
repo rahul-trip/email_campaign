@@ -2,6 +2,7 @@ import { AlertCircle, Check, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { Button } from "./core";
+import { Tooltip } from "./Tooltip";
 
 // ------------------------------------------------------------------ toasts
 
@@ -68,9 +69,9 @@ function Toast({ toast, onDone }: { toast: ToastItem; onDone: () => void }) {
             Undo
           </Button>
         )}
-        <button type="button" onClick={onDone} aria-label="Dismiss" className="inline-flex size-6 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink">
+        <Tooltip text="Dismiss"><button type="button" onClick={onDone} aria-label="Dismiss" className="inline-flex size-6 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink">
           <X className="size-4" aria-hidden />
-        </button>
+        </button></Tooltip>
       </div>
       {toast.undo && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-primary" style={{ animation: `countdown ${ms}ms linear forwards` }} />}
     </div>

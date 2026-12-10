@@ -174,7 +174,7 @@ export function PersonDraft({ row, readOnly, onChanged, onRestored, children }: 
           </Field>
           <Field label="Message after they accept">{(props) => <Textarea rows={8} value={message} onChange={(e) => setMessage(e.target.value)} {...props} />}</Field>
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" busy={save.isPending} disabled={!note.trim() || !message.trim()} onClick={() => save.mutate()}>
+            <Button variant="primary" busy={save.isPending} disabled={!note.trim() || !message.trim()} disabledReason="Both the note and the message need text." onClick={() => save.mutate()}>
               Save changes
             </Button>
             <Button

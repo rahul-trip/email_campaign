@@ -34,7 +34,7 @@ export function TopCard({
         <h3 className="min-w-0 flex-1 text-heading font-semibold break-words text-ink">
           {company.hot && <Flame className="mr-1 inline size-4 align-[-2px] text-attention-dot" aria-label={hotWord} />}
           {name}
-          {role && ` — ${role}`}
+          {role && <span className="mt-0.5 block text-body font-medium text-ink-2">{role}</span>}
         </h3>
         {score != null && (
           <span className="tnum inline-flex min-h-7 shrink-0 items-center rounded-full bg-surface-3 px-2.5 text-small font-semibold text-ink">

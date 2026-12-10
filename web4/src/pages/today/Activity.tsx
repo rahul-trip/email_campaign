@@ -14,6 +14,7 @@ import { useMode } from "../../mode/ModeContext";
 import { ErrorState } from "../../ui/core";
 import { describe, FEED_KINDS, type Notice } from "./notices";
 import { LINK, Panel, Rows } from "./parts";
+import { poll } from "../../lib/poll";
 
 const SHOWN = 5;
 
@@ -49,7 +50,7 @@ export function Activity() {
           params: { query: { workspace_id: workspace.id } },
         }),
       ),
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   const mine = (notices.data?.items ?? []).filter(
     (n) =>

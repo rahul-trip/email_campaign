@@ -331,7 +331,7 @@ function Signer({ box, may }: { box: Box; may: boolean }) {
           </fieldset>
           <Problem error={put.error} />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" size="sm" busy={put.isPending} disabled={!changed}>
+            <Button type="submit" variant="primary" size="sm" busy={put.isPending} disabled={!changed} disabledReason="Nothing has changed.">
               Save signer
             </Button>
             <Button variant="tertiary" size="sm" onClick={() => setEditing(false)} disabled={put.isPending}>
@@ -446,7 +446,7 @@ function ImapForm({ start, onClose, onDone }: { start: string; onClose: () => vo
       </div>
       <Problem error={connect.error} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" busy={connect.isPending} disabled={!address.includes("@") || !host.trim() || !password}>
+        <Button type="submit" variant="primary" busy={connect.isPending} disabled={!address.includes("@") || !host.trim() || !password} disabledReason="Fill in the address, server and password.">
           Test and connect
         </Button>
         <Button variant="tertiary" onClick={onClose} disabled={connect.isPending}>

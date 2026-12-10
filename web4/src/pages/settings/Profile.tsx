@@ -335,7 +335,7 @@ function ProfileForm({ embedded = false }: { embedded?: boolean }) {
         {can && (
           <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface/95 px-4 py-3 backdrop-blur">
             {seeker && <TrueCheck checked={sure} onChange={setSure} about="Saving confirms every part." />}
-            <Button type="submit" variant={embedded ? "secondary" : "primary"} busy={save.isPending} disabled={Boolean(privacy) || (seeker && !sure)} aria-describedby={seeker && !sure ? "save-needs-tick" : undefined}>
+            <Button type="submit" variant={embedded ? "secondary" : "primary"} busy={save.isPending} disabled={Boolean(privacy) || (seeker && !sure)} disabledReason="Fix the privacy list or tick the confirmation first." aria-describedby={seeker && !sure ? "save-needs-tick" : undefined}>
               Confirm and save
             </Button>
             {seeker && !sure && (

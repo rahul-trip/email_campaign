@@ -125,7 +125,7 @@ export function ResetPassword({ token }: { token: string }) {
             Reset links work once and expire after 30 minutes. This one was used or has run out. Ask for a new one; your password has not changed.
           </Notice>
         )}
-        <Button type="submit" variant="primary" busy={reset.isPending} disabled={!passwordMeetsRule(password) || password !== again} className="w-full">
+        <Button type="submit" variant="primary" busy={reset.isPending} disabled={!passwordMeetsRule(password) || password !== again} disabledReason="Use a password that meets the rule, typed twice." className="w-full">
           Save and sign in
         </Button>
       </form>
@@ -354,7 +354,7 @@ function NewAccount({ token, email, title, subtitle, workspace }: { token: strin
           <input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
           <span>Product news and tips by email</span>
         </label>
-        <Button type="submit" variant="primary" busy={accept.isPending} disabled={!passwordMeetsRule(password) || !terms || !name.trim()} className="w-full">
+        <Button type="submit" variant="primary" busy={accept.isPending} disabled={!passwordMeetsRule(password) || !terms || !name.trim()} disabledReason="Add your name, a password and accept the terms." className="w-full">
           Create my account
         </Button>
       </form>

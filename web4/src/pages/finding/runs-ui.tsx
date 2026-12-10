@@ -11,6 +11,7 @@ import { StatusBadge } from "../../ui/badges";
 import { useToast } from "../../ui/overlay";
 import { STAGES, STAGE_LABEL, countsOf, discovering, discoveryLine, phaseLabel, stageLabel, stagesDone, totalsOf } from "./runs";
 import { isViewing, useCurrent } from "../../app/session";
+import { poll, pollWhile } from "../../lib/poll";
 
 export type Run = Awaited<ReturnType<typeof getRuns>>[number];
 export const getRuns = () => ok(client.GET("/api/runs"));
@@ -83,7 +84,7 @@ export const useRuns = () =>
   useQuery({
     queryKey: ["runs"],
     queryFn: getRuns,
-    refetchInterval: (query) => (query.state.data?.some(isLive) ? 2000 : 10000),
+    ...pollWhile<Run[]>((d) => Boolean(d?.some(isLive))),
   });
 
 export function useCancel() {
@@ -134,7 +135,7 @@ export function RunningSearch({ run }: { run: Run }) {
     queryKey: ["run-candidates", run.id],
     queryFn: () => ok(client.GET("/api/runs/{run_id}/candidates", { params: { path: { run_id: run.id } } })),
     enabled: discovered && !totals.hasDiscovery,
-    refetchInterval: 3000,
+    ...poll.live,
   });
   const f = foundFit(run) ?? (discovered && kept.data ? { found: kept.data.length, fit: kept.data.filter((c) => c.verdict === "accepted").length } : null);
   const steps = (withDiscovery ? 1 : 0) + STAGES.length;

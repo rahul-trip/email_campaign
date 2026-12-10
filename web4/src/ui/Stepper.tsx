@@ -17,7 +17,7 @@ export function Stepper({ byStatus, attention }: { byStatus: Record<string, numb
             <span className={cx("text-body", waiting ? "font-semibold text-ink" : "text-ink-2")}>{stage.label}</span>
             <span className="flex items-baseline gap-2">
               {waiting && <span className="text-label font-semibold text-attention">Waiting for you</span>}
-              <span className={cx("tnum text-body font-semibold", waiting ? "text-primary-on-soft" : "text-ink")}>{n ?? "—"}</span>
+              <span className={cx("tnum text-body font-semibold", waiting ? "text-primary-on-soft" : "text-ink")}>{n ?? 0}</span>
             </span>
           </li>
         );

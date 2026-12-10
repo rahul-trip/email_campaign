@@ -14,6 +14,7 @@ import type { ReviewItem } from "../lib/cards";
 import { DraftPanel } from "./review/Panel";
 import { matchesOnly, NarrowChips, ONLY, Queue, QueueSkeleton, ReviewedToday, type Reviewed, type Sort } from "./review/Queue";
 import { readSkipped, useWide, writeSkipped } from "./review/local";
+import { poll } from "../lib/poll";
 
 /**
  * To approve: the drafts waiting for a person, best fit first. Wide screens split into the queue and
@@ -40,7 +41,7 @@ export function ReviewPage() {
   const queue = useQuery({
     queryKey: ["review"],
     queryFn: () => ok(client.GET("/api/review", { params: { query: { slim: true } } })),
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   const boxes = useQuery({
     queryKey: ["mailboxes"],

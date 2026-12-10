@@ -10,6 +10,7 @@ import { Block, Button, Card } from "../../ui/core";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
 import { inSentence } from "./common";
 import { clockOrDay, foundFit, isLive, Pill, type Run } from "./runs-ui";
+import { poll } from "../../lib/poll";
 
 /**
  * "Automatic work": whether the engine runs, what it does next, and (for admins) the one way to stop
@@ -23,8 +24,8 @@ export function EngineCard({ runs }: { runs: Run[] | undefined }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [asking, setAsking] = useState(false);
-  const raw = useQuery({ queryKey: ["engine"], queryFn: () => ok(client.GET("/api/engine")), refetchInterval: 60_000 });
-  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 30_000 });
+  const raw = useQuery({ queryKey: ["engine"], queryFn: () => ok(client.GET("/api/engine")), ...poll.lists });
+  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), ...poll.lists });
   const flip = useMutation({
     mutationFn: (to: "start" | "stop") => ok(to === "stop" ? client.POST("/api/engine/stop") : client.POST("/api/engine/start")),
     onSuccess: (_, to) => {

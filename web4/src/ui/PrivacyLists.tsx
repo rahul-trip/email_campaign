@@ -10,6 +10,7 @@ import { avoidGroups, groupRelation, proposalKept, setGroup, sitesText } from ".
 import { PRIVACY_WORDS as W } from "../lib/words";
 import { Button } from "./core";
 import { Input, Select } from "./form";
+import { Tooltip } from "./Tooltip";
 
 /** Enter in an add box adds the row, and never submits the page around it. */
 const onEnter = (add: () => void) => (e: KeyboardEvent) => {
@@ -215,9 +216,9 @@ export function KeepPrivate({ values, onChange }: { values: PrivateTerm[]; onCha
             <span className="min-w-0 basis-32 text-body break-words text-ink">{t.term}</span>
             {looksLikeTitle(t.term) && <TitleLabel />}
             <Input className="min-w-0 flex-1 basis-48" aria-label={W.safeLabel(t.term)} value={t.safe_phrase} maxLength={160} onChange={(e) => onChange(values.map((x, j) => (j === i ? { ...x, safe_phrase: e.target.value } : x)))} />
-            <button type="button" aria-label={W.remove(t.term)} onClick={() => onChange(values.filter((_, j) => j !== i))} className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2 pointer-coarse:size-11">
+            <Tooltip text={W.remove(t.term)}><button type="button" aria-label={W.remove(t.term)} onClick={() => onChange(values.filter((_, j) => j !== i))} className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2 pointer-coarse:size-11">
               <X className="size-4" aria-hidden />
-            </button>
+            </button></Tooltip>
           </li>
         ))}
       </ul>

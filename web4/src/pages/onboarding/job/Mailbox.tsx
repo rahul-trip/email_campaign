@@ -63,7 +63,7 @@ export function JobMailbox({ go, finish }: { go: (n: number) => void; finish: ()
           Not now: keep it in Outbound
         </Button>
         {sender ? (
-          <Button variant="primary" busy={approve.isPending} disabled={gate.unseen} onClick={save}>
+          <Button variant="primary" busy={approve.isPending} disabled={gate.unseen} disabledReason="Read the note first." onClick={save}>
             {item ? (
               <span>
                 Approve &amp; save draft to <span className="whitespace-nowrap">{sender.address}</span>

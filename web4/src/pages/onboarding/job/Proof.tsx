@@ -155,7 +155,7 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
       <SaveError message={fail} />
       {brief.isPending && <p role="status" className="text-small text-muted">Writing what we look for from your answers. It can take up to a minute; please stay on this page.</p>}
       <StepFooter onBack={() => go(2)} note={<TrueCheck checked={sure} onChange={setSure} about="Confirms your whole profile: steps 1 to 3." />}>
-        <Button type="submit" variant="primary" busy={save.isPending || brief.isPending} disabled={!sure}>Show me matching companies <ArrowRight className="size-4" aria-hidden /></Button>
+        <Button type="submit" variant="primary" busy={save.isPending || brief.isPending} disabled={!sure} disabledReason="Tick the box that confirms it first.">Show me matching companies <ArrowRight className="size-4" aria-hidden /></Button>
       </StepFooter>
     </form>
   );

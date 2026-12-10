@@ -18,6 +18,7 @@ import {
   rememberWorkspace,
   useMe,
 } from "./session";
+import { poll } from "../lib/poll";
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 const clock = (date: Date) =>
@@ -56,8 +57,7 @@ export function Bell({ open, onOpen }: MenuProps) {
           params: { query: { workspace_id: workspace?.id ?? null } },
         }),
       ),
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
+    ...poll.lists,
   });
   const read = useMutation({
     mutationFn: (id: string | null) =>

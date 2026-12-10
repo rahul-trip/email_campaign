@@ -10,6 +10,7 @@ import { useMode } from "../../mode/ModeContext";
 import { ErrorState } from "../../ui/core";
 import { LeadIcon } from "../../ui/LeadIcon";
 import { LINK, Panel, Rows } from "./parts";
+import { poll } from "../../lib/poll";
 
 const SHOWN = 5;
 const isToday = (iso: string) =>
@@ -27,7 +28,7 @@ export function PlansDue() {
         }),
       ),
     placeholderData: keepPreviousData,
-    refetchInterval: 60_000,
+    ...poll.lists,
   });
   const total = due.data?.total ?? 0;
   if (due.data && total === 0) return null;

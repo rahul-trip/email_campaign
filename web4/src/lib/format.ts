@@ -96,3 +96,9 @@ export const plainError = (text: string | null | undefined): string =>
     .replace(/(\d+) ([a-z]+)\(s\)/gi, (_, n: string, word: string) => `${n} ${word}${n === "1" ? "" : "s"}`)
     .replace(/\(s\)/g, "s")
     .replace(/(?<![\w./@=?&#-])[a-z]+(?:_[a-z]+)+(?![\w@/=-]|\.\w)/g, code);
+
+/** A campaign always has a name on screen: the seeded "default" and a blank one read as Untitled. */
+export const campaignName = (name?: string | null, fallback = "Untitled campaign"): string => {
+  const n = (name ?? "").trim();
+  return !n || n.toLowerCase() === "default" ? fallback : n;
+};

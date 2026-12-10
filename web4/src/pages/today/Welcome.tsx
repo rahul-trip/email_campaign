@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { client, ok } from "../../api/client";
-import { useCurrent } from "../../app/session";
+import { isViewing, useCurrent } from "../../app/session";
 import { cx } from "../../lib/cx";
 import { useMailboxState } from "../../lib/mailboxState";
 import { useCounts } from "../../lib/usage";
@@ -15,6 +15,7 @@ import { PAGE } from "../linkedin/data";
 import { activeOf, readBrief, useCampaigns, useProfile, type Profile } from "../onboarding/api";
 import { salaryFrom } from "../onboarding/job/form";
 import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, rolesOfSearch, SOURCE_KINDS, sourcesNote, type Target } from "./nextStep";
+import { poll } from "../../lib/poll";
 
 const KIND_LABEL: Record<(typeof SOURCE_KINDS)[number], string> = { resume: "Résumé", linkedin: "LinkedIn", github: "GitHub", website: "Website" };
 const tap = "inline-flex min-h-8 items-center pointer-coarse:min-h-11";
@@ -42,7 +43,10 @@ export function Welcome({ children }: { children?: ReactNode }) {
         {children}
       </div>
       <div className="min-w-0 lg:col-span-4">
-        <Snapshot job={job} profile={profile} />
+        <ProfileLine job={job} profile={profile} />
+        <div className="max-lg:hidden">
+          <Snapshot job={job} profile={profile} />
+        </div>
       </div>
     </section>
   );
@@ -62,7 +66,7 @@ function Summary() {
 const useSources = (enabled: boolean) => useQuery({ queryKey: ["candidate-sources"], queryFn: () => ok(client.GET("/api/candidate/sources")), staleTime: 10_000, enabled });
 
 /** The profile's facts as the snapshot and the next step both read them. */
-function useFacts(job: boolean, profile: ReturnType<typeof useProfile>) {
+export function useFacts(job: boolean, profile: ReturnType<typeof useProfile>) {
   const campaigns = useCampaigns();
   const sources = useSources(job);
   const active = activeOf(campaigns.data);
@@ -76,6 +80,7 @@ function useFacts(job: boolean, profile: ReturnType<typeof useProfile>) {
 
 function NextStepCard({ job, nouns, profile, kind }: { job: boolean; nouns: { message: string; messages: string }; profile: ReturnType<typeof useProfile>; kind: string | null | undefined }) {
   const setup = useSetup();
+  const readOnly = isViewing(useCurrent().workspace);
   const { status, review } = useCounts();
   const runs = useRuns();
   const { fs, have } = useFacts(job, profile);
@@ -84,7 +89,7 @@ function NextStepCard({ job, nouns, profile, kind }: { job: boolean; nouns: { me
   const drafts = useQuery({
     queryKey: ["linkedin", "today"],
     queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", sort: "fit", limit: PAGE } } })),
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   if (setup.isError || status.isError || drafts.isError)
     return <ErrorState title="We couldn't work out your next step" onRetry={() => { void setup.refetch(); void status.refetch(); void drafts.refetch(); }} />;
@@ -100,40 +105,57 @@ function NextStepCard({ job, nouns, profile, kind }: { job: boolean; nouns: { me
     nouns,
     seller: job ? undefined : { briefMissing: !!campaigns.data && !activeOf(campaigns.data)?.icp_brief, targets: looked, mailbox },
   });
+  // A person who may only look is offered a look, not the work: nothing here changes anything for them.
+  const primary = step.primary && readOnly && step.key === "review" ? { ...step.primary, label: step.primary.label.replace(/^Review/, "See") } : step.primary;
   return (
     <Card as="section" className="p-5 sm:p-6" aria-labelledby="next-step">
       <p className="text-label font-semibold uppercase tracking-wide text-muted">Your next step</p>
       <h3 id="next-step" className="mt-1 text-heading font-semibold text-ink">{step.title}</h3>
       <p className="mt-1 text-body text-ink-2">{step.detail}</p>
       <div className="mt-4 flex">
-        {step.primary && <Link {...go(step.primary.target)} className={cx(buttonClass("primary"), "w-full sm:w-auto")}>{step.primary.label}</Link>}
+        {primary && <Link {...go(primary.target)} className={cx(buttonClass("primary"), "w-full sm:w-auto")}>{primary.label}</Link>}
         {step.secondary && <Link {...go(step.secondary.target)} className={cx(buttonClass("secondary"), "w-full sm:w-auto")}>{step.secondary.label}</Link>}
       </div>
     </Card>
   );
 }
 
+/** On a phone the profile is one line, so the notes come first: "5 of 6 details · Edit". */
+function ProfileLine({ job, profile }: { job: boolean; profile: ReturnType<typeof useProfile> }) {
+  const { fs } = useFacts(job, profile);
+  const readOnly = isViewing(useCurrent().workspace);
+  if (!fs) return null;
+  const c = completeness(fs);
+  return (
+    <p data-testid="profile-line" className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-2 text-small text-ink-2 lg:hidden">
+      <span>{job ? "Your profile" : "Your company"}: {c.complete ? "complete" : `${c.filled} of ${c.total} details`}</span>
+      {!readOnly && <Link {...go({ to: "/settings", search: { tab: "sender" } })} className={cx(tap, "font-semibold text-primary hover:underline")}>Edit</Link>}
+    </p>
+  );
+}
+
 function Snapshot({ job, profile }: { job: boolean; profile: ReturnType<typeof useProfile> }) {
   const { fs, have, loading } = useFacts(job, profile);
+  const readOnly = isViewing(useCurrent().workspace);
   const edit: Target = { to: "/settings", search: { tab: "sender" } };
   return (
     <Card as="section" className="p-5" aria-labelledby="snapshot" data-testid="profile-snapshot">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h3 id="snapshot" className="text-heading font-semibold text-ink">{job ? "Your profile" : "Your company"}</h3>
-        <Link {...go(edit)} className={cx(tap, "text-small font-semibold text-primary hover:underline")}>Edit</Link>
+        {!readOnly && <Link {...go(edit)} className={cx(tap, "text-small font-semibold text-primary hover:underline")}>Edit</Link>}
       </div>
       {profile.isError ? (
         <ErrorState title="We couldn't load your profile" onRetry={() => void profile.refetch()} />
       ) : loading || !fs ? (
         <Block className="h-48" aria-label="Loading your profile" />
       ) : (
-        <SnapshotBody job={job} fs={fs} have={have} edit={edit} />
+        <SnapshotBody job={job} fs={fs} have={have} edit={edit} readOnly={readOnly} />
       )}
     </Card>
   );
 }
 
-function SnapshotBody({ job, fs, have, edit }: { job: boolean; fs: NonNullable<ReturnType<typeof useFacts>["fs"]>; have: ReturnType<typeof useFacts>["have"]; edit: Target }) {
+function SnapshotBody({ job, fs, have, edit, readOnly }: { readOnly: boolean; job: boolean; fs: NonNullable<ReturnType<typeof useFacts>["fs"]>; have: ReturnType<typeof useFacts>["have"]; edit: Target }) {
   const c = completeness(fs);
   return (
     <>
@@ -143,7 +165,7 @@ function SnapshotBody({ job, fs, have, edit }: { job: boolean; fs: NonNullable<R
             <dt className="shrink-0 text-muted">{f.label}</dt>
             <dd className="min-w-0 text-right text-ink">
               {f.missing ? (
-                <span className="inline-flex items-center gap-2">{f.optional ? <span className="text-label text-muted">Optional</span> : <span className="text-label font-semibold text-attention">Needs check</span>}<Link {...go(edit)} className={cx(tap, "font-semibold text-primary hover:underline")} aria-label={`Add ${f.label.toLowerCase()}${f.optional ? " (optional)" : ""}`}>Add</Link></span>
+                <span className="inline-flex items-center gap-2">{f.optional ? <span className="text-label text-muted">Optional</span> : <span className="text-label font-semibold text-attention">Needs check</span>}{!readOnly && <Link {...go(edit)} className={cx(tap, "font-semibold text-primary hover:underline")} aria-label={`Add ${f.label.toLowerCase()}${f.optional ? " (optional)" : ""}`}>Add</Link>}</span>
               ) : (
                 <span className="break-words">{f.value}</span>
               )}

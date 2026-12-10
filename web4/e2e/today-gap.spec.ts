@@ -14,7 +14,7 @@ for (const [name, size] of [["desktop", { width: 1400, height: 900 }], ["phone",
     const h = await heading.boundingBox();
     const b = await box.boundingBox();
     expect(b!.y - (h!.y + h!.height)).toBeLessThan(48);
-    const t = await page.getByRole("heading", { level: 1, name: "Your desk" }).boundingBox();
-    expect(t!.y - (b!.y + b!.height)).toBeLessThan(48);
+    // The page heading is read aloud only: the greeting above already says what waits.
+    await expect(page.getByRole("heading", { level: 1, name: "Your desk" })).toHaveCount(1);
   });
 }

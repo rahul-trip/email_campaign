@@ -8,6 +8,7 @@ import { Switch } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
 import { inSentence } from "./common";
 import { useToast } from "../../ui/overlay";
+import { poll } from "../../lib/poll";
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -17,7 +18,7 @@ export function AutoSearch() {
   const admin = useIsAdmin();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 30_000 });
+  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), ...poll.lists });
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const flip = useMutation({
     mutationFn: (on: boolean) => ok(client.PUT("/api/settings/workspace", { body: { auto_discovery: on } })),

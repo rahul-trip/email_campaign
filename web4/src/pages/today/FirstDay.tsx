@@ -21,6 +21,9 @@ import { foundFit, isLive, useRuns, type Run } from "../finding/runs-ui";
 import { useSources } from "../settings/profile/Sources";
 import { useAdmin } from "../settings/parts";
 import { LINK, Panel } from "./parts";
+import { useFacts } from "./Welcome";
+import { mostValuableMissing } from "./nextStep";
+import { useProfile } from "../onboarding/api";
 
 /** True when nothing has reached a person yet: no card to approve and nothing past review. */
 export function isFirstDay(byStatus: Record<string, number> | undefined, waiting: number, top: number): boolean {
@@ -175,11 +178,17 @@ function LivePipeline({ run }: { run: Run | undefined }) {
   );
 }
 
-/** The setup items the workspace has finished, from the server's own list. */
+/** Every setup item the server lists, ticked when finished and open when not, plus what the profile still lacks. */
 function SetUpSoFar() {
   const setup = useSetup();
-  const done = setup.data?.items.filter((i) => i.status === "ok") ?? [];
-  if (setup.data && done.length === 0) return null;
+  const { mode } = useMode();
+  const job = mode === "job";
+  const profile = useProfile();
+  const { fs, have } = useFacts(job, profile);
+  // A job seeker's mailbox is asked for on the first approval, so it is not listed as undone here.
+  const items = (setup.data?.items ?? []).filter((i) => !(job && i.key === "mailbox"));
+  const missing = fs ? mostValuableMissing(job ? "job" : "customer", fs, have) : null;
+  if (setup.data && items.every((i) => i.status !== "ok") && !missing) return null;
   return (
     <Panel id="set-up-so-far" title="Set up so far">
       {setup.isError && !setup.data ? (
@@ -188,12 +197,23 @@ function SetUpSoFar() {
         <Block className="h-24" />
       ) : (
         <ul className="space-y-2">
-          {done.map((item) => (
-            <li key={item.key} className="flex items-center gap-2 rounded-full border border-line bg-surface-2 px-3 py-1.5 text-small font-semibold text-ink">
-              <Check className="size-4 shrink-0 text-good" aria-hidden />
-              <span className="min-w-0">{item.title}</span>
+          {items.map((item) => {
+            const done = item.status === "ok";
+            return (
+              <li key={item.key} className={cx("flex items-center gap-2 rounded-full border px-3 py-1.5 text-small font-semibold", done ? "border-line bg-surface-2 text-ink" : "border-dashed border-line-strong text-ink-2")}>
+                {done ? <Check className="size-4 shrink-0 text-good" aria-hidden /> : <CircleDashed className="size-4 shrink-0 text-muted" aria-hidden />}
+                <span className="min-w-0">{item.title}</span>
+              </li>
+            );
+          })}
+          {missing && (
+            <li className="flex items-center gap-2 rounded-full border border-dashed border-line-strong px-3 py-1.5 text-small font-semibold text-ink-2">
+              <CircleDashed className="size-4 shrink-0 text-muted" aria-hidden />
+              <Link to={missing.target.to} search={missing.target.search as never} className="min-w-0 hover:underline">
+                Add {missing.label}
+              </Link>
             </li>
-          ))}
+          )}
         </ul>
       )}
     </Panel>

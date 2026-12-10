@@ -3,10 +3,11 @@
  * light and dark. Every interactive piece has its states: default, hover, focus, active, loading,
  * disabled, and (for lists) empty and error. Motion is 150-250 ms and stops with "reduce motion".
  */
-import { AlertCircle, Loader2 } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { AlertCircle, FilterX, Loader2 } from "lucide-react";
+import { Children, isValidElement, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { ThinkingDots } from "./Thinking";
+import { Tooltip } from "./Tooltip";
 
 type Variant = "primary" | "secondary" | "tertiary" | "danger";
 type Size = "sm" | "md";
@@ -19,7 +20,7 @@ const VARIANT: Record<Variant, string> = {
 };
 const SIZE: Record<Size, string> = {
   sm: "min-h-8 gap-1.5 rounded-lg px-3 text-small",
-  md: "min-h-10 gap-2 rounded-control px-4 text-body pointer-coarse:min-h-11",
+  md: "min-h-10 gap-2 rounded-control px-4 text-body pointer-coarse:min-h-11 max-sm:min-h-11",
 };
 
 /** One primary button per view: everything else is secondary (outlined) or tertiary (text). */
@@ -39,15 +40,33 @@ export function Button({
   className,
   children,
   type = "button",
+  disabledReason,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; busy?: boolean; ai?: boolean }) {
-  return (
-    <button type={type} className={buttonClass(variant, size, className)} {...props} disabled={busy || props.disabled} aria-busy={busy || undefined}>
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; busy?: boolean; ai?: boolean; /** Why it is off: shown as a hint on hover, focus or long press while the button is disabled. */ disabledReason?: string }) {
+  const off = Boolean(busy || props.disabled);
+  const reason = props.disabled && !busy ? (disabledReason ?? props.title) : undefined;
+  // A button that is only an icon names itself in a hint (its title if it has one, else its label).
+  const kids = Children.toArray(children);
+  const iconOnly = Boolean(props["aria-label"]) && kids.length > 0 && kids.every((c) => isValidElement<{ "aria-hidden"?: boolean }>(c) && c.props["aria-hidden"]);
+  const hint = reason ?? (iconOnly ? (props.title ?? props["aria-label"]) : undefined);
+  const button = (
+    <button type={type} className={cx(buttonClass(variant, size, className), reason && "pointer-events-none")} {...props} title={hint ? undefined : props.title} disabled={off} aria-busy={busy || undefined}>
       {busy && ai && <ThinkingDots className="mr-2" />}
       {busy && !ai && <Loader2 className="size-4 animate-spin" aria-hidden />}
       {children}
     </button>
   );
+  if (!hint) return button;
+  // A disabled button gets no pointer or focus events, so its reason is carried by a focusable wrapper.
+  if (reason)
+    return (
+      <Tooltip text={reason}>
+        <span tabIndex={0} className={cx("inline-flex shrink-0 rounded-control", className?.includes("w-full") && "w-full")}>
+          {button}
+        </span>
+      </Tooltip>
+    );
+  return <Tooltip text={hint}>{button}</Tooltip>;
 }
 
 export function Card({ children, className, as: As = "div", ...rest }: { children: ReactNode; className?: string; as?: "div" | "section" | "article" } & Record<string, unknown>) {
@@ -105,6 +124,40 @@ export function ErrorState({ title = "We couldn't load this", onRetry }: { title
       <Button variant="secondary" size="sm" onClick={onRetry}>
         Try again
       </Button>
+    </div>
+  );
+}
+
+/** One way out of a zero-result list: what to take off, and how many rows come back. */
+export type ZeroWay = { label: string; go: () => void; matches?: number };
+
+/**
+ * A list that filters or a search emptied. The same everywhere: say which filters hide the rows, and offer
+ * each way out with the number it brings back. (`Empty` is the other case: nothing is there yet.)
+ */
+export function ZeroResults({ title, hint, ways, noun = ["match", "matches"], clear, extra }: { title: ReactNode; hint?: ReactNode; ways: ZeroWay[]; noun?: [string, string]; clear?: { label: string; go: () => void }; extra?: ReactNode }) {
+  return (
+    <div className="card flex flex-wrap items-start gap-x-8 gap-y-4 p-6" data-testid="zero-results">
+      <div className="min-w-64 flex-1">
+        <div className="flex items-center gap-2 text-heading font-semibold text-ink">
+          <FilterX className="size-5 shrink-0" aria-hidden /> {title}
+        </div>
+        {hint && <p className="mt-1 text-body text-muted">{hint}</p>}
+      </div>
+      <div className="flex min-w-64 flex-1 flex-col items-start gap-2">
+        {ways.map((w, i) => (
+          <Button key={w.label} variant={i === 0 ? "secondary" : "tertiary"} disabled={w.matches === 0} disabledReason={w.matches === 0 ? "Nothing comes back" : undefined} onClick={w.go}>
+            {w.label}
+            {w.matches !== undefined && (
+              <>
+                {" "}to see <span className="tnum">{w.matches}</span> {w.matches === 1 ? noun[0] : noun[1]}
+              </>
+            )}
+          </Button>
+        ))}
+        {clear && <Button onClick={clear.go}>{clear.label}</Button>}
+        {extra}
+      </div>
     </div>
   );
 }

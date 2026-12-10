@@ -8,6 +8,7 @@ import { Button, Empty, PageHeader } from "../ui/core";
 import { ChipToggle, Field, Input, Select } from "../ui/form";
 import { Dialog, Gate, KindBadge, KindOptions, Pill, Problem, SearchField, SortTh, Table, Td, Th, healthOf, useSort, type Kind } from "./kit";
 import { A, useParam } from "./nav";
+import { poll } from "../lib/poll";
 
 type Row = Schemas["CustomerRowOut"];
 
@@ -30,7 +31,7 @@ export function CustomersPage() {
     waiting: waiting ? true : undefined,
     mailbox_problem: mailbox ? true : undefined,
   };
-  const rows = useQuery({ queryKey: ["admin", "customers", query], queryFn: () => ok(client.GET("/api/admin/customers", { params: { query } })), refetchInterval: 30_000 });
+  const rows = useQuery({ queryKey: ["admin", "customers", query], queryFn: () => ok(client.GET("/api/admin/customers", { params: { query } })), ...poll.lists });
   const plans = useQuery({ queryKey: ["admin", "plans"], queryFn: () => ok(client.GET("/api/admin/plans")) });
   const filtered = Boolean(q || plan || access || kind || near || waiting || mailbox);
   const clear = () => [setQ, setPlan, setAccess, setKind, setNear, setWaiting, setMailbox].forEach((set) => set(""));

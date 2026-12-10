@@ -62,7 +62,7 @@ export function SkipRule({ company, onClose }: { company: Row; onClose: () => vo
         <Button variant="tertiary" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" busy={act.isPending} disabled={!why.trim()}>
+        <Button type="submit" busy={act.isPending} disabled={!why.trim()} disabledReason="Say why first.">
           Skip the rule
         </Button>
       </div>
