@@ -72,7 +72,6 @@ PERMISSIONS: dict[str, Permission | None] = {
     "get_team": P.TEAM_READ,
     "list_notifications": P.LEADS_READ,
     "list_run_leads": P.RUNS_READ,
-    "list_run_calls": P.RUNS_READ,
     "list_suppressions": P.SETTINGS_READ,
     "get_integrations": P.SETTINGS_READ,
     "get_guide": None,
@@ -692,7 +691,6 @@ def register(server: MCPServer, access: Access) -> None:
             found = {
                 "lead": lead,
                 "linkedin": linkedin,
-                "shared_directory": dump(lead_routes.directory_badge(company_id, svc)),
                 "web_url": url,
             }
             return found
@@ -901,26 +899,19 @@ def register(server: MCPServer, access: Access) -> None:
 
     @tool(server, READ_ONLY, app=True)
     def get_run(run_id: RunId, workspace: WorkspaceArg = None) -> dict[str, Any]:
-        """One run in detail: the run, the searches it made, and the first few of the leads it
-        moved and of its vendor calls with their totals. outbound_list_run_leads and
-        outbound_list_run_calls page through all of them; outbound_list_run_candidates lists
+        """One run in detail: the run and the first few of the leads it moved.
+        outbound_list_run_leads pages through all of them; outbound_list_run_candidates lists
         what a discovery run found."""
         with access.open("get_run", workspace) as opened:
             svc = opened.svc
             leads = dump(run_routes.run_leads(run_id, svc))
-            calls = dump(run_routes.run_calls(run_id, svc))
             run = dump(run_routes.run(run_id, svc))
             url = opened.link(f"/runs/{quote(run_id)}")
             return {
                 "run": present.run_row({**run, "web_url": url}),
-                "searches": [
-                    present.search_row(s) for s in dump(run_routes.run_searches(run_id, svc))
-                ],
                 "leads_now": present.leads_now(leads),
                 "leads": [present.run_lead_row(r) for r in leads[:RUN_PREVIEW]],
                 "leads_total": len(leads),
-                "calls": [present.call_row(c) for c in calls[:RUN_PREVIEW]],
-                "calls_total": len(calls),
                 "web_url": url,
             }
 
@@ -931,23 +922,6 @@ def register(server: MCPServer, access: Access) -> None:
         """Every lead a run moved, held or failed, with each step it took and why."""
         with access.call("list_run_leads", workspace) as svc:
             found = [present.run_lead_row(r) for r in dump(run_routes.run_leads(run_id, svc))]
-            return _page(found, limit, offset)
-
-    @tool(server, READ_ONLY)
-    def list_run_calls(
-        run_id: RunId,
-        workspace: WorkspaceArg = None,
-        limit: Limit = PAGE,
-        offset: Offset = 0,
-        response_format: ResponseFormat = "concise",
-    ) -> Page:
-        """What a run spent, grouped by the job done (web search, page reading, email finder,
-        email checker, AI research and writing), costliest first, with counts and AI credits.
-        detailed names each vendor and operation."""
-        with access.call("list_run_calls", workspace) as svc:
-            found = dump(run_routes.run_calls(run_id, svc))
-            if response_format != "detailed":
-                found = [present.call_row(c) for c in found]
             return _page(found, limit, offset)
 
     @tool(server, READ_ONLY)
@@ -995,12 +969,11 @@ def register(server: MCPServer, access: Access) -> None:
     @tool(server, READ_ONLY, app=True)
     def get_report(
         kind: Annotated[
-            Literal["funnel", "cost", "daily", "quality", "sources", "fit", "discovery_plan"],
+            Literal["funnel", "cost", "daily", "quality", "fit"],
             Field(
-                description="funnel: what became of each company found; cost: spend by "
-                "vendor and step; daily: per-day counts; quality: edits and approvals in "
-                "Review; sources: where good leads come from; fit: spread of fit scores; "
-                "discovery_plan: which sources the next discovery run would ask."
+                description="funnel: what became of each company found; cost: AI credits used, "
+                "per lead; daily: per-day counts; quality: edits and approvals in "
+                "Review; fit: spread of fit scores."
             ),
         ],
         workspace: WorkspaceArg = None,
@@ -1016,10 +989,9 @@ def register(server: MCPServer, access: Access) -> None:
         response_format: ResponseFormat = "concise",
     ) -> dict[str, Any]:
         """One report from the Reports page, chosen by `kind`: what became of the companies
-        discovery found (funnel), AI credits used, per lead and by vendor (cost), day-by-day counts
-        (daily), how often emails were sent unedited or flagged (quality), which sources bring
-        leads that fit (sources), the spread of fit scores (fit), or which sources the next
-        discovery run would ask (discovery_plan). The answer's `report` names the kind. Concise
+        discovery found (funnel), AI credits used, per lead (cost), day-by-day counts
+        (daily), how often emails were sent unedited or flagged (quality), or the spread of fit
+        scores (fit). The answer's `report` names the kind. Concise
         answers use plain labels, whole AI credits and percentages; detailed gives the raw
         report (credits in thousandths). get_guide topic `fields` explains each field."""
         with access.open("get_report", workspace) as opened:
@@ -1033,20 +1005,12 @@ def register(server: MCPServer, access: Access) -> None:
                 found = dump(run_routes.daily(svc, days=min(days or 14, 90)))
             elif kind == "quality":
                 found = dump(run_routes.quality(svc))
-            elif kind == "sources":
-                found = {"items": dump(run_routes.sources(svc))}
-            elif kind == "fit":
-                found = dump(run_routes.fit(svc))
             else:
-                found = dump(run_routes.discovery_plan(svc))
+                found = dump(run_routes.fit(svc))
             if response_format != "detailed":
                 if kind in ("funnel", "cost", "daily"):
                     found["days"] = found.get("days") or days or (14 if kind == "daily" else 30)
                 found = present.report(kind, found)
-                if kind == "discovery_plan":
-                    paused = present.discovery(dump(run_routes.auto_discovery(svc)))
-                    if "paused_because" in paused:
-                        found["paused_because"] = paused["paused_because"]
             # Which report this is (the card draws each its own way), and where it lives.
             return {**found, "report": kind, "web_url": opened.link("/reports")}
 

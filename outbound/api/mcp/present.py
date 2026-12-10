@@ -19,7 +19,13 @@ from typing import Any
 
 from outbound.domain.enums import Track, WorkspaceKind
 from outbound.domain.ranking import is_hiring_role
-from outbound.domain.vendor_words import LLM_CODES, MAILBOX_CODES
+from outbound.domain.vendor_words import (
+    CHECKER_CODES,
+    FINDER_CODES,
+    LLM_CODES,
+    MAILBOX_CODES,
+    SEARCH_CODES,
+)
 from outbound.domain.words import say
 
 # The step a lead stopped at, as the Failed leads page names it.
@@ -499,16 +505,17 @@ VERDICTS = {
     "unscreened": "Not judged yet; checked again next run",
 }
 
+# Never a source's own name (ADR 0057): a note that cites a source code reads as the kind of place.
 SOURCES = {
-    "yc_directory": "Y Combinator directory",
-    "techeu": "Tech.eu Funding Explorer",
-    "role_search": "Open roles found by web search",
-    "hn_hiring": "HN Who is hiring",
-    "hiring_boards": "Company job boards",
-    "companies_house": "Companies House",
-    "exa": "Company search",
-    "articles": "Lists and articles",
-    "tavily": "Lists and articles",
+    "yc_directory": "a list of startups",
+    "techeu": "a list of funded startups",
+    "role_search": "a search of open roles",
+    "hn_hiring": "a list of companies hiring",
+    "hiring_boards": "a company job board",
+    "companies_house": "a company register",
+    "exa": "a web search",
+    "articles": "a list found on the web",
+    "tavily": "a web search",
 }
 
 _MARKDOWN = re.compile(r"(^|\s)#{1,6}\s+|\*\*|__|`|\[([^\]]+)\]\([^)]*\)")
@@ -540,7 +547,6 @@ def candidate_row(row: dict[str, Any]) -> dict[str, Any]:
         "decision": decision,
         "why": reason or None,
         "score": row.get("screen_score"),
-        "found_in": [SOURCES.get(s, s.replace("_", " ")) for s in row.get("sources") or []] or None,
         "about": plain_text(row.get("description")),
         "lead_id": row.get("company_id"),
         "lead_now": (
@@ -996,16 +1002,6 @@ def run_row(row: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in found.items() if v is not None}
 
 
-def search_row(row: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "source": SOURCES.get(row.get("source") or "", row.get("source")),
-        "looked_for": row.get("query") or row.get("angle"),
-        "found": row.get("found"),
-        "new_leads": row.get("new_leads"),
-        "already_leads": row.get("already_leads"),
-    }
-
-
 _QUIET_DETAIL = ("switched off",)
 RUN_LEAD_OUTCOMES = {"advanced": "moved on", "failed": "stopped", "held": "held",
                      "deferred": "waiting", "waiting": "waiting"}  # fmt: skip
@@ -1040,36 +1036,18 @@ def run_lead_row(row: dict[str, Any]) -> dict[str, Any]:
 
 # What each vendor does for the workspace; reports name the job, not the company behind it.
 PROVIDERS = {
-    "tavily": "Web search and page reading",
-    "mojeek": "Web search",
-    "gleif": "Company register",
-    "exa": "Company search",
-    "companies_house": "Companies House",
-    "yc_directory": "Y Combinator directory",
-    "techeu": "Tech.eu Funding Explorer",
-    "role_search": "Open roles found by web search",
-    "hn_hiring": "HN Who is hiring",
-    "hiring_boards": "Company job boards",
-    "directory": "Verified lead directory (free)",
-    "zerobounce": "Email finder and checker",
+    **dict.fromkeys(FINDER_CODES, "Email finder"),
+    **dict.fromkeys(CHECKER_CODES, "Email checker"),
+    **dict.fromkeys(SEARCH_CODES, "Web research"),
+    "directory": "Email finder",
+    "job_boards": "Web research",
     **dict.fromkeys(LLM_CODES, "AI research and writing"),
-    "job_boards": "Company job boards",
-    "github": "GitHub",
-    "client_metadata": "Chat app sign-in",
     **dict.fromkeys(MAILBOX_CODES, "Your mailbox"),
-    **dict.fromkeys(
-        ("hunter", "icypeas", "anymailfinder", "enrichley", "generect", "prospeo"),
-        "Email finder",
-    ),
-    **dict.fromkeys(
-        ("myemailverifier", "orbisearch", "millionverifier", "bounceban", "scrubby"),
-        "Email checker",
-    ),
-}  # fmt: skip
+}
 
 
 def provider(code: str) -> str:
-    return PROVIDERS.get(code, "Other service")  # never an unknown vendor code
+    return PROVIDERS.get(code, "Other service")  # never a vendor code
 
 
 def _merge(counts: dict[str, int], label: Any) -> dict[str, int]:
@@ -1102,16 +1080,6 @@ def _pct(share: float | None) -> str | None:
 def report(kind: str, raw: dict[str, Any]) -> dict[str, Any]:
     """A report in a person's words: plain labels, whole AI credits, percentages."""
     if kind == "funnel":
-        merged: dict[str, list[int]] = {}
-        for v in raw.get("vendors") or []:
-            if v.get("errors"):
-                tally = merged.setdefault(provider(v["provider"]), [0, 0])
-                tally[0] += v["calls"]
-                tally[1] += v["errors"]
-        vendors = [
-            {"service": name, "calls": calls, "failed": _pct(errors / calls if calls else 0)}
-            for name, (calls, errors) in merged.items()
-        ]
         return {
             "period": f"the last {raw.get('days')} days",
             "companies_found": raw.get("named"),
@@ -1121,7 +1089,6 @@ def report(kind: str, raw: dict[str, Any]) -> dict[str, Any]:
             "leads_added_by_any_route": raw.get("leads"),
             "screening": _merge(raw.get("verdicts") or {}, lambda k: VERDICTS.get(k, k)),
             "where_the_leads_are_now": _merge(raw.get("outcomes") or {}, outcome_key),
-            "services_with_failures": vendors or None,
         }
     if kind == "cost":
 
@@ -1139,30 +1106,9 @@ def report(kind: str, raw: dict[str, Any]) -> dict[str, Any]:
             "rewrites: work that belongs to no run, so run totals plus this equal the total",
             "per_lead_charges": credits_of(raw.get("lead_charges") or 0),
             "per_lead_charges_means": "the flat price of leads: 10 credits a lead reached, 4 one "
-            "researched but not reached; by_service plus this equal the total",
-            "by_service": {
-                k: credits_of(v) for k, v in _merge(raw.get("by_provider") or {}, provider).items()
-            },
-            "by_service_means": "per-call credits, which only work from before per-lead pricing "
-            "carries",
-            "calls_by_service": _merge(raw.get("calls_by_provider") or {}, provider),
+            "researched but not reached",
             "paid_calls": raw.get("paid_calls"),
         }
-    if kind == "sources":
-        return {
-            "columns": {
-                "found": "companies this source named",
-                "leads": "of those, how many became leads",
-                "qualified": "of those, how many passed the fit check",
-                "qualified_share": "qualified out of found",
-            },
-            "items": [
-                {"source": SOURCES.get(i["source"], provider(i["source"])), "found": i["found"],
-                 "leads": i["leads"], "qualified": i["qualified"],
-                 "qualified_share": _pct(i["rate"]), "days": i["days"]}
-                for i in raw.get("items") or []
-            ],
-        }  # fmt: skip
     if kind == "quality":
         return {
             "period": "since the workspace began (this report has no date range)",
@@ -1176,18 +1122,6 @@ def report(kind: str, raw: dict[str, Any]) -> dict[str, Any]:
             "held": {HOLDS.get(k, (k,))[0]: v for k, v in (raw.get("holds") or {}).items() if v},
             "addresses_on_catch_all_servers": _pct(raw.get("catch_all_share")),
         }
-    if kind == "discovery_plan":
-        found = dict(raw)
-        for key in ("items", "sources"):
-            if isinstance(found.get(key), list):
-                found[key] = [
-                    {**i, "source": SOURCES.get(str(i.get("source")), i.get("source"))}
-                    if isinstance(i, dict)
-                    else i
-                    for i in found[key]
-                ]
-        found["share_means"] = "how much of each day's searching a source gets, relative"
-        return found
     return raw
 
 
@@ -1380,8 +1314,8 @@ def _plain_record(value: Any) -> Any:
             "edit_distance",
         ):
             continue  # fmt: skip
-        if key in ("found_by", "verified_by") and isinstance(item, str):
-            out[key] = provider(item)
+        if key in ("found_by", "verified_by"):
+            continue  # never the vendor (ADR 0057)
         elif key == "provenance" and isinstance(item, str):
             out[key] = PROVENANCE.get(item, item)
         elif key == "actor" and isinstance(item, str):
@@ -1558,7 +1492,7 @@ def follow_ups(tool: str, answer: dict[str, Any], asked: dict[str, Any]) -> list
             said.append("Which of these also have an email waiting?")
         said += _more(answer)
     elif tool == "list_runs":
-        said += ["What did the latest run find?", "Which sources bring the best leads?"]
+        said += ["What did the latest run find?", "How many AI credits are left?"]
     elif tool == "get_run":
         said += ["Why were companies rejected in this run?", "Which leads did it move?"]
     elif tool == "list_run_candidates":
@@ -1570,9 +1504,8 @@ def follow_ups(tool: str, answer: dict[str, Any], asked: dict[str, Any]) -> list
     elif tool == "get_report":
         kind = answer.get("report")
         said += {
-            "funnel": ["Which sources bring the best leads?", "What did it cost?"],
+            "funnel": ["What did it cost?", "Why were companies rejected?"],
             "cost": ["How many AI credits are left?", "What did the latest run find?"],
-            "sources": ["What will the next discovery run search?", "Show the funnel"],
         }.get(str(kind), ["What needs me today?"])
     elif tool in ("update_sender_profile", "update_campaign", "create_campaign"):
         # Never a one-tap yes: a change is said in the person's own words.
@@ -1582,32 +1515,6 @@ def follow_ups(tool: str, answer: dict[str, Any], asked: dict[str, Any]) -> list
     elif tool == "list_notifications":
         said.append("What needs me today?")
     return said[:3]
-
-
-OPERATIONS = {
-    "find": "Email finder",
-    "verify": "Email checker",
-    "resolve": "Email checker",
-    "search": "Web search",
-    "extract": "Page reading",
-    "complete": "AI research and writing",
-    "lookup": "Company registry",
-}
-
-
-def call_row(row: dict[str, Any]) -> dict[str, Any]:
-    """A group of a run's calls, by the job done, not the vendor."""
-    job = OPERATIONS.get(str(row.get("operation")), provider(str(row.get("provider"))))
-    found = {
-        "service": job,
-        "calls": row.get("calls"),
-        "found": row.get("found"),
-        "found_nothing": row.get("nothing") or None,
-        "failed": row.get("errors") or None,
-        "reused_free": row.get("reused") or None,
-        "ai_credits": round((row.get("credits_milli") or 0) / 1000, 1),
-    }
-    return {k: v for k, v in found.items() if v is not None}
 
 
 PERSONAL = frozenset(

@@ -3,10 +3,10 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import type { Schemas } from "../../api/client";
 import { percent } from "../../lib/format";
-import { discoverySource, leadOutcome, serviceName } from "../../lib/status";
+import { leadOutcome } from "../../lib/status";
 import type { Kind } from "../../lib/words";
 import { useMode } from "../../mode/ModeContext";
-import { Bar, BarRow, Loaded, Panel, TINTS } from "./parts";
+import { BarRow, Loaded, Panel, TINTS } from "./parts";
 import { periodName } from "./period";
 
 /** Statuses that show a first draft was written, and that it was approved. */
@@ -61,44 +61,6 @@ export function FunnelPanel({ query, days, kind }: { query: UseQueryResult<Schem
             </>
           );
         }}
-      </Loaded>
-    </Panel>
-  );
-}
-
-export function SourcesPanel({ query }: { query: UseQueryResult<Schemas["SourceYieldOut"][]> }) {
-  const { words } = useMode();
-  const records = words.records.toLowerCase();
-  const window = query.data?.[0]?.days ?? 90;
-  return (
-    <Panel title={`Where good ${records} come from`} aside={`Last ${window} days, whatever the period`}>
-      <Loaded query={query} tall>
-        {(rows) =>
-          rows.length === 0 ? (
-            <p className="text-body text-muted">Nothing yet. This fills in once a search has run.</p>
-          ) : (
-            <>
-              <p className="mb-3 text-small text-muted">Share of what each source found that passed the fit check.</p>
-              <ul className="space-y-4">
-                {rows.map((row, i) => (
-                  <li key={row.source}>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="min-w-0 flex-1 text-body text-ink-2 sm:w-44 sm:flex-none">{discoverySource[row.source] ?? serviceName(row.source)}</span>
-                      <div className="order-last w-full sm:order-none sm:w-auto sm:min-w-16 sm:flex-1">
-                        <Bar share={row.rate} tint={TINTS[Math.min(i, TINTS.length - 1)]} />
-                      </div>
-                      <span className="tnum w-12 text-right text-body font-semibold text-ink">{percent(row.rate)}</span>
-                    </div>
-                    <div className="tnum mt-1 text-small text-muted">
-                      {row.found} found · {row.qualified} passed · {row.leads} added
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-4 text-small text-muted">Held or stopped ones do not count as passed. Searches ask the best sources first, and for more.</p>
-            </>
-          )
-        }
       </Loaded>
     </Panel>
   );

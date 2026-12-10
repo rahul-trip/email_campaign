@@ -1176,6 +1176,12 @@ class RunOut(Out):
     def _readable(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
         return None if value is None else readable_event_data(value)
 
+    @field_validator("params")
+    @classmethod
+    def _without_directory(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        """The shared directory is not the customer's to see (ADR 0057)."""
+        return None if value is None else {k: v for k, v in value.items() if k != "skip_directory"}
+
 
 class EngineOut(Out):
     """Whether the workspace's engine (its automatic work) runs, and who stopped it."""

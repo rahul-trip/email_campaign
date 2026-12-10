@@ -312,11 +312,11 @@ def test_every_read_tool_answers_on_a_new_workspace(
     token = token_for(app, ADMIN, ws)
     for tool in tools_read.PERMISSIONS:
         if tool in {"get_lead", "get_lead_activity", "get_draft", "get_run", "list_run_leads",
-                    "list_run_calls", "list_run_candidates", "get_report",
+                    "list_run_candidates", "get_report",
                     "web_app_only"}:  # fmt: skip
             continue
         call(client, token, tool)
-    for kind in ("funnel", "cost", "daily", "quality", "sources", "fit", "discovery_plan"):
+    for kind in ("funnel", "cost", "daily", "quality", "fit"):
         call(client, token, "get_report", kind=kind)
 
 
@@ -522,7 +522,6 @@ ROUTE_TOOLS: dict[str, str] = {
     "/api/triage/hot-leads": "triage_hot_leads",
     "/api/companies/{company_id}": "get_lead",
     "/api/companies/{company_id}/linkedin": "get_lead",
-    "/api/companies/{company_id}/directory": "get_lead",
     "/api/companies/{company_id}/journey": "get_lead_activity",
     "/api/companies/{company_id}/proof-page": "get_draft",
     "/api/companies/{company_id}/timeline": "get_lead_activity",
@@ -536,13 +535,9 @@ ROUTE_TOOLS: dict[str, str] = {
     "/api/engine": "get_overview",
     "/api/runs": "list_runs",
     "/api/runs/{run_id}": "get_run",
-    "/api/runs/{run_id}/searches": "get_run",
     "/api/runs/{run_id}/leads": "list_run_leads",
-    "/api/runs/{run_id}/calls": "list_run_calls",
     "/api/runs/{run_id}/candidates": "list_run_candidates",
-    "/api/runs/plan": "get_report",
     "/api/reports/quality": "get_report",
-    "/api/reports/sources": "get_report",
     "/api/reports/funnel": "get_report",
     "/api/reports/cost": "get_report",
     "/api/reports/daily": "get_report",
@@ -560,6 +555,11 @@ ROUTE_TOOLS: dict[str, str] = {
     "/api/integrations/mcp": "get_integrations",
 }
 NO_TOOL = {
+    "/api/companies/{company_id}/directory": "the directory is not shown to customers (ADR 0057)",
+    "/api/runs/{run_id}/searches": "where discovery looked is not shown to customers (ADR 0057)",
+    "/api/runs/{run_id}/calls": "vendor calls are not shown to customers (ADR 0057)",
+    "/api/runs/plan": "discovery's sources are not shown to customers (ADR 0057)",
+    "/api/reports/sources": "per-source figures are not shown to customers (ADR 0057)",
     "/api/companies/counts": "the counts beside the list's filters; search_leads gives a total",
     "/api/roles": "a job seeker's open roles in one list, shown on the Jobs page of the web app",
     "/api/reports/writing": "the writer's first-try and flagged figures, shown in the web app",
@@ -630,12 +630,11 @@ def test_integrations_list_tokens_without_ever_showing_one(
     assert token not in str(answer)
 
 
-def test_a_runs_leads_and_calls_report_a_missing_run_plainly(
+def test_a_runs_leads_report_a_missing_run_plainly(
     client: TestClient, app: FastAPI, ws: str
 ) -> None:
     token = token_for(app, ADMIN, ws)
-    for tool in ("list_run_leads", "list_run_calls"):
-        assert "does not exist" in refusal(client, token, tool, run_id="nope")
+    assert "does not exist" in refusal(client, token, "list_run_leads", run_id="nope")
 
 
 # ------------------------------------------------------------------ the guide
@@ -794,7 +793,7 @@ def test_reports_say_which_they_are_and_card_answers_link_home(
     client: TestClient, app: FastAPI, ws: str
 ) -> None:
     token = token_for(app, ADMIN, ws)
-    for kind in ("funnel", "cost", "daily", "quality", "sources", "fit", "discovery_plan"):
+    for kind in ("funnel", "cost", "daily", "quality", "fit"):
         answer = call(client, token, "get_report", kind=kind)
         assert answer["report"] == kind and answer["web_url"].endswith("/reports"), kind
     assert call(client, token, "get_usage")["web_url"].endswith("/settings?tab=plan")

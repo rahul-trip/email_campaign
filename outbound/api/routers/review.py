@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from outbound.api.deps import Services, record_activity, require, services
+from outbound.api.disclosure import email_out
 from outbound.api.routers.proof import edit_of, page_out
 from outbound.api.schemas import (
     ApproveIn,
@@ -13,7 +14,6 @@ from outbound.api.schemas import (
     CheckOut,
     CompanyOut,
     ContactOut,
-    EmailOut,
     HistoryOut,
     MessageOut,
     ProofPageEditIn,
@@ -50,9 +50,9 @@ def _page_reason(item: QueueItem) -> str | None:
     return said if said in _PAGE_REASONS else None
 
 
-def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
+def _item(svc: Services, item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
     contact = ContactOut.model_validate(
-        {**item.contact.__dict__, "emails": [EmailOut.model_validate(item.address)]}
+        {**item.contact.__dict__, "emails": [email_out(svc, item.address)]}
     )
     company = CompanyOut.model_validate(item.company)
     if slim:  # the lead's whole research record is most of an item's size
@@ -84,7 +84,7 @@ def queue(
     """The emails waiting for review. ``best`` puts the best-fitting lead's first instead of the
     oldest; ``limit`` keeps only the first few; ``slim`` leaves out each lead's research record
     (for a page that only shows who and what, such as Today)."""
-    return [_item(i, slim=slim) for i in svc.review.queue(limit, best_first=best)]
+    return [_item(svc, i, slim=slim) for i in svc.review.queue(limit, best_first=best)]
 
 
 @router.get(
@@ -93,7 +93,7 @@ def queue(
 def show(message_id: str, svc: Annotated[Services, Depends(services)]) -> ReviewDetailOut:
     detail = svc.review.show(message_id)
     return ReviewDetailOut(
-        item=_item(detail.item),
+        item=_item(svc, detail.item),
         notes=detail.notes,
         history=[HistoryOut.model_validate(h) for h in detail.history],
     )
@@ -193,7 +193,7 @@ def edit_page(
         message_id, edit_of(body), restore=body.restore, expected_version=body.row_version
     )
     record_activity(svc, act.PROOF_PAGE_EDITED, ActivityCategory.REVIEW, restore=body.restore)
-    out = _item(item)
+    out = _item(svc, item)
     if out.proof_page is not None:
         out.proof_page.warnings = [ProofWarningOut(field=w.field, text=w.text) for w in warnings]
     return out

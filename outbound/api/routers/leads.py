@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Query
 
 from outbound.api.deps import Services, record_activity, require, services
+from outbound.api.disclosure import email_out, is_staff, journey_out
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     ArchiveManyIn,
@@ -19,7 +20,6 @@ from outbound.api.schemas import (
     DirectoryBadgeOut,
     DirectoryReportIn,
     DirectorySkipIn,
-    EmailOut,
     FilterCountsOut,
     FindEmailAgainIn,
     FindEmailAgainOut,
@@ -69,7 +69,7 @@ from outbound.domain.enums import (
 )
 from outbound.domain.outcomes import Bucket
 from outbound.domain.permissions import Permission as P
-from outbound.domain.vendor_words import plain_report
+from outbound.domain.vendor_words import neutral_event_data, plain_report
 from outbound.services.leads import LeadDetail, LeadError, OutcomeNotForWorkspace
 from outbound.services.people import Reach
 from outbound.services.runs import RunRequest
@@ -98,14 +98,18 @@ def _mark_linkedin_first(svc: Services, rows: Sequence[CompanyOut]) -> None:
             row.linkedin_first = True
 
 
-def _lead(detail: LeadDetail, *, has_linkedin: bool = False) -> LeadOut:
+# Events about the shared directory: a customer's timeline does not show them.
+HIDDEN_EVENTS = frozenset({"skip_directory"})
+
+
+def _lead(svc: Services, detail: LeadDetail, *, has_linkedin: bool = False) -> LeadOut:
     company = CompanyOut.model_validate(detail.company)
     company.has_linkedin = has_linkedin
     return LeadOut(
         company=company,
         contacts=[
             ContactOut.model_validate(
-                {**c.contact.__dict__, "emails": [EmailOut.model_validate(e) for e in c.emails]}
+                {**c.contact.__dict__, "emails": [email_out(svc, e) for e in c.emails]}
             )
             for c in detail.contacts
         ],
@@ -331,6 +335,7 @@ def set_plan(company_id: str, body: PlanIn, svc: Annotated[Services, Depends(ser
 def company(company_id: str, svc: Annotated[Services, Depends(services)]) -> LeadOut:
     detail = svc.leads.detail(company_id)
     lead = _lead(
+        svc,
         detail,
         has_linkedin=company_id in svc.leads.with_linkedin([company_id]),
     )
@@ -344,7 +349,7 @@ def company(company_id: str, svc: Annotated[Services, Depends(services)]) -> Lea
     dependencies=[Depends(require(P.LEADS_READ))],
 )
 def journey(company_id: str, svc: Annotated[Services, Depends(services)]) -> JourneyOut:
-    return JourneyOut.model_validate(svc.leads.journey(company_id))
+    return journey_out(svc, svc.leads.journey(company_id))
 
 
 @router.get(
@@ -353,7 +358,14 @@ def journey(company_id: str, svc: Annotated[Services, Depends(services)]) -> Jou
     dependencies=[Depends(require(P.LEADS_READ))],
 )
 def timeline(company_id: str, svc: Annotated[Services, Depends(services)]) -> list[TimelineOut]:
-    return [TimelineOut.model_validate(e) for e in svc.leads.timeline(company_id)]
+    entries = svc.leads.timeline(company_id)
+    if is_staff(svc):
+        return [TimelineOut.model_validate(e) for e in entries]
+    return [  # customers read no vendor, source or directory (ADR 0057)
+        TimelineOut.model_validate({**e.__dict__, "data": neutral_event_data(e.data)})
+        for e in entries
+        if e.type not in HIDDEN_EVENTS
+    ]
 
 
 @router.get(
@@ -362,6 +374,9 @@ def timeline(company_id: str, svc: Annotated[Services, Depends(services)]) -> li
     dependencies=[Depends(require(P.LEADS_READ))],
 )
 def waterfall(company_id: str, svc: Annotated[Services, Depends(services)]) -> list[WaterfallOut]:
+    if not is_staff(svc):
+        svc.leads.detail(company_id)  # a lead that is not here is still a 404
+        return []
     return [WaterfallOut.model_validate(s) for s in svc.leads.waterfall(company_id)]
 
 
@@ -558,7 +573,7 @@ def add_person(
         consent_evidence=body.consent_evidence,
     )
     return ContactOut.model_validate(
-        {**added.contact.__dict__, "emails": [EmailOut.model_validate(e) for e in added.emails]}
+        {**added.contact.__dict__, "emails": [email_out(svc, e) for e in added.emails]}
     )
 
 
@@ -578,7 +593,7 @@ def edit_person(
         linkedin_url=body.linkedin_url,
     )
     return ContactOut.model_validate(
-        {**updated.contact.__dict__, "emails": [EmailOut.model_validate(e) for e in updated.emails]}
+        {**updated.contact.__dict__, "emails": [email_out(svc, e) for e in updated.emails]}
     )
 
 
@@ -613,7 +628,7 @@ def confirm_person(contact_id: str, svc: Annotated[Services, Depends(services)])
     return ContactOut.model_validate(
         {
             **confirmed.contact.__dict__,
-            "emails": [EmailOut.model_validate(e) for e in confirmed.emails],
+            "emails": [email_out(svc, e) for e in confirmed.emails],
         }
     )
 
@@ -628,7 +643,7 @@ def skip_email_verification(
 ) -> ContactOut:
     person = svc.leads.skip_email_verification(email_id, body.reason)
     return ContactOut.model_validate(
-        {**person.contact.__dict__, "emails": [EmailOut.model_validate(e) for e in person.emails]}
+        {**person.contact.__dict__, "emails": [email_out(svc, e) for e in person.emails]}
     )
 
 
@@ -642,8 +657,14 @@ def restore_email_verification(
 ) -> ContactOut:
     person = svc.leads.restore_email_verification(email_id)
     return ContactOut.model_validate(
-        {**person.contact.__dict__, "emails": [EmailOut.model_validate(e) for e in person.emails]}
+        {**person.contact.__dict__, "emails": [email_out(svc, e) for e in person.emails]}
     )
+
+
+def _staff_only(svc: Services) -> None:
+    """The directory is not the customer's to see (ADR 0057): for them these routes are not here."""
+    if not is_staff(svc):
+        raise ApiError(404, "not_found", "No such page.")
 
 
 @router.get(
@@ -654,6 +675,7 @@ def restore_email_verification(
 def directory_badge(
     company_id: str, svc: Annotated[Services, Depends(services)]
 ) -> DirectoryBadgeOut:
+    _staff_only(svc)
     badge = svc.directory.badge(company_id)
     return DirectoryBadgeOut(
         in_directory=badge.in_directory,
@@ -671,6 +693,7 @@ def directory_badge(
 def directory_report(
     company_id: str, body: DirectoryReportIn, svc: Annotated[Services, Depends(services)]
 ) -> None:
+    _staff_only(svc)
     svc.directory.report(company_id, body.field, body.reason)
 
 
@@ -682,6 +705,7 @@ def directory_report(
 def directory_skip(
     company_id: str, body: DirectorySkipIn, svc: Annotated[Services, Depends(services)]
 ) -> DirectoryBadgeOut:
+    _staff_only(svc)
     svc.directory.skip(company_id, body.skip)
     return directory_badge(company_id, svc)
 
@@ -697,7 +721,7 @@ def not_here(
     """Say this person does not work at the lead: kept, greyed out, never written to."""
     moved = svc.leads.mark_not_here(contact_id, note=body.note)
     return ContactOut.model_validate(
-        {**moved.contact.__dict__, "emails": [EmailOut.model_validate(e) for e in moved.emails]}
+        {**moved.contact.__dict__, "emails": [email_out(svc, e) for e in moved.emails]}
     )
 
 

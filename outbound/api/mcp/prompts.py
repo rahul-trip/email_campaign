@@ -73,8 +73,8 @@ def register(server: MCPServer) -> None:
         return (
             f"Why did {company.strip()} stop in Outbound{_in(workspace)}? Read "
             "outbound_get_lead_activity with company set to it, and explain what "
-            "happened step by step in plain words (the hold reason or failure kind, which "
-            "vendors were tried for the email). Then say what I can do: retry it "
+            "happened step by step in plain words (the hold reason or failure kind). "
+            "Then say what I can do: retry it "
             "(outbound_retry_lead, ask me first), or what to change in the web app."
         )
 
@@ -113,9 +113,9 @@ def register(server: MCPServer) -> None:
         period = days.strip() if days and days.strip().isdigit() else "7"
         return (
             f"Write my Outbound report for the last {period} days{_in(workspace)}. Use "
-            f"outbound_get_report with kind funnel and cost (days={period}), daily, quality and "
-            "sources, and outbound_get_usage. Cover: companies found and leads added, emails "
-            "written and approved, how many were sent unedited, the sources that worked best, "
+            f"outbound_get_report with kind funnel and cost (days={period}), daily, quality, and "
+            "outbound_get_usage. Cover: companies found and leads added, emails "
+            "written and approved, how many were sent unedited, "
             "AI credits used and left. Keep it short, with the numbers."
         )
 

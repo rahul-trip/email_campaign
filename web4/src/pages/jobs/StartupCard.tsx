@@ -7,8 +7,8 @@ import { LeadIcon } from "../../ui/LeadIcon";
 type YcJobs = components["schemas"]["YcJobsOut"];
 
 /**
- * Companies the Y Combinator directory found list their roles on YC's own jobs board. The page is
- * linked for the person to open; it is never read (YC's terms forbid automated reading).
+ * Startups list their roles on their own jobs board. The page is linked for the person to open;
+ * it is never read (its terms forbid automated reading).
  */
 export function StartupCard({ items }: { items: YcJobs[] }) {
   if (items.length === 0) return null;
@@ -16,10 +16,10 @@ export function StartupCard({ items }: { items: YcJobs[] }) {
     <Card as="section" aria-labelledby="yc-jobs" className="mt-8 overflow-hidden">
       <div className="border-b border-line px-5 py-4 sm:px-6">
         <h2 id="yc-jobs" className="text-title font-semibold text-ink">
-          More roles on Work at a Startup
+          More roles on startup jobs boards
         </h2>
         <p className="mt-1 text-small text-ink-2">
-          These companies came from the Y Combinator directory and list their roles on YC's jobs board. Open a company's page there to see them.
+          These startups list their roles on their own jobs board. Open a company's page there to see them.
         </p>
       </div>
       <ul className="divide-y divide-line">
@@ -32,7 +32,7 @@ export function StartupCard({ items }: { items: YcJobs[] }) {
               </Link>
             </span>
             <a href={y.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-small font-medium text-ink-2 hover:text-ink hover:underline">
-              See roles on Work at a Startup <ArrowUpRight className="size-3.5" aria-hidden />
+              See their roles <ArrowUpRight className="size-3.5" aria-hidden />
               <span className="sr-only">(opens in a new tab)</span>
             </a>
           </li>

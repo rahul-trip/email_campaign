@@ -224,15 +224,11 @@ test("runs list and one run show what happened and what it spent", { tag: ["@mcp
   await expect(runsApp.getByText("finished, but every lead stopped")).toBeVisible();
   const runApp = await open(page, "outbound_get_run", {
     run: { id: "r1", what: "Pipeline run", status: "finished", outcome: "3 researched.", ai_credits: 1.2, started_at: "2026-12-01T09:00:00Z" },
-    searches: [{ source: "Y Combinator directory", looked_for: "fintech", found: 5, new_leads: 2 }],
     leads: [{ company_id: "c1", company: "Lumen Labs", now: "Stopped", outcome: "stopped", steps: [{ at: "2026-12-01T09:01:00Z", what: "Stopped: A website or data provider did not answer in time.", times: 2 }] }], leads_total: 14,
-    calls: [{ provider: "hunter", operation: "find", calls: 5, credits_milli: 900 }], calls_total: 1,
   });
   await expect(runApp.getByText("Leads (14)")).toBeVisible();
-  await expect(runApp.getByText("Y Combinator directory")).toBeVisible();
   await expect(runApp.getByText("Stopped: A website or data provider did not answer in time. (2 times)")).toBeVisible();
   await expect(runApp.locator("main")).not.toContainText("hunter");
-  await expect(runApp.getByText("fintech")).toBeVisible();
   await press(runApp.getByRole("button", { name: "Show all its leads" }));
   await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "List every lead the run r1 moved, held or failed." } } });
 });
@@ -252,24 +248,18 @@ test("credits show what is used, what is left and what waits", { tag: ["@mcp"] }
 });
 
 test("each report draws its own card", { tag: ["@mcp"] }, async ({ page }) => {
-  let app = await open(page, "outbound_get_report", { report: "sources", items: [{ source: "Y Combinator directory", found: 40, leads: 12, qualified: 8, qualified_share: "20%", days: 90 }] });
-  await expect(app.getByRole("heading", { name: "Where good leads come from" })).toBeVisible();
-  await expect(app.getByText("Y Combinator directory")).toBeVisible();
-  await expect(app.getByText("20%")).toBeVisible();
-  app = await open(page, "outbound_get_report", { report: "funnel", days: 30, companies_found: 120, judged_against_the_brief: 100, became_leads: 18, became_leads_share: "15%", screening: { "Added as a lead": 18, "Does not fit the brief": 70 }, where_the_leads_are_now: { "Stopped at research": 5 }, services_with_failures: [{ service: "Web search and page reading", calls: 10, failed: "70%" }] });
+  let app = await open(page, "outbound_get_report", { report: "funnel", days: 30, companies_found: 120, judged_against_the_brief: 100, became_leads: 18, became_leads_share: "15%", screening: { "Added as a lead": 18, "Does not fit the brief": 70 }, where_the_leads_are_now: { "Stopped at research": 5 } });
   await expect(app.getByText("15% of the companies found became leads", { exact: false })).toBeVisible();
   await expect(app.getByText("Does not fit the brief")).toBeVisible();
-  await expect(app.getByText("Web search and page reading")).toBeVisible();
-  app = await open(page, "outbound_get_report", { report: "cost", unit: "AI credits", total: 611.1, per_lead: 5.9, leads: 104, by_service: { "Email finder": 120.5 } });
+  app = await open(page, "outbound_get_report", { report: "cost", unit: "AI credits", total: 611.1, per_lead: 5.9, leads: 104 });
   await expect(app.getByText("AI credits used")).toBeVisible();
-  await expect(app.getByText("Email finder")).toBeVisible();
   app = await open(page, "outbound_get_report", { report: "fit", campaign: "UK fintech", min_fit_score: 60, scored: 30, unscored: 2, bands: [{ start: 50, count: 4 }, { start: 90, count: 9 }] });
   await expect(app.getByText("UK fintech · 30 scored, minimum 60")).toBeVisible();
   await expect(app.locator(".chart i")).toHaveCount(2);
   app = await open(page, "outbound_get_report", { report: "daily", review_streak: 3, days: [{ day: "2026-11-30", leads: 4, approved: 2, sent: 1 }] });
   await expect(app.getByText("review streak 3 days", { exact: false })).toBeVisible();
-  for (const report of ["funnel", "cost", "quality", "discovery_plan"]) {
-    app = await open(page, "outbound_get_report", { report, days: 30, screening: { "Added as a lead": 1 }, where_the_leads_are_now: { "Waiting to start": 1 }, by_service: { "Email finder": 0.9 }, held: { "Country unknown": 2 }, sources: [{ source: "exa", suited: false, why_not: "no key", share: 0 }] });
+  for (const report of ["funnel", "cost", "quality"]) {
+    app = await open(page, "outbound_get_report", { report, days: 30, screening: { "Added as a lead": 1 }, where_the_leads_are_now: { "Waiting to start": 1 }, held: { "Country unknown": 2 } });
     await expect(app.locator("main")).not.toContainText("[object"); // nested parts render as parts, never as text
   }
 });

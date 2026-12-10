@@ -10,6 +10,8 @@ applies_to: Phase 6g
 
 **Code:** `outbound/domain/directory.py`, `outbound/services/directory.py`, `outbound/stages/email/directory.py`, `outbound/db/repositories/directory.py`, `outbound/db/models.py` (`DirectorySuppressionRow` and the directory tables) · **Layer:** domain → db → stages/services → api · **Tests:** `tests/domain/test_directory.py`, `tests/services/test_directory.py`, `tests/stages/test_directory_finder.py`
 
+> **Customers do not see the directory (ADR 0057).** The lead page's directory routes (`GET .../directory`, `POST .../directory/report`, `PUT .../directory/skip`) answer 404 unless the request is platform staff's (`outbound/api/routers/leads.py::_staff_only`); no web page or chat answer says an address came from it. The directory's own logic is unchanged.
+
 ## Purpose
 
 Every customer's waterfall independently pays to find and verify the same address when two customers happen to target the same company's same decision-maker. The directory is a platform-level, cross-workspace cache of verified facts: a fact one customer's run confirmed can save another customer a paid lookup, with the contributing customer never identified to the one who benefits.

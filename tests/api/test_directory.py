@@ -53,61 +53,14 @@ def staff(app_and_services: tuple[FastAPI, Services]) -> Api:
     return sign_in(app, STAFF)
 
 
-def test_a_lead_shows_that_the_directory_backs_its_address_by_month_only(
-    api: Api, lead: str
-) -> None:
-    badge = api.get(f"/api/companies/{lead}/directory").json()
-    assert badge["in_directory"] is True
-    assert len(badge["verified_month"]) == 7 and badge["skipping"] is False
-    assert set(badge) == {"in_directory", "verified_month", "can_skip", "skipping"}
-
-
-def test_a_report_stops_the_address_being_served_and_reaches_the_admin_screen(
-    api: Api, staff: Api, lead: str, services: Services
-) -> None:
-    assert (
-        api.post(f"/api/companies/{lead}/directory/report", json={"field": "bogus"}).status_code
-        == 422
+def test_a_customer_has_no_directory_routes_on_a_lead(api: Api, lead: str) -> None:
+    """ADR 0057: the directory is not the customer's to see, report on or skip."""
+    assert api.get(f"/api/companies/{lead}/directory").status_code == 404
+    reported = api.post(
+        f"/api/companies/{lead}/directory/report", json={"field": "still_works", "reason": "x"}
     )
-    done = api.post(
-        f"/api/companies/{lead}/directory/report", json={"field": "still_works", "reason": "left"}
-    )
-    assert done.status_code == 204
-    with services.container.uow(services.workspace_id) as uow:
-        assert uow.directory.find_email("acme.com", "Jane", "Doe", datetime.now(UTC)) is None
-        # and this workspace no longer uses the address it called wrong
-        held = uow.emails.by_address("jane.doe@acme.com")
-        assert held is not None and held.status is EmailStatus.INVALID
-    overview = staff.get("/api/admin/directory").json()
-    assert overview["figures"]["open_reports"] == 1
-    [flag] = overview["flags"]
-    assert flag["target_key"] == "jane.doe@acme.com" and "reporter" not in str(flag)
-    after = staff.post(
-        f"/api/admin/directory/flags/{flag['id']}/resolve", json={"accept": False, "note": "no"}
-    ).json()
-    assert after["flags"] == []
-    with services.container.uow(services.workspace_id) as uow:
-        assert uow.directory.find_email("acme.com", "Jane", "Doe", datetime.now(UTC))
-
-
-def test_skipping_the_directory_needs_the_ability(
-    api: Api, staff: Api, lead: str, services: Services
-) -> None:
-    with services.container.platform() as p:
-        p.plans.set_plan(
-            services.workspace_id, "free", started_at=datetime.now(UTC) - timedelta(days=1),
-            access_until=datetime.now(UTC) + timedelta(days=29),
-        )  # fmt: skip
-        p.commit()
-    refused = api.put(f"/api/companies/{lead}/directory/skip", json={"skip": True})
-    assert refused.status_code == 422 and "plan" in refused.text
-    with services.container.platform() as p:
-        p.plans.add_override(  # an admin gave this customer the ability
-            services.workspace_id, "feature.directory_bypass", True, note="pilot"
-        )
-        p.commit()
-    ok = api.put(f"/api/companies/{lead}/directory/skip", json={"skip": True})
-    assert ok.status_code == 200 and ok.json()["skipping"] is True and ok.json()["can_skip"] is True
+    assert reported.status_code == 404
+    assert api.put(f"/api/companies/{lead}/directory/skip", json={"skip": True}).status_code == 404
 
 
 def test_only_staff_see_the_admin_directory(api: Api, staff: Api, lead: str) -> None:

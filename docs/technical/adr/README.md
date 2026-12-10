@@ -79,4 +79,5 @@ An ADR records one architecturally significant decision: the context, what was d
 | [0053](0053-role-families-decide-a-job-seekers-voice.md) | Role families decide a job seeker's voice, contacts and sources | Accepted; being built | 2026-12-08 |
 | [0054](0054-blocked-job-sites-are-linked-to-never-read.md) | Blocked job sites are linked to, never read | Accepted | 2026-12-08 |
 | [0056](0056-keep-every-vendor-answer-whole.md) | The directory keeps everything vendors tell us: whole answers, people known by LinkedIn, company facts, and what a deleted lead or customer held | Accepted | 2026-12-10 |
+| [0057](0057-customers-never-see-vendors-sources-or-the-directory.md) | Customers never see vendors, sources or the directory; staff still do | Accepted | 2026-12-11 |
 | [0055](0055-shared-cache-for-public-vendor-answers.md) | A platform cache of public vendor answers shared by all workspaces; verifier answers stay per workspace | Accepted | 2026-12-09 |

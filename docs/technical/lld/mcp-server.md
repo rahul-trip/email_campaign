@@ -24,6 +24,8 @@ Workspace admins ask about their workspaces from the chat app they already use (
 - Let a person make, list and revoke their personal tokens (Settings → Integrations).
 - Sign chat apps in by OAuth 2.1, after a signed-in admin approves them, and let the person disconnect them.
 
+> **No vendors, sources or directory (ADR 0057).** MCP is workspace admins only, so every answer is the customer answer: `outbound/api/deps.py::Services.staff` is never set. The `list_run_calls` tool and the `sources` and `discovery_plan` report kinds are gone; `get_run` lists no searches or calls; `get_lead` has no directory badge.
+
 ## Public interface
 
 | Thing | Where |
@@ -82,7 +84,7 @@ Eleven tools: `outbound_get_briefing`, `outbound_get_overview`, `outbound_search
 
 - **Protocol (postMessage JSON-RPC):** `ui/initialize` (protocol `2026-01-26`, `appInfo`, `appCapabilities.availableDisplayModes: ["inline"]`) → `ui/notifications/initialized`; it renders `ui/notifications/tool-result` (`structuredContent`), picks the view from `hostContext.toolInfo.tool.name` (or the answer's shape), applies `hostContext.styles.variables` and `theme`, answers `ping` and `ui/resource-teardown`, and reports its size with `ui/notifications/size-changed`.
 - **Actions:** *Next* / *Previous* call the same tool again through the host (`tools/call` with the original arguments and a new `offset`; only when `hostCapabilities.serverTools`); *Open in Outbound* / *Open in Review* use `ui/open-link` with the answer's `web_url` (only with `openLinks`); *Ask about it* / *Show emails to approve* send a question to the chat (`ui/message`). On a LinkedIn message still to send, **Mark sent** calls `outbound_mark_linkedin_sent` through the host: the person's own click, refused with the server's sentence for a read-only connection. Nothing approves or sends email from the card.
-- **Views:** briefing (tiles, up to three rows per section with *See all N*, empty sections hidden); overview; leads; one lead; Review; LinkedIn messages (note, message, profile link, *Mark sent*); runs; one run (searches, leads, spend); AI credits (used, left, allowance, a meter, what waits); reports, one card per kind (`report` in the answer: funnel, cost, daily with a chart, quality, sources, fit with a chart, discovery plan).
+- **Views:** briefing (tiles, up to three rows per section with *See all N*, empty sections hidden); overview; leads; one lead; Review; LinkedIn messages (note, message, profile link, *Mark sent*); runs; one run (leads, spend); AI credits (used, left, allowance, a meter, what waits); reports, one card per kind (`report` in the answer: funnel, cost, daily with a chart, quality, fit with a chart).
 - **Links:** these tools add `web_url` (the overview, each lead row, the lead, each draft, each LinkedIn message's lead, each run, the run, the plan page, Reports).
 - **Safety:** everything is set with `textContent`, never as HTML (the data holds web text); the page loads nothing from the network, so the host's default CSP applies; it only reads messages from its parent window.
 - **Discovery:** the server lists the extension `io.modelcontextprotocol/ui` in `server/discover` (protocol 2026-07-28); older protocols have no place for server extensions, and there a host finds the page through each tool's `_meta.ui`.
@@ -153,8 +155,8 @@ Each tool calls the web app's route function for the same thing and returns its 
 | `get_lead_activity` | Journey, the newest 30 timeline events, email search calls, `web_url` (by id or name) | `leads.journey`, `timeline`, `waterfall` |
 | `list_review_queue`, `get_draft` | Emails waiting in Review; one with its history | `review.queue`, `review.show` |
 | `list_linkedin_messages` | LinkedIn messages in a state | `linkedin.drafts` |
-| `list_runs`, `get_run`, `list_run_leads`, `list_run_calls`, `list_run_candidates` | Runs; one run with its searches and the first ten leads and calls; all its leads, calls and candidates, paged | `runs.*` |
-| `get_report` | funnel, cost, daily, quality, sources, fit or discovery plan | `runs.*` reports |
+| `list_runs`, `get_run`, `list_run_leads`, `list_run_candidates` | Runs; one run with the first ten leads; all its leads and candidates, paged | `runs.*` |
+| `get_report` | funnel, cost, daily, quality or fit | `runs.*` reports |
 | `get_usage` | AI credits and waiting work | `usage.usage`, `targets.waiting` |
 | `list_campaigns`, `get_sender_profile`, `get_workspace_settings` | Campaigns and briefs, sender, settings and country policies | `settings.*` |
 | `list_mailboxes` | Mailboxes and health, never a secret | `mailboxes.all_mailboxes` |

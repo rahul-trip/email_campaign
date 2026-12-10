@@ -102,6 +102,9 @@ class Services:
     actor_role: str | None = None
     workspace_kind: WorkspaceKind | None = None
     channel: ActivityChannel = ActivityChannel.WEB
+    # Platform staff looking into a workspace may see the vendors behind it (``api/disclosure.py``).
+    # False unless ``services`` sets it from the principal, so MCP and direct calls fail closed.
+    staff: bool = False
 
 
 def record_activity(
@@ -452,4 +455,9 @@ def services(request: Request, context: Annotated[Tenant, Depends(tenant)]) -> S
     )
     principal = context.principal
     role = principal.role or principal.platform_role
-    return replace(svc, user_id=principal.user_id, actor_role=role.value if role else None)
+    return replace(
+        svc,
+        user_id=principal.user_id,
+        actor_role=role.value if role else None,
+        staff=principal.platform_role is not None,
+    )

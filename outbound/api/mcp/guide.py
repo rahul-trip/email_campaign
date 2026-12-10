@@ -235,12 +235,10 @@ overview `blockers` (what stops anything reaching anyone, such as no mailbox: sa
   were researched, qualified, got people and an email, were written, waited or stopped),
   `ai_credits`, `started_at`, `finished_at`.
 - `get_run` adds `leads_now` (where its leads stand now, which can differ from the step counts in
-  `outcome`), `searches[]` (`source`, `looked_for`, `found`, `new_leads`), `leads[]`
-  (`company`, `now`, `outcome`, `steps[]` in plain words) and `calls` (what it asked of each
-  service).
+  `outcome`) and `leads[]` (`company`, `now`, `outcome`, `steps[]` in plain words).
 - Candidates (`outbound_list_run_candidates`): `name`, `domain`, `decision` (Added as a lead;
   Fits, kept for the next run; Fits, no website found yet; Already a lead; Does not fit the
-  brief; Not judged yet; Added, then did not fit after research), `why`, `score`, `found_in`,
+  brief; Not judged yet; Added, then did not fit after research), `why`, `score`,
   `about`, `lead_id`, `lead_now`. `decision` filters (kept; rejected, which includes leads research
   turned away; not_judged); `note` counts each decision and the commonest reasons for not
   fitting. The screening `score` is a quick first read; the lead's fit score comes later from
@@ -248,18 +246,14 @@ overview `blockers` (what stops anything reaching anyone, such as no mailbox: sa
 
 ## Reports (`outbound_get_report`, `report` names the kind)
 - funnel: `companies_found`, `judged_against_the_brief`, `became_leads` (and its share),
-  `screening` (by decision), `where_the_leads_are_now` (plain states), `services_with_failures`.
+  `screening` (by decision), `where_the_leads_are_now` (plain states).
 - cost: `period` (the last 30 days by default; usage counts this month only, so the totals
   differ), `unit` (AI credits), `total` (as usage counts used: lead charges plus earlier
   per-call credits), `per_lead`, `leads`, `per_lead_charges` (the flat price of leads: 10 a lead
-  reached, 4 one researched), `by_service` (earlier per-call credits by web search, company
-  search, email finder, email checker, AI research and writing; work since per-lead pricing
-  carries none), `calls_by_service`.
-- sources: `columns` explains each column; items with `source`, `found`, `leads`, `qualified`
-  (passed the fit check), `qualified_share`, `days`.
+  reached, 4 one researched).
 - quality: `emails_written`, `emails_sent`, `sent_unedited` (and its share), `flagged_by_the_checker`,
   `flag_rate`, `held`, `addresses_on_catch_all_servers`.
-- daily, fit and discovery_plan are as the Reports page has them (`_milli` = thousandths).
+- daily and fit are as the Reports page has them (`_milli` = thousandths).
 
 ## Credits (`outbound_get_usage`, briefing → `credits`)
 - `credits`: `used`, `left`, `allowance`, `over_allowance` (whole AI credits; `unlimited` when
@@ -292,9 +286,6 @@ overview `blockers` (what stops anything reaching anyone, such as no mailbox: sa
 - Sender profile: who the emails are from and what they offer; the sender's own contact details
   and postal address are left out (`contact_details` says they are set) unless asked for with
   `response_format="detailed"`.
-- A run's calls (`outbound_list_run_calls`, `get_run` → `calls`): `service` (the job: web search,
-  page reading, email finder, email checker, AI research and writing), `calls`, `found`,
-  `found_nothing`, `failed`, `reused_free`, `ai_credits`; detailed names each vendor.
 - Campaigns: `status` active (only one), paused, archived; the brief's must-haves, signals and
   rule-outs.
 """
@@ -311,11 +302,11 @@ TOOLS = """\
 | Go through the hot leads: the one thing to do for each, with the link | `outbound_triage_hot_leads` |
 | Save my own next step for a lead (approve, LinkedIn, add a person, retry, wait, skip; a note and a date), so it is there next time | `outbound_set_lead_plan` |
 | Everything about one company (by id, name or website): research, fit evidence, people, addresses, emails, notes, LinkedIn | `outbound_get_lead` |
-| Why did this lead stop / what happened, step by step, and which vendor calls were made | `outbound_get_lead_activity` |
+| Why did this lead stop / what happened, step by step | `outbound_get_lead_activity` |
 | Emails waiting for approval | `outbound_list_review_queue`, then `outbound_get_draft` for one with its history |
 | LinkedIn messages to send, sent or skipped | `outbound_list_linkedin_messages` |
-| Discovery and pipeline runs | `outbound_list_runs`, `outbound_get_run`, `outbound_list_run_leads`, `outbound_list_run_calls`, `outbound_list_run_candidates` |
-| Reports: funnel, cost, daily, quality, sources, fit spread, next discovery plan | `outbound_get_report` |
+| Discovery and pipeline runs | `outbound_list_runs`, `outbound_get_run`, `outbound_list_run_leads`, `outbound_list_run_candidates` |
+| Reports: funnel, cost, daily, quality, fit spread | `outbound_get_report` |
 | AI credits, plan, renewal, what waits for credits | `outbound_get_usage` |
 | Campaigns and the ideal-customer brief | `outbound_list_campaigns` |
 | Who the emails are from | `outbound_get_sender_profile` |
@@ -378,7 +369,7 @@ RECIPES = """\
 
 ## "What did discovery find?"
 `outbound_list_runs` → the newest discovery run → `outbound_get_run` and `outbound_list_run_candidates` (verdict and
-reason for each company). `outbound_get_report` with `kind=sources` shows which sources work best.
+reason for each company).
 
 ## "Add these companies"
 1. Collect website (best) or name plus country for each, up to 20 per call.
@@ -418,14 +409,14 @@ PAGES = """\
 
 | Page | Tools |
 |---|---|
-| Today | `outbound_get_overview`, `outbound_list_review_queue` (best first), `outbound_list_linkedin_messages`, `outbound_get_report` (`sources`) |
+| Today | `outbound_get_overview`, `outbound_list_review_queue` (best first), `outbound_list_linkedin_messages`, `outbound_get_report` (`funnel`) |
 | Emails ready (Review) | `outbound_list_review_queue`, `outbound_get_draft` |
 | LinkedIn ready | `outbound_list_linkedin_messages` |
 | Failed leads | `outbound_search_leads` with `bucket=decision` (and `hold_reason`) |
 | Leads | `outbound_search_leads` (every filter and sort the page has), `outbound_get_lead`, `outbound_get_lead_activity` |
 | A lead's page and Journey | `outbound_get_lead`, `outbound_get_lead_activity` |
 | Targets | `outbound_add_targets`; `outbound_get_usage` → `waiting_targets` for rows waiting for credits |
-| Discovery runs and a run | `outbound_list_runs`, `outbound_get_run`, `outbound_list_run_leads`, `outbound_list_run_calls`, `outbound_list_run_candidates`, `outbound_get_report` (`discovery_plan`) |
+| Discovery runs and a run | `outbound_list_runs`, `outbound_get_run`, `outbound_list_run_leads`, `outbound_list_run_candidates` |
 | Campaigns | `outbound_list_campaigns`; edit with `outbound_update_campaign`, add with `outbound_create_campaign` |
 | Reports | `outbound_get_report` |
 | Policies and privacy (Compliance) | `outbound_get_workspace_settings` → `country_policies`, `outbound_list_suppressions` |

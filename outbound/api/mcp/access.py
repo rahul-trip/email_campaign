@@ -79,7 +79,6 @@ TITLES: dict[str, str] = {
     "list_runs": "List runs",
     "get_run": "Get a run",
     "list_run_leads": "List a run's leads",
-    "list_run_calls": "List a run's vendor calls",
     "list_run_candidates": "List a discovery run's candidates",
     "get_report": "Get a report",
     "get_usage": "Get AI credits and plan",

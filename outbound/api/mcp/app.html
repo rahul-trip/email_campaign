@@ -457,13 +457,11 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
 
   function run(data) {
     const r = data.run || {};
-    const searches = data.searches || [], moved = data.leads || [], calls = data.calls || [];
+    const moved = data.leads || [];
     return el("div", {},
       el("div", { class: "row spread" },
         el("div", {}, el("h1", {}, (r.what || "Run") + " of " + when(r.started_at)), el("div", { class: "sub" }, r.outcome || "")),
         el("div", { class: "row" }, pill(r.status || "", RUN(r.status)), pill(credits(r.ai_credits) + " AI credits"), linkButton("Open", data.web_url))),
-      searches.length ? [el("h2", {}, "Searches"), el("table", {}, el("tr", {}, el("th", {}, "Where"), el("th", {}, "Looked for"), el("th", { class: "n" }, "New leads")),
-        searches.map((q) => el("tr", {}, el("td", {}, q.source || ""), el("td", {}, q.looked_for || ""), el("td", { class: "n" }, q.new_leads ?? ""))))] : null,
       el("h2", {}, "Leads (" + (data.leads_total || 0) + ")"),
       data.leads_now ? el("div", { class: "sub" }, "Now: " + data.leads_now) : null,
       moved.length ? el("div", { class: "list" }, moved.map((l) => {
@@ -472,7 +470,6 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
           el("div", { class: "row spread" }, el("span", { class: "name" }, l.company || ""), el("div", { class: "row" }, l.now ? pill(l.now) : null, l.outcome ? pill(l.outcome) : null)),
           last ? el("div", { class: "sub" }, last.what + (last.times ? " (" + last.times + " times)" : "")) : null);
       })) : el("p", { class: "empty" }, "It moved no leads."),
-      calls.length ? el("div", { class: "sub", style: "margin-top:10px" }, (data.calls_total || calls.length) + " kinds of lookup; ask for the details if you need them.") : null,
       (data.leads_total || 0) > moved.length ? el("div", { class: "row", style: "margin-top:10px" },
         el("button", { onclick: () => ask("List every lead the run " + r.id + " moved, held or failed.") }, "Show all its leads")) : null);
   }
@@ -497,7 +494,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         targets ? el("li", {}, targets + " imported target" + (targets === 1 ? "" : "s")) : null)] : null);
   }
 
-  const REPORT_TITLE = { funnel: "What became of the companies found", cost: "What was spent", daily: "Day by day", quality: "Email quality", sources: "Where good leads come from", fit: "How well leads fit", discovery_plan: "The next discovery run" };
+  const REPORT_TITLE = { funnel: "What became of the companies found", cost: "What was spent", daily: "Day by day", quality: "Email quality", fit: "How well leads fit" };
   const percent = (share) => (share === null || share === undefined ? "–" : Math.round(share * 100) + "%");
 
   function report(data) {
@@ -507,12 +504,10 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       funnel: () => [
         el("div", { class: "tiles" }, tile(data.companies_found || 0, "companies found"), tile(data.judged_against_the_brief || 0, "judged"), tile(data.became_leads || 0, "became leads")),
         el("div", { class: "sub", style: "margin-top:8px" }, "Last " + data.days + " days · " + (data.became_leads_share || "–") + " of the companies found became leads"),
-        table("Screening", data.screening), table("Where the leads are now", data.where_the_leads_are_now),
-        (data.services_with_failures || []).length ? [el("h2", {}, "Services that failed"), el("table", {}, el("tr", {}, el("th", {}, "Service"), el("th", { class: "n" }, "Calls"), el("th", { class: "n" }, "Failed")),
-          data.services_with_failures.map((v) => el("tr", {}, el("td", {}, v.service), el("td", { class: "n" }, v.calls), el("td", { class: "n" }, v.failed))))] : null],
+        table("Screening", data.screening), table("Where the leads are now", data.where_the_leads_are_now)],
       cost: () => [
         el("div", { class: "tiles" }, tile(credits(data.total), "AI credits used"), tile(data.leads || 0, "leads"), tile(credits(data.per_lead), "per lead")),
-        table("By service (AI credits)", data.by_service, credits)],
+        ],
       daily: () => {
         const days = data.days || [], top = Math.max(1, ...days.map((d) => d.leads || 0));
         return [el("div", { class: "sub" }, "New leads a day" + (data.review_streak ? " · review streak " + data.review_streak + " days" : "")),
@@ -521,17 +516,12 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
             days.slice(-7).map((d) => el("tr", {}, el("td", {}, d.day), el("td", { class: "n" }, d.leads), el("td", { class: "n" }, d.approved), el("td", { class: "n" }, d.sent))))];
       },
       quality: () => [el("div", { class: "tiles" }, tile(data.emails_written || 0, "emails written"), tile(data.sent_unedited_share || "–", "sent unedited"), tile(data.flag_rate || "–", "flagged")), table("Held", data.held)],
-      sources: () => [el("table", {}, el("tr", {}, el("th", {}, "Source"), el("th", { class: "n" }, "Found"), el("th", { class: "n" }, "Leads"), el("th", { class: "n" }, "Passed the fit check"), el("th", { class: "n" }, "Share")),
-        (data.items || []).map((x) => el("tr", {}, el("td", {}, x.source), el("td", { class: "n" }, x.found), el("td", { class: "n" }, x.leads), el("td", { class: "n" }, x.qualified), el("td", { class: "n" }, x.qualified_share || "–"))))],
       fit: () => {
         const bands = data.bands || [], top = Math.max(1, ...bands.map((b) => b.count || 0));
         return [el("div", { class: "sub" }, (data.campaign ? data.campaign + " · " : "") + data.scored + " scored, minimum " + (data.min_fit_score ?? "–")),
           el("div", { class: "chart" }, bands.map((b) => el("i", { title: b.start + "–" + (b.start + 9) + ": " + b.count, style: "height:" + Math.round(((b.count || 0) / top) * 100) + "%" }))),
           el("div", { class: "row spread sub" }, el("span", {}, "0"), el("span", {}, "100"))];
       },
-      discovery_plan: () => [el("div", { class: "sub" }, data.campaign ? "For " + data.campaign : "No active campaign"),
-        el("table", {}, el("tr", {}, el("th", {}, "Source"), el("th", {}, "Asked?"), el("th", { class: "n" }, "Share")),
-          (data.sources || []).map((x) => el("tr", {}, el("td", {}, words(x.source)), el("td", {}, x.suited ? "yes" : x.why_not || "no"), el("td", { class: "n" }, percent(x.share)))))],
     }[kind];
     return el("div", {}, head, body ? body() : el("p", { class: "empty" }, "Nothing to show here."));
   }

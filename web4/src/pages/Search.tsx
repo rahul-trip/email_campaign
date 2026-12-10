@@ -236,11 +236,11 @@ export function SearchPage() {
                 </TableWrap>
               )}
             </div>
+            {/* Vendor calls are staff's to see: the server sends a customer none, so nothing shows. */}
+            {(calls.data?.length ?? 0) > 0 && (
             <div>
               <div className="mb-2 text-small font-semibold text-ink-2">Services it called</div>
-              {(calls.data?.length ?? 0) === 0 ? (
-                <p className="text-small text-muted">None were called.</p>
-              ) : (
+              {(
                 <TableWrap>
                   <thead>
                     <tr>
@@ -265,6 +265,7 @@ export function SearchPage() {
                 </TableWrap>
               )}
             </div>
+            )}
             <p className="text-small text-muted">
               Started {when(data.started_at) || "not yet"}
               {data.finished_at ? ` · finished ${when(data.finished_at)}` : ""} · search id <span className="font-mono">{data.id}</span>
@@ -310,15 +311,18 @@ function CandidateCard({ candidate: c, runId }: { candidate: Candidate; runId: s
           </div>
           {c.domain && <div className="text-small text-muted">{c.domain}</div>}
           {(c.reason || c.evidence || c.description) && <p className="mt-1 line-clamp-2 text-small text-ink-2">{c.reason || c.evidence || c.description}</p>}
-          <p className="mt-1 text-label text-muted">
-            Found in {c.sources.map((s) => discoverySource[s] ?? plain(s)).join(", ") || "Not known"}
-            {c.source_urls.slice(0, 2).map((url) => (
-              <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex items-center gap-0.5 text-primary-on-soft hover:underline">
-                {hostOf(url)} <ExternalLink className="size-3" aria-hidden />
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            ))}
-          </p>
+          {/* Where a company was read is staff's to see: the server sends no sources to a customer. */}
+          {c.sources.length > 0 && (
+            <p className="mt-1 text-label text-muted">
+              Found in {c.sources.map((s) => discoverySource[s] ?? plain(s)).join(", ")}
+              {c.source_urls.slice(0, 2).map((url) => (
+                <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex items-center gap-0.5 text-primary-on-soft hover:underline">
+                  {hostOf(url)} <ExternalLink className="size-3" aria-hidden />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ))}
+            </p>
+          )}
           {c.lead_status && (
             <p className="mt-0.5 text-label text-ink-2">
               {words.record} now: {describe(leadStatus, c.lead_status, kind).label}
@@ -364,7 +368,6 @@ function AskedCard({ params }: { params: Schemas["RunOut"]["params"] }) {
     ...(finds ? ([["Where to look", places.length ? places.join(", ") : "Your usual places"]] as [string, string][]) : []),
     [words.criteria, typeof p.campaign === "string" && p.campaign ? p.campaign : "The active one"],
     ["Started by", p.automatic === true ? "The automatic schedule" : "You"],
-    ...(p.skip_directory === true ? ([["Email addresses", "Found with paid services only, not the shared directory"]] as [string, string][]) : []),
   ];
   return (
     <Card as="section" className="p-5" aria-labelledby="asked-title">

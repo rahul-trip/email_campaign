@@ -526,7 +526,7 @@ class IntakeService:
                 None, note="needs a web search (skipped by --validate-only)", searched=False
             )
         if self._resolver is None:
-            return Resolution(None, note="no search provider is configured (TAVILY_API_KEY)")
+            return Resolution(None, note="web search is not set up")
         try:
             if anchor is ImportAnchor.LINKEDIN_URL:
                 slug = target.linkedin_slug

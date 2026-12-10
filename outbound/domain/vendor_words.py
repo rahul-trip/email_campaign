@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from outbound.domain.vendors import VENDORS
+
 LLM_CODES = (
     "anthropic",
     "openai",
@@ -166,3 +168,48 @@ def plain_report(report: dict[str, Any] | None) -> dict[str, Any] | None:
         return report
     issues = [{**i, "message": plain_note(str(i.get("message") or ""))} for i in report["issues"]]
     return {**report, "issues": issues}
+
+
+# ----------------------------------------------------------------- never name a vendor or source
+
+_NAMES = sorted(
+    {v.name for v in VENDORS if v.code != "llm"}
+    | {"Y Combinator", "Tech.eu", "Hacker News", "DeepInfra", "OpenRouter", "GLEIF", "Mojeek"},
+    key=len,
+    reverse=True,
+)
+_NAMED = re.compile(r"(?<![\w.])(?:" + "|".join(re.escape(n) for n in _NAMES) + r")(?![\w])")
+_CODED = re.compile(
+    r"(?<![\w.-])(?:"
+    + "|".join(sorted({*_JOBS, "directory", "articles"} - {"llm", "github"}, key=len, reverse=True))
+    + r")(?![\w-])"
+)
+_DIRECTORY = re.compile(
+    r"\b(?:the |our |a )?(?:shared |verified lead |Y Combinator |Tech\.eu )?directory\b",
+    re.IGNORECASE,
+)
+_VENDOR_KEYS = frozenset({"provider", "vendor", "found_by", "verified_by"})
+
+
+def neutral_words(text: str) -> str:
+    """``text`` with every vendor, discovery source and the shared directory named in general
+    words (ADR 0057). A last net for texts written before a rule; new texts avoid the names."""
+    out = _DIRECTORY.sub("our records", text)
+    out = _NAMED.sub("a service we use", out)
+    return _CODED.sub("a service we use", out)
+
+
+def neutral_event_data(data: dict[str, Any]) -> dict[str, Any]:
+    """An event's data for a customer: no vendor keys, and no vendor or source in any text."""
+    out: dict[str, Any] = {}
+    for key, value in data.items():
+        if key in _VENDOR_KEYS:
+            continue
+        if isinstance(value, str):
+            value = neutral_words(value)
+        elif isinstance(value, dict):
+            value = neutral_event_data(value)
+        elif isinstance(value, list):
+            value = [neutral_words(v) if isinstance(v, str) else v for v in value]
+        out[key] = value
+    return out

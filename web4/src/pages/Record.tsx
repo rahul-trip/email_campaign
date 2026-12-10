@@ -20,7 +20,6 @@ import { CountryRuleCard } from "./records/CountryRule";
 import { FAMILY_KIND, plainStatus, type Row } from "./records/data";
 import { DangerZone } from "./records/Danger";
 import { DetailsFold } from "./records/Details";
-import { DirectoryCard } from "./records/Directory";
 import { EditDrawer } from "./records/EditDrawer";
 import { JourneyCard } from "./records/Journey";
 import { countryName, priorityBand } from "./records/fields";
@@ -312,7 +311,6 @@ export function RecordPage() {
           <div className="empty:hidden max-lg:order-9"><CountryRuleCard key={company.id} company={company} events={events} locked={locked} /></div>
           <div className="empty:hidden max-lg:order-9">{notes.length > 0 && <NotesCard title={job ? "Also known" : "Notes"} notes={notes} />}</div>
           <div className="empty:hidden max-lg:order-2"><PlanCard key={`plan-${company.id}`} companyId={company.id} plan={lead.data.plan} readOnly={readOnly} /></div>
-          <div className="empty:hidden max-lg:order-9"><DirectoryCard companyId={company.id} contacts={contacts} readOnly={locked} /></div>
         </div>
       </div>
 
