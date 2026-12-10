@@ -10,7 +10,7 @@ applies_to: Phase 6l
 
 | | |
 |---|---|
-| **Role** | Backup web search for role-first discovery |
+| **Role** | Backup web search: role-first discovery, research, intake and finding people |
 | **Port** | `outbound/providers/ports.py::SearchProvider` (search only; `extract` raises) |
 | **Adapter** | `outbound/providers/adapters/mojeek.py::MojeekSearch` |
 | **Registry** | `outbound/providers/registry.py::build_backup_search`; none without a key |
@@ -22,7 +22,9 @@ applies_to: Phase 6l
 
 ## When it is asked
 
-`outbound/providers/adapters/role_search.py::RoleSearch._hits`: when the main search fails or returns fewer than `FEW_HITS` (3). When the main account's limit is reached, the run goes on only if Mojeek answers with hits. A spent workspace budget still stops the run. Mojeek's own failure or cap never does.
+Everywhere except role search: `outbound/metering/metered.py::BackedUpSearch` (wired in `pipeline.assemble`) asks Mojeek when Tavily fails, its account limit is reached, or it finds nothing. News searches and page reads stay with Tavily. A spent workspace budget still stops the call.
+
+Role search keeps its own rule: `outbound/providers/adapters/role_search.py::RoleSearch._hits` asks Mojeek when the main search fails or returns fewer than `FEW_HITS` (3). When the main account's limit is reached, the run goes on only if Mojeek answers with hits. A spent workspace budget still stops the run. Mojeek's own failure or cap never does.
 
 ## Calls
 

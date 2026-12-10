@@ -34,6 +34,7 @@ from outbound.domain.words import say
 from outbound.logging import get_logger
 from outbound.metering.budget import BudgetPolicy
 from outbound.metering.metered import (
+    BackedUpSearch,
     Meter,
     MeteredCodeHost,
     MeteredFinder,
@@ -257,7 +258,15 @@ def assemble(
     budget = BudgetPolicy.live_from(settings.monthly_caps_micro_usd)
     meter = build_meter(container, workspace_id)
     llm_prices = {**DEFAULT_LLM_PRICES, **settings.llm_prices}
-    search = MeteredSearch(providers.search, meter, shared=True)  # shares only public_data()
+    plain_search = MeteredSearch(providers.search, meter, shared=True)  # shares public_data() only
+    spare_search = (
+        MeteredSearch(providers.backup_search, meter) if providers.backup_search else None
+    )
+    # Research, intake and finding people ask the spare (Mojeek) when Tavily fails or finds
+    # nothing; role search keeps its own, stricter rule (fewer than three hits).
+    search: SearchProvider = (
+        BackedUpSearch(plain_search, spare_search) if spare_search else plain_search
+    )
     llm = MeteredLlm(providers.llm, meter, prices=llm_prices)
     writer = MeteredLlm(providers.copy_llm, meter, prices=llm_prices) if providers.copy_llm else llm
     reader = (
@@ -346,13 +355,7 @@ def assemble(
             MeteredLeadSource(s, meter, shared=True) for s in providers.company_sources
         ]
         + (
-            _role_search(
-                uow,
-                workspace_id,
-                search,
-                job_board,
-                MeteredSearch(providers.backup_search, meter) if providers.backup_search else None,
-            )
+            _role_search(uow, workspace_id, plain_search, job_board, spare_search)
             if providers.role_search
             else []
         ),
