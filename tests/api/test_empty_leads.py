@@ -63,3 +63,43 @@ def test_it_waits_while_a_run_is_active(
         f"/api/admin/customers/{services.workspace_id}/empty-leads", json={"confirm": slug}
     )
     assert refused.status_code == 409 and refused.json()["code"] == "run_active"
+
+
+def test_what_was_found_for_the_leads_is_kept_by_the_directory_first(
+    api: Api, app_and_services: tuple[FastAPI, Services]
+) -> None:
+    """Emptying is not saying what vendors proved is wrong (ADR 0056): a verified address, a
+    LinkedIn-only person and the company's facts reach the shared directory before they go."""
+    from datetime import UTC, datetime
+
+    from outbound.domain.enums import CompanySource, ContactSource, EmailStatus, Provenance
+    from outbound.services.directory import DirectoryService
+
+    app, services = app_and_services
+    with services.container.uow(services.workspace_id) as uow:
+        company = uow.companies.create(domain="acme.com", source=CompanySource.MANUAL, name="Acme")
+        jane = uow.contacts.add(
+            company.id, rank=1, source=ContactSource.SITE, full_name="Jane Doe",
+            first_name="Jane", last_name="Doe", linkedin_url="https://www.linkedin.com/in/jane-doe",
+        )  # fmt: skip
+        uow.emails.add(
+            jane.id, "jane.doe@acme.com", Provenance.API_DATABASE,
+            status=EmailStatus.VALID, verified_by="zerobounce",
+        )  # fmt: skip
+        uow.contacts.add(
+            company.id, rank=2, source=ContactSource.SEARCH, full_name="Kim Lee",
+            first_name="Kim", last_name="Lee", linkedin_url="https://www.linkedin.com/in/kim-lee",
+        )  # fmt: skip
+        uow.commit()
+    staff = _staff(app)
+    slug = staff.get(f"/api/admin/customers/{services.workspace_id}").json()["row"]["slug"]
+    url = f"/api/admin/customers/{services.workspace_id}/empty-leads"
+    assert staff.post(url, json={"confirm": slug}).status_code == 200
+    DirectoryService(services.container.platform, finder_price_micro_usd=0).run()
+    now = datetime.now(UTC)
+    with services.container.uow(services.workspace_id) as uow:
+        assert uow.companies.by_domain("acme.com") is None  # the workspace keeps nothing
+        people = {p.full_name for p in uow.directory.people_at("acme.com", now)}
+        hit = uow.directory.find_email("acme.com", "Jane", "Doe", now)
+    assert people == {"Jane Doe", "Kim Lee"}
+    assert hit is not None and hit.email == "jane.doe@acme.com"
