@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Building2, Check, PenLine, ShieldCheck } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { client, ok, type Schemas } from "../../api/client";
 import { useIsAdmin } from "../../app/session";
 import { useMode } from "../../mode/ModeContext";
@@ -50,6 +50,48 @@ export function Welcome({ steps, onStart }: { steps: StepDef[]; onStart: () => v
       <div className="mt-8 flex justify-end">
         <Button variant="primary" onClick={onStart} className="min-w-28">
           Start
+        </Button>
+      </div>
+    </Page>
+  );
+}
+
+// ------------------------------------------------------------------ Set up again: keep, fresh or skip
+
+/**
+ * Before a repeated setup: build on what is saved (the default), start from blank forms, or skip.
+ * Nothing is deleted by any choice: a step changes only what it saves, and every save keeps what it
+ * replaced as an earlier version (Settings → Earlier versions).
+ */
+export function Again({ busy, onChoose, onSkip, skipping }: { busy: boolean; onChoose: (mode: "keep" | "fresh") => void; onSkip: () => void; skipping: boolean }) {
+  const [picked, pick] = useState<"keep" | "fresh" | null>(null);
+  const choose = (mode: "keep" | "fresh") => {
+    pick(mode);
+    onChoose(mode);
+  };
+  return (
+    <Page finishLater={false}>
+      <h1 className="text-page font-semibold text-ink">Set up again</h1>
+      <p className="mt-2 text-body text-muted">Your setup is open again. Choose how to go through it. Nothing you saved is deleted.</p>
+      <div className="mt-8 space-y-3">
+        <Card className="p-5">
+          <h2 className="text-heading font-semibold text-ink">Keep what you have</h2>
+          <p className="mt-1 text-body text-muted">Every step opens filled in with what you saved. Change only what you want; a field you leave empty keeps its saved answer.</p>
+          <Button variant="primary" busy={busy && picked === "keep"} disabled={busy || skipping} onClick={() => choose("keep")} className="mt-4">
+            Keep and continue
+          </Button>
+        </Card>
+        <Card className="p-5">
+          <h2 className="text-heading font-semibold text-ink">Start fresh</h2>
+          <p className="mt-1 text-body text-muted">The steps open blank. What you save replaces your old answers, and the old ones stay in Settings under Earlier versions, so you can put them back.</p>
+          <Button variant="secondary" busy={busy && picked === "fresh"} disabled={busy || skipping} onClick={() => choose("fresh")} className="mt-4">
+            Start fresh
+          </Button>
+        </Card>
+      </div>
+      <div className="mt-6 flex justify-end">
+        <Button variant="tertiary" busy={skipping} disabled={busy} onClick={onSkip}>
+          Skip setup
         </Button>
       </div>
     </Page>

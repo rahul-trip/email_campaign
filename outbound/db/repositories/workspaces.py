@@ -15,10 +15,17 @@ from sqlalchemy.orm import Session
 
 from outbound.db.crypto import Keyring, Sealed, associated_data
 from outbound.db.errors import NotFound
-from outbound.db.models import CampaignRow, CredentialRow, MailboxRow, MessageRow, WorkspaceRow
+from outbound.db.models import (
+    CampaignRow,
+    CredentialRow,
+    MailboxRow,
+    MessageRow,
+    ProfileVersionRow,
+    WorkspaceRow,
+)
 from outbound.db.repositories.base import EventRepository, ScopedRepository, snapshot
 from outbound.db.types import utcnow
-from outbound.domain.entities import Campaign, Workspace
+from outbound.domain.entities import Campaign, ProfileVersion, Workspace
 from outbound.domain.enums import (
     CampaignStatus,
     CountryRulesOverride,
@@ -26,13 +33,59 @@ from outbound.domain.enums import (
     EngineStop,
     MailboxGateway,
     MailboxStatus,
+    ProfileVersionKind,
     WorkspaceKind,
     WorkspaceStatus,
 )
 from outbound.domain.ids import new_id
 from outbound.domain.join_codes import new_join_code, normalise_join_code
+from outbound.domain.profile_versions import CAMPAIGN_PROFILE_FIELDS, KEPT_VERSIONS
 from outbound.domain.slugs import unique_slug
 from outbound.domain.state_machines import WORKSPACE
+
+
+def keep_version(
+    session: Session,
+    workspace_id: str,
+    kind: ProfileVersionKind,
+    data: dict[str, Any],
+    *,
+    campaign_id: str | None = None,
+) -> None:
+    """Keep ``data`` as the newest earlier version, and only the newest ``KEPT_VERSIONS``."""
+    session.add(
+        ProfileVersionRow(workspace_id=workspace_id, kind=kind, campaign_id=campaign_id, data=data)
+    )
+    session.flush()
+    stale = session.scalars(
+        _versions_query(workspace_id, kind, campaign_id).offset(KEPT_VERSIONS)
+    ).all()
+    for old in stale:
+        session.delete(old)
+
+
+def _versions_query(workspace_id: str, kind: ProfileVersionKind, campaign_id: str | None):  # type: ignore[no-untyped-def]
+    stmt = select(ProfileVersionRow).where(
+        ProfileVersionRow.workspace_id == workspace_id, ProfileVersionRow.kind == kind
+    )
+    if campaign_id is not None:
+        stmt = stmt.where(ProfileVersionRow.campaign_id == campaign_id)
+    return stmt.order_by(ProfileVersionRow.created_at.desc(), ProfileVersionRow.id.desc())
+
+
+def list_versions(
+    session: Session, workspace_id: str, kind: ProfileVersionKind, campaign_id: str | None
+) -> list[ProfileVersion]:
+    return [
+        ProfileVersion(
+            id=r.id,
+            kind=r.kind,
+            campaign_id=r.campaign_id,
+            data=dict(r.data),
+            replaced_at=r.created_at,
+        )
+        for r in session.scalars(_versions_query(workspace_id, kind, campaign_id))
+    ]
 
 
 class WorkspaceRepository:
@@ -222,10 +275,22 @@ class OwnWorkspaceRepository:
         return snapshot(row, Workspace)
 
     def set_sender_profile(self, profile: dict[str, Any]) -> Workspace:
+        """Replace the profile. What it held is kept first as a version, so a save never loses
+        what was there."""
         row = self._required()
+        if row.sender_profile and row.sender_profile != profile:
+            keep_version(
+                self._session, row.id, ProfileVersionKind.SENDER_PROFILE, dict(row.sender_profile)
+            )
         row.sender_profile = profile
         self._session.flush()
         return snapshot(row, Workspace)
+
+    def versions(
+        self, kind: ProfileVersionKind, campaign_id: str | None = None
+    ) -> list[ProfileVersion]:
+        """Kept versions, newest first (a campaign's, or every campaign's with no id)."""
+        return list_versions(self._session, self._workspace_id, kind, campaign_id)
 
     def set_settings(self, settings: dict[str, Any]) -> Workspace:
         row = self._required()
@@ -333,6 +398,12 @@ class CampaignRepository(ScopedRepository):
         if unknown:
             raise ValueError(f"cannot change {sorted(unknown)}")
         row = self._row(CampaignRow, campaign_id)
+        before = {f: getattr(row, f) for f in CAMPAIGN_PROFILE_FIELDS}
+        if any(f in changes and changes[f] != before[f] for f in CAMPAIGN_PROFILE_FIELDS):
+            keep_version(
+                self._session, self._workspace_id, ProfileVersionKind.CAMPAIGN, before,
+                campaign_id=campaign_id,
+            )  # fmt: skip
         for name, value in changes.items():
             setattr(row, name, value)
         self._session.flush()

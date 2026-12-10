@@ -576,6 +576,21 @@ CREATE TABLE lead_plans (                          -- migration 0039, ADR 0041
 -- lead_plan_set / lead_plan_cleared on the company. Deleted with the lead and the workspace.
 -- Row-level security as for every tenant table.
 
+CREATE TABLE profile_versions (                    -- migration 0060
+  kind         TEXT NOT NULL CHECK (kind IN ('sender_profile','campaign')),
+  campaign_id  TEXT,                               -- kind campaign: tenant-bound FK, ON DELETE CASCADE
+  data         JSON NOT NULL                       -- what was there before the save
+);
+-- Earlier versions of what a person saved as their profile: workspaces.sender_profile, or a
+-- campaign's who-we-look-for part (name, target_titles, icp_description, icp_brief;
+-- domain/profile_versions.py::CAMPAIGN_PROFILE_FIELDS). Appended by
+-- OwnWorkspaceRepository.set_sender_profile and CampaignRepository.update with what a save replaced;
+-- the newest 50 per workspace and kind stay. The migration seeds each live workspace's current
+-- profile and every campaign's current part as the first version. Listed and restored in Settings ->
+-- Setup check (GET /api/settings/profile-versions, POST .../{id}/restore); a restore keeps what it
+-- replaces too. Holds personal data: deleted with the workspace (erasure._PURGED). Row-level security
+-- as for every tenant table. workspaces.settings.setup_reopened is true (keep) or 'fresh'.
+
 CREATE TABLE lead_outcomes (                       -- migration 0049; 0058 adds meeting, not_now
   company_id   TEXT NOT NULL,                      -- tenant-bound FK, ON DELETE CASCADE; one per lead
                                                    -- (UNIQUE workspace_id, company_id)

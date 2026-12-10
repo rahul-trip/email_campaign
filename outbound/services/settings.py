@@ -22,10 +22,11 @@ from outbound.domain.brief import (
 )
 from outbound.domain.candidate import enough_sources
 from outbound.domain.domains import registrable_domain
-from outbound.domain.entities import Campaign, CountryPolicy, Workspace
+from outbound.domain.entities import Campaign, CountryPolicy, ProfileVersion, Workspace
 from outbound.domain.enums import (
     EntityType,
     PolicyRule,
+    ProfileVersionKind,
     Provenance,
     SuppressionKind,
     SuppressionReason,
@@ -41,6 +42,12 @@ from outbound.domain.profile_lists import (
     private_terms,
     proposed_employers,
     shown_profile,
+)
+from outbound.domain.profile_versions import (
+    CAMPAIGN_PROFILE_FIELDS,
+    KEEP,
+    keep_filled,
+    reopen_mode,
 )
 from outbound.domain.timezones import MAX_ZONE_LENGTH, canonical_overlap, canonical_zone
 from outbound.domain.track import track_of, with_track
@@ -209,6 +216,47 @@ class SettingsService:
         # Employers the text names, for the person to confirm: read-only, never saved by us.
         return {**shown, "avoid_proposals": proposals} if proposals else shown
 
+    def profile_versions(self) -> list[ProfileVersion]:
+        """Earlier versions of the sender profile and of every campaign's who-we-look-for part,
+        newest first: what each save replaced. A sender profile is shown as Settings shows it."""
+        with self._uow(self._workspace_id) as uow:
+            found = [
+                *uow.own_workspace.versions(ProfileVersionKind.SENDER_PROFILE),
+                *uow.own_workspace.versions(ProfileVersionKind.CAMPAIGN),
+            ]
+        shown = [
+            replace(v, data=shown_profile(v.data))
+            if v.kind is ProfileVersionKind.SENDER_PROFILE
+            else v
+            for v in found
+        ]
+        return sorted(shown, key=lambda v: (v.replaced_at, v.id), reverse=True)
+
+    def restore_profile_version(self, version_id: str) -> ProfileVersion:
+        """Put an earlier version back. What is there now is kept as a version first, so a
+        restore can itself be undone."""
+        with self._uow(self._workspace_id) as uow:
+            every = [
+                *uow.own_workspace.versions(ProfileVersionKind.SENDER_PROFILE),
+                *uow.own_workspace.versions(ProfileVersionKind.CAMPAIGN),
+            ]
+            match = next((v for v in every if v.id == version_id), None)
+            if match is None:
+                raise SettingsError("that earlier version no longer exists")
+            if match.kind is ProfileVersionKind.SENDER_PROFILE:
+                uow.own_workspace.set_sender_profile(match.data)
+            else:
+                if match.campaign_id is None:  # a campaign's versions go with it (cascade)
+                    raise SettingsError("that earlier version no longer exists")
+                uow.campaigns.update(
+                    match.campaign_id,
+                    {k: v for k, v in match.data.items() if k in CAMPAIGN_PROFILE_FIELDS},
+                )
+                uow.candidates.discard_stale(match.campaign_id)
+            self._record_change(uow, "profile_version_restored", {"kind": match.kind.value})
+            uow.commit()
+        return match
+
     def kind(self) -> WorkspaceKind | None:
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
@@ -252,6 +300,9 @@ class SettingsService:
             except ListRefused as refused:
                 raise SettingsError(str(refused)) from None
             before = shown_profile(workspace.sender_profile)
+            if reopen_mode(workspace.settings) == KEEP:
+                # A repeated setup that keeps what is saved: a blank answer never wipes a field.
+                changes = keep_filled(dict(workspace.sender_profile), changes)
             edited = any(before.get(k) != v for k, v in changes.items())
             merged = {
                 **workspace.sender_profile,
@@ -446,6 +497,10 @@ class SettingsService:
         try:
             with self._uow(self._workspace_id) as uow:
                 before = uow.campaigns.get(campaign_id)
+                workspace = uow.workspace()
+                if workspace is not None and reopen_mode(workspace.settings) == KEEP:
+                    saved = {f: getattr(before, f) for f in CAMPAIGN_PROFILE_FIELDS}
+                    changes = keep_filled(saved, changes)
                 updated = uow.campaigns.update(campaign_id, changes)
                 if updated.icp_brief != before.icp_brief:
                     uow.candidates.discard_stale(campaign_id)

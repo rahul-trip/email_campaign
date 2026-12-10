@@ -19,6 +19,7 @@ from outbound.api.schemas import (
     ProfileDraftOut,
     QuickAnswersOut,
     RegionsForOut,
+    ReopenModeIn,
     SetupItemOut,
     SetupOut,
     StoredProfileDraftOut,
@@ -49,6 +50,7 @@ def setup(svc: Annotated[Services, Depends(services)]) -> SetupOut:
         else None,
         track=report.track,
         reopened=report.reopened,
+        reopen_mode=report.reopen_mode,
     )
 
 
@@ -61,6 +63,23 @@ def reopen(svc: Annotated[Services, Depends(services)]) -> SetupOut:
     """Open the guided setup again from step 1. Deletes nothing. Any kind of workspace."""
     svc.setup.set_reopened(True)
     record_activity(svc, act.SETUP_REOPENED, ActivityCategory.ONBOARDING)
+    return setup(svc)
+
+
+@router.put(
+    "/reopen",
+    response_model=SetupOut,
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def reopen_mode(body: ReopenModeIn, svc: Annotated[Services, Depends(services)]) -> SetupOut:
+    """While setup is reopened, choose how it runs: keep (every step filled from what is saved,
+    and a blank answer never replaces a saved one) or fresh (steps open blank). Deletes nothing
+    either way: each save keeps what it replaced as an earlier version."""
+    if not svc.setup.reopened():
+        raise ApiError(
+            409, "not_reopened", "Setup is not open again, so there is nothing to choose."
+        )
+    svc.setup.set_reopened(True, body.mode)
     return setup(svc)
 
 

@@ -63,11 +63,12 @@ from outbound.domain.enums import (
 from outbound.domain.errors import InvalidInput
 from outbound.domain.platform_issues import PlatformIssue
 from outbound.domain.platform_settings import PlatformSettings
+from outbound.domain.profile_versions import REOPENED_KEY
 from outbound.logging import get_logger
 from outbound.services.autodiscovery import LIMIT_SETTING, review_limit
 from outbound.services.intake import IntakeService
 from outbound.services.resume import Released, ResumeService
-from outbound.services.setup import REOPENED_KEY, SetupService
+from outbound.services.setup import SetupService
 from outbound.stages.contribute import share_typed
 
 log = get_logger(__name__)

@@ -493,6 +493,13 @@ class DirectoryTarget(StrEnum):
     PATTERN = "pattern"  # a company's email pattern
 
 
+class ProfileVersionKind(StrEnum):
+    """What an earlier version (``profile_versions``) holds."""
+
+    SENDER_PROFILE = "sender_profile"  # workspaces.sender_profile
+    CAMPAIGN = "campaign"  # a campaign's who-we-look-for part (CAMPAIGN_PROFILE_FIELDS)
+
+
 # Activity taxonomy for cross-workspace admin user activity feed.
 class ActivityCategory(StrEnum):
     AUTH = "auth"

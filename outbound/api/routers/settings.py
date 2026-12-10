@@ -13,6 +13,7 @@ from outbound.api.schemas import (
     CampaignPatch,
     PolicyIn,
     PolicyOut,
+    ProfileVersionOut,
     SeekerPreferencesIn,
     SenderProfileIn,
     SuppressionIn,
@@ -114,6 +115,34 @@ def update_sender_profile(
         svc, act.SENDER_PROFILE_SAVED, ActivityCategory.ONBOARDING, fields_count=len(changes)
     )
     return saved
+
+
+@router.get(
+    "/profile-versions",
+    response_model=list[ProfileVersionOut],
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def profile_versions(svc: Annotated[Services, Depends(services)]) -> list[ProfileVersionOut]:
+    """Earlier versions of the sender profile and of each campaign's who-we-look-for part
+    (what each save replaced), newest first."""
+    return [
+        ProfileVersionOut.model_validate(v, from_attributes=True)
+        for v in svc.settings.profile_versions()
+    ]
+
+
+@router.post(
+    "/profile-versions/{version_id}/restore",
+    response_model=ProfileVersionOut,
+    dependencies=[Depends(require(P.PROFILE_WRITE))],
+)
+def restore_profile_version(
+    version_id: str, svc: Annotated[Services, Depends(services)]
+) -> ProfileVersionOut:
+    """Put an earlier version back; what is there now is kept as a version first."""
+    return ProfileVersionOut.model_validate(
+        svc.settings.restore_profile_version(version_id), from_attributes=True
+    )
 
 
 @router.patch("/seeker-preferences", dependencies=[Depends(require(P.PROFILE_WRITE))])

@@ -8,7 +8,8 @@ import { ModeBadge, StatusBadge } from "../../ui/badges";
 import { Button, buttonClass } from "../../ui/core";
 import { Field } from "../../ui/form";
 import { useCurrent } from "../../app/session";
-import { useSavedStamp } from "./store";
+import { useSavedStamp, useSkip } from "./store";
+import { useSetup } from "../../lib/setup";
 import { Tooltip } from "../../ui/Tooltip";
 
 export type StepDef = { id: number; name: string; hint?: string; /** One line for the Welcome screen. */ about?: string };
@@ -89,6 +90,9 @@ export function OnboardingFrame({ steps, step, reach, onGoto, children, rail }: 
 /** Logo, mode, workspace; then, on the right, the saved stamp (steps only) and "Finish later" (never on the last screen). */
 function TopBarRow({ saved, finishLater = true }: { saved?: Date | null | false; finishLater?: boolean }) {
   const { workspace } = useCurrent();
+  // A repeated setup leads every page here, so "Finish later" would only come back: it ends the repeat.
+  const reopened = useSetup().data?.reopened === true;
+  const { skip, busy } = useSkip();
   return (
     <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -106,11 +110,15 @@ function TopBarRow({ saved, finishLater = true }: { saved?: Date | null | false;
           <span className="sr-only sm:not-sr-only">Saved automatically{saved ? ` · ${clock(saved)}` : ""}</span>
         </span>
       )}
-      {finishLater && (
+      {finishLater && (reopened ? (
+        <Button variant="tertiary" size="sm" busy={busy} onClick={skip} className={cx("pointer-coarse:min-h-11", saved === false && "ml-auto")}>
+          Skip setup
+        </Button>
+      ) : (
         <Link to="/" className={buttonClass("tertiary", "sm", cx("pointer-coarse:min-h-11", saved === false && "ml-auto"))}>
           Finish later
         </Link>
-      )}
+      ))}
     </div>
   );
 }

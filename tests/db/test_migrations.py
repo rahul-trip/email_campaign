@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 
 import pytest
@@ -37,6 +38,8 @@ EXPECTED_TABLES = {
     "api_tokens",
     "oauth_clients", "oauth_grants",
     "candidate_sources", "lead_plans", "lead_outcomes",
+    # migration 0060: earlier versions of a profile
+    "profile_versions",
     "lead_charges",
     "proof_pages",
     # migration 0055: user activity log
@@ -62,7 +65,7 @@ def test_the_models_describe_exactly_the_tables_of_the_spec() -> None:
     assert set(Base.metadata.tables) == EXPECTED_TABLES
     # +1 for user_activity (0055)
     assert (
-        len(EXPECTED_TABLES) == 52
+        len(EXPECTED_TABLES) == 53  # +1 profile_versions (0060)
     )  # schema v1's 17, 6b's five identity tables, 6c's one, 6d's six, 6g's six, 6h's two,
     # discovery's one (0019), LinkedIn messages' one (0026), MCP tokens' one (0032), OAuth's
     # two (0033), lead plans' one (0039), lead charges' one (0042), proof pages' one,
@@ -118,7 +121,7 @@ def test_there_is_a_check_constraint_for_every_enum_column() -> None:
     # 0044: workspaces.kind; 0045: candidate_sources.kind; 0049: lead_outcomes.outcome
     # 0055: user_activity.{workspace_kind, category, channel}
     # 0056: platform_issues.kind
-    assert len(_enum_columns()) == 62
+    assert len(_enum_columns()) == 63
 
 
 @pytest.fixture(scope="module")
@@ -369,3 +372,49 @@ def test_matching_roles_is_a_nullable_column_that_downgrade_takes_away_again(
     assert "matching_roles" not in columns()
     migrate.upgrade(fresh_url)
     assert columns()["matching_roles"] is True
+
+
+def test_profiles_saved_before_0060_become_their_first_version(fresh_url: str) -> None:
+    """Migration 0060 backs up what people saved: each live workspace's profile and each
+    campaign's who-we-look-for part become the first earlier version; an empty profile does not."""
+    migrate.upgrade(fresh_url, "0059")
+    engine = create_engine(fresh_url)
+    now = "2026-12-10 00:00:00+00:00"
+    try:
+        with engine.begin() as connection:
+            for ws, profile in (("w1", {"signature_name": "Sam"}), ("w2", {})):
+                connection.execute(
+                    sa.text(
+                        "INSERT INTO workspaces (id, name, slug, join_code, status, "
+                        "sender_profile, settings, created_at, updated_at) VALUES (:id, :id, :id, "
+                        ":code, 'active', :profile, '{}', :now, :now)"
+                    ),
+                    {
+                        "id": ws,
+                        "code": f"CODE000{ws[-1]}",
+                        "profile": json.dumps(profile),
+                        "now": now,
+                    },
+                )
+            connection.execute(
+                sa.text(
+                    "INSERT INTO campaigns (id, workspace_id, name, target_titles, "
+                    "research_questions, cadence_days, min_fit_score, status, icp_brief, "
+                    "created_at, updated_at) VALUES ('c1', 'w1', 'default', '[\"CTO\"]', '[]', "
+                    "'[]', 60, 'active', '{\"summary\": \"fintech\"}', :now, :now)"
+                ),
+                {"now": now},
+            )
+        migrate.upgrade(fresh_url)
+        with engine.connect() as connection:
+            rows = connection.execute(
+                sa.text("SELECT workspace_id, kind, campaign_id, data FROM profile_versions")
+            ).all()
+    finally:
+        engine.dispose()
+    found = {(r[0], r[1], r[2]) for r in rows}
+    assert found == {("w1", "sender_profile", None), ("w1", "campaign", "c1")}
+    data = {r[1]: (json.loads(r[3]) if isinstance(r[3], str) else r[3]) for r in rows}
+    assert data["sender_profile"] == {"signature_name": "Sam"}
+    assert data["campaign"]["target_titles"] == ["CTO"]
+    assert data["campaign"]["icp_brief"] == {"summary": "fintech"}

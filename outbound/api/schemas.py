@@ -1606,6 +1606,23 @@ class SetupOut(Out):
     # The person reopened the guided setup (job seekers). Left out unless true, so a
     # seller's answers do not change.
     reopened: bool = Field(default=False, exclude_if=lambda v: not v)
+    # While reopened: keep (build on what is saved) or fresh (steps open blank). Left out
+    # otherwise.
+    reopen_mode: Literal["keep", "fresh"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+
+
+class ReopenModeIn(In):
+    mode: Literal["keep", "fresh"]
+
+
+class ProfileVersionOut(Out):
+    id: str
+    kind: Literal["sender_profile", "campaign"]
+    campaign_id: str | None = None
+    replaced_at: datetime
+    data: dict[str, Any]  # the sender profile as shown, or the campaign's who-we-look-for part
 
 
 class ProfileDraftIn(In):

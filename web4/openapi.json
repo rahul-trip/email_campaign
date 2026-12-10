@@ -9810,6 +9810,51 @@
         "title": "ProfileDraftOut",
         "type": "object"
       },
+      "ProfileVersionOut": {
+        "properties": {
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "sender_profile",
+              "campaign"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "replaced_at": {
+            "format": "date-time",
+            "title": "Replaced At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "replaced_at",
+          "data"
+        ],
+        "title": "ProfileVersionOut",
+        "type": "object"
+      },
       "PromoteIn": {
         "additionalProperties": false,
         "properties": {
@@ -11086,6 +11131,24 @@
           "email"
         ],
         "title": "RemovalIn",
+        "type": "object"
+      },
+      "ReopenModeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "keep",
+              "fresh"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "ReopenModeIn",
         "type": "object"
       },
       "ReopenSetupIn": {
@@ -12595,6 +12658,21 @@
                 "type": "null"
               }
             ]
+          },
+          "reopen_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "keep",
+                  "fresh"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reopen Mode"
           },
           "reopened": {
             "default": false,
@@ -26349,6 +26427,75 @@
         ]
       }
     },
+    "/api/settings/profile-versions": {
+      "get": {
+        "description": "Earlier versions of the sender profile and of each campaign's who-we-look-for part\n(what each save replaced), newest first.",
+        "operationId": "profile_versions_api_settings_profile_versions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProfileVersionOut"
+                  },
+                  "title": "Response Profile Versions Api Settings Profile Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Profile Versions",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/profile-versions/{version_id}/restore": {
+      "post": {
+        "description": "Put an earlier version back; what is there now is kept as a version first.",
+        "operationId": "restore_profile_version_api_settings_profile_versions__version_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileVersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Profile Version",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/settings/seeker-preferences": {
       "patch": {
         "description": "A job seeker's search wishes, saved without confirming the profile.",
@@ -26897,6 +27044,46 @@
           }
         },
         "summary": "Reopen",
+        "tags": [
+          "setup"
+        ]
+      },
+      "put": {
+        "description": "While setup is reopened, choose how it runs: keep (every step filled from what is saved,\nand a blank answer never replaces a saved one) or fresh (steps open blank). Deletes nothing\neither way: each save keeps what it replaced as an earlier version.",
+        "operationId": "reopen_mode_api_setup_reopen_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenModeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen Mode",
         "tags": [
           "setup"
         ]

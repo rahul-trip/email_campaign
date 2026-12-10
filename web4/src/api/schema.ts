@@ -3879,6 +3879,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/profile-versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profile Versions
+         * @description Earlier versions of the sender profile and of each campaign's who-we-look-for part
+         *     (what each save replaced), newest first.
+         */
+        get: operations["profile_versions_api_settings_profile_versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/profile-versions/{version_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Profile Version
+         * @description Put an earlier version back; what is there now is kept as a version first.
+         */
+        post: operations["restore_profile_version_api_settings_profile_versions__version_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/seeker-preferences": {
         parameters: {
             query?: never;
@@ -4132,7 +4173,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Reopen Mode
+         * @description While setup is reopened, choose how it runs: keep (every step filled from what is saved,
+         *     and a blank answer never replaces a saved one) or fresh (steps open blank). Deletes nothing
+         *     either way: each save keeps what it replaced as an earlier version.
+         */
+        put: operations["reopen_mode_api_setup_reopen_put"];
         /**
          * Reopen
          * @description Open the guided setup again from step 1. Deletes nothing. Any kind of workspace.
@@ -7752,6 +7799,27 @@ export interface components {
             /** Reason */
             reason: ("no_model" | "no_search" | "bad_website" | "site_unreadable" | "model_failed" | "daily_limit" | "nothing_readable" | "model_unavailable") | null;
         };
+        /** ProfileVersionOut */
+        ProfileVersionOut: {
+            /** Campaign Id */
+            campaign_id?: string | null;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sender_profile" | "campaign";
+            /**
+             * Replaced At
+             * Format: date-time
+             */
+            replaced_at: string;
+        };
         /** PromoteIn */
         PromoteIn: {
             /** Domain */
@@ -8204,6 +8272,14 @@ export interface components {
         RemovalIn: {
             /** Email */
             email: string;
+        };
+        /** ReopenModeIn */
+        ReopenModeIn: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "keep" | "fresh";
         };
         /** ReopenSetupIn */
         ReopenSetupIn: {
@@ -8683,6 +8759,8 @@ export interface components {
             /** Items */
             items: components["schemas"]["SetupItemOut"][];
             next: components["schemas"]["SetupItemOut"] | null;
+            /** Reopen Mode */
+            reopen_mode?: ("keep" | "fresh") | null;
             /**
              * Reopened
              * @default false
@@ -16659,6 +16737,57 @@ export interface operations {
             };
         };
     };
+    profile_versions_api_settings_profile_versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileVersionOut"][];
+                };
+            };
+        };
+    };
+    restore_profile_version_api_settings_profile_versions__version_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileVersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_seeker_preferences_api_settings_seeker_preferences_patch: {
         parameters: {
             query?: never;
@@ -17092,6 +17221,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegionsForOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_mode_api_setup_reopen_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReopenModeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupOut"];
                 };
             };
             /** @description Validation Error */
