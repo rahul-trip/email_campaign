@@ -43,7 +43,7 @@ function useFigures(): Figure[] {
   const sent: Figure = {
     label: "Sent without an edit",
     query: quality,
-    value: q?.sent ? `${q.unedited} of ${q.sent}` : "–",
+    value: q?.sent ? `${q.unedited} of ${q.sent}` : 0,
     note:
       q?.unedited_share != null
         ? `All time · ${percent(q.unedited_share)}`
@@ -75,7 +75,7 @@ function useFigures(): Figure[] {
             label: "Reviewed today",
             query: daily,
             value: daily.data?.days.at(-1)?.reviewed ?? 0,
-            note: streak > 1 ? `${streak}-day streak · best ${best}` : `Since 00:00 UTC · best ${best}`,
+            note: streak > 1 ? `${streak}-day streak · best ${best}` : `Today · your best: ${best}`,
           },
         ]),
     {

@@ -11,6 +11,7 @@ import { StatusBadge } from "../../ui/badges";
 import { Block, ErrorState } from "../../ui/core";
 import { Histogram } from "./Histogram";
 import { LINK, Panel } from "./parts";
+import { campaignName } from "../../lib/format";
 
 const list = (value: unknown): string[] =>
   Array.isArray(value)
@@ -90,7 +91,7 @@ export function CampaignCard() {
   return (
     <Panel
       id="campaign"
-      title={job ? "Your search" : (active?.name ?? "Campaign")}
+      title={job ? "Your search" : campaignName(active?.name, "Campaign")}
       aside={!job && pill}
     >
       {campaigns.isError && !campaigns.data ? (
@@ -109,7 +110,7 @@ export function CampaignCard() {
           {job && (
             <div className="flex items-start justify-between gap-3">
               <p className="min-w-0 text-body font-semibold break-words text-ink">
-                {active.name}
+                {campaignName(active.name)}
               </p>
               {pill}
             </div>
@@ -126,7 +127,7 @@ export function CampaignCard() {
             ) : !fit.data ? (
               <Block className="h-36" />
             ) : fit.data.scored === 0 ? (
-              <p className="text-small text-muted">Nothing scored yet.</p>
+              <p className="tnum text-small text-muted">0 scored so far</p>
             ) : (
               <>
                 <Histogram

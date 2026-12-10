@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { client, ok } from "../api/client";
 import { useCounts } from "../lib/usage";
-import { count } from "../mode/dictionary";
 import { useMode } from "../mode/ModeContext";
 import { Stepper } from "../ui/Stepper";
 import { Block, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
@@ -12,7 +11,8 @@ import { Activity } from "./today/Activity";
 import { CampaignCard } from "./today/CampaignCard";
 import { ChatAppsNudge } from "./today/ChatApps";
 import { FirstDay, firstDaySubtitle, isFirstDay } from "./today/FirstDay";
-import { isLive, useRuns } from "./finding/runs-ui";
+import { foundFit, isLive, useRuns } from "./finding/runs-ui";
+import { Notice } from "../ui/Notice";
 import { LinkedInReady } from "./today/LinkedInReady";
 import { NeedsYouCard } from "./today/NeedsYouCard";
 import { NumberCard, NumberStrip } from "./today/Numbers";
@@ -33,7 +33,7 @@ import { poll } from "../lib/poll";
 export function Today() {
   const { words, mode } = useMode();
   const job = mode === "job";
-  const { status, review, needsYou, ready } = useCounts();
+  const { status, review } = useCounts();
   const top = useQuery({
     queryKey: ["review", "top3"],
     queryFn: () =>
@@ -50,11 +50,8 @@ export function Today() {
     !!top.data &&
     isFirstDay(status.data?.by_status, review, top.data.length);
 
-  const subtitle = firstDay
-    ? firstDaySubtitle(runs.data?.find(isLive), job)
-    : ready
-    ? `${count(review, words.message.toLowerCase(), words.messages.toLowerCase())} ready ${job ? "to approve" : "for approval"} · ${count(needsYou, words.record.toLowerCase(), words.records.toLowerCase())} ${needsYou === 1 ? "needs" : "need"} you`
-    : undefined;
+  // Past the first day the greeting already says what waits: the heading stays for screen readers only.
+  const subtitle = firstDay ? firstDaySubtitle(runs.data?.find(isLive), job) : undefined;
 
   const sections = (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -88,12 +85,13 @@ export function Today() {
   return (
     <>
       <Welcome>
-        <PageHeader title={words.home} subtitle={subtitle} />
+        <h1 className="sr-only">{words.home}</h1>
       </Welcome>
 
       {!job && <NumberStrip />}
       <MailboxLine />
       <SearchWaiting />
+      <NoFits />
 
       <section
         aria-label={`${words.messages} ready to approve`}
@@ -154,10 +152,12 @@ function Pipeline() {
 
 /** How many were looked at, and where they went: each number opens that part of the list. */
 function Buckets({ buckets }: { buckets?: Record<string, number> }) {
+  const { review } = useCounts();
   if (!buckets) return null;
   const total = Object.values(buckets).reduce((n, v) => n + v, 0);
   if (!total) return null;
   const links: [string, string, number][] = [
+    ["Waiting for you", "review", review],
     ["Reached you", "done", buckets.done ?? 0],
     ["Being worked on", "working", buckets.working ?? 0],
     ["Needs a decision", "held", buckets.decision ?? 0],
@@ -169,7 +169,7 @@ function Buckets({ buckets }: { buckets?: Record<string, number> }) {
       <ul className="mt-2 grid grid-cols-2 gap-2">
         {links.map(([label, tab, n]) => (
           <li key={tab}>
-            <Link to="/leads" search={{ tab } as never} className="flex min-h-11 items-center justify-between gap-2 rounded-control bg-surface-2 px-3 hover:bg-surface-3">
+            <Link {...(tab === "review" ? { to: "/review" } : { to: "/leads", search: { tab } as never })} className="flex min-h-11 items-center justify-between gap-2 rounded-control bg-surface-2 px-3 hover:bg-surface-3">
               <span className="min-w-0 truncate">{label}</span>
               <span className="tnum font-semibold text-ink">{n}</span>
             </Link>
@@ -181,31 +181,64 @@ function Buckets({ buckets }: { buckets?: Record<string, number> }) {
 }
 
 /**
- * One line when automatic searching is held back (as GET /api/runs/auto-discovery reports it);
- * nothing when it runs normally, is between searches, or was switched off on purpose.
+ * A slim card when automatic searching is held back (as GET /api/runs/auto-discovery reports it): what holds
+ * it and the one place to fix that. Nothing when it runs normally, is between searches, or was switched off.
  */
 function SearchWaiting() {
   const { words } = useMode();
   const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), ...poll.lists });
   const d = auto.data;
   if (!d?.reason) return null;
-  const why: Partial<Record<NonNullable<typeof d.reason>, string>> = {
-    engine_stopped: "Automatic searching is waiting: the engine is stopped.",
-    no_campaign: `Automatic searching is waiting for an active ${inSentence(words.criteria)}.`,
-    setup_not_done: "Automatic searching starts once setup is finished.",
-    no_credits: "Automatic searching is paused: no credits are left this month.",
-    review_full: `Automatic searching is paused: ${d.waiting_for_review} ${words.messages.toLowerCase()} wait for you. It resumes below ${d.review_limit}.`,
-    backlog: `Automatic searching is waiting while the ${words.records.toLowerCase()} already found are worked on.`,
+  type Held = { text: string; to: string; label: string; search?: Record<string, string> };
+  const searches = `See ${words.searches.toLowerCase()}`;
+  const why: Partial<Record<NonNullable<typeof d.reason>, Held>> = {
+    engine_stopped: { text: "Automatic searching is waiting: the engine is stopped.", to: "/runs", label: searches },
+    no_campaign: { text: `Automatic searching is waiting for an active ${inSentence(words.criteria)}.`, to: "/campaigns", label: `Open ${inSentence(words.criteria)}` },
+    setup_not_done: { text: "Automatic searching starts once setup is finished.", to: "/onboarding", label: "Finish setup" },
+    no_credits: { text: "Automatic searching is paused: no credits are left this month.", to: "/settings", search: { tab: "plan" }, label: "See your plan" },
+    review_full: { text: `Automatic searching is paused: ${d.waiting_for_review} ${words.messages.toLowerCase()} wait for you. It resumes below ${d.review_limit}.`, to: "/review", label: `Approve ${words.messages.toLowerCase()}` },
+    backlog: { text: `Automatic searching is waiting while the ${words.records.toLowerCase()} already found are worked on.`, to: "/runs", label: searches },
   };
-  const text = why[d.reason];
-  if (!text) return null;
+  const held = why[d.reason];
+  if (!held) return null;
   return (
-    <p className="mb-6 text-small text-ink-2">
-      {text}{" "}
-      <Link to="/runs" className="font-semibold text-primary hover:underline">
-        See {words.searches.toLowerCase()}
+    <div data-testid="search-waiting" className="mb-6 flex flex-wrap items-center gap-3 rounded-card bg-attention-soft px-4 py-3">
+      <span aria-hidden className="size-2 shrink-0 rounded-full bg-attention-dot" />
+      <p className="min-w-0 flex-1 text-body font-semibold text-ink">{held.text}</p>
+      <Link to={held.to} search={held.search as never} className={buttonClass("secondary", "sm")}>
+        {held.label}
       </Link>
-    </p>
+    </div>
+  );
+}
+
+/** The newest finished search found no fit: say so, and offer the two ways on. */
+function NoFits() {
+  const { words } = useMode();
+  const runs = useRuns();
+  const last = [...(runs.data ?? [])].sort((x, y) => (y.created_at ?? "").localeCompare(x.created_at ?? ""))[0];
+  if (!last || isLive(last) || last.status === "failed" || last.status === "cancelled") return null;
+  const found = foundFit(last);
+  if (!found || found.fit > 0) return null;
+  return (
+    <div className="mb-6">
+      <Notice
+        tone="info"
+        title="The last search found no fits"
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Link to="/campaigns" className={buttonClass("secondary", "sm")}>
+              Widen {inSentence(words.criteria)}
+            </Link>
+            <Link to="/targets" className={buttonClass("secondary", "sm")}>
+              Add {words.records.toLowerCase()} yourself
+            </Link>
+          </div>
+        }
+      >
+        {found.found === 0 ? "It looked but nothing came back." : `It found ${found.found}, and none passed the fit check.`}
+      </Notice>
+    </div>
   );
 }
 
