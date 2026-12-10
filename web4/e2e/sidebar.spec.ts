@@ -105,7 +105,8 @@ test("rail badges keep their counts and read out", async ({ page }) => {
   await page.route(/\/api\/linkedin\?/, (route) => route.fulfill({ json: { items: [], total: 120, showing: 0, offset: 0, limit: 1, next_offset: null, truncated: false, note: null } }));
   await page.setViewportSize({ width: 1100, height: 800 });
   await page.goto("/w/default/", { waitUntil: "networkidle" });
-  const link = aside(page).getByRole("link", { name: /network/i });
+  // The name starts with the place's name even when a count follows it.
+  const link = aside(page).getByRole("link", { name: /^LinkedIn network/ });
   await expect(link).toContainText("99+");
   await expect(link).toContainText("120 LinkedIn messages waiting");
 });

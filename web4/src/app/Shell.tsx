@@ -241,6 +241,11 @@ function NavLink({ item, current, rail }: { item: NavItem & NavName; current: bo
       <span className="sr-only">{item.badge} {item.waiting ?? "waiting"}</span>
     </span>
   ) : null;
+  const labelEl = (
+    <span ref={label} className={cx(rail ? "sr-only" : "min-w-0 flex-1 truncate")}>
+      {item.name ? <><span aria-hidden>{item.label}</span><span className="sr-only">{item.name}</span></> : item.label}
+    </span>
+  );
   return (
     <Tooltip text={text || full} side={rail ? "right" : "bottom"} disabled={!text || Boolean(item.warn && !rail)}>
       <Link
@@ -256,14 +261,14 @@ function NavLink({ item, current, rail }: { item: NavItem & NavName; current: bo
         )}
       >
         {current && <span aria-hidden className={cx("absolute inset-y-1.5 w-[3px] rounded-r-full bg-accent-mode", rail ? "-left-[10px]" : "-left-3")} />}
+        {/* In the rail the name comes first, so the accessible name starts with it and the count follows. */}
+        {rail && labelEl}
         <span className="relative flex shrink-0">
           <item.icon className="size-4.5" aria-hidden />
           {rail && badge}
           {rail && item.warn && <span className="absolute -top-1 -right-1.5"><WarnDot text={item.warn} side="rail" /></span>}
         </span>
-        <span ref={label} className={cx(rail ? "sr-only" : "min-w-0 flex-1 truncate")}>
-          {item.name ? <><span aria-hidden>{item.label}</span><span className="sr-only">{item.name}</span></> : item.label}
-        </span>
+        {!rail && labelEl}
         {!rail && item.warn && <WarnDot text={item.warn} />}
         {!rail && badge}
       </Link>
