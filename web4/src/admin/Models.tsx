@@ -120,19 +120,26 @@ function Body({ data }: { data: Listing }) {
             )}
           </Field>
         </div>
-        <h3 className="mt-5 text-body font-semibold text-ink">{WORDS.heading}</h3>
-        <p className="mb-3 text-small text-muted">{WORDS.headingNote}</p>
-        <div className="grid gap-3 md:grid-cols-2">
-          {(["draft", "screening", "planning", "brief"] as SlotKey[]).map((slot) => (
-            <Field key={slot} label={SLOTS[slot].label} hint={advice(slot)}>
-              {(p) => (
-                <Select {...p} value={chosen[KEY[slot]]} disabled={!chosen.default_model} onChange={(e) => setChosen({ ...chosen, [KEY[slot]]: e.target.value })}>
-                  {options("Same as the default", slot)}
-                </Select>
-              )}
-            </Field>
-          ))}
-        </div>
+        {([
+          [WORDS.onboardingHeading, WORDS.onboardingNote, ["draft", "brief"]],
+          [WORDS.heading, WORDS.headingNote, ["screening", "planning"]],
+        ] as [string, string, SlotKey[]][]).map(([heading, note, slots]) => (
+          <div key={heading}>
+            <h3 className="mt-5 text-body font-semibold text-ink">{heading}</h3>
+            <p className="mb-3 text-small text-muted">{note}</p>
+            <div className="grid gap-3 md:grid-cols-2">
+              {slots.map((slot) => (
+                <Field key={slot} label={SLOTS[slot].label} hint={advice(slot)}>
+                  {(p) => (
+                    <Select {...p} value={chosen[KEY[slot]]} disabled={!chosen.default_model} onChange={(e) => setChosen({ ...chosen, [KEY[slot]]: e.target.value })}>
+                      {options("Same as the default", slot)}
+                    </Select>
+                  )}
+                </Field>
+              ))}
+            </div>
+          </div>
+        ))}
         <div className="mt-4 flex items-center gap-3">
           <Button variant="primary" busy={choose.isPending} disabled={!dirty} onClick={() => choose.mutate()}>Save choices</Button>
           <Saved show={choose.isSuccess && !dirty}>Saved. Used from the next call.</Saved>
