@@ -284,6 +284,10 @@ class ProviderCallRepository(ScopedRepository):
         contact_id: str | None = None,
         detail: dict[str, Any] | None = None,
         key_slot: int | None = None,
+        key_skipped: str | None = None,
+        model: str | None = None,
+        tokens_in: int | None = None,
+        tokens_out: int | None = None,
     ) -> str:
         row = ProviderCallRow(
             workspace_id=self._workspace_id,
@@ -300,6 +304,10 @@ class ProviderCallRepository(ScopedRepository):
             contact_id=contact_id,
             detail=detail,
             key_slot=key_slot,
+            key_skipped=key_skipped,
+            model=model,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
         )
         self._session.add(row)
         self._session.flush()

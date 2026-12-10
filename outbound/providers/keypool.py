@@ -82,14 +82,31 @@ def key_label(key: str) -> str:
     return "h" + hashlib.sha256(key.encode()).hexdigest()[:12]
 
 
-_used: ContextVar[list[int] | None] = ContextVar("vendor_key_slots", default=None)
+@dataclass
+class KeyUse:
+    """The console slots a call touched: every key tried (the last answered or failed it) and
+    the ones the vendor refused, rate limited or found out of credit."""
+
+    tried: list[int] = field(default_factory=list)
+    skipped: list[int] = field(default_factory=list)
+
+    @property
+    def used(self) -> int | None:
+        return self.tried[-1] if self.tried else None
+
+    @property
+    def skipped_text(self) -> str | None:
+        return ",".join(str(n) for n in sorted(set(self.skipped))) or None
+
+
+_used: ContextVar[KeyUse | None] = ContextVar("vendor_key_use", default=None)
 
 
 @contextmanager
-def capture_key() -> Iterator[list[int]]:
-    """Collect the slot of every key a pool tries inside the block, so the meter can say which
-    key a call used (the last one tried). A vendor with one key has no pool: the meter knows it."""
-    slots: list[int] = []
+def capture_key() -> Iterator[KeyUse]:
+    """Collect which keys a pool tries inside the block, so the meter can say which key a call
+    used and which it skipped. A vendor with one key has no pool: the meter knows it."""
+    slots = KeyUse()
     token = _used.set(slots)
     try:
         yield slots
@@ -154,13 +171,15 @@ class KeyPool:
     def _try(self, call: Callable[[Any], Any], order: list[int] | None = None) -> tuple[int, Any]:
         failures: list[ProviderError] = []
         for index in order if order is not None else self._order():
-            used = _used.get()
-            if used is not None and index < len(self._slots):
-                used.append(self._slots[index])
+            use = _used.get()
+            if use is not None and index < len(self._slots):
+                use.tried.append(self._slots[index])
             try:
                 found = call(self._members[index])
             except _KEY_FAILURES as error:
                 failures.append(error)
+                if use is not None and index < len(self._slots):
+                    use.skipped.append(self._slots[index])
                 self._spend(index, error)
                 continue
             with _lock:

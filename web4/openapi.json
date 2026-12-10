@@ -6661,6 +6661,13 @@
             "title": "Balance",
             "type": "string"
           },
+          "daily_status": {
+            "items": {
+              "$ref": "#/components/schemas/KeyStatusDayOut"
+            },
+            "title": "Daily Status",
+            "type": "array"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -6680,6 +6687,17 @@
           "paused": {
             "title": "Paused",
             "type": "boolean"
+          },
+          "refusing_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusing Since"
           },
           "series": {
             "items": {
@@ -6713,6 +6731,17 @@
           "vendor_name": {
             "title": "Vendor Name",
             "type": "string"
+          },
+          "working_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Working Since"
           }
         },
         "required": [
@@ -6722,7 +6751,8 @@
           "key",
           "paused",
           "series",
-          "total"
+          "total",
+          "daily_status"
         ],
         "title": "KeyAnalyticsOut",
         "type": "object"
@@ -6825,6 +6855,29 @@
           "day"
         ],
         "title": "KeyDayOut",
+        "type": "object"
+      },
+      "KeyStatusDayOut": {
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "working",
+              "refusing",
+              "idle"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "status"
+        ],
+        "title": "KeyStatusDayOut",
         "type": "object"
       },
       "KeysAddedOut": {

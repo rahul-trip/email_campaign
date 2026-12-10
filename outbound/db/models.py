@@ -745,6 +745,13 @@ class ProviderCallRow(AppendOnly, Base):
     detail: Mapped[dict[str, Any] | None] = mapped_column(Json)  # {"asked": ..., "got": ...}
     # The console slot of the vendor key the call used (0062); NULL: cache hit, no key, unknown.
     key_slot: Mapped[int | None] = mapped_column(Integer)
+    # Slots of keys this call skipped because the vendor refused, rate limited or had no credit
+    # for them, like "1,3" (0062): the trend of a key's refusals, per day.
+    key_skipped: Mapped[str | None] = mapped_column(String(100))
+    # A model call's model and token counts (0062); NULL for every other call and older rows.
+    model: Mapped[str | None] = mapped_column(String(200))
+    tokens_in: Mapped[int | None] = mapped_column(Integer)
+    tokens_out: Mapped[int | None] = mapped_column(Integer)
 
 
 class EventRow(AppendOnly, Base):

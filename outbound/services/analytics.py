@@ -105,7 +105,7 @@ class AnalyticsService:
             lambda: {"found": defaultdict(int), "verifier": defaultdict(int),
                      "verified": 0, "cost": 0}
         )  # fmt: skip
-        for day, provider, operation, outcome, cost, _ms, detail in rows:
+        for day, provider, operation, outcome, cost, _ms, detail, *_ in rows:
             d = per_day[day]
             d["cost"] += cost
             if outcome in (CallOutcome.CACHE_HIT, CallOutcome.BLOCKED_BY_CAP):
@@ -210,9 +210,9 @@ class AnalyticsService:
                     "tokens_out": 0, "cost_micro_usd": 0, "lat": []}  # fmt: skip
 
         cells: dict[tuple[str, str], dict[str, Any]] = {}
-        for day, provider, _op, outcome, cost, ms, detail in rows:
+        for day, provider, _op, outcome, cost, ms, detail, col_model, col_in, col_out in rows:
             asked = str((detail or {}).get("asked", ""))
-            model = asked.split(":")[0] if ":" in asked else provider
+            model = col_model or (asked.split(":")[0] if ":" in asked else provider)
             c = cells.setdefault((day, model), fresh())
             if outcome is CallOutcome.CACHE_HIT:
                 c["cache_hits"] += 1
@@ -225,10 +225,14 @@ class AnalyticsService:
             c["cost_micro_usd"] += cost
             if ms is not None:
                 c["lat"].append(ms)
-            words = str((detail or {}).get("got", "")).split(" ")  # "N tokens in, M out"
-            if len(words) >= 5 and words[0].isdigit() and words[3].isdigit():
-                c["tokens_in"] += int(words[0])
-                c["tokens_out"] += int(words[3])
+            if col_in is not None or col_out is not None:
+                c["tokens_in"] += col_in or 0
+                c["tokens_out"] += col_out or 0
+            else:  # a row from before 0062: the words of "N tokens in, M out"
+                words = str((detail or {}).get("got", "")).split(" ")
+                if len(words) >= 5 and words[0].isdigit() and words[3].isdigit():
+                    c["tokens_in"] += int(words[0])
+                    c["tokens_out"] += int(words[3])
 
         def cell(c: dict[str, Any]) -> dict[str, Any]:
             return {k: v for k, v in c.items() if k != "lat"} | {
@@ -251,6 +255,37 @@ class AnalyticsService:
 
     # ------------------------------------------------------------------ keys
 
+    @staticmethod
+    def _trend(scope: Scope, days: dict[str, tuple[int, int]]) -> dict[str, Any]:
+        """A key's day-by-day status, and since when it refuses or works again. A day is
+        ``refusing`` when the key was refused and answered nothing, ``working`` when it answered,
+        ``idle`` when it was not asked. Only the trend is kept, never counts."""
+        status: list[dict[str, str]] = []
+        day = scope.since
+        while day < scope.until:
+            key = f"{day:%Y-%m-%d}"
+            answered, refused = days.get(key, (0, 0))
+            word = "working" if answered else "refusing" if refused else "idle"
+            status.append({"day": key, "status": word})
+            day += timedelta(days=1)
+        seen = [s for s in status if s["status"] != "idle"]
+        refusing_since = working_since = None
+        if seen and seen[-1]["status"] == "refusing":
+            n = len(seen) - 1
+            while n > 0 and seen[n - 1]["status"] == "refusing":
+                n -= 1
+            refusing_since = seen[n]["day"]
+        elif seen and any(s["status"] == "refusing" for s in seen):
+            n = len(seen) - 1
+            while n > 0 and seen[n - 1]["status"] == "working":
+                n -= 1
+            working_since = seen[n]["day"]
+        return {
+            "daily_status": status,
+            "refusing_since": refusing_since,
+            "working_since": working_since,
+        }
+
     def keys(
         self, days: int, workspace_id: str | None, kind: WorkspaceKind | None
     ) -> dict[str, Any]:
@@ -258,6 +293,7 @@ class AnalyticsService:
         with self._platform() as p:
             buckets = [b for b in p.analytics.call_buckets(scope) if b.key_slot is not None]
             last = p.analytics.last_used(scope)
+            trend = p.analytics.key_days(scope)
         totals = {
             (b.provider, b.key_slot): b for b in _merge(buckets, lambda b: (b.provider, b.key_slot))
         }
@@ -277,5 +313,6 @@ class AnalyticsService:
                         if (b.provider, b.key_slot) == (status.code, key.slot)
                     ],
                     "total": _cell(total or CallBucket("", status.code, "", key.slot)),
+                    **self._trend(scope, trend.get((status.code, key.slot), {})),
                 })  # fmt: skip
         return self._meta(scope, days) | {"keys": out}

@@ -729,6 +729,11 @@ CREATE TABLE provider_calls (     -- append-only
                                               -- the meter at the rate (or model charge) in force (0029);
                                               -- 0 on rows written before 0029, which are not converted
   latency_ms      INTEGER,
+  key_slot        INTEGER,         -- console slot of the vendor key the call used (0062); NULL for a cache hit, the directory, a free service, older rows. No personal data
+  key_skipped     TEXT,            -- slots a pool passed over as refused, like '1,3' (0062); the trend of a key's refusals
+  model           TEXT,            -- a model call's model (0062); tokens_in / tokens_out beside it. NULL for other calls and older rows
+  tokens_in       INTEGER,
+  tokens_out      INTEGER,
   detail          JSON             -- {"asked": ..., "got": ...} one line each, up to 300 characters (0021); NULL on older rows. May name a person or address: erased with `response`
 );
 CREATE INDEX ix_provider_calls_cache ON provider_calls (workspace_id, provider, operation, request_hash, created_at);

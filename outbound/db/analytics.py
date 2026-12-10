@@ -143,9 +143,7 @@ class AnalyticsRepository:
             cells.values(), key=lambda c: (c.day, c.provider, c.operation, c.key_slot or 0)
         )
 
-    def operation_rows(
-        self, scope: Scope, operations: tuple[str, ...]
-    ) -> list[tuple[str, str, str, CallOutcome, int, int | None, dict[str, Any] | None]]:
+    def operation_rows(self, scope: Scope, operations: tuple[str, ...]) -> list[tuple[Any, ...]]:
         """(day, provider, operation, outcome, cost, latency, detail) of the calls of these
         operations: the waterfall and the models read the ``detail`` words. Capped."""
         stmt = (
@@ -153,13 +151,14 @@ class AnalyticsRepository:
                 func.date(ProviderCallRow.created_at), ProviderCallRow.provider,
                 ProviderCallRow.operation, ProviderCallRow.outcome,
                 ProviderCallRow.cost_micro_usd, ProviderCallRow.latency_ms, ProviderCallRow.detail,
+                ProviderCallRow.model, ProviderCallRow.tokens_in, ProviderCallRow.tokens_out,
             )
             .where(*self._call_where(scope), ProviderCallRow.operation.in_(operations))
             .limit(ROW_LIMIT)
         )  # fmt: skip
         return [
-            (_day(d), p, o, out, int(cost), ms, detail)
-            for d, p, o, out, cost, ms, detail in self._session.execute(stmt)
+            (_day(d), p, o, out, int(cost), ms, detail, model, t_in, t_out)
+            for d, p, o, out, cost, ms, detail, model, t_in, t_out in self._session.execute(stmt)
         ]
 
     # ---------------------------------------------------------------- discovery
@@ -202,3 +201,30 @@ class AnalyticsRepository:
             .group_by(ProviderCallRow.provider, ProviderCallRow.key_slot)
         )
         return {(p, int(n or 0)): at for p, n, at in self._session.execute(stmt)}
+
+    def key_days(self, scope: Scope) -> dict[tuple[str, int], dict[str, tuple[int, int]]]:
+        """Per (vendor, slot) and day: (answered, refused). A call counts as answered by its key
+        unless it failed; each call that skipped a key counts a refusal for that key."""
+        day = func.date(ProviderCallRow.created_at)
+        out: dict[tuple[str, int], dict[str, list[int]]] = {}
+        answered = (
+            select(day, ProviderCallRow.provider, ProviderCallRow.key_slot, func.count())
+            .where(
+                *self._call_where(scope),
+                ProviderCallRow.key_slot.is_not(None),
+                ProviderCallRow.outcome.in_([CallOutcome.HIT, CallOutcome.MISS]),
+            )
+            .group_by(day, ProviderCallRow.provider, ProviderCallRow.key_slot)
+        )
+        for d, provider, slot, n in self._session.execute(answered):
+            out.setdefault((provider, int(slot or 0)), {}).setdefault(_day(d), [0, 0])[0] += n
+        skipped = (
+            select(day, ProviderCallRow.provider, ProviderCallRow.key_skipped)
+            .where(*self._call_where(scope), ProviderCallRow.key_skipped.is_not(None))
+            .limit(ROW_LIMIT)
+        )
+        for d, provider, text in self._session.execute(skipped):
+            for part in str(text).split(","):
+                if part.isdigit():
+                    out.setdefault((provider, int(part)), {}).setdefault(_day(d), [0, 0])[1] += 1
+        return {k: {d: (a, r) for d, (a, r) in v.items()} for k, v in out.items()}

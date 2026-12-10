@@ -6867,12 +6867,16 @@ export interface components {
              * @default
              */
             balance?: string;
+            /** Daily Status */
+            daily_status: components["schemas"]["KeyStatusDayOut"][];
             /** Key */
             key: string;
             /** Last Used */
             last_used?: string | null;
             /** Paused */
             paused: boolean;
+            /** Refusing Since */
+            refusing_since?: string | null;
             /** Series */
             series: components["schemas"]["KeyDayOut"][];
             /** Slot */
@@ -6888,6 +6892,8 @@ export interface components {
             vendor: string;
             /** Vendor Name */
             vendor_name: string;
+            /** Working Since */
+            working_since?: string | null;
         };
         /** KeyCheckOut */
         KeyCheckOut: {
@@ -6920,6 +6926,16 @@ export interface components {
             p50_ms?: number | null;
             /** P95 Ms */
             p95_ms?: number | null;
+        };
+        /** KeyStatusDayOut */
+        KeyStatusDayOut: {
+            /** Day */
+            day: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "working" | "refusing" | "idle";
         };
         /** KeysAddedOut */
         KeysAddedOut: {

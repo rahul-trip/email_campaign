@@ -238,6 +238,7 @@ class Meter:
         tokens: tuple[str, int, int] | None = None,
         raw: list[Any] | None = None,
         key_slot: int | None = None,
+        key_skipped: str | None = None,
     ) -> None:
         """Since ADR 0045 a call uses no AI credits (a customer pays per lead, ``lead_charges``):
         the row keeps only what it cost the platform. ``tokens`` is accepted for the callers that
@@ -259,6 +260,10 @@ class Meter:
                 contact_id=scope.contact_id,
                 detail=detail,
                 key_slot=key_slot if key_slot is not None else self._key_slots.get(provider),
+                key_skipped=key_skipped,
+                model=tokens[0] if tokens else None,
+                tokens_in=tokens[1] if tokens else None,
+                tokens_out=tokens[2] if tokens else None,
             )
             if raw:  # the vendor's whole answer, kept by the directory (ADR 0056)
                 domain = uow.companies.get(scope.company_id).domain if scope.company_id else None
@@ -320,7 +325,8 @@ class Meter:
                 outcome=CallOutcome.ERROR,
                 response={"error": type(error).__name__},
                 latency_ms=_elapsed_ms(started),
-                key_slot=slots[-1] if slots else None,
+                key_slot=slots.used,
+                key_skipped=slots.skipped_text,
                 # A ProviderError's message never holds a key or an address (errors.py), so it
                 # is safe to log; without it a cut-off model reply looked like any failure.
                 reason=str(error)[:200] if isinstance(error, ProviderError) else None,
@@ -340,7 +346,8 @@ class Meter:
             detail=_detail(asked, got(result) if got else ""),
             tokens=tokens(result) if tokens else None,
             raw=answers if archive else None,
-            key_slot=slots[-1] if slots else None,
+            key_slot=slots.used,
+            key_skipped=slots.skipped_text,
         )
         if shared and ttl is not None:
             self._share(provider, operation, request, encode(result))

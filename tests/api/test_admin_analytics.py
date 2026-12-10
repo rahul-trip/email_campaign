@@ -13,6 +13,7 @@ from outbound.api.deps import Services
 from outbound.db.models import ProviderCallRow, WorkspaceRow
 from outbound.domain.enums import CallOutcome, PlatformRole, WorkspaceKind
 from outbound.metering.metered import Meter
+from outbound.providers.errors import ProviderAuthError
 from outbound.providers.keypool import KeyPool
 from tests.api.conftest import ADMIN, Api, add_user, sign_in
 from tests.db.conftest import make_workspace
@@ -53,11 +54,16 @@ def call(
     key_slot: int | None = None,
     detail: dict[str, str] | None = None,
     days_ago: int = 0,
+    key_skipped: str | None = None,
+    model: str | None = None,
+    tokens: tuple[int, int] | None = None,
 ) -> None:
     with services.container.uow(workspace_id) as uow:
         row_id = uow.calls.record(
             provider=provider, operation=operation, request_hash="h", outcome=outcome,
             cost_micro_usd=cost, latency_ms=latency, key_slot=key_slot, detail=detail,
+            key_skipped=key_skipped, model=model,
+            tokens_in=tokens[0] if tokens else None, tokens_out=tokens[1] if tokens else None,
         )  # fmt: skip
         if days_ago:
             uow.session.execute(
@@ -145,10 +151,15 @@ def test_meter_records_the_key_a_pool_used(services: Services) -> None:
     class Fake:
         name = "hunter"
 
+        def __init__(self, refused: bool = False) -> None:
+            self.refused = refused
+
         def find(self) -> str:
+            if self.refused:
+                raise ProviderAuthError("hunter", "refused", status_code=401)
             return "ok"
 
-    pool = KeyPool([Fake(), Fake()], slots=[3, 7])
+    pool = KeyPool([Fake(True), Fake()], slots=[3, 7])
     meter = Meter(services.container.uow, services.workspace_id, key_slots={"solo": 5})
     meter.call(
         provider="hunter", operation="find", request={"a": 1}, run=pool.find,
@@ -160,7 +171,8 @@ def test_meter_records_the_key_a_pool_used(services: Services) -> None:
     )  # fmt: skip
     with services.container.uow(services.workspace_id) as uow:
         rows = uow.session.scalars(select(ProviderCallRow)).all()
-    assert {r.provider: r.key_slot for r in rows} == {"hunter": 3, "solo": 5}
+    assert {r.provider: r.key_slot for r in rows} == {"hunter": 7, "solo": 5}
+    assert {r.provider: r.key_skipped for r in rows} == {"hunter": "3", "solo": None}
 
 
 def test_keys_show_the_masked_key_and_never_a_raw_one(
@@ -183,3 +195,30 @@ def test_sources_funnel_is_empty_without_candidates(staff: Api) -> None:
     body = get(staff, "sources")
     assert body["totals"] == []
     assert [s["count"] for s in body["funnel"]] == [0, 0, 0, 0]
+
+
+def test_models_read_the_columns(services: Services, staff: Api) -> None:
+    older = {"asked": "other: z", "got": "1 tokens in, 1 out"}
+    call(services, services.workspace_id, "llm", "complete", CallOutcome.HIT, cost=1,
+         model="qwen-x", tokens=(10, 5), detail=older)  # fmt: skip
+    total = get(staff, "models")["totals"][0]
+    assert (total["model"], total["tokens_in"], total["tokens_out"]) == ("qwen-x", 10, 5)
+
+
+def test_a_key_refusal_trend_not_counts(services: Services, staff: Api) -> None:
+    main = services.workspace_id
+    with services.container.platform() as p:
+        p.vendor_keys.put("hunter", RAW_KEY, by=None, slot=1)
+        p.commit()
+    call(services, main, "hunter", "find", CallOutcome.HIT, key_slot=1, days_ago=2)
+    call(
+        services, main, "hunter", "find", CallOutcome.ERROR, key_slot=1, key_skipped="1", days_ago=1
+    )
+    call(services, main, "hunter", "find", CallOutcome.ERROR, key_slot=1, key_skipped="1")
+    key = get(staff, "keys", days=5)["keys"][0]
+    assert [d["status"] for d in key["daily_status"]][-3:] == ["working", "refusing", "refusing"]
+    assert key["refusing_since"] is not None and key["working_since"] is None
+    call(services, main, "hunter", "find", CallOutcome.HIT, key_slot=1)
+    key = get(staff, "keys", days=5)["keys"][0]
+    assert key["daily_status"][-1]["status"] == "working"
+    assert key["refusing_since"] is None and key["working_since"] is not None

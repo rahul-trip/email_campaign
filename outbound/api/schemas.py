@@ -2959,6 +2959,11 @@ class KeyDayOut(CallFiguresOut):
     day: str
 
 
+class KeyStatusDayOut(Out):
+    day: str
+    status: Literal["working", "refusing", "idle"]
+
+
 class KeyAnalyticsOut(Out):
     vendor: str
     vendor_name: str
@@ -2970,6 +2975,9 @@ class KeyAnalyticsOut(Out):
     last_used: datetime | None = None
     series: list[KeyDayOut]
     total: CallFiguresOut
+    daily_status: list[KeyStatusDayOut]  # working, refusing or idle, per day
+    refusing_since: str | None = None  # the day the current refusal streak began
+    working_since: str | None = None  # the day it last started working after refusing
 
 
 class AnalyticsKeysOut(AnalyticsPeriodOut):

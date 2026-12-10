@@ -110,6 +110,10 @@ The `BudgetPolicy` is built once, when the pipeline is assembled. A running work
 
 Calls made outside any scope (intake's search from the API, LinkedIn writing, finding people for a lead, drafting a brief, rewriting an email) are recorded with no run. The cost report and the daily report add them up as `outside_runs`, so a run's credits plus that line equal the total (`ReportRepository.credits_outside_runs`).
 
+## Which key made a call, and a model call's tokens (ADR 0058)
+
+Each ledger row carries `provider_calls.key_slot`, the console slot of the vendor key behind the call, and `key_skipped`, the slots a pool passed over as refused, rate limited or out of credit. A vendor with several keys sits behind a `KeyPool` (`outbound/providers/keypool.py`), which records each key it tries and each it skips into the `KeyUse` opened by `capture_key()`; `Meter.call` opens it beside `capture_raw()` and stamps the last key tried and the skipped ones. A vendor with one key has no pool: `build_meter` passes `key_slots` (vendor code to slot, from `Settings.vendor_key_slots`). Cache hits, blocked calls, the directory and free services get NULL. A model call also records `model`, `tokens_in` and `tokens_out` from the `tokens` argument.
+
 ## Invariants
 
 - Every paid call has a ledger row, including a failed or refused one.
