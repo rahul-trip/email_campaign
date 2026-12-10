@@ -76,7 +76,7 @@ export function Today() {
   if (firstDay)
     return (
       <>
-        {job && <MailboxLine />}
+        <MailboxLine />
         <Welcome>
           <PageHeader title={words.home} subtitle={subtitle} />
         </Welcome>
@@ -91,7 +91,7 @@ export function Today() {
       </Welcome>
 
       {!job && <NumberStrip />}
-      {job && <MailboxLine />}
+      <MailboxLine />
       <SearchWaiting />
 
       <section
@@ -208,8 +208,10 @@ function SearchWaiting() {
   );
 }
 
-/** Job Search: a slim attention card while no mailbox works. Nothing blocks and nothing is sent. */
+/** A slim attention card while no mailbox works. Nothing blocks and nothing is sent. */
 function MailboxLine() {
+  const { mode } = useMode();
+  const what = mode === "job" ? "approved notes" : "approved emails";
   const readOnly = isViewing(useCurrent().workspace);
   const state = useMailboxState();
   if (!state || state === "ok") return null;
@@ -218,7 +220,7 @@ function MailboxLine() {
     <div data-testid="mailbox-card" className="mb-6 flex flex-wrap items-center gap-3 rounded-card bg-attention-soft px-4 py-3">
       <span aria-hidden className="mailbox-dot size-2 shrink-0 rounded-full bg-attention-dot" />
       <p className="min-w-0 flex-1 text-body font-semibold text-ink">
-        {none ? "Connect your mailbox so approved notes can be saved as drafts" : "Reconnect your mailbox so approved notes can be saved as drafts"}
+        {none ? `Connect your mailbox so ${what} can be saved as drafts` : `Reconnect your mailbox so ${what} can be saved as drafts`}
       </p>
       {!readOnly && (
         <Link to="/settings" search={{ tab: "mailboxes" } as never} className={buttonClass("primary", "sm")}>

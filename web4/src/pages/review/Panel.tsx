@@ -144,7 +144,7 @@ export function DraftPanel({
   const [flagRead, setFlagRead] = useState(false);
   const [skipsRead, setSkipsRead] = useState(false);
   const blocking = hasBlockingIssue(issues);
-  // A job seeker's edited words are checked again by the server; Approve waits for it to say they pass.
+  // Edited words (a job seeker's or a seller's) are checked again by the server; Approve waits for it to say they pass.
   const [settled, setSettled] = useState(text);
   useEffect(() => {
     const timer = window.setTimeout(() => setSettled(text), 500);
@@ -152,10 +152,10 @@ export function DraftPanel({
   }, [text]);
   const recheck = useQuery({
     queryKey: ["review-check", id, settled],
-    enabled: job && edited && !readOnly,
+    enabled: edited && !readOnly,
     queryFn: () => ok(client.POST("/api/review/{message_id}/check", { params: { path: { message_id: id } }, body: { body: settled } })),
   });
-  const editFails = job && edited && (settled !== text || recheck.isPending || recheck.data?.passes === false);
+  const editFails = edited && (settled !== text || recheck.isPending || recheck.data?.passes === false);
   const blockedByFlag = failsChecks({ flagged: item.flagged, edited, flagRead, issues, editFails });
   const blockedBySkips = skips.length > 0 && !skipsRead;
   const hasFooter = /\n\n-- ?\n/.test(original);
@@ -336,7 +336,7 @@ export function DraftPanel({
             ))}
           </ul>
           {edited ? (
-            <p className="mt-2">You edited the text, which counts as reading this.</p>
+            recheck.data?.passes === false ? null : <p className="mt-2">You edited the text, which counts as reading this.</p>
           ) : (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {issues.length > 0 && (
@@ -992,6 +992,15 @@ export function DraftPanel({
     <div className="flex min-w-0 flex-col gap-4">
       {header}
       {flagBox}
+      {!job && edited && recheck.data?.passes === false && (
+        <Notice tone="warn" title="Your edit still fails a check">
+          <ul aria-label="What your edit still fails" className="mt-1 list-disc space-y-0.5 pl-4 [overflow-wrap:anywhere]">
+            {recheck.data.reasons.map((r) => (
+              <li key={r}>{plainError(r)}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
       {said.length > 0 && (
         <Notice tone="warn" title={PRIVACY_WORDS.warnTitle}>
           {PRIVACY_WORDS.warn(said.map((t) => `“${t}”`).join(", "))}

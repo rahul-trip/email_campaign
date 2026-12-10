@@ -29,30 +29,19 @@ export function TopCard({
   const who = [contact.full_name, contact.title].filter(Boolean).join(", ");
   return (
     <Card as="article" className="flex flex-col gap-3 p-5" aria-label={name}>
-      {mode === "job" ? (
-        <div className="flex items-start gap-3">
-          <LeadIcon domain={company.domain} name={name} />
-          <h3 className="min-w-0 flex-1 text-heading font-semibold break-words text-ink">
-            {company.hot && <Flame className="mr-1 inline size-4 align-[-2px] text-attention-dot" aria-label={hotWord} />}
-            {name}
-            {role && ` — ${role}`}
-          </h3>
-          {score != null && (
-            <span className="tnum inline-flex min-h-7 shrink-0 items-center rounded-full bg-surface-3 px-2.5 text-small font-semibold text-ink">
-              Fit {score}
-            </span>
-          )}
-        </div>
-      ) : (
-        <div className="flex items-start gap-3">
-          <LeadIcon domain={company.domain} name={name} />
-          <h3 className="min-w-0 text-heading font-semibold break-words text-ink">
-            {company.hot && <Flame className="mr-1 inline size-4 align-[-2px] text-attention-dot" aria-label={hotWord} />}
-            {name}
-            {score != null && <span className="tnum"> · Fit score {score}</span>}
-          </h3>
-        </div>
-      )}
+      <div className="flex items-start gap-3">
+        <LeadIcon domain={company.domain} name={name} />
+        <h3 className="min-w-0 flex-1 text-heading font-semibold break-words text-ink">
+          {company.hot && <Flame className="mr-1 inline size-4 align-[-2px] text-attention-dot" aria-label={hotWord} />}
+          {name}
+          {role && ` — ${role}`}
+        </h3>
+        {score != null && (
+          <span className="tnum inline-flex min-h-7 shrink-0 items-center rounded-full bg-surface-3 px-2.5 text-small font-semibold text-ink">
+            Fit {score}
+          </span>
+        )}
+      </div>
       {who && <p className="-mt-2 truncate text-small text-muted">{who}</p>}
       {item.flagged && (
         <span className="inline-flex items-center gap-1 text-label font-semibold text-attention">
