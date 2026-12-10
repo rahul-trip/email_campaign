@@ -875,7 +875,7 @@ function ReopenSetupConfirm({ d, onClose, onDone }: { d: Detail; onClose: () => 
       onCancel={onClose}
       onConfirm={() => change.mutate()}
     >
-      Their guided setup opens again from step 1, with every step filled from what they saved. Nothing is deleted. They see it the next time they open the app.
+      Their guided setup opens again from step 1, with every step filled from what they saved. Nothing is deleted. Their workspace admin lands on setup the next time they open the app, and every page leads back to it until they finish.
       <div className="mt-3"><NoteField value={note} onChange={setNote} /></div>
       <Problem error={change.error} className="mt-2" />
     </ConfirmDialog>

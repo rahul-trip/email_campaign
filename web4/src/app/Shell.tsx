@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, Navigate, useRouterState } from "@tanstack/react-router";
 import { Ellipsis, Hourglass, LoaderCircle, PanelLeftClose, PanelLeftOpen, Plus, Search, TriangleAlert } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { client, ok } from "../api/client";
@@ -18,7 +18,7 @@ import { badgeText, here, PHONE_TABS, useNavGroups, type NavGroup, type NavItem,
 import { useSidebar } from "./sidebar";
 import { Sheet } from "../ui/phone";
 import { MOD, Palette, Shortcuts, typing } from "./Palette";
-import { isViewing, useCurrent } from "./session";
+import { isViewing, useCurrent, useIsAdmin } from "./session";
 import { useSetup } from "../lib/setup";
 import { useMailboxState } from "../lib/mailboxState";
 import { buttonClass } from "../ui/core";
@@ -129,6 +129,12 @@ function Credits() {
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Staff reopened this workspace's setup (or its admin did): until an admin finishes it, every page
+  // leads to it. Only admins may save it, so only they are sent; a read-only viewer never is.
+  const { workspace } = useCurrent();
+  const admin = useIsAdmin();
+  const reopened = useSetup().data?.reopened === true;
+  if (reopened && admin && !isViewing(workspace) && !/\/onboarding\/?$/.test(pathname)) return <Navigate to="/onboarding" replace />;
   // Setup and the proof-page editor are full-screen flows of their own: no menu, no banner.
   if (/\/onboarding\/?$/.test(pathname) || /\/leads\/[^/]+\/page\/?$/.test(pathname)) return <>{children}</>;
   return <Frame>{children}</Frame>;
