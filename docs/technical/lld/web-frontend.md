@@ -136,14 +136,15 @@ const leads = useQuery({
 - **Writes** are `useMutation`s that invalidate the affected query keys on success; there are no optimistic updates. Edits to a lead or message send the `row_version` they read. A `409` (`isConflict`) tells the user the record changed and reloads it.
 - **Uploads** use `multipart()` and `asUpload()`, because `openapi-typescript` types a file as a string.
 
-### Polling
+### Polling (2026-12-10, X12)
 
-| What | Interval |
-|---|---|
-| Status (layout, dashboard) | 5 s |
-| Rows waiting for a website decision | 15 s |
-| Runs (layout, Runs screen) | 2 s while one is queued or running, else 10 s |
-| Review queue, Needs attention | 10 s |
+One map in `web4/src/lib/poll.ts`: `POLL_MS` is **counts 20 s, lists 30 s, a running search 5 s**. A query spreads `poll.counts`, `poll.lists` or `poll.live` (or `pollWhile(isLive, idle)` for "quick while something runs"); every kind pauses in a hidden tab (`refetchIntervalInBackground: false`) and asks again when the tab returns (`refetchOnWindowFocus`). No page writes its own interval. Unit test `src/lib/poll.test.ts`, browser spec `e2e/poll-and-zero.spec.ts`.
+
+### Zero results, hints and disabled controls (2026-12-10, X8, X9)
+
+- `ui/core.tsx::ZeroResults` is the one card for a list that filters or a search emptied (title, hint, each way out with the number it brings back, optional Clear). LinkedIn, Records, Signals and Jobs use it; `Empty` stays for "nothing yet".
+- `ui/core.tsx::Button` takes `disabledReason`: while disabled it shows that reason (or its `title`) as a hint on hover, focus or long press, through a focusable wrapper. An icon-only button (children are only `aria-hidden` icons) shows its `aria-label` (or `title`) as a hint. Other icon-only controls are wrapped in `ui/Tooltip.tsx`.
+- Phones: inputs, medium buttons and `QuietLink` are at least 44 px tall below 640 px, not only on touch screens.
 | Leads list | 15 s (keeps the previous page while loading) |
 
 A run still `queued` 45 s after it was created shows a "worker stuck" warning, because the worker is probably not running.
