@@ -20,7 +20,7 @@ const VARIANT: Record<Variant, string> = {
 };
 const SIZE: Record<Size, string> = {
   sm: "min-h-8 gap-1.5 rounded-lg px-3 text-small",
-  md: "min-h-10 gap-2 rounded-control px-4 text-body pointer-coarse:min-h-11",
+  md: "min-h-10 gap-2 rounded-control px-4 text-body pointer-coarse:min-h-11 max-sm:min-h-11",
 };
 
 /** One primary button per view: everything else is secondary (outlined) or tertiary (text). */

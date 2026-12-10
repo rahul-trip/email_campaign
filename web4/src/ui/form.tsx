@@ -5,7 +5,7 @@ import { admit, droppedNote, oneItem, pieces, splitList, type ListLimits } from 
 import { Tooltip } from "./Tooltip";
 
 export const inputClass =
-  "min-h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-body text-ink placeholder:text-faint hover:border-ink-2 focus-visible:border-primary disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted aria-[invalid=true]:border-error pointer-coarse:min-h-11";
+  "min-h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-body text-ink placeholder:text-faint hover:border-ink-2 focus-visible:border-primary disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted aria-[invalid=true]:border-error pointer-coarse:min-h-11 max-sm:min-h-11";
 
 /** A label, its control, a hint and the one error that belongs to it, tied together for screen readers. */
 export function Field({ label, hint, error, children, className }: { label: string; hint?: ReactNode; error?: string | null; children: (props: { id: string; "aria-describedby"?: string; "aria-invalid"?: boolean }) => ReactNode; className?: string }) {
