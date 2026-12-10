@@ -158,10 +158,15 @@ export async function serveQueue(page: Page, items: ReviewItem[]): Promise<Appro
 /** Show the signed-in person their workspace as a job seeker's. Only `/api/auth/me` is changed. */
 export async function asJobSeeker(page: Page) {
   await page.route("**/api/auth/me", async (route) => {
-    const response = await route.fetch();
-    const me = (await response.json()) as Schemas["Me"];
-    for (const w of me.workspaces) w.kind = "job_seeker";
-    await route.fulfill({ response, json: me });
+    // A navigation can dispose the in-flight response; then let the request go on as it was.
+    try {
+      const response = await route.fetch();
+      const me = (await response.json()) as Schemas["Me"];
+      for (const w of me.workspaces) w.kind = "job_seeker";
+      await route.fulfill({ response, json: me });
+    } catch {
+      await route.continue().catch(() => undefined);
+    }
   });
 }
 
