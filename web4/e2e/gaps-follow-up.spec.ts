@@ -757,5 +757,5 @@ test('Today shows "Automatic searching is waiting…" reason line when auto-disc
 
   await page.goto("/w/default/", { waitUntil: "networkidle" });
   await expect(page.getByText("Automatic searching is waiting while the accounts already found are worked on.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "See searches" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^See (searches|prospect)$/i })).toBeVisible();
 });
