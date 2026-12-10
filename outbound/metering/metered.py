@@ -31,6 +31,7 @@ from outbound.logging import get_logger
 from outbound.metering.budget import PLATFORM_CAP, BudgetPolicy, check_budget, next_month
 from outbound.providers.errors import BudgetExceeded, ProviderError, VendorLimitReached
 from outbound.providers.http import capture_raw
+from outbound.providers.keypool import capture_key
 from outbound.providers.ports import (
     CatchAllResolver,
     CodeHost,
@@ -163,9 +164,12 @@ class Meter:
         prices: Mapping[str, int | None] | None = None,
         budget: BudgetPolicy | None = None,
         clock: Callable[[], datetime] = utcnow,
+        key_slots: Mapping[str, int] | None = None,
     ) -> None:
         self._uow = uow_factory
         self._workspace_id = workspace_id
+        # Vendor code -> slot, for the vendors that have exactly one live key (no pool to ask).
+        self._key_slots = key_slots or {}
         self.prices: Mapping[str, int | None] = DEFAULT_PRICES if prices is None else prices
         self._budget = budget or BudgetPolicy()
         self._clock = clock
@@ -233,6 +237,7 @@ class Meter:
         detail: dict[str, str] | None = None,
         tokens: tuple[str, int, int] | None = None,
         raw: list[Any] | None = None,
+        key_slot: int | None = None,
     ) -> None:
         """Since ADR 0045 a call uses no AI credits (a customer pays per lead, ``lead_charges``):
         the row keeps only what it cost the platform. ``tokens`` is accepted for the callers that
@@ -253,6 +258,7 @@ class Meter:
                 company_id=scope.company_id,
                 contact_id=scope.contact_id,
                 detail=detail,
+                key_slot=key_slot if key_slot is not None else self._key_slots.get(provider),
             )
             if raw:  # the vendor's whole answer, kept by the directory (ADR 0056)
                 domain = uow.companies.get(scope.company_id).domain if scope.company_id else None
@@ -303,7 +309,8 @@ class Meter:
 
         started = time.monotonic()
         try:
-            with capture_raw() as answers:  # everything the vendor said, kept (ADR 0056)
+            # everything the vendor said, kept (ADR 0056), and the key a pool used
+            with capture_raw() as answers, capture_key() as slots:
                 result = run()
         except Exception as error:
             self.record(
@@ -313,6 +320,7 @@ class Meter:
                 outcome=CallOutcome.ERROR,
                 response={"error": type(error).__name__},
                 latency_ms=_elapsed_ms(started),
+                key_slot=slots[-1] if slots else None,
                 # A ProviderError's message never holds a key or an address (errors.py), so it
                 # is safe to log; without it a cut-off model reply looked like any failure.
                 reason=str(error)[:200] if isinstance(error, ProviderError) else None,
@@ -332,6 +340,7 @@ class Meter:
             detail=_detail(asked, got(result) if got else ""),
             tokens=tokens(result) if tokens else None,
             raw=answers if archive else None,
+            key_slot=slots[-1] if slots else None,
         )
         if shared and ttl is not None:
             self._share(provider, operation, request, encode(result))

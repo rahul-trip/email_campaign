@@ -18,6 +18,7 @@ from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.sql.elements import ColumnElement
 
+from outbound.db.analytics import AnalyticsRepository
 from outbound.db.crypto import Keyring
 from outbound.db.identity import AuditRepository, UserActivityRepository
 from outbound.db.models import (
@@ -436,6 +437,7 @@ class PlatformUnitOfWork:
         self.workspaces = WorkspaceRepository(self.session)
         self.scheduler = SchedulerQueries(self.session)
         self.figures = AdminQueries(self.session)
+        self.analytics = AnalyticsRepository(self.session)
         self.audit = AuditRepository(self.session)
         self.activity = UserActivityRepository(self.session)
         self.issues = PlatformIssueRepository(self.session)

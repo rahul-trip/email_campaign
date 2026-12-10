@@ -28,7 +28,9 @@ from __future__ import annotations
 
 import hashlib
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -80,6 +82,21 @@ def key_label(key: str) -> str:
     return "h" + hashlib.sha256(key.encode()).hexdigest()[:12]
 
 
+_used: ContextVar[list[int] | None] = ContextVar("vendor_key_slots", default=None)
+
+
+@contextmanager
+def capture_key() -> Iterator[list[int]]:
+    """Collect the slot of every key a pool tries inside the block, so the meter can say which
+    key a call used (the last one tried). A vendor with one key has no pool: the meter knows it."""
+    slots: list[int] = []
+    token = _used.set(slots)
+    try:
+        yield slots
+    finally:
+        _used.reset(token)
+
+
 class KeyPool:
     """One adapter per key of the same vendor, used as one."""
 
@@ -88,12 +105,14 @@ class KeyPool:
         members: Sequence[Any],
         *,
         labels: Sequence[str] = (),
+        slots: Sequence[int] = (),
         now: Callable[[], datetime] = _now,
     ) -> None:
         if not members:
             raise ValueError("a key pool needs at least one key")
         self._members = list(members)
         self._labels = list(labels) or [f"k{n}" for n in range(1, len(self._members) + 1)]
+        self._slots = list(slots)
         self._now = now
         self.name: str = self._members[0].name
 
@@ -135,6 +154,9 @@ class KeyPool:
     def _try(self, call: Callable[[Any], Any], order: list[int] | None = None) -> tuple[int, Any]:
         failures: list[ProviderError] = []
         for index in order if order is not None else self._order():
+            used = _used.get()
+            if used is not None and index < len(self._slots):
+                used.append(self._slots[index])
             try:
                 found = call(self._members[index])
             except _KEY_FAILURES as error:

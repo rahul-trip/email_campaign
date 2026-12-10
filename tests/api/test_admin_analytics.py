@@ -1,0 +1,185 @@
+"""Staff analytics (ADR 0057): who may read it, the filters, the key a call used, no raw keys."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from sqlalchemy import select, update
+
+from outbound.api.deps import Services
+from outbound.db.models import ProviderCallRow, WorkspaceRow
+from outbound.domain.enums import CallOutcome, PlatformRole, WorkspaceKind
+from outbound.metering.metered import Meter
+from outbound.providers.keypool import KeyPool
+from tests.api.conftest import ADMIN, Api, add_user, sign_in
+from tests.db.conftest import make_workspace
+
+STAFF = "ops@platform.example"
+RAW_KEY = "not-a-real-key-" + "x" * 12 + "0042"
+
+
+@pytest.fixture
+def staff(app_and_services: tuple[FastAPI, Services]) -> Api:
+    app, _ = app_and_services
+    add_user(app, STAFF, platform_role=PlatformRole.ADMIN)
+    return sign_in(app, STAFF)
+
+
+@pytest.fixture
+def seeker_ws(services: Services) -> str:
+    workspace_id = make_workspace(services.container.platform, "seeker")
+    with services.container.platform() as p:
+        p.session.execute(
+            update(WorkspaceRow)
+            .where(WorkspaceRow.id == workspace_id)
+            .values(kind=WorkspaceKind.JOB_SEEKER)
+        )
+        p.commit()
+    return workspace_id
+
+
+def call(
+    services: Services,
+    workspace_id: str,
+    provider: str,
+    operation: str,
+    outcome: CallOutcome,
+    *,
+    cost: int = 0,
+    latency: int | None = 100,
+    key_slot: int | None = None,
+    detail: dict[str, str] | None = None,
+    days_ago: int = 0,
+) -> None:
+    with services.container.uow(workspace_id) as uow:
+        row_id = uow.calls.record(
+            provider=provider, operation=operation, request_hash="h", outcome=outcome,
+            cost_micro_usd=cost, latency_ms=latency, key_slot=key_slot, detail=detail,
+        )  # fmt: skip
+        if days_ago:
+            uow.session.execute(
+                update(ProviderCallRow)
+                .where(ProviderCallRow.id == row_id)
+                .values(created_at=datetime.now(UTC) - timedelta(days=days_ago))
+            )
+        uow.commit()
+
+
+@pytest.fixture
+def seeded(services: Services, seeker_ws: str) -> str:
+    main = services.workspace_id
+    call(services, main, "hunter", "find", CallOutcome.HIT, cost=24_500, latency=200, key_slot=1)
+    call(services, main, "hunter", "find", CallOutcome.MISS, latency=400, key_slot=2)
+    call(services, main, "hunter", "find", CallOutcome.ERROR, latency=900, key_slot=2)
+    call(services, main, "hunter", "find", CallOutcome.CACHE_HIT, latency=None)
+    call(services, main, "hunter", "find", CallOutcome.BLOCKED_BY_CAP, latency=None)
+    call(services, main, "directory", "find", CallOutcome.HIT)
+    call(services, main, "millionverifier", "verify", CallOutcome.HIT, cost=3_900,
+         detail={"asked": "x", "got": "valid"})  # fmt: skip
+    call(services, main, "millionverifier", "verify", CallOutcome.HIT,
+         detail={"asked": "x", "got": "catch_all"})  # fmt: skip
+    call(services, main, "llm", "complete", CallOutcome.HIT, cost=5_000,
+         detail={"asked": "deepseek-v3: write", "got": "120 tokens in, 40 out"})  # fmt: skip
+    call(services, seeker_ws, "hunter", "find", CallOutcome.HIT, cost=24_500, key_slot=1)
+    call(services, seeker_ws, "hunter", "find", CallOutcome.HIT, cost=24_500, key_slot=1,
+         days_ago=40)  # fmt: skip
+    return seeker_ws
+
+
+def get(staff: Api, path: str, **params: object) -> dict[str, Any]:
+    response = staff.get(f"/api/admin/analytics/{path}", params=params)
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def hunter(body: dict[str, Any]) -> dict[str, Any]:
+    return next(t for t in body["totals"] if t["provider"] == "hunter")
+
+
+def test_staff_only(app_and_services: tuple[FastAPI, Services], staff: Api) -> None:
+    app, services = app_and_services
+    member = sign_in(app, ADMIN, services.workspace_id)
+    for path in ("vendors", "waterfall", "sources", "models", "keys"):
+        assert member.get(f"/api/admin/analytics/{path}").status_code == 403
+        assert staff.get(f"/api/admin/analytics/{path}").status_code == 200
+
+
+def test_vendor_figures_by_outcome(seeded: str, staff: Api) -> None:
+    totals = hunter(get(staff, "vendors", days=30))
+    assert (totals["calls"], totals["hits"], totals["misses"], totals["errors"]) == (4, 2, 1, 1)
+    assert (totals["cache_hits"], totals["blocked"], totals["cost_micro_usd"]) == (1, 1, 49_000)
+    assert totals["p95_ms"] == 900
+    assert all(row["operation"] != "complete" for row in get(staff, "vendors")["totals"])
+
+
+def test_days_workspace_and_kind_filters(seeded: str, staff: Api) -> None:
+    assert hunter(get(staff, "vendors", days=30))["calls"] == 4
+    assert hunter(get(staff, "vendors", days=60))["calls"] == 5  # the 40-day-old call
+    assert hunter(get(staff, "vendors", workspace_id=seeded))["calls"] == 1
+    assert hunter(get(staff, "vendors", kind="job_seeker"))["calls"] == 1
+    assert hunter(get(staff, "vendors", kind="seller"))["calls"] == 3
+    assert staff.get("/api/admin/analytics/vendors", params={"days": 400}).status_code == 422
+
+
+def test_waterfall_sources_and_verifier_outcomes(seeded: str, staff: Api) -> None:
+    body = get(staff, "waterfall")
+    assert body["found_by"] == {"hunter": 2, "directory": 1}
+    assert body["verifier_outcomes"] == {"valid": 1, "catch_all": 1}
+    day = body["series"][-1]
+    assert day["catch_all_share"] == 0.5
+    assert body["verified"] == 1
+
+
+def test_models_read_the_model_name_and_tokens(seeded: str, staff: Api) -> None:
+    total = get(staff, "models")["totals"][0]
+    assert (total["model"], total["calls"], total["tokens_in"], total["tokens_out"]) == (
+        "deepseek-v3", 1, 120, 40,
+    )  # fmt: skip
+
+
+def test_meter_records_the_key_a_pool_used(services: Services) -> None:
+    class Fake:
+        name = "hunter"
+
+        def find(self) -> str:
+            return "ok"
+
+    pool = KeyPool([Fake(), Fake()], slots=[3, 7])
+    meter = Meter(services.container.uow, services.workspace_id, key_slots={"solo": 5})
+    meter.call(
+        provider="hunter", operation="find", request={"a": 1}, run=pool.find,
+        encode=lambda r: {"r": r}, decode=lambda d: d["r"],
+    )  # fmt: skip
+    meter.call(
+        provider="solo", operation="find", request={"a": 1}, run=lambda: "ok",
+        encode=lambda r: {"r": r}, decode=lambda d: d["r"],
+    )  # fmt: skip
+    with services.container.uow(services.workspace_id) as uow:
+        rows = uow.session.scalars(select(ProviderCallRow)).all()
+    assert {r.provider: r.key_slot for r in rows} == {"hunter": 3, "solo": 5}
+
+
+def test_keys_show_the_masked_key_and_never_a_raw_one(
+    seeded: str, staff: Api, services: Services
+) -> None:
+    with services.container.platform() as p:
+        p.vendor_keys.put("hunter", RAW_KEY, by=None, slot=1)
+        p.vendor_keys.put("hunter", RAW_KEY + "-two", by=None, slot=2)
+        p.commit()
+    response = staff.get("/api/admin/analytics/keys", params={"days": 30})
+    assert response.status_code == 200
+    assert RAW_KEY not in response.text
+    keys = {(k["vendor"], k["slot"]): k for k in response.json()["keys"]}
+    assert keys[("hunter", 1)]["total"]["calls"] == 2  # both workspaces' recent calls on slot 1
+    assert keys[("hunter", 2)]["total"]["errors"] == 1
+    assert keys[("hunter", 1)]["last_used"] is not None
+
+
+def test_sources_funnel_is_empty_without_candidates(staff: Api) -> None:
+    body = get(staff, "sources")
+    assert body["totals"] == []
+    assert [s["count"] for s in body["funnel"]] == [0, 0, 0, 0]

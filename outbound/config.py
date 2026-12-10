@@ -71,6 +71,8 @@ class Settings(BaseSettings):
     # Every live key of a vendor that has more than one, by vendor code (the admin console's
     # slots, laid on by ``VendorService.effective_settings``). Each call picks one at random.
     vendor_key_pools: dict[str, list[SecretStr]] = {}
+    # The console slot of each live key, in the order of the keys above (and of a single key).
+    vendor_key_slots: dict[str, list[int]] = {}
     scrubby_base_url: str = ""  # empty: Scrubby's documented https://api.scrubby.io
     tavily_api_key: SecretStr = SecretStr("")
     # Optional backup search for open roles. Business plan or higher (storage rights).

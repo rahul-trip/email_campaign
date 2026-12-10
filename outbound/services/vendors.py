@@ -155,6 +155,7 @@ class VendorService:
         with self._platform() as p:
             platform_settings, version = p.settings.get()
             keys = p.vendor_keys.current()
+            slot_numbers = {c: [k.slot for k in ks] for c, ks in p.vendor_keys.summaries().items()}
             stamp: Stamp = (version, p.vendor_keys.stamp())
         global _last_stamp
         if stamp != _last_stamp:  # keys or caps changed (in any process): every key is tried again
@@ -171,6 +172,7 @@ class VendorService:
                     pools[vendor.code] = [SecretStr(k) for k in keys[vendor.code]]
         update |= _model_update(platform_settings, keys, pools)
         update["vendor_key_pools"] = pools
+        update["vendor_key_slots"] = {c: n for c, n in slot_numbers.items() if c in keys}
         update["finder_chain"] = [
             f for f in self._base.finder_chain if f not in platform_settings.paused_vendors
         ]

@@ -31,6 +31,7 @@ from outbound.api.mcp import server as mcp_server
 from outbound.api.request_log import log_requests
 from outbound.api.routers import (
     admin,
+    analytics,
     auth,
     candidate,
     integrations,
@@ -56,6 +57,7 @@ from outbound.bootstrap import Container
 from outbound.logging import get_logger
 from outbound.providers.ports import TransactionalEmail
 from outbound.services.admin import AdminService
+from outbound.services.analytics import AnalyticsService
 from outbound.services.directory import DirectoryService, finder_price
 from outbound.services.email_layout import EmailLayout
 from outbound.services.identity import IdentityService
@@ -117,6 +119,7 @@ def create_app(
     app.state.public_pages = PublicProofPages(container.platform, container.uow)
     app.state.admin = AdminService(container.platform, container.identity, container.uow)
     app.state.vendors = VendorService(container.platform, container.settings)
+    app.state.analytics = AnalyticsService(container.platform, app.state.vendors)
     app.state.directory = DirectoryService(
         container.platform, finder_price_micro_usd=finder_price(container.settings)
     )
@@ -174,6 +177,7 @@ def create_app(
         oauth,
         team,
         admin,
+        analytics,
         mailboxes,
         integrations,
         setup,

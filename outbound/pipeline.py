@@ -239,6 +239,7 @@ def build_meter(container: Container, workspace_id: str, *, check: bool = True) 
         workspace_id,
         prices={**DEFAULT_PRICES, **settings.provider_prices},
         budget=BudgetPolicy.live_from(settings.monthly_caps_micro_usd),
+        key_slots={c: n[0] for c, n in settings.vendor_key_slots.items() if len(n) == 1},
     )
 
 

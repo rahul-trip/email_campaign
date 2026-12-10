@@ -743,6 +743,8 @@ class ProviderCallRow(AppendOnly, Base):
     credits_milli: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     detail: Mapped[dict[str, Any] | None] = mapped_column(Json)  # {"asked": ..., "got": ...}
+    # The console slot of the vendor key the call used (0062); NULL: cache hit, no key, unknown.
+    key_slot: Mapped[int | None] = mapped_column(Integer)
 
 
 class EventRow(AppendOnly, Base):
