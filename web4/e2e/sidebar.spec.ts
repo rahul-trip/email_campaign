@@ -34,11 +34,12 @@ test("expanded by default at 1400: 248px, headings and labels showing, one Main 
 
 test("a rail by default at 1100, and the links keep their names", async ({ page }) => {
   await open(page, 1100, 800);
-  expect(await width(page)).toBe(64);
+  await expect.poll(() => width(page)).toBe(64);
   await expect(page.getByTestId("sidebar-toggle")).toHaveAttribute("aria-expanded", "false");
   await expect(aside(page).getByText("Work", { exact: true })).toBeAttached();
   await expect(aside(page).getByRole("link", { name: new RegExp(`^${W.toApprove}`) })).toBeAttached();
-  expect((await aside(page).getByText(W.toApprove, { exact: true }).boundingBox())!.width).toBeLessThanOrEqual(1);
+  const label = aside(page).getByRole("link", { name: new RegExp(`^${W.toApprove}`) }).first().getByText(W.toApprove, { exact: true }).first();
+  await expect.poll(async () => (await label.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
 });
 
 test("the toggle folds and restores, is remembered per person and beats the width default", async ({ page }) => {
