@@ -112,11 +112,12 @@ type Actions = {
   tested: Record<string, { ok: boolean | null; message: string }>;
 };
 
-/** A group of vendors that do the same job: one line when closed, the vendors when open. */
+/** A group of vendors that do the same job: one line when closed, the vendors when open. Opens by itself when it has keys or needs a check. */
 function Group({ role, vendors, ...actions }: { role: string; vendors: Vendor[] } & Actions) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
   const bad = vendors.filter((v) => ["attention", "error"].includes(stateOf(v).tone)).length;
+  // Open at first when it holds keys or something needs a check; groups with nothing set up stay one line.
+  const [open, setOpen] = useState(() => bad > 0 || vendors.some((v) => v.keys.length > 0));
+  const id = useId();
   return (
     <section className="card">
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex min-h-12 w-full items-center gap-3 rounded-card px-5 py-3 text-left hover:bg-surface-2">

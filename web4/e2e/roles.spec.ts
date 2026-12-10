@@ -296,7 +296,7 @@ test("staff reveal a vendor key only when asked, and once", { tag: ["@roles", "@
     return route.fulfill({ json: { key: "a stand-in, not a key" } });
   });
   await page.goto("/admin/vendors", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: new RegExp(`^${vendorGroup}`) }).click(); // the group opens
+  await expect(page.getByRole("button", { name: new RegExp(`^${vendorGroup}`) })).toHaveAttribute("aria-expanded", "true"); // a group with keys opens by itself
   const reveal = page.getByRole("button", { name: "Reveal" }).first();
   await expect(reveal).toBeVisible();
   expect(revealed).toBe(0);
