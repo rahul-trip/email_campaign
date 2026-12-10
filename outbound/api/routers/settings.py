@@ -2,12 +2,13 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Body, Depends
 from fastapi.responses import JSONResponse
 
 from outbound.api.deps import Services, record_activity, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
+    BriefOwnAnswersIn,
     CampaignIn,
     CampaignOut,
     CampaignPatch,
@@ -248,9 +249,13 @@ def pause_campaign(campaign_id: str, svc: Annotated[Services, Depends(services)]
     dependencies=[Depends(require(P.CAMPAIGNS_WRITE))],
 )
 def regenerate_campaign_brief(
-    campaign_id: str, svc: Annotated[Services, Depends(services)]
+    campaign_id: str,
+    svc: Annotated[Services, Depends(services)],
+    body: Annotated[BriefOwnAnswersIn | None, Body()] = None,
 ) -> CampaignOut:
-    drafted = svc.settings.regenerate_brief(campaign_id)
+    drafted = svc.settings.regenerate_brief(
+        campaign_id, body.model_dump() if body is not None else None
+    )
     record_activity(svc, act.CAMPAIGN_BRIEF_DRAFTED, ActivityCategory.DISCOVERY)
     return _shown(svc, drafted)
 

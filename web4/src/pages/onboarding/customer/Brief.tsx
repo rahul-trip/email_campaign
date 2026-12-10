@@ -3,16 +3,15 @@
  * drafted from the company profile the first time; every edit is kept in this browser at once and
  * written to the search a moment after the last keystroke.
  */
-import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Ban, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { ApiProblem, client, ok } from "../../../api/client";
+import { ApiProblem, client, ok, type Schemas } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { Block, Button } from "../../../ui/core";
 import { Thinking } from "../../../ui/Thinking";
 import { ChipEditor, ChipToggle, Textarea } from "../../../ui/form";
 import { Notice } from "../../../ui/Notice";
-import { activeOf, mergeBrief, readBrief, useCampaigns, useDraftBrief, useSaveSearch, type Brief, type Campaign } from "../api";
+import { activeOf, mergeBrief, readBrief, strs, thinGaps, useCampaigns, useDraftBrief, useProfile, useSaveSearch, type Brief, type Campaign } from "../api";
 import { focusFirstInvalid, SaveError, StepFooter, StepTitle } from "../Frame";
 import { BriefRail, Facet, MustHaves, PickList, PresetText, RowList } from "../Parts";
 import { useAfterQuiet, useDraft } from "../store";
@@ -30,7 +29,7 @@ export function BriefStep({ go, rail }: { go: (n: number) => void; rail: (node: 
   const active = activeOf(campaigns.data);
   const create = useSaveSearch();
   const drafted = useDraftBrief();
-  const started = useRef({ campaign: false, brief: false });
+  const started = useRef({ campaign: false });
   const [problem, setProblem] = useState<string | null>(null);
 
   // First visit: draft the search from the company profile (one call), then the brief from it (one call).
@@ -51,17 +50,16 @@ export function BriefStep({ go, rail }: { go: (n: number) => void; rail: (node: 
       }
     })();
   }, [campaigns.isSuccess, active, create, workspace.name]);
-  useEffect(() => {
-    if (!active || started.current.brief) return;
-    const empty = readBrief(active.icp_brief);
-    if (empty.segments.length || empty.must_haves.length || empty.summary) return;
-    if (!active.icp_description && !active.target_titles.length) return;
-    started.current.brief = true;
-    drafted.mutate(active.id, { onError: () => setProblem("The brief could not be drafted just now. Fill it in yourself; every box saves as you type.") });
-  }, [active, drafted]);
+  // The brief is drafted once, after the person has had the chance to say who their best customers are.
+  const draftNow = (own?: Schemas["BriefOwnAnswersIn"]) => {
+    if (active) drafted.mutate({ id: active.id, own }, { onError: () => setProblem("The brief could not be drafted just now. Fill it in yourself; every box saves as you type.") });
+  };
+  const empty = active ? readBrief(active.icp_brief) : null;
+  const needsDraft = !!active && !!empty && !empty.segments.length && !empty.must_haves.length && !empty.summary && !!(active.icp_description || active.target_titles.length) && !drafted.isPending && !drafted.isSuccess && !drafted.isError;
 
   const waiting = campaigns.isPending || (!active && !problem) || drafted.isPending;
   if (campaigns.isError) return <Notice tone="error" title="We could not load your search" action={<Button size="sm" onClick={() => void campaigns.refetch()}>Try again</Button>}>Nothing was lost.</Notice>;
+  if (active && needsDraft) return <IdealCustomer campaign={active} go={go} onDraft={draftNow} />;
   if (waiting || !active)
     return (
       <>
@@ -84,12 +82,15 @@ function Form({ campaign, go, rail, problem }: { campaign: Campaign; go: (n: num
   const box = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<{ summary?: string; titles?: string }>({});
   const [fail, setFail] = useState<string | null>(null);
-  // The size the company serves (step 1) starts the size range once, when nothing is set.
-  const served = useQuery({ queryKey: ["ob-size-served", workspace.id], queryFn: () => readServed(workspace.id), staleTime: Infinity });
+  // The size the company serves (step 1, saved with the profile) starts the size range once, when nothing is set.
+  const profile = useProfile();
+  const served = strs(profile.data?.size_served).join(", ");
   useEffect(() => {
-    if (served.data && !d.size_range.trim()) set({ size_range: served.data });
+    if (served && !d.size_range.trim()) set({ size_range: served });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [served.data]);
+  }, [served]);
+  const [asked, setAsked] = useState(false); // a thin brief was met once: say so, then let them go on
+  const gaps = thinGaps(d);
 
   const body = () => ({ target_titles: d.titles, icp_description: d.summary.trim() || null, icp_brief: mergeBrief(campaign.icp_brief, { ...readBrief(campaign.icp_brief), ...d, summary: d.summary.trim() }) });
   useAfterQuiet(JSON.stringify(d), () => save.mutate({ campaign, patch: body(), name: campaign.name }, { onError: () => undefined }));
@@ -97,6 +98,10 @@ function Form({ campaign, go, rail, problem }: { campaign: Campaign; go: (n: num
     rail(<BriefRail brief={d} titles={d.titles} gaps={campaign.brief_gaps} extra={<Narrows d={d} />} />);
   }, [d, campaign.brief_gaps, rail]);
 
+  const proceed = () => {
+    setFail(null);
+    save.mutate({ campaign, patch: body(), name: campaign.name }, { onSuccess: () => go(3), onError: (er) => setFail(er instanceof ApiProblem ? er.message : "We could not save the brief just now. What you typed is still here; try again.") });
+  };
   const next = (e: React.FormEvent) => {
     e.preventDefault();
     const found: typeof errors = {};
@@ -108,8 +113,12 @@ function Form({ campaign, go, rail, problem }: { campaign: Campaign; go: (n: num
       else window.setTimeout(() => box.current?.querySelector<HTMLElement>('input[aria-label="Decision-maker titles: add"]')?.focus(), 0);
       return;
     }
-    setFail(null);
-    save.mutate({ campaign, patch: body(), name: campaign.name }, { onSuccess: () => go(3), onError: (er) => setFail(er instanceof ApiProblem ? er.message : "We could not save the brief just now. What you typed is still here; try again.") });
+    if (gaps.length && !asked) {
+      setAsked(true);
+      window.setTimeout(() => box.current?.querySelector<HTMLElement>("#brief-thin")?.focus(), 0);
+      return;
+    }
+    proceed();
   };
 
   return (
@@ -145,6 +154,9 @@ function Form({ campaign, go, rail, problem }: { campaign: Campaign; go: (n: num
         {errors.titles && <p role="alert" className="mt-2 text-small text-error">{errors.titles}</p>}
         {campaign.title_warnings && campaign.title_warnings.length > 0 && <ul className="mt-2 list-disc pl-5 text-small text-attention">{campaign.title_warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
       </Facet>
+      <Facet title="Example customers" hint="Companies like the ones you want, or past wins. Their names or websites help us find lookalikes.">
+        <ChipEditor label="Example customers" values={d.seed_companies ?? []} onChange={(v) => set({ seed_companies: v })} placeholder="Add a company or website" max={12} maxLen={120} />
+      </Facet>
       <Facet title="Rule-outs" hint="A company that matches any of these is dropped.">
         <RowList label="Rule-outs" icon={Ban} tone="error" values={d.disqualifiers} onChange={(v) => set({ disqualifiers: v })} placeholder="e.g. Retailers selling direct to consumers" />
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Rule-outs: quick answers">
@@ -153,6 +165,14 @@ function Form({ campaign, go, rail, problem }: { campaign: Campaign; go: (n: num
           ))}
         </div>
       </Facet>
+      {asked && gaps.length > 0 && (
+        <div id="brief-thin" tabIndex={-1} className="outline-none">
+          <Notice tone="warn" title="This brief is still thin" action={<Button type="button" size="sm" onClick={proceed} busy={save.isPending}>Continue anyway</Button>}>
+            <ul className="list-disc pl-5">{gaps.map((g) => <li key={g}>{g}</li>)}</ul>
+            <p className="mt-1">A thin brief finds weaker leads. You can add these now, or go on and add them later on the brief page.</p>
+          </Notice>
+        </div>
+      )}
       <SaveError message={fail} />
       <StepFooter onBack={() => go(1)} note={save.isPending ? "Saving…" : undefined}>
         <Button type="submit" variant="primary" busy={save.isPending}>Continue to proof &amp; CTA <ArrowRight className="size-4" aria-hidden /></Button>
@@ -176,11 +196,35 @@ function Narrows({ d }: { d: D }) {
   );
 }
 
-const readServed = async (id: string): Promise<string | null> => {
-  try {
-    const v = JSON.parse(window.localStorage.getItem(`ob.company.${id}`) ?? "null") as { size_served?: string } | null;
-    return v?.size_served?.trim() || null;
-  } catch {
-    return null;
-  }
-};
+type Own = { example_customers: string[]; never_sell_to: string[]; buying_trigger: string[] };
+
+/**
+ * Before the first draft: three short, optional questions about the ideal customer. The model writes the
+ * must-haves and keywords to fit them, and the three answers go into the brief exactly as typed. What is
+ * typed is kept in this browser as it is typed, and comes back if the person leaves and returns.
+ */
+function IdealCustomer({ campaign, go, onDraft }: { campaign: Campaign; go: (n: number) => void; onDraft: (own: Own) => void }) {
+  const { workspace } = useCurrent();
+  const [own, set] = useDraft<Own>(`ob.ideal.${workspace.id}.${campaign.id}`, { example_customers: [], never_sell_to: [], buying_trigger: [] });
+  const draft = (e: React.FormEvent) => {
+    e.preventDefault();
+    onDraft(own);
+  };
+  return (
+    <form onSubmit={draft} className="space-y-4">
+      <StepTitle title="Who is your ideal customer?">Three short questions, all optional. The more you tell us here, the better the companies we find; we write the rest of the brief from your company profile and keep your answers as you type them.</StepTitle>
+      <Facet title="Your best customers" hint="Two or three companies you would love more of, or past wins. Names or websites.">
+        <ChipEditor label="Example customers" values={own.example_customers} onChange={(v) => set({ example_customers: v })} placeholder="e.g. acme-example.com" max={5} maxLen={120} />
+      </Facet>
+      <Facet title="Who you never sell to" hint="Kinds of company to leave out, such as competitors or very small firms.">
+        <ChipEditor label="Never sell to" values={own.never_sell_to} onChange={(v) => set({ never_sell_to: v })} placeholder="e.g. Agencies and consultancies" max={5} maxLen={120} />
+      </Facet>
+      <Facet title="What makes a buyer act now" hint="An event that tells you a company is ready to buy.">
+        <ChipEditor label="Buying trigger" values={own.buying_trigger} onChange={(v) => set({ buying_trigger: v })} placeholder="e.g. Just raised a funding round" max={5} maxLen={120} />
+      </Facet>
+      <StepFooter onBack={() => go(1)} note="Leave them blank to draft from your profile alone.">
+        <Button type="submit" variant="primary">Draft my brief <ArrowRight className="size-4" aria-hidden /></Button>
+      </StepFooter>
+    </form>
+  );
+}

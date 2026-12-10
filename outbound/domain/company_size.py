@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
@@ -80,6 +81,15 @@ def size_classes(brief: Brief) -> tuple[SizeClass, ...]:
     if by_type and by_range:
         return _ordered(by_type & by_range or by_range)
     return _ordered(by_type or by_range)
+
+
+def classes_from_text(texts: Iterable[str]) -> tuple[str, ...]:
+    """The size classes a person's own words name ("50-500 staff", "1,000+"), as ``SizeClass``
+    values in enum order; empty when the words name none, or all three (any size)."""
+    found: set[SizeClass] = set()
+    for text in texts:
+        found.update(_from_range(text))
+    return () if found == set(SizeClass) else tuple(c.value for c in _ordered(found))
 
 
 _STAGES = (

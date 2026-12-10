@@ -4020,6 +4020,13 @@
      "where": "targets"
     },
     {
+     "detail": "Add at least two must-haves: facts a good match has to meet.",
+     "key": "brief",
+     "status": "warning",
+     "title": "An ideal-customer brief that is specific",
+     "where": "campaigns"
+    },
+    {
      "detail": "Check SPF, DKIM and DMARC so your emails are not treated as spam.",
      "key": "dns",
      "status": "warning",

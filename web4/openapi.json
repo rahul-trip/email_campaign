@@ -1523,6 +1523,41 @@
         "title": "Body_upload_targets_api_targets_upload_post",
         "type": "object"
       },
+      "BriefOwnAnswersIn": {
+        "additionalProperties": false,
+        "description": "A seller's own answers about their ideal customer, sent with a brief draft. Each is kept\nin the brief word for word.",
+        "properties": {
+          "buying_trigger": {
+            "items": {
+              "maxLength": 120,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Buying Trigger",
+            "type": "array"
+          },
+          "example_customers": {
+            "items": {
+              "maxLength": 120,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Example Customers",
+            "type": "array"
+          },
+          "never_sell_to": {
+            "items": {
+              "maxLength": 120,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Never Sell To",
+            "type": "array"
+          }
+        },
+        "title": "BriefOwnAnswersIn",
+        "type": "object"
+      },
       "Bucket": {
         "enum": [
           "ready",
@@ -13314,6 +13349,22 @@
               }
             ],
             "title": "Signature Title"
+          },
+          "size_served": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Served"
           },
           "style_examples": {
             "anyOf": [
@@ -27702,6 +27753,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/BriefOwnAnswersIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

@@ -10,7 +10,7 @@ cleaned rather than refused, so a bad field never stops a run.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from typing import Any
@@ -173,6 +173,44 @@ def without_rule_out(brief: Brief, text: str) -> Brief:
     if len(kept) == len(brief.disqualifiers):
         raise RuleOutRefused("rule_out_not_found", "That is not one of the rule-outs.")
     return replace(brief, disqualifiers=kept)
+
+
+def with_own_answers(
+    brief: Brief,
+    *,
+    seeds: Iterable[str] = (),
+    rule_outs: Iterable[str] = (),
+    signals: Iterable[str] = (),
+) -> Brief:
+    """``brief`` with the person's own answers present word for word, ahead of what a model
+    wrote: example customers, who they never sell to, and what makes a buyer act now. Repeats
+    (ignoring case) are dropped and each list stays within ``MAX_ITEMS``. A rule-out that is too
+    long is refused with ``InvalidInput``, as any rule-out is."""
+    own_rule_outs = [rule_out_text(r) for r in rule_outs if " ".join(str(r).split())]
+    mine = replace(brief, disqualifiers=())
+    for text in (*own_rule_outs, *brief.disqualifiers):
+        try:
+            mine = with_rule_out(mine, text)
+        except RuleOutRefused:
+            continue  # a repeat, or the list is full
+    return replace(
+        mine,
+        seed_companies=_texts([*seeds, *brief.seed_companies]),
+        buying_signals=_texts([*signals, *brief.buying_signals]),
+    )
+
+
+def onboarding_gaps(brief: Brief) -> tuple[str, ...]:
+    """What makes a seller's brief too thin to finish setup on: no summary, fewer than two
+    must-haves, or no rule-out. Advice, never a block."""
+    out: list[str] = []
+    if not brief.summary:
+        out.append("Say in a sentence who you look for: every company is judged against it.")
+    if len(brief.must_haves) < 2:
+        out.append("Add at least two must-haves: facts a good match has to meet.")
+    if not brief.disqualifiers:
+        out.append("Add a rule-out: who you never sell to, such as competitors or vendors.")
+    return tuple(out)
 
 
 def gaps(brief: Brief, kind: WorkspaceKind | None = None) -> tuple[str, ...]:

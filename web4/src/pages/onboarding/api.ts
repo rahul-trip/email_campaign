@@ -45,6 +45,7 @@ export type Brief = {
   must_haves: Must[];
   buying_signals: string[];
   disqualifiers: string[];
+  seed_companies?: string[]; // a seller's example customers; a job seeker's brief has none
   size_classes: string[];
   remote: boolean;
 };
@@ -64,6 +65,7 @@ export function readBrief(raw: unknown): Brief {
     must_haves: must,
     buying_signals: strs(b.buying_signals),
     disqualifiers: strs(b.disqualifiers),
+    seed_companies: strs(b.seed_companies),
     size_classes: strs(b.size_classes),
     remote: b.remote === true,
   };
@@ -93,13 +95,23 @@ export function useSaveSearch() {
   });
 }
 
-/** Have the model draft the brief from the search's text and the profile (one call, up to a minute). */
+/** Have the model draft the brief from the search's text and the profile (one call, up to a minute); `own` is what the person said about their ideal customer, kept in the brief word for word. */
 export function useDraftBrief() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => ok(client.POST("/api/settings/campaigns/{campaign_id}/brief/regenerate", { params: { path: { campaign_id: id } } })),
-    onSuccess: () => void refresh(queryClient),
+    mutationFn: ({ id, own }: { id: string; own?: Schemas["BriefOwnAnswersIn"] }) => ok(client.POST("/api/settings/campaigns/{campaign_id}/brief/regenerate", { params: { path: { campaign_id: id } }, body: own })),
+    // Wait for the refetch: the form opens on the drafted brief, not the empty one it replaced.
+    onSuccess: () => refresh(queryClient),
   });
+}
+
+/** What makes a brief too thin to finish setup on. The server's `onboarding_gaps` says the same. Advice, never a block. */
+export function thinGaps(brief: Brief): string[] {
+  const out: string[] = [];
+  if (!brief.summary.trim()) out.push("Say in a sentence who you look for: every company is judged against it.");
+  if (brief.must_haves.length < 2) out.push("Add at least two must-haves: facts a good match has to meet.");
+  if (!brief.disqualifiers.length) out.push("Add a rule-out: who you never sell to, such as competitors or vendors.");
+  return out;
 }
 
 // ------------------------------------------------------------------ how specific a brief is

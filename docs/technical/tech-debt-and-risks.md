@@ -492,6 +492,13 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Next:** a test that counts words; decide the tablet width from use.
 
 
+### R-106 · P2 · Company size served was collected in setup but never saved — closed 2026-12-11
+
+- **Was:** seller onboarding asked "Company size served" but kept it only in the browser's local storage; the brief draft never saw it.
+- **Fix:** `size_served` is a sender-profile field (`SenderProfileIn`, `SENDER_FIELDS`), read by `outbound/services/brief.py::draft` (prompt line and `size_classes`) and by the Brief step from the saved profile.
+- **Next:** none.
+
+
 ### R-101 · P2 · Fit-criterion "source" links were bare homepages, some wrong — closed 2026-12-11
 
 - **Was:** 32% of evidence links over 30 days were a company's homepage; some were invented (evidence came from a search whose snippets carry no URLs). The model's `source` was stored unchecked.
