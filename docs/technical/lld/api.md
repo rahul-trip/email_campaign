@@ -79,8 +79,8 @@ All routers are in `outbound/api/routers/`, registered under one `X-Requested-Wi
 | `usage.py` | Plan & usage, credit banners | `UsageService` ([plans, credits and admin](plans-credits-and-admin.md)) |
 | `targets.py` | Discovery and manual intake | `IntakeService`, `LeadService.update` |
 | `review.py` | Approve/edit/reject a drafted email | `ReviewService` |
-| `leads.py` | Lead CRUD, timeline, directory report/skip, profile upload | `LeadService`, `LeadDirectory` |
-| `runs.py` | Queue, cancel, inspect runs and reports | `RunService`, `ReportService` |
+| `leads.py` | Lead CRUD, timeline, directory report/skip, profile upload; `GET /api/signals` (buying signals flattened from research, read only) | `LeadService`, `LeadDirectory`, `Signals` |
+| `runs.py` | Queue, cancel, inspect runs and reports; `/runs/{id}/explanation` says why a seller's search added nothing (from stored candidates; job seekers have `/screening`) | `RunService`, `ReportService` |
 | `settings.py` | Country policy, campaigns, workspace profile | `SettingsService` |
 | `privacy.py` | Forget, export, delete | `PrivacyService` |
 | `webhook.py` | The signed intake webhook, per workspace | `WebhookService` — HMAC only, no session |
