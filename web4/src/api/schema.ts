@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/activity/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Feed
+         * @description The newest things done for the workspace's leads, newest first; ``before`` pages back.
+         */
+        get: operations["feed_api_activity_feed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/activity": {
         parameters: {
             query?: never;
@@ -3205,6 +3225,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/outcomes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Outcomes
+         * @description What a job seeker recorded came of their companies in the last ``days`` days, by kind.
+         *     Their own record; the engine never reads it.
+         */
+        get: operations["outcomes_api_reports_outcomes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/quality": {
         parameters: {
             query?: never;
@@ -3278,6 +3319,28 @@ export interface paths {
         get: operations["queue_api_review_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/approve-passing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Passing
+         * @description Approve those of the named notes that pass every check (job-seeker workspaces only). A
+         *     flagged note, one relying on a skipped check and one with a page not yet looked at are left,
+         *     each with the reason. Approving saves a draft in the mailbox; nothing is sent.
+         */
+        post: operations["approve_passing_api_review_approve_passing_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4339,6 +4402,27 @@ export interface paths {
         patch: operations["set_role_api_team_members__user_id__patch"];
         trace?: never;
     };
+    "/api/today/away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Away
+         * @description What the engine did since ``since`` (the last 24 hours when left out; never more than 30
+         *     days back), counted from the history. The server keeps no "last visit": the app sends it.
+         */
+        get: operations["away_api_today_away_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/triage/hot-leads": {
         parameters: {
             query?: never;
@@ -4642,6 +4726,18 @@ export interface components {
             /** Row Version */
             row_version?: number | null;
         };
+        /** ApprovePassingIn */
+        ApprovePassingIn: {
+            /** Ids */
+            ids: string[];
+        };
+        /** ApprovePassingOut */
+        ApprovePassingOut: {
+            /** Approved */
+            approved: string[];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedOut"][];
+        };
         /** ApproveWorkspaceIn */
         ApproveWorkspaceIn: {
             /** @default seller */
@@ -4768,6 +4864,34 @@ export interface components {
              * @enum {string}
              */
             relation: "current" | "former";
+        };
+        /** AwayHeldOut */
+        AwayHeldOut: {
+            /** Count */
+            count: number;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * AwayOut
+         * @description What the engine did since a moment, counted from the history.
+         */
+        AwayOut: {
+            /** Held */
+            held: components["schemas"]["AwayHeldOut"][];
+            /** Paused */
+            paused: boolean;
+            /** Read */
+            read: number;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Worth Your Time */
+            worth_your_time: number;
+            /** Written */
+            written: number;
         };
         /**
          * BestRoleOut
@@ -5971,6 +6095,24 @@ export interface components {
          * @enum {string}
          */
         FailureKind: "error" | "no_person" | "no_email";
+        /** FeedOut */
+        FeedOut: {
+            /** Action */
+            action: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Company Id */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Fix */
+            fix?: ("edit" | "retry" | "find_email") | null;
+            /** Why Url */
+            why_url?: string | null;
+        };
         /** FilterCountsOut */
         FilterCountsOut: {
             /** Buckets */
@@ -7141,6 +7283,30 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /** OutcomeRecentOut */
+        OutcomeRecentOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Company Id */
+            company_id: string;
+            /** Name */
+            name: string;
+            outcome: components["schemas"]["LeadOutcome"];
+        };
+        /** OutcomesWeekOut */
+        OutcomesWeekOut: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Days */
+            days: number;
+            /** Recent */
+            recent: components["schemas"]["OutcomeRecentOut"][];
+        };
         /** OverrideIn */
         OverrideIn: {
             /** Expires At */
@@ -8127,6 +8293,8 @@ export interface components {
             proof_page?: components["schemas"]["ProofPageOut"] | null;
             /** Proof Page Reason */
             proof_page_reason?: ("no_https" | "nothing_to_show" | "not_supported" | "failed_check" | "removed") | null;
+            /** Reason */
+            reason?: string | null;
             /**
              * Skips
              * @default []
@@ -8533,6 +8701,13 @@ export interface components {
             kind: string;
             /** Text */
             text: string;
+        };
+        /** SkippedOut */
+        SkippedOut: {
+            /** Id */
+            id: string;
+            /** Why */
+            why: string;
         };
         /** SourceYieldOut */
         SourceYieldOut: {
@@ -9297,6 +9472,38 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    feed_api_activity_feed_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     activity_api_admin_activity_get: {
         parameters: {
             query?: {
@@ -15228,6 +15435,37 @@ export interface operations {
             };
         };
     };
+    outcomes_api_reports_outcomes_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutcomesWeekOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     quality_api_reports_quality_get: {
         parameters: {
             query?: never;
@@ -15319,6 +15557,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewItemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_passing_api_review_approve_passing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovePassingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovePassingOut"];
                 };
             };
             /** @description Validation Error */
@@ -17153,6 +17424,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    away_api_today_away_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwayOut"];
                 };
             };
             /** @description Validation Error */
