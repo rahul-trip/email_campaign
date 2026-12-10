@@ -488,7 +488,7 @@ class VendorService:
         return {name: getattr(self._base, name) for name in LLM_FIELDS} | overrides.llm
 
     def replace_key(self, vendor: str, key: str, *, by: str | None, slot: int = 1) -> int:
-        """Set the key in ``slot`` (1 or more); a vendor with several keys uses one at random
+        """Set the key in ``slot`` (1 or more); a vendor with several keys uses one at a time
         for each call."""
         _known(vendor)
         key = key.strip()

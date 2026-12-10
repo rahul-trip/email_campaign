@@ -2304,7 +2304,7 @@ class VendorOut(Out):
     cap_credits: int | None
     key_refusals: int
     can_test: bool
-    keys: list[VendorKeyOut]  # every live key in the database; each call uses one at random
+    keys: list[VendorKeyOut]  # every live key; one is used until it fails, then the next
     balance: float | None = None  # what the vendor says the account has left, if it can say
     balance_unit: str = ""  # "searches" or "credits"
     balance_note: str = ""  # for example "resets 2026-12-16"

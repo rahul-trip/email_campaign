@@ -59,7 +59,7 @@ FREE_SERVICES: tuple[str, ...] = (
 )
 
 # How many keys one "Add keys" request may carry. A vendor may have any number of live keys
-# (each call uses one at random, ``providers/keypool.py``); this only bounds one request.
+# (one key in use until it fails, ``providers/keypool.py``); this only bounds one request.
 MAX_KEYS_PER_ADD = 500
 
 # The language-model settings an admin may change without a deploy, and their types.

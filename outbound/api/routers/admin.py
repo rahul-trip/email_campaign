@@ -891,7 +891,7 @@ def vendors(_: Reader, service: Vendors) -> VendorsOut:
     return _vendors(service)
 
 
-# Which of a vendor's keys (1 or more); each call to the vendor uses one of them at random.
+# Which of a vendor's keys (1 or more); calls use one at a time, the next when it fails.
 Slot = Annotated[int, Query(ge=1)]
 
 

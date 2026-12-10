@@ -55,7 +55,7 @@ export function VendorsPage() {
   const actions = { setRevealing, setAdding, setCapping, setRemoving, test, pause, tested };
   return (
     <>
-      <PageHeader title="Vendors and keys" subtitle="The third-party services the platform pays for. A vendor can have many keys: each call uses one at random and skips a key that is refused or out of credit. A new key reaches the worker on its next run; no restart. AI models are set up on their own page." />
+      <PageHeader title="Vendors and keys" subtitle="The third-party services the platform pays for. A vendor can have many keys: one key is used until it is refused or out of credit, then the next, until every key has been tried. A new key reaches the worker on its next run; no restart. AI models are set up on their own page." />
       {added && <Notice tone="good" title={added} className="mb-3" />}
       <Problem error={pause.error ?? test.error} className="mb-3" />
       <Gate query={vendors} rows={5}>

@@ -174,7 +174,7 @@ def test_a_key_change_or_test_in_the_console_makes_the_worker_try_every_key_agai
     from dataclasses import replace
 
     from outbound.providers.errors import ProviderAuthError
-    from outbound.providers.keypool import _aside
+    from outbound.providers.keypool import _stores
 
     class Refused:
         name = "tavily"
@@ -184,7 +184,7 @@ def test_a_key_change_or_test_in_the_console_makes_the_worker_try_every_key_agai
 
     with pytest.raises(ProviderAuthError):
         KeyPool([Refused()], labels=["h1"]).search()
-    assert ("tavily", "h1") in _aside  # set aside for an hour
+    assert "h1" in _stores["tavily"].spent  # out of the choice
     built = container_for(Settings(_env_file=None), engine, platform_engine)
     with built.platform() as p:
         current, version = p.settings.get()
@@ -194,7 +194,7 @@ def test_a_key_change_or_test_in_the_console_makes_the_worker_try_every_key_agai
         )
         p.commit()
     Worker(built, lambda _ws: None, tick_every=None)._release_vendor_waits(ws)  # type: ignore[arg-type,return-value]
-    assert ("tavily", "h1") not in _aside
+    assert "tavily" not in _stores  # every key again
 
 
 # ------------------------------------------------------------------ run states

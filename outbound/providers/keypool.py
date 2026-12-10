@@ -1,16 +1,23 @@
-"""Several keys for one vendor: each call uses one at random, and a bad key is skipped.
+"""Several keys for one vendor, used one at a time from one store per vendor.
 
 The console lets a vendor have any number of live keys. The registry builds one adapter per key
 and puts them behind a ``KeyPool``, which looks like a single adapter of that vendor, so the
 meter, the ledger and the stages see no difference.
 
-For each call up to ``TRIES_PER_CALL`` keys are tried, picked at random. A key that is refused
-(401/403), rate limited (429) or out of credit at the vendor (Tavily's 432/433, raised as
-``BudgetExceeded``) is passed over for the next; any other failure (the vendor is down, a bad
-request) would be the same with every key, so it is raised at once. When every key tried failed
-the caller sees the error and the backup vendor takes over; the next call tries other keys. The
-cap keeps a pool of many dead keys from holding one lead for minutes (a rate-limited try can
-wait out the vendor's ``Retry-After``).
+Every pool of a vendor in this process (each lead, each thread, each agent) reads the same
+store, ``_stores[vendor]``:
+
+- **One key in use.** Calls keep using the current key while it works; the first call takes the
+  first key in slot order.
+- **A key that fails is spent.** Refused (401/403), rate limited (429) or out of credit or at
+  its limit at the vendor (Tavily's 432/433, raised as ``BudgetExceeded``): the key leaves the
+  choice and the same call moves on to the next unspent key, in slot order, so every key is tried
+  once. Any other failure (the vendor is down, a bad request) would be the same with every key,
+  so it is raised at once and spends nothing.
+- **All spent, then all again.** When every key is spent, calls fail at once without asking the
+  vendor for ``EXHAUSTED_PAUSE``, so a burst of leads does not hammer it; then the store resets
+  and every key is tried again, one by one. A key added, removed or tested in the console resets
+  the store at once (``clear_aside``, also run by the worker when the console's stamp moves).
 
 A catch-all resolver that answers later keeps its answer in the account that was asked, so its
 ticket remembers the key: ``ResolverKeyPool`` prefixes the reference with a short hash of the key,
@@ -20,10 +27,9 @@ which stays right however many keys are added or removed meanwhile.
 from __future__ import annotations
 
 import hashlib
-import random
 import threading
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
@@ -33,7 +39,6 @@ from outbound.providers.errors import (
     ProviderAuthError,
     ProviderError,
     RateLimited,
-    VendorLimitReached,
 )
 from outbound.providers.ports import CatchAllResolver, ResolutionResult, ResolutionTicket
 
@@ -42,35 +47,28 @@ log = get_logger(__name__)
 # Failures that belong to one key (or its account), so another key may well work.
 _KEY_FAILURES = (ProviderAuthError, RateLimited, BudgetExceeded)
 
-# How many of a vendor's keys one call may try before it gives up and the backup vendor is asked.
-TRIES_PER_CALL = 5
-
-
-# A key that failed is set aside for a while, so later calls pick among the others and do not
-# try it again and again: a cap until its window resets (an hour when it does not say), a refused
-# key or one out of credit for an hour, a rate-limited one for its Retry-After (a minute at most).
-# Kept in memory per process, by vendor and a hash of the key (pools are rebuilt with the
-# services); a key added, replaced or tested in the console clears it (``clear_aside``).
-SET_ASIDE = timedelta(hours=1)
-RATE_LIMIT_ASIDE = timedelta(minutes=1)
+# Once every key failed, how long calls fail at once before every key is tried again.
+EXHAUSTED_PAUSE = timedelta(minutes=5)
 
 
 @dataclass
-class _Aside:
-    until: datetime
-    state: str  # what was wrong, so the warning is logged once per key per state
-    error: ProviderError
+class _VendorKeys:
+    """What this process knows of one vendor's keys, by key label (never the key)."""
+
+    current: str | None = None  # the key in use
+    spent: dict[str, ProviderError] = field(default_factory=dict)  # failed: out of the choice
+    paused_until: datetime | None = None  # every key failed: nothing is asked until then
 
 
-_aside: dict[tuple[str, str], _Aside] = {}
-_aside_lock = threading.Lock()
+_stores: dict[str, _VendorKeys] = {}
+_lock = threading.Lock()
 
 
 def clear_aside(vendor: str | None = None) -> None:
-    """Forget which keys are set aside (for one vendor, or all): a key changed or was tested."""
-    with _aside_lock:
-        for slot in [s for s in _aside if vendor is None or s[0] == vendor]:
-            del _aside[slot]
+    """Start again with every key (for one vendor, or all): a key changed or was tested."""
+    with _lock:
+        for name in [n for n in _stores if vendor is None or n == vendor]:
+            del _stores[name]
 
 
 def _now() -> datetime:
@@ -90,14 +88,12 @@ class KeyPool:
         members: Sequence[Any],
         *,
         labels: Sequence[str] = (),
-        shuffle: Callable[[list[int]], None] = random.shuffle,
         now: Callable[[], datetime] = _now,
     ) -> None:
         if not members:
             raise ValueError("a key pool needs at least one key")
         self._members = list(members)
         self._labels = list(labels) or [f"k{n}" for n in range(1, len(self._members) + 1)]
-        self._shuffle = shuffle
         self._now = now
         self.name: str = self._members[0].name
 
@@ -105,56 +101,52 @@ class KeyPool:
         return len(self._members)
 
     def _order(self) -> list[int]:
-        order = list(range(len(self._members)))
-        self._shuffle(order)
-        return order
-
-    def _slot(self, index: int) -> tuple[str, str]:
-        return (self.name, self._labels[index])
-
-    def _usable(self, order: list[int]) -> list[int]:
-        """The keys not set aside; when every one is, the latest error is raised as before."""
+        """The keys to try, the one in use first, then the unspent ones in slot order. When every
+        key is spent: the last refusal while the pause lasts, then every key again."""
         moment = self._now()
-        with _aside_lock:
-            entries = [_aside.get(self._slot(i)) for i in range(len(self._members))]
-        live = [i for i in range(len(self._members)) if not (e := entries[i]) or e.until <= moment]
-        if not live:
-            latest = max((e for e in entries if e), key=lambda e: e.until)
-            raise latest.error
-        return [i for i in order if i in live][:TRIES_PER_CALL]
+        with _lock:
+            store = _stores.setdefault(self.name, _VendorKeys())
+            if all(label in store.spent for label in self._labels):
+                if store.paused_until is not None and moment < store.paused_until:
+                    raise store.spent[self._labels[-1]]
+                store.spent.clear()
+                store.current, store.paused_until = None, None
+                log.info("vendor_keys_reset", vendor=self.name, keys=len(self._labels))
+            live = [i for i, label in enumerate(self._labels) if label not in store.spent]
+            current = store.current
+        return sorted(live, key=lambda i: (self._labels[i] != current, i))
 
-    def _set_aside(self, index: int, error: ProviderError) -> bool:
-        """Set the key aside; whether to warn (not aside already for the same reason)."""
-        moment = self._now()
-        if isinstance(error, VendorLimitReached):
-            state, until = "limit", error.resets_at or moment + SET_ASIDE
-        elif isinstance(error, RateLimited):
-            wait = timedelta(seconds=error.retry_after or 60)
-            state, until = "rate_limited", moment + min(wait, RATE_LIMIT_ASIDE)
-        elif isinstance(error, ProviderAuthError):
-            state, until = "refused", moment + SET_ASIDE
-        else:
-            state, until = "no_credit", moment + SET_ASIDE
-        with _aside_lock:
-            before = _aside.get(self._slot(index))
-            _aside[self._slot(index)] = _Aside(until, state, error)
-        return before is None or before.state != state
+    def _spend(self, index: int, error: ProviderError) -> None:
+        with _lock:
+            store = _stores.setdefault(self.name, _VendorKeys())
+            store.spent[self._labels[index]] = error
+            if store.current == self._labels[index]:
+                store.current = None
+            if all(label in store.spent for label in self._labels):
+                store.paused_until = self._now() + EXHAUSTED_PAUSE
+        log.warning(
+            "vendor_key_skipped",
+            vendor=self.name,
+            key=index + 1,
+            error=type(error).__name__,
+            status_code=error.status_code,
+        )
 
     def _try(self, call: Callable[[Any], Any], order: list[int] | None = None) -> tuple[int, Any]:
         failures: list[ProviderError] = []
-        for index in order if order is not None else self._usable(self._order()):
+        for index in order if order is not None else self._order():
             try:
-                return index, call(self._members[index])
+                found = call(self._members[index])
             except _KEY_FAILURES as error:
                 failures.append(error)
-                (log.warning if self._set_aside(index, error) else log.debug)(
-                    "vendor_key_skipped",
-                    vendor=self.name,
-                    key=index + 1,
-                    error=type(error).__name__,
-                    status_code=error.status_code,
-                )
-        raise failures[-1]  # every key failed; the others are in the log
+                self._spend(index, error)
+                continue
+            with _lock:
+                _stores.setdefault(self.name, _VendorKeys()).current = self._labels[index]
+            return index, found
+        if not failures:  # another call spent the rest meanwhile
+            return self._try(call)
+        raise failures[-1]  # every key tried failed; the others are in the log
 
     def __getattr__(self, attribute: str) -> Any:
         first = getattr(self._members[0], attribute)
