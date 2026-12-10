@@ -966,10 +966,11 @@ def choose_models(body: ChooseModelsIn, staff: KeyHolder, service: Vendors) -> V
 
 @router.put("/models/{code}", response_model=VendorsOut)
 def save_model(code: str, body: LlmModelIn, staff: KeyHolder, service: Vendors) -> VendorsOut:
-    """Add a model, or change one; the key is kept unless a new one (or "") is sent."""
-    fields = body.model_dump(exclude={"api_key"})
+    """Add a model, or change one; the key is kept unless a new one (or "") is sent. A copy
+    names the model whose stored key it uses (`key_from`)."""
+    fields = body.model_dump(exclude={"api_key", "key_from"})
     model = LlmModel(code=code.strip(), **{**fields, "base_url": body.base_url.strip()})
-    service.save_model(model, api_key=body.api_key, by=staff.user.id)
+    service.save_model(model, api_key=body.api_key, key_from=body.key_from, by=staff.user.id)
     return _vendors(service)
 
 

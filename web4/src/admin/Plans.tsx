@@ -11,6 +11,7 @@ import {
   Dialog,
   Gate,
   Pill,
+  planColour,
   Problem,
   READ_ONLY,
   Saved,
@@ -88,7 +89,7 @@ export function PlansPage() {
               {catalog.plans.map((plan) => (
                 <Section
                   key={plan.code}
-                  title={plan.name}
+                  title={<span className="inline-flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: planColour(plan.code) }} aria-hidden />{plan.name}</span>}
                   actions={
                     <>
                       {plan.code === catalog.default_plan && (

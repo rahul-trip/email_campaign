@@ -95,6 +95,35 @@ def test_a_model_is_added_with_its_own_key_never_shown_and_audited(
     assert len(entries) == 2 and KEY not in str(entries)
 
 
+def test_a_copy_uses_the_originals_stored_key_without_it_reaching_the_browser(
+    staff: Api, app_and_services: tuple[FastAPI, Services]
+) -> None:
+    _, services = app_and_services
+    staff.put("/api/admin/models/deepseek-v3", json=DEEPSEEK)
+    copy = {**DEEPSEEK, "label": "DeepSeek R1", "model": "deepseek-ai/DeepSeek-R1", "api_key": None}
+    out = staff.put("/api/admin/models/deepseek-r1", json={**copy, "key_from": "deepseek-v3"})
+    assert out.status_code == 200 and KEY not in out.text
+    models = {m["code"]: m for m in out.json()["models"]}
+    assert models["deepseek-r1"]["key"] == "••••9876"
+    assert models["deepseek-r1"]["model"] == "deepseek-ai/DeepSeek-R1"
+    with services.container.platform() as p:
+        assert p.vendor_keys.current()["model:deepseek-r1"] == [KEY]
+    [entry] = [e for e in audited(services, "model_saved") if e["target_id"] == "deepseek-r1"]
+    assert entry["data"]["key_copied_from"] == "deepseek-v3" and KEY not in str(entry["data"])
+
+
+def test_a_copy_never_takes_a_key_to_another_host_or_over_an_existing_model(staff: Api) -> None:
+    staff.put("/api/admin/models/deepseek-v3", json=DEEPSEEK)
+    staff.put("/api/admin/models/other", json={**DEEPSEEK, "label": "Other"})
+    elsewhere = {**DEEPSEEK, "base_url": "https://elsewhere.example/v1", "api_key": None}
+    refused = staff.put("/api/admin/models/moved", json={**elsewhere, "key_from": "deepseek-v3"})
+    assert refused.status_code == 422 and "same provider and base URL" in refused.text
+    clash = {**DEEPSEEK, "api_key": None, "key_from": "deepseek-v3"}
+    assert staff.put("/api/admin/models/other", json=clash).status_code == 422
+    missing = staff.put("/api/admin/models/x", json={**clash, "key_from": "nope"})
+    assert missing.status_code == 422 and "no model 'nope'" in missing.text
+
+
 def test_a_model_must_say_everything_its_provider_needs(staff: Api) -> None:
     url = "/api/admin/models/m1"
     assert staff.put(url, json={**DEEPSEEK, "base_url": ""}).status_code == 422  # compatible

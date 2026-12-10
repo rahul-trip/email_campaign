@@ -44,7 +44,7 @@ function Body({ data }: { data: Listing }) {
   const save = (next: unknown) => queryClient.setQueryData(["admin", "vendors"], next);
   const { models, default_model: current, writer_model: writer, extract_model: reader, draft_model: drafter } = data;
   const saved: Choices = { default: current, writer, extract: reader, draft: drafter, screening: data.screening_model, planning: data.planning_model, brief: data.brief_model };
-  const [editing, setEditing] = useState<Model | "new" | "current" | null>(null);
+  const [editing, setEditing] = useState<Model | "new" | "current" | { copyOf: Model } | null>(null);
   const [removing, setRemoving] = useState<Model | null>(null);
   const [tested, setTested] = useState<Record<string, { ok: boolean | null; message: string }>>({});
   const [chosen, setChosen] = useState({ default_model: current, writer_model: writer, extract_model: reader, draft_model: drafter, screening_model: data.screening_model, planning_model: data.planning_model, brief_model: data.brief_model });
@@ -198,6 +198,7 @@ function Body({ data }: { data: Listing }) {
                     <Td className="text-right whitespace-nowrap">
                       <Button variant="tertiary" size="sm" busy={test.isPending && test.variables === m.code} onClick={() => test.mutate(m.code)} title="One tiny real call to the model">Test</Button>
                       <Button variant="tertiary" size="sm" onClick={() => setEditing(m)}>Edit</Button>
+                      <Button variant="tertiary" size="sm" title="A new model with these settings and key; change what differs" onClick={() => setEditing({ copyOf: m })}>Copy</Button>
                       <Button variant="tertiary" size="sm" disabled={inUse} title={inUse ? "In use: choose another first" : undefined} onClick={() => setRemoving(m)}>
                         <span className={inUse ? undefined : "text-error"}>Remove</span>
                       </Button>
@@ -213,7 +214,8 @@ function Body({ data }: { data: Listing }) {
       <Fallback data={data} onSaved={save} />
       {editing && (
         <ModelDialog
-          model={typeof editing === "object" ? editing : null}
+          model={typeof editing === "object" && !("copyOf" in editing) ? editing : null}
+          copyOf={typeof editing === "object" && "copyOf" in editing ? editing.copyOf : undefined}
           start={editing === "current" ? fromCurrent(data) : undefined}
           providers={data.providers}
           taken={models.map((m) => m.code)}
@@ -250,10 +252,18 @@ function fromCurrent(data: Listing): Partial<Model> {
   };
 }
 
-function ModelDialog({ model, start, providers, taken, onClose, onDone }: { model: Model | null; start?: Partial<Model>; providers: Schemas["LlmProviderOut"][]; taken: string[]; onClose: () => void; onDone: (data: unknown) => void }) {
-  const from = model ?? start ?? {};
-  const [code, setCode] = useState(from.code ?? "");
-  const [label, setLabel] = useState(from.label ?? "");
+/** The first free code for a copy: `code-copy`, then `code-copy-2` and on. */
+function copyCode(code: string, taken: string[]): string {
+  for (let n = 1; ; n++) {
+    const next = n === 1 ? `${code}-copy` : `${code}-copy-${n}`;
+    if (!taken.includes(next)) return next;
+  }
+}
+
+function ModelDialog({ model, copyOf, start, providers, taken, onClose, onDone }: { model: Model | null; copyOf?: Model; start?: Partial<Model>; providers: Schemas["LlmProviderOut"][]; taken: string[]; onClose: () => void; onDone: (data: unknown) => void }) {
+  const from = model ?? copyOf ?? start ?? {};
+  const [code, setCode] = useState(copyOf ? copyCode(copyOf.code, taken) : (from.code ?? ""));
+  const [label, setLabel] = useState(copyOf ? `${copyOf.label} (copy)` : (from.label ?? ""));
   const [provider, setProvider] = useState(from.provider ?? "openai_compatible");
   const [name, setName] = useState(from.model ?? "");
   const [baseUrl, setBaseUrl] = useState(from.base_url ?? "");
@@ -271,6 +281,11 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
   const takesEffort = provider === "openai" || provider === "openai_compatible";
   const takesBaseUrl = provider !== "gemini" && provider !== "github_copilot";
   const clash = !model && taken.includes(code.trim());
+  // A copy uses the original's saved key (read on the server) while the provider and address stay
+  // the same and no other key is typed; another host never gets it.
+  const sentBaseUrl = takesBaseUrl ? baseUrl.trim() : "";
+  const sameHost = Boolean(copyOf) && provider === copyOf?.provider && sentBaseUrl === copyOf?.base_url;
+  const reuseKey = Boolean(copyOf?.key) && sameHost && !key.trim();
   const ready = code.trim() && label.trim() && name.trim() && !clash && (!preset?.needs_base_url || baseUrl.trim());
   const save = useMutation({
     mutationFn: () => {
@@ -285,6 +300,7 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
         input_credits: Number(input || 0),
         output_credits: Number(output || 0),
         api_key: removeKey ? "" : key.trim() ? key.trim() : null,
+        key_from: reuseKey ? copyOf?.code : null,
       };
       return ok(client.PUT("/api/admin/models/{code}", { params: { path: { code: code.trim() } }, body }));
     },
@@ -297,7 +313,7 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
   return (
     <>
       <Dialog
-        title={model ? `Edit ${model.label}` : "Add a model"}
+        title={model ? `Edit ${model.label}` : copyOf ? `Copy ${copyOf.label}` : "Add a model"}
         onClose={onClose}
         footer={
           <>
@@ -327,11 +343,11 @@ function ModelDialog({ model, start, providers, taken, onClose, onDone }: { mode
             </Select>
           )}
         </Field>
-        <Field label="Model name at the provider" hint="Exactly as the provider spells it.">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} className="font-mono" />}</Field>
+        <Field label="Model name at the provider" hint={copyOf ? "Change this to the other model; everything else is copied." : "Exactly as the provider spells it."}>{(p) => <Input {...p} value={name} autoFocus={Boolean(copyOf)} onFocus={(e) => copyOf && e.currentTarget.select()} onChange={(e) => setName(e.target.value)} className="font-mono" />}</Field>
         {takesBaseUrl && <Field label={preset?.needs_base_url ? "Base URL (required)" : "Base URL"} hint={preset?.needs_base_url ? "The OpenAI-compatible endpoint, ending before /chat/completions." : `Empty: ${preset?.default_base_url || "the provider's own address"}. Set it only for a proxy.`}>
           {(p) => <Input {...p} name="model-base-url" autoComplete="off" data-1p-ignore data-lpignore="true" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={preset?.default_base_url || ""} className="font-mono" />}
         </Field>}
-        <Field label="API key" hint={preset?.needs_key === false ? "This provider needs no key." : model?.key ? "A key is saved and never shown. Leave empty to keep it, or type a new one to replace it." : "Stored encrypted and never shown again. Empty: the shared language model key, which works only for a model of the environment's provider."}>
+        <Field label="API key" hint={preset?.needs_key === false ? "This provider needs no key." : reuseKey ? `Uses the saved key of ${copyOf?.label} (${copyOf?.key}). Type a key only to use a different one.` : copyOf?.key && !sameHost && !key.trim() ? "Another provider or address: the original's key is not sent there. Type this model's key." : model?.key ? "A key is saved and never shown. Leave empty to keep it, or type a new one to replace it." : "Stored encrypted and never shown again. Empty: the shared language model key, which works only for a model of the environment's provider."}>
           {(p) => <Input {...p} name="model-api-key" type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" value={key} disabled={removeKey} onChange={(e) => setKey(e.target.value)} className="font-mono" />}
         </Field>
         {model?.key && (
