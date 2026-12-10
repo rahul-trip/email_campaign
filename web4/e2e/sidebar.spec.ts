@@ -148,7 +148,7 @@ for (const kind of ["seller", "job-seeker"] as const) {
     await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link").first()).toBeVisible();
     const w = kind === "seller" ? DICTIONARY.customer : DICTIONARY.job;
     const names =(await page.getByRole("navigation", { name: "Main" }).getByRole("link").allInnerTexts()).map((n) => n.trim());
-    const order = [w.home, w.toApprove, w.linkedin, w.needsYou, w.next, w.leads, w.searches, ...(kind === "job-seeker" ? [w.jobs] : []), w.criteria, w.reports, "Settings"];
+    const order = [w.home, w.toApprove, w.linkedin, w.needsYou, w.next, w.leads, w.searches, w.jobs, w.criteria, w.reports, "Settings"];
     order.forEach((label, i) => expect(names[i], label).toContain(label));
     expect(names.length).toBe(order.length);
     const last = (await page.getByRole("navigation", { name: "Main" }).getByRole("link").last().boundingBox())!;
@@ -213,9 +213,8 @@ for (const kind of ["seller", "job-seeker"] as const) {
     const sheet = page.getByRole("dialog", { name: "More" });
     await expect(sheet).toBeVisible();
     await expect(more).toHaveAttribute("aria-expanded", "true");
-    for (const label of [w.next, w.leads, w.searches, w.criteria, w.reports, "Settings"]) await expect(sheet.getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible();
-    if (kind === "job-seeker") await expect(sheet.getByRole("link", { name: new RegExp(`^${w.jobs}`) })).toBeVisible();
-    else await expect(sheet.getByRole("link", { name: new RegExp(`^${DICTIONARY.job.jobs}`) })).toHaveCount(0);
+    // Each kind has its own place in Find (open roles, or buying signals), named by the dictionary.
+    for (const label of [w.next, w.leads, w.searches, w.jobs, w.criteria, w.reports, "Settings"]) await expect(sheet.getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
