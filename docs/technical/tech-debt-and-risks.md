@@ -510,6 +510,11 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Mitigation:** new text is written neutral at the source; the word net only applies to older rows, and staff see the original.
 - **Next:** drop the word net once old rows age out, or limit it to the event keys that carried vendor names.
 
+### R-102 · P2 · Research text still named the site a fact came from ("the Hacker News post") — closed 2026-12-11
+
+- **Was:** links to Hacker News were hidden, but fit-criterion evidence and other research prose still said "the Hacker News post lists roles", against ADR 0057.
+- **Fix:** one rule in the research qualify and news/signals prompts; `vendor_words.source_words` rewrites the names when research is saved and on every customer read (`disclosure.company_out`), staff excepted (decision 97). Only a few named sources are matched; a new source's name needs adding there.
+
 ## Closed entries
 
 ### R-100 · P1 · Vendor keys: one click on Roll back swapped a live key, and a passing test did not reach the worker — closed 2026-12-11

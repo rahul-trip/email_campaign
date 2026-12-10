@@ -52,11 +52,16 @@ For each person answer one of:
 Return: {{"people": [{{"n": <number>, "verdict": "works_here" | "not_here" | "unsure",
 "reason": "<one short sentence quoting what decided it>"}}, ...]}}
 {_JSON_ONLY}"""
+_sources_rule = (
+    "Never name the site, board, directory or search tool where something was found (for example "
+    'Hacker News, Y Combinator, a job board or a search engine); say "a job post", "a public '
+    'listing" or "their careers page" instead.'
+)
 
 NEWS_SYSTEM_PROMPT = f"""\
 You pick the news worth opening a first email to one company with. You are given numbered
 search results in two lists: news about the company itself, and news about its market.
-{_GROUNDED}
+{_GROUNDED} {_sources_rule}
 
 Return: {{"company": [{{"n": <number>, "detail": "<one sentence: what happened, from the result
 text only>"}}, ...],
@@ -75,7 +80,7 @@ You do two things for a salesperson about one company, in one reply.
    news about the company itself, and news about its market.
 2. Answer the salesperson's research questions, and note hiring and technology signals, from
    the company's pages and the search results about hiring and technology.
-{_GROUNDED}
+{_GROUNDED} {_sources_rule}
 
 Return: {{"company": [{{"n": <number>, "detail": "<one sentence: what happened, from the result
 text only>"}}, ...],
@@ -102,7 +107,7 @@ Return: {{"score": <integer 0-100>, "reason": "<one sentence naming the deciding
 
 QUALIFY_SYSTEM_PROMPT = f"""\
 You check one company against each criterion of a seller's ideal-customer brief, one by one,
-from what research found about it. {_GROUNDED}
+from what research found about it. {_GROUNDED} {_sources_rule}
 
 For every criterion you are given, by its id:
 - "met" only when the company's own pages, or a dated source about it, directly show it,

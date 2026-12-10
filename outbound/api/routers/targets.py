@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from outbound.api.deps import Services, record_activity, require, services
+from outbound.api.disclosure import company_out
 from outbound.api.schemas import (
     CompanyOut,
     CompanyPatch,
@@ -126,4 +127,4 @@ def edit_company(
 ) -> CompanyOut:
     changes = body.model_dump(exclude={"row_version"}, exclude_none=True)
     updated = svc.leads.update(company_id, changes, expected_version=body.row_version)
-    return CompanyOut.model_validate(updated)
+    return company_out(svc, updated)

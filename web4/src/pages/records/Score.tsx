@@ -39,12 +39,18 @@ export function ScoreCard({ company, minimum, readOnly, canRuleOut, judgedAt }: 
         <h2 id="score" className="text-title font-semibold text-ink">
           {words.score} <span className="tnum text-primary-on-soft">{score ?? "—"}</span>
         </h2>
-        {parts && <span className="tnum text-small text-ink-2">{parts}</span>}
+        {(parts || judgedAt) && (
+          <span className="tnum text-small text-ink-2">
+            {parts}
+            {parts && judgedAt && " · "}
+            {judgedAt && `Checked ${ago(judgedAt)}`}
+          </span>
+        )}
       </div>
       {criteria.length > 0 ? (
         <>
-          <Evidence criteria={criteria} domain={company.domain} judgedAt={judgedAt ?? null} weights={weightsOf(company.research)} />
-          {company.fit_reason && !screenedOut && <p className="mt-2 text-small text-muted">{company.fit_reason}</p>}
+          <Evidence criteria={criteria} domain={company.domain} weights={weightsOf(company.research)} />
+          {company.fit_reason && !screenedOut && <p className="mt-3 max-w-[70ch] text-body text-ink-2">{company.fit_reason}</p>}
         </>
       ) : (
         <p className="py-2 text-body text-ink-2">{company.fit_reason ?? "Not scored yet."}</p>
@@ -69,7 +75,7 @@ export function ScoreCard({ company, minimum, readOnly, canRuleOut, judgedAt }: 
               </Button>
             )}
           </div>
-          {company.fit_reason && criteria.length > 0 && <p className="mt-2 text-small text-muted">{company.fit_reason}</p>}
+          {company.fit_reason && criteria.length > 0 && <p className="mt-3 max-w-[70ch] text-body text-ink-2">{company.fit_reason}</p>}
         </div>
       )}
       {canRuleOut && (
@@ -98,8 +104,7 @@ const KIND: Record<string, string> = { must_have: "Must-have", signal: "Good sig
  * how old the check is. Every criterion is judged in the same research pass, so the age is that
  * pass's time; the server keeps no time per criterion.
  */
-function Evidence({ criteria, domain, judgedAt, weights }: { criteria: Criterion[]; domain: string; judgedAt: string | null; weights: (number | undefined)[] }) {
-  const age = judgedAt ? ago(judgedAt) : null;
+function Evidence({ criteria, domain, weights }: { criteria: Criterion[]; domain: string; weights: (number | undefined)[] }) {
   return (
     <ul className="divide-y divide-line">
       {criteria.map((c, i) => {
@@ -107,17 +112,18 @@ function Evidence({ criteria, domain, judgedAt, weights }: { criteria: Criterion
         const link = evidenceLink(c.source, domain);
         const site = !link && !!c.evidence && fromTheirSite(c.source, domain, c.fromSite);
         return (
-          <li key={c.id || c.text} className="flex items-start justify-between gap-3 py-3">
+          <li key={c.id || c.text} className="flex items-start justify-between gap-3 py-4">
             <div className="min-w-0 flex-1">
-              <div className="text-body font-semibold break-words text-ink">
-                {c.text} <span className="text-label font-semibold text-muted">{KIND[c.kind] ?? c.kind}</span>
-                {weight != null && weight !== 1 && <span className="tnum text-label text-muted"> · counts ×{weight}</span>}
+              <div className="text-body leading-snug font-semibold break-words text-ink first-letter:uppercase">{c.text}</div>
+              <div className="mt-0.5 text-small text-muted">
+                {KIND[c.kind] ?? c.kind}
+                {weight != null && weight !== 1 && <span className="tnum"> · counts ×{weight}</span>}
               </div>
-              <p className="mt-0.5 text-small break-words text-ink-2">
+              <p className="mt-1.5 max-w-[70ch] text-body leading-relaxed break-words text-ink-2">
                 {c.evidence ? <>&lsquo;{c.evidence}&rsquo;</> : <span className="text-muted">No evidence found</span>}
                 {link && (
                   <>
-                    {" · "}
+                    <br />
                     <a href={link.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline">
                       {link.label}
                       <ExternalLink className="size-3" aria-hidden />
@@ -126,7 +132,6 @@ function Evidence({ criteria, domain, judgedAt, weights }: { criteria: Criterion
                   </>
                 )}
                 {site && <span className="text-muted"> · their website</span>}
-                {age && <span className="text-muted"> · {age}</span>}
               </p>
             </div>
             <StatusBadge kind={c.verdict} />

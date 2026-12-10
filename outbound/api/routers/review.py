@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from outbound.api.deps import Services, record_activity, require, services
-from outbound.api.disclosure import email_out
+from outbound.api.disclosure import company_out, email_out
 from outbound.api.routers.proof import edit_of, page_out
 from outbound.api.schemas import (
     ApproveIn,
@@ -54,7 +54,7 @@ def _item(svc: Services, item: QueueItem, *, slim: bool = False) -> ReviewItemOu
     contact = ContactOut.model_validate(
         {**item.contact.__dict__, "emails": [email_out(svc, item.address)]}
     )
-    company = CompanyOut.model_validate(item.company)
+    company = company_out(svc, item.company)
     if slim:  # the lead's whole research record is most of an item's size
         company = company.model_copy(update={"research": None, "research_answers": None})
     message = MessageOut.model_validate(item.message)
@@ -136,7 +136,7 @@ def rewrite(message_id: str, svc: Annotated[Services, Depends(services)]) -> Com
     The email is cancelled and the lead goes straight back to the copy step (same person and
     address, nothing searched again), which writes it again under the current profile rules.
     """
-    return CompanyOut.model_validate(svc.review.rewrite(message_id))
+    return company_out(svc, svc.review.rewrite(message_id))
 
 
 @router.post(

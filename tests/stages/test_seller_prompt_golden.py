@@ -219,13 +219,13 @@ GOLDEN: dict[str, str] = {
         "b37767ee16b34c5d4714db07aa588dd23e186c970ca7f810cfa4b6ba1efd1ac9"
     ),
     "research.NEWS_SIGNALS_SYSTEM_PROMPT": (
-        "2e4f0169daf286e8ec832210b3d55b4780d79e2ab2db649e17115481671fb766"
+        "95a19ec2b3847a1c5551942c8d99281b56527fd30dc7126baa1d7012c6494827"
     ),
     "research.NEWS_SYSTEM_PROMPT": (
-        "e3433263b0e5efad2c017b55a130951dddafa85dae64bae41e41a892bda1165b"
+        "53916ddd958678a9cf4ec9c1664fedef05dfbd1759f6b6e6cba1267646bbebf4"
     ),
     "research.QUALIFY_SYSTEM_PROMPT": (
-        "f7f6c902627faa272cfaf43e5dd5007b26455dd438a4282797a8aaa494ab273f"
+        "c4de0545e6920a3160bcd7b0299acb0a32cfdc6b0c6ff0ca88e78ebd94c36942"
     ),
     "research.SITE_SYSTEM_PROMPT": (
         "9cdd2ea7677511ea48ddf8615912ea198e5f0416dae1783cc0466ffb685c12e1"
