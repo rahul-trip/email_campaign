@@ -524,3 +524,5 @@ web3 is the reference for API calls and behaviour.
     - Synced `docs/technical/lld/web-frontend.md`, `docs/USER_MANUAL.md`, `CLAUDE.md`, `agent.md`, and `memory.md`.
     - Verified: `ruff`, `mypy`, `lint-imports`, `scripts.theme --check`, `web4` `typecheck`, `check:tokens`, `vite build`, and full headed Playwright suite **135/135 passed** on `:8777`.
   - Still open with owner: deleting unused `WEB_APP` from Doppler and deciding on plan limits (`uq_campaigns_one_active` vs advertised 2–5 campaigns, seat/mailbox enforcement).
+
+- 2026-12-11 (branch `phase-6/admin-analytics-ui`): staff Analytics page (`/admin/analytics`, `admin/analytics/*`) and Vendors and keys tabs (Vendors, Keys, Caps) built from Stitch screens 5dabd9b5 (Analytics, owner's pick) and the Keys screen; Keys' "Last refusals" list is a day-by-day status strip by the owner's rule (no refusal counts). recharts is lazy and in its own chunk; chart colours are the `chart-N` theme tokens. Gotcha: recharts ignores children inside a fragment. The spec uses `POST /e2e/calls` (e2e server only). Not rebased yet when this was written; see the commit log.

@@ -5,7 +5,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
-import { useId, useState } from "react";
+import { Suspense, lazy, useId, useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { cx } from "../lib/cx";
 import { credits, usd, wholeCredits } from "../lib/format";
@@ -13,11 +13,19 @@ import { Button, PageHeader } from "../ui/core";
 import { Field, Input, Textarea } from "../ui/form";
 import { Notice } from "../ui/Notice";
 import { ConfirmDialog } from "../ui/overlay";
+import { useParam } from "./nav";
+import { Tabs } from "./analytics/ui";
 import { Dialog, Gate, Pill, Problem, Section, Table, Td, Th, TypedConfirm, When, lines } from "./kit";
 
 type Vendor = Schemas["VendorOut"];
 type Slot = { vendor: Vendor; slot: number };
 const SHOWN_KEYS = 5;
+const KeysTab = lazy(() => import("./analytics/Keys")); // brings the chart library: only when the tab opens
+const TABS = [
+  { id: "vendors", label: "Vendors" },
+  { id: "keys", label: "Keys" },
+  { id: "caps", label: "Caps" },
+] as const;
 const path = (vendor: string) => ({ params: { path: { vendor } } });
 const inSlot = (vendor: string, slot: number) => ({ params: { path: { vendor }, query: { slot } } });
 
@@ -33,6 +41,8 @@ function stateOf(v: Vendor): { tone: "good" | "attention" | "error" | "muted"; w
 export function VendorsPage() {
   const queryClient = useQueryClient();
   const vendors = useQuery({ queryKey: ["admin", "vendors"], queryFn: () => ok(client.GET("/api/admin/vendors")) });
+  const [tab, setTab] = useParam("tab", "vendors");
+  const current = TABS.some((t) => t.id === tab) ? tab : "vendors";
   const [revealing, setRevealing] = useState<Slot | null>(null);
   const [adding, setAdding] = useState<Vendor | null>(null);
   const [capping, setCapping] = useState<Vendor | null>(null);
@@ -58,7 +68,15 @@ export function VendorsPage() {
       <PageHeader title="Vendors and keys" subtitle="The third-party services the platform pays for. A vendor can have many keys: one key is used until it is refused or out of credit, then the next, until every key has been tried. A new key reaches the worker on its next run; no restart. AI models are set up on their own page." />
       {added && <Notice tone="good" title={added} className="mb-3" />}
       <Problem error={pause.error ?? test.error} className="mb-3" />
-      <Gate query={vendors} rows={5}>
+      <Tabs tabs={TABS} value={current} onChange={setTab} label="Vendors and keys" panelId="vendors-panel" />
+      <div id="vendors-panel" role="tabpanel" aria-labelledby={`vendors-panel-tab-${current}`} tabIndex={-1} className="pt-4">
+      {current === "keys" && (
+        <Suspense fallback={<div role="status" className="text-body text-muted">Loading the charts…</div>}>
+          <KeysTab />
+        </Suspense>
+      )}
+      {current === "caps" && <Gate query={vendors} rows={4}>{(data) => <CapsTable vendors={data.vendors} onChange={setCapping} />}</Gate>}
+      {current === "vendors" && <Gate query={vendors} rows={5}>
         {(data) => {
           const groups = new Map<string, Vendor[]>();
           for (const v of data.vendors) groups.set(v.role, [...(groups.get(v.role) ?? []), v]);
@@ -75,7 +93,8 @@ export function VendorsPage() {
             </div>
           );
         }}
-      </Gate>
+      </Gate>}
+      </div>
       {adding && (
         <AddKeys
           vendor={adding}
@@ -94,6 +113,36 @@ export function VendorsPage() {
         <Problem error={remove.error} className="mt-2" />
       </ConfirmDialog>
     </>
+  );
+}
+
+/** Every vendor's monthly cap in one table: what it has used, the cap, and a button to change it. */
+function CapsTable({ vendors, onChange }: { vendors: Vendor[]; onChange: (v: Vendor) => void }) {
+  return (
+    <Table>
+      <thead>
+        <tr>
+          <Th>Vendor</Th>
+          <Th className="text-right">Used this month</Th>
+          <Th className="text-right">Cap</Th>
+          <Th>State</Th>
+          <Th className="text-right">Action</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {vendors.map((v) => (
+          <tr key={v.code}>
+            <Td label="Vendor" className="font-semibold">{v.name}</Td>
+            <Td label="Used this month" className="tnum text-right">{credits(v.credits_milli)}</Td>
+            <Td label="Cap" className="tnum text-right">{v.cap_credits != null ? wholeCredits(v.cap_credits) : "No cap"}</Td>
+            <Td label="State"><Pill tone={stateOf(v).tone}>{stateOf(v).word}</Pill></Td>
+            <Td label="Action" className="text-right">
+              <Button variant="tertiary" size="sm" onClick={() => onChange(v)}>{v.cap_credits != null ? "Change cap" : "Set cap"}</Button>
+            </Td>
+          </tr>
+        ))}
+      </tbody>
+    </Table>
   );
 }
 

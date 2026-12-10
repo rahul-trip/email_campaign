@@ -5,8 +5,8 @@
  */
 import { useMutation } from "@tanstack/react-query";
 import { Outlet, RouterProvider, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { Activity, ArrowLeft, Bot, ClipboardList, Database, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, SlidersHorizontal, UserCog, Users } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Activity, ArrowLeft, BarChart3, Bot, ClipboardList, Database, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, SlidersHorizontal, UserCog, Users } from "lucide-react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { SIGNED_OUT, actIn, client } from "../api/client";
 import { Bell } from "../app/Bell";
 import { go, useMe } from "../app/session";
@@ -25,6 +25,13 @@ import { PlansPage } from "./Plans";
 import { UsersPage } from "./Users";
 import { VendorsPage } from "./Vendors";
 
+const AnalyticsPage = lazy(() => import("./analytics/Analytics")); // charts: loaded only on this page
+const AnalyticsRoute = () => (
+  <Suspense fallback={<div role="status" className="text-body text-muted">Loading the charts…</div>}>
+    <AnalyticsPage />
+  </Suspense>
+);
+
 const GROUPS = [
   {
     label: "Operate",
@@ -32,6 +39,7 @@ const GROUPS = [
       { to: "/", label: "Overview", icon: LayoutDashboard },
       { to: "/customers", label: "Customers", icon: Users },
       { to: "/users", label: "Users", icon: UserCog },
+      { to: "/analytics", label: "Analytics", icon: BarChart3 },
     ],
   },
   {
@@ -141,6 +149,7 @@ const tree = root.addChildren([
   page("/customers", CustomersPage),
   page("/customers/$id", CustomerPage),
   page("/users", UsersPage),
+  page("/analytics", AnalyticsRoute),
   page("/plans", PlansPage),
   page("/models", ModelsPage),
   page("/vendors", VendorsPage),
