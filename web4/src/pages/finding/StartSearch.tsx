@@ -143,7 +143,7 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
             )}
           </div>
           {(
-            <div>
+            <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
               <div className="mb-2 text-small font-semibold text-ink-2" id="places-label">
                 {seeker ? "Where to look" : "Which regions"}
               </div>
@@ -160,7 +160,7 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
               <div className="mt-2">
                 <ChipEditor label={seeker ? "Another place" : "Another region"} values={extra} onChange={(v) => setPlaces([...places.filter((p) => !extra.includes(p)), ...v].slice(0, 8))} placeholder={seeker ? "Another place" : "Another region"} />
               </div>
-            </div>
+            </fieldset>
           )}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <div>

@@ -190,7 +190,6 @@ function Editor({ campaign }: { campaign: Campaign }) {
         {empty && (
           <Notice tone="info" title="Not written yet" action={<Button size="sm" variant="secondary" busy={draft.isPending} ai onClick={() => draft.mutate()}><Sparkles className="size-4" aria-hidden /> Draft it</Button>}>
             Draft it from your profile, then check it. The first search drafts it if you have not.
-            <Thinking active={draft.isPending} steps={["Reading your company profile", "Writing who to look for"]} every={8000} showElapsed className="mt-2" />
           </Notice>
         )}
 
