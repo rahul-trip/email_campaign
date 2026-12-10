@@ -1,0 +1,13 @@
+# 0059 · One key in use per vendor, from one store, every key tried before any is tried again
+
+- **Status:** accepted, 2026-12-11 (owner decision; decision 99); built in `outbound/providers/keypool.py`, deployed in release `ba3a00b3`
+- **Context:** a vendor may have any number of keys (decision 40). Each call picked a key at random and tried at most five; a failed key was set aside for an hour. With several free-tier Tavily keys, calls spread over every key so they ran out together, a working key could sit unused while others failed, and a key that passed a console test stayed set aside in the worker (another process) for up to an hour.
+- **Decision:**
+  1. One store per vendor per process (`keypool._stores`, by key label, never the key), read by every `KeyPool` of that vendor: every lead, thread and agent in the worker shares it.
+  2. Calls keep using the current key while it works; the first call takes the first key in slot order.
+  3. A key that is refused (401/403), rate limited (429) or out of credit or at its limit (`BudgetExceeded`, Tavily's 432/433) is spent: it leaves the choice and the same call moves on to the next unspent key in slot order, so every key is tried once. Any other failure would be the same with every key, so it is raised at once and spends nothing.
+  4. When every key is spent, calls raise the last refusal without asking the vendor for `EXHAUSTED_PAUSE` (5 minutes), then the store resets and every key is tried again, one by one.
+  5. A console change or a passing test resets the store (`clear_aside`): in the API at once, in the worker when `platform_settings.vendors_released_at` moves (`worker.py::Worker._release_vendor_waits`).
+- **Consequences:** keys drain one at a time in slot order, which suits monthly free-tier credits; a dead key costs one refused call per cycle, not one per call. The API and the worker each keep their own store, and a restart (every deploy) starts with every key; a store in the database was not needed. A rate-limited key also leaves the choice until the cycle resets.
+- **Alternatives rejected:** a random key per call with a five-try cap and an hour aside (the old behaviour); a store in the database (a read on every vendor call for little gain); no pause after every key failed (each of up to 24 parallel leads would retry every dead key).
+- **Evidence:** `outbound/providers/keypool.py::KeyPool`, `_VendorKeys`, `EXHAUSTED_PAUSE`, `clear_aside`; `outbound/worker.py::Worker._release_vendor_waits`; `outbound/services/vendors.py::VendorService.test_key`; tests in `tests/providers/test_keypool.py` and `tests/db/test_robustness.py::test_a_key_change_or_test_in_the_console_makes_the_worker_try_every_key_again`.
