@@ -113,6 +113,8 @@ function whenSentence(auto: Auto, words: Words): string {
       return `Automatic searches are off; turn them on in Settings, Limits.`;
     case "engine_stopped":
       return `Automatic searches wait while the engine is stopped.`;
+    case "idle":
+      return `Automatic searches are paused after 6 days without use, and resume on their own.`;
     case "no_campaign":
       return `Automatic searches start once your ${lower(words.criteria)} is saved.`;
     case "setup_not_done":

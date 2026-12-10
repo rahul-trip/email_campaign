@@ -50,6 +50,7 @@ export function EngineCard({ runs }: { runs: Run[] | undefined }) {
     if (next) parts.push(`Next search ${clockOrDay(next)}`);
     else if (d?.reason === "setup_not_done") parts.push("Automatic searches start once setup is finished");
     else if (d?.reason === "off") parts.push("Automatic searches are off");
+    else if (d?.reason === "idle") parts.push("Searches are paused: nobody used the workspace for 6 days");
     else if (d?.reason === "no_credits") parts.push("Searches wait for credits");
     else if (d?.reason === "no_campaign") parts.push(`Searches wait for an active ${inSentence(words.criteria)}`);
     const last = (runs ?? []).filter((r) => !isLive(r) && r.status === "succeeded" && r.finished_at).sort((a, b) => b.finished_at!.localeCompare(a.finished_at!))[0];

@@ -326,6 +326,7 @@ class Workspace:
     engine_stopped_by: str | None = None  # the user who stopped it
     country_rules: CountryRulesOverride | None = None  # the staff's choice; None: the platform's
     kind: WorkspaceKind = WorkspaceKind.SELLER  # fixed when it is made
+    last_used_at: datetime | None = None  # when a person last used it (hourly resolution)
 
 
 @dataclass(frozen=True)
@@ -340,6 +341,8 @@ class Campaign:
     icp_description: str | None = None
     mailbox_id: str | None = None  # the sender; None means the workspace's default mailbox
     icp_brief: dict[str, Any] | None = None  # who it looks for (``domain.brief.Brief``)
+    brief_profile_stamp: str | None = None  # the profile the brief was drafted from
+    brief_refresh_dismissed: str | None = None  # the profile stamp whose suggestion was dismissed
     status: CampaignStatus = CampaignStatus.ACTIVE  # one campaign per workspace is active
 
     def __post_init__(self) -> None:

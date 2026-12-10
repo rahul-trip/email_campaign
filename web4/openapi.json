@@ -1376,6 +1376,7 @@
                 "enum": [
                   "off",
                   "engine_stopped",
+                  "idle",
                   "no_campaign",
                   "setup_not_done",
                   "no_credits",
@@ -1802,6 +1803,11 @@
             },
             "title": "Brief Gaps",
             "type": "array"
+          },
+          "brief_profile_changed": {
+            "default": false,
+            "title": "Brief Profile Changed",
+            "type": "boolean"
           },
           "cadence_days": {
             "items": {
@@ -27734,6 +27740,49 @@
           }
         },
         "summary": "Activate Campaign",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/campaigns/{campaign_id}/brief/dismiss-refresh": {
+      "post": {
+        "description": "Keep the brief as it is: stop suggesting a redraft for the profile as it is now.",
+        "operationId": "dismiss_brief_refresh_api_settings_campaigns__campaign_id__brief_dismiss_refresh_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Brief Refresh",
         "tags": [
           "settings"
         ]

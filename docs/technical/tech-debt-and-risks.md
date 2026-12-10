@@ -505,6 +505,11 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Fix:** `domain/evidence.py` keeps only a read, non-homepage page, else the page holding the quote, else nothing; the app says "their website" for homepage evidence (`research-stage` LLD, `web-frontend` LLD).
 - **Follow-up (done 2026-12-11, decision 95):** the careers search hits keep their addresses and reach the news and fit prompts as `title (url): snippet`; the fit prompts ask for the exact page, never the home page. Findings lines (sector, summary, products, technology) still carry no address, so a quote taken only from them gets the page that holds the words, or nothing.
 
+### R-107 · P3 · A brief with no profile stamp is never suggested for a redraft — open
+
+- **What:** `campaigns.brief_profile_stamp` is written only when `SettingsService.regenerate_brief` or `Discoverer._brief` drafts the brief (decision 106). Briefs drafted before migration 0063, or by onboarding or typed by a person, have none and are never flagged. Also, a person opening the Runs page is itself use, so the `idle` reason is rarely seen there; it is the worker that sees it.
+- **Next:** stamp the brief where onboarding drafts it (`services/setup_draft.py`, another branch's files) once that work lands.
+
 ### R-103 · P3 · Staff analytics read at most 300,000 call rows per query — open
 
 - **Risk:** latency percentiles and per-key detail are computed in Python from the rows read back (`outbound/db/analytics.py::ROW_LIMIT`), so a long period across every customer can stop at the cap and understate the tail ([ADR 0058](adr/0058-vendor-and-source-statistics-live-only-in-a-staff-analytics-dashboard.md)).

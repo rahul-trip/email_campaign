@@ -40,6 +40,7 @@ from outbound.domain.profile_lists import (
     ListRefused,
     avoid_companies,
     private_terms,
+    profile_stamp,
     proposed_employers,
     shown_profile,
 )
@@ -465,6 +466,23 @@ class SettingsService:
                 return uow.campaigns.all(), None, Track.ENGINEERING
             return uow.campaigns.all(), workspace.kind, track_of(workspace.sender_profile)
 
+    def profile_stamp(self) -> str:
+        """The stamp of the sender profile as it is now (what a brief is drafted from)."""
+        with self._uow(self._workspace_id) as uow:
+            workspace = uow.workspace()
+        return profile_stamp(workspace.sender_profile if workspace else {})
+
+    def dismiss_brief_refresh(self, campaign_id: str) -> Campaign:
+        """The person does not want the brief drafted again for the profile as it is now. Kept on
+        the server; a later profile change suggests it again."""
+        with self._uow(self._workspace_id) as uow:
+            workspace = self._workspace(uow)
+            updated = uow.campaigns.update(
+                campaign_id, {"brief_refresh_dismissed": profile_stamp(workspace.sender_profile)}
+            )
+            uow.commit()
+            return updated
+
     def track(self) -> Track:
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
@@ -549,7 +567,14 @@ class SettingsService:
                 size_classes=old.size_classes or drafted.brief.size_classes,
                 remote=old.remote,
             )
-            updated = uow.campaigns.update(campaign_id, {"icp_brief": brief.to_json()})
+            updated = uow.campaigns.update(
+                campaign_id,
+                {
+                    "icp_brief": brief.to_json(),
+                    "brief_profile_stamp": profile_stamp(profile),
+                    "brief_refresh_dismissed": None,
+                },
+            )
             uow.candidates.discard_stale(campaign_id)
             self._record_change(
                 uow,

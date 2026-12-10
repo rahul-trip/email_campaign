@@ -38,6 +38,7 @@ export function AutoSearch() {
   const why: Partial<Record<NonNullable<typeof d.reason>, string>> = {
     off: "Switched off.",
     engine_stopped: "Waiting: the engine is stopped.",
+    idle: "Paused: nobody used the workspace for 6 days. Searches resume on their own when someone does.",
     no_campaign: `Waiting for an active ${inSentence(words.criteria)}.`,
     setup_not_done: "Waiting until setup is finished.",
     no_credits: "Paused: no credits are left this month.",

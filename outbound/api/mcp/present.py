@@ -616,6 +616,7 @@ def now() -> datetime:
 DISCOVERY_PAUSED = {
     "off": "Automatic discovery is switched off in Settings.",
     "engine_stopped": "The engine is stopped, so discovery does not run by itself.",
+    "idle": "Nobody used this workspace for 6 days, so discovery is paused until someone does.",
     "no_campaign": "There is no active campaign ready to search for.",
     "setup_not_done": "Setup is not finished yet; discovery starts once it is.",
     "no_credits": "No AI credits are left this month; discovery waits for them.",

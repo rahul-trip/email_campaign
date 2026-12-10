@@ -83,6 +83,10 @@ def test_migration_0055_schema_checks_and_downgrade(fresh_url: str) -> None:
             later_columns = {
                 ("provider_calls", c)
                 for c in ("key_slot", "key_skipped", "model", "tokens_in", "tokens_out")
+            } | {
+                ("workspaces", "last_used_at"),  # 0063
+                ("campaigns", "brief_profile_stamp"),
+                ("campaigns", "brief_refresh_dismissed"),
             }
             assert [
                 d

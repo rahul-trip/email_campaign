@@ -15,7 +15,7 @@ import time
 from collections import defaultdict, deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from outbound.db.errors import NotFound
@@ -93,6 +93,7 @@ class WorkspaceCheck:
 
     workspace_id: str
     status: WorkspaceStatus | None  # None: no such workspace
+    last_used_at: datetime | None = None  # when a person last used it, read with the status
 
 
 @dataclass(frozen=True)
@@ -327,7 +328,8 @@ class IdentityService:
                 m.workspace_id == target for m in memberships
             )
             if target and len(target) <= MAX_WORKSPACE_ID and may_look:
-                check = WorkspaceCheck(target, ids.workspace_status(target))
+                status = ids.workspace_status(target)
+                check = WorkspaceCheck(target, status, ids.workspace_last_used(target))
         return CurrentUser(user, session.id, memberships, check)
 
     def logout(self, token: str | None) -> None:

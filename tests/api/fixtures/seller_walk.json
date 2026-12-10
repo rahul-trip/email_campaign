@@ -3758,6 +3758,7 @@
      "No must-haves: a company is judged only against the summary. Add two or three facts a good customer must have.",
      "Say in a sentence who you look for: the summary is what a company is judged against."
     ],
+    "brief_profile_changed": false,
     "cadence_days": [
      0,
      3,
@@ -3799,6 +3800,7 @@
    },
    {
     "brief_gaps": [],
+    "brief_profile_changed": false,
     "cadence_days": [
      0,
      3,

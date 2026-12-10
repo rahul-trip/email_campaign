@@ -882,3 +882,44 @@ def test_the_briefing_answers_what_needs_me_in_one_call(
     assert briefing["decisions"][0]["domain"] == "a.com" and briefing["decisions"][0]["web_url"]
     assert {"review", "linkedin", "engine", "credits", "links", "setup_needed"} <= set(briefing)
     assert briefing["links"]["review"].endswith("/review")
+
+
+def _last_used(app: FastAPI, workspace_id: str) -> Any:
+    with app.state.container.uow(workspace_id) as uow:
+        workspace = uow.workspace()
+    assert workspace is not None
+    return workspace.last_used_at
+
+
+def _make_old(app: FastAPI, workspace_id: str) -> None:
+    from sqlalchemy import text
+
+    from outbound.api import last_used
+
+    last_used._noted.clear()  # the in-process throttle, so the next use writes
+    with app.state.container.uow(workspace_id) as uow:
+        uow.session.execute(
+            text("UPDATE workspaces SET last_used_at = :t WHERE id = :i"),
+            {"t": "2020-01-01 00:00:00", "i": workspace_id},
+        )
+        uow.commit()
+
+
+def test_an_mcp_call_counts_as_use_of_the_workspace(
+    client: TestClient, app: FastAPI, ws: str
+) -> None:
+    token = token_for(app, ADMIN, ws)
+    _make_old(app, ws)
+    assert _last_used(app, ws).year == 2020
+    call(client, token, "get_briefing", workspace=ws)
+    assert _last_used(app, ws).year > 2020
+
+
+def test_a_web_request_counts_as_use_and_is_throttled(app: FastAPI, ws: str) -> None:
+    api = sign_in(app, ADMIN, ws)
+    _make_old(app, ws)
+    assert api.get("/api/settings/campaigns").status_code == 200
+    first = _last_used(app, ws)
+    assert first.year > 2020
+    assert api.get("/api/settings/campaigns").status_code == 200
+    assert _last_used(app, ws) == first  # within the hour: no second write

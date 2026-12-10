@@ -1281,6 +1281,13 @@ class IdentityUnitOfWork:
             select(WorkspaceRow.status).where(WorkspaceRow.id == workspace_id)
         ).one_or_none()
 
+    def workspace_last_used(self, workspace_id: str) -> datetime | None:
+        """When a person last used the workspace, read in the same transaction as the status
+        (the key is already set to this workspace)."""
+        return self.session.scalars(
+            select(WorkspaceRow.last_used_at).where(WorkspaceRow.id == workspace_id)
+        ).one_or_none()
+
     def workspace_kind(self, workspace_id: str) -> WorkspaceKind | None:
         """The kind of one workspace, or None if there is none (for the activity log)."""
         bind_workspace(self.session, workspace_id)

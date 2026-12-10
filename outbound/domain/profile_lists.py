@@ -289,6 +289,16 @@ def profile_stamp(profile: Mapping[str, Any]) -> str:
     return hashlib.sha256(json.dumps(shaped, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
+def brief_profile_changed(
+    drafted_from: str | None, dismissed: str | None, current: str | None
+) -> bool:
+    """A brief was drafted from a profile that has changed since, and the person has not
+    dismissed the suggestion for this version of it. Never true for a brief with no stamp."""
+    if not drafted_from or not current:
+        return False
+    return drafted_from != current and dismissed != current
+
+
 def written_before_profile_changed(
     profile: Mapping[str, Any], snippets: Mapping[str, Any] | None, written_at: datetime | None
 ) -> bool:
