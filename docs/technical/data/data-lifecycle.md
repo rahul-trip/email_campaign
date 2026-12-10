@@ -46,7 +46,8 @@ There is **no automatic retention or purge** today ([R-07](../tech-debt-and-risk
 | Vendor answers (`provider_calls.response`) and what each call asked and got (`provider_calls.detail`), which can hold names and addresses | For ever | Blank `response` after the cache lifetime (90 days); keep cost, outcome and timing |
 | Events | For ever | Not decided |
 | Container logs | 10 MB × 5 files per container (Docker rotation) | — |
-| Leads, people, messages | Until deleted, forgotten or suppressed | — |
+| Leads, people, messages | Until deleted, forgotten, suppressed, or emptied by staff | — |
+| Profile versions | The newest 50 per workspace and kind | — |
 
 ## The three ways out
 
@@ -75,6 +76,10 @@ flowchart LR
 | **Code** | `outbound/services/forget.py::forget_email`, `outbound/db/repositories/erasure.py::ErasureRepository.scrub_contact` | `ErasureRepository.delete_company` | `ErasureRepository.delete_contact` | `outbound/db/repositories/suppressions.py`, `outbound/services/privacy.py` |
 
 What forget blanks, table by table, is listed in [schema §4](schema.md#4-history-manual-input-concurrency). A test scans every text column of every table for the person's address and name after forgetting (`tests/db/test_forget.py::test_forgetting_removes_every_trace_of_the_person`, `tests/db/test_privacy.py::test_forgetting_a_person_after_a_real_run_leaves_no_trace_anywhere`).
+
+**Empty all leads** (staff only, [ADR 0060](../adr/0060-staff-empty-a-workspaces-leads-and-every-opt-out-survives.md)): every lead of one workspace and what was found for it is deleted (`ErasureRepository.purge_leads`), after sharing it to the lead directory and suppressing every opted-out person by address and LinkedIn profile. The profile and its versions, campaigns, sources, mailboxes, suppressions, credits, lead charges and the audit log stay; vendor calls about a lead lose their answer and links.
+
+**Profile versions** (`profile_versions`, [ADR 0061](../adr/0061-profile-versions-and-a-repeated-setup-that-keeps-what-is-saved.md)): the newest 50 earlier versions per workspace and kind are kept, older ones dropped on each save; all go with the workspace (`_PURGED`).
 
 **Suppression stores only a hash.** That is SHA-256 of the trimmed, lower-cased value, unsalted, so the list cannot be read back but can be checked against guesses ([R-07](../tech-debt-and-risks.md#r-07--p1--data-no-backups-no-retention-unsalted-suppression-hashes-a6-e3)).
 

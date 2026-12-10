@@ -78,6 +78,8 @@ An ADR records one architecturally significant decision: the context, what was d
 | [0052](0052-a-user-activity-log-separate-from-the-audit-log.md) | A user activity log, separate from the audit log | Accepted | 2026-12-08 |
 | [0053](0053-role-families-decide-a-job-seekers-voice.md) | Role families decide a job seeker's voice, contacts and sources | Accepted; being built | 2026-12-08 |
 | [0054](0054-blocked-job-sites-are-linked-to-never-read.md) | Blocked job sites are linked to, never read | Accepted | 2026-12-08 |
+| [0061](0061-profile-versions-and-a-repeated-setup-that-keeps-what-is-saved.md) | Every profile save keeps what it replaced; a repeated setup asks keep, fresh or skip | Accepted | 2026-12-10 |
+| [0060](0060-staff-empty-a-workspaces-leads-and-every-opt-out-survives.md) | Staff can empty a workspace's leads; every opt-out survives (LinkedIn suppressions) | Accepted | 2026-12-10 |
 | [0058](0058-vendor-and-source-statistics-live-only-in-a-staff-analytics-dashboard.md) | Vendor and source statistics live only in a staff analytics dashboard; each call records its key | Accepted; API built, UI pending | 2026-12-11 |
 | [0056](0056-keep-every-vendor-answer-whole.md) | The directory keeps everything vendors tell us: whole answers, people known by LinkedIn, company facts, and what a deleted lead or customer held | Accepted | 2026-12-10 |
 | [0057](0057-customers-never-see-vendors-sources-or-the-directory.md) | Customers never see vendors, sources or the directory; staff still do | Accepted | 2026-12-11 |

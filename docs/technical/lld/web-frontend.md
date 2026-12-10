@@ -158,6 +158,10 @@ One map in `web4/src/lib/poll.ts`: `POLL_MS` is **counts 20 s, lists 30 s, a run
 
 A run still `queued` 45 s after it was created shows a "worker stuck" warning, because the worker is probably not running.
 
+### Repeated setup and earlier versions (2026-12-10)
+
+While `GET /api/setup` answers `reopened`, `app/Shell.tsx::Shell` sends a workspace admin from any page to `/onboarding` (members and read-only viewers are not sent). Arriving with no step, both flows show `pages/onboarding/Bookends.tsx::Again`: **Keep and continue**, **Start fresh** (`store.ts::useChooseMode`, `PUT /api/setup/reopen`; in fresh mode `useDraft` opens forms blank with `blankOf`) or **Skip setup** (`store.ts::useSkip`, which also replaces "Finish later" in the top bar while reopened). Settings → Setup check → **Earlier versions** (`pages/settings/SetupCheck.tsx::EarlierVersions`) lists and restores profile versions ([ADR 0061](../adr/0061-profile-versions-and-a-repeated-setup-that-keeps-what-is-saved.md)). The admin customer page has **Reopen setup** and **Empty all leads** (`admin/Customer.tsx::ReopenSetupConfirm`, `::EmptyLeadsConfirm`, typed slug; [ADR 0060](../adr/0060-staff-empty-a-workspaces-leads-and-every-opt-out-survives.md)).
+
 ### Constraints from the server
 
 - **No inlined assets.** The CSP allows scripts, styles and fonts only from the same origin (`img-src` also allows `data:` and the logo host, `icons.duckduckgo.com`). So `vite.config.ts` sets `assetsInlineLimit: 0`, no CDN is used, and fonts are bundled.

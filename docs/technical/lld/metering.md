@@ -33,6 +33,7 @@ The meter stands between every stage and every paid vendor. Before a call it ans
 | Symbol | Kind | What it does |
 |---|---|---|
 | `outbound/metering/metered.py::Meter` | class | `call(...)` runs the cache, cap, call and record steps; `lookup`, `record`, `price` |
+| `outbound/metering/metered.py::BackedUpSearch` | composite | Tavily first, then Mojeek when Tavily fails, its limit is reached or it finds nothing; both already metered, so each call is on the ledger under its own vendor. News and page reads stay with the first engine; `BudgetExceeded` (the workspace's own cap) is never turned into a fallback |
 | `outbound/metering/metered.py::MeteredFinder`, `MeteredVerifier`, `MeteredResolver`, `MeteredSearch`, `MeteredLlm`, `MeteredRegistry`, `MeteredLeadSource` | decorators | Each wraps one port and has the same interface, so a stage holds an ordinary `EmailFinder`, `SearchProvider` and so on |
 | `outbound/metering/metered.py::call_scope` | context manager | Sets the run, company and contact for every call inside it; unnamed fields keep the outer value |
 | `outbound/metering/metered.py::request_hash` | function | SHA-256 of `[provider, operation, canonical(request)]` |
