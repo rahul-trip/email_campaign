@@ -213,3 +213,46 @@ def neutral_event_data(data: dict[str, Any]) -> dict[str, Any]:
             value = [neutral_words(v) if isinstance(v, str) else v for v in value]
         out[key] = value
     return out
+
+
+# ----------------------------------------------- research text: where a fact was found, in words
+
+_HN = r"(?:Hacker\s+News|HN)"
+_WHO = r"(?:[\"'\u201c\u2018]?Who(?:'s|\u2019s| is) hiring\??[\"'\u201d\u2019]?)"
+_HN_POST = re.compile(
+    rf"\b(the|a|an|that|this)\s+{_HN}(?:\s+{_WHO})?\s+(?:post|thread|listing|posting|comment|ad)(s?)\b",
+    re.IGNORECASE,
+)
+_HN_WHO = re.compile(rf"\b{_HN}\s+{_WHO}(?:\s+(?:post|thread|listing|posting)s?)?", re.IGNORECASE)
+_HN_PLACE = re.compile(rf"\b(?:on|in|from|via|at|through)\s+{_HN}\b", re.IGNORECASE)
+_HN_BARE = re.compile(rf"\b{_HN}\b(?!\w)")
+_YC = re.compile(
+    r"\b(?:Y\s?Combinator(?:'s|\u2019s)?|YC)\s+(?:directory|job\s+board|jobs\s+board|listing)s?\b"
+    r"|\bWork\s+at\s+a\s+Startup\b",
+    re.IGNORECASE,
+)
+
+
+def source_words(text: str) -> str:
+    """Research prose with the site a fact was found on said in general words.
+
+    "the Hacker News post lists roles" becomes "the public job post lists roles". Only the
+    discovery and job-listing sources are rewritten (ADR 0057); other text is left alone."""
+    if "http" in text or not text:
+        return text
+    out = _HN_POST.sub(lambda m: f"{m[1]} public job post{m[2]}", text)
+    out = _HN_WHO.sub("a public job post", out)
+    out = _HN_PLACE.sub("in a public listing", out)
+    out = _HN_BARE.sub("a public listing", out)
+    return _YC.sub("a public listing", out)
+
+
+def source_words_in(value: Any) -> Any:
+    """``source_words`` over every string inside a research dict or list (links are kept)."""
+    if isinstance(value, str):
+        return source_words(value)
+    if isinstance(value, list):
+        return [source_words_in(v) for v in value]
+    if isinstance(value, dict):
+        return {k: source_words_in(v) for k, v in value.items()}
+    return value

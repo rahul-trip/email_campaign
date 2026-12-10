@@ -65,6 +65,7 @@ from outbound.domain.placement import (
 )
 from outbound.domain.qualification import Check, checks, denies, qualify
 from outbound.domain.ranking import is_decision_maker, is_role
+from outbound.domain.vendor_words import source_words_in
 from outbound.logging import get_logger
 from outbound.metering.metered import public_data
 from outbound.prompts import research as prompts
@@ -866,7 +867,9 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             risks = [" ".join(r.split()) for r in reply.risks if r.strip()]
         return {
             "fit_facts": FitFacts(score=result.score, reason=result.reason),
-            "qualification": {**result.to_json(), "why_now": why_now, "risks": risks},
+            "qualification": source_words_in(
+                {**result.to_json(), "why_now": why_now, "risks": risks}
+            ),
         }
 
     def self_checked(
@@ -1205,39 +1208,42 @@ def run_research(graph: Any, inp: ResearchInput) -> ResearchOutput:
     seeker_roles = state.get("open_roles") if inp.kind is WorkspaceKind.JOB_SEEKER else None
     people = tuple(state.get("people_found") or ())
     return ResearchOutput(
-        research={
-            "summary": site.summary,
-            "products": site.products,
-            "news": site.news,
-            "news_items": state.get("news_items") or [],
-            "triggers": state.get("triggers") or [],
-            "sector": site.sector.strip(),
-            "hooks": site.hooks,
-            "hiring": signals.hiring,
-            "tech": signals.tech,
-            "pages": sorted(state.get("page_text") or {}),
-            "site_emails": published_addresses(state.get("page_text") or {}, inp.domain),
-            "thin": bool(state.get("thin")),
-            "country_evidence": country_evidence,
-            "country_suggestion": (
-                {"code": suggestion[0], "evidence": suggestion[1]} if suggestion else None
-            ),
-            "legal_evidence": entity_evidence,
-            "workers": [SITE, *(w for w in after_site(inp, site) if w != "fit")],
-            **({"qualification": q} if (q := state.get("qualification")) else {}),
-            **(
-                {
-                    "open_roles": seeker_roles,
-                    "open_roles_read_at": datetime.now(UTC).isoformat(),
-                    "open_roles_board": state.get("open_roles_board"),
-                }
-                if seeker_roles is not None
-                else {"open_roles_board": board}
-                if (board := state.get("open_roles_board")) and inp.kind is WorkspaceKind.JOB_SEEKER
-                else {}
-            ),
-        },
-        answers=signals.answers,
+        research=source_words_in(
+            {
+                "summary": site.summary,
+                "products": site.products,
+                "news": site.news,
+                "news_items": state.get("news_items") or [],
+                "triggers": state.get("triggers") or [],
+                "sector": site.sector.strip(),
+                "hooks": site.hooks,
+                "hiring": signals.hiring,
+                "tech": signals.tech,
+                "pages": sorted(state.get("page_text") or {}),
+                "site_emails": published_addresses(state.get("page_text") or {}, inp.domain),
+                "thin": bool(state.get("thin")),
+                "country_evidence": country_evidence,
+                "country_suggestion": (
+                    {"code": suggestion[0], "evidence": suggestion[1]} if suggestion else None
+                ),
+                "legal_evidence": entity_evidence,
+                "workers": [SITE, *(w for w in after_site(inp, site) if w != "fit")],
+                **({"qualification": q} if (q := state.get("qualification")) else {}),
+                **(
+                    {
+                        "open_roles": seeker_roles,
+                        "open_roles_read_at": datetime.now(UTC).isoformat(),
+                        "open_roles_board": state.get("open_roles_board"),
+                    }
+                    if seeker_roles is not None
+                    else {"open_roles_board": board}
+                    if (board := state.get("open_roles_board"))
+                    and inp.kind is WorkspaceKind.JOB_SEEKER
+                    else {}
+                ),
+            }
+        ),
+        answers=source_words_in(signals.answers),
         country_code=country,
         legal_entity_type=entity,
         fit_score=fit.score if fit else None,

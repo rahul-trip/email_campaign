@@ -37,6 +37,7 @@ from outbound.domain.role_families import families_of
 from outbound.prompts import proof, seeker
 from outbound.prompts.fence import UNTRUSTED_RULE
 from outbound.prompts.proof import page_text_of
+from outbound.prompts.research import _sources_rule
 from outbound.prompts.seeker import (
     PERSON_FIELDS,
     build_seeker_fit_user_prompt,
@@ -302,7 +303,7 @@ You do two things for a corporate professional about one company, in one reply.
    itself, and news about its market.
 2. Answer the research questions, and note hiring and systems signals, from the company's pages
    and the search results about hiring and technology.
-{_GROUNDED}
+{_GROUNDED} {_sources_rule}
 
 Return: {{"company": [{{"n": <number>, "detail": "<one sentence: what happened, from the result
 text only>"}}, ...],
@@ -351,7 +352,7 @@ Return: {{"answers": [{{"id": "<the rule's id>", "is": "yes|no"}}, ...]}}
 
 SEEKER_QUALIFY_SYSTEM_PROMPT = f"""\
 You check one company against each criterion of the brief that says which employers suit a
-person, one by one, from what research found about it. {_GROUNDED}
+person, one by one, from what research found about it. {_GROUNDED} {_sources_rule}
 
 For every criterion you are given, by its id:
 - "met" when the research shows it, quoting or closely paraphrasing the words that show it;

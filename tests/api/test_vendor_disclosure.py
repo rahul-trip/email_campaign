@@ -27,7 +27,7 @@ from outbound.domain.enums import (
 from outbound.domain.enums import (
     CompanyStatus as C,
 )
-from outbound.domain.vendor_words import neutral_event_data, neutral_words
+from outbound.domain.vendor_words import neutral_event_data, neutral_words, source_words
 from outbound.domain.vendors import VENDORS
 from outbound.services.runs import RunRequest, RunService
 from tests.api.conftest import ADMIN, Api, add_user, sign_in
@@ -203,3 +203,51 @@ def test_neutral_words_cover_what_old_rows_say() -> None:
     assert leaks(neutral_words("Hunter, Tavily and Exa failed; icypeas: 429")) == []
     data = {"provider": "hunter", "reason": "tavily: 429", "n": 2, "found_by": "icypeas"}
     assert neutral_event_data(data) == {"reason": "a service we use: 429", "n": 2}
+
+
+HN_CRITERION = (
+    "Careers page lists a Product Manager in Austin, US; the Hacker News post lists roles."
+)
+
+
+def test_a_customer_reads_no_discovery_source_in_research_but_staff_do(
+    app_and_services: tuple[FastAPI, Services], api: Api, factory: UnitOfWorkFactory, ws: str
+) -> None:
+    cid = seed_company(factory, ws, "coder.example", C.RESEARCHED)
+    with factory(ws) as uow:
+        version = uow.companies.get(cid).row_version
+        uow.companies.update_fields(
+            cid,
+            {
+                "research": {
+                    "hiring": "The Hacker News post lists a Senior Software Engineer.",
+                    "qualification": {"criteria": [{"id": "S1", "evidence": HN_CRITERION}]},
+                },
+                "research_answers": {"Hiring?": "On Hacker News 'Who is hiring'."},
+            },
+            actor="engine",
+            expected_version=version,
+        )
+        uow.commit()
+    seen = api.get(f"/api/companies/{cid}").json()["company"]
+    assert "Hacker" not in json.dumps(seen)
+    assert seen["research"]["hiring"] == "The public job post lists a Senior Software Engineer."
+    app, services = app_and_services
+    add_user(app, STAFF, platform_role=PlatformRole.SUPERADMIN)
+    staff = sign_in(app, STAFF, services.workspace_id)
+    raw = staff.get(f"/api/companies/{cid}").json()["company"]
+    assert "Hacker News post" in raw["research"]["hiring"]
+
+
+def test_source_words_name_no_site_and_leave_other_text_alone() -> None:
+    assert source_words(HN_CRITERION).endswith("the public job post lists roles.")
+    assert source_words("The Hacker News post lists a Senior Engineer") == (
+        "The public job post lists a Senior Engineer"
+    )
+    assert source_words("a Hacker News 'Who is hiring' post") == "a public job post"
+    assert source_words("Seen on Hacker News") == "Seen in a public listing"
+    assert source_words("Y Combinator's job board and Work at a Startup") == (
+        "a public listing and a public listing"
+    )
+    for plain in ("A hacker built a news app", "Press news about hacker spaces", "HNS Ltd"):
+        assert source_words(plain) == plain

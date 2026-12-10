@@ -13,12 +13,14 @@ from typing import Any
 
 from outbound.api.schemas import (
     CandidateOut,
+    CompanyOut,
     CostOut,
     DiscoveryPlanOut,
     EmailOut,
     FunnelOut,
     JourneyOut,
 )
+from outbound.domain.vendor_words import source_words_in
 
 
 def is_staff(svc: Any) -> bool:
@@ -69,4 +71,16 @@ def cost_visible(svc: Any, out: CostOut) -> CostOut:
 def plan_visible(svc: Any, out: DiscoveryPlanOut) -> DiscoveryPlanOut:
     if not is_staff(svc):
         out.sources = []
+    return out
+
+
+def company_out(svc: Any, company: Any) -> CompanyOut:
+    """A lead as the workspace sees it: research and its answers never name the site a fact was
+    found on ("the Hacker News post" reads "the public job post"). Staff keep the stored text."""
+    out = CompanyOut.model_validate(company)
+    if not is_staff(svc):
+        if out.research:
+            out.research = source_words_in(out.research)
+        if out.research_answers:
+            out.research_answers = source_words_in(out.research_answers)
     return out

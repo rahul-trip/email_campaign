@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Query
 
 from outbound.api.deps import Services, record_activity, require, services
-from outbound.api.disclosure import email_out, is_staff, journey_out
+from outbound.api.disclosure import company_out, email_out, is_staff, journey_out
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     ArchiveManyIn,
@@ -103,7 +103,7 @@ HIDDEN_EVENTS = frozenset({"skip_directory"})
 
 
 def _lead(svc: Services, detail: LeadDetail, *, has_linkedin: bool = False) -> LeadOut:
-    company = CompanyOut.model_validate(detail.company)
+    company = company_out(svc, detail.company)
     company.has_linkedin = has_linkedin
     return LeadOut(
         company=company,
@@ -388,7 +388,7 @@ def waterfall(company_id: str, svc: Annotated[Services, Depends(services)]) -> l
 def retry(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
     retried = svc.leads.retry(company_id)
     record_activity(svc, act.LEAD_RETRIED, ActivityCategory.OUTREACH)
-    return CompanyOut.model_validate(retried)
+    return company_out(svc, retried)
 
 
 @router.post(
@@ -399,7 +399,7 @@ def retry(company_id: str, svc: Annotated[Services, Depends(services)]) -> Compa
 def release_hold(
     company_id: str, body: ReleaseIn, svc: Annotated[Services, Depends(services)]
 ) -> CompanyOut:
-    return CompanyOut.model_validate(svc.leads.release_hold(company_id, resume_to=body.resume_to))
+    return company_out(svc, svc.leads.release_hold(company_id, resume_to=body.resume_to))
 
 
 @router.post(
@@ -408,7 +408,7 @@ def release_hold(
     dependencies=[Depends(require(P.LEADS_WRITE))],
 )
 def research_again(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
-    return CompanyOut.model_validate(svc.leads.research_again(company_id))
+    return company_out(svc, svc.leads.research_again(company_id))
 
 
 @router.get(
@@ -466,7 +466,7 @@ def signals_list(
 def read_open_roles(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
     """Read a job seeker's company's open roles again now, from the job board research found
     (refused within ten minutes of the last read). A seller's company is "not found"."""
-    return CompanyOut.model_validate(svc.open_roles.refresh(company_id))
+    return company_out(svc, svc.open_roles.refresh(company_id))
 
 
 @router.post(
@@ -475,7 +475,7 @@ def read_open_roles(company_id: str, svc: Annotated[Services, Depends(services)]
     dependencies=[Depends(require(P.LEADS_WRITE))],
 )
 def requalify(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
-    return CompanyOut.model_validate(svc.leads.requalify(company_id))
+    return company_out(svc, svc.leads.requalify(company_id))
 
 
 @router.post(
@@ -486,9 +486,7 @@ def requalify(company_id: str, svc: Annotated[Services, Depends(services)]) -> C
 def skip_policy(
     company_id: str, body: PolicySkipIn, svc: Annotated[Services, Depends(services)]
 ) -> CompanyOut:
-    return CompanyOut.model_validate(
-        svc.leads.skip_policy(company_id, body.from_stage, body.reason)
-    )
+    return company_out(svc, svc.leads.skip_policy(company_id, body.from_stage, body.reason))
 
 
 @router.delete(
@@ -497,7 +495,7 @@ def skip_policy(
     dependencies=[Depends(require(P.COMPLIANCE_WRITE))],
 )
 def revoke_policy_skip(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
-    return CompanyOut.model_validate(svc.leads.revoke_policy_skip(company_id))
+    return company_out(svc, svc.leads.revoke_policy_skip(company_id))
 
 
 @router.post(
@@ -552,7 +550,7 @@ def release_policy_holds(svc: Annotated[Services, Depends(services)]) -> dict[st
 def change_recipient(
     company_id: str, body: RecipientIn, svc: Annotated[Services, Depends(services)]
 ) -> CompanyOut:
-    return CompanyOut.model_validate(svc.leads.change_recipient(company_id, body.contact_id))
+    return company_out(svc, svc.leads.change_recipient(company_id, body.contact_id))
 
 
 @router.post(

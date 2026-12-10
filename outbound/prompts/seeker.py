@@ -20,7 +20,7 @@ from outbound.domain.job_roles import roles_for_note
 from outbound.domain.linkedin import MESSAGE_WORDS, NOTE_MAX_CHARS
 from outbound.prompts.copy import HOOK_LABEL, _dated, _list, recent_asks_note
 from outbound.prompts.fence import UNTRUSTED_RULE, untrusted_text
-from outbound.prompts.research import _block, untrusted
+from outbound.prompts.research import _block, _sources_rule, untrusted
 
 _JSON_ONLY = "Reply with one JSON object and nothing else: no commentary, no code fences."
 _GROUNDED = (
@@ -348,7 +348,7 @@ You do two things for an engineer about one company, in one reply.
    market.
 2. Answer the engineer's research questions, and note hiring and technology signals, from the
    company's pages and the search results about hiring and technology.
-{_GROUNDED}
+{_GROUNDED} {_sources_rule}
 
 Return: {{"company": [{{"n": <number>, "detail": "<one sentence: what happened, from the result
 text only>"}}, ...],
@@ -412,7 +412,7 @@ def build_seeker_rule_check_user_prompt(
 
 SEEKER_QUALIFY_SYSTEM_PROMPT = f"""\
 You check one company against each criterion of the brief that says which employers suit a
-person, one by one, from what research found about it. {_GROUNDED}
+person, one by one, from what research found about it. {_GROUNDED} {_sources_rule}
 
 For every criterion you are given, by its id:
 - "met" when the research shows it, quoting or closely paraphrasing the words that show it;
