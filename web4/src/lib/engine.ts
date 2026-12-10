@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { client, ok, type Schemas } from "../api/client";
 import { useUsage } from "./usage";
+import { poll, pollWhile } from "./poll";
 
 /**
  * Whether automatic work runs, and why not. Two sources, both needed:
@@ -14,7 +15,7 @@ export type EngineState =
 
 export function useEngine(): EngineState {
   const usage = useUsage();
-  const engine = useQuery({ queryKey: ["engine"], queryFn: () => ok(client.GET("/api/engine")), refetchInterval: 60_000 });
+  const engine = useQuery({ queryKey: ["engine"], queryFn: () => ok(client.GET("/api/engine")), ...poll.lists });
   if (!usage.data || !engine.data) return { loading: true };
   const at = engine.data.stopped_at;
   if (engine.data.stopped_by === "workspace") return { loading: false, running: false, by: "workspace", at };
@@ -42,8 +43,7 @@ export function useActiveRun() {
     queryKey: ["runs"],
     queryFn: () => ok(client.GET("/api/runs")),
     // Quick while something is in flight, so the chip and the banner follow it; slow otherwise.
-    refetchInterval: (q) => (q.state.data?.some((r) => r.status === "queued" || r.status === "running") ? 5_000 : 30_000),
-    refetchIntervalInBackground: false,
+    ...pollWhile<{ status: string }[]>((d) => Boolean(d?.some((r) => r.status === "queued" || r.status === "running"))),
   });
   const active = runs.data?.find((r) => r.status === "running") ?? runs.data?.find((r) => r.status === "queued");
   const stuck = active?.status === "queued" && Date.now() - new Date(active.created_at).getTime() > WORKER_SILENT_MS;

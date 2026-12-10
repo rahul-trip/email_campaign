@@ -8,6 +8,7 @@ import { Block, Button, buttonClass, Card, Empty, ErrorState, PageHeader } from 
 import { LeadIcon } from "../ui/LeadIcon";
 import { FilterPill } from "../ui/nav";
 import { useToast } from "../ui/overlay";
+import { poll } from "../lib/poll";
 
 type Row = Schemas["TriageRowOut"];
 
@@ -82,7 +83,7 @@ export function TriagePage() {
   const search = useSearch({ strict: false }) as { action?: string };
   const only = search.action ?? null;
   const [skipped, setSkipped] = useState<string[]>(readSkipped);
-  const triage = useQuery({ queryKey: ["triage", "hot-leads"], queryFn: () => ok(client.GET("/api/triage/hot-leads", { params: { query: { with_domain: true } } })), refetchInterval: 30_000 });
+  const triage = useQuery({ queryKey: ["triage", "hot-leads"], queryFn: () => ok(client.GET("/api/triage/hot-leads", { params: { query: { with_domain: true } } })), ...poll.lists });
 
   const keep = (next: string[]) => {
     setSkipped(next);

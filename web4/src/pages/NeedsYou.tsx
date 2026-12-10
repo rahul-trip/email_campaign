@@ -18,6 +18,7 @@ import { apply, NeedsFilter, OPEN, type Narrow } from "./needsyou/Filter";
 import { HeldCard, type Ask } from "./needsyou/HeldCard";
 import { CreditCard, FailedCard, WebsiteRow } from "./needsyou/OtherRows";
 import { useRefreshAll, type SearchBag } from "./records/data";
+import { poll } from "../lib/poll";
 
 type Tab = "held" | "failed" | "credits" | "website";
 const STEP_WORD: Record<string, string> = { research: "research", gate: "the fit check", contacts: "finding people", email: "finding an address", copy: "writing", deliver: "the mailbox" };
@@ -48,23 +49,23 @@ export function NeedsYouPage() {
   const decision = useQuery({
     queryKey: ["companies", "needs", "decision", "held"],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { bucket: "decision", status: "held", include: "summary", sort: "fit", limit: 200 } } })),
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   const failures = useQuery({
     queryKey: ["companies", "needs", "decision", "failed"],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { bucket: "decision", status: "failed", include: "summary", sort: "fit", limit: 200 } } })),
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   // An address being checked waits for the engine, not a person, so it is not in that bucket.
   const checking = useQuery({
     queryKey: ["companies", "needs", "checking"],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { status: "held", hold_reason: "catch_all_resolving", include: "summary", sort: "fit", limit: 200 } } })),
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   const parked = useQuery({
     queryKey: ["companies", "needs", "credits"],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { waiting_for_credits: true, include: "summary", sort: "fit", limit: 200 } } })),
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   const waiting = useQuery({ queryKey: ["waiting"], queryFn: () => ok(client.GET("/api/targets/waiting")) });
   const usage = useQuery({ queryKey: ["usage"], queryFn: () => ok(client.GET("/api/usage")) });

@@ -21,6 +21,7 @@ import { FindPeopleDialog, MAX_FIND } from "./records/FindPeople";
 import { defaultDirection, PHONE_SORTS, PhoneCard, PhoneFilterSheet } from "./records/Phone";
 import { RecordTable } from "./records/Table";
 import { ViewMenu } from "./records/ViewMenu";
+import { poll } from "../lib/poll";
 
 const SORTS = [
   ["newest", "Newest"],
@@ -68,15 +69,15 @@ export function RecordsPage() {
     queryKey: ["companies", "records", search],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { ...query, sort, direction, include: "summary", limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE } } })),
     placeholderData: keepPreviousData,
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   const inArchive = tab === "archived";
-  const counts = useQuery({ queryKey: ["companies", "counts", query], queryFn: () => filterCounts(query), placeholderData: keepPreviousData, refetchInterval: 30_000 });
+  const counts = useQuery({ queryKey: ["companies", "counts", query], queryFn: () => filterCounts(query), placeholderData: keepPreviousData, ...poll.lists });
   // A tab keeps the other filters, so its number is counted with them.
   const liveQuery = { ...listQuery(search, "tab"), archived: undefined };
   const archivedQuery = { ...liveQuery, archived: true as const };
-  const live = useQuery({ queryKey: ["companies", "counts", liveQuery], queryFn: () => filterCounts(liveQuery), placeholderData: keepPreviousData, refetchInterval: 20_000 });
-  const archivedHere = useQuery({ queryKey: ["companies", "counts", archivedQuery], queryFn: () => filterCounts(archivedQuery), placeholderData: keepPreviousData, refetchInterval: 20_000 });
+  const live = useQuery({ queryKey: ["companies", "counts", liveQuery], queryFn: () => filterCounts(liveQuery), placeholderData: keepPreviousData, ...poll.counts });
+  const archivedHere = useQuery({ queryKey: ["companies", "counts", archivedQuery], queryFn: () => filterCounts(archivedQuery), placeholderData: keepPreviousData, ...poll.counts });
   const tabCount = (t: TabKey) => (t === "archived" ? archivedHere.data?.total : t === "all" ? live.data?.total : live.data?.buckets[TAB_BUCKET[t] as Schemas["Bucket"]]);
 
   // Selecting rows (bulk)

@@ -14,6 +14,7 @@ import { Field } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
 import { problemMessage, TextInput } from "../public/shared";
 import { BackToWorkspaces, DetailRows, GetStartedFrame, shortWhen } from "./Frame";
+import { poll } from "../../lib/poll";
 
 type Request = Schemas["MyJoinRequestOut"];
 
@@ -115,7 +116,7 @@ export function JoinWithCode({ me }: { me: Me }) {
   const requests = useQuery({
     queryKey: ["join-requests"],
     queryFn: () => ok(client.GET("/api/me/join-requests")),
-    refetchInterval: 15000, // an admin may answer while this page is open
+    ...poll.counts, // an admin may answer while this page is open
   });
   const [askAgain, setAskAgain] = useState(false);
   const seenPending = useRef(new Set<string>());

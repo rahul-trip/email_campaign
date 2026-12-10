@@ -14,6 +14,7 @@ import { isLive, RunningSearch, stuckSince, useRuns } from "./finding/runs-ui";
 import { totalsOf } from "./finding/runs";
 import { StartSearch } from "./finding/StartSearch";
 import { useCounts } from "../lib/usage";
+import { poll } from "../lib/poll";
 
 const TIMES = ["", "once", "twice", "three times", "four times", "five times", "six times"];
 
@@ -28,7 +29,7 @@ export function SearchesPage() {
   const runs = useRuns();
   const engine = useEngine();
   const campaigns = useQuery({ queryKey: ["campaigns"], queryFn: () => ok(client.GET("/api/settings/campaigns")) });
-  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 30_000 });
+  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), ...poll.lists });
   const active = (campaigns.data ?? []).find((c) => c.status === "active");
   const healthy = (runs.data ?? []).filter((r) => isLive(r) && !stuckSince(r));
   const live = healthy.find((r) => r.status === "running") ?? healthy.find((r) => r.status === "queued");

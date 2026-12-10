@@ -11,6 +11,7 @@ import { cx } from "../../lib/cx";
 import { useMode } from "../../mode/ModeContext";
 import { Block, Card } from "../../ui/core";
 import { LINK } from "./parts";
+import { poll } from "../../lib/poll";
 
 type Read = { isError: boolean; data: unknown; refetch: () => unknown };
 type Figure = { label: string; query: Read; value: ReactNode; note: string };
@@ -21,7 +22,7 @@ function useFigures(): Figure[] {
     queryKey: ["report-daily", 14],
     queryFn: () =>
       ok(client.GET("/api/reports/daily", { params: { query: { days: 14 } } })),
-    refetchInterval: 60_000,
+    ...poll.lists,
   });
   const quality = useQuery({
     queryKey: ["quality"],

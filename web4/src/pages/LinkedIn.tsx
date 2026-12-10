@@ -17,6 +17,7 @@ import { flag, ResetFilters, SCORE_MIN, SearchField, str, useUrlState, type Bag 
 import { GRID, Queue, Skeleton } from "./linkedin/Queue";
 import { Reader } from "./linkedin/Reader";
 import { useWide } from "./review/local";
+import { poll } from "../lib/poll";
 
 type Sort = "fit" | "newest" | "company";
 const SORTS: { value: Sort; label: string }[] = [
@@ -64,7 +65,7 @@ export function LinkedInPage() {
     queryKey: ["linkedin", "page", state, f, sort, direction, limit],
     queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state, ...f, sort, direction, limit } } })),
     placeholderData: keepPreviousData,
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   // A tab counts every message in its state, never what the filters leave: the menu's badge counts the same.
   const tabCounts = useQueries({ queries: STATES.map((s) => ({ queryKey: ["linkedin", "count", s], queryFn: () => countOf(s, filtersOf({})), staleTime: 15_000 })) });

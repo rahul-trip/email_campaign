@@ -8,6 +8,7 @@ import { useCurrent } from "./session";
 import { useCounts } from "../lib/usage";
 import { useMode } from "../mode/ModeContext";
 import type { Mode } from "../mode/dictionary";
+import { poll } from "../lib/poll";
 
 export type NavItem = { to: string; label: string; /** A shorter label for the phone menu. */ short?: string; icon: LucideIcon; badge?: number; /** What the badge counts, said after the number to a screen reader ("12 LinkedIn messages waiting"). */ waiting?: string; tone?: "plain" | "attention"; /** Its `data-tour` name (src/tour/steps.ts). */ tour?: string; /** A short warning shown as a pulsing dot with a tooltip (the mailbox is not working). */ warn?: string };
 
@@ -48,8 +49,7 @@ function useNewCompanies(onPage: boolean): number {
   const list = useQuery({
     queryKey: ["companies", "nav", "new"],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { sort: "newest", limit: 100 } } })),
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
+    ...poll.lists,
   });
   if (onPage) return 0;
   return (list.data?.items ?? []).filter((c) => c.created_at && c.created_at > seen).length;
@@ -75,8 +75,7 @@ export function useNavGroups(): NavGroup[] {
   const linkedin = useQuery({
     queryKey: ["linkedin", "nav", "drafted"],
     queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", limit: 1 } } })).then((r) => r.total),
-    refetchInterval: 20_000,
-    refetchIntervalInBackground: false,
+    ...poll.counts,
   });
   const work: (NavItem & NavName)[] = [
     { to: "/", label: words.home, icon: CalendarDays, tour: "nav-today" },

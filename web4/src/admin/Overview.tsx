@@ -9,15 +9,16 @@ import { Field, Input, Select } from "../ui/form";
 import { ConfirmDialog } from "../ui/overlay";
 import { A } from "./nav";
 import { Gate, KindBadge, KindOptions, Pill, Problem, Section, Stat, Table, Td, Th, TypedConfirm, When, healthOf, type Kind } from "./kit";
+import { poll } from "../lib/poll";
 
 /** How long, as people say it. */
 const wait = (seconds: number) => (seconds < 60 ? "under a minute" : seconds < 3600 ? `${Math.round(seconds / 60)} min` : `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`);
 const ATTENTION = { credit_request: "Asked for more credits", access_ending: "Access ending", mailbox: "Mailbox needs reconnecting", deletion_due: "Waiting to be deleted", workspace_request: "New workspace" } as const;
 
 export function OverviewPage() {
-  const overview = useQuery({ queryKey: ["admin", "overview"], queryFn: () => ok(client.GET("/api/admin/overview")), refetchInterval: 30_000 });
-  const customers = useQuery({ queryKey: ["admin", "customers", "overview"], queryFn: () => ok(client.GET("/api/admin/customers", { params: { query: {} } })), refetchInterval: 30_000 });
-  const requests = useQuery({ queryKey: ["admin", "workspace-requests"], queryFn: () => ok(client.GET("/api/admin/workspace-requests")), refetchInterval: 30_000 });
+  const overview = useQuery({ queryKey: ["admin", "overview"], queryFn: () => ok(client.GET("/api/admin/overview")), ...poll.lists });
+  const customers = useQuery({ queryKey: ["admin", "customers", "overview"], queryFn: () => ok(client.GET("/api/admin/customers", { params: { query: {} } })), ...poll.lists });
+  const requests = useQuery({ queryKey: ["admin", "workspace-requests"], queryFn: () => ok(client.GET("/api/admin/workspace-requests")), ...poll.lists });
   const updated = overview.dataUpdatedAt ? new Date(overview.dataUpdatedAt).toISOString() : null;
   return (
     <>
@@ -230,7 +231,7 @@ function WorkspacesTable({ rows }: { rows: Schemas["CustomerRowOut"][] }) {
 /** Internal platform issues, newest first. The worker, vendor caps and the lists below have their own cards. */
 function NoticeBoard() {
   const queryClient = useQueryClient();
-  const board = useQuery({ queryKey: ["admin", "notice-board"], queryFn: () => ok(client.GET("/api/admin/notice-board")), refetchInterval: 60_000 });
+  const board = useQuery({ queryKey: ["admin", "notice-board"], queryFn: () => ok(client.GET("/api/admin/notice-board")), ...poll.lists });
   const dismiss = useMutation({
     mutationFn: (id: string) => ok(client.POST("/api/admin/notice-board/{notice_id}/dismiss", { params: { path: { notice_id: id } } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "notice-board"] }),
@@ -287,7 +288,7 @@ function WorkerCard({ worker: w }: { worker: Schemas["WorkerOut"] }) {
 
 /** Vendors that have a monthly cap, with how close each is. A vendor at 80% or paused is "Needs check". */
 function CapsCard() {
-  const vendors = useQuery({ queryKey: ["admin", "vendors"], queryFn: () => ok(client.GET("/api/admin/vendors")), refetchInterval: 60_000 });
+  const vendors = useQuery({ queryKey: ["admin", "vendors"], queryFn: () => ok(client.GET("/api/admin/vendors")), ...poll.lists });
   const capped = (vendors.data?.vendors ?? []).filter((v) => v.cap_credits != null);
   return (
     <Section title="Vendor caps" actions={<A to="/vendors" className="text-small font-semibold text-primary hover:underline">Vendors</A>}>

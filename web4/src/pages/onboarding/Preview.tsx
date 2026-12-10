@@ -33,6 +33,7 @@ import { activeOf, mergeBrief, readBrief, useCampaigns, useSaveSearch, type Brie
 import { SaveError, StepFooter } from "./Frame";
 import { useDraft } from "./store";
 import { serviceWaitNote } from "../../lib/serviceWait";
+import { poll } from "../../lib/poll";
 
 export const pendingKey = (workspaceId: string) => `ob.approve.${workspaceId}`;
 export const setPending = (workspaceId: string, id: string | null) => {
@@ -52,15 +53,15 @@ export const getPending = (workspaceId: string): string | null => {
 };
 
 /** The drafts waiting for a person, best fit first. */
-export function useSamples(limit: number, poll: boolean) {
-  const q = useQuery({ queryKey: ["review"], queryFn: () => ok(client.GET("/api/review")), refetchInterval: poll ? 5000 : false });
+export function useSamples(limit: number, poll_: boolean) {
+  const q = useQuery({ queryKey: ["review"], queryFn: () => ok(client.GET("/api/review")), ...(poll_ ? poll.live : { refetchInterval: false }) });
   // The last drafts can land between the final poll and the run's end: read once more then.
   const { refetch } = q;
-  const polled = useRef(poll);
+  const polled = useRef(poll_);
   useEffect(() => {
-    if (polled.current && !poll) void refetch();
-    polled.current = poll;
-  }, [poll, refetch]);
+    if (polled.current && !poll_) void refetch();
+    polled.current = poll_;
+  }, [poll_, refetch]);
   const items = [...(q.data ?? [])].sort((a, b) => (b.company.fit_score ?? -1) - (a.company.fit_score ?? -1)).slice(0, limit);
   return { q, items };
 }
@@ -86,10 +87,10 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
   const { workspace } = useCurrent();
   const navigate = useNavigate();
   const usage = useUsage();
-  const runs = useQuery({ queryKey: ["runs"], queryFn: () => ok(client.GET("/api/runs")), refetchInterval: 5000 });
+  const runs = useQuery({ queryKey: ["runs"], queryFn: () => ok(client.GET("/api/runs")), ...poll.live });
   const liveRun = runs.data?.find((r) => r.status === "queued" || r.status === "running");
   const live = !!liveRun;
-  const stuck = useQuery({ queryKey: ["companies", "service-wait"], queryFn: () => ok(client.GET("/api/companies", { params: { query: { status: "failed", limit: 10 } } })), refetchInterval: 15000 });
+  const stuck = useQuery({ queryKey: ["companies", "service-wait"], queryFn: () => ok(client.GET("/api/companies", { params: { query: { status: "failed", limit: 10 } } })), ...poll.counts });
   const serviceWait = serviceWaitNote(stuck.data?.items.map((c) => c.last_error));
   const again = useSetup().data?.reopened === true;
   const have = useQuery({ queryKey: ["companies", "existing-count"], enabled: again, queryFn: () => ok(client.GET("/api/companies", { params: { query: { limit: 1 } } })) });
@@ -213,7 +214,7 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
  */
 function FoundSoFar({ live }: { live: boolean }) {
   const { words } = useMode();
-  const found = useQuery({ queryKey: ["companies", "found-so-far"], queryFn: () => ok(client.GET("/api/companies", { params: { query: { sort: "newest", limit: 5 } } })), refetchInterval: live ? 5000 : false });
+  const found = useQuery({ queryKey: ["companies", "found-so-far"], queryFn: () => ok(client.GET("/api/companies", { params: { query: { sort: "newest", limit: 5 } } })), ...(live ? poll.live : { refetchInterval: false }) });
   const rows = found.data?.items ?? [];
   if (rows.length === 0) return null;
   const noun = words.records.toLowerCase();

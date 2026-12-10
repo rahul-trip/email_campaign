@@ -21,6 +21,7 @@ import { PlansDue } from "./today/PlansDue";
 import { TopCard } from "./today/TopCard";
 import { Welcome } from "./today/Welcome";
 import { inSentence } from "./finding/common";
+import { poll } from "../lib/poll";
 
 /**
  * Today opens on what needs a person (the best few drafts to approve), never an empty search bar.
@@ -41,7 +42,7 @@ export function Today() {
           params: { query: { limit: 3, best: true, slim: true } },
         }),
       ),
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
 
   const runs = useRuns();
@@ -185,7 +186,7 @@ function Buckets({ buckets }: { buckets?: Record<string, number> }) {
  */
 function SearchWaiting() {
   const { words } = useMode();
-  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 60_000 });
+  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), ...poll.lists });
   const d = auto.data;
   if (!d?.reason) return null;
   const why: Partial<Record<NonNullable<typeof d.reason>, string>> = {

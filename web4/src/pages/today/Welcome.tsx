@@ -15,6 +15,7 @@ import { PAGE } from "../linkedin/data";
 import { activeOf, readBrief, useCampaigns, useProfile, type Profile } from "../onboarding/api";
 import { salaryFrom } from "../onboarding/job/form";
 import { completeness, facts, firstName, greeting, haveKinds, mostValuableMissing, nextStep, rolesOfSearch, SOURCE_KINDS, sourcesNote, type Target } from "./nextStep";
+import { poll } from "../../lib/poll";
 
 const KIND_LABEL: Record<(typeof SOURCE_KINDS)[number], string> = { resume: "Résumé", linkedin: "LinkedIn", github: "GitHub", website: "Website" };
 const tap = "inline-flex min-h-8 items-center pointer-coarse:min-h-11";
@@ -84,7 +85,7 @@ function NextStepCard({ job, nouns, profile, kind }: { job: boolean; nouns: { me
   const drafts = useQuery({
     queryKey: ["linkedin", "today"],
     queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", sort: "fit", limit: PAGE } } })),
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   if (setup.isError || status.isError || drafts.isError)
     return <ErrorState title="We couldn't work out your next step" onRetry={() => { void setup.refetch(); void status.refetch(); void drafts.refetch(); }} />;

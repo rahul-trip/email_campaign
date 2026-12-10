@@ -9,6 +9,7 @@ import { ErrorState } from "../../ui/core";
 import { LeadIcon } from "../../ui/LeadIcon";
 import { plainStatus } from "../records/data";
 import { LINK, Panel, Rows } from "./parts";
+import { poll } from "../../lib/poll";
 
 export function NeedsYouCard() {
   const { mode, words } = useMode();
@@ -25,7 +26,7 @@ export function NeedsYouCard() {
           params: { query: { bucket: "decision", limit: 3 } },
         }),
       ),
-    refetchInterval: 30_000,
+    ...poll.lists,
   });
   // Needs you also counts addresses still being checked (lib/usage.ts), which the "decision" bucket leaves out.
   const checking = useQuery(checkingQuery);

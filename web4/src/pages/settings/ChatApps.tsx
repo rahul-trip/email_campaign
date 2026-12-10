@@ -14,6 +14,7 @@ import { Field, Input, Segmented, Select, Switch } from "../../ui/form";
 import { StatusBadge } from "../../ui/badges";
 import { Notice } from "../../ui/Notice";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
+import { poll as pollLive } from "../../lib/poll";
 import { AdminOnly, CopyBox, Details, Panel, Problem, Rows, useAdmin, useViewing } from "./parts";
 
 type ChatApp = "claude" | "chatgpt" | "gemini" | "claude-code" | "gemini-cli" | "cursor" | "vscode" | "other";
@@ -32,7 +33,7 @@ const cursorLink = (url: string) => `cursor://anysphere.cursor-deeplink/mcp/inst
 const vscodeLink = (url: string) => `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "outbound", type: "http", url }))}`;
 const WAIT_MS = 10 * 60_000;
 
-const useMcp = (enabled: boolean, poll = false) => useQuery({ queryKey: ["mcp"], queryFn: () => ok(client.GET("/api/integrations/mcp")), enabled, refetchInterval: poll ? 3000 : false });
+const useMcp = (enabled: boolean, poll = false) => useQuery({ queryKey: ["mcp"], queryFn: () => ok(client.GET("/api/integrations/mcp")), enabled, ...(poll ? pollLive.live : { refetchInterval: false }) });
 
 const FIRST_QUESTIONS = ["Give me my Outbound daily briefing", "What's waiting for me?", "How many AI credits are left?"];
 const SEEKER_QUESTIONS = ["Give me my Outbound daily briefing", "What's waiting for me?", "Show me my best matches"];

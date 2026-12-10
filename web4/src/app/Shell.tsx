@@ -27,6 +27,7 @@ import { hint, navHint, type HintKey } from "../lib/hints";
 import { Switcher } from "./Switcher";
 import { LogoMark } from "../ui/Logo";
 import { Tour } from "../tour/Tour";
+import { poll } from "../lib/poll";
 
 /** The logo mark, bare, linking to the home page (Today). */
 function HomeMark({ phone = false }: { phone?: boolean }) {
@@ -49,7 +50,7 @@ function HomeMark({ phone = false }: { phone?: boolean }) {
 function EngineChip({ compact = false }: { compact?: boolean }) {
   const engine = useEngine();
   const run = useActiveRun();
-  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), refetchInterval: 60_000 });
+  const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")), ...poll.lists });
   if (engine.loading) return compact ? null : <span aria-hidden className="shimmer h-9 w-52 rounded-full" />;
   const chip = "inline-flex min-h-9 items-center gap-2 rounded-full px-2.5 text-small font-medium whitespace-nowrap xl:px-3.5";
   const at = nextSearchAt(auto.data);
