@@ -64,7 +64,7 @@ export function CustomersPage() {
   const [show, setShow] = useParam("show"); // quick filters, comma separated
   const [inviting, setInviting] = useState(false);
   const [opened, setOpened] = useState<Partial<Record<GroupKey, boolean>>>({});
-  const sorter = useSort<Row>({ name: (r) => r.name.toLowerCase(), kind: (r) => r.kind, plan: (r) => r.plan_name, used: (r) => r.credits.used_milli, month: (r) => r.credits_milli, active: (r) => time(r.last_active), health: (r) => healthOf(r).word });
+  const sorter = useSort<Row>({ name: (r) => r.name.toLowerCase(), kind: (r) => r.kind, plan: (r) => r.plan_name, used: (r) => r.credits.used_milli, cost: (r) => r.cost_micro_usd, active: (r) => time(r.last_active), health: (r) => healthOf(r).word });
   const rows = useQuery({ queryKey: ["admin", "customers", "all"], queryFn: () => ok(client.GET("/api/admin/customers", { params: { query: {} } })), ...poll.lists });
   const plans = useQuery({ queryKey: ["admin", "plans"], queryFn: () => ok(client.GET("/api/admin/plans")) });
 
@@ -192,9 +192,7 @@ export function CustomersPage() {
                   <SortTh id="kind" label="Kind" s={sorter} />
                   <SortTh id="plan" label="Plan" s={sorter} />
                   <Th>Access</Th>
-                  <SortTh id="used" label="AI credits used" s={sorter} className="text-right" />
-                  <SortTh id="month" label="Used this month" s={sorter} className="text-right" />
-                  <Th>Skips directory</Th>
+                  <SortTh id="used" label="Credits used" s={sorter} className="text-right" />
                   <SortTh id="active" label="Last activity" s={sorter} />
                   <SortTh id="health" label="Health" s={sorter} />
                 </tr>
@@ -208,7 +206,7 @@ export function CustomersPage() {
                 return (
                   <tbody key={g.key} aria-label={g.title}>
                     <tr className="bg-surface-2">
-                      <th scope="rowgroup" colSpan={9} className="border-b border-line px-3 py-2 text-left font-normal">
+                      <th scope="rowgroup" colSpan={7} className="border-b border-line px-3 py-2 text-left font-normal">
                         <button type="button" aria-expanded={open} onClick={() => setOpened({ ...opened, [g.key]: !open })} className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg text-left">
                           <ChevronDown className={cx("size-4 shrink-0 text-muted transition-transform duration-150", !open && "-rotate-90")} aria-hidden />
                           <Pill tone={g.tone}>{g.title}</Pill>
@@ -235,10 +233,10 @@ function CustomerLine({ row }: { row: Row }) {
   return (
     <tr className="hover:bg-surface-2">
       <Td label="Customer">
-        <A to="/customers/$id" params={{ id: row.id }} className="font-semibold text-ink hover:text-primary hover:underline">
+        <A to="/customers/$id" params={{ id: row.id }} title={row.name} className="block max-w-[11rem] truncate font-semibold text-ink hover:text-primary hover:underline">
           {row.name}
         </A>
-        <span className="block font-mono text-label text-muted">{row.slug}</span>
+        <span className="block max-w-[11rem] truncate font-mono text-label text-muted" title={row.slug}>{row.slug}</span>
       </Td>
       <Td label="Kind">
         <KindBadge kind={row.kind} />
@@ -247,17 +245,13 @@ function CustomerLine({ row }: { row: Row }) {
       <Td label="Access">
         <AccessPill row={row} />
       </Td>
-      <Td label="AI credits used" className="tnum text-right">
+      <Td label="Credits used" className="tnum text-right">
         {credits(row.credits.used_milli, false)} / {row.credits.allowance == null ? "No limit" : row.credits.allowance}
         {row.credits.allowance ? <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3"><span className={row.credits.used_milli >= row.credits.allowance * 1000 ? "block h-full bg-error" : row.credits.used_milli >= row.credits.allowance * 800 ? "block h-full bg-attention" : "block h-full bg-primary"} style={{ width: `${Math.min(100, row.credits.used_milli / row.credits.allowance / 10)}%` }} /></span> : null}
-        {row.waiting > 0 && <span className="ml-2 inline-block"><Pill tone="attention">{row.waiting} waiting</Pill></span>}
+        <span className="block text-label whitespace-nowrap text-muted" title="What vendors billed the platform this month">{usd(row.cost_micro_usd)} cost</span>
+        {row.waiting > 0 && <span className="mt-1 inline-block"><Pill tone="attention">{row.waiting} waiting</Pill></span>}
       </Td>
-      <Td label="Used this month" className="tnum text-right">
-        {credits(row.credits_milli, false)}
-        <span className="block text-label text-muted">{usd(row.cost_micro_usd)} cost</span>
-      </Td>
-      <Td label="Skips directory" className="text-muted">{row.features.includes("directory_bypass") ? "Allowed" : "Off"}</Td>
-      <Td label="Last activity" className="text-muted">{row.last_active ? ago(row.last_active) : "Never"}</Td>
+      <Td label="Last activity" className="whitespace-nowrap text-muted">{row.last_active ? ago(row.last_active) : "Never"}</Td>
       <Td label="Health">
         <Pill tone={health.tone}>{health.word}</Pill>
       </Td>
