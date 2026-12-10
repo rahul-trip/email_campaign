@@ -3,8 +3,10 @@ name: ci
 # Lean pull requests, full runs on main (decision 76; docs/technical/quality/ci-cd.md).
 # Pull request: lint, types, layers, web4's build and checks, gitleaks over the pull request's
 # commits, and only the affected tests (scripts/affected_tests.py --lean): Python on SQLite in at
-# most two shards (the whole suite when the selector says FULL, still on SQLite only), the web4
-# browser check when the app or the server it drives changed, Postgres in one job only when
+# most three shards (the whole suite when the selector says FULL, still on SQLite only), the web4
+# browser specs when the app or the server it drives changed (a server file that maps to a screen
+# runs only that screen's specs; the page crawl runs only when page code changed), Postgres in two
+# shards only when
 # outbound/db or tests/db/test_rls* change, the Docker image and dependency audits only when their
 # files change. web2/ and web3/ are retired: nothing here builds or tests them.
 # A push to main is selected the same way, against the commit main was at before the push.
@@ -58,6 +60,8 @@ jobs:
       browser_grep: ${{ steps.plan.outputs.browser_grep }}
       browser_files: ${{ steps.plan.outputs.browser_files }}
       browser_pass: ${{ steps.plan.outputs.browser_pass }}
+      spec_shards: ${{ steps.plan.outputs.spec_shards }}
+      spec_total: ${{ steps.plan.outputs.spec_total }}
       pg_targets: ${{ steps.plan.outputs.pg_targets }}
       pg_shards: ${{ steps.plan.outputs.pg_shards }}
       pg_total: ${{ steps.plan.outputs.pg_total }}
@@ -91,7 +95,7 @@ jobs:
             || uv run python -m scripts.affected_tests --full --github-output "$GITHUB_OUTPUT"
           {
             echo "### Tests chosen (full run: $FULL)"
-            grep -E '^(py_(reason|total)|browser(_reason|_grep|_files|_pass)?|pg_(total|targets)|image|audit)=' "$GITHUB_OUTPUT" | sed 's/^/- /'
+            grep -E '^(py_(reason|total)|browser(_reason|_grep|_files|_pass)?|spec_total|pg_(total|targets)|image|audit)=' "$GITHUB_OUTPUT" | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
 
   checks:
@@ -224,15 +228,87 @@ jobs:
 
   # Every page of web4, both kinds of workspace, light and dark, wide and narrow, and a few flows
   # (web4/scripts/browser-pass.mjs), against the real server and worker with fake vendors
-  # (scripts/e2e_server.py). One job: about ten minutes, most of it page loads.
-  web4-browser:
-    name: Web4 browser check
+  # (scripts/e2e_server.py). Split into four parts that run side by side (FLOWS), each on its own
+  # runner and its own server. It runs only when page code (web4/src, the crawl, the fake server,
+  # this workflow) changed, and on every full run; a server-only change skips it (ci-cd.md).
+  web4-crawl:
+    name: Web4 pages (${{ matrix.part }})
     needs: select
-    if: needs.select.outputs.browser == 'true'
+    if: needs.select.outputs.browser_pass == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: light-1440, flows: "P-light-1440,F-flows" }
+          - { part: light-390, flows: "P-light-390" }
+          - { part: dark-1440, flows: "P-dark-1440" }
+          - { part: dark-390, flows: "P-dark-390" }
     env:
       WEB4_URL: http://127.0.0.1:8765  # the Python server hands out web4/dist, as in production
+      API_URL: http://127.0.0.1:8765
+      FLOWS: ${{ matrix.flows }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web4/package-lock.json
+      - run: uv sync --frozen
+      - run: npm ci
+        working-directory: web4
+      - run: npm run build
+        working-directory: web4
+      # Drives the runner's own Chrome (channel "chrome"): no browser download, no apt. The server
+      # is `uv run python -m scripts.e2e_server` (:8765, serving web4/dist built above, a new
+      # throwaway database each start); this step starts it, waits for /api/health, seeds invented
+      # leads and a job-search workspace (web4/scripts/seed-e2e.sh), waits for the worker's drafts
+      # and stops it by PID.
+      - name: Every page and flow, on the fake-vendor server
+        run: |
+          uv run python -m scripts.e2e_server > e2e-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 60); do curl -sf "$API_URL/api/health" > /dev/null && break; sleep 1; done
+          curl -sf "$API_URL/api/health"
+          sh web4/scripts/seed-e2e.sh
+          sleep 30  # the worker writes the drafts the pages show
+          cd web4 && node scripts/browser-pass.mjs
+      - name: Report, screenshots and server log of a failed check
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web4-browser-pass-${{ matrix.part }}
+          path: |
+            web4/test-results/
+            e2e-server.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # web4/e2e/*.spec.ts: the safety specs (approval, public pages, destructive actions, roles) and
+  # the chat-app card (outbound/api/mcp/app.html). The whole suite is split with Playwright's
+  # --shard over three runners; a targeted run (tags or changed specs) is one runner. Each runner's
+  # server is started by Playwright itself (`webServer` in web4/playwright.config.ts), unseeded:
+  # the specs make their own data.
+  web4-specs:
+    name: Web4 browser specs (${{ matrix.shard }}/${{ needs.select.outputs.spec_total }})
+    needs: select
+    if: needs.select.outputs.browser == 'true' && needs.select.outputs.spec_total != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.select.outputs.spec_shards) }}
+    env:
+      WEB4_URL: http://127.0.0.1:8765
       API_URL: http://127.0.0.1:8765
     steps:
       - uses: actions/checkout@v4
@@ -251,48 +327,27 @@ jobs:
         working-directory: web4
       - run: npm run build
         working-directory: web4
-      # Both checks below drive the runner's own Chrome (channel "chrome"): no browser download, no
-      # apt. Both run against `uv run python -m scripts.e2e_server` (:8765, serving web4/dist built
-      # above, a new throwaway database each start), each with its own server, so what one changes
-      # the other never sees. The browser pass step starts it, waits for /api/health, seeds invented
-      # leads and a job-search workspace (web4/scripts/seed-e2e.sh), waits for the worker's drafts
-      # and stops it by PID. The specs step's server is started by Playwright itself (`webServer`
-      # in web4/playwright.config.ts), unseeded: the specs make their own data.
-      # A targeted run (only tagged pages or specs changed) skips the crawl; see ci-cd.md.
-      - name: Every page and flow, on the fake-vendor server
-        if: needs.select.outputs.browser_pass == 'true'
-        run: |
-          uv run python -m scripts.e2e_server > e2e-server.log 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          for _ in $(seq 1 60); do curl -sf "$API_URL/api/health" > /dev/null && break; sleep 1; done
-          curl -sf "$API_URL/api/health"
-          sh web4/scripts/seed-e2e.sh
-          sleep 30  # the worker writes the drafts the pages show
-          cd web4 && node scripts/browser-pass.mjs
-      # web4/e2e/*.spec.ts: the safety specs (approval, public pages, destructive actions, roles)
-      # and the chat-app card (outbound/api/mcp/app.html). One worker (the config).
       - name: Browser specs, on a new fake-vendor server
         if: hashFiles('web4/e2e/*.spec.ts') != ''
         working-directory: web4
         env:
           GREP: ${{ needs.select.outputs.browser_grep }}
           SPECS: ${{ needs.select.outputs.browser_files }}
+          SHARD: ${{ matrix.shard }}/${{ needs.select.outputs.spec_total }}
         run: |
           # Grep and file names are checked to safe characters by scripts/affected_tests.py.
           # Playwright ANDs --grep with file names, so tagged tests and changed specs run apart.
-          if [ -z "$GREP$SPECS" ]; then npx playwright test --reporter=list; fi
+          if [ -z "$GREP$SPECS" ]; then npx playwright test --reporter=list --shard="$SHARD"; fi
           if [ -n "$GREP" ]; then npx playwright test --reporter=list --grep "$GREP"; fi
           # shellcheck disable=SC2086
           if [ -n "$SPECS" ]; then npx playwright test --reporter=list $SPECS; fi
-      - name: Report, screenshots, traces and server log of a failed check
+      - name: Report, traces and server log of a failed check
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: web4-browser-pass
+          name: web4-browser-specs-${{ matrix.shard }}
           path: |
             web4/test-results/
-            e2e-server.log
           retention-days: 7
           if-no-files-found: ignore
 
@@ -361,7 +416,7 @@ jobs:
   ci-result:
     name: CI result
     if: always()
-    needs: [select, checks, tests-sqlite, tests-postgres, web4, web4-browser, image, security]
+    needs: [select, checks, tests-sqlite, tests-postgres, web4, web4-crawl, web4-specs, image, security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

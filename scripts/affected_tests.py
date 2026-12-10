@@ -29,15 +29,17 @@ or a graph that cannot be built. ``--full`` forces it.
 Browser check (``web4/scripts/browser-pass.mjs``, every web4 page against the real server with fake
 vendors): it runs when web4's own app changes, or anything the server it drives is made of
 (``outbound/``, ``scripts/e2e_server.py``, the fakes, dependencies, CI), and for any file this
-script does not know. Docs and tests do not run it. web4's types, tokens, build and API client are a
-CI job that always runs.
+script does not know. Docs and tests do not run it. A server file the browser sees maps to the
+specs of its screens (``BROWSER_TAGS``) and never runs the crawl; the crawl runs only when page
+code, the crawl, the fake server or the workflow changed, or on a full run. web4's types, tokens,
+build and API client are a CI job that always runs.
 
 ``web2/`` and ``web3/`` are retired: kept in the repository, never built or tested, so a change
 there selects nothing.
 
 CI (``.github/workflows/ci.yml``) runs this with ``--github-output`` to size its test jobs. On a
-pull request it adds ``--lean`` (decision 76): Python on at most two shards, Postgres only for
-``outbound/db``, and the Docker image and dependency audits only when their files change.
+pull request it adds ``--lean`` (decision 76): Python on at most three shards, Postgres (two shards)
+only for ``outbound/db``, and the Docker image and dependency audits only when their files change.
 """
 
 from __future__ import annotations
@@ -353,9 +355,32 @@ BROWSER_TAGS: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = tuple(
         (_PAGES + r"settings/Plan\.tsx$", ("@credits",)),
         (_PAGES + r"settings/(?!Plan\.tsx$)", ("@roles",)),
         (r"^web4/src/admin/", ("@admin",)),
-        (r"^outbound/api/mcp/app\.html$", ("@mcp",)),
+        # Server files the browser sees, mapped to the specs of the screens they feed (no crawl). A
+        # server file not listed here (app wiring, auth, schemas, shared services) runs everything.
+        (r"^outbound/api/mcp/", ("@mcp",)),
+        (r"^outbound/api/routers/admin\.py$", ("@admin",)),
+        (r"^outbound/services/(admin|staff_alerts)\.py$", ("@admin",)),
+        (r"^outbound/api/(proof_html\.py|routers/proof\.py)$", ("@proof",)),
+        (r"^outbound/api/routers/team\.py$", ("@roles",)),
+        (r"^outbound/api/routers/usage\.py$", ("@credits",)),
     )
 )
+# The browser-pass crawl (a screenshot of every page) runs only when what a page shows could have
+# changed: the app, the crawl, the fake server and its fakes, the workflow. A server-only change
+# that maps to tags above never runs it; main and the nightly run do (``--full``).
+CRAWL_PATHS = tuple(
+    re.compile(p)
+    for p in (
+        r"^web4/src/",
+        r"^web4/scripts/",
+        r"^web4/(index\.html|vite\.config\.[a-z]+|package(-lock)?\.json)$",
+        r"^scripts/e2e_server\.py$",
+        r"^tests/stages/(world|fakes)\.py$",
+        r"^\.github/workflows/",
+        r"^outbound/api/mcp/app\.html$",
+    )
+)
+SPEC_SHARDS = 3  # the whole Playwright suite on this many runners (``--shard``)
 # A changed spec runs itself (helpers.ts is shared, so it runs everything).
 BROWSER_SPEC = re.compile(r"^web4/e2e/([A-Za-z0-9_.-]+)\.spec\.ts$")
 _TAG = re.compile(r"^@[a-z0-9-]+$")
@@ -370,10 +395,11 @@ class Selection:
     reason: str = ""
     files: list[str] = field(default_factory=list)  # test files, or spec names for the browser
     tags: list[str] = field(default_factory=list)  # browser only: Playwright tags (targeted run)
+    crawl: bool = False  # browser only: the browser-pass crawl runs too
 
     @staticmethod
-    def everything(reason: str) -> Selection:
-        return Selection(full=True, reason=reason)
+    def everything(reason: str, crawl: bool = True) -> Selection:
+        return Selection(full=True, reason=reason, crawl=crawl)
 
 
 @dataclass
@@ -503,6 +529,7 @@ def select_browser(changed: Sequence[str]) -> Selection:
     relevant = [p for p in changed if not _matches(p, BROWSER_IGNORED)]
     if not relevant:
         return Selection(reason="nothing it can notice changed")
+    crawl = any(_matches(p, CRAWL_PATHS) for p in relevant)
     tags: set[str] = set()
     specs: set[str] = set()
     for path in relevant:
@@ -512,13 +539,14 @@ def select_browser(changed: Sequence[str]) -> Selection:
             continue
         found = [t for pattern, ts in BROWSER_TAGS if pattern.search(path) for t in ts]
         if not found:
-            return Selection.everything(f"{path} can change what the browser check sees")
+            return Selection.everything(f"{path} can change what the browser check sees", crawl)
         tags.update(found)
     return Selection(
         full=True,
         reason="only pages with tagged specs changed",
         files=sorted(specs),
         tags=sorted(tags),
+        crawl=crawl,
     )
 
 
@@ -528,8 +556,15 @@ def browser_grep(browser: Selection) -> str:
 
 
 def browser_pass(browser: Selection) -> bool:
-    """Whether the browser-pass crawl runs: on every full browser run, never on a targeted one."""
-    return browser.full and not (browser.tags or browser.files)
+    """Whether the browser-pass crawl runs: page code changed, or a full run was requested."""
+    return browser.full and browser.crawl
+
+
+def spec_shards(browser: Selection) -> int:
+    """Runners for the Playwright specs: the whole suite is split; a targeted run is one job."""
+    if not browser.full:
+        return 0
+    return 1 if (browser.tags or browser.files) else SPEC_SHARDS
 
 
 # --- shards -----------------------------------------------------------------------------------
@@ -581,7 +616,8 @@ def make_plan(python: Selection, browser: Selection, py_weights: dict[str, float
 # deploy and on a pull request labelled `full-tests`, so what a lean run skips is still caught
 # before anything ships.
 
-LEAN_PY_SHARDS = 2  # Python on SQLite: at most two runners, even for the whole suite
+LEAN_PY_SHARDS = 3  # Python on SQLite: at most three runners, even for the whole suite
+LEAN_PG_SHARDS = 2  # Postgres on a pull request: two runners
 # Postgres runs on a pull request only when the database layer or row-level security changes.
 LEAN_PG_PATHS = tuple(re.compile(p) for p in (r"^outbound/db/", r"^tests/db/test_rls[^/]*\.py$"))
 LEAN_PG_TARGETS = ("tests/db", "tests/api")
@@ -615,7 +651,7 @@ def lean(plan: Plan, changed: Sequence[str]) -> Plan:
         browser=plan.browser,
         py_shards=min(plan.py_shards, LEAN_PY_SHARDS),
         pg_targets=list(LEAN_PG_TARGETS) if postgres else [],
-        pg_shards=1 if postgres else 0,
+        pg_shards=LEAN_PG_SHARDS if postgres else 0,
         image=any(_matches(p, LEAN_IMAGE_PATHS) for p in changed),
         audit=any(_matches(p, LEAN_AUDIT_PATHS) for p in changed),
     )
@@ -636,6 +672,7 @@ def plan_json(plan: Plan) -> dict[str, object]:
             "grep": browser_grep(plan.browser),
             "files": plan.browser.files,
             "pass": browser_pass(plan.browser),
+            "spec_shards": spec_shards(plan.browser),
         },
     }
 
@@ -658,6 +695,8 @@ def github_output(plan: Plan) -> str:
         "browser_grep": browser_grep(plan.browser),
         "browser_files": " ".join(f for f in plan.browser.files if _SAFE.match(f)),
         "browser_pass": str(browser_pass(plan.browser)).lower(),
+        "spec_shards": json.dumps(list(range(1, spec_shards(plan.browser) + 1))),
+        "spec_total": str(spec_shards(plan.browser)),
         "pg_targets": " ".join(t for t in plan.pg_targets if _SAFE.match(t)),
         "pg_shards": json.dumps(list(range(1, plan.pg_shards + 1))),
         "pg_total": str(plan.pg_shards),

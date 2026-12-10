@@ -3,6 +3,7 @@
 // `WEB4_URL=http://127.0.0.1:8765 node scripts/browser-pass.mjs` from web4/. Without WEB4_URL it drives the dev server on :5176.
 // Uses the machine's own Chrome. Read-only except the flows marked WRITE (they change only the fake server's invented data).
 // STATES=1 (after seed-e2e-states.sh): the full state matrix, shots/<flow>/<scenario>-<account>-<scheme>-<width>.png, a contact sheet index.html per flow.
+// FLOWS=a,b (CI shards the crawl): only these parts run. Without STATES the parts are P-<scheme>-<width> (the routes, signed-in; P-light-1440 also the signed-out pages) and F-flows (the write flows); with STATES the flows F0-shell..F5-settings, F6-public and F7-admin. Unset: all.
 // Output: test-results/browser-pass/{report.json, shots/*.png} under web4/. Exits 1 when a page has a problem or a flow fails.
 import { chromium } from "@playwright/test";
 import { writeFileSync, mkdirSync, readdirSync, existsSync, symlinkSync, unlinkSync } from "node:fs";
@@ -23,6 +24,8 @@ const PUBLIC = ["/sign-in", "/forgot-password", "/sign-in-link?token=bad", "/wor
 const STATES = process.env.STATES === "1";
 const PASSWORD = "E2e-password-1234567!";
 const ACCOUNTS = { operator: "operator@e2e.example", member: "member@e2e.example", viewer: "staff@e2e.example" };
+const ONLY = process.env.FLOWS ? process.env.FLOWS.split(",").map((x) => x.trim()).filter(Boolean) : null;
+const want = (part) => !ONLY || ONLY.includes(part);
 const report = { pages: [], flows: [], interactions: [], ratios: [] };
 const b = await chromium.launch({ channel: "chrome" });
 async function session(scheme, width, account = "operator", extra = {}) {
@@ -75,6 +78,7 @@ async function check(page, url, name, shot = `${OUT}/${name}.png`) {
   return true;
 }
 for (const scheme of ["light", "dark"]) for (const width of STATES ? [] : [1440, 390]) {
+  if (!want(`P-${scheme}-${width}`)) continue;
   const { ctx, page } = await session(scheme, width);
   for (const ws of ["default", "alex-job-search"]) for (const r of ROUTES) await check(page, `/w/${ws}${r}`, `${scheme}-${width}-${ws === "default" ? "cs" : "js"}${r.replace(/[/?=]/g, "_")}`);
   if (scheme === "light" && width === 1440) for (const p of PUBLIC) await check(page, p, `pub${p.replace(/[/?=]/g, "_")}`);
@@ -192,6 +196,7 @@ if (STATES) {
     await ctx.close(); }
   };
   for (const FLOW of ["F0-shell", "F1-daily", "F2-find", "F3-records", "F4-setup", "F5-settings"]) {
+  if (!want(FLOW)) continue;
   for (const scheme of SCHEMES) for (const width of WIDTHS) for (const account of ROLES) {
     const jobs = MATRIX.filter((m) => m.flow === FLOW && m.accounts.includes(account) && (!SCEN || m.scenarios.some((x) => x && SCEN.includes(SC[x])))); if (!jobs.length) continue;
     let { ctx, page } = await session(scheme, width, account);
@@ -248,11 +253,12 @@ if (STATES) {
     await s.ctx.close();
   }
   };
-  if (!SCEN) { await runPublic(); finish("F6-public"); finish("F7-admin"); }
+  if (!SCEN && (want("F6-public") || want("F7-admin"))) { await runPublic(); finish("F6-public"); finish("F7-admin"); }
 }
 // Flows (light, 1440). WRITE flows change only invented test data on the fake server.
-const { page } = await session("light", 1440);
-const flow = async (name, fn) => { try { report.flows.push({ name, ok: true, note: await fn() }); } catch (e) { report.flows.push({ name, ok: false, note: String(e).slice(0, 300) }); } };
+const doFlows = want("F-flows");
+const { page } = doFlows ? await session("light", 1440) : {};
+const flow = async (name, fn) => { if (!doFlows) return; try { report.flows.push({ name, ok: true, note: await fn() }); } catch (e) { report.flows.push({ name, ok: false, note: String(e).slice(0, 300) }); } };
 await flow("archive + undo (WRITE)", async () => {
   await page.goto(B + "/w/default/leads?tab=all"); await page.waitForTimeout(2000);
   const before = await page.getByRole("button", { name: /^Archive/ }).count();

@@ -343,7 +343,7 @@ def test_a_full_run_has_the_whole_matrix() -> None:
     assert plan.pg_targets == ["tests"] and plan.browser.full and plan.image and plan.audit
 
 
-def test_a_lean_full_selection_runs_sqlite_on_two_shards_and_the_browser_check() -> None:
+def test_a_lean_full_selection_runs_sqlite_on_three_shards_and_the_browser_check() -> None:
     plan = at.lean(_full_plan(), ["outbound/config.py"])
     assert plan.python.full and plan.py_shards == at.LEAN_PY_SHARDS
     assert plan.browser.full
@@ -365,7 +365,7 @@ def test_nothing_selected_runs_no_jobs() -> None:
 )
 def test_a_lean_run_adds_one_postgres_job_for_the_database_layer(path: str) -> None:
     plan = at.lean(_full_plan(), [path])
-    assert plan.pg_shards == 1 and plan.pg_targets == ["tests/db", "tests/api"]
+    assert plan.pg_shards == at.LEAN_PG_SHARDS and plan.pg_targets == ["tests/db", "tests/api"]
 
 
 @pytest.mark.parametrize(
@@ -419,10 +419,11 @@ def test_the_named_tests_exist() -> None:
 def test_a_review_page_change_runs_only_review_specs_and_no_pass() -> None:
     browser = select_browser(["web4/src/pages/review/Panel.tsx"])
     assert browser.full and browser.tags == ["@review"]
-    assert at.browser_grep(browser) == "@review" and not at.browser_pass(browser)
+    assert at.browser_grep(browser) == "@review" and at.browser_pass(browser)  # page code: crawl
     out = at.github_output(at.make_plan(Selection(), browser, {}))
     lines = dict(line.split("=", 1) for line in out.splitlines())
-    assert lines["browser_grep"] == "@review" and lines["browser_pass"] == "false"
+    assert lines["browser_grep"] == "@review" and lines["browser_pass"] == "true"
+    assert lines["spec_total"] == "1"
 
 
 def test_a_spec_change_runs_that_spec_file() -> None:
@@ -435,6 +436,7 @@ def test_a_spec_change_runs_that_spec_file() -> None:
         "grep": "",
         "files": ["e2e/journey.spec.ts"],
         "pass": False,
+        "spec_shards": 1,
     }
 
 
@@ -449,7 +451,8 @@ def test_a_spec_change_runs_that_spec_file() -> None:
 def test_shared_or_mixed_changes_run_the_whole_browser_check(changed: list[str]) -> None:
     browser = select_browser(changed)
     assert browser.full and not browser.tags and not browser.files
-    assert at.browser_pass(browser) and at.browser_grep(browser) == ""
+    assert at.browser_pass(browser) == any(c.startswith("web4/src") for c in changed)
+    assert at.browser_grep(browser) == ""
 
 
 def test_a_full_run_ignores_the_tag_map() -> None:
@@ -548,3 +551,33 @@ def test_a_schemas_class_change_selects_its_users() -> None:
     assert not result.full
     assert "tests/api/test_leads.py" in result.files
     assert "tests/api/test_campaigns.py" not in result.files
+
+
+def test_the_admin_router_runs_only_admin_specs_and_no_crawl() -> None:
+    browser = select_browser(["outbound/api/routers/admin.py", "docs/PLAN.md"])
+    assert browser.full and browser.tags == ["@admin"] and not browser.files
+    assert not at.browser_pass(browser) and at.spec_shards(browser) == 1
+
+
+def test_a_web4_page_change_runs_the_crawl() -> None:
+    assert at.browser_pass(select_browser(["web4/src/pages/Today.tsx"]))
+    assert at.browser_pass(select_browser(["web4/scripts/browser-pass.mjs"]))
+    assert at.browser_pass(select_browser(["scripts/e2e_server.py"]))
+
+
+@pytest.mark.parametrize("path", ["outbound/api/app.py", "outbound/api/deps.py", "pyproject.toml"])
+def test_a_global_server_file_runs_every_spec_but_not_the_crawl(path: str) -> None:
+    browser = select_browser([path])
+    assert browser.full and not browser.tags and not browser.files
+    assert not at.browser_pass(browser)
+    assert at.spec_shards(browser) == at.SPEC_SHARDS
+
+
+def test_a_full_run_crawls_and_splits_the_specs() -> None:
+    plan = at.compute([], full=True)
+    assert at.browser_pass(plan.browser) and at.spec_shards(plan.browser) == at.SPEC_SHARDS
+
+
+def test_a_lean_run_uses_three_sqlite_and_two_postgres_shards() -> None:
+    plan = at.lean(_full_plan(), ["outbound/db/models.py"])
+    assert plan.py_shards == 3 == at.LEAN_PY_SHARDS and plan.pg_shards == at.LEAN_PG_SHARDS == 2
