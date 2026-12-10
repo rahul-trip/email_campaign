@@ -169,7 +169,7 @@ def test_a_failing_platform_job_is_named_in_the_alert_and_the_others_still_run(
 
 
 def test_a_key_change_or_test_in_the_console_makes_the_worker_try_every_key_again(
-    engine: Engine, factory: UnitOfWorkFactory, ws: str
+    engine: Engine, platform_engine: Engine, ws: str
 ) -> None:
     from dataclasses import replace
 
@@ -185,7 +185,7 @@ def test_a_key_change_or_test_in_the_console_makes_the_worker_try_every_key_agai
     with pytest.raises(ProviderAuthError):
         KeyPool([Refused()], labels=["h1"]).search()
     assert ("tavily", "h1") in _aside  # set aside for an hour
-    built = container(engine, factory)
+    built = container_for(Settings(_env_file=None), engine, platform_engine)
     with built.platform() as p:
         current, version = p.settings.get()
         p.settings.save(
