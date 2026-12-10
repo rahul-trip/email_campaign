@@ -6,7 +6,6 @@ import { client, ok, type Schemas } from "../api/client";
 import { useCurrent } from "../app/session";
 import { words as plainWords } from "../lib/format";
 import { useSay, useWhen } from "../lib/words";
-import { StatusBadge } from "../ui/badges";
 import { Block, Button, buttonClass, Empty, ErrorState } from "../ui/core";
 import { Field, Input, Textarea } from "../ui/form";
 import { FilterPill } from "../ui/nav";
@@ -54,15 +53,23 @@ export function CompliancePage() {
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   // The Policies page exists only while the country rules apply (staff switch them on; decision 47).
   // Asked for while they do not, it falls back to Do not contact.
+  if (view === "policies" && settings.data && settings.data.country_rules !== "on") {
+    return (
+      <SettingsLayout active="dnc" subtitle="Who is never contacted.">
+        <Notice tone="warn" title="Country rules are off for this workspace">There are no country rules to show here.</Notice>
+        <DoNotContact />
+      </SettingsLayout>
+    );
+  }
   if (view === "policies" && settings.data?.country_rules === "on") {
     return (
-      <SettingsLayout active="policies" title="Policies & privacy" subtitle="Country rules decide who may be emailed and which footer each email carries. A lawyer should review each one.">
+      <SettingsLayout active="policies" subtitle="Country rules decide who may be emailed and which footer each email carries. A lawyer should review each one.">
         <PoliciesBody can={admin && !viewing} />
       </SettingsLayout>
     );
   }
   return (
-    <SettingsLayout active="dnc" title="Do not contact & privacy" subtitle={say("Who is never contacted, what happens when someone opts out, and erasure on request.", "Who is never written to, what happens when someone says no, and erasure on request.")}>
+    <SettingsLayout active="dnc" subtitle={say("Who is never contacted, what happens when someone opts out, and erasure on request.", "Who is never written to, what happens when someone says no, and erasure on request.")}>
       <DoNotContact />
       <OptOutHandling />
       <DataRequests />
@@ -178,7 +185,7 @@ function DoNotContact() {
       ) : !entries.data ? (
         <Block className="h-48" />
       ) : rows.length === 0 ? (
-        <Empty title="Nobody is on the list yet">Add an address or a domain to stop all contact with it. People who reply with a no are added here automatically.</Empty>
+        <Empty title="Nobody is on the list yet">An address or a domain on this list is never contacted. People who reply with a no are added here automatically.</Empty>
       ) : (
         <>
           <div role="group" aria-label="Filter by reason" className="mb-3 flex flex-wrap gap-2">
@@ -238,19 +245,16 @@ function DoNotContact() {
 function OptOutHandling() {
   const say = useSay();
   return (
-    <Panel title="Automatic opt-out handling" subtitle="Always on. It reads every connected mailbox's inbox, so nobody has to remember to add these.">
+    <Panel title="Automatic opt-out handling" subtitle="Always on, for every list below. It reads every connected mailbox's inbox, so nobody has to remember to add these.">
       <Rows>
         <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <span className="text-body text-ink">Replies saying no or unsubscribe are added to Do not contact</span>
-          <StatusBadge kind="pass" />
         </li>
         <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <span className="text-body text-ink">Hard bounces mark the address invalid, so it is not tried again</span>
-          <StatusBadge kind="pass" />
         </li>
         <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <span className="text-body text-ink">{say("Anyone on the list is checked again right before every draft", "Anyone on the list is checked again right before every note is drafted")}</span>
-          <StatusBadge kind="pass" />
         </li>
       </Rows>
     </Panel>
@@ -301,7 +305,7 @@ function DataRequests() {
           </form>
         </>
       ) : (
-        <p className="text-body text-muted">{viewing ? "Read-only access: nobody can be erased from here." : "Only workspace admins erase people. Ask one of them."}</p>
+        <p className="text-body text-muted">{viewing ? "Read-only access: nobody can be erased from here." : "Members can add to Do not contact; only workspace admins erase people. Ask one of them."}</p>
       )}
       {result && (
         <Notice tone={result.drafts_left.length ? "warn" : "good"} title={result.found ? "Done" : "That address was not in the system, but it is now on Do not contact"} className="mt-4">
@@ -363,7 +367,7 @@ function CountryRules() {
     mutationFn: () => ok(client.POST("/api/companies/release-policy-holds")),
     onSuccess: (r) => {
       for (const key of ["companies", "status", "lead"]) void queryClient.invalidateQueries({ queryKey: [key] });
-      toast({ message: r.released === 1 ? `1 ${say("lead", "company")} went on.` : `${r.released} ${say("leads", "companies")} went on.` });
+      toast({ message: r.released === 1 ? `1 ${say("account", "company")} went on.` : `${r.released} ${say("accounts", "companies")} went on.` });
     },
   });
   if (settings.isError) return <ErrorState onRetry={() => void settings.refetch()} />;
@@ -374,7 +378,7 @@ function CountryRules() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
         <div className="min-w-0">
           <div className="text-body font-semibold text-ink">Country rules — on</div>
-          <p className="text-small text-muted">Each {say("lead", "company")} is checked against its country's rule at every step.</p>
+          <p className="text-small text-muted">Each {say("account", "company")} is checked against its country's rule at every step.</p>
         </div>
         <Link to="/compliance" search={{ view: "policies" }} className={buttonClass("secondary", "sm")}>
           Policies & privacy <ChevronRight className="size-4" aria-hidden />
@@ -386,12 +390,12 @@ function CountryRules() {
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
       <div className="min-w-0">
         <div className="text-body font-semibold text-ink">Country rules — off for this workspace</div>
-        <p className="text-small text-muted">No {say("lead", "company")} is held or blocked because of its country. Do not contact still applies, and footers follow Sending limits.</p>
+        <p className="text-small text-muted">No {say("account", "company")} is held or blocked because of its country. Do not contact still applies, and footers follow Sending limits.</p>
       </div>
       {can && (
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" busy={release.isPending} onClick={() => release.mutate()}>
-            Release {say("leads", "companies")} still held
+            Release {say("accounts", "companies")} still held
           </Button>
           <Button variant="secondary" size="sm" busy={flip.isPending} onClick={() => flip.mutate(true)}>
             Switch back on

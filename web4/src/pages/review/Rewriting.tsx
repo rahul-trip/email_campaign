@@ -10,7 +10,7 @@ const GIVE_UP = 5 * 60_000;
  * for up to five minutes; the new note (or, when the rewrite fails, the earlier note flagged
  * "The rewrite did not finish") replaces it as soon as the queue has it.
  */
-export function RewritingNote({ name }: { name: string }) {
+export function RewritingNote({ name, onCancel }: { name: string; onCancel?: () => void }) {
   const queryClient = useQueryClient();
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -35,6 +35,11 @@ export function RewritingNote({ name }: { name: string }) {
           ? `${name}: this is taking longer than usual. Your earlier note comes back on its own if the rewrite does not finish.`
           : `${name}: the new note appears here when it is written. If it cannot be written, your earlier note comes back.`}
       </p>
+      {onCancel && (
+        <button type="button" onClick={onCancel} className="mt-3 min-h-9 rounded-control border border-line-strong bg-surface px-3 text-small font-semibold text-ink hover:bg-surface-2">
+          Stop waiting
+        </button>
+      )}
     </div>
   );
 }

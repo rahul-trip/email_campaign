@@ -60,7 +60,7 @@ export function OnboardingFrame({ steps, step, reach, onGoto, children, rail }: 
                       </span>
                       <span className={cx("min-w-0 truncate text-small font-semibold", here ? "text-ink" : open ? "text-ink-2 group-hover:text-ink" : "text-faint", !here && "hidden sm:inline")}>
                         {s.name}
-                        {s.hint && <span className="ml-1 hidden font-normal text-muted xl:inline">{s.hint}</span>}
+                        {s.hint && <span className="sr-only">{s.hint}</span>}
                       </span>
                       <span className="sr-only">{here ? "(current step)" : done ? "(done)" : open ? "" : "(not open yet)"}</span>
                     </span>

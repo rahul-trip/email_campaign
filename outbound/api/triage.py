@@ -30,9 +30,11 @@ def _dump(value: Any) -> Any:
 
 
 def hot_lead_triage(
-    svc: Services, link: Callable[[str], str]
+    svc: Services, link: Callable[[str], str], *, with_domain: bool = False
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """Every hot lead's triage row, numbered, best fit first, and how many have each action."""
+    """Every hot lead's triage row, numbered, best fit first, and how many have each action.
+    ``with_domain`` adds each company's website (the web app's logos); the chat's rows and a
+    caller that does not ask are unchanged."""
     hot = _dump(
         lead_routes.companies(
             svc, status=None, hold_reason=None, campaign_id=None, q=None,
@@ -74,4 +76,8 @@ def hot_lead_triage(
         {"n": i + 1, "kind": present.ACTION_KINDS.get(r["action"], "wait"), **r}
         for i, r in enumerate(rows)
     ]
+    if with_domain:
+        sites = {r["id"]: r.get("domain") for r in hot}
+        for row in numbered:
+            row["domain"] = sites.get(row["id"])
     return numbered, present.triage_counts(rows)

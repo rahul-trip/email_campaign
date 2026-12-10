@@ -9,7 +9,7 @@ export const PAGE_SIZE = 25;
 
 type ListParams = NonNullable<operations["companies_api_companies_get"]["parameters"]["query"]>;
 export type OutcomeFilter = NonNullable<ListParams["outcome"]>;
-const OUTCOME_FILTERS: readonly OutcomeFilter[] = ["any", "none", "replied", "interview", "not_here", "no"];
+const OUTCOME_FILTERS: readonly OutcomeFilter[] = ["any", "none", "replied", "interview", "not_here", "no", "meeting", "not_now"];
 export type PlanFilter = NonNullable<ListParams["plan"]>;
 const PLAN_FILTERS: readonly PlanFilter[] = ["any", "approve", "linkedin", "add_person", "retry", "wait", "skip"];
 export const SOURCES: Record<Schemas["CompanySource"], string> = {

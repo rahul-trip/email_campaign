@@ -57,7 +57,21 @@ export function PoliciesBody({ can }: { can: boolean }) {
             <Empty title="No country rules yet">Countries without a rule are held until one is added.</Empty>
           </div>
         ) : (
-          <div className="relative overflow-x-auto">
+          <>
+            <p className="border-b border-line px-5 py-3 text-small text-muted">
+              {rows.filter((p) => !p.reviewed_by).length === 0 ? "Every rule has been reviewed by a lawyer." : `${rows.filter((p) => !p.reviewed_by).length} of ${rows.length} rules are not reviewed by a lawyer yet.`}
+            </p>
+            <ul className="divide-y divide-line sm:hidden">
+              {rows.map((p) => (
+                <li key={p.country_code} className="flex flex-wrap items-center gap-2 px-4 py-3">
+                  <span className="min-w-0 flex-1 text-ink">{ruleCountry(p.country_code)}</span>
+                  <RulePill rule={p.rule} />
+                  {!p.reviewed_by && <span className="text-small font-semibold text-attention">Not reviewed</span>}
+                  {can && <Button variant="tertiary" size="sm" onClick={() => setEditing(p)} aria-label={`Edit ${ruleCountry(p.country_code)}`}>Edit</Button>}
+                </li>
+              ))}
+            </ul>
+          <div className="relative hidden overflow-x-auto sm:block">
             <table className="w-full text-body">
               <thead className="bg-surface-2 text-left text-small text-muted">
                 <tr>
@@ -81,7 +95,7 @@ export function PoliciesBody({ can }: { can: boolean }) {
                       <RulePill rule={p.rule} />
                     </td>
                     <td className="px-4 py-3 text-small text-muted" title={p.footer_template ?? undefined}>
-                      <span className="block max-w-56 truncate 2xl:max-w-80">{p.footer_template?.replace(/\s+/g, " ") || "–"}</span>
+                      <span className="block max-w-56 truncate 2xl:max-w-80">{p.footer_template ? "Legal name + postal address" : "–"}</span>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       {p.reviewed_by ? (
@@ -105,6 +119,7 @@ export function PoliciesBody({ can }: { can: boolean }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
       <ReleaseStrip can={can} />

@@ -1,5 +1,5 @@
 """What came of a company, for a job seeker, through the web routes: set, shown on the list,
-the lead and the quality report, filtered, refused for a seller, and invisible across
+the lead and the quality report, filtered, kept to each kind of workspace, and invisible across
 workspaces."""
 
 from __future__ import annotations
@@ -18,9 +18,10 @@ from outbound.config import Settings
 from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import (
+    SEEKER_OUTCOMES,
+    SELLER_OUTCOMES,
     CompanySource,
     ContactSource,
-    LeadOutcome,
     LinkedInState,
     MembershipRole,
     MessageState,
@@ -132,7 +133,7 @@ def test_an_outcome_is_set_shown_and_cleared_through_the_web_routes(
     assert "outcome" not in row
 
 
-@pytest.mark.parametrize("value", [o.value for o in LeadOutcome])
+@pytest.mark.parametrize("value", [o.value for o in SEEKER_OUTCOMES])
 def test_each_of_the_four_values_is_accepted(
     jo: Api, factory: UnitOfWorkFactory, seeker_ws: str, value: str
 ) -> None:
@@ -149,18 +150,58 @@ def test_a_bad_value_or_an_unknown_company_is_refused(
     assert put(jo, "nope", "no").status_code == 404  # type: ignore[attr-defined]
 
 
-def test_a_seller_is_refused_and_nothing_is_written(
-    seller: Api, factory: UnitOfWorkFactory, ws: str
+@pytest.mark.parametrize("value", [o.value for o in SELLER_OUTCOMES])
+def test_a_seller_records_the_sellers_four_outcomes(
+    seller: Api, factory: UnitOfWorkFactory, ws: str, value: str
 ) -> None:
     company_id = lead(factory, ws)
-    refused = put(seller, company_id, "replied")
+    saved = put(seller, company_id, value)
+    assert saved.status_code == 200, saved.text  # type: ignore[attr-defined]
+    assert saved.json()["outcome"]["outcome"] == value  # type: ignore[attr-defined]
+    assert seller.get(f"/api/companies/{company_id}").json()["outcome"]["outcome"] == value
+    [row] = seller.get("/api/companies", params={"outcome": value}).json()["items"]
+    assert row["id"] == company_id
+    assert put(seller, company_id, None).json() == {"outcome": None}  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("value", ["interview", "not_here"])
+def test_a_seller_is_refused_a_job_seekers_outcome_and_nothing_is_written(
+    seller: Api, factory: UnitOfWorkFactory, ws: str, value: str
+) -> None:
+    company_id = lead(factory, ws)
+    refused = put(seller, company_id, value)
     assert refused.status_code == 409  # type: ignore[attr-defined]
-    assert refused.json()["code"] == "not_job_seeker"  # type: ignore[attr-defined]
+    assert refused.json()["code"] == "outcome_not_for_workspace"  # type: ignore[attr-defined]
     with factory(ws) as uow:
         assert uow.lead_outcomes.counts()["contacted"] == 0
+        assert uow.lead_outcomes.get(company_id) is None
 
 
-def test_a_seller_never_sees_an_outcome_in_a_list_a_lead_or_the_quality_report(
+@pytest.mark.parametrize("value", ["meeting", "not_now"])
+def test_a_job_seeker_is_refused_a_sellers_outcome(
+    jo: Api, factory: UnitOfWorkFactory, seeker_ws: str, value: str
+) -> None:
+    company_id = lead(factory, seeker_ws)
+    refused = put(jo, company_id, value)
+    assert refused.status_code == 409  # type: ignore[attr-defined]
+    assert refused.json()["code"] == "outcome_not_for_workspace"  # type: ignore[attr-defined]
+
+
+def test_the_quality_report_counts_a_sellers_outcomes(
+    seller: Api, factory: UnitOfWorkFactory, ws: str
+) -> None:
+    assert "outcomes" not in seller.get(QUALITY).json()  # none recorded yet: as it was
+    ids = [lead(factory, ws, f"{n}.com") for n in "abcd"]
+    reach(factory, ws, ids[0], email=MessageState.SENT)  # waiting
+    put(seller, ids[1], "meeting")
+    put(seller, ids[2], "not_now")
+    put(seller, ids[3], "no")
+    assert seller.get(QUALITY).json()["outcomes"] == {
+        "contacted": 4, "waiting": 1, "replied": 0, "meeting": 1, "not_now": 1, "no": 1,
+    }  # fmt: skip
+
+
+def test_a_seller_sees_no_outcome_in_a_list_or_a_lead_until_one_is_recorded(
     seller: Api, factory: UnitOfWorkFactory, ws: str
 ) -> None:
     company_id = lead(factory, ws)
@@ -168,7 +209,6 @@ def test_a_seller_never_sees_an_outcome_in_a_list_a_lead_or_the_quality_report(
     [row] = seller.get("/api/companies").json()["items"]
     assert "outcome" not in row
     assert "outcome" not in seller.get(f"/api/companies/{company_id}").json()
-    assert "outcomes" not in seller.get(QUALITY).json()
 
 
 def test_the_quality_report_counts_a_job_seekers_outcomes(
@@ -191,7 +231,7 @@ def test_the_quality_report_counts_a_job_seekers_outcomes(
 def test_the_list_filters_by_each_outcome_any_and_none(
     jo: Api, factory: UnitOfWorkFactory, seeker_ws: str
 ) -> None:
-    ids = {o.value: lead(factory, seeker_ws, f"{o.value}.com") for o in LeadOutcome}
+    ids = {o.value: lead(factory, seeker_ws, f"{o.value}.com") for o in SEEKER_OUTCOMES}
     waiting = lead(factory, seeker_ws, "waiting.com")
     lead(factory, seeker_ws, "never.com")
     reach(factory, seeker_ws, waiting, linkedin=LinkedInState.SENT)

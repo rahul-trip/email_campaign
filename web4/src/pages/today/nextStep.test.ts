@@ -76,3 +76,12 @@ test("a corporate profile with roles only as the search's titles, and no salary 
   assert.deepEqual(roles, ["Total Rewards Manager"]);
   assert.equal(fs.filter((f) => f.missing && !f.optional).length, 0);
 });
+
+test("a seller is asked for the brief, then a first search, then a mailbox", () => {
+  const seller = { briefMissing: false, targets: 0, mailbox: "ok" as const };
+  assert.equal(nextStep({ ...base, seller: { ...seller, briefMissing: true } }).key, "brief");
+  assert.equal(nextStep({ ...base, searching: false, looked: 0, seller }).primary?.label, "Run your first search");
+  assert.equal(nextStep({ ...base, seller: { ...seller, mailbox: "none" } }).key, "mailbox");
+  assert.equal(nextStep({ ...base, seller: { ...seller, mailbox: "broken" } }).primary?.label, "Reconnect mailbox");
+  assert.equal(nextStep({ ...base, review: 2, seller: { ...seller, briefMissing: true } }).key, "review");
+});

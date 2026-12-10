@@ -135,7 +135,7 @@ export function Proof({ go, rail, seeker, set }: { go: (n: number) => void; rail
       <div>
         <div className="mb-2 flex items-baseline justify-between gap-3">
           <h2 className="text-heading font-semibold text-ink">Proof points from your background</h2>
-          <span className="tnum rounded-full bg-primary-soft px-2.5 text-label font-semibold text-primary-on-soft">{d.picked.length} of 3 picked</span>
+          <span className="tnum whitespace-nowrap rounded-full bg-primary-soft px-2.5 text-label font-semibold text-primary-on-soft">{d.picked.length} of 3 picked</span>
         </div>
         <ProofPicker items={seeker.proof} picked={d.picked} max={3} onToggle={toggle} onAdd={(t) => { set({ proof: [...seeker.proof, t] }); if (d.picked.length < 3) setD({ picked: [...d.picked, t] }); }} />
         {errors.proof && <p role="alert" className="mt-2 text-small text-error">{errors.proof}</p>}

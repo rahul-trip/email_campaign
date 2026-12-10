@@ -55,4 +55,4 @@ export const TableWrap = ({ children }: { children: ReactNode }) => (
 export const problemText = (error: unknown): string => (error instanceof Error && error.message ? error.message : "Something went wrong. Try again.");
 
 /** A dictionary noun inside a sentence: "Target profile" → "target profile", "ICP brief" stays. */
-export const inSentence = (word: string): string => (/^[A-Z][a-z]/.test(word) ? word[0]!.toLowerCase() + word.slice(1) : word);
+export const inSentence = (word: string): string => (/^[A-Z][a-z]/.test(word) && !/^[A-Z][a-z]+ [A-Z]/.test(word) ? word[0]!.toLowerCase() + word.slice(1) : word);

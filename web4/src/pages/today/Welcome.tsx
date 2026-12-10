@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { client, ok } from "../../api/client";
 import { useCurrent } from "../../app/session";
 import { cx } from "../../lib/cx";
+import { useMailboxState } from "../../lib/mailboxState";
 import { useCounts } from "../../lib/usage";
 import { setupDone, useSetup } from "../../lib/setup";
 import { useMode } from "../../mode/ModeContext";
@@ -78,6 +79,8 @@ function NextStepCard({ job, nouns, profile, kind }: { job: boolean; nouns: { me
   const { status, review } = useCounts();
   const runs = useRuns();
   const { fs, have } = useFacts(job, profile);
+  const mailbox = useMailboxState();
+  const campaigns = useCampaigns();
   const drafts = useQuery({
     queryKey: ["linkedin", "today"],
     queryFn: () => ok(client.GET("/api/linkedin", { params: { query: { state: "drafted", sort: "fit", limit: PAGE } } })),
@@ -95,6 +98,7 @@ function NextStepCard({ job, nouns, profile, kind }: { job: boolean; nouns: { me
     searching: !!runs.data?.some(isLive),
     looked,
     nouns,
+    seller: job ? undefined : { briefMissing: !!campaigns.data && !activeOf(campaigns.data)?.icp_brief, targets: looked, mailbox },
   });
   return (
     <Card as="section" className="p-5 sm:p-6" aria-labelledby="next-step">

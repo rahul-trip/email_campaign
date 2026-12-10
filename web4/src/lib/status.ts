@@ -218,12 +218,14 @@ export function leadOutcome(key: string, kind?: Kind): string {
 }
 
 /** The eight stages a lead passes through, as the journey page names them. */
-export const STAGES = ["Intake", "Research", "Qualification", "People", "Email address", "Copy", "Review", "Draft and outreach"] as const;
+export const STAGES = ["Intake", "Research", "Fit check", "People", "Email address", "Email", "Review", "Draft and outreach"] as const;
 /** The same eight in a job seeker's words. */
 const SEEKER_STAGE: Record<string, string> = { intake: "Added", research: "Research", qualification: "Fit check", people: "People", email: "Work address", copy: "Note", review: "Your check", outreach: "Draft in your mailbox" };
 const SEEKER_STAGES: readonly string[] = Object.values(SEEKER_STAGE);
+/** A seller's two stage names that differ from the server's labels. */
+const SELLER_STAGE: Record<string, string> = { qualification: "Fit check", copy: "Email" };
 /** A journey stage's name: the server's label for a seller, by its key for a job seeker. */
-export const journeyStage = (stage: { key: string; label: string }, kind?: Kind): string => (kind === "job_seeker" ? SEEKER_STAGE[stage.key] : undefined) ?? stage.label;
+export const journeyStage = (stage: { key: string; label: string }, kind?: Kind): string => (kind === "job_seeker" ? SEEKER_STAGE[stage.key] : undefined) ?? (SELLER_STAGE[stage.key] ?? stage.label);
 export const stagesFor = (kind?: Kind): readonly string[] => (kind === "job_seeker" ? SEEKER_STAGES : STAGES);
 
 /**

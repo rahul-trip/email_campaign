@@ -26,7 +26,7 @@ test("the bell words an intro-note notice as written, not as ready", async ({ pa
   await track(page);
   await signIn(page);
   await asJobSeeker(page);
-  await page.route("**/api/me/notifications", (route) =>
+  await page.route(/\/api\/me\/notifications(\?.*)?$/, (route) =>
     route.request().method() !== "GET"
       ? route.fallback()
       : route.fulfill({ json: { unread: 1, items: [{ id: "n1", kind: "drafts_ready", data: { drafts: 15, hot: 0 }, created_at: "2026-12-09T10:00:00+00:00", read: false, workspace_id: null }] } }),

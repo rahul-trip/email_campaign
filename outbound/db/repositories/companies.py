@@ -562,6 +562,25 @@ class CompanyRepository(ScopedRepository):
         )  # fmt: skip
         return [tuple(row) for row in self._session.execute(stmt)]
 
+    def with_signals(self) -> list[tuple[str, str | None, str, Any, Any, Any, Any, Any, Any]]:
+        """``(id, name, domain, news, triggers, hooks, hiring, tech, updated)`` of every company
+        here that has research, newest first. Only those parts of the research are fetched."""
+        research = CompanyRow.research
+        stmt = (
+            select(
+                CompanyRow.id, CompanyRow.name, CompanyRow.domain,
+                research["news_items"], research["triggers"], research["hooks"],
+                research["hiring"], research["tech"], CompanyRow.updated_at,
+            )
+            .where(
+                CompanyRow.workspace_id == self._workspace_id,
+                research.is_not(None),
+                _NOT_ARCHIVED,
+            )
+            .order_by(CompanyRow.created_at.desc(), CompanyRow.id.desc())
+        )  # fmt: skip
+        return [tuple(row) for row in self._session.execute(stmt)]
+
     def due_held(
         self, reason: HoldReason, limit: int, now: datetime | None = None
     ) -> list[Company]:

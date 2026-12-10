@@ -15,6 +15,8 @@ export type Words = {
   name: string;
   /** What the person writes down about who to look for. */
   criteria: string;
+  /** The phone and tight-spot label for the criteria page. */
+  criteriaShort: string;
   record: string;
   records: string;
   contact: string;
@@ -42,6 +44,7 @@ export const DICTIONARY: Record<Mode, Words> = {
   job: {
     name: "Job Search",
     criteria: "Ideal role",
+    criteriaShort: "Ideal role",
     record: "Company",
     records: "Companies",
     contact: "Hiring manager",
@@ -61,23 +64,24 @@ export const DICTIONARY: Record<Mode, Words> = {
   },
   customer: {
     name: "Customer Search",
-    criteria: "ICP brief",
+    criteria: "Ideal Customer Profile",
+    criteriaShort: "ICP",
     record: "Account",
     records: "Accounts",
     contact: "Decision-maker",
-    score: "Qualification score",
+    score: "Fit score",
     message: "Outreach draft",
     messages: "Outreach drafts",
-    slots: ["Size / stage", "Buying signal", "Email", "ICP fit"],
-    toApprove: "To approve",
-    needsYou: "Needs you",
-    searches: "Searches",
-    home: "Today",
-    linkedin: "LinkedIn messages",
-    jobs: "Jobs",
-    next: "What to do next",
-    reports: "Reports",
-    leads: "Accounts",
+    slots: ["Size / stage", "Buying signal", "Email", "Customer fit (ICP)"],
+    toApprove: "Approve",
+    needsYou: "Your call",
+    searches: "Prospect",
+    home: "Your desk",
+    linkedin: "Network",
+    jobs: "Buying signals",
+    next: "Game plan",
+    reports: "Scoreboard",
+    leads: "Account list",
   },
 };
 

@@ -83,7 +83,7 @@ export function CampaignCard() {
       <StatusBadge kind="pass" label="Active" />
     ));
   const criteria =
-    words.criteria === "ICP brief"
+    !job
       ? words.criteria
       : words.criteria.toLowerCase();
   const verb = isViewing(workspace) ? "See" : job ? "Edit" : "Open";

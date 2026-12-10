@@ -43,7 +43,7 @@ export function StartNow({ quietWhileBusy = false }: { quietWhileBusy?: boolean 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <Button size="sm" busy={start.isPending} disabled={!!why} onClick={() => start.mutate()}>
-        Start now
+        Process what I added
       </Button>
       <span className="text-small text-muted">{why ?? <>Moves on what you added, approved or released. No new {words.records.toLowerCase()} are looked for.</>}</span>
       {start.isError && (

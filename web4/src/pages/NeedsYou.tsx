@@ -44,29 +44,34 @@ export function NeedsYouPage() {
   const [resumeId, setResumeId] = useState<string | null | undefined>(undefined);
   const [narrow, setNarrow] = useState<Narrow>(OPEN);
 
+  // Held and failed are read apart, so each tab's number is that list's real total (cards show up to 200).
   const decision = useQuery({
-    queryKey: ["companies", "needs", "decision"],
-    queryFn: () => ok(client.GET("/api/companies", { params: { query: { bucket: "decision", include: "summary", sort: "fit", limit: 200 } } })),
-    refetchInterval: 15_000,
+    queryKey: ["companies", "needs", "decision", "held"],
+    queryFn: () => ok(client.GET("/api/companies", { params: { query: { bucket: "decision", status: "held", include: "summary", sort: "fit", limit: 200 } } })),
+    refetchInterval: 30_000,
+  });
+  const failures = useQuery({
+    queryKey: ["companies", "needs", "decision", "failed"],
+    queryFn: () => ok(client.GET("/api/companies", { params: { query: { bucket: "decision", status: "failed", include: "summary", sort: "fit", limit: 200 } } })),
+    refetchInterval: 30_000,
   });
   // An address being checked waits for the engine, not a person, so it is not in that bucket.
   const checking = useQuery({
     queryKey: ["companies", "needs", "checking"],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { status: "held", hold_reason: "catch_all_resolving", include: "summary", sort: "fit", limit: 200 } } })),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
   const parked = useQuery({
     queryKey: ["companies", "needs", "credits"],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { waiting_for_credits: true, include: "summary", sort: "fit", limit: 200 } } })),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
   const waiting = useQuery({ queryKey: ["waiting"], queryFn: () => ok(client.GET("/api/targets/waiting")) });
   const usage = useQuery({ queryKey: ["usage"], queryFn: () => ok(client.GET("/api/usage")) });
-  const reads = [decision, checking, parked, waiting];
+  const reads = [decision, failures, checking, parked, waiting];
 
-  const items = decision.data?.items ?? [];
-  const allHeld = [...items.filter((c) => c.status === "held"), ...(checking.data?.items ?? [])];
-  const allFailed = items.filter((c) => c.status === "failed");
+  const allHeld = [...(decision.data?.items ?? []), ...(checking.data?.items ?? [])];
+  const allFailed = failures.data?.items ?? [];
   const allCredits = parked.data?.items ?? [];
   // The tab counts stay whole; the search, filters and sort narrow and order the cards shown.
   const held = apply(allHeld, narrow);
@@ -74,7 +79,7 @@ export function NeedsYouPage() {
   const credits = apply(allCredits, narrow);
   const sites = waiting.data ?? [];
   const addedWaiting = usage.data?.waiting_rows ?? 0;
-  const counts: Record<Tab, number> = { held: allHeld.length, failed: allFailed.length, credits: allCredits.length + addedWaiting, website: sites.length };
+  const counts: Record<Tab, number> = { held: (decision.data?.total ?? 0) + (checking.data?.total ?? 0), failed: failures.data?.total ?? 0, credits: (parked.data?.total ?? 0) + addedWaiting, website: sites.length };
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
   const loading = reads.some((q) => q.isPending);
   const failedRead = reads.some((q) => q.isError);
@@ -92,7 +97,10 @@ export function NeedsYouPage() {
       { value: "credits", label: named("Credits", counts.credits) },
       { value: "website", label: named("Websites", counts.website) },
     ] as const
-  ).filter((t) => t.value === "held" || t.value === "failed" || counts[t.value] > 0 || tab === t.value);
+  )
+    .filter((t) => t.value === "held" || t.value === "failed" || counts[t.value] > 0 || tab === t.value)
+    // Tabs with something in them come first; empty ones follow (a stable sort keeps the order otherwise).
+    .sort((a, b) => Number(counts[b.value] > 0) - Number(counts[a.value] > 0));
 
   const ask: Ask = setQuestion;
   const firstResume = held.find((c) => c.hold_reason === "needs_operator")?.id ?? null;
@@ -144,7 +152,7 @@ export function NeedsYouPage() {
   // the one page-wide step is to send those (screen 66). Customer Search keeps 88's plain header.
   const withLinkedIn = mode === "job" ? [...failed, ...held].filter((c) => c.has_linkedin && (c.failure_kind === "no_email" || c.failure_kind === "no_person" || c.hold_reason === "catch_all_unverified")).length : 0;
   const subtitle =
-    mode === "job" && !loading && !failedRead
+    !loading && !failedRead
       ? total === 0
         ? `${words.records} the engine stopped on show up here, each with why and what you can do.`
         : `${count(total, `${record} waits`, `${records} wait`)} for you. Each says why and what you can do; nothing here is dropped.`
@@ -158,11 +166,16 @@ export function NeedsYouPage() {
         actions={
           withLinkedIn > 0 && (
             <Link to="/linkedin" className={buttonClass("primary")}>
-              <MessageSquare className="size-4" aria-hidden /> LinkedIn messages ({withLinkedIn})
+              <MessageSquare className="size-4" aria-hidden /> {words.linkedin} ({withLinkedIn})
             </Link>
           )
         }
       />
+      {stopped && total > 0 && (
+        <p className="mb-4 rounded-card border border-line bg-surface-2 px-4 py-3 text-body text-ink">
+          The engine is stopped, so released and retried {records} wait until it starts.
+        </p>
+      )}
       {phone ? (
         <ScrollTabs label="Kind" value={tab} onChange={(t) => void navigate({ to: ".", search: ((p: SearchBag) => ({ ...p, tab: t })) as never, replace: true })} tabs={tabs} />
       ) : (
@@ -174,7 +187,7 @@ export function NeedsYouPage() {
         ) : loading ? (
           <div className={list}>{[0, 1, 2, 3].map((i) => <Block key={i} className="h-28" />)}</div>
         ) : total === 0 ? (
-          <Empty title="Nothing needs you">
+          <Empty title="Nothing waits on your call">
             <CheckCircle2 className="mr-1 inline size-4 text-good" aria-hidden />
             Holds, failed steps and websites to confirm show up here.
           </Empty>
@@ -197,7 +210,7 @@ export function NeedsYouPage() {
                 onChange={setNarrow}
                 rows={tab === "held" ? allHeld : tab === "failed" ? allFailed : allCredits}
                 shown={(tab === "held" ? held : tab === "failed" ? failed : credits).length}
-                total={(tab === "held" ? allHeld : tab === "failed" ? allFailed : allCredits).length}
+                total={counts[tab]}
               />
             )}
             {bulk && (
@@ -207,9 +220,9 @@ export function NeedsYouPage() {
                 </Button>
               </div>
             )}
-            {(decision.data?.total ?? 0) > items.length && (tab === "held" || tab === "failed") && (
+            {(tab === "held" || tab === "failed") && counts[tab] > (tab === "held" ? allHeld : allFailed).length && (
               <p className="mb-3 text-small text-muted">
-                Showing {items.length} of {decision.data?.total}. Counts here are for those shown.
+                Showing {(tab === "held" ? allHeld : allFailed).length} of {counts[tab]}.
               </p>
             )}
             {tab === "failed" && !readOnly && byStep.length > 1 && (

@@ -59,13 +59,29 @@ class PlanChoice(StrEnum):
 
 
 class LeadOutcome(StrEnum):
-    """What came of a company, for a job seeker (``lead_outcomes``). A note the person keeps;
-    nothing reads it but the reports."""
+    """What came of a company (``lead_outcomes``). A note the person keeps; nothing reads it but
+    the reports. A job seeker records ``SEEKER_OUTCOMES``, a seller ``SELLER_OUTCOMES``."""
 
     REPLIED = "replied"  # they answered
-    INTERVIEW = "interview"  # an interview was set up
-    NOT_HERE = "not_here"  # not hiring in my country
+    INTERVIEW = "interview"  # a job seeker: an interview was set up
+    NOT_HERE = "not_here"  # a job seeker: not hiring in my country
     NO = "no"  # a no
+    MEETING = "meeting"  # a seller: a meeting was booked
+    NOT_NOW = "not_now"  # a seller: not now, maybe later
+
+
+SEEKER_OUTCOMES: tuple[LeadOutcome, ...] = (
+    LeadOutcome.REPLIED,
+    LeadOutcome.INTERVIEW,
+    LeadOutcome.NOT_HERE,
+    LeadOutcome.NO,
+)
+SELLER_OUTCOMES: tuple[LeadOutcome, ...] = (
+    LeadOutcome.REPLIED,
+    LeadOutcome.MEETING,
+    LeadOutcome.NOT_NOW,
+    LeadOutcome.NO,
+)
 
 
 class LinkedInState(StrEnum):

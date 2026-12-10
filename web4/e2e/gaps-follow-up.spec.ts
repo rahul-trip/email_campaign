@@ -110,7 +110,7 @@ test("onboarding: reload keeps the step and locally typed draft without saving p
   // Confirming and continuing saves the profile and moves to step 2; reloading stays on step 2.
   await page.getByRole("checkbox", { name: /Everything here is true/ }).check();
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/settings/sender-profile") && r.request().method() === "PUT");
-  await page.getByRole("button", { name: /Continue to ICP brief/ }).click();
+  await page.getByRole("button", { name: /Continue to Ideal Customer Profile/ }).click();
   expect((await saved).ok()).toBe(true);
   await expect(page).toHaveURL(/\/onboarding\?step=2/);
   await expect(page.getByText("Step 2 of 5")).toBeVisible();
@@ -143,7 +143,7 @@ test("customer campaign gate: template fills the form, Save campaign writes it a
   });
 
   await expect(page.getByText("Campaign saved")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your desk" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Create your campaign" })).toHaveCount(0);
 });
 
@@ -757,5 +757,5 @@ test('Today shows "Automatic searching is waiting…" reason line when auto-disc
 
   await page.goto("/w/default/", { waitUntil: "networkidle" });
   await expect(page.getByText("Automatic searching is waiting while the accounts already found are worked on.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "See searches" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^See (searches|prospect)$/i })).toBeVisible();
 });

@@ -43,7 +43,7 @@ test("a sidebar nav hint keeps the workspace's own words", async ({ page }) => {
   await track(page);
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto("/w/default/", { waitUntil: "networkidle" });
-  await page.getByRole("link", { name: /^Searches/ }).hover();
+  await page.getByRole("link", { name: /^Prospect/ }).hover();
   await expect(tip(page)).toHaveText(HINTS["nav.customer./runs"]);
   await page.mouse.move(700, 500);
   await asJobSeeker(page);

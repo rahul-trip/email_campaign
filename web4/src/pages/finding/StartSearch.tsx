@@ -18,6 +18,9 @@ import { toForm, specificity, type Campaign } from "./briefModel";
 import { Details, inSentence, problemText } from "./common";
 import { StartNow } from "./StartNow";
 
+/** Regions a seller may point one search at; the brief's own regions come first. */
+const REGIONS = ["United Kingdom", "United States", "Europe", "India", "Germany"];
+
 const AMOUNTS = [
   { value: "10", label: "10" },
   { value: "25", label: "25" },
@@ -60,7 +63,9 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
   const left = usage.data?.credits.remaining_milli;
   const brief = campaign ? toForm(campaign) : null;
   const level = brief ? specificity(brief) : null;
-  const offered = plan.data?.places ?? [];
+  // A job seeker is offered the places the server suggests; a seller the brief's own regions, then common ones.
+  const served = plan.data?.places ?? [];
+  const offered = seeker || served.length ? served : [...(brief?.lists.regions ?? []), ...REGIONS].filter((r, i, all) => all.findIndex((x) => x.toLowerCase() === r.toLowerCase()) === i).slice(0, 8);
   const extra = places.filter((p) => !offered.some((o) => o.toLowerCase() === p.toLowerCase()));
 
   const crit = inSentence(words.criteria);
@@ -137,14 +142,14 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
               </div>
             )}
           </div>
-          {seeker && (
-            <div>
+          {(
+            <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
               <div className="mb-2 text-small font-semibold text-ink-2" id="places-label">
-                Where to look
+                {seeker ? "Where to look" : "Which regions"}
               </div>
               <div role="group" aria-labelledby="places-label" className="flex flex-wrap items-center gap-2">
                 <ChipToggle picked={places.length === 0} onToggle={() => setPlaces([])}>
-                  Everywhere in my {crit}
+                  {seeker ? `Everywhere in my ${crit}` : `The regions in my ${crit}`}
                 </ChipToggle>
                 {offered.map((p) => (
                   <ChipToggle key={p} picked={places.some((x) => x.toLowerCase() === p.toLowerCase())} onToggle={() => setPlaces((all) => (all.some((x) => x.toLowerCase() === p.toLowerCase()) ? all.filter((x) => x.toLowerCase() !== p.toLowerCase()) : [...all, p].slice(0, 8)))}>
@@ -153,9 +158,9 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
                 ))}
               </div>
               <div className="mt-2">
-                <ChipEditor label="Another place" values={extra} onChange={(v) => setPlaces([...places.filter((p) => !extra.includes(p)), ...v].slice(0, 8))} placeholder="Another place" />
+                <ChipEditor label={seeker ? "Another place" : "Another region"} values={extra} onChange={(v) => setPlaces([...places.filter((p) => !extra.includes(p)), ...v].slice(0, 8))} placeholder={seeker ? "Another place" : "Another region"} />
               </div>
-            </div>
+            </fieldset>
           )}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <div>
@@ -208,7 +213,7 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
             <StartNow quietWhileBusy />
           </div>
           <Button variant={engineStopped ? "secondary" : "primary"} busy={start.isPending} disabled={busy || readOnly} title={readOnly ? "Read-only access" : undefined} onClick={() => start.mutate()}>
-            <Play className="size-4" aria-hidden /> Start search
+            <Play className="size-4" aria-hidden /> Find new accounts
           </Button>
         </div>
       )}

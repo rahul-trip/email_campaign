@@ -1,3 +1,4 @@
+import { isViewing, useCurrent } from "../app/session";
 import { count } from "../mode/dictionary";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -23,6 +24,7 @@ const TIMES = ["", "once", "twice", "three times", "four times", "five times", "
  */
 export function SearchesPage() {
   const { words } = useMode();
+  const { workspace } = useCurrent();
   const runs = useRuns();
   const engine = useEngine();
   const campaigns = useQuery({ queryKey: ["campaigns"], queryFn: () => ok(client.GET("/api/settings/campaigns")) });
@@ -42,9 +44,11 @@ export function SearchesPage() {
         title={words.searches}
         subtitle={`Where new ${words.records.toLowerCase()} come from.${often}`}
         actions={
-          <a href="#start-title" className={buttonClass("secondary")}>
-            Start a search
-          </a>
+          isViewing(workspace) ? undefined : (
+            <a href="#start-title" className={buttonClass("primary")}>
+              Start a search
+            </a>
+          )
         }
       />
       <div className="space-y-6">
@@ -77,7 +81,7 @@ function WeekTiles({ runs }: { runs: Schemas["RunOut"][] }) {
   const tiles: [string, string, string][] = [
     ["Runs this week", String(week.length), failedRuns ? `${failedRuns} failed` : "none failed"],
     ["Steps completed", String(moved), ""],
-    [mode === "job" ? "Companies added" : "New leads found", String(sum("newLeads")), sum("alreadyLeads") ? `${sum("alreadyLeads")} were already yours` : ""],
+    [mode === "job" ? "Companies added" : "New accounts found", String(sum("newLeads")), sum("alreadyLeads") ? `${sum("alreadyLeads")} were already yours` : ""],
     ["Held or stopped", String(stuck), stuck ? "open a search to see why" : "nothing stuck"],
     ["AI credits this week", credits(milli, false), milli && moved ? `${credits(Math.round(milli / moved), false)} per step` : "no paid calls"],
   ];

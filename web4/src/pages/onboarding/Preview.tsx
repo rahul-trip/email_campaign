@@ -173,42 +173,15 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
           <SaveError message={start.error instanceof ApiProblem ? start.error.message : null} />
           <p className="text-small text-muted">{live ? "You don't have to wait here: skip, and the search keeps going. Your matches appear on Today." : "You can also skip this and calibrate later from Searches."}</p>
         </Card>
-      ) : mode === "job" ? (
-        <JobCards items={items} current={current!} onPick={setChosen} />
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <section aria-label="Preview cohort">
-            <div className="mb-2 flex items-baseline justify-between text-label font-semibold text-muted uppercase">
-              <span>Preview cohort ({n})</span>
-              <span className="normal-case">Sorted by fit score</span>
-            </div>
-            <ul className="space-y-3">
-              {items.map((i) => (
-                <li key={i.company.id}>
-                  <button type="button" aria-current={i.company.id === current!.company.id} onClick={() => setChosen(i.company.id)} className={cx("block w-full rounded-card border-2 bg-surface p-4 text-left transition-colors duration-150 hover:bg-surface-2", i.company.id === current!.company.id ? "border-primary" : "border-line")}>
-                    <span className="flex items-start justify-between gap-3">
-                      <span className="text-heading font-semibold text-ink">{i.company.name ?? i.company.domain}</span>
-                      <span className="tnum rounded-full bg-accent-mode-soft px-2.5 text-label font-semibold text-ink">Score {i.company.fit_score ?? "n/a"}</span>
-                    </span>
-                    <span className="mt-1 block text-small text-muted">{i.company.domain}</span>
-                    <span className="mt-3 flex items-center justify-between border-t border-line pt-3">
-                      <EmailLine item={i} />
-                      {i.company.id === current!.company.id && <span className="text-label font-semibold text-ink-2">Inspecting</span>}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <Detail item={current!} onApprove={onApprove} approving={approve.isPending} />
-        </div>
+        <JobCards items={items} current={current!} onPick={setChosen} />
       )}
-      {n > 0 && mode === "job" && <Detail item={current!} onApprove={onApprove} approving={approve.isPending} />}
+      {n > 0 && <Detail item={current!} onApprove={onApprove} approving={approve.isPending} />}
       {approve.error && <SaveError message="We could not approve that just now. Open it in To approve to see why." />}
-      {mode === "customer" && (
+      {(
         <Card as="section" aria-label="I have my own list" className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div>
-            <h2 className="text-heading font-semibold text-ink">I have my own list</h2>
+            <h2 className="text-heading font-semibold text-ink">{mode === "job" ? "I already have companies in mind" : "I have my own list"}</h2>
             <p className="text-small text-muted">Add one, or upload a list.{noCredit && !live ? " It needs no search." : ""}</p>
           </div>
           <Link to="/targets" className={buttonClass("secondary")}>
@@ -218,7 +191,7 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
       )}
       {n > 0 && <Calibrate n={n} />}
       <StepFooter onBack={() => go(3)} note={full.isError ? "The search could not start. Try again." : live && n === 0 ? "The search keeps running if you skip." : again && !live && n > 0 ? "A full search skips what you already have and uses AI credits for each new match. Skip leaves the search alone." : undefined}>
-        {(n === 0 || (again && mode === "job")) && (
+        {(n === 0 || again) && (
           // Nothing to judge yet: skipping is the way on, and the running search carries on without the person.
           <Button variant={live ? "primary" : "tertiary"} onClick={() => go(5)}>
             Skip for now <ArrowRight className="size-4" aria-hidden />
@@ -265,11 +238,14 @@ type PhaseState = "done" | "active" | "waiting";
 /** How long a search runs before the page points at Skip. */
 const SLOW_MS = 12_000;
 const PHASES = ["looking", "screening", "researching"] as const;
+/** A seller's names for the three phases: the run's phase says only how far the search is. */
+const SELLER_PHASE: Record<(typeof PHASES)[number], string> = { looking: "Finding accounts", screening: "Qualifying", researching: "Reading websites, finding people, writing" };
 
 /** What the small search is doing now, phase by phase, from the run's own phase and counts (Today's Live pipeline tiles). */
 function SearchPhases({ run }: { run: Run }) {
   const { mode, words } = useMode();
   const kind = mode === "job" ? "job_seeker" : "seller";
+  const label = (p: (typeof PHASES)[number]) => (mode === "job" ? phaseLabel(p, kind) ?? p : SELLER_PHASE[p]);
   const at = run.status === "queued" ? -1 : Math.max(0, PHASES.indexOf((run.phase ?? "researching") as (typeof PHASES)[number]));
   const ff = foundFit(run);
   const detail = (i: number, state: PhaseState) => {
@@ -293,7 +269,7 @@ function SearchPhases({ run }: { run: Run }) {
     const state: PhaseState = i < at ? "done" : i === at ? "active" : "waiting";
     if (i === 0)
       return {
-        title: phaseLabel("looking", kind) ?? "Looking",
+        title: label("looking"),
         body: [
           state === "done"
             ? `Done. We asked ${mode === "job" ? "job boards, hiring posts, company career pages and web search" : "startup lists, company registers and web search"} and found ${found} ${found === 1 ? "company" : "companies"}.`
@@ -305,7 +281,7 @@ function SearchPhases({ run }: { run: Run }) {
       };
     if (i === 1)
       return {
-        title: phaseLabel("screening", kind) ?? "Checking",
+        title: label("screening"),
         body: [
           state === "waiting"
             ? `Once companies come back, we read each one against the must-haves and deal-breakers you chose. Only the ones that fit go further.`
@@ -314,7 +290,7 @@ function SearchPhases({ run }: { run: Run }) {
         ],
       };
     return {
-      title: phaseLabel("researching", kind) ?? "Researching",
+      title: label("researching"),
       body: [
         state === "waiting"
           ? `For each company that fits, we will research it, find a person to write to and write a sample ${note}.`
@@ -333,7 +309,7 @@ function SearchPhases({ run }: { run: Run }) {
         ? "This is a real search running now. We are looking at real job openings and checking each company against what you told us. Nothing here is a made-up example. It can take a few minutes, so it is fine to wait or come back later."
         : `This is a real search running now. We are looking for real ${words.records.toLowerCase()} and checking each one against what you told us. Nothing here is a made-up example. It can take a few minutes, so it is fine to wait or come back later.`}
     </p>
-    <Thinking steps={PHASES.map((p) => phaseLabel(p, kind) ?? p)} at={at < 0 ? undefined : at} delayMs={0} className="mb-2" />
+    <Thinking steps={PHASES.map(label)} at={at < 0 ? undefined : at} delayMs={0} className="mb-2" />
     <ol aria-label="Search progress" aria-live="polite" className="grid gap-2 sm:grid-cols-3">
       {PHASES.map((p, i) => {
         const state: PhaseState = i < at ? "done" : i === at ? "active" : "waiting";
@@ -345,7 +321,7 @@ function SearchPhases({ run }: { run: Run }) {
               <Icon className={cx("size-4", state === "done" ? "text-good" : state === "active" ? "animate-spin text-working" : "text-muted")} aria-hidden />
               <span className="tnum text-label text-muted">{i + 1}/{PHASES.length}</span>
             </div>
-            <span className={cx("text-small font-semibold", state === "waiting" ? "text-muted" : "text-ink")}>{phaseLabel(p, kind)}</span>
+            <span className={cx("text-small font-semibold", state === "waiting" ? "text-muted" : "text-ink")}>{label(p)}</span>
             <span className={cx("tnum text-small", state === "waiting" ? "text-muted" : "font-semibold text-primary-on-soft")}>{detail(i, state)}</span>
           </button>
           </li>
@@ -391,7 +367,7 @@ function Detail({ item, onApprove, approving }: { item: ReviewItem; onApprove: (
       {criteria.length > 0 ? (
         <div>
           <div className="mb-1 flex items-center gap-2 text-label font-semibold text-muted uppercase">
-            {mode === "job" ? "What we checked" : "ICP criteria & evidence"}
+            {mode === "job" ? "What we checked" : "Ideal Customer Profile (ICP) criteria and evidence"}
             <span className="normal-case">
               {tallyWords(criteria)}
             </span>
@@ -424,7 +400,7 @@ function Detail({ item, onApprove, approving }: { item: ReviewItem; onApprove: (
       {gate.unseen && <SeePageFirst onSee={gate.openPreview} />}
       {item.proof_page && <PagePreview page={item.proof_page} open={gate.previewOpen} onClose={gate.closePreview} />}
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <span className="mr-auto inline-flex items-center gap-1.5 text-small text-muted"><Info className="size-4 shrink-0" aria-hidden /> {mode === "job" ? "We'll ask you to connect your mailbox when you approve." : "You'll connect a work mailbox when you approve."}</span>
+        <span className="mr-auto inline-flex items-center gap-1.5 text-small text-muted"><Info className="size-4 shrink-0" aria-hidden /> {mode === "job" ? "We'll ask you to connect your mailbox when you approve." : "Approve is saved with the next step: a draft goes into your mailbox, so you connect a work mailbox there."}</span>
         <Link to="/review" search={{ message: item.message.id } as never} className="inline-flex min-h-10 items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-body font-semibold text-ink hover:bg-surface-2 pointer-coarse:min-h-11"><Pencil className="size-4" aria-hidden /> Edit</Link>
         <Button variant="primary" className="max-sm:w-full" busy={approving} disabled={gate.unseen} onClick={() => onApprove(item)}>
           <ShieldCheck className="size-4" aria-hidden /> {mode === "job" ? "Approve & save to drafts" : "Approve & save draft"}

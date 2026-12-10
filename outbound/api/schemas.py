@@ -126,6 +126,10 @@ class SignInLinkUseIn(In):
     attribution: AttributionIn | None = None
 
 
+class ResetCheckOut(Out):
+    valid: bool  # only whether the link can still be used; never who it is for
+
+
 class ResetIn(In):
     token: str = Field(max_length=200)
     password: str = Field(max_length=256)
@@ -416,6 +420,7 @@ class TriageRowOut(Out):
     n: int
     id: str
     name: str | None = None
+    domain: str | None = None  # the company's website, for its logo
     fit_score: int | None = None
     kind: Literal[
         "approve", "fix_flagged", "linkedin", "add_person", "retry", "wait", "skip", "done"
@@ -471,6 +476,27 @@ class OpenRoleItemOut(Out):
     why: str = ""  # why the role suits the person ("Same line of work: AI application engineering")
     # the board page that listed it: the link when it has none of its own; left out unless set
     listed_on: str = Field(default="", exclude_if=lambda v: not v)
+
+
+class SignalOut(Out):
+    company_id: str
+    company_name: str
+    domain: str
+    kind: Literal["news", "trigger", "hiring", "tech", "hook"]
+    headline: str
+    detail: str = ""
+    matters: str = ""  # why it matters to the sale, when research said
+    url: str = ""
+    date: str = ""  # YYYY-MM-DD; empty when research gave none
+    seen: str = ""  # when the company's research last changed
+
+
+class SignalsListOut(Out):
+    items: list[SignalOut]
+    total: int
+    companies: int
+    # Counts per kind under the text and date filters, before the kind filter; all kinds present.
+    by_kind: dict[str, int]
 
 
 class YcJobsOut(Out):
@@ -1263,9 +1289,12 @@ class OutcomeCountsOut(Out):
     contacted: int  # companies reached by a sent email or LinkedIn message, or with an outcome
     waiting: int  # contacted, no outcome yet
     replied: int
-    interview: int
-    not_here: int
     no: int
+    # A job seeker's two and a seller's two; the other kind's are left out of the answer.
+    interview: int | None = Field(default=None, exclude_if=lambda v: v is None)
+    not_here: int | None = Field(default=None, exclude_if=lambda v: v is None)
+    meeting: int | None = Field(default=None, exclude_if=lambda v: v is None)
+    not_now: int | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class QualityOut(Out):
@@ -1278,7 +1307,7 @@ class QualityOut(Out):
     unedited_share: float | None
     flag_rate: float | None
     catch_all_share: float | None
-    # A job seeker's outcomes, in companies; left out for a seller, so the answer is as it was.
+    # The outcomes of the workspace's kind, in companies.
     outcomes: OutcomeCountsOut | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
@@ -1749,6 +1778,21 @@ class RunScreeningOut(Out):
     # Counts by reason a company did not become a lead: not_a_fit, already_known, no_website,
     # over_limit, not_judged. Every key is always present.
     left_out: dict[str, int]
+
+
+class SearchReasonOut(Out):
+    code: Literal["too_narrow", "none_in_region", "all_contacted", "over_limit", "not_judged"]
+    count: int = 0
+    text: str  # plain words for the person
+
+
+class RunExplanationOut(Out):
+    """A seller's search that added nothing: what it looked at and the likely reasons."""
+
+    looked_at: int
+    added: int
+    left_out: dict[str, int]  # same keys as RunScreeningOut.left_out
+    reasons: list[SearchReasonOut]
 
 
 class ProfileDraftOut(Out):

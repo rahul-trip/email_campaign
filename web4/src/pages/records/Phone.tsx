@@ -2,7 +2,7 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Flame } from "lucide-react";
 import { cx } from "../../lib/cx";
-import { OUTCOME_LABELS, OUTCOMES } from "../../lib/outcome";
+import { outcomeLabel, outcomesFor, type OutcomeValue } from "../../lib/outcome";
 import { PLAN_CHOICES, planChoice } from "../../lib/plan";
 import {
   describe,
@@ -179,20 +179,20 @@ export function PhoneFilterSheet({
             </option>
           ))}
         </SheetSelect>
-        {(mode === "job" || query.outcome) && (
+        {(
           <SheetSelect
             name="Outcome"
             on={labelOf("outcome")}
             value={query.outcome ?? ""}
             onChange={(v) => pick("outcome", "outcome", v)}
           >
-            {["any", "none", ...OUTCOMES].map((o) => (
+            {["any", "none", ...outcomesFor(mode)].map((o) => (
               <option key={o} value={o}>
                 {o === "any"
                   ? "Any recorded"
                   : o === "none"
                     ? "Contacted, none recorded"
-                    : OUTCOME_LABELS[o as keyof typeof OUTCOME_LABELS]}
+                    : outcomeLabel(mode, o as OutcomeValue)}
               </option>
             ))}
           </SheetSelect>
@@ -303,6 +303,7 @@ export function PhoneCard({ row }: { row: Row }) {
                 {roles} {roles === 1 ? "role" : "roles"}
               </span>
             )}
+            {row.fit_score == null && <span className="text-small text-ink-2">Not scored yet</span>}
             {row.fit_score != null && (
               <span className="tnum inline-flex min-h-6 items-center rounded-full bg-surface-2 px-2 text-label font-semibold text-ink-2">
                 Fit {row.fit_score}

@@ -10,7 +10,7 @@ import { ApiProblem, client, ok } from "../../../api/client";
 import { useCurrent } from "../../../app/session";
 import { Block, Button } from "../../../ui/core";
 import { Thinking } from "../../../ui/Thinking";
-import { ChipEditor, Textarea } from "../../../ui/form";
+import { ChipEditor, ChipToggle, Textarea } from "../../../ui/form";
 import { Notice } from "../../../ui/Notice";
 import { activeOf, mergeBrief, readBrief, useCampaigns, useDraftBrief, useSaveSearch, type Brief, type Campaign } from "../api";
 import { focusFirstInvalid, SaveError, StepFooter, StepTitle } from "../Frame";
@@ -147,6 +147,11 @@ function Form({ campaign, go, rail, problem }: { campaign: Campaign; go: (n: num
       </Facet>
       <Facet title="Rule-outs" hint="A company that matches any of these is dropped.">
         <RowList label="Rule-outs" icon={Ban} tone="error" values={d.disqualifiers} onChange={(v) => set({ disqualifiers: v })} placeholder="e.g. Retailers selling direct to consumers" />
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Rule-outs: quick answers">
+          {RULE_OUT_PRESETS.filter((o) => !d.disqualifiers.includes(o)).map((o) => (
+            <ChipToggle key={o} picked={false} onToggle={() => set({ disqualifiers: [...d.disqualifiers, o] })}>{o}</ChipToggle>
+          ))}
+        </div>
       </Facet>
       <SaveError message={fail} />
       <StepFooter onBack={() => go(1)} note={save.isPending ? "Saving…" : undefined}>
@@ -155,6 +160,8 @@ function Form({ campaign, go, rail, problem }: { campaign: Campaign; go: (n: num
     </form>
   );
 }
+
+const RULE_OUT_PRESETS = ["Agencies and consultancies", "Retail sold direct to consumers", "Public sector", "Fewer than 10 staff"];
 
 /** What narrows the brief most: the heaviest must-have, else the size range. Said only when there is one. */
 function Narrows({ d }: { d: D }) {

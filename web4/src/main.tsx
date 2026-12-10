@@ -16,7 +16,7 @@ import "./styles.css";
 
 // One client per page load; a workspace switch loads the page again, so nothing cached for one
 // workspace is ever shown in another.
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: true } } });
 
 applyStoredTheme();
 

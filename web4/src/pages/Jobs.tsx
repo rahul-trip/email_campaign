@@ -1,5 +1,6 @@
+import { cx } from "../lib/cx";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { client, ok } from "../api/client";
 import { useMode } from "../mode/ModeContext";
@@ -155,16 +156,7 @@ export function JobsPage() {
     return byCompany;
   }, [queue.data]);
 
-  if (mode !== "job")
-    return (
-      <>
-        <PageHeader title="Jobs" />
-        <Empty title="Jobs belong to Job Search">
-          This page lists open roles for a person looking for work. A{" "}
-          {words.name} workspace does not have it.
-        </Empty>
-      </>
-    );
+  if (mode !== "job") return <Navigate to="/signals" replace />;
 
   const first = roles.data?.pages[0];
   const items = roles.data?.pages.flatMap((p) => p.items) ?? [];
@@ -303,7 +295,7 @@ export function JobsPage() {
             />
           </div>
           <div className="mb-4 flex items-center gap-2">
-            <QuickChips label="Quick filters" className="min-w-0 flex-1">
+            <QuickChips label="Quick filters" className={cx("min-w-0 flex-1", total === 0 && !search.q && filters === 0 && "hidden")}>
               <FilterPill
                 label="Remote"
                 selected={remote === "yes"}
@@ -376,13 +368,13 @@ export function JobsPage() {
             title="No open roles found yet"
             action={
               <div className="flex flex-wrap justify-center gap-2">
-                <Link to="/runs" className={buttonClass("secondary")}>
-                  See {words.searches.toLowerCase()}
+                <Link to="/runs" className={buttonClass("primary")}>
+                  Open {words.searches}
                 </Link>
                 <Link
                   to="/settings"
                   search={{ tab: "profile" } as never}
-                  className={buttonClass("tertiary")}
+                  className={buttonClass("secondary")}
                 >
                   Check your profile
                 </Link>

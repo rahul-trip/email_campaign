@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { describe, emailStatus } from "../../lib/status";
 import { ago, plainError, shortDay } from "../../lib/format";
-import { OUTCOME_CHIP } from "../../lib/outcome";
+import { outcomeChip } from "../../lib/outcome";
 import { planChoice, planText, type Plan } from "../../lib/plan";
 import { useKind, type Kind } from "../../lib/words";
 import type { Mode } from "../../mode/dictionary";
@@ -19,14 +19,14 @@ import { matchedRole } from "./JobExtras";
 
 
 /** Every column, in order, with its width: change the layout here. */
-function columns(mode: Mode): { key: string; width: string }[] {
+function columns(_mode?: Mode): { key: string; width: string }[] {
   return [
     { key: "select", width: "1.5rem" },
-    { key: "record", width: "minmax(9rem,1.8fr)" },
+    { key: "record", width: "minmax(14rem,2.6fr)" },
     { key: "status", width: "13.5rem" },
     { key: "fit", width: "2.5rem" },
-    { key: "plan", width: "minmax(9rem,1.2fr)" },
-    ...(mode === "job" ? [{ key: "outcome", width: "minmax(5rem,1fr)" }] : []),
+    { key: "plan", width: "minmax(6rem,0.7fr)" },
+    { key: "outcome", width: "minmax(5rem,0.6fr)" },
     { key: "credits", width: "4.5rem" },
     { key: "actions", width: "4.5rem" },
   ];
@@ -46,8 +46,8 @@ export function RecordTable({ rows, dimmed, rowProps, footer }: { rows: Row[]; d
         <span>{words.record}</span>
         <span>Status</span>
         <span title={words.score}>Fit</span>
-        <span>Plan</span>
-        {mode === "job" && <span>Outcome</span>}
+        <span>Next step</span>
+        <span>Outcome</span>
         <span className="inline-flex items-center justify-end gap-1" title={creditsTip}>
           Credits
           <Info className="size-3.5 text-muted" aria-hidden />
@@ -85,7 +85,7 @@ function RecordRow({ row, selected, onSelect, readOnly, busy, onArchive }: RowPr
     </div>
   );
   const plan = row.plan ? <PlanChip plan={row.plan} kind={kind} /> : <Nothing say="No plan" />;
-  const outcome = row.outcome ? <span className="text-small text-ink">{OUTCOME_CHIP[row.outcome.outcome]}</span> : <Nothing say="No outcome recorded" />;
+  const outcome = row.outcome ? <span className="text-small text-ink">{outcomeChip(mode, row.outcome.outcome)}</span> : <Nothing say="No outcome recorded" />;
   const used = row.summary ? <Credits milli={row.summary.credits_milli} /> : <Nothing say="Not known" />;
   // The box is drawn at 20px; the label around it makes the target 24px (WCAG 2.2 target size).
   const select = (className: string) => (
@@ -143,8 +143,8 @@ function RecordRow({ row, selected, onSelect, readOnly, busy, onArchive }: RowPr
         </div>
         {status}
         <dl className={cx("grid gap-x-4 gap-y-2", mode === "job" ? "grid-cols-2" : "grid-cols-[1fr_auto]")}>
-          {fact("Plan", plan)}
-          {mode === "job" && fact("Outcome", outcome)}
+          {fact("Next step", plan)}
+          {fact("Outcome", outcome)}
           {fact("Credits", used)}
         </dl>
         {actions}
@@ -155,7 +155,7 @@ function RecordRow({ row, selected, onSelect, readOnly, busy, onArchive }: RowPr
         {status}
         <FitRing score={row.fit_score} size="sm" />
         <div className="min-w-0">{plan}</div>
-        {mode === "job" && <div className="min-w-0">{outcome}</div>}
+        <div className="min-w-0">{outcome}</div>
         <div className="text-right text-body text-ink">{used}</div>
         {actions}
       </div>

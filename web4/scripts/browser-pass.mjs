@@ -72,11 +72,11 @@ await flow("archive + undo (WRITE)", async () => {
   if (!(after === before - 1 && restored === before)) throw new Error(`counts ${before} ${after} ${restored}`);
   return `archive buttons ${before}->${after}->${restored}`;
 });
-await flow("command palette opens and finds Reports", async () => {
+await flow("command palette opens and finds Scoreboard", async () => {
   await page.goto(B + "/w/default/"); await page.waitForTimeout(1500);
   await page.keyboard.press("Meta+k"); await page.waitForTimeout(500);
-  await page.keyboard.type("Reports"); await page.waitForTimeout(400); await page.keyboard.press("Enter"); await page.waitForTimeout(1500);
-  const h1 = await page.locator("h1").first().innerText(); if (h1 !== "Reports") throw new Error("landed on " + h1); return "ok";
+  await page.keyboard.type("Scoreboard"); await page.waitForTimeout(400); await page.keyboard.press("Enter"); await page.waitForTimeout(1500);
+  const h1 = await page.locator("h1").first().innerText(); if (h1 !== "Scoreboard") throw new Error("landed on " + h1); return "ok";
 });
 await flow("bell opens with notices", async () => {
   await page.goto(B + "/w/default/"); await page.waitForTimeout(1500);
@@ -95,7 +95,7 @@ await flow("email sign-in link end to end (WRITE: signs in)", async () => {
   const p2 = await (await b.newContext()).newPage();
   await p2.goto(B + "/sign-in?next=%2Fw%2Fdefault%2Fleads");
   await p2.getByLabel("Work or personal email").fill("operator@e2e.example");
-  await p2.getByRole("button", { name: "Email me a sign-in link" }).click(); await p2.waitForTimeout(1500);
+  await p2.getByRole("button", { name: "Email a sign-in link instead" }).click(); await p2.waitForTimeout(1500);
   const mail = await (await fetch(API + "/e2e/outbox")).json();
   const last = mail.filter((m) => m.text.includes("/sign-in-link?token=")).pop(); if (!last) throw new Error("no mail");
   await p2.goto(B + "/sign-in-link?token=" + last.text.match(/sign-in-link\?token=([^\s"<>]+)/)[1]); await p2.waitForTimeout(1200);

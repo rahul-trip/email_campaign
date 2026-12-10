@@ -1393,6 +1393,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/password/reset/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reset Check
+         * @description Public. Whether a reset link can still be used, without using it up, so the page can show
+         *     a dead link before a person types a password. The answer is only ``valid`` true or false and
+         *     names no account. Rate-limited per token and per client.
+         */
+        get: operations["reset_check_api_auth_password_reset__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/remove-my-data": {
         parameters: {
             query?: never;
@@ -1983,9 +2005,10 @@ export interface paths {
         get?: never;
         /**
          * Set Outcome
-         * @description Record what came of a company (replied, interview, not hiring in my country, a no), or
-         *     clear it with ``outcome`` null. Only for a job-seeker workspace. The engine does not read
-         *     it and nothing is sent.
+         * @description Record what came of a company, or clear it with ``outcome`` null. A job seeker records
+         *     replied, interview, not_here or no; a seller replied, meeting, not_now or no (another
+         *     kind's value is 409 ``outcome_not_for_workspace``). The engine does not read it and
+         *     nothing is sent.
          */
         put: operations["set_outcome_api_companies__company_id__outcome_put"];
         post?: never;
@@ -3013,7 +3036,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Notifications */
+        /**
+         * Notifications
+         * @description The person's notices. With ``workspace_id``, only that workspace's (it only ever filters
+         *     their own notices), and ``unread`` counts the same set.
+         */
         get: operations["notifications_api_me_notifications_get"];
         put?: never;
         post?: never;
@@ -3581,6 +3608,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Explanation
+         * @description Sellers: why a search added few or no companies, in the likely reasons (ICP too narrow,
+         *     nothing in the region or sources, all already contacted). Worked out from the run's stored
+         *     candidates, nothing new is read. A job seeker's workspace answers 409 (it has
+         *     ``/screening``).
+         */
+        get: operations["run_explanation_api_runs__run_id__explanation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/leads": {
         parameters: {
             query?: never;
@@ -4091,6 +4141,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signals List
+         * @description Buying signals across every company: dated news and market triggers, then hiring,
+         *     technology and hooks research noted. Newest first, undated last. Read only.
+         */
+        get: operations["signals_list_api_signals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/status": {
         parameters: {
             query?: never;
@@ -4351,7 +4422,8 @@ export interface paths {
          * @description Every hot lead, best fit first, with one next action (approve the email, fix a flagged
          *     one, send the LinkedIn message, add a person, retry, wait, skip by the person's plan, done),
          *     why, who to contact, what is ready, and the page where the action is done; and how many
-         *     have each action. The same rows the chat tool ``outbound_triage_hot_leads`` gives.
+         *     have each action. ``with_domain`` adds each company's website. The same rows the chat tool
+         *     ``outbound_triage_hot_leads`` gives.
          */
         get: operations["hot_leads_api_triage_hot_leads_get"];
         put?: never;
@@ -6461,11 +6533,11 @@ export interface components {
         };
         /**
          * LeadOutcome
-         * @description What came of a company, for a job seeker (``lead_outcomes``). A note the person keeps;
-         *     nothing reads it but the reports.
+         * @description What came of a company (``lead_outcomes``). A note the person keeps; nothing reads it but
+         *     the reports. A job seeker records ``SEEKER_OUTCOMES``, a seller ``SELLER_OUTCOMES``.
          * @enum {string}
          */
-        LeadOutcome: "replied" | "interview" | "not_here" | "no";
+        LeadOutcome: "replied" | "interview" | "not_here" | "no" | "meeting" | "not_now";
         /** LeadSummaryOut */
         LeadSummaryOut: {
             /** Contact Name */
@@ -7118,11 +7190,15 @@ export interface components {
             /** Contacted */
             contacted: number;
             /** Interview */
-            interview: number;
+            interview?: number | null;
+            /** Meeting */
+            meeting?: number | null;
             /** No */
             no: number;
             /** Not Here */
-            not_here: number;
+            not_here?: number | null;
+            /** Not Now */
+            not_now?: number | null;
             /** Replied */
             replied: number;
             /** Waiting */
@@ -8042,6 +8118,11 @@ export interface components {
              */
             note?: string;
         };
+        /** ResetCheckOut */
+        ResetCheckOut: {
+            /** Valid */
+            valid: boolean;
+        };
         /** ResetIn */
         ResetIn: {
             /** Password */
@@ -8222,6 +8303,22 @@ export interface components {
             /** Reused */
             reused: number;
         };
+        /**
+         * RunExplanationOut
+         * @description A seller's search that added nothing: what it looked at and the likely reasons.
+         */
+        RunExplanationOut: {
+            /** Added */
+            added: number;
+            /** Left Out */
+            left_out: {
+                [key: string]: number;
+            };
+            /** Looked At */
+            looked_at: number;
+            /** Reasons */
+            reasons: components["schemas"]["SearchReasonOut"][];
+        };
         /** RunIn */
         RunIn: {
             /**
@@ -8341,6 +8438,21 @@ export interface components {
             kind: string;
             /** To Status */
             to_status: string | null;
+        };
+        /** SearchReasonOut */
+        SearchReasonOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "too_narrow" | "none_in_region" | "all_contacted" | "over_limit" | "not_judged";
+            /**
+             * Count
+             * @default 0
+             */
+            count?: number;
+            /** Text */
+            text: string;
         };
         /**
          * SeekerPreferencesIn
@@ -8521,6 +8633,60 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+        };
+        /** SignalOut */
+        SignalOut: {
+            /** Company Id */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /**
+             * Date
+             * @default
+             */
+            date?: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail?: string;
+            /** Domain */
+            domain: string;
+            /** Headline */
+            headline: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "news" | "trigger" | "hiring" | "tech" | "hook";
+            /**
+             * Matters
+             * @default
+             */
+            matters?: string;
+            /**
+             * Seen
+             * @default
+             */
+            seen?: string;
+            /**
+             * Url
+             * @default
+             */
+            url?: string;
+        };
+        /** SignalsListOut */
+        SignalsListOut: {
+            /** By Kind */
+            by_kind: {
+                [key: string]: number;
+            };
+            /** Companies */
+            companies: number;
+            /** Items */
+            items: components["schemas"]["SignalOut"][];
+            /** Total */
+            total: number;
         };
         /** SkipCheckIn */
         SkipCheckIn: {
@@ -8842,6 +9008,8 @@ export interface components {
             contact?: string | null;
             /** Do It At */
             do_it_at?: string | null;
+            /** Domain */
+            domain?: string | null;
             /** Email */
             email?: string | null;
             /** Email Waiting */
@@ -11996,6 +12164,37 @@ export interface operations {
             };
         };
     };
+    reset_check_api_auth_password_reset__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     request_removal_api_auth_remove_my_data_post: {
         parameters: {
             query?: never;
@@ -12337,7 +12536,7 @@ export interface operations {
                 plan?: ("any" | "approve" | "linkedin" | "add_person" | "retry" | "wait" | "skip") | null;
                 plan_due?: boolean | null;
                 matching_roles?: boolean | null;
-                outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
+                outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no" | "meeting" | "not_now") | null;
                 archived?: boolean;
                 added_days?: number | null;
                 sort?: "newest" | "fit" | "updated" | "name" | "status" | "country" | "source" | "priority";
@@ -12421,7 +12620,7 @@ export interface operations {
                 plan?: ("any" | "approve" | "linkedin" | "add_person" | "retry" | "wait" | "skip") | null;
                 plan_due?: boolean | null;
                 matching_roles?: boolean | null;
-                outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no") | null;
+                outcome?: ("any" | "none" | "replied" | "interview" | "not_here" | "no" | "meeting" | "not_now") | null;
                 archived?: boolean;
                 added_days?: number | null;
             };
@@ -14881,7 +15080,9 @@ export interface operations {
     };
     notifications_api_me_notifications_get: {
         parameters: {
-            query?: never;
+            query?: {
+                workspace_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -14895,6 +15096,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -15834,6 +16044,37 @@ export interface operations {
             };
         };
     };
+    run_explanation_api_runs__run_id__explanation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunExplanationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_leads_api_runs__run_id__leads_get: {
         parameters: {
             query?: never;
@@ -16738,6 +16979,41 @@ export interface operations {
             };
         };
     };
+    signals_list_api_signals_get: {
+        parameters: {
+            query?: {
+                kind?: ("news" | "trigger" | "hiring" | "tech" | "hook") | null;
+                q?: string | null;
+                since_days?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalsListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     status_api_status_get: {
         parameters: {
             query?: never;
@@ -17168,7 +17444,9 @@ export interface operations {
     };
     hot_leads_api_triage_hot_leads_get: {
         parameters: {
-            query?: never;
+            query?: {
+                with_domain?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17182,6 +17460,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TriageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

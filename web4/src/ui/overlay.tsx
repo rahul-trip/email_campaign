@@ -33,7 +33,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 left-4 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2" role="status" aria-live="polite">
+      <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2" role="status" aria-live="polite">
         {items.map((t) => (
           <Toast key={t.id} toast={t} onDone={() => drop(t.id)} />
         ))}
@@ -55,7 +55,7 @@ function Toast({ toast, onDone }: { toast: ToastItem; onDone: () => void }) {
     <div className={cx("pointer-events-auto relative overflow-hidden rounded-xl border px-4 py-3 shadow-2", toast.tone === "error" ? "border-error/40 bg-error-soft" : "border-line-strong bg-surface")}>
       <div className="flex items-center gap-3">
         <Icon className={cx("size-4 shrink-0", toast.tone === "error" ? "text-error" : "text-good")} aria-hidden />
-        <span className="min-w-0 flex-1 text-small text-ink">{toast.message}</span>
+        <span className="line-clamp-2 min-w-0 flex-1 break-words text-small text-ink">{toast.message}</span>
         {toast.undo && (
           <Button
             variant="tertiary"
@@ -128,7 +128,7 @@ export function ConfirmDialog({
         </h2>
         {children && <div className="text-body text-ink-2">{children}</div>}
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="secondary" onClick={onCancel} disabled={busy}>
+          <Button variant="secondary" autoFocus onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
           <Button variant={danger ? "danger" : "primary"} onClick={onConfirm} busy={busy}>
