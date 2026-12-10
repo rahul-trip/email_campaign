@@ -36,6 +36,7 @@ from outbound.domain.enums import RunStatus
 from outbound.domain.state_machines import STAGE_INPUT_STATUS
 from outbound.logging import get_logger
 from outbound.pipeline import NotConfigured, Pipeline, execute_run
+from outbound.providers.keypool import clear_aside
 from outbound.runner.failures import WORDED, customer_text
 from outbound.runner.runner import Outcome, RunReport
 from outbound.services.activity_notices import ActivityNotifier
@@ -118,6 +119,7 @@ class Worker:
         self._alerts = alerts  # tells the platform's staff when something crashed
         self._now = now
         self._last_served: dict[str, datetime] = {}
+        self._released_seen: str | None = None  # the console's last "keys changed" stamp
         self._last_tick: dict[str, datetime] = {}
         self._last_due_check: dict[str, datetime] = {}
         self._busy: set[str] = set()
@@ -268,6 +270,9 @@ class Worker:
                 stamp = platform.settings.get()[0].vendors_released_at
             if not stamp:
                 return
+            if stamp != self._released_seen:  # a key changed or passed a test in the console
+                self._released_seen = stamp
+                clear_aside()  # this process tries every key again, not after an hour
             with self._container.uow(workspace_id) as uow:
                 freed = uow.companies.release_vendor_waits(
                     datetime.fromisoformat(stamp), self._now()

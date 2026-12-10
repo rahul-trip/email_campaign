@@ -30,7 +30,6 @@ class KeySummary:
     last4: str
     set_at: datetime
     set_by: str | None
-    can_roll_back: bool
 
 
 def _check_slot(slot: int) -> None:
@@ -67,24 +66,13 @@ class VendorKeyRepository:
         return out
 
     def summaries(self) -> dict[str, list[KeySummary]]:
-        cutoff = utcnow() - timedelta(days=RETIRED_KEPT_DAYS)
-        retired = {
-            (vendor, slot)
-            for vendor, slot in self._session.execute(
-                select(PlatformCredentialRow.vendor, PlatformCredentialRow.slot).where(
-                    PlatformCredentialRow.active.is_(False),
-                    PlatformCredentialRow.retired_at >= cutoff,
-                )
-            )
-        }
         out: dict[str, list[KeySummary]] = {}
         for row in self._active():
             out.setdefault(row.vendor, []).append(
                 KeySummary(
-                    row.vendor, row.slot, row.version, row.last4, row.created_at,
-                    row.created_by, (row.vendor, row.slot) in retired,
+                    row.vendor, row.slot, row.version, row.last4, row.created_at, row.created_by
                 )
-            )  # fmt: skip
+            )
         return out
 
     def _retire(self, vendor: str, slot: int, now: datetime) -> None:
@@ -128,9 +116,9 @@ class VendorKeyRepository:
         return version
 
     def add(self, vendor: str, keys: list[str], *, by: str | None) -> list[int]:
-        """Add each key in a slot of its own, after every slot the vendor has used (retired
-        ones too, so a key in its 30 days can still be rolled back into its own slot). A key
-        the vendor already has live is skipped. Returns the slots filled."""
+        """Add each key in a slot of its own, after every slot the vendor has used (removed ones
+        too, so a slot number never names two keys). A key the vendor already has live is
+        skipped. Returns the slots filled."""
         live = {self._open(r) for r in self._active() if r.vendor == vendor}
         used = self._session.scalar(
             select(func.max(PlatformCredentialRow.slot)).where(
@@ -148,28 +136,41 @@ class VendorKeyRepository:
             filled.append(slot)
         return filled
 
-    def roll_back(self, vendor: str, slot: int = 1) -> int:
-        """Make the slot's most recently retired key live again, retiring the current one."""
-        cutoff = utcnow() - timedelta(days=RETIRED_KEPT_DAYS)
-        previous = self._session.scalars(
-            select(PlatformCredentialRow)
-            .where(
-                PlatformCredentialRow.vendor == vendor,
-                PlatformCredentialRow.slot == slot,
-                PlatformCredentialRow.active.is_(False),
-                PlatformCredentialRow.retired_at >= cutoff,
+    def restore_retired(self, vendors: set[str]) -> dict[str, list[int]]:
+        """Make every stored retired key of these vendors live again, each in a slot of its
+        own after the ones used; a key equal to a live one stays retired. Returns the slots
+        filled, by vendor. The row keeps its version, so its seal still opens."""
+        out: dict[str, list[int]] = {}
+        for vendor in sorted(vendors):
+            live = {self._open(r) for r in self._active() if r.vendor == vendor}
+            slot = self._session.scalar(
+                select(func.max(PlatformCredentialRow.slot)).where(
+                    PlatformCredentialRow.vendor == vendor
+                )
             )
-            .order_by(PlatformCredentialRow.version.desc())
-        ).first()
-        if previous is None:
-            raise InvalidInput(f"no earlier key of {vendor} in slot {slot} to go back to")
-        self._retire(vendor, slot, utcnow())
-        previous.active, previous.retired_at = True, None
+            slot = slot or 0
+            retired = self._session.scalars(
+                select(PlatformCredentialRow)
+                .where(
+                    PlatformCredentialRow.vendor == vendor,
+                    PlatformCredentialRow.active.is_(False),
+                )
+                .order_by(PlatformCredentialRow.version.desc())
+            ).all()
+            for row in retired:
+                key = self._open(row)
+                if key in live:
+                    continue
+                slot += 1
+                row.active, row.retired_at, row.slot = True, None, slot
+                live.add(key)
+                out.setdefault(vendor, []).append(slot)
         self._session.flush()
-        return previous.version
+        return out
 
     def remove(self, vendor: str, slot: int) -> None:
-        """Take a slot's key out of use. It is retired, so it can be rolled back for 30 days."""
+        """Take a slot's key out of use. It is kept retired (not shown, not used) and deleted
+        after 30 days, so versions and slot numbers never repeat meanwhile."""
         if not any(r.vendor == vendor and r.slot == slot for r in self._active()):
             raise InvalidInput(f"{vendor} has no key in slot {slot}")
         self._retire(vendor, slot, utcnow())

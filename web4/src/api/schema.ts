@@ -1200,23 +1200,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/vendors/{vendor}/rollback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Roll Back Vendor Key */
-        post: operations["roll_back_vendor_key_api_admin_vendors__vendor__rollback_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/vendors/{vendor}/test": {
         parameters: {
             query?: never;
@@ -9375,8 +9358,6 @@ export interface components {
              * @default
              */
             balance?: string;
-            /** Can Roll Back */
-            can_roll_back: boolean;
             /** Key */
             key: string;
             /**
@@ -9419,8 +9400,6 @@ export interface components {
              * @default
              */
             balance_unit?: string;
-            /** Can Roll Back */
-            can_roll_back: boolean;
             /** Can Test */
             can_test: boolean;
             /** Cap Credits */
@@ -12059,39 +12038,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevealedKeyOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    roll_back_vendor_key_api_admin_vendors__vendor__rollback_post: {
-        parameters: {
-            query?: {
-                slot?: number;
-            };
-            header?: never;
-            path: {
-                vendor: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VendorsOut"];
                 };
             };
             /** @description Validation Error */

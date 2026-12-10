@@ -41,14 +41,36 @@ def test_a_key_is_masked_versioned_and_never_listed_in_full(staff: Api) -> None:
     assert PLACEHOLDER not in out.text
     row = vendor(out.json(), "hunter")
     assert row["key"] == "••••abcd" and row["version"] == 1 and row["source"] == "database"
-    assert not row["can_roll_back"]
     row = vendor(
         staff.put("/api/admin/vendors/hunter/key", json={"key": PLACEHOLDER[:-4] + "wxyz"}).json(),
         "hunter",
     )
-    assert row["version"] == 2 and row["can_roll_back"]
-    back = vendor(staff.post("/api/admin/vendors/hunter/rollback").json(), "hunter")
-    assert back["version"] == 1 and back["key"] == "••••abcd"
+    assert row["version"] == 2 and "can_roll_back" not in row
+    assert staff.post("/api/admin/vendors/hunter/rollback").status_code == 404  # no rollback
+
+
+def test_old_keys_come_back_each_in_a_slot_of_its_own_and_a_copy_of_a_live_one_does_not(
+    staff: Api, app_and_services: tuple[FastAPI, Services]
+) -> None:
+    from outbound.services.vendors import VendorService
+
+    _, services = app_and_services
+    container = services.container
+    service = VendorService(container.platform, container.settings)
+    a, b, c = (f"tvly-{n}" + "x" * 20 for n in "abc")
+    staff.put("/api/admin/vendors/tavily/key", json={"key": a})
+    staff.put("/api/admin/vendors/tavily/key", json={"key": b})  # a retired
+    staff.post("/api/admin/vendors/tavily/keys", json={"keys": [c]})  # slot 2
+    staff.delete("/api/admin/vendors/tavily/key?slot=2")  # c retired
+    staff.put("/api/admin/vendors/tavily/key", json={"key": a})  # a live again, b retired
+    assert service.restore_retired() == {"tavily": [3, 4]}
+    keys = vendor(staff.get("/api/admin/vendors").json(), "tavily")["keys"]
+    assert [k["slot"] for k in keys] == [1, 3, 4]
+    shown = [staff.post(f"/api/admin/vendors/tavily/reveal?slot={k['slot']}").json()["key"]
+             for k in keys]  # fmt: skip
+    assert sorted(shown) == sorted([a, b, c])  # the old copy of a stayed retired
+    assert audited(services, "vendor_keys_restored")
+    assert service.restore_retired() == {}  # once is enough
 
 
 def test_revealing_a_key_is_audited(staff: Api, app_and_services: tuple[FastAPI, Services]) -> None:
@@ -296,8 +318,6 @@ def test_each_key_slot_is_managed_on_its_own(
     out = staff.delete("/api/admin/vendors/tavily/key?slot=2")
     assert [k["slot"] for k in vendor(out.json(), "tavily")["keys"]] == [1, 3]
     assert staff.delete("/api/admin/vendors/tavily/key?slot=2").status_code == 422
-    out = staff.post("/api/admin/vendors/tavily/rollback?slot=2")
-    assert [k["slot"] for k in vendor(out.json(), "tavily")["keys"]] == [1, 2, 3]
     assert audited(services, "vendor_key_removed")
 
 

@@ -66,7 +66,6 @@ class KeyView:
     version: int
     set_at: datetime
     set_by: str | None
-    can_roll_back: bool
     state: str = "unknown"  # ok, empty, refused or unknown (no balance call, or it failed)
     balance: str = ""  # what the vendor says this key's account has left
 
@@ -97,7 +96,6 @@ class VendorStatus:
     set_at: datetime | None
     set_by: str | None
     paused: bool
-    can_roll_back: bool
     credits_milli: int  # AI credits used this calendar month, in thousandths
     cost_micro_usd: int  # what those calls cost the platform this month
     cap_credits: int | None  # AI credits a month
@@ -349,13 +347,12 @@ class VendorService:
                     vendor.code, vendor.name, vendor.role, key, source, version,
                     found.set_at if found else None, found.set_by if found else None,
                     vendor.code in settings.paused_vendors,
-                    any(k.can_roll_back for k in live),
                     spent.get(vendor.code, 0), cost.get(vendor.code, 0),
                     settings.vendor_caps.get(vendor.code),
                     refused.get(vendor.code, 0), can_test(vendor.code),
                     [
                         KeyView(k.slot, mask(k.last4), k.version, k.set_at, k.set_by,
-                                k.can_roll_back, *_key_state(checks.get(vendor.code, []), k.slot))
+                                *_key_state(checks.get(vendor.code, []), k.slot))
                         for k in live
                     ],
                     seen.remaining if seen else None,
@@ -465,7 +462,9 @@ class VendorService:
                 data={"ok": result.ok, "slot": slot},
             )  # fmt: skip
             p.commit()
-        clear_aside(vendor)  # a tested key is tried again
+        clear_aside(vendor)  # a tested key is tried again, here
+        if result.ok:
+            self._release_waits()  # and by the worker, with the leads that waited on a vendor
         return result
 
     def _spend(self, p: PlatformUnitOfWork, *, dollars: bool = False) -> dict[str, int]:
@@ -489,7 +488,7 @@ class VendorService:
         return {name: getattr(self._base, name) for name in LLM_FIELDS} | overrides.llm
 
     def replace_key(self, vendor: str, key: str, *, by: str | None, slot: int = 1) -> int:
-        """Set the key in ``slot`` (1 or more); a vendor with several keys uses one at random
+        """Set the key in ``slot`` (1 or more); a vendor with several keys uses one at a time
         for each call."""
         _known(vendor)
         key = key.strip()
@@ -543,16 +542,22 @@ class VendorService:
             p.commit()
         log.info("vendor_key_removed", vendor=vendor, slot=slot)
 
-    def roll_back(self, vendor: str, *, by: str | None, slot: int = 1) -> int:
-        _known(vendor)
+    def restore_retired(self, *, by: str | None = None) -> dict[str, list[int]]:
+        """Every old key still stored (replaced or removed) live again in a slot of its own, so
+        nothing a person added is lost; one equal to a live key is skipped. Language model keys
+        are not touched: a model has one key. Returns the slots filled, by vendor."""
         with self._platform() as p:
-            version = p.vendor_keys.roll_back(vendor, slot)
-            p.audit.record(
-                "vendor_key_rolled_back", actor_user_id=by, target_type="vendor",
-                target_id=vendor, data={"version": version, "slot": slot},
-            )  # fmt: skip
+            restored = p.vendor_keys.restore_retired({v.code for v in VENDORS})
+            for vendor, slots in restored.items():
+                p.audit.record(
+                    "vendor_keys_restored", actor_user_id=by, target_type="vendor",
+                    target_id=vendor, data={"slots": slots},
+                )  # fmt: skip
             p.commit()
-        return version
+        for vendor, slots in restored.items():
+            log.info("vendor_keys_restored", vendor=vendor, slots=slots)
+            self._key_changed(vendor)
+        return restored
 
     def reveal(self, vendor: str, *, by: str | None, slot: int = 1) -> str:
         """The key in full. Written to the audit log every time."""

@@ -268,7 +268,7 @@ test("Try again by step asks first and retries only that step's leads", { tag: [
 test("a workspace admin who is not staff is offered nothing in the admin console", { tag: ["@roles", "@admin"] }, async ({ page }) => {
   await track(page);
   const api = await signIn(page, OPERATOR);
-  for (const path of ["/admin/vendors", `/admin/customers/${api.workspace.id}?tab=access`]) {
+  for (const path of ["/admin/vendors", `/admin/customers/${api.workspace.id}`]) {
     await page.goto(path, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: /^(Reveal|Stop automatic work|Start automatic work)$/ })).toHaveCount(0);
@@ -286,7 +286,7 @@ test("staff reveal a vendor key only when asked, and once", { tag: ["@roles", "@
     const response = await route.fetch();
     const body = (await response.json()) as Schemas["VendorsOut"];
     const first = body.vendors[0]!;
-    first.keys = [{ slot: 1, key: "sk-…abcd", set_at: new Date().toISOString(), set_by: null, state: "ok", version: 1, can_roll_back: false }];
+    first.keys = [{ slot: 1, key: "sk-…abcd", set_at: new Date().toISOString(), set_by: null, state: "ok", version: 1 }];
     first.source = "database" as Schemas["VendorOut"]["source"];
     vendorGroup = first.role;
     return route.fulfill({ response, json: body });
@@ -296,7 +296,7 @@ test("staff reveal a vendor key only when asked, and once", { tag: ["@roles", "@
     return route.fulfill({ json: { key: "a stand-in, not a key" } });
   });
   await page.goto("/admin/vendors", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: new RegExp(`^${vendorGroup}`) }).click(); // the group opens
+  await expect(page.getByRole("button", { name: new RegExp(`^${vendorGroup}`) })).toHaveAttribute("aria-expanded", "true"); // a group with keys opens by itself
   const reveal = page.getByRole("button", { name: "Reveal" }).first();
   await expect(reveal).toBeVisible();
   expect(revealed).toBe(0);

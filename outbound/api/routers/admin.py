@@ -891,7 +891,7 @@ def vendors(_: Reader, service: Vendors) -> VendorsOut:
     return _vendors(service)
 
 
-# Which of a vendor's keys (1 or more); each call to the vendor uses one of them at random.
+# Which of a vendor's keys (1 or more); calls use one at a time, the next when it fails.
 Slot = Annotated[int, Query(ge=1)]
 
 
@@ -917,14 +917,6 @@ def add_vendor_keys(
 @router.delete("/vendors/{vendor}/key", response_model=VendorsOut)
 def remove_vendor_key(vendor: str, staff: KeyHolder, service: Vendors, slot: Slot) -> VendorsOut:
     service.remove_key(vendor, slot, by=staff.user.id)
-    return _vendors(service)
-
-
-@router.post("/vendors/{vendor}/rollback", response_model=VendorsOut)
-def roll_back_vendor_key(
-    vendor: str, staff: KeyHolder, service: Vendors, slot: Slot = 1
-) -> VendorsOut:
-    service.roll_back(vendor, by=staff.user.id, slot=slot)
     return _vendors(service)
 
 

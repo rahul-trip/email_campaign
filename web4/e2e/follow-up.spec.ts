@@ -189,9 +189,9 @@ test("staff stop and start a customer's automatic work, asked first, with the no
 
   await track(page);
   await signInStaff(page);
-  await page.goto(`/admin/customers/${made.id}?tab=access`, { waitUntil: "networkidle" });
-  const state = page.getByText("Automatic work:").locator("xpath=..");
-  await expect(state).toHaveText("Automatic work: Running");
+  await page.goto(`/admin/customers/${made.id}`, { waitUntil: "networkidle" });
+  const state = page.getByRole("group", { name: "Automatic work" }).locator("[data-value]");
+  await expect(state).toHaveText("Running");
 
   const stop = page.getByRole("button", { name: "Stop automatic work" });
   const dialog = page.getByRole("dialog", { name: `Stop automatic work for ${name}?` });
@@ -211,7 +211,7 @@ test("staff stop and start a customer's automatic work, asked first, with the no
   expect(answer.ok()).toBe(true);
   expect(answer.request().postDataJSON()).toEqual({ running: false, note: "Asked by their admin by phone" });
   await expect(dialog).toBeHidden();
-  await expect(state).toHaveText("Automatic work: Stopped by staff");
+  await expect(state).toHaveText("Stopped by staff");
 
   const start = page.getByRole("button", { name: "Start automatic work" });
   const again = page.getByRole("dialog", { name: `Start automatic work for ${name}?` });
@@ -221,14 +221,14 @@ test("staff stop and start a customer's automatic work, asked first, with the no
   await again.getByRole("button", { name: "Start automatic work" }).click();
   answer = await sent;
   expect(answer.request().postDataJSON()).toEqual({ running: true, note: "" });
-  await expect(state).toHaveText("Automatic work: Running");
+  await expect(state).toHaveText("Running");
   expect(await writes(page)).toEqual([`POST ${path}`, `POST ${path}`]);
 });
 
 test("a workspace admin who is not staff is offered no stop of a customer's work", { tag: ["@admin", "@engine", "@roles"] }, async ({ page }) => {
   const api = await signIn(page);
   await track(page);
-  await page.goto(`/admin/customers/${api.workspace.id}?tab=access`, { waitUntil: "networkidle" });
+  await page.goto(`/admin/customers/${api.workspace.id}`, { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: /automatic work/ })).toHaveCount(0);
   expect(await writes(page)).toEqual([]);

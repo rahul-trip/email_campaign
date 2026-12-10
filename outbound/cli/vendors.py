@@ -25,3 +25,16 @@ def import_env(database_url: DatabaseUrl = None) -> None:
     container = build_container(settings_for(database_url))
     copied = VendorService(container.platform, container.settings).import_env()
     typer.echo(f"copied: {', '.join(copied)}" if copied else "nothing to copy")
+
+
+@vendors_app.command("restore-old-keys")
+def restore_old_keys(database_url: DatabaseUrl = None) -> None:
+    """Make every old vendor key still stored (replaced or removed) live again, each in a slot
+    of its own. A key equal to a live one is skipped. Run once after keys stopped being
+    replaced and rolled back; harmless to run again."""
+    container = build_container(settings_for(database_url))
+    restored = VendorService(container.platform, container.settings).restore_retired()
+    for vendor, slots in restored.items():
+        typer.echo(f"{vendor}: slots {', '.join(map(str, slots))}")
+    if not restored:
+        typer.echo("nothing to restore")

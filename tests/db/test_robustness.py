@@ -30,6 +30,7 @@ from outbound.pipeline import build_meter, metered_search_or_none
 from outbound.providers.adapters.imap_mailbox import ImapMailbox
 from outbound.providers.errors import BudgetExceeded, ProviderError, RateLimited
 from outbound.providers.http import HttpClient, _honouring_retry_after
+from outbound.providers.keypool import KeyPool
 from outbound.worker import Worker
 
 
@@ -165,6 +166,35 @@ def test_a_failing_platform_job_is_named_in_the_alert_and_the_others_still_run(
     )
     worker.run_periodic()
     assert said == ["the lead directory upkeep"] and ran == ["n"]
+
+
+def test_a_key_change_or_test_in_the_console_makes_the_worker_try_every_key_again(
+    engine: Engine, platform_engine: Engine, ws: str
+) -> None:
+    from dataclasses import replace
+
+    from outbound.providers.errors import ProviderAuthError
+    from outbound.providers.keypool import _stores
+
+    class Refused:
+        name = "tavily"
+
+        def search(self) -> None:
+            raise ProviderAuthError("tavily", "refused", status_code=401)
+
+    with pytest.raises(ProviderAuthError):
+        KeyPool([Refused()], labels=["h1"]).search()
+    assert "h1" in _stores["tavily"].spent  # out of the choice
+    built = container_for(Settings(_env_file=None), engine, platform_engine)
+    with built.platform() as p:
+        current, version = p.settings.get()
+        p.settings.save(
+            replace(current, vendors_released_at=datetime.now(UTC).isoformat()),
+            expected_version=version,
+        )
+        p.commit()
+    Worker(built, lambda _ws: None, tick_every=None)._release_vendor_waits(ws)  # type: ignore[arg-type,return-value]
+    assert "tavily" not in _stores  # every key again
 
 
 # ------------------------------------------------------------------ run states

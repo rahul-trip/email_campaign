@@ -33,7 +33,6 @@ function stateOf(v: Vendor): { tone: "good" | "attention" | "error" | "muted"; w
 export function VendorsPage() {
   const queryClient = useQueryClient();
   const vendors = useQuery({ queryKey: ["admin", "vendors"], queryFn: () => ok(client.GET("/api/admin/vendors")) });
-  const [replacing, setReplacing] = useState<Slot | null>(null);
   const [revealing, setRevealing] = useState<Slot | null>(null);
   const [adding, setAdding] = useState<Vendor | null>(null);
   const [capping, setCapping] = useState<Vendor | null>(null);
@@ -45,7 +44,6 @@ export function VendorsPage() {
     mutationFn: async ({ vendor, slot }: Slot) => ({ id: `${vendor.code}:${slot}`, result: await ok(client.POST("/api/admin/vendors/{vendor}/test", inSlot(vendor.code, slot))) }),
     onSuccess: ({ id, result }) => setTested((all) => ({ ...all, [id]: result })),
   });
-  const rollback = useMutation({ mutationFn: ({ vendor, slot }: Slot) => ok(client.POST("/api/admin/vendors/{vendor}/rollback", inSlot(vendor.code, slot))), onSuccess: refresh });
   const remove = useMutation({
     mutationFn: ({ vendor, slot }: Slot) => ok(client.DELETE("/api/admin/vendors/{vendor}/key", inSlot(vendor.code, slot))),
     onSuccess: (data) => {
@@ -54,12 +52,12 @@ export function VendorsPage() {
     },
   });
   const pause = useMutation({ mutationFn: (v: Vendor) => ok(client.PUT("/api/admin/vendors/{vendor}/paused", { ...path(v.code), body: { paused: !v.paused } })), onSuccess: refresh });
-  const actions = { setReplacing, setRevealing, setAdding, setCapping, setRemoving, test, rollback, pause, tested };
+  const actions = { setRevealing, setAdding, setCapping, setRemoving, test, pause, tested };
   return (
     <>
-      <PageHeader title="Vendors and keys" subtitle="The third-party services the platform pays for. A vendor can have many keys: each call uses one at random and skips a key that is refused or out of credit. A new key reaches the worker on its next run; no restart. AI models are set up on their own page." />
+      <PageHeader title="Vendors and keys" subtitle="The third-party services the platform pays for. A vendor can have many keys: one key is used until it is refused or out of credit, then the next, until every key has been tried. A new key reaches the worker on its next run; no restart. AI models are set up on their own page." />
       {added && <Notice tone="good" title={added} className="mb-3" />}
-      <Problem error={rollback.error ?? pause.error ?? test.error} className="mb-3" />
+      <Problem error={pause.error ?? test.error} className="mb-3" />
       <Gate query={vendors} rows={5}>
         {(data) => {
           const groups = new Map<string, Vendor[]>();
@@ -90,10 +88,9 @@ export function VendorsPage() {
         />
       )}
       {revealing && <RevealKey target={revealing} onClose={() => setRevealing(null)} />}
-      {replacing && <ReplaceKey target={replacing} onClose={() => setReplacing(null)} onDone={(data) => { refresh(data); setReplacing(null); }} />}
       {capping && <CapDialog vendor={capping} onClose={() => setCapping(null)} onDone={(data) => { refresh(data); setCapping(null); }} />}
       <ConfirmDialog open={Boolean(removing)} title={`Remove ${removing?.vendor.name ?? ""} key ${removing?.slot ?? ""}?`} confirmLabel="Remove the key" danger busy={remove.isPending} onCancel={() => setRemoving(null)} onConfirm={() => removing && remove.mutate(removing)}>
-        The platform stops using this key now. It can be rolled back for 30 days.
+        The platform stops using this key now and it leaves this list. To use it again, add it again.
         <Problem error={remove.error} className="mt-2" />
       </ConfirmDialog>
     </>
@@ -101,22 +98,21 @@ export function VendorsPage() {
 }
 
 type Actions = {
-  setReplacing: (s: Slot) => void;
   setRevealing: (s: Slot) => void;
   setAdding: (v: Vendor) => void;
   setCapping: (v: Vendor) => void;
   setRemoving: (s: Slot) => void;
   test: { mutate: (s: Slot) => void; isPending: boolean; variables?: Slot };
-  rollback: { mutate: (s: Slot) => void };
   pause: { mutate: (v: Vendor) => void };
   tested: Record<string, { ok: boolean | null; message: string }>;
 };
 
-/** A group of vendors that do the same job: one line when closed, the vendors when open. */
+/** A group of vendors that do the same job: one line when closed, the vendors when open. Opens by itself when it has keys or needs a check. */
 function Group({ role, vendors, ...actions }: { role: string; vendors: Vendor[] } & Actions) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
   const bad = vendors.filter((v) => ["attention", "error"].includes(stateOf(v).tone)).length;
+  // Open at first when it holds keys or something needs a check; groups with nothing set up stay one line.
+  const [open, setOpen] = useState(() => bad > 0 || vendors.some((v) => v.keys.length > 0));
+  const id = useId();
   return (
     <section className="card">
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex min-h-12 w-full items-center gap-3 rounded-card px-5 py-3 text-left hover:bg-surface-2">
@@ -138,7 +134,7 @@ function Group({ role, vendors, ...actions }: { role: string; vendors: Vendor[] 
   );
 }
 
-function VendorBlock({ v, setReplacing, setRevealing, setAdding, setCapping, setRemoving, test, rollback, pause, tested }: { v: Vendor } & Actions) {
+function VendorBlock({ v, setRevealing, setAdding, setCapping, setRemoving, test, pause, tested }: { v: Vendor } & Actions) {
   const [all, setAll] = useState(false);
   const state = stateOf(v);
   const busy = (slot: number) => test.isPending && test.variables?.vendor.code === v.code && test.variables.slot === slot;
@@ -185,10 +181,8 @@ function VendorBlock({ v, setReplacing, setRevealing, setAdding, setCapping, set
                 <span className="text-small text-muted">key {k.slot} · <When iso={k.set_at} /></span>
                 {k.balance && <span className={cx("text-small", k.state === "ok" ? "text-muted" : "font-semibold text-error")}>{k.balance}</span>}
                 <span className="ml-auto flex flex-wrap items-center gap-0.5">
-                  <Button variant="tertiary" size="sm" onClick={() => setReplacing({ vendor: v, slot: k.slot })}>Replace</Button>
                   <Button variant="tertiary" size="sm" onClick={() => setRevealing({ vendor: v, slot: k.slot })} title="Shows the full key. Recorded in the audit log.">Reveal</Button>
                   {v.can_test && <Button variant="tertiary" size="sm" busy={busy(k.slot)} onClick={() => test.mutate({ vendor: v, slot: k.slot })} title="Makes one small real call to check the key works">Test</Button>}
-                  {k.can_roll_back && <Button variant="tertiary" size="sm" onClick={() => rollback.mutate({ vendor: v, slot: k.slot })}>Roll back</Button>}
                   <Button variant="tertiary" size="sm" onClick={() => setRemoving({ vendor: v, slot: k.slot })}><span className="text-error">Remove</span></Button>
                 </span>
               </div>
@@ -291,29 +285,6 @@ function RevealKeyShown({ target, onClose }: { target: Slot; onClose: () => void
       ) : (
         <code className="block rounded-lg border border-line bg-surface-2 p-3 font-mono text-small break-all text-ink select-all">{reveal.data.key}</code>
       )}
-    </Dialog>
-  );
-}
-
-function ReplaceKey({ target, onClose, onDone }: { target: Slot; onClose: () => void; onDone: (data: unknown) => void }) {
-  const { vendor, slot } = target;
-  const [key, setKey] = useState("");
-  const save = useMutation({ mutationFn: () => ok(client.PUT("/api/admin/vendors/{vendor}/key", { ...inSlot(vendor.code, slot), body: { key } })), onSuccess: onDone });
-  return (
-    <Dialog
-      title={`Replace ${vendor.name} key ${slot}`}
-      onClose={onClose}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" busy={save.isPending} disabled={key.trim().length < 8} onClick={() => save.mutate()}>Save key</Button>
-        </>
-      }
-    >
-      <Field label="New key" hint="Stored encrypted and never shown again. The previous key is kept for 30 days so you can roll back.">
-        {(p) => <Input {...p} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />}
-      </Field>
-      <Problem error={save.error} />
     </Dialog>
   );
 }
