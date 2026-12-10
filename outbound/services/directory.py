@@ -20,7 +20,7 @@ from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR
 from outbound.domain.credits import credits_for
-from outbound.domain.enums import DirectoryTarget, EmailStatus
+from outbound.domain.enums import DirectoryTarget, EmailStatus, WorkspaceStatus
 from outbound.domain.errors import InvalidInput
 from outbound.domain.state_machines import EMAIL
 from outbound.logging import get_logger
@@ -117,6 +117,33 @@ class LeadDirectory:
         return None
 
 
+SYNC_KINDS = ("emails", "profiles", "companies", "candidates", "answers")
+
+
+@dataclass(frozen=True)
+class SyncRequest:
+    workspace_id: str | None  # None: every workspace
+    full: bool  # everything again, not only what changed since the last sync
+    by: str | None
+    at: str
+
+
+@dataclass(frozen=True)
+class SyncResult:
+    workspace_id: str | None
+    full: bool
+    finished_at: str
+    workspaces: int
+    counts: dict[str, int]  # how many of each kind were shared (SYNC_KINDS)
+    failed: list[str]  # workspaces whose sync failed (the rest went on)
+
+
+@dataclass(frozen=True)
+class SyncStatus:
+    pending: list[SyncRequest]
+    last: SyncResult | None
+
+
 @dataclass(frozen=True)
 class DirectoryOverview:
     figures: DirectoryFigures
@@ -137,8 +164,102 @@ class DirectoryService:
         self._finder_price = finder_price_micro_usd  # what one finder lookup would have cost
         self._now = now
 
+    # ------------------------------------------------------------------ syncing workspaces
+
+    def request_sync(self, workspace_id: str | None, *, full: bool, by: str) -> SyncStatus:
+        """Ask the worker to share what one workspace (or every one) already holds with the
+        directory (ADR 0056). It runs on the worker's next directory pass, a minute or two."""
+        with self._platform() as p:
+            if workspace_id is not None:
+                found = p.workspaces.get(workspace_id)
+                if found is None or found.status is WorkspaceStatus.DELETED:
+                    raise InvalidInput("this customer does not exist or has been deleted")
+            state = p.settings.directory_sync()
+            asked = {"workspace_id": workspace_id, "full": full, "by": by,
+                     "at": self._now().isoformat()}  # fmt: skip
+            pending = [r for r in state.get("pending", []) if r != asked]
+            state["pending"] = [*pending, asked]
+            p.settings.save_directory_sync(state)
+            p.audit.record(
+                "directory_sync_requested", actor_user_id=by, workspace_id=workspace_id,
+                target_type="workspace" if workspace_id else "platform",
+                target_id=workspace_id or "platform", data={"full": full},
+            )  # fmt: skip
+            p.commit()
+        return self.sync_status()
+
+    def sync_status(self) -> SyncStatus:
+        with self._platform() as p:
+            state = p.settings.directory_sync()
+        last = state.get("last")
+        return SyncStatus(
+            [SyncRequest(**r) for r in state.get("pending", [])],
+            SyncResult(**last) if last else None,
+        )
+
+    def sync(self, workspace_id: str | None = None, *, full: bool = False) -> SyncResult:
+        """Share what each workspace holds, one workspace per transaction, then fold it all.
+        Without ``full``, only what changed since that workspace's last sync is read."""
+        with self._platform() as p:
+            if workspace_id is None:
+                targets = [
+                    w.id for w in p.workspaces.all() if w.status is not WorkspaceStatus.DELETED
+                ]
+            else:
+                targets = [workspace_id]
+            through = dict(p.settings.directory_sync().get("through", {}))
+        counts = dict.fromkeys(SYNC_KINDS, 0)
+        failed: list[str] = []
+        for target in targets:
+            started = self._now()
+            since = None if full else _when(through.get(target))
+            try:
+                with self._platform() as p:
+                    for kind, n in p.directory.of(target).sync(since).items():
+                        counts[kind] += n
+                    p.commit()
+            except Exception:  # one workspace must not stop the others
+                log.exception("directory_sync_failed", workspace_id=target)
+                failed.append(target)
+                continue
+            through[target] = started.isoformat()
+        result = SyncResult(
+            workspace_id, full, self._now().isoformat(), len(targets), counts, failed
+        )
+        with self._platform() as p:
+            state = p.settings.directory_sync()
+            state["through"] = {**state.get("through", {}), **through}
+            state["last"] = result.__dict__
+            p.settings.save_directory_sync(state)
+            p.commit()
+        log.info(
+            "directory_synced", workspace_id=workspace_id, full=full, workspaces=len(targets),
+            failed=len(failed), **counts,
+        )  # fmt: skip
+        return result
+
+    def _run_requested(self) -> None:
+        with self._platform() as p:
+            state = p.settings.directory_sync()
+            pending = state.get("pending", [])
+            if not pending:
+                return
+            state["pending"] = []
+            p.settings.save_directory_sync(state)
+            p.commit()
+        # Every workspace once covers a request for one; a full request wins over a partial one.
+        if any(r["workspace_id"] is None for r in pending):
+            everyone = [r for r in pending if r["workspace_id"] is None]
+            self.sync(None, full=any(r["full"] for r in everyone))
+            pending = [r for r in pending if r["workspace_id"] is not None and r["full"]]
+            pending = [r for r in pending if not any(e["full"] for e in everyone)]
+        for request in pending:
+            self.sync(request["workspace_id"], full=request["full"])
+
     def run(self) -> dict[str, int]:
-        """The platform's pass: fold, delete what was removed or expired."""
+        """The platform's pass: run any sync staff asked for, fold, delete what was removed or
+        expired."""
+        self._run_requested()
         now = self._now()
         with self._platform() as p:
             counts = p.directory.fold(now)
@@ -236,3 +357,7 @@ class DirectoryService:
     def history(self, key: str) -> list[dict[str, object]]:
         with self._platform() as p:
             return list(p.directory.history(key))
+
+
+def _when(value: str | None) -> datetime | None:
+    return datetime.fromisoformat(value) if value else None

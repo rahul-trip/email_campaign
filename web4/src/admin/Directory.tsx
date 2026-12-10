@@ -5,6 +5,7 @@ import { credits } from "../lib/format";
 import { Button, Empty, PageHeader } from "../ui/core";
 import { Field, Input } from "../ui/form";
 import { DirectoryBrowser } from "./DirectoryBrowser";
+import { DirectorySync } from "./DirectorySync";
 import { Gate, Problem, Section, Stat, Table, Td, Th, When } from "./kit";
 
 export function DirectoryPage() {
@@ -65,6 +66,7 @@ export function DirectoryPage() {
                   </Table>
                 )}
               </Section>
+              <DirectorySync />
               <DirectoryBrowser />
               <Section fold title="Look up one fact" subtitle="An address or a domain: when each source last confirmed it.">
                 <Field label="Address or domain">{(p) => <Input {...p} value={key} onChange={(e) => setKey(e.target.value)} className="w-72" />}</Field>

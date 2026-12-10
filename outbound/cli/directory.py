@@ -45,3 +45,32 @@ def backfill(
                 uow.commit()
     verb = "shared" if apply else "would be shared (add --apply to write them)"
     typer.echo(f"{total} address(es) {verb}, from {len(workspaces)} workspace(s)")
+
+
+@directory_app.command("sync")
+def sync(
+    workspace: Annotated[
+        str | None, typer.Option(help="One workspace's id. Without it, every workspace.")
+    ] = None,
+    full: Annotated[
+        bool, typer.Option(help="Everything again, not only what changed since the last sync.")
+    ] = False,
+    database_url: DatabaseUrl = None,
+) -> None:
+    """Share everything workspaces already hold with the directory (ADR 0056): proven
+    addresses, LinkedIn profiles, company facts and patterns, discovered companies and the
+    vendor answers their ledgers keep. Then fold it in. Staff can do the same from the console.
+    """
+    from outbound.services.directory import DirectoryService, finder_price
+
+    container = build_container(settings_for(database_url))
+    service = DirectoryService(
+        container.platform, finder_price_micro_usd=finder_price(container.settings)
+    )
+    result = service.sync(workspace, full=full)
+    service.run()
+    shared = ", ".join(f"{n} {kind}" for kind, n in result.counts.items())
+    typer.echo(f"{result.workspaces} workspace(s) synced: {shared}")
+    if result.failed:
+        typer.echo(f"failed (see the log): {', '.join(result.failed)}", err=True)
+        raise typer.Exit(1)

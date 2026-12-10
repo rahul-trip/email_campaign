@@ -50,6 +50,10 @@ from outbound.api.schemas import (
     DirectoryHistoryOut,
     DirectoryOverviewOut,
     DirectoryResolveIn,
+    DirectorySyncIn,
+    DirectorySyncOut,
+    DirectorySyncRequestOut,
+    DirectorySyncResultOut,
     EngineIn,
     ExtendAccessIn,
     FreeServiceOut,
@@ -118,7 +122,7 @@ from outbound.services.admin import (
     CustomerRow,
 )
 from outbound.services.autodiscovery import review_limit
-from outbound.services.directory import DirectoryService
+from outbound.services.directory import DirectoryService, SyncStatus
 from outbound.services.identity import CurrentUser, IdentityError, IdentityService
 from outbound.services.vendors import VendorService
 
@@ -1013,6 +1017,33 @@ def resolve_directory_flag(
 ) -> DirectoryOverviewOut:
     service.resolve(flag_id, accept=body.accept, note=body.note, by=staff.user.id)
     return _directory(service)
+
+
+def _sync(status: SyncStatus) -> DirectorySyncOut:
+    last = status.last
+    return DirectorySyncOut(
+        pending=[DirectorySyncRequestOut(workspace_id=r.workspace_id, full=r.full, at=r.at)
+                 for r in status.pending],
+        last=DirectorySyncResultOut(
+            workspace_id=last.workspace_id, full=last.full, finished_at=last.finished_at,
+            workspaces=last.workspaces, failed=len(last.failed), **last.counts,
+        ) if last else None,
+    )  # fmt: skip
+
+
+@router.get("/directory/sync", response_model=DirectorySyncOut)
+def directory_sync(_: Reader, service: Directory) -> DirectorySyncOut:
+    """The sync staff asked for and the last one that ran (ADR 0056)."""
+    return _sync(service.sync_status())
+
+
+@router.post("/directory/sync", response_model=DirectorySyncOut, status_code=202)
+def request_directory_sync(
+    body: DirectorySyncIn, staff: Writer, service: Directory
+) -> DirectorySyncOut:
+    """Share everything one customer, or every customer, already holds with the directory. The
+    worker runs it on its next directory pass."""
+    return _sync(service.request_sync(body.workspace_id, full=body.full, by=staff.user.id))
 
 
 @router.get("/directory/history", response_model=list[DirectoryHistoryOut])

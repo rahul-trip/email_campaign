@@ -28,6 +28,7 @@ from outbound.db.models import (
     DirectoryObservationRow,
     DirectoryPersonRow,
     DirectorySuppressionRow,
+    DiscoveryCandidateRow,
     ProviderCallRow,
 )
 from outbound.db.types import utcnow
@@ -35,6 +36,7 @@ from outbound.domain.directory import (
     COMPANY_FACTS,
     CONTRIBUTABLE,
     DIRECTORY,
+    PRIVATE_OPERATIONS,
     RETENTION,
     DirectoryCompany,
     DirectoryHit,
@@ -45,6 +47,7 @@ from outbound.domain.directory import (
     month,
     newer_catch_all,
     person_key,
+    research_facts,
 )
 from outbound.domain.enums import (
     WORKABLE_CONTACT_STATUSES,
@@ -57,6 +60,7 @@ from outbound.domain.enums import (
 )
 from outbound.domain.errors import InvalidInput
 from outbound.domain.hashing import hash_value
+from outbound.domain.job_boards import BoardRef
 
 
 class DirectoryRepository:
@@ -298,14 +302,17 @@ class DirectoryRepository:
         domain: str | None,
         answers: list[Any],
         observed_at: datetime,
+        *,
+        mapped: bool = False,
     ) -> None:
         """Keep a vendor's whole answer (ADR 0056), with the hash of every address and profile
-        it names. Nothing says which workspace asked or what the request was."""
+        it names. Nothing says which workspace asked or what the request was. ``mapped`` marks
+        an answer synced from an old ledger row: the adapter's part only, not the whole."""
         row = DirectoryAnswerRow(
             provider=provider,
             operation=operation,
             domain=domain.lower() if domain else None,
-            answers={"answers": answers},
+            answers={"answers": answers, **({"mapped": True} if mapped else {})},
             observed_at=observed_at,
         )
         self._session.add(row)
@@ -408,7 +415,95 @@ class DirectoryRepository:
             self._share_profiles(since, company_id)
         return shared
 
-    def _share_profiles(self, since: datetime | None, company_id: str | None) -> None:
+    def sync(self, since: datetime | None) -> dict[str, int]:
+        """Share everything this workspace holds that the directory may keep, changed since
+        ``since`` (everything when None): proven addresses, LinkedIn profiles, what research
+        read about each company and its email pattern, every company discovery named, and the
+        vendor answers its ledger still holds (not model calls, a job seeker's own code-host
+        profile or the employer-group lookup). Returns how many of each were shared; sharing a
+        fact twice only confirms it again."""
+        counts = {"emails": self.backfill(since, dry_run=False)}
+        counts["profiles"] = self._share_profiles(since, None)
+        counts["companies"] = self._share_companies(since)
+        counts["candidates"] = self._share_candidates(since)
+        counts["answers"] = self._share_answers(since)
+        return counts
+
+    def _share_companies(self, since: datetime | None) -> int:
+        stmt = select(CompanyRow).where(CompanyRow.workspace_id == self._workspace_id)
+        if since is not None:
+            stmt = stmt.where(CompanyRow.updated_at >= since)
+        shared = 0
+        for company in self._session.scalars(stmt):
+            research = company.research or {}
+            board = BoardRef.from_json(research.get("open_roles_board"))
+            manual = set(company.manual_fields or [])
+            self.observe_company(
+                company.domain,
+                name=company.name if "name" not in manual else None,
+                country_code=company.country_code if "country_code" not in manual else None,
+                board=board.to_json() if board else None,
+                careers_url=board.page_url if board else None,
+                source="sync",
+                observed_at=company.updated_at,
+                facts=research_facts(research, company.legal_entity_type.value),
+            )
+            if company.email_pattern:
+                self.observe_pattern(
+                    company.domain, company.email_pattern, "sync", company.updated_at
+                )
+            shared += 1
+        return shared
+
+    def _share_candidates(self, since: datetime | None) -> int:
+        stmt = select(DiscoveryCandidateRow).where(
+            DiscoveryCandidateRow.workspace_id == self._workspace_id,
+            DiscoveryCandidateRow.domain.is_not(None),
+        )
+        if since is not None:
+            stmt = stmt.where(DiscoveryCandidateRow.updated_at >= since)
+        shared = 0
+        for found in self._session.scalars(stmt):
+            self.observe_company(
+                found.domain or "",
+                name=found.name or None,
+                country_code=None,
+                board=None,
+                careers_url=None,
+                source="discovery",
+                observed_at=found.updated_at,
+                facts={
+                    "description": (found.description or "")[:2_000],
+                    "source_urls": list(found.source_urls or [])[:10],
+                },
+            )
+            shared += 1
+        return shared
+
+    def _share_answers(self, since: datetime | None) -> int:
+        stmt = (
+            select(ProviderCallRow, CompanyRow.domain)
+            .outerjoin(CompanyRow, CompanyRow.id == ProviderCallRow.company_id)
+            .where(
+                ProviderCallRow.workspace_id == self._workspace_id,
+                ProviderCallRow.response.is_not(None),
+                ProviderCallRow.outcome.in_((CallOutcome.HIT, CallOutcome.MISS)),
+                ProviderCallRow.operation.not_in(PRIVATE_OPERATIONS),
+                ProviderCallRow.provider != DIRECTORY,
+            )
+        )
+        if since is not None:
+            stmt = stmt.where(ProviderCallRow.created_at >= since)
+        shared = 0
+        for call, domain in self._session.execute(stmt):
+            self.archive(
+                call.provider, call.operation, domain, [call.response], call.created_at,
+                mapped=True,
+            )  # fmt: skip
+            shared += 1
+        return shared
+
+    def _share_profiles(self, since: datetime | None, company_id: str | None) -> int:
         """People placed at a company (not set aside) whose LinkedIn profile is known, whether
         or not an address was proven: the profile alone is worth keeping."""
         stmt = (
@@ -426,7 +521,9 @@ class DirectoryRepository:
             stmt = stmt.where(ContactRow.updated_at >= since)
         if company_id is not None:
             stmt = stmt.where(CompanyRow.id == company_id)
+        shared = 0
         for contact, company in self._session.execute(stmt):
+            shared += 1
             self.observe_person(
                 linkedin_url=contact.linkedin_url or "",
                 domain=company.domain,
@@ -437,6 +534,7 @@ class DirectoryRepository:
                 source=contact.source.value,
                 observed_at=contact.updated_at,
             )
+        return shared
 
     def remove_person(self, email: str | None, linkedin_url: str | None = None) -> None:
         """Forget: keep only a hash of the address and the LinkedIn profile, so the person is
@@ -521,6 +619,10 @@ class DirectoryAdminRepository:
 
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    def of(self, workspace_id: str) -> DirectoryRepository:
+        """One workspace's side, for the platform's sync: reads that workspace's own rows."""
+        return DirectoryRepository(self._session, workspace_id)
 
     # ------------------------------------------------------------------ folding
 

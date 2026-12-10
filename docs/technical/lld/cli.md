@@ -49,6 +49,7 @@ The entry points are `outbound = "outbound.cli.main:app"` (`pyproject.toml`) and
 | `report cost` | `--days 30` | Spend per provider and per prospect | `ReportService.cost` |
 | `sender-profile show` / `review --yes` | | Print the profile; confirm every statement is true (sets `reviewed_at`) | `SettingsService` |
 | `forget` | `EMAIL --yes` | Erase a person | `PrivacyService.forget` |
+| `directory sync` | `[--workspace ID] [--full]` | Share what every workspace (or one) already holds with the shared directory, then fold (ADR 0056) | `DirectoryService.sync` |
 | `delete-lead` | `DOMAIN --suppress --yes` | Delete a lead (refused once emailed) | `PrivacyService.delete_lead` |
 | `suppress` | `VALUE` | Never contact an address or domain | `PrivacyService.suppress_value` |
 | `auth hash-password` | (prompted twice, hidden) | Print the value for `OPERATOR_PASSWORD_HASH` | `argon2` |

@@ -227,3 +227,20 @@ def test_a_run_may_skip_the_directory_only_with_the_ability(
     refused = api.post("/api/runs", json={"skip_directory": True})
     assert refused.status_code == 422 and "plan" in refused.text
     assert api.post("/api/runs", json={}).status_code == 202
+
+
+def test_staff_sync_the_whole_platform_or_one_customer_and_see_the_result(
+    api: Api, staff: Api, lead: str, app_and_services: tuple[FastAPI, Services]
+) -> None:
+    _, services = app_and_services
+    workspace_id = services.workspace_id
+    assert api.post("/api/admin/directory/sync", json={}).status_code == 403
+    asked = staff.post("/api/admin/directory/sync", json={"workspace_id": workspace_id})
+    assert asked.status_code == 202
+    assert asked.json()["pending"][0]["workspace_id"] == workspace_id
+    assert staff.post("/api/admin/directory/sync", json={"workspace_id": "nope"}).status_code == 422
+    staff.post("/api/admin/directory/sync", json={"full": True})  # every customer
+    DirectoryService(services.container.platform, finder_price_micro_usd=0).run()
+    status = staff.get("/api/admin/directory/sync").json()
+    assert status["pending"] == []
+    assert status["last"]["workspaces"] >= 1 and status["last"]["failed"] == 0

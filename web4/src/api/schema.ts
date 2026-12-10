@@ -683,6 +683,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/directory/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Directory Sync
+         * @description The sync staff asked for and the last one that ran (ADR 0056).
+         */
+        get: operations["directory_sync_api_admin_directory_sync_get"];
+        put?: never;
+        /**
+         * Request Directory Sync
+         * @description Share everything one customer, or every customer, already holds with the directory. The
+         *     worker runs it on its next directory pass.
+         */
+        post: operations["request_directory_sync_api_admin_directory_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/invitations": {
         parameters: {
             query?: never;
@@ -5961,6 +5986,57 @@ export interface components {
             /** Skip */
             skip: boolean;
         };
+        /**
+         * DirectorySyncIn
+         * @description Share what one customer (or, with no ``workspace_id``, every customer) already holds.
+         */
+        DirectorySyncIn: {
+            /**
+             * Full
+             * @default false
+             */
+            full?: boolean;
+            /** Workspace Id */
+            workspace_id?: string | null;
+        };
+        /** DirectorySyncOut */
+        DirectorySyncOut: {
+            last: components["schemas"]["DirectorySyncResultOut"] | null;
+            /** Pending */
+            pending: components["schemas"]["DirectorySyncRequestOut"][];
+        };
+        /** DirectorySyncRequestOut */
+        DirectorySyncRequestOut: {
+            /** At */
+            at: string;
+            /** Full */
+            full: boolean;
+            /** Workspace Id */
+            workspace_id: string | null;
+        };
+        /** DirectorySyncResultOut */
+        DirectorySyncResultOut: {
+            /** Answers */
+            answers: number;
+            /** Candidates */
+            candidates: number;
+            /** Companies */
+            companies: number;
+            /** Emails */
+            emails: number;
+            /** Failed */
+            failed: number;
+            /** Finished At */
+            finished_at: string;
+            /** Full */
+            full: boolean;
+            /** Profiles */
+            profiles: number;
+            /** Workspace Id */
+            workspace_id: string | null;
+            /** Workspaces */
+            workspaces: number;
+        };
         /** DiscoveryPlanOut */
         DiscoveryPlanOut: {
             /** Campaign */
@@ -10874,6 +10950,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DirectoryHistoryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    directory_sync_api_admin_directory_sync_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectorySyncOut"];
+                };
+            };
+        };
+    };
+    request_directory_sync_api_admin_directory_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectorySyncIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectorySyncOut"];
                 };
             };
             /** @description Validation Error */
