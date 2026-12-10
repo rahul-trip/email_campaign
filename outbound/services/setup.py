@@ -47,7 +47,7 @@ class SetupItem:
 class SetupReport:
     items: list[SetupItem]
     track: Track | None = None  # a job seeker's; None for a seller
-    reopened: bool = False  # a job seeker asked to go through setup again
+    reopened: bool = False  # the person asked to go through setup again
 
     @property
     def done(self) -> bool:
@@ -101,21 +101,17 @@ class SetupService:
         return track
 
     def reopened(self) -> bool:
-        """Whether the person asked to go through setup again (a job seeker only)."""
+        """Whether the person asked to go through setup again."""
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
-            return bool(
-                workspace
-                and workspace.kind is WorkspaceKind.JOB_SEEKER
-                and workspace.settings.get(REOPENED_KEY)
-            )
+            return bool(workspace and workspace.settings.get(REOPENED_KEY))
 
     def set_reopened(self, value: bool) -> bool:
         """Mark setup as reopened, or finished again. Deletes nothing: only this one setting
-        changes. A seller's workspace never has it."""
+        changes."""
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
-            if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
+            if workspace is None:
                 return False
             settings = {k: v for k, v in workspace.settings.items() if k != REOPENED_KEY}
             if value:
@@ -239,4 +235,4 @@ class SetupService:
                      "compliance", required=False)] if rules_on else []),
             _item("leads", "First leads added", leads > 0, f"{leads} lead(s).",
                   "Add a few companies to start.", "targets", required=False),
-        ])  # fmt: skip
+        ], reopened=reopened)  # fmt: skip

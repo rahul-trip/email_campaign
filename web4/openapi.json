@@ -26607,7 +26607,7 @@
     },
     "/api/setup/reopen": {
       "post": {
-        "description": "Open the guided setup again from step 1. Deletes nothing. Job-seeker workspaces only.",
+        "description": "Open the guided setup again from step 1. Deletes nothing. Any kind of workspace.",
         "operationId": "reopen_api_setup_reopen_post",
         "responses": {
           "200": {

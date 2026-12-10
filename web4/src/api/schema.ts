@@ -4089,7 +4089,7 @@ export interface paths {
         put?: never;
         /**
          * Reopen
-         * @description Open the guided setup again from step 1. Deletes nothing. Job-seeker workspaces only.
+         * @description Open the guided setup again from step 1. Deletes nothing. Any kind of workspace.
          */
         post: operations["reopen_api_setup_reopen_post"];
         delete?: never;

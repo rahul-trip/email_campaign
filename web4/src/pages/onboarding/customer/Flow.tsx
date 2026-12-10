@@ -47,16 +47,18 @@ export function CustomerFlow() {
         <Block className="h-72" />
       </div>
     );
-  const resume = resumeStep(setup.data.items);
+  // Set up again: start at step 1 with every step open, each filled from what is saved.
+  const again = setup.data.reopened === true;
+  const resume = again ? 5 : resumeStep(setup.data.items);
   // Welcome only for a fresh start: no step in the address, nothing done on the server, nothing typed here.
-  if (raw === undefined && resume === 1 && !hasLocalDraft(workspace.id))
+  if (raw === undefined && !again && resume === 1 && !hasLocalDraft(workspace.id))
     return <Welcome steps={STEPS} onStart={() => void navigate({ to: "/onboarding", search: { step: 1 } as never })} />;
-  return <Steps resume={resume} />;
+  return <Steps resume={resume} start={again ? 1 : undefined} />;
 }
 
-function Steps({ resume }: { resume: number }) {
+function Steps({ resume, start }: { resume: number; start?: number }) {
   const { workspace } = useCurrent();
-  const [first] = useState(resume);
+  const [first] = useState(start ?? resume);
   const [step, go] = useStepParam(STEPS.length, first);
   const [rails, setRails] = useState<Record<number, React.ReactNode>>({});
   const rail = useCallback((node: React.ReactNode) => setRails((o) => ({ ...o, [step]: node })), [step]);
