@@ -158,12 +158,10 @@ export function RecordsPage() {
         {/* Do not offer Run search / Add action links to a read-only viewer. */}
         {!readOnly && (
           <div className="flex flex-wrap items-center gap-2">
-            {/* Job Search: a search is where most companies come from. It opens Searches, where a search is started. */}
-            {job && (
-              <Link to="/runs" className={buttonClass("secondary")}>
-                <Play className="size-4" aria-hidden /> Run search
-              </Link>
-            )}
+            {/* A search is where most companies come from. It opens Searches, where a search is started. */}
+            <Link to="/runs" className={buttonClass("secondary")}>
+              <Play className="size-4" aria-hidden /> Run search
+            </Link>
             <Link to="/targets" className={buttonClass("primary")}>
               <Plus className="size-4" aria-hidden /> {job ? "Add a company" : `Add ${words.records.toLowerCase()}`}
             </Link>
