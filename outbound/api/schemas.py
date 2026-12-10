@@ -957,6 +957,9 @@ class ReviewItemOut(Out):
     proof_page_reason: (
         Literal["no_https", "nothing_to_show", "not_supported", "failed_check", "removed"] | None
     ) = Field(default=None, exclude_if=lambda v: v is None)
+    # A job seeker's one-line reason on Today's slim list: what research found that fits. Left
+    # out for sellers and when there is nothing to say.
+    reason: str | None = Field(default=None, exclude_if=lambda v: v is None)
     # A job seeker's best matching open role at this company; left out when there is none.
     best_role: BestRoleOut | None = Field(default=None, exclude_if=lambda v: v is None)
 
@@ -979,6 +982,58 @@ class ApproveIn(In):
     row_version: int | None = None
     acknowledge_skips: bool = False  # required when the email relies on skipped checks
     acknowledge_flag: bool = False  # required when the checker flagged it (unless edited)
+
+
+class ApprovePassingIn(In):
+    ids: list[str] = Field(min_length=1, max_length=10)  # the notes shown (message ids)
+
+
+class SkippedOut(Out):
+    id: str
+    why: str
+
+
+class ApprovePassingOut(Out):
+    approved: list[str]
+    skipped: list[SkippedOut]
+
+
+class AwayHeldOut(Out):
+    reason: str  # plain words
+    count: int
+
+
+class AwayOut(Out):
+    """What the engine did since a moment, counted from the history."""
+
+    since: datetime
+    read: int  # companies read
+    worth_your_time: int  # of the companies it judged, those that passed the fit check
+    written: int  # emails or notes written
+    held: list[AwayHeldOut]  # leads put on hold, by reason
+    paused: bool  # the engine is stopped for this workspace
+
+
+class FeedOut(Out):
+    at: datetime
+    action: str  # plain words
+    company_id: str
+    company_name: str
+    why_url: str | None = None  # the lead's journey, relative to the workspace
+    fix: Literal["edit", "retry", "find_email"] | None = None
+
+
+class OutcomeRecentOut(Out):
+    company_id: str
+    name: str
+    outcome: LeadOutcome
+    at: datetime
+
+
+class OutcomesWeekOut(Out):
+    days: int
+    counts: dict[str, int]  # every outcome kind, zero when none was recorded
+    recent: list[OutcomeRecentOut]
 
 
 class ReviseIn(In):

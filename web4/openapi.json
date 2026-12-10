@@ -705,6 +705,50 @@
         "title": "ApproveIn",
         "type": "object"
       },
+      "ApprovePassingIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "maxLength": 10000,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "ApprovePassingIn",
+        "type": "object"
+      },
+      "ApprovePassingOut": {
+        "properties": {
+          "approved": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Approved",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedOut"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "approved",
+          "skipped"
+        ],
+        "title": "ApprovePassingOut",
+        "type": "object"
+      },
       "ApproveWorkspaceIn": {
         "additionalProperties": false,
         "properties": {
@@ -1126,6 +1170,67 @@
           "avoid"
         ],
         "title": "AvoidCompanyIn",
+        "type": "object"
+      },
+      "AwayHeldOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "count"
+        ],
+        "title": "AwayHeldOut",
+        "type": "object"
+      },
+      "AwayOut": {
+        "description": "What the engine did since a moment, counted from the history.",
+        "properties": {
+          "held": {
+            "items": {
+              "$ref": "#/components/schemas/AwayHeldOut"
+            },
+            "title": "Held",
+            "type": "array"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "read": {
+            "title": "Read",
+            "type": "integer"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "worth_your_time": {
+            "title": "Worth Your Time",
+            "type": "integer"
+          },
+          "written": {
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "since",
+          "read",
+          "worth_your_time",
+          "written",
+          "held",
+          "paused"
+        ],
+        "title": "AwayOut",
         "type": "object"
       },
       "BestRoleOut": {
@@ -4844,6 +4949,62 @@
         "title": "FailureKind",
         "type": "string"
       },
+      "FeedOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "enum": [
+                  "edit",
+                  "retry",
+                  "find_email"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix"
+          },
+          "why_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Url"
+          }
+        },
+        "required": [
+          "at",
+          "action",
+          "company_id",
+          "company_name"
+        ],
+        "title": "FeedOut",
+        "type": "object"
+      },
       "FilterCountsOut": {
         "properties": {
           "buckets": {
@@ -8266,6 +8427,63 @@
         "title": "OutcomeOut",
         "type": "object"
       },
+      "OutcomeRecentOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/LeadOutcome"
+          }
+        },
+        "required": [
+          "company_id",
+          "name",
+          "outcome",
+          "at"
+        ],
+        "title": "OutcomeRecentOut",
+        "type": "object"
+      },
+      "OutcomesWeekOut": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/OutcomeRecentOut"
+            },
+            "title": "Recent",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "counts",
+          "recent"
+        ],
+        "title": "OutcomesWeekOut",
+        "type": "object"
+      },
       "OverrideIn": {
         "additionalProperties": false,
         "properties": {
@@ -11167,6 +11385,17 @@
             ],
             "title": "Proof Page Reason"
           },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
           "skips": {
             "default": [],
             "items": {
@@ -12512,6 +12741,24 @@
           "text"
         ],
         "title": "SkipOut",
+        "type": "object"
+      },
+      "SkippedOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "why"
+        ],
+        "title": "SkippedOut",
         "type": "object"
       },
       "SourceYieldOut": {
@@ -14772,6 +15019,73 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/activity/feed": {
+      "get": {
+        "description": "The newest things done for the workspace's leads, newest first; ``before`` pages back.",
+        "operationId": "feed_api_activity_feed_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FeedOut"
+                  },
+                  "title": "Response Feed Api Activity Feed Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Feed",
+        "tags": [
+          "today"
+        ]
+      }
+    },
     "/api/admin/activity": {
       "get": {
         "description": "What people did across every workspace, newest first (staff are left out unless asked).",
@@ -24218,6 +24532,52 @@
         ]
       }
     },
+    "/api/reports/outcomes": {
+      "get": {
+        "description": "What a job seeker recorded came of their companies in the last ``days`` days, by kind.\nTheir own record; the engine never reads it.",
+        "operationId": "outcomes_api_reports_outcomes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutcomesWeekOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outcomes",
+        "tags": [
+          "today"
+        ]
+      }
+    },
     "/api/reports/quality": {
       "get": {
         "operationId": "quality_api_reports_quality_get",
@@ -24376,6 +24736,48 @@
           }
         },
         "summary": "Queue",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/review/approve-passing": {
+      "post": {
+        "description": "Approve those of the named notes that pass every check (job-seeker workspaces only). A\nflagged note, one relying on a skipped check and one with a page not yet looked at are left,\neach with the reason. Approving saves a draft in the mailbox; nothing is sent.",
+        "operationId": "approve_passing_api_review_approve_passing_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovePassingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovePassingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Passing",
         "tags": [
           "review"
         ]
@@ -26885,6 +27287,57 @@
         "summary": "Set Role",
         "tags": [
           "team"
+        ]
+      }
+    },
+    "/api/today/away": {
+      "get": {
+        "description": "What the engine did since ``since`` (the last 24 hours when left out; never more than 30\ndays back), counted from the history. The server keeps no \"last visit\": the app sends it.",
+        "operationId": "away_api_today_away_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Away",
+        "tags": [
+          "today"
         ]
       }
     },

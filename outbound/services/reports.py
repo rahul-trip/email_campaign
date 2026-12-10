@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
-from outbound.db.repositories.reports import DayRow, LeadSummary, WritingStats
+from outbound.db.repositories.reports import DayRow, FeedRow, LeadSummary, WritingStats
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.brief import Brief, CompanyType
@@ -31,12 +31,14 @@ from outbound.domain.enums import (
     CompanyStatus,
     FailureKind,
     HoldReason,
+    LeadOutcome,
     MessageState,
     Track,
     WorkspaceKind,
 )
 from outbound.domain.outcomes import Bucket
 from outbound.domain.track import track_of
+from outbound.domain.words import hold_words, say
 
 CATCH_ALL_HOLDS = (HoldReason.CATCH_ALL_RESOLVING, HoldReason.CATCH_ALL_UNVERIFIED)
 QUALITY_TARGET = 0.8  # the Phase 2 gate: 8 of the first 10 sent without edits
@@ -204,6 +206,81 @@ def outcome(
     return status.value
 
 
+@dataclass(frozen=True)
+class HeldReason:
+    reason: str  # in plain words
+    count: int
+
+
+@dataclass(frozen=True)
+class AwayReport:
+    since: datetime
+    read: int
+    worth_your_time: int
+    written: int
+    held: list[HeldReason]
+    paused: bool
+
+
+@dataclass(frozen=True)
+class FeedLine:
+    at: datetime
+    action: str
+    company_id: str
+    company_name: str
+    fix: str | None  # "edit", "retry", "find_email" or None
+
+
+@dataclass(frozen=True)
+class OutcomesWeek:
+    days: int
+    counts: dict[str, int]
+    recent: list[tuple[str, str, LeadOutcome, datetime]]  # company id, name, outcome, when
+
+
+_FEED_COMPANY = {
+    CompanyStatus.RESEARCHED.value: ("Read the company's site", "Read the company's site"),
+    CompanyStatus.QUALIFIED.value: ("Passed the fit check", "Judged it worth your time"),
+    CompanyStatus.DISQUALIFIED.value: ("Did not pass the fit check", "Left it out: not a fit"),
+    CompanyStatus.CONTACTS_FOUND.value: (
+        "Found a person to write to",
+        "Found a person to write to",
+    ),
+    CompanyStatus.COPY_READY.value: (
+        "Wrote an email for review",
+        "Wrote a note for you to approve",
+    ),
+    CompanyStatus.APPROVED.value: ("Email approved", "Note approved"),
+}
+
+
+def _feed_line(row: FeedRow, kind: WorkspaceKind | None) -> FeedLine | None:
+    """One event as a sentence a person reads. Only what the event records; None to leave it out."""
+    action: str | None = None
+    fix: str | None = None
+    if row.type == "status_changed":
+        to = str(row.data.get("to") or "")
+        if to in _FEED_COMPANY:
+            action = say(kind, *_FEED_COMPANY[to])
+        elif to == CompanyStatus.HELD.value and row.data.get("hold_reason"):
+            action = "Held back: " + hold_words(str(row.data["hold_reason"]), kind)
+        elif to == CompanyStatus.FAILED.value:
+            action = "Could not finish this one"
+            fix = "find_email" if row.data.get("kind") == FailureKind.NO_EMAIL.value else "retry"
+            if row.data.get("kind") == FailureKind.NO_PERSON.value:
+                action, fix = "Found nobody to write to", None
+    elif row.type == "created" and "step" in row.data:
+        action = say(kind, "Wrote an email", "Wrote a note")
+    elif row.type == "edited" and "edit_distance" in row.data:
+        action = "You edited the text"
+    elif row.type in ("flagged_by_recheck", "approved_with_flag"):
+        action = say(kind, "Held an email for your check", "Held a note for your check")
+        fix = "edit" if row.type == "flagged_by_recheck" else None
+    if action is None:
+        return None
+    return FeedLine(row.at, action, row.company_id, row.company_name, fix)
+
+
 class ReportService:
     def __init__(self, uow_factory: UnitOfWorkFactory, workspace_id: str) -> None:
         self._uow = uow_factory
@@ -295,6 +372,38 @@ class ReportService:
         since = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
         with self._uow(self._workspace_id) as uow:
             return uow.reports.daily(since, now + timedelta(seconds=1))
+
+    def away(self, since: datetime) -> AwayReport:
+        """What the engine did since ``since``, counted from the history: no averages."""
+        with self._uow(self._workspace_id) as uow:
+            counts = uow.reports.away(since)
+            workspace = uow.workspace()
+        kind = workspace.kind if workspace else None
+        held = sorted(
+            (HeldReason(hold_words(reason, kind), n) for reason, n in counts.held.items()),
+            key=lambda h: (-h.count, h.reason),
+        )
+        paused = workspace is not None and workspace.engine_stop is not None
+        return AwayReport(since, counts.read, counts.worth_your_time, counts.written, held, paused)
+
+    def feed(self, limit: int = 20, before: datetime | None = None) -> list[FeedLine]:
+        """The newest things done for the workspace's leads, in plain words, newest first."""
+        with self._uow(self._workspace_id) as uow:
+            rows = uow.reports.feed(before, limit)
+            workspace = uow.workspace()
+        kind = workspace.kind if workspace else None
+        lines = [_feed_line(r, kind) for r in rows]
+        return [line for line in lines if line is not None]
+
+    def week_outcomes(self, days: int = 7) -> OutcomesWeek:
+        """The outcomes a person recorded in the last ``days`` days, counted by kind."""
+        since = utcnow() - timedelta(days=days)
+        with self._uow(self._workspace_id) as uow:
+            rows = uow.reports.outcomes_since(since)
+        counts = {o.value: 0 for o in LeadOutcome}
+        for _, _, outcome, _ in rows:
+            counts[outcome.value] += 1
+        return OutcomesWeek(days, counts, rows[:10])
 
     def fit(self) -> FitReport:
         """Fit-score bands for the active campaign (every company when none is active)."""

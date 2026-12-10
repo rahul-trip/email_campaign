@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, case, func, select
+from sqlalchemy import ColumnElement, case, func, or_, select
 
 from outbound.db.models import (
     CompanyRow,
@@ -16,6 +16,7 @@ from outbound.db.models import (
     DiscoveryCandidateRow,
     EventRow,
     LeadChargeRow,
+    LeadOutcomeRow,
     MessageRow,
     ProviderCallRow,
 )
@@ -31,6 +32,7 @@ from outbound.domain.enums import (
     HoldReason,
     MessageState,
 )
+from outbound.domain.enums import LeadOutcome as LeadOutcomeKind
 
 
 @dataclass(frozen=True)
@@ -81,6 +83,27 @@ class CandidateCounts:
     by_verdict: dict[CandidateVerdict, int]
     judged: int  # of all, how many the model scored (the rest were never judged by it)
     became_leads: int = 0  # accepted ones whose lead still exists (a deleted lead is not counted)
+
+
+@dataclass(frozen=True)
+class AwayCounts:
+    read: int
+    worth_your_time: int
+    written: int
+    held: dict[str, int]  # hold reason value -> leads put on hold
+
+
+# The events the workspace feed shows (see ``feed``).
+FEED_TYPES = ("status_changed", "created", "approved_with_flag", "flagged_by_recheck", "edited")
+
+
+@dataclass(frozen=True)
+class FeedRow:
+    at: datetime
+    type: str
+    data: dict[str, Any]
+    company_id: str
+    company_name: str
 
 
 @dataclass(frozen=True)
@@ -176,6 +199,120 @@ class ReportRepository(ScopedRepository):
             )
         )
         return [LeadOutcome(s, h, f, k, int(n)) for s, h, f, k, n in self._session.execute(stmt)]
+
+    def away(self, since: datetime) -> AwayCounts:
+        """What the engine did since a moment, counted from the history: companies it read
+        (reached ``researched``), those that passed the fit gate (``qualified``), emails written,
+        and the leads that were put on hold, by reason."""
+        moved = self._session.execute(
+            select(EventRow.entity_id, EventRow.data).where(
+                EventRow.workspace_id == self._workspace_id,
+                EventRow.entity_type == EntityType.COMPANY,
+                EventRow.type == "status_changed",
+                EventRow.created_at >= since,
+            )
+        ).all()
+        read: set[str] = set()
+        worth: set[str] = set()
+        held: dict[str, set[str]] = {}
+        for company_id, data in moved:
+            to = (data or {}).get("to")
+            if to == CompanyStatus.RESEARCHED.value:
+                read.add(company_id)
+            elif to == CompanyStatus.QUALIFIED.value:
+                worth.add(company_id)
+            elif to == CompanyStatus.HELD.value and (data or {}).get("hold_reason"):
+                held.setdefault(str(data["hold_reason"]), set()).add(company_id)
+        written = self._session.scalar(
+            select(func.count()).where(
+                EventRow.workspace_id == self._workspace_id,
+                EventRow.entity_type == EntityType.MESSAGE,
+                EventRow.type == "created",
+                EventRow.created_at >= since,
+            )
+        )
+        return AwayCounts(
+            len(read), len(worth), int(written or 0), {k: len(v) for k, v in held.items()}
+        )
+
+    def feed(self, before: datetime | None, limit: int) -> list[FeedRow]:
+        """The newest events about companies and their emails, newest first, each with the
+        company it belongs to. Only company and message events are read."""
+        stmt = (
+            select(EventRow)
+            .where(
+                EventRow.workspace_id == self._workspace_id,
+                or_(
+                    EventRow.entity_type == EntityType.COMPANY,
+                    EventRow.entity_type == EntityType.MESSAGE,
+                ),
+                EventRow.type.in_(FEED_TYPES),
+            )
+            .order_by(EventRow.created_at.desc(), EventRow.id.desc())
+            .limit(limit)
+        )
+        if before is not None:
+            stmt = stmt.where(EventRow.created_at < before)
+        events = list(self._session.scalars(stmt))
+        message_ids = {e.entity_id for e in events if e.entity_type == EntityType.MESSAGE}
+        owner: dict[str, str] = {}
+        if message_ids:
+            owner = {
+                row[0]: row[1]
+                for row in self._session.execute(
+                    select(MessageRow.id, MessageRow.company_id).where(
+                        MessageRow.workspace_id == self._workspace_id,
+                        MessageRow.id.in_(message_ids),
+                    )
+                )
+            }
+        company_ids = {
+            e.entity_id if e.entity_type == EntityType.COMPANY else owner.get(e.entity_id, "")
+            for e in events
+        } - {""}
+        names: dict[str, str] = {}
+        if company_ids:
+            names = {
+                i: (n or d)
+                for i, n, d in self._session.execute(
+                    select(CompanyRow.id, CompanyRow.name, CompanyRow.domain).where(
+                        CompanyRow.workspace_id == self._workspace_id,
+                        CompanyRow.id.in_(company_ids),
+                    )
+                )
+            }
+        rows = []
+        for e in events:
+            company_id = (
+                e.entity_id if e.entity_type == EntityType.COMPANY else owner.get(e.entity_id)
+            )
+            if company_id is None or company_id not in names:
+                continue  # its company is gone
+            rows.append(
+                FeedRow(e.created_at, e.type, dict(e.data or {}), company_id, names[company_id])
+            )
+        return rows
+
+    def outcomes_since(self, since: datetime) -> list[tuple[str, str, LeadOutcomeKind, datetime]]:
+        """Outcomes recorded since a moment, newest first: company id, name, outcome, when."""
+        stmt = (
+            select(
+                CompanyRow.id,
+                CompanyRow.name,
+                CompanyRow.domain,
+                LeadOutcomeRow.outcome,
+                LeadOutcomeRow.updated_at,
+            )
+            .join(
+                CompanyRow,
+                (CompanyRow.workspace_id == LeadOutcomeRow.workspace_id)
+                & (CompanyRow.id == LeadOutcomeRow.company_id),
+            )
+            .where(LeadOutcomeRow.workspace_id == self._workspace_id)
+            .where(LeadOutcomeRow.updated_at >= since)
+            .order_by(LeadOutcomeRow.updated_at.desc())
+        )
+        return [(i, n or d, o, u) for i, n, d, o, u in self._session.execute(stmt)]
 
     def errors_by_provider(self, since: datetime, until: datetime) -> list[ErrorRow]:
         """Calls that reached a vendor (not cache hits) and how many of them failed."""
