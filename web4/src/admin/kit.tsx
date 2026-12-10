@@ -336,7 +336,7 @@ export function healthOf(row: Schemas["CustomerRowOut"]): Health {
   if (row.status === "pending_deletion") return { tone: "error", word: "Waiting to be deleted" };
   if (row.status === "deleted") return { tone: "muted", word: "Deleted" };
   if (row.access === "read_only") return { tone: "error", word: "Access ended" };
-  if (row.mailbox_problems > 0) return { tone: "attention", word: "Mailbox needs reconnecting" };
+  if (row.mailbox_problems > 0) return { tone: "attention", word: "Mailbox problem" };
   const { remaining_milli: left, allowance } = row.credits;
   if (left !== null && allowance !== null && allowance > 0 && left <= allowance * 100) return { tone: "attention", word: "Low credits" };
   if (left !== null && allowance === 0) return { tone: "attention", word: "Low credits" };
