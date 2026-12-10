@@ -125,6 +125,8 @@ Services are the operator's use cases: add targets, review an email, edit a lead
 
 See [safety model §5](../hld/safety-model.md#5-human-approval).
 
+**Desk routes (2026-12-10, `outbound/api/routers/today.py`).** `ReportService::away`, `feed` and `week_outcomes` answer Today's letter, feed and week from the `events` and `lead_outcomes` tables (`ReportRepository::away`, `feed`, `outcomes_since`), counted not estimated; the feed words only the events it knows (`_feed_line`). `ReviewService::approve_passing` approves a job seeker's notes that pass every check, one by one through `approve` so each server-side gate runs again, and leaves with a reason any note that is flagged, relies on a skipped check, has a page not yet looked at or is not waiting; it saves drafts and sends nothing. The slim review list gives a job seeker `reason` (`routers/review.py::_reason`); the key is left out for sellers. No migration.
+
 **Check and approve (2026-12-09).** `ReviewService::check_text` re-runs the corporate note checks on a person's edited text (`POST /api/review/{id}/check`) and saves nothing; a person's own edits are never refused, only approval is, and the reasons (`too_short`, a failing check, no mailbox) come back in plain words. Stored drafts are linted when read, and a draft from an older writer version carries a flag (`_stale_checked`).
 
 ## Leads

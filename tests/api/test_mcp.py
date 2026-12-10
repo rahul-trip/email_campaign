@@ -573,6 +573,9 @@ NO_TOOL = {
     "/api/setup/regions-for": "places to look for where a job seeker lives, for the setup screen",
     "/api/runs/{run_id}/screening": "why a job seeker's first search found nothing, for setup",
     "/api/companies/{company_id}/proof-page/choices": "the edit form's choices, in the web app",
+    "/api/today/away": "the desk's count of what happened since a visit; get_briefing says it",
+    "/api/activity/feed": "the desk's feed of what was done; get_lead_activity has each lead's",
+    "/api/reports/outcomes": "a job seeker's week of recorded outcomes, shown on the desk",
 }
 
 

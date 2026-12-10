@@ -6,9 +6,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from outbound.api.deps import Services, record_activity, require, services
+from outbound.api.errors import ApiError
 from outbound.api.routers.proof import edit_of, page_out
 from outbound.api.schemas import (
     ApproveIn,
+    ApprovePassingIn,
+    ApprovePassingOut,
     CheckIn,
     CheckOut,
     CompanyOut,
@@ -24,6 +27,7 @@ from outbound.api.schemas import (
     ReviseIn,
     RevisionOut,
     SkipOut,
+    SkippedOut,
 )
 from outbound.db.types import utcnow
 from outbound.domain import activity as act
@@ -50,7 +54,25 @@ def _page_reason(item: QueueItem) -> str | None:
     return said if said in _PAGE_REASONS else None
 
 
-def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
+def _reason(item: QueueItem) -> str | None:
+    """One line on why this company is worth a look: the first must-have research found met,
+    with its evidence, else the fit reason. For a job seeker's slim list only."""
+    research = item.company.research or {}
+    qualification = research.get("qualification")
+    rows = qualification.get("criteria") if isinstance(qualification, dict) else None
+    for c in rows or []:
+        if (
+            isinstance(c, dict)
+            and c.get("kind") == "must_have"
+            and c.get("verdict") == "met"
+            and c.get("evidence")
+        ):
+            text = f"{c.get('criterion', '')}: {c['evidence']}".strip(": ")
+            return text if len(text) <= 200 else text[:197].rstrip() + "..."
+    return (item.company.fit_reason or "").strip() or None
+
+
+def _item(item: QueueItem, *, slim: bool = False, reason: bool = False) -> ReviewItemOut:
     contact = ContactOut.model_validate(
         {**item.contact.__dict__, "emails": [EmailOut.model_validate(item.address)]}
     )
@@ -67,6 +89,7 @@ def _item(item: QueueItem, *, slim: bool = False) -> ReviewItemOut:
         skips=[SkipOut.model_validate(s) for s in item.skips],
         proof_page=page_out(item.proof_page, item.proof_address),
         proof_page_reason=_page_reason(item),
+        reason=_reason(item) if reason else None,
         best_role=best_role(
             item.company.research,
             f"{item.message.subject}\n{item.message.final_body or item.message.generated_body}",
@@ -84,7 +107,33 @@ def queue(
     """The emails waiting for review. ``best`` puts the best-fitting lead's first instead of the
     oldest; ``limit`` keeps only the first few; ``slim`` leaves out each lead's research record
     (for a page that only shows who and what, such as Today)."""
-    return [_item(i, slim=slim) for i in svc.review.queue(limit, best_first=best)]
+    items = svc.review.queue(limit, best_first=best)
+    why = slim and svc.seeker.job_seeker()  # the reason line is a job seeker's only
+    return [_item(i, slim=slim, reason=why) for i in items]
+
+
+@router.post(
+    "/approve-passing",
+    response_model=ApprovePassingOut,
+    dependencies=[Depends(require(P.REVIEW_WRITE))],
+)
+def approve_passing(
+    body: ApprovePassingIn, svc: Annotated[Services, Depends(services)]
+) -> ApprovePassingOut:
+    """Approve those of the named notes that pass every check (job-seeker workspaces only). A
+    flagged note, one relying on a skipped check and one with a page not yet looked at are left,
+    each with the reason. Approving saves a draft in the mailbox; nothing is sent."""
+    if not svc.seeker.job_seeker():
+        raise ApiError(409, "not_job_seeker", "This is only for a job-seeker workspace.")
+    approved, skipped = svc.review.approve_passing(body.ids)
+    for _ in approved:
+        record_activity(
+            svc, act.DRAFT_APPROVED, ActivityCategory.REVIEW,
+            edited=False, step=1, has_proof_page=False, batch=True,
+        )  # fmt: skip
+    return ApprovePassingOut(
+        approved=approved, skipped=[SkippedOut(id=i, why=w) for i, w in skipped]
+    )
 
 
 @router.get(

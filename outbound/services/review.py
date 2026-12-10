@@ -484,6 +484,40 @@ class ReviewService:
             uow.commit()
             return approved
 
+    def approve_passing(
+        self, message_ids: list[str], *, actor: str | None = None
+    ) -> tuple[list[str], list[tuple[str, str]]]:
+        """Approve those of these notes that pass every check, one by one, and say why each
+        other was left. A note is left when it is flagged, relies on a skipped check, has a page
+        that was not looked at (a page waits for its person to see it), or is not waiting. Each
+        approval goes through ``approve``, so every server-side gate runs again. Nothing is
+        sent: an approved note becomes a draft in the mailbox."""
+        approved: list[str] = []
+        skipped: list[tuple[str, str]] = []
+        for message_id in dict.fromkeys(message_ids):
+            try:
+                with self._uow(self._workspace_id) as uow:
+                    item = self._item(uow, self._pending(uow, message_id))
+                    why = self._not_passing(uow, item)
+                if why:
+                    skipped.append((message_id, why))
+                    continue
+                self.approve(message_id, actor=actor)
+                approved.append(message_id)
+            except (ReviewError, ConcurrencyConflict, NotFound) as error:
+                skipped.append((message_id, str(error)))
+        return approved, skipped
+
+    @staticmethod
+    def _not_passing(uow: UnitOfWork, item: QueueItem) -> str | None:
+        if item.flagged:
+            return say_in(uow, "The checker flagged it", "The checker flagged this note")
+        if item.skips:
+            return "It relies on a check that was skipped"
+        if item.proof_page is not None and item.proof_page.state.value != "withdrawn":
+            return "Its page has to be looked at first"
+        return None
+
     def check_text(self, message_id: str, text: str) -> list[str]:
         """What a person's edited text still fails (job-seeker workspaces only), in plain words.
         Nothing is saved: saving their words is never refused, only approving them."""
