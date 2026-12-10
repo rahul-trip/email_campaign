@@ -95,7 +95,7 @@ await flow("email sign-in link end to end (WRITE: signs in)", async () => {
   const p2 = await (await b.newContext()).newPage();
   await p2.goto(B + "/sign-in?next=%2Fw%2Fdefault%2Fleads");
   await p2.getByLabel("Work or personal email").fill("operator@e2e.example");
-  await p2.getByRole("button", { name: "Email me a sign-in link" }).click(); await p2.waitForTimeout(1500);
+  await p2.getByRole("button", { name: "Email a sign-in link instead" }).click(); await p2.waitForTimeout(1500);
   const mail = await (await fetch(API + "/e2e/outbox")).json();
   const last = mail.filter((m) => m.text.includes("/sign-in-link?token=")).pop(); if (!last) throw new Error("no mail");
   await p2.goto(B + "/sign-in-link?token=" + last.text.match(/sign-in-link\?token=([^\s"<>]+)/)[1]); await p2.waitForTimeout(1200);
