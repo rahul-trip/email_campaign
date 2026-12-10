@@ -29,10 +29,10 @@ test("staff see the Analytics tabs and charts; legend, zoom and filter work", { 
   await calls.scrollIntoViewIfNeeded();
   const box = (await calls.locator(".recharts-surface").first().boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5);
-  await expect(calls.locator(".recharts-tooltip-wrapper").getByText(/hunter/)).toBeVisible();
+  await expect(calls.locator(".recharts-tooltip-wrapper").getByText(/Hunter/)).toBeVisible();
 
   // The legend hides and shows a series.
-  const chip = calls.getByRole("button", { name: "hunter" });
+  const chip = calls.getByRole("button", { name: "Hunter" });
   await expect(chip).toHaveAttribute("aria-pressed", "true");
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "false");

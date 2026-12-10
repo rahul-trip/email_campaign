@@ -26,6 +26,12 @@ const query = (f: Filters) => ({
   ...(f.workspace && { workspace_id: f.workspace }),
   ...(f.kind && { kind: f.kind as "seller" | "job_seeker" }),
 });
+/** A vendor's display name, as the Vendors page words it ("Anymail Finder"), from the admin vendors list. */
+function useNames(): (code: string) => string {
+  const q = useQuery({ queryKey: ["admin", "vendors"], queryFn: () => ok(client.GET("/api/admin/vendors")), staleTime: 60_000 });
+  const names = new Map((q.data?.vendors ?? []).map((v) => [v.code, v.name]));
+  return (code) => names.get(code) ?? words(code);
+}
 const words = (key: string) => key.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 
 /** Loads one route and reports when it arrived; shows a skeleton, the error, or "No calls in this period". */
@@ -127,11 +133,12 @@ type VendorRow = {
 };
 
 function VendorsBody({ data, setCsv }: { data: Schemas["AnalyticsVendorsOut"]; setCsv: TabProps["setCsv"] }) {
+  const nm = useNames();
   const days = dayList(data.since, data.days);
   const providers = [...new Set(data.totals.map((t) => t.provider))].sort((a, b) => cost(data, b) - cost(data, a));
   const series: Series[] = providers.map((p, i) => ({
     key: p,
-    label: p,
+    label: nm(p),
     color: colorAt(i),
   }));
   const by = groupBy(data.series, (r) => r.day);
@@ -196,11 +203,11 @@ function VendorsBody({ data, setCsv }: { data: Schemas["AnalyticsVendorsOut"]; s
     { key: "cost", dir: "descending" },
   );
   const [sel, pick, clear] = useChoice();
-  const shown = sort.apply(sel ? rows.filter((r) => r.provider === sel) : rows);
+  const shown = sort.apply(sel ? rows.filter((r) => nm(r.provider) === sel) : rows);
   useCsv(setCsv, {
     name: "vendor-operations",
     headers: ["Vendor", "Operation", "Calls", "Hits", "Misses", "Reused answers", "Errors", "Blocked by cap", "Cost USD", "p50 ms", "p95 ms"],
-    rows: shown.map((r) => [r.provider, r.operation, r.calls, r.hits, r.misses, r.cache_hits, r.errors, r.blocked, (r.cost / 1e6).toFixed(4), r.p50, r.p95]),
+    rows: shown.map((r) => [nm(r.provider), r.operation, r.calls, r.hits, r.misses, r.cache_hits, r.errors, r.blocked, (r.cost / 1e6).toFixed(4), r.p50, r.p95]),
   });
   const trend = (r: VendorRow) => days.map((d) => (by.get(d) ?? []).filter((x) => x.provider === r.provider && x.operation === r.operation).reduce((a, x) => a + x.calls, 0));
 
@@ -240,7 +247,7 @@ function VendorsBody({ data, setCsv }: { data: Schemas["AnalyticsVendorsOut"]; s
         <ChartCard title="Cost by vendor" aside={`Total: ${usd(total.cost)}`}>
           <BarsChart
             rows={providers.map((p, i) => ({
-              name: p,
+              name: nm(p),
               value: cost(data, p),
               color: colorAt(i),
             }))}
@@ -285,7 +292,7 @@ function VendorsBody({ data, setCsv }: { data: Schemas["AnalyticsVendorsOut"]; s
           {shown.map((r) => (
             <tr key={`${r.provider}/${r.operation}`}>
               <Td label="Vendor">
-                <Pick name={r.provider} sel={sel} pick={pick} />
+                <Pick name={nm(r.provider)} sel={sel} pick={pick} />
               </Td>
               <Td label="Operation" className="text-muted">
                 {words(r.operation)}
@@ -318,7 +325,7 @@ function VendorsBody({ data, setCsv }: { data: Schemas["AnalyticsVendorsOut"]; s
                 {seconds(r.p95)}
               </Td>
               <Td label="Trend" className="text-right">
-                <Spark values={trend(r)} labels={days} color={colorAt(providers.indexOf(r.provider))} label={`${r.provider} ${words(r.operation)} calls per day`} />
+                <Spark values={trend(r)} labels={days} color={colorAt(providers.indexOf(r.provider))} label={`${nm(r.provider)} ${words(r.operation)} calls per day`} />
               </Td>
             </tr>
           ))}
@@ -355,12 +362,13 @@ export function WaterfallTab(f: TabProps) {
 }
 
 function WaterfallBody({ data, setCsv }: { data: Schemas["AnalyticsWaterfallOut"]; setCsv: TabProps["setCsv"] }) {
+  const nm = useNames();
   const days = dayList(data.since, data.days);
   const by = new Map(data.series.map((r) => [r.day, r]));
   const finders = Object.keys(data.found_by).sort((a, b) => (data.found_by[b] ?? 0) - (data.found_by[a] ?? 0));
   const series: Series[] = finders.map((k, i) => ({
     key: k,
-    label: words(k),
+    label: nm(k),
     color: colorAt(i),
   }));
   const found = Object.values(data.found_by).reduce((a, n) => a + n, 0);
@@ -383,7 +391,7 @@ function WaterfallBody({ data, setCsv }: { data: Schemas["AnalyticsWaterfallOut"
   useCsv(setCsv, {
     name: "email-finding",
     headers: ["Finder", "Addresses found", "Share"],
-    rows: finders.map((k) => [words(k), data.found_by[k] ?? 0, found ? ((data.found_by[k] ?? 0) / found).toFixed(4) : 0]),
+    rows: finders.map((k) => [nm(k), data.found_by[k] ?? 0, found ? ((data.found_by[k] ?? 0) / found).toFixed(4) : 0]),
   });
   return (
     <>
@@ -401,7 +409,7 @@ function WaterfallBody({ data, setCsv }: { data: Schemas["AnalyticsWaterfallOut"
         <ChartCard title="Where verified addresses came from" aside={`${int(found)} found`}>
           <BarsChart
             rows={finders.map((k, i) => ({
-              name: words(k),
+              name: nm(k),
               value: data.found_by[k] ?? 0,
               color: colorAt(i),
             }))}
@@ -431,7 +439,7 @@ function WaterfallBody({ data, setCsv }: { data: Schemas["AnalyticsWaterfallOut"
         <ChartCard title="Verifier outcomes">
           <BarsChart
             rows={outcomes.map(([k, v], i) => ({
-              name: words(k),
+              name: nm(k),
               value: v,
               color: colorAt(i),
             }))}
@@ -468,11 +476,11 @@ function WaterfallBody({ data, setCsv }: { data: Schemas["AnalyticsWaterfallOut"
             </thead>
             <tbody>
               {finders
-                .filter((k) => !sel || words(k) === sel)
+                .filter((k) => !sel || nm(k) === sel)
                 .map((k) => (
                   <tr key={k}>
                     <Td label="Finder">
-                      <Pick name={words(k)} sel={sel} pick={pick} />
+                      <Pick name={nm(k)} sel={sel} pick={pick} />
                     </Td>
                     <Td label="Found" className={num}>
                       {int(data.found_by[k])}

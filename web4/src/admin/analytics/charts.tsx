@@ -220,7 +220,7 @@ export function StackedChart({
           <AreaChart {...common}>
             {axes}
             {shown.map((s) => (
-              <Area key={s.key} type="monotone" dataKey={s.key} name={s.label} stackId="a" stroke={s.color} fill={s.color} fillOpacity={0.35} strokeWidth={1.5} isAnimationActive={false} />
+              <Area key={s.key} type="linear" dataKey={s.key} name={s.label} stackId="a" stroke={s.color} fill={s.color} fillOpacity={0.35} strokeWidth={1.5} isAnimationActive={false} />
             ))}
           </AreaChart>
         ) : (
@@ -267,7 +267,7 @@ export function LinesChart({
         <LineChart data={zoom.shown} margin={{ top: 6, right: 8, left: 0, bottom: 0 }} {...zoom.handlers}>
           <CartesianGrid stroke="var(--line)" vertical={false} />
           <XAxis dataKey="day" tick={TICK} tickFormatter={dayLabel} interval={ticks(zoom.shown)} {...AXIS} tickLine={false} />
-          <YAxis tick={TICK} width={48} axisLine={false} tickLine={false} tickFormatter={(n: number) => fmt(n, "")} domain={[0, yMax ?? "auto"]} allowDataOverflow={false} />
+          <YAxis tick={TICK} width={60} axisLine={false} tickLine={false} tickFormatter={(n: number) => fmt(n, "")} domain={[0, yMax ?? "auto"]} allowDataOverflow={false} />
           <Tooltip content={<Tip fmt={fmt} />} cursor={{ stroke: "var(--line-strong)" }} />
           {threshold !== undefined && (
             <ReferenceLine
@@ -288,7 +288,7 @@ export function LinesChart({
             .map((s) => (
               <Line
                 key={s.key}
-                type="monotone"
+                type="linear"
                 dataKey={s.key}
                 name={s.label}
                 stroke={s.color}

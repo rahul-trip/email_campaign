@@ -17,6 +17,8 @@ import { LinesChart, Spark, StackedChart, ZoomBar, ZoomProvider, type Series } f
 import { PERIODS, dayLabel, dayList, int, pct, rate, seconds } from "./ui";
 
 type Key = Schemas["KeyAnalyticsOut"];
+/** Dollars to the cent, for axis ticks and tooltips: $0.05, $0.11. */
+const money = (n: number): string => `$${n.toFixed(2)}`;
 const id = (k: Key) => `${k.vendor}:${k.slot}`;
 const STATE = {
   ok: { tone: "good", word: "Live" },
@@ -76,6 +78,14 @@ export default function KeysTab() {
   );
 }
 
+/** A short word for the table; the panel has the vendor's full text. */
+function shortBalance(k: Key): string {
+  if (k.state === "refused") return "Refused";
+  if (k.state === "empty") return "Out of credit";
+  const text = k.balance ?? "";
+  return text.length > 18 ? "–" : text || "–";
+}
+
 function Summary({ keys }: { keys: Key[] }) {
   const count = (state: Key["state"]) => keys.filter((k) => !k.paused && k.state === state).length;
   const parts = [`${keys.length} key ${keys.length === 1 ? "slot" : "slots"}`, `${count("ok")} live`];
@@ -105,7 +115,7 @@ function KeyTable({ keys, days, picked, onPick }: { keys: Key[]; days: Schemas["
     { key: "vendor", dir: "ascending" },
   );
   return (
-    <Table>
+    <Table className="[&_td]:whitespace-nowrap">
       <thead>
         <tr>
           <SortTh label="Vendor" id="vendor" s={sort} />
@@ -150,7 +160,7 @@ function KeyTable({ keys, days, picked, onPick }: { keys: Key[]; days: Schemas["
                 <Pill tone={s.tone}>{s.word}</Pill>
               </Td>
               <Td label="Balance" className={cx("tnum text-right", k.state === "empty" && "font-semibold text-error")}>
-                {k.balance || "–"}
+                {shortBalance(k)}
               </Td>
               <Td label="Calls" className="tnum text-right">
                 {int(k.total.calls)}
@@ -256,7 +266,7 @@ function KeyPanel({ k, since, days, onClose }: { k: Key; since: string; days: nu
       </div>
       <div>
         <h4 className="mb-1 text-body font-semibold text-ink">Cost per day</h4>
-        <LinesChart data={data} series={[{ key: "cost", label: "Cost", color: "var(--chart-1)" }]} fmt={(n) => usd(n * 1e6)} label="Cost per day" height={130} legend={false} />
+        <LinesChart data={data} series={[{ key: "cost", label: "Cost", color: "var(--chart-1)" }]} fmt={money} label="Cost per day" height={130} legend={false} />
       </div>
       <StatusStrip k={k} />
     </aside>
