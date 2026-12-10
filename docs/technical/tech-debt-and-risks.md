@@ -492,6 +492,18 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Fix:** `domain/evidence.py` keeps only a read, non-homepage page, else the page holding the quote, else nothing; the app says "their website" for homepage evidence (`research-stage` LLD, `web-frontend` LLD).
 - **Follow-up (done 2026-12-11, decision 95):** the careers search hits keep their addresses and reach the news and fit prompts as `title (url): snippet`; the fit prompts ask for the exact page, never the home page. Findings lines (sector, summary, products, technology) still carry no address, so a quote taken only from them gets the page that holds the words, or nothing.
 
+### R-103 · P3 · Staff analytics read at most 300,000 call rows per query — open
+
+- **Risk:** latency percentiles and per-key detail are computed in Python from the rows read back (`outbound/db/analytics.py::ROW_LIMIT`), so a long period across every customer can stop at the cap and understate the tail ([ADR 0058](adr/0058-vendor-and-source-statistics-live-only-in-a-staff-analytics-dashboard.md)).
+- **Mitigation:** counts and costs are summed in SQL and are exact; only p50/p95 and per-key detail can be capped.
+- **Next:** say on the page when the cap was hit; move percentiles to SQL on Postgres (`percentile_cont`) if periods grow.
+
+### R-104 · P3 · Old activity text is neutralised by word, which can touch a person's name — open
+
+- **Risk:** customer-facing timeline text written before decision 94 is cleaned by replacing vendor and source words (`outbound/domain/vendor_words.py::neutral_words`, `neutral_event_data`), so a person named like a vendor (for example Hunter) would read wrongly in old event data ([ADR 0057](adr/0057-customers-never-see-vendors-sources-or-the-directory.md)).
+- **Mitigation:** new text is written neutral at the source; the word net only applies to older rows, and staff see the original.
+- **Next:** drop the word net once old rows age out, or limit it to the event keys that carried vendor names.
+
 ## Closed entries
 
 ### R-100 · P1 · Vendor keys: one click on Roll back swapped a live key, and a passing test did not reach the worker — closed 2026-12-11
